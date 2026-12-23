@@ -25,6 +25,7 @@ pub mod markup_reshape;
 pub mod markup_style;
 pub mod moving;
 pub mod node_handle;
+pub mod objects_handle;
 pub mod nodes;
 pub mod page_snap;
 pub mod paint;

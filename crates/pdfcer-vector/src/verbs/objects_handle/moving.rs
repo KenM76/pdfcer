@@ -1,14 +1,13 @@
 //! Moving page objects, on the page or inside a form XObject.
 
-use super::ObjectsMut;
-use crate::edit::*;
+use super::*;
 
-impl ObjectsMut<'_> {
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Move** the object at paint-order `object_index` on page
     /// `page_index` by the page-space displacement `(dx, dy)`, as one
     /// undoable command (decision 011 §2.5 operation 1).
     ///
-    /// Content-stream surgery via [`crate::vector::plan_move_objects`]: a
+    /// Content-stream surgery via [`crate::plan_move_objects`]: a
     /// path's construction operands, or a text object's `Tm`/first `Td`
     /// (`G029`), are translated (CTM-aware — the page-space drag is mapped to
     /// the object's user space by its captured CTM's linear inverse), and ONLY
@@ -19,17 +18,17 @@ impl ObjectsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::VectorEdit`] (out-of-range object, image target,
+    /// `EditError::VectorEdit` (out-of-range object, image target,
     /// singular CTM, malformed operator, `cm` inside a text object — see
-    /// [`crate::vector::VectorEditError`]), [`EditError::PageOutOfRange`],
-    /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`]
-    /// (undecodable page), [`EditError::DocumentEncrypted`],
-    /// or [`EditError::CertificationForbidsChange`]. Every refusal happens
+    /// [`crate::VectorEditError`]), `EditError::PageOutOfRange`,
+    /// `EditError::VectorEditNoContents`, `EditError::VectorEditContent`
+    /// (undecodable page), `EditError::DocumentEncrypted`,
+    /// or `EditError::CertificationForbidsChange`. Every refusal happens
     /// **before** any mutation (rule 4).
     ///
     /// # Returns
     ///
-    /// The operator-facing [disclosures](crate::vector::PlannedEdit::disclosures)
+    /// The operator-facing [disclosures](crate::PlannedEdit::disclosures)
     /// the surgery owes — **empty** unless it had to change the *form* of an
     /// operator to express the request (expanding an `re` rectangle whose
     /// corner was dragged out of square, materializing the `m` an
@@ -43,15 +42,15 @@ impl ObjectsMut<'_> {
         object_index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<Vec<String>, EditError> {
-        pdfcer_vector::verbs::moving::move_object(
+    ) -> Result<Vec<String>, H::Error> {
+        crate::verbs::moving::move_object(
             &mut *self.session,
             page_index,
             object_index,
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// Move **several path and text objects at once** by the same page-space
@@ -61,7 +60,7 @@ impl ObjectsMut<'_> {
     /// same reason: the GUI's drag handler read
     /// `canvas_selection.iter().next()` and moved **one of N** while the
     /// selection outline implied all of them were coming. See
-    /// [`crate::vector::plan_move_objects`] for why the CTM inverse is taken
+    /// [`crate::plan_move_objects`] for why the CTM inverse is taken
     /// per object rather than once per gesture, and for which text operands
     /// take the delta.
     ///
@@ -70,9 +69,9 @@ impl ObjectsMut<'_> {
     /// Operand translation covers paths and text; an image has no operand to
     /// rewrite. Moving the rest and leaving the image where it was would be a
     /// partial application that looks like a rendering fault rather than a
-    /// refusal — so [`crate::vector::VectorEditError::NotAPath`] (kind
+    /// refusal — so [`crate::VectorEditError::NotAPath`] (kind
     /// `"image"`, with the page index) aborts the call and nothing moves.
-    /// [`crate::vector::object_move_refusal`] is the same check, for greying a
+    /// [`crate::object_move_refusal`] is the same check, for greying a
     /// drag before it starts; [`Self::transform_objects`] moves images.
     ///
     /// # Errors
@@ -86,15 +85,15 @@ impl ObjectsMut<'_> {
         object_indices: &[usize],
         dx: f64,
         dy: f64,
-    ) -> Result<Vec<String>, EditError> {
-        pdfcer_vector::verbs::moving::move_objects(
+    ) -> Result<Vec<String>, H::Error> {
+        crate::verbs::moving::move_objects(
             &mut *self.session,
             page_index,
             object_indices,
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// Move **several objects, each by its own page-space delta**, as ONE
@@ -107,7 +106,7 @@ impl ObjectsMut<'_> {
     /// disclosures [`Self::move_objects`] would give. All-or-nothing: every
     /// index is resolved and every object planned before anything is written,
     /// so a refusal leaves the page unchanged. An empty `moves` is a no-op
-    /// command. See [`crate::vector::plan_move_objects_each`].
+    /// command. See [`crate::plan_move_objects_each`].
     ///
     /// # Errors
     ///
@@ -119,9 +118,9 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         moves: &[(usize, f64, f64)],
-    ) -> Result<Vec<String>, EditError> {
-        pdfcer_vector::verbs::moving::move_objects_each(&mut *self.session, page_index, moves)
-            .map_err(EditError::from)
+    ) -> Result<Vec<String>, H::Error> {
+        crate::verbs::moving::move_objects_each(&mut *self.session, page_index, moves)
+            .map_err(H::Error::from)
     }
 
     /// **Translate whole objects inside a form XObject** — the form-scoped
@@ -135,7 +134,7 @@ impl ObjectsMut<'_> {
     /// # Errors
     ///
     /// As [`NodesMut::move_node_in_form`], plus
-    /// [`EditError::FormLeafSelectionSpansForms`] when the selection is not
+    /// `EditError::FormLeafSelectionSpansForms` when the selection is not
     /// confined to one form.
     pub fn move_objects_in_form(
         &mut self,
@@ -143,15 +142,15 @@ impl ObjectsMut<'_> {
         leaf_indices: &[usize],
         dx: f64,
         dy: f64,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::moving::move_objects_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::moving::move_objects_in_form(
             &mut *self.session,
             page_index,
             leaf_indices,
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Move objects inside a form XObject, each by its own delta** — the
@@ -168,12 +167,12 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         moves: &[(usize, f64, f64)],
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::moving::move_objects_each_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::moving::move_objects_each_in_form(
             &mut *self.session,
             page_index,
             moves,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

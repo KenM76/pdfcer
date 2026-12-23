@@ -6,37 +6,53 @@
 //! forwarders go when `pdfcer-gui` reports the migration (decision 234 item 3a).
 
 mod clip;
-mod delete;
 mod host;
-mod listing;
-mod moving;
-mod paint;
-mod transform;
 
 use crate::edit::*;
 use crate::vector::{Matrix, ObjectClip, RestackOutcome, StackMove, StrokeStyle, TransformOptions};
+use pdfcer_vector::verbs::objects_handle as handle;
+use std::ops::{Deref, DerefMut};
 
-/// Read-only verbs; a `Copy` borrow from [`EditSession::objects`].
-#[derive(Debug, Clone, Copy)]
-pub struct Objects<'a> {
-    pub(in crate::edit) session: &'a EditSession,
+impl handle::ObjectsHost for EditSession {
+    type Error = EditError;
 }
 
-/// Edits, from [`EditSession::objects_mut`].
+/// Read-only verbs; a `Copy` borrow from [`EditSession::objects`].
+pub type Objects<'a> = handle::Objects<'a, EditSession>;
+
+/// Edits, from [`EditSession::objects_mut`]. The handle's verbs live in
+/// `pdfcer_vector::verbs::objects_handle`; the paste, grouping, restack and
+/// form verbs that need session state are inherent here.
 #[derive(Debug)]
 pub struct ObjectsMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
+    pub(in crate::edit) inner: handle::ObjectsMut<'a, EditSession>,
+}
+
+impl<'a> Deref for ObjectsMut<'a> {
+    type Target = handle::ObjectsMut<'a, EditSession>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+
+impl DerefMut for ObjectsMut<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.inner
+    }
 }
 
 impl EditSession {
     /// The read-only objects verbs of this session.
     pub const fn objects(&self) -> Objects<'_> {
-        Objects { session: self }
+        Objects::new(self)
     }
 
     /// The objects edits of this session.
     pub const fn objects_mut(&mut self) -> ObjectsMut<'_> {
-        ObjectsMut { session: self }
+        ObjectsMut {
+            inner: handle::ObjectsMut::new(self),
+        }
     }
 }
 

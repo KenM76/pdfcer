@@ -1,14 +1,13 @@
 //! Deleting page objects, on the page or inside a form XObject.
 
-use super::ObjectsMut;
-use crate::edit::*;
+use super::*;
 
-impl ObjectsMut<'_> {
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Delete** the object at paint-order `object_index` on page
     /// `page_index`, as one undoable command (decision 011 §2.5 operation
     /// 2).
     ///
-    /// Content-stream surgery via [`crate::vector::plan_delete`]: the
+    /// Content-stream surgery via [`crate::plan_delete`]: the
     /// object's construction + painting operators are removed from the
     /// content stream (R46/§5.7 named exception); every other object stays
     /// byte-verbatim. Works on any object kind (path/text/image — it is a
@@ -17,16 +16,16 @@ impl ObjectsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::VectorEdit`] (out-of-range object),
-    /// [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
-    /// [`EditError::VectorEditContent`],
-    /// [`EditError::DocumentEncrypted`], or
-    /// [`EditError::CertificationForbidsChange`]. Every refusal happens
+    /// `EditError::VectorEdit` (out-of-range object),
+    /// `EditError::PageOutOfRange`, `EditError::VectorEditNoContents`,
+    /// `EditError::VectorEditContent`,
+    /// `EditError::DocumentEncrypted`, or
+    /// `EditError::CertificationForbidsChange`. Every refusal happens
     /// before any mutation (rule 4).
     ///
     /// # Returns
     ///
-    /// The operator-facing [disclosures](crate::vector::PlannedEdit::disclosures)
+    /// The operator-facing [disclosures](crate::PlannedEdit::disclosures)
     /// the surgery owes — **empty** unless it had to change the *form* of an
     /// operator to express the request (expanding an `re` rectangle whose
     /// corner was dragged out of square, materializing the `m` an
@@ -38,9 +37,9 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         object_index: usize,
-    ) -> Result<Vec<String>, EditError> {
-        pdfcer_vector::verbs::delete::delete_object(&mut *self.session, page_index, object_index)
-            .map_err(EditError::from)
+    ) -> Result<Vec<String>, H::Error> {
+        crate::verbs::delete::delete_object(&mut *self.session, page_index, object_index)
+            .map_err(H::Error::from)
     }
 
     /// Delete **several objects at once** from page `page_index`, as ONE
@@ -67,7 +66,7 @@ impl ObjectsMut<'_> {
     ///    document state the operator never chose.
     ///
     /// So the planning happens **once**, over all the spans together —
-    /// [`crate::vector::plan_delete_many`].
+    /// [`crate::plan_delete_many`].
     ///
     /// # Duplicate and out-of-range indices
     ///
@@ -80,7 +79,7 @@ impl ObjectsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`crate::vector::VectorEditError::ObjectOutOfRange`] for an index past
+    /// [`crate::VectorEditError::ObjectOutOfRange`] for an index past
     /// the page's decomposition, `OverlappingObjectSpans` for a torn model
     /// (see the planner), plus every refusal
     /// [`Self::delete_object`] raises — encryption, an enforced
@@ -89,9 +88,9 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         object_indices: &[usize],
-    ) -> Result<Vec<String>, EditError> {
-        pdfcer_vector::verbs::delete::delete_objects(&mut *self.session, page_index, object_indices)
-            .map_err(EditError::from)
+    ) -> Result<Vec<String>, H::Error> {
+        crate::verbs::delete::delete_objects(&mut *self.session, page_index, object_indices)
+            .map_err(H::Error::from)
     }
 
     /// **Delete objects inside a form XObject** — the form-scoped twin of
@@ -113,12 +112,12 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         leaf_indices: &[usize],
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::delete::delete_objects_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::delete::delete_objects_in_form(
             &mut *self.session,
             page_index,
             leaf_indices,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }
