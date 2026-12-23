@@ -12,8 +12,8 @@ use super::FormsMut;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    AnnotationDeletion, AnnotationMove, CommandKind, EditError, EditSession,
-    FieldDeletion, MAX_UNDO_DEPTH, WidgetMove,
+    AnnotationDeletion, AnnotationMove, CommandKind, EditError, EditSession, FieldDeletion,
+    MAX_UNDO_DEPTH, WidgetMove,
 };
 use crate::dimension::DimensionId;
 use crate::object::ObjId;
