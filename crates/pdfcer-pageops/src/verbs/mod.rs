@@ -14,6 +14,7 @@ mod labels;
 mod merge_carry;
 mod outline_carry;
 mod page_boxes;
+pub mod page_handle;
 mod page_import;
 mod reorder;
 mod rotate;

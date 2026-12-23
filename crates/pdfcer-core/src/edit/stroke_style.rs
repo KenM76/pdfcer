@@ -11,7 +11,7 @@ impl ObjectsMut<'_> {
     /// paths — one command, one undo entry ([`CommandKind::SetObjectStrokeStyle`]).
     ///
     /// Each path's own bytes are wrapped in `q <w> <d> </GS gs> … Q`, exactly
-    /// as [`Self::set_object_paint`] wraps colour, so operators shared with
+    /// as `Self::set_object_paint` wraps colour, so operators shared with
     /// other objects are never rewritten. The alphas go in one new
     /// `/ExtGState` (`/CA`, `/ca`; ISO 32000-2 §8.4.5, §11.6.4.4) bound in the
     /// page's `/Resources` under a free `pdfcerGS<n>` name; when that

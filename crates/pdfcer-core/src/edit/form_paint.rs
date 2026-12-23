@@ -30,18 +30,18 @@ impl EditSession {
 
 impl ObjectsMut<'_> {
     /// **Recolour paths inside a form XObject** — the form-scoped twin of
-    /// [`Self::set_object_paint`], with its refusals (spot or calibrated
+    /// `Self::set_object_paint`, with its refusals (spot or calibrated
     /// inks by name, patterns, non-paths), reported by leaf index.
     ///
     /// `leaf_indices` index [`crate::vector::PageObjects::leaves`] and must
     /// all lie in one invocation of one form, as for
-    /// [`Self::move_objects_in_form`]. The edit is in place: it changes every
+    /// `Self::move_objects_in_form`. The edit is in place: it changes every
     /// place the form is drawn, and [`FormPaintOutcome::reach`] says how many
     /// (decision 076; [`EditSession::unshare_form`] is the operator's option).
     ///
     /// # Errors
     ///
-    /// As [`Self::move_objects_in_form`]: [`EditError::FormLeafOutOfRange`],
+    /// As `Self::move_objects_in_form`: [`EditError::FormLeafOutOfRange`],
     /// [`EditError::FormLeafSelectionSpansForms`], the page, encryption and
     /// certification guards — all before anything changes.
     pub fn set_object_paint_in_form(

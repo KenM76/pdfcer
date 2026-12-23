@@ -1,10 +1,8 @@
 //! Signing the document, with or without a signature time-stamp, and adding a document time-stamp.
 
-use super::SigningMut;
-use crate::edit::*;
-use pdfcer_edit_error::apply_error;
+use super::*;
 
-impl SigningMut<'_> {
+impl<H: SigningHost> SigningMut<'_, H> {
     /// **Sign the document** — PAdES B-B (or `adbe.pkcs7.detached`) with any
     /// [`crate::sign::Signer`], as an incremental update, and return the signed
     /// bytes (ISO 32000-1 §12.8, ETSI EN 319 142-1).
@@ -51,7 +49,7 @@ impl SigningMut<'_> {
         request: &crate::sign::apply::SignRequest,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, crate::sign::apply::SignReport), crate::sign::apply::SignApplyError> {
-        pdfcer_sign::verbs::sign(self.session, signer, None, request, options).map_err(apply_error)
+        crate::verbs::sign(self.session, signer, None, request, options).map_err(H::apply_error)
     }
 
     /// [`sign`](Self::sign), plus an RFC 3161 **signature time-stamp** from
@@ -78,8 +76,8 @@ impl SigningMut<'_> {
         request: &crate::sign::apply::SignRequest,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, crate::sign::apply::SignReport), crate::sign::apply::SignApplyError> {
-        pdfcer_sign::verbs::sign(self.session, signer, Some(authority), request, options)
-            .map_err(apply_error)
+        crate::verbs::sign(self.session, signer, Some(authority), request, options)
+            .map_err(H::apply_error)
     }
 
     /// Add a **document time-stamp** — PAdES **B-LTA**'s archive stamp (ETSI EN
@@ -114,7 +112,7 @@ impl SigningMut<'_> {
         (Vec<u8>, crate::sign::timestamp::DocTimestampReport),
         crate::sign::apply::SignApplyError,
     > {
-        pdfcer_sign::verbs::add_document_timestamp(self.session, authority, request, options)
-            .map_err(apply_error)
+        crate::verbs::add_document_timestamp(self.session, authority, request, options)
+            .map_err(H::apply_error)
     }
 }

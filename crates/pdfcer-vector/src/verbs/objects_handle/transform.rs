@@ -1,9 +1,8 @@
 //! Transforming page objects, and previewing a transform.
 
-use super::{Objects, ObjectsMut};
-use crate::edit::*;
+use super::*;
 
-impl<'a> Objects<'a> {
+impl<'a, H: ObjectsHost> Objects<'a, H> {
     /// Ask what [`ObjectsMut::transform_objects`] **would** do, without doing it
     /// (`Pass 113.1`).
     ///
@@ -27,21 +26,21 @@ impl<'a> Objects<'a> {
         self,
         page_index: usize,
         object_indices: &[usize],
-        matrix: crate::vector::Matrix,
-        options: crate::vector::TransformOptions,
-    ) -> Result<TransformOutcome, EditError> {
-        pdfcer_vector::verbs::transform::transform_preview(
+        matrix: crate::Matrix,
+        options: crate::TransformOptions,
+    ) -> Result<TransformOutcome, H::Error> {
+        crate::verbs::transform::transform_preview(
             self.session,
             page_index,
             object_indices,
             matrix,
             options,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }
 
-impl ObjectsMut<'_> {
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Transform several objects at once** — scale, rotate, shear or move a
     /// whole selection by one page-space matrix, as ONE undoable command
     /// (`Pass 113.0`).
@@ -59,13 +58,13 @@ impl ObjectsMut<'_> {
     /// looks at an operand and is therefore **kind-agnostic by construction**:
     /// a path, a text object, an image XObject, a form XObject and an inline
     /// image are all just a byte span with a CTM. See
-    /// [`crate::vector::plan_transform_many`] for the full argument and for
+    /// [`crate::plan_transform_many`] for the full argument and for
     /// why the emitted matrix is not the one passed in.
     ///
     /// # `matrix` is in PAGE space
     ///
     /// Because that is the space the operator gestures in.
-    /// [`Matrix::about`](crate::vector::Matrix::about) composes a scale or
+    /// [`Matrix::about`](crate::Matrix::about) composes a scale or
     /// rotation around the pivot a resize grip or rotation handle actually
     /// turns on — the pivot is the **shell's** to choose, by its own request,
     /// so this verb does not invent one.
@@ -75,11 +74,11 @@ impl ObjectsMut<'_> {
     /// The requesting shell asked for these to be distinguishable, in as many
     /// words, because *"the two produce different UI"*:
     ///
-    /// - [`VectorEditError::DegenerateCtm`](crate::vector::VectorEditError::DegenerateCtm)
+    /// - [`VectorEditError::DegenerateCtm`](crate::VectorEditError::DegenerateCtm)
     ///   — **this object cannot be transformed at all** (its own captured CTM
     ///   is singular, so there is no local matrix to emit). Do not offer a
     ///   handle.
-    /// - [`VectorEditError::SingularTransform`](crate::vector::VectorEditError::SingularTransform)
+    /// - [`VectorEditError::SingularTransform`](crate::VectorEditError::SingularTransform)
     ///   — **this drag is degenerate** (the requested matrix maps area to
     ///   zero). Offer the handle; refuse on release. A *negative* scale is not
     ///   this — a mirror is perfectly invertible.
@@ -90,16 +89,16 @@ impl ObjectsMut<'_> {
     /// ordinary-operator expectation, per the operator's own ruling: *"make
     /// things work both ways as options. default it to your best guess as to
     /// what would be normally expected."* A **mixed selection transforms
-    /// whole** ([`MixedSelection`](crate::vector::MixedSelection)) and a
+    /// whole** ([`MixedSelection`](crate::MixedSelection)) and a
     /// **singular matrix is refused by name**
-    /// ([`SingularPolicy`](crate::vector::SingularPolicy)). `R168` is
+    /// ([`SingularPolicy`](crate::SingularPolicy)). `R168` is
     /// unaffected: if any object in the selection cannot be transformed at
     /// all, the whole call refuses with a stated reason rather than
     /// transforming the part that qualified.
     ///
     /// # Errors
     ///
-    /// [`EditError::VectorEdit`] carrying any of the refusals above, plus
+    /// `EditError::VectorEdit` carrying any of the refusals above, plus
     /// `ObjectOutOfRange` for a stale index and `OverlappingObjectSpans` for a
     /// torn model; and the session-level guards this verb shares with every
     /// other content surgery — encryption, an enforced certification, a page
@@ -108,17 +107,17 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         object_indices: &[usize],
-        matrix: crate::vector::Matrix,
-        options: crate::vector::TransformOptions,
-    ) -> Result<TransformOutcome, EditError> {
-        pdfcer_vector::verbs::transform::transform_objects(
+        matrix: crate::Matrix,
+        options: crate::TransformOptions,
+    ) -> Result<TransformOutcome, H::Error> {
+        crate::verbs::transform::transform_objects(
             &mut *self.session,
             page_index,
             object_indices,
             matrix,
             options,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// Transform **several objects, each by its own page-space matrix**, as
@@ -127,11 +126,11 @@ impl ObjectsMut<'_> {
     ///
     /// `transforms` holds `(object_index, matrix)`; each matrix is in page
     /// space as in [`Self::transform_objects`] (compose a pivot with
-    /// [`Matrix::about`](crate::vector::Matrix::about)). Any object kind, by a
+    /// [`Matrix::about`](crate::Matrix::about)). Any object kind, by a
     /// `q <cm> … Q` wrap. `options` applies to the whole call. All-or-nothing:
     /// every index is resolved and every object planned before anything is
     /// written, so a refusal leaves the page unchanged. An empty `transforms`
-    /// is a no-op command. See [`crate::vector::plan_transform_each`].
+    /// is a no-op command. See [`crate::plan_transform_each`].
     ///
     /// # Errors
     ///
@@ -144,15 +143,15 @@ impl ObjectsMut<'_> {
     pub fn transform_objects_each(
         &mut self,
         page_index: usize,
-        transforms: &[(usize, crate::vector::Matrix)],
-        options: crate::vector::TransformOptions,
-    ) -> Result<TransformOutcome, EditError> {
-        pdfcer_vector::verbs::transform::transform_objects_each(
+        transforms: &[(usize, crate::Matrix)],
+        options: crate::TransformOptions,
+    ) -> Result<TransformOutcome, H::Error> {
+        crate::verbs::transform::transform_objects_each(
             &mut *self.session,
             page_index,
             transforms,
             options,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

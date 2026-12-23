@@ -1,9 +1,8 @@
 //! Page labels and named pages, reordering, and cut and paste.
 
-use super::PageOpsMut;
-use crate::edit::*;
+use super::*;
 
-impl PageOpsMut<'_> {
+impl<H: PageHost> PageOpsMut<'_, H> {
     /// Write the document catalog's `/Names` → `/Pages` name tree, making this
     /// document a stamp collection Acrobat will recognise (`Pass 288.0`).
     ///
@@ -28,8 +27,8 @@ impl PageOpsMut<'_> {
     /// BOTH a `/JavaScript` tree and a `/Pages` tree — replacing the
     /// dictionary wholesale would silently delete the document-level
     /// JavaScript that makes its dynamic stamps work.
-    pub fn set_named_pages(&mut self, names: Vec<Object>) -> Result<(), EditError> {
-        Ok(pdfcer_pageops::verbs::set_named_pages(self.session, names)?)
+    pub fn set_named_pages(&mut self, names: Vec<Object>) -> Result<(), H::Error> {
+        Ok(crate::verbs::set_named_pages(self.session, names)?)
     }
 
     /// Give pages `first..=last` (0-based) the labels `format` numbers
@@ -65,9 +64,9 @@ impl PageOpsMut<'_> {
         &mut self,
         first: usize,
         last: usize,
-        format: &crate::page_labels::LabelFormat,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_pageops::verbs::set_page_labels(
+        format: &pdfcer_pagemarks::page_labels::LabelFormat,
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::set_page_labels(
             self.session,
             first,
             last,
@@ -82,8 +81,8 @@ impl PageOpsMut<'_> {
     /// # Errors
     ///
     /// [`EditError::CertificationForbidsChange`].
-    pub fn clear_page_labels(&mut self) -> Result<bool, EditError> {
-        Ok(pdfcer_pageops::verbs::clear_page_labels(self.session)?)
+    pub fn clear_page_labels(&mut self) -> Result<bool, H::Error> {
+        Ok(crate::verbs::clear_page_labels(self.session)?)
     }
 
     /// Put the document's pages in a new order.
@@ -116,7 +115,7 @@ impl PageOpsMut<'_> {
     /// resolve from ancestors. So any page whose parent changes has the
     /// attributes it *used* to resolve written onto it explicitly, raw,
     /// and only where they would otherwise change. That is the same
-    /// materialization rule [`mod@crate::pageops::assemble`] applies, for the
+    /// materialization rule [`mod@crate::assemble`] applies, for the
     /// same reason.
     ///
     /// # Errors
@@ -124,7 +123,7 @@ impl PageOpsMut<'_> {
     /// - [`EditError::CertificationForbidsChange`].
     /// - [`EditError::NotAPermutation`] — `new_order` is not one.
     /// - [`EditError::PageTree`].
-    pub fn reorder_pages(&mut self, new_order: &[usize]) -> Result<(), EditError> {
+    pub fn reorder_pages(&mut self, new_order: &[usize]) -> Result<(), H::Error> {
         self.reorder_pages_with_labels(new_order, ReorderedPageLabels::default())?;
         Ok(())
     }
@@ -144,8 +143,8 @@ impl PageOpsMut<'_> {
         &mut self,
         new_order: &[usize],
         labels: ReorderedPageLabels,
-    ) -> Result<usize, EditError> {
-        Ok(pdfcer_pageops::verbs::reorder_pages_with_labels(
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::reorder_pages_with_labels(
             self.session,
             new_order,
             labels,
@@ -164,11 +163,11 @@ impl PageOpsMut<'_> {
     /// including [`EditError::WouldRemoveEveryPage`]: a document with no pages
     /// is not a document, so cutting all of them is refused rather than
     /// producing one.
-    pub fn cut_pages(&mut self, indices: &[usize]) -> Result<crate::pageops::PageClip, EditError> {
-        Ok(pdfcer_pageops::verbs::cut_pages(
+    pub fn cut_pages(&mut self, indices: &[usize]) -> Result<crate::PageClip, H::Error> {
+        Ok(crate::verbs::cut_pages(
             self.session,
             indices,
-            |s| s.signing().signature_impact_of_save(SaveMode::Incremental),
+            H::signature_impact_of_save,
         )?)
     }
 
@@ -197,22 +196,22 @@ impl PageOpsMut<'_> {
     /// everything [`Self::insert_pages`] raises.
     pub fn paste_pages(
         &mut self,
-        clip: &crate::pageops::PageClip,
-        position: crate::pageops::InsertPosition,
-    ) -> Result<InsertOutcome, EditError> {
-        Ok(pdfcer_pageops::verbs::paste_pages(
+        clip: &crate::PageClip,
+        position: crate::InsertPosition,
+    ) -> Result<InsertOutcome, H::Error> {
+        Ok(crate::verbs::paste_pages(
             self.session,
             clip,
             position,
             |s, view, pages, position| {
-                let out = pdfcer_pageops::verbs::insert_pages(
+                let out = crate::verbs::insert_pages(
                     s,
                     view,
                     pages,
                     position,
-                    &crate::pageops::InsertOptions::default(),
+                    &crate::InsertOptions::default(),
                 );
-                s.page_import = None;
+                *s.page_import_mut() = None;
                 out
             },
         )?)

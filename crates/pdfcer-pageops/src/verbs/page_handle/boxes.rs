@@ -1,9 +1,8 @@
 //! Page geometry: media and crop boxes, resizing and rotation.
 
-use super::PageOpsMut;
-use crate::edit::*;
+use super::*;
 
-impl PageOpsMut<'_> {
+impl<H: PageHost> PageOpsMut<'_, H> {
     /// Set one page's `/MediaBox` — the sheet size (§7.7.3.3).
     ///
     /// The entry is written on the **page object itself**, which overrides
@@ -153,13 +152,9 @@ impl PageOpsMut<'_> {
     pub fn set_media_box(
         &mut self,
         page_index: usize,
-        rect: page_tree::Rect,
-    ) -> Result<MediaBoxChange, EditError> {
-        Ok(pdfcer_pageops::verbs::set_media_box(
-            self.session,
-            page_index,
-            rect,
-        )?)
+        rect: pdfcer_model::page_tree::Rect,
+    ) -> Result<MediaBoxChange, H::Error> {
+        Ok(crate::verbs::set_media_box(self.session, page_index, rect)?)
     }
 
     /// Set the **same** `/MediaBox` on several pages as **one** undoable
@@ -191,13 +186,9 @@ impl PageOpsMut<'_> {
     pub fn set_media_boxes(
         &mut self,
         indices: &[usize],
-        rect: page_tree::Rect,
-    ) -> Result<Vec<MediaBoxChange>, EditError> {
-        Ok(pdfcer_pageops::verbs::set_media_boxes(
-            self.session,
-            indices,
-            rect,
-        )?)
+        rect: pdfcer_model::page_tree::Rect,
+    ) -> Result<Vec<MediaBoxChange>, H::Error> {
+        Ok(crate::verbs::set_media_boxes(self.session, indices, rect)?)
     }
 
     /// Set or reset `/CropBox` on several pages as **one** undoable
@@ -226,7 +217,7 @@ impl PageOpsMut<'_> {
     /// ```
     /// # use pdfcer_core::document::Document;
     /// # use pdfcer_core::edit::{CropBoxEdit, CropBoxEntry, EditSession};
-    /// # use pdfcer_core::page_tree::Rect;
+    /// # use pdfcer_core::pdfcer_model::page_tree::Rect;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let bytes: Vec<u8> =
     ///     include_bytes!("../../../../../fixtures/synthetic/hello.pdf").to_vec();
@@ -245,12 +236,8 @@ impl PageOpsMut<'_> {
         &mut self,
         indices: &[usize],
         edit: CropBoxEdit,
-    ) -> Result<Vec<CropBoxChange>, EditError> {
-        Ok(pdfcer_pageops::verbs::set_crop_boxes(
-            self.session,
-            indices,
-            edit,
-        )?)
+    ) -> Result<Vec<CropBoxChange>, H::Error> {
+        Ok(crate::verbs::set_crop_boxes(self.session, indices, edit)?)
     }
 
     /// Set the same `/MediaBox` on several pages **and** move their
@@ -268,10 +255,10 @@ impl PageOpsMut<'_> {
     pub fn resize_pages(
         &mut self,
         indices: &[usize],
-        rect: page_tree::Rect,
+        rect: pdfcer_model::page_tree::Rect,
         follow: CropFollow,
-    ) -> Result<Vec<PageResize>, EditError> {
-        Ok(pdfcer_pageops::verbs::resize_pages(
+    ) -> Result<Vec<PageResize>, H::Error> {
+        Ok(crate::verbs::resize_pages(
             self.session,
             indices,
             rect,
@@ -316,8 +303,8 @@ impl PageOpsMut<'_> {
     ///
     /// [`EditError::RotationNotMultipleOf90`], [`EditError::PageOutOfRange`],
     /// [`EditError::PageTree`], or [`EditError::NotADictionary`].
-    pub fn set_page_rotation(&mut self, page_index: usize, degrees: i32) -> Result<(), EditError> {
-        Ok(pdfcer_pageops::verbs::set_page_rotation(
+    pub fn set_page_rotation(&mut self, page_index: usize, degrees: i32) -> Result<(), H::Error> {
+        Ok(crate::verbs::set_page_rotation(
             self.session,
             page_index,
             degrees,
@@ -335,8 +322,8 @@ impl PageOpsMut<'_> {
     /// # Errors
     ///
     /// As [`EditSession::set_page_rotation`].
-    pub fn rotate_page_by(&mut self, page_index: usize, delta: i32) -> Result<(), EditError> {
-        Ok(pdfcer_pageops::verbs::rotate_page_by(
+    pub fn rotate_page_by(&mut self, page_index: usize, delta: i32) -> Result<(), H::Error> {
+        Ok(crate::verbs::rotate_page_by(
             self.session,
             page_index,
             delta,
@@ -364,11 +351,7 @@ impl PageOpsMut<'_> {
     ///   page-attribute change, which Table 254 permits at no `P` value.
     /// - [`EditError::RotationNotMultipleOf90`] (Table 30),
     ///   [`EditError::PageOutOfRange`], [`EditError::PageTree`].
-    pub fn rotate_pages(&mut self, indices: &[usize], delta: i32) -> Result<usize, EditError> {
-        Ok(pdfcer_pageops::verbs::rotate_pages(
-            self.session,
-            indices,
-            delta,
-        )?)
+    pub fn rotate_pages(&mut self, indices: &[usize], delta: i32) -> Result<usize, H::Error> {
+        Ok(crate::verbs::rotate_pages(self.session, indices, delta)?)
     }
 }

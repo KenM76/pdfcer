@@ -1,16 +1,15 @@
 //! Scaling pages and their content.
 
-use super::{PageOps, PageOpsMut};
-use crate::edit::*;
+use super::*;
 
-impl PageOpsMut<'_> {
+impl<H: PageHost> PageOpsMut<'_, H> {
     /// Scale pages' content uniformly onto a new sheet size, as **one**
     /// undoable command (`Pass 364.0`).
     ///
     /// Each page's visible region (its crop box clipped to its media box)
     /// is mapped into the target by one uniform scale and a centring
-    /// offset; [`ScaleMode`](crate::pageops::ScaleMode) picks fit (pad) or
-    /// fill (crop), [`OrientationPolicy`](crate::pageops::OrientationPolicy)
+    /// offset; [`ScaleMode`](crate::ScaleMode) picks fit (pad) or
+    /// fill (crop), [`OrientationPolicy`](crate::OrientationPolicy)
     /// whether the target turns to match each page. A `/Rotate` page is
     /// sized as displayed. The target is in points; a page with
     /// `/UserUnit` (§14.10.2 Table 30) gets it divided through.
@@ -37,12 +36,12 @@ impl PageOpsMut<'_> {
     /// use is rescaled in place. One a page outside `indices` also uses
     /// (or that two scaled pages need at different factors) is never
     /// rescaled in place, so the unscaled page keeps measuring as before:
-    /// [`SharedMeasure::NewCopy`](crate::pageops::SharedMeasure) (the
+    /// [`SharedMeasure::NewCopy`](crate::SharedMeasure) (the
     /// default) gives the scaled pages a rescaled copy;
-    /// [`SharedMeasure::Reuse`](crate::pageops::SharedMeasure) points them
+    /// [`SharedMeasure::Reuse`](crate::SharedMeasure) points them
     /// at an existing measure that already carries the new factor (list the
     /// candidates with [`PageOps::matching_measures`]). Choose with
-    /// [`ScaleRequest::with_shared_measure`](crate::pageops::ScaleRequest::with_shared_measure).
+    /// [`ScaleRequest::with_shared_measure`](crate::ScaleRequest::with_shared_measure).
     ///
     /// **Shared viewports and annotations.** A viewport or annotation that
     /// is its own object and is also held by a page outside `indices` (or
@@ -111,14 +110,14 @@ impl PageOpsMut<'_> {
     pub fn scale_pages(
         &mut self,
         indices: &[usize],
-        request: &crate::pageops::ScaleRequest,
-    ) -> Result<crate::pageops::ScaleReport, EditError> {
-        Ok(pdfcer_pageops::verbs::scale_pages(
+        request: &crate::ScaleRequest,
+    ) -> Result<crate::ScaleReport, H::Error> {
+        Ok(crate::verbs::scale_pages(
             self.session,
             indices,
             request,
             |s| {
-                pdfcer_dimension::verbs::read_model(&s.core)
+                pdfcer_dimension::verbs::read_model(s.core())
                     .dimensions()
                     .iter()
                     .filter_map(|d| d.annot)
@@ -128,11 +127,11 @@ impl PageOpsMut<'_> {
     }
 }
 
-impl PageOps<'_> {
+impl<H: PageHost> PageOps<'_, H> {
     /// The existing measurement scales (indirect `/Measure` objects used by
     /// a page's viewports or annotations) whose rectilinear conversion
-    /// factor equals `factor` within [`FACTOR_TOLERANCE`](crate::pageops::shared_measure::FACTOR_TOLERANCE), for choosing a
-    /// [`SharedMeasure::Reuse`](crate::pageops::SharedMeasure) target.
+    /// factor equals `factor` within [`FACTOR_TOLERANCE`](crate::shared_measure::FACTOR_TOLERANCE), for choosing a
+    /// [`SharedMeasure::Reuse`](crate::SharedMeasure) target.
     /// Read-only.
     ///
     /// `factor` is the number the scaled page's `/X` first number format
@@ -141,13 +140,8 @@ impl PageOps<'_> {
     /// # Errors
     ///
     /// [`EditError::PageTree`] when the page tree cannot be walked.
-    pub fn matching_measures(
-        &self,
-        factor: f64,
-    ) -> Result<Vec<crate::pageops::MatchingMeasure>, EditError> {
-        Ok(crate::pageops::matching_measures(
-            &self.session.core,
-            factor,
-        )?)
+    pub fn matching_measures(&self, factor: f64) -> Result<Vec<crate::MatchingMeasure>, H::Error> {
+        Ok(crate::matching_measures(self.session.core(), factor)
+            .map_err(PageEditError::PageTree)?)
     }
 }

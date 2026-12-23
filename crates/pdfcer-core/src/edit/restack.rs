@@ -20,7 +20,7 @@ impl ObjectsMut<'_> {
     /// Move page objects **to the front, to the back, or one step forward or
     /// backward** in paint order — one command, one undo entry
     /// ([`CommandKind::RestackObjects`]). Indices are into
-    /// [`Self::page_objects`]`(page_index).objects`.
+    /// `Self::page_objects``(page_index).objects`.
     ///
     /// Each moved object's bytes are spliced to the new position wrapped in
     /// `q … Q` that rebuilds the graphics state it was painted under (CTM,

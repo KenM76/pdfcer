@@ -12,6 +12,7 @@ mod reuse;
 mod sign;
 mod sign_dict;
 mod sign_finish;
+pub mod signing_handle;
 mod timestamp;
 
 pub use ltv::add_validation_material;

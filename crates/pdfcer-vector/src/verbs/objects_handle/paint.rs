@@ -1,9 +1,8 @@
 //! Changing a page object's fill and stroke paint.
 
-use super::ObjectsMut;
-use crate::edit::*;
+use super::*;
 
-impl ObjectsMut<'_> {
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Recolour** page objects (`Pass 219.0`), at a consuming shell's
     /// request.
     ///
@@ -12,7 +11,7 @@ impl ObjectsMut<'_> {
     /// `None` leaves that channel alone. A colour is written in the device
     /// space it names (`g`/`rg`/`k`, `G`/`RG`/`K`), so a CMYK or grey path
     /// recoloured in its own space stays in it; an RGB
-    /// [`crate::vector::Rgb`] swatch passes as `rgb.into()`. Passing both changes both in one
+    /// [`crate::Rgb`] swatch passes as `rgb.into()`. Passing both changes both in one
     /// command and one undo entry; passing neither is a no-op that still
     /// reports which objects it would have refused, so a shell can drive the
     /// control's enabled state without making an edit.
@@ -43,8 +42,8 @@ impl ObjectsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`EditError::PageOutOfRange`] — no such page.
-    /// - [`EditError::VectorEditNoContents`] — the page has nothing to edit.
+    /// - `EditError::PageOutOfRange` — no such page.
+    /// - `EditError::VectorEditNoContents` — the page has nothing to edit.
     /// - A vector-edit error when an index is out of range. Every index is
     ///   resolved BEFORE anything is planned, so a bad one refuses the whole
     ///   call rather than recolouring the prefix that happened to resolve.
@@ -53,16 +52,16 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         object_indices: &[usize],
-        fill: Option<crate::annot_author::Color>,
-        stroke: Option<crate::annot_author::Color>,
-    ) -> Result<PaintOutcome, EditError> {
-        pdfcer_vector::verbs::paint::set_object_paint(
+        fill: Option<Color>,
+        stroke: Option<Color>,
+    ) -> Result<PaintOutcome, H::Error> {
+        crate::verbs::paint::set_object_paint(
             &mut *self.session,
             page_index,
             object_indices,
             fill,
             stroke,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

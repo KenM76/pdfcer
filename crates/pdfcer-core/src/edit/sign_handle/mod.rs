@@ -11,12 +11,10 @@ mod census;
 #[cfg(feature = "signing")]
 #[cfg(feature = "signing")]
 mod host;
-#[cfg(feature = "signing")]
-mod ltv;
-#[cfg(feature = "signing")]
-mod sign;
 
 use crate::edit::*;
+#[cfg(feature = "signing")]
+use pdfcer_sign::verbs::signing_handle as handle;
 
 /// Read-only signature queries; a `Copy` borrow from [`EditSession::signing`].
 #[derive(Debug, Clone, Copy)]
@@ -24,12 +22,10 @@ pub struct Signing<'a> {
     pub(in crate::edit) session: &'a EditSession,
 }
 
-/// Signing and validation-material edits, from [`EditSession::signing_mut`].
+/// Signing edits, from [`EditSession::signing_mut`]; the verbs live in
+/// `pdfcer_sign::verbs::signing_handle`.
 #[cfg(feature = "signing")]
-#[derive(Debug)]
-pub struct SigningMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
-}
+pub type SigningMut<'a> = handle::SigningMut<'a, EditSession>;
 
 impl EditSession {
     /// The signature queries of this session.
@@ -40,7 +36,7 @@ impl EditSession {
     /// The signing edits of this session.
     #[cfg(feature = "signing")]
     pub const fn signing_mut(&mut self) -> SigningMut<'_> {
-        SigningMut { session: self }
+        SigningMut::new(self)
     }
 }
 

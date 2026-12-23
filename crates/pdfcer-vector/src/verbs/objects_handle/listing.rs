@@ -1,12 +1,11 @@
 //! Listing a page's editable objects.
 
-use super::ObjectsMut;
-use crate::edit::*;
+use super::*;
 
-impl ObjectsMut<'_> {
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **The page's vector objects, decomposed — memoised** (`Pass 181.0`).
     ///
-    /// The same model [`crate::vector::decompose_page`] returns for
+    /// The same model [`crate::decompose_page`] returns for
     /// `self.view()`, which is what a shell calls today, but cached: a second
     /// call against unchanged content is free, and — the point — **the
     /// editing verbs consult the same cache**, so a shell that decomposed a
@@ -41,14 +40,14 @@ impl ObjectsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::PageOutOfRange`] for an unknown page;
-    /// [`EditError::VectorEditNoContents`] for a page with no content stream;
-    /// [`EditError::VectorEditContent`] if the content cannot be decoded.
+    /// `EditError::PageOutOfRange` for an unknown page;
+    /// `EditError::VectorEditNoContents` for a page with no content stream;
+    /// `EditError::VectorEditContent` if the content cannot be decoded.
     pub fn page_objects(
         &mut self,
         page_index: usize,
-    ) -> Result<std::sync::Arc<crate::vector::PageObjects>, EditError> {
-        pdfcer_vector::verbs::listing::list_page_objects(&mut *self.session, page_index)
-            .map_err(EditError::from)
+    ) -> Result<std::sync::Arc<crate::PageObjects>, H::Error> {
+        crate::verbs::listing::list_page_objects(&mut *self.session, page_index)
+            .map_err(H::Error::from)
     }
 }
