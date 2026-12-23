@@ -4,9 +4,8 @@
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
 use crate::object::{Dict, ObjId};
-use crate::page_tree::{self, Page};
 use crate::span::ByteSpan;
-use crate::vector::{ImageObject, Matrix, PageObjects, decompose_page};
+use crate::vector::ImageObject;
 use crate::view::DocumentView;
 use pdfcer_deskew::DeskewHost;
 pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
@@ -108,27 +107,6 @@ impl EditSession {
 
 /// The page `page_index` of `view` and its decomposition, as
 /// [`EditSession::page_objects`] builds it on the session's own view.
-fn view_page_objects(
-    view: &DocumentView<'_>,
-    page_index: usize,
-) -> Result<(Page, PageObjects), EditError> {
-    let mut pages = page_tree::pages_in(view.graph())?;
-    let count = pages.len();
-    if page_index >= count {
-        return Err(EditError::PageOutOfRange {
-            index: page_index,
-            count,
-        });
-    }
-    let page = pages.swap_remove(page_index);
-    if page.contents.is_empty() {
-        return Err(EditError::VectorEditNoContents { page_index });
-    }
-    let model =
-        decompose_page(view, &page, Matrix::IDENTITY).map_err(EditError::VectorEditContent)?;
-    Ok((page, model))
-}
-
 /// [`EditSession::page_scan_image`] on any [`DocumentView`], read-only: the
 /// index, into [`decompose_page`]`(view, page, Matrix::IDENTITY)`, of the
 /// page's largest image by area. On [`EditSession::view`] it is the index
@@ -142,9 +120,7 @@ pub fn page_scan_image(
     view: &DocumentView<'_>,
     page_index: usize,
 ) -> Result<Option<usize>, EditError> {
-    Ok(pdfcer_deskew::largest_image(
-        &view_page_objects(view, page_index)?.1,
-    ))
+    Ok(pdfcer_deskew::view_page_scan_image(view, page_index)?)
 }
 
 /// [`EditSession::detect_image_skew`] on any [`DocumentView`], read-only:
@@ -167,9 +143,11 @@ pub fn detect_image_skew(
     page_index: usize,
     object_index: usize,
 ) -> Result<Option<SkewEstimate>, EditError> {
-    let (page, model) = view_page_objects(view, page_index)?;
-    let placed = super::image_replace::placed_image(&model, object_index)?;
-    Ok(pdfcer_deskew::detect_skew_of(view, placed, page.resources)?)
+    Ok(pdfcer_deskew::view_detect_image_skew(
+        view,
+        page_index,
+        object_index,
+    )?)
 }
 
 /// The image-placement half of `pdfcer-deskew`'s verbs.

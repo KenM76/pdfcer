@@ -47,6 +47,23 @@ impl From<pdfcer_deskew::DeskewFault> for EditError {
     }
 }
 
+impl From<pdfcer_deskew::PlacedFault> for EditError {
+    fn from(f: pdfcer_deskew::PlacedFault) -> Self {
+        use pdfcer_deskew::PlacedFault as P;
+        match f {
+            P::PageTree(e) => Self::PageTree(e),
+            P::PageOutOfRange { index, count } => Self::PageOutOfRange { index, count },
+            P::NoContents { page_index } => Self::VectorEditNoContents { page_index },
+            P::Content(e) => Self::VectorEditContent(e),
+            P::ObjectOutOfRange { index, count } => {
+                pdfcer_vector::VectorEditError::ObjectOutOfRange { index, count }.into()
+            }
+            P::NotAnImage { index, kind } => Self::ReplaceImageOnOther { index, kind },
+            P::Deskew(f) => f.into(),
+        }
+    }
+}
+
 impl From<pdfcer_print_ready::FlattenFault> for EditError {
     fn from(f: pdfcer_print_ready::FlattenFault) -> Self {
         match f {
