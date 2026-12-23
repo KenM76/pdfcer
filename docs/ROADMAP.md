@@ -116,7 +116,21 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 926.0 — the page, object and signing handles leave `pdfcer-core` for `pdfcer-pageops` / `pdfcer-vector` / `pdfcer-sign` — SHIPPED `657e3bfd` (merge into `x-filing`), 2026-12-23 (1973rd filing; crate moves, no capability)
+### Pass 927.0 — the PDF/X conversion and the PDF/UA fixup run leave `pdfcer-core` for `pdfcer-preflight` — SHIPPED `50bccce6` (merge into `x-filing`), 2026-12-23 (1974th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **25,947 -> 25,646** on the corrected count (-301 = 25,947 - 25,646). One new layering edge: `pdfcer-preflight` -> `pdfcer-pageops` (the PDF/X move needs `PageBoxEdit` for inferred trim boxes), recorded in `tools/crate-layering.toml`. No manifest dependency change outside workspace crates (`cargo tree` unchanged). `EditSession`'s public signatures and docs unchanged. No `FEATURES.md` change (`xc: none "pure relocation"`; core and cli boxes unchanged).
+- `3baf2236`: the PDF/X conversion -> `pdfcer-preflight` `verbs/pdfx_convert.rs`, with a `ConversionHost` shared with the PDF/A side in `conversion_host.rs`.
+- `5f7c0250`: the PDF/UA fixup run -> `verbs/pdfua_fix.rs` behind `PdfuaFixHost`.
+- `b8ab3cb3`: clippy arithmetic and `needless_question_mark` fixes in the moved verbs. `521b96b0`: rustfmt module order. `0613d5e4`: the layering edge listed. `50bccce6`: the lead's merge.
+- **Skipped, remaining debt:**
+  - PDF/A conversion: moving it makes a `pdfcer-preflight` -> `pdfcer-fontsub` -> `pdfcer-preflight` cycle, because `PdfaConversion` / `PdfaEngines` embed fontsub's `EmbedRequest` / `EmbedPlan`.
+  - `compare_marks`: moving it changes a public error type, because `ResultError::Pages` carries `EditError`, which `pdfcer-compare` cannot name.
+  - `image_replace`, `hairlines`, `format_batch`: not attempted.
+- **Verification, lead's merged verify on `50bccce6`:** workspace clippy `-D warnings` clean (both passes); core 4,483 passed / 0 failed; preflight + pageops 161 / 0 (doctests included); CLI 1,237 / 0; rustfmt clean; project gates 0 failures; rustdoc `-Dwarnings` clean.
+- **CLI A/B (worker):** fix-pdfua parts 1 and 2 with `--verify-undo`, convert-pdfx `x-4` and `x-1a:2003`, and `preflight --fix --fix-suggested` for pdfua-1 and pdfx-4; 2,556 jobs per run over 426 fixtures. The two base runs differed only in output-file sha256 for the PDF/X conversions and two ua1 runs (bytes vary run to run; exit code, stdout, stderr identical). Head vs base: 0 differences outside that noise.
+- Next: `Pass 928.0` in progress (`text_handle` -> `pdfcer-text-edit`, and the region moves; worker running). Next free `929.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 926.0 — the page, object and signing handles leave `pdfcer-core` for `pdfcer-pageops` / `pdfcer-vector` / `pdfcer-sign` — SHIPPED `657e3bfd` (merge into `x-filing`; pushed as `4e778dc4`, CI green per the 1974th filing), 2026-12-23 (1973rd filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **28,170 -> 25,947** on the corrected count (-2,223 = 28,170 - 25,947). No new layering edge, no public signature change; `tools/crate-layering.toml` unchanged. No `FEATURES.md` change (`xc: none`, "pure relocation").
 - `297bed19`: `page_handle` -> `pdfcer-pageops`.

@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-23 (1974th filing) — `Pass 927.0` SHIPPED, the PDF/X conversion and PDF/UA fixup leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 927.0`, merge `50bccce6` on `x-filing`; commits `3baf2236` (PDF/X conversion -> `pdfcer-preflight` `verbs/pdfx_convert.rs`, shared `ConversionHost` in `conversion_host.rs`), `5f7c0250` (PDF/UA fixup run -> `verbs/pdfua_fix.rs` behind `PdfuaFixHost`), `b8ab3cb3` (clippy fixes), `0613d5e4` (layering edge `pdfcer-preflight` -> `pdfcer-pageops`, for `PageBoxEdit`), `521b96b0` (rustfmt). Core **25,947 -> 25,646** (-301). `926.0` is pushed as `4e778dc4`, CI green. `EditSession` public signatures unchanged.
+- **Verification:** lead's merged verify on `50bccce6` green (clippy, core 4,483 / 0, preflight + pageops 161 / 0, CLI 1,237 / 0, fmt, gates, rustdoc). Worker CLI A/B 2,556 jobs per run over 426 fixtures: 0 differences beyond sha256 noise on PDF/X outputs and two ua1 runs.
+- **Skipped, debt:** PDF/A conversion (preflight -> fontsub -> preflight cycle via `EmbedRequest` / `EmbedPlan`); `compare_marks` (`ResultError::Pages` carries `EditError`, public error type would change); `image_replace`, `hairlines`, `format_batch` not attempted.
+- **In progress:** `Pass 928.0` (`text_handle` -> `pdfcer-text-edit`, and the region moves; worker running). Next free `929.0`, decision `236`.
+- **`FEATURES.md`: no rows change** (`xc: none "pure relocation"`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1973rd filing) — `Pass 926.0` SHIPPED, the page, object and signing handles leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 926.0`, merge `657e3bfd` on `x-filing`; commits `297bed19` (`page_handle` -> `pdfcer-pageops`), `db243e75` (`object_handle`: list, move, transform, delete, paint, copy, cut -> `pdfcer-vector`; `paste_objects` and `paste_objects_on_layer` stay in core as session-bound clipboard state, core wraps the mut handle), `7a61ad30` (`SigningMut` edits -> `pdfcer-sign`; the read-only `Signing` stays in core because it reads the session graph; a host hook supplies the error mapping), `7c9ddc32` (rustfmt), `9a8b6f58` (doc links to moved object verbs to plain code). `outline_handle` had already left core (`pdfcer-annot`). No new edge, no public signature change. Core **28,170 -> 25,947** (-2,223). `925.0` (`46529f32`) is pushed as `bb915147`, CI green.
