@@ -4061,14 +4061,6 @@ impl EditSession {
         self.commit(command);
         Ok(plan)
     }
-
-    // ---- private helpers ----
-
-    /// Resolve an optional object (following one indirect reference) to an
-    /// owned clone, overlay-aware.
-    fn deref_value(&self, obj: Option<&Object>) -> Option<Object> {
-        self.core.deref(obj).cloned()
-    }
 }
 
 // =====================================================================

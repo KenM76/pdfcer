@@ -8,6 +8,7 @@
 
 pub mod add;
 pub mod block;
+pub mod content_mark;
 pub mod fontwrites;
 pub mod format;
 pub mod host;
