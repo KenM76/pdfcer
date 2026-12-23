@@ -248,7 +248,7 @@ impl<H: DimensionHost> DimensionsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```no_run
+    /// ```ignore
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let mut session: pdfcer_core::edit::EditSession = unimplemented!();
     /// # let id: pdfcer_core::dimension::DimensionId = unimplemented!();

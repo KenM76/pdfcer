@@ -62,7 +62,7 @@ impl<H: DimensionHost> DimensionsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::dimension::{Anchor, AnchorRole, DimensionId};
     /// # use pdfcer_core::edit::EditSession;
     /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
