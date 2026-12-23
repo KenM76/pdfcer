@@ -14,9 +14,7 @@ use super::host::TextHost;
 use super::splice::text_edit_command;
 use crate::edit::EditPlanTarget;
 use crate::edit::EditTarget;
-use crate::format::{
-    PlannedFormat, is_locational_format_error, plan_format_target, walk_target,
-};
+use crate::format::{PlannedFormat, is_locational_format_error, plan_format_target, walk_target};
 use crate::format_plan::splice_batch;
 use crate::{
     FormatBatch, FormatBatchError, FormatError, FormatOptions, FormatReport, FormatRequest,
@@ -114,9 +112,7 @@ fn plan_once<H: TextHost>(
                 plans.push(p);
             }
             Ok(_) => return Ok(None),
-            Err(e)
-                if matches!(req.target, EditTarget::Auto) && is_locational_format_error(&e) =>
-            {
+            Err(e) if matches!(req.target, EditTarget::Auto) && is_locational_format_error(&e) => {
                 return Ok(None);
             }
             Err(e) => return Err(at(i, e)),
@@ -195,7 +191,6 @@ fn once_order(reqs: &[FormatRequest]) -> Option<Vec<usize>> {
     });
     disjoint.then_some(order)
 }
-
 
 /// Apply many format requests as one command and one undo entry; see
 /// `TextEditsMut::format_texts` in `pdfcer-core` for the contract.

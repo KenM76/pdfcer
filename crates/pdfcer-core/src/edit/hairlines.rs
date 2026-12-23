@@ -6,8 +6,8 @@ use super::{EditError, EditSession};
 use crate::preflight::HAIRLINES_NOT_COVERED;
 #[cfg(doc)]
 use crate::vector::VectorEditError;
-pub use pdfcer_preflight::verbs::hairline_fix::HairlineFixReport;
 use pdfcer_preflight::verbs::hairline_fix::HairlineFixHost;
+pub use pdfcer_preflight::verbs::hairline_fix::HairlineFixReport;
 
 impl EditSession {
     /// Widen every stroke on `pages` (0-based; duplicates ignored) that prints

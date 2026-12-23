@@ -3094,7 +3094,6 @@ impl EditSession {
             self, source, value, mapping, scratch,
         )?)
     }
-
 }
 
 pub(crate) use pdfcer_model::reach::reachable;
