@@ -109,14 +109,15 @@ fn fix_page_hairlines<H: HairlineFixHost>(
         .into_iter()
         .filter(|h| matches!(h.target, FindingTarget::PageObject(_)))
         .collect();
-    let mut changed = 0;
+    let mut changed: usize = 0;
     if !top.is_empty() {
         widen_page_objects(host, page_index, &top, min, report)?;
-        changed += top.len();
+        changed = changed.saturating_add(top.len());
     }
     // Every pass widens one invocation, so it cannot be thin again; the
     // bound guards a planner that leaves a stroke unchanged.
-    let bound = invocation_count(&*page_objects::<H, ObjectEditError>(host, page_index)?) + 1;
+    let bound =
+        invocation_count(&*page_objects::<H, ObjectEditError>(host, page_index)?).saturating_add(1);
     for _ in 0..bound {
         let objs = page_objects::<H, ObjectEditError>(host, page_index)?;
         let group = first_thin_invocation(&objs, min);
@@ -141,9 +142,11 @@ fn fix_page_hairlines<H: HairlineFixHost>(
                 )
             },
         )?;
-        report.zero_width += group.iter().filter(|(_, h)| h.zero_width).count();
-        report.changed += group.len();
-        changed += group.len();
+        report.zero_width = report
+            .zero_width
+            .saturating_add(group.iter().filter(|(_, h)| h.zero_width).count());
+        report.changed = report.changed.saturating_add(group.len());
+        changed = changed.saturating_add(group.len());
         report.forms.push(outcome);
     }
     Ok(changed)
@@ -191,8 +194,10 @@ fn widen_page_objects<H: HairlineFixHost>(
         &mut disclosures,
     )?;
     apply::commit(host, command);
-    report.changed += thin.len();
-    report.zero_width += thin.iter().filter(|h| h.zero_width).count();
+    report.changed = report.changed.saturating_add(thin.len());
+    report.zero_width = report
+        .zero_width
+        .saturating_add(thin.iter().filter(|h| h.zero_width).count());
     report.disclosures.extend(disclosures);
     Ok(())
 }
