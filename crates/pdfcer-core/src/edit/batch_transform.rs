@@ -88,7 +88,7 @@ fn distinct<T: Clone>(items: &[T], id: impl Fn(&T) -> ObjId) -> Vec<T> {
 
 impl AnnotationsMut<'_> {
     /// **Scale several annotations** about one `anchor` by `(sx, sy)` as ONE
-    /// undo entry: the multi-selection form of [`Self::resize_annotation`],
+    /// undo entry: the multi-selection form of [`resize_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::resize_annotation),
     /// with that verb's rules for each member.
     ///
     /// Each target carries its own [`ResizeOptions`] (a stamp's options
@@ -124,7 +124,7 @@ impl AnnotationsMut<'_> {
 
     /// **Rotate several annotations** about one `pivot` by `degrees`
     /// (counter-clockwise, default user space) as ONE undo entry: the
-    /// multi-selection form of [`Self::rotate_annotation`], with that verb's
+    /// multi-selection form of [`rotate_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::rotate_annotation), with that verb's
     /// rules for each member. Partial results as for
     /// [`Self::resize_annotations`].
     ///
