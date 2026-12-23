@@ -116,7 +116,22 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 928.0 — the content-mark and form-group bodies leave `pdfcer-core` for `pdfcer-text-edit` / `pdfcer-vector` — SHIPPED `cb7fb01e` (merge into `x-filing`; lead's fix-up `1652a583`), 2026-12-23 (1975th filing; crate moves, no capability)
+### Pass 929.0 — the image-replace, hairline, format-batch and history-codec bodies leave `pdfcer-core` for `pdfcer-deskew` / `pdfcer-preflight` / `pdfcer-text-edit` / `pdfcer-session` — SHIPPED `48969912` (lead's merge into `x-filing`), 2026-12-23 (1976th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **24,999 -> 24,263** on the corrected count, measured on the merge (-736 = 24,999 - 24,263). No new layering edge. `EditSession`'s public signatures and docs unchanged; `HistoryError` and `HistoryImport` re-exported at the same core path. No `FEATURES.md` change (`xc: none "pure relocation"`).
+- `34d0114a`: the replace-image verb body -> `pdfcer-deskew` (new `replace.rs`). Core `edit/image_replace.rs` keeps the wrapper and the `ImageReplaceHost` impl.
+- `72a1c259`: the hairline-fix verb body -> `pdfcer-preflight`. `guard` and `page_at` in `pdfcer-vector` become `pub` (additive). The dead `EditSession::wrap_leaves` and `image_disclosures` are removed.
+- `161931ac`: the `format_texts` body -> `pdfcer-text-edit` over `TextHost`. The wrapper and its doctest stay in core.
+- `b31f409a`: the history export/import codec -> `pdfcer-session` (new `history_transfer.rs`). The base SHA-256 is computed in core and passed in, so `pdfcer-session` gains no dependency. The commit also applies rustfmt.
+- `26a1409e`: the hairline counters saturate, because `pdfcer-preflight` denies `arithmetic_side_effects`. `48969912`: the lead's merge.
+- **Skipped, remaining debt:**
+  - `editable_placed_image`, `repoint_image_placement`, `placed_image`: use core internals and are shared with deskew and `optimize_fragments`; stay in core.
+  - History's wrapper state: `redacted`, `redaction_pending`, `page_memo` and the text-walk cache stay in core.
+- **Verification, lead's merged verify on `48969912`:** workspace clippy `-D warnings` clean (both passes); core 4,483 passed / 0 failed; vector, text-edit, deskew, preflight, session 561 / 0; CLI 1,237 / 0; rustfmt over all tracked files 0; project gates 0 failures; rustdoc broken-link check 0.
+- **Worker CLI A/B**, base `cb7fb01e`: 426 fixtures x 4 jobs = 1,704 jobs per run (`fix-hairlines`, `fix-hairlines --min-width 50`, `replace-image` on objects 1 and 2). Base vs base differed in 0 files; base vs head 0. Reach: `--min-width 50` widened strokes in 26 files (one inside a form); the default width changed nothing; `replace-image` saved 37 outputs. **Coverage gap:** no CLI subcommand reaches `format_texts` or the history codec, so only core tests cover them.
+- Next: `Pass 930.0` in progress (3-5 of `edit/` batch, batch_transform, the ce dimension paste carry and anchor paste, decoration_refresh, bake_appearances, printer_marks and the optimize remainder; worker running). Next free `931.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 928.0 — the content-mark and form-group bodies leave `pdfcer-core` for `pdfcer-text-edit` / `pdfcer-vector` — SHIPPED `cb7fb01e` (merge into `x-filing`; lead's fix-up `1652a583`; pushed as `16da225d`, CI green per the 1976th filing), 2026-12-23 (1975th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **25,646 -> 24,999** on the corrected count, measured on the merge (-647 = 25,646 - 24,999). No manifest change and no new layering edge. `EditSession`'s public signatures and docs unchanged. No `FEATURES.md` change (`xc: none "pure relocation"`).
 - `2ff8231f`: the content-mark bodies (layer and hand-signature marking of what an add verb wrote) -> `pdfcer-text-edit` `verbs/content_mark.rs`. The internal vector verb error `ObjectEditError` gains a `HandSignature` variant, mapped variant-for-variant onto the existing `EditError::HandSignature` in `pdfcer-edit-error`.
