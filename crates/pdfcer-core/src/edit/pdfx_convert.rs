@@ -2,18 +2,17 @@
 //! order, the claim is written, and the result is validated before the
 //! claim is allowed to stay.
 
-use super::{CommandKind, CropBoxEdit, EditError, EditSession, PageBox, PageBoxEdit};
-use crate::page_tree::{BoxResolution, Rect};
-use crate::preflight::{
-    Check, ColourFamily, PdfxLevel, Profile, ProfileRule, Severity, validate_pdfx,
-};
+use super::{EditError, EditSession, PageBoxEdit};
+use crate::page_tree::Page;
+use crate::preflight::PdfxLevel;
+#[cfg(doc)]
+use crate::preflight::validate_pdfx;
 use crate::prepress::{
-    ColourConversion, ColourConverter, ColourDestination, ConvertScope, PdfxConversion,
-    PdfxConversionReport,
+    ColourConversion, ColourConverter, ConvertColoursReport, ConvertScope, InkEditReport,
+    InkSelection, PdfxConversion, PdfxConversionReport,
 };
 use crate::transparency::TransparencyFlattener;
-use pdfcer_preflight::verbs::conversion_txn::{Settlement, Staged, run_conversion, settle_claim};
-use pdfcer_print_ready::InkHost as _;
+use pdfcer_preflight::verbs::pdfx_convert::{self as pdfx, PdfxHost};
 
 impl EditSession {
     /// Convert the document to PDF/X `level` for `conversion`'s printing
@@ -96,216 +95,26 @@ impl EditSession {
         flattener: &dyn TransparencyFlattener,
         converter: &dyn ColourConverter,
     ) -> Result<PdfxConversionReport, EditError> {
-        debug_assert!(
-            !self.in_undo_group(),
-            "convert_to_pdfx reverts its own entries"
-        );
-        self.check_ink_edit()?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        let mut report = PdfxConversionReport::new(level, validate_pdfx(&self.view(), level));
-        let staged = run_conversion(
-            self,
-            CommandKind::ConvertToPdfx,
-            &mut report,
-            |s, r| s.pdfx_steps(level, conversion, flattener, converter, r),
-            |s, r| s.write_pdfx_claim(level, conversion, r),
-        )?;
-        report.validation = validate_pdfx(&self.view(), level);
-        report.after = report.validation.verdict();
-        self.settle_pdfx_claim(conversion, staged, &mut report);
-        Ok(report)
-    }
-
-    /// Keep the claim when the validation allows it; otherwise take it,
-    /// and the steps unless asked to keep them, back.
-    fn settle_pdfx_claim(
-        &mut self,
-        conversion: &PdfxConversion,
-        staged: Staged,
-        report: &mut PdfxConversionReport,
-    ) {
-        let failed = report
-            .validation
-            .preflight
-            .findings
-            .iter()
-            .filter(|f| f.severity == Severity::Error)
-            .count();
-        let settlement = Settlement {
-            verdict: report.after.into(),
-            claim: report.level.claim(),
-            require_conforms: conversion.require_conforms,
-            keep_partial: conversion.keep_partial,
-            failed,
-        };
-        let settled = settle_claim(
-            self,
-            CommandKind::ConvertToPdfx,
-            &settlement,
-            staged,
-            &mut report.disclosures,
-        );
-        report.claimed = settled.claimed;
-        report.kept_partial = settled.kept_partial;
-    }
-
-    /// Steps 1 to 4 of [`Self::convert_to_pdfx`], inside its undo group.
-    fn pdfx_steps(
-        &mut self,
-        level: PdfxLevel,
-        conversion: &PdfxConversion,
-        flattener: &dyn TransparencyFlattener,
-        converter: &dyn ColourConverter,
-        report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
-        if level != PdfxLevel::X4 {
-            let flat = self.flatten_every_page(
-                &conversion.flatten,
-                flattener,
-                &mut report.steps,
-                &mut report.disclosures,
-            )?;
-            report.flatten = Some(flat);
-        }
-        if let Some(inks) = &conversion.spot_to_process {
-            let spot = self.spot_to_process(inks)?;
-            report.steps.push(format!(
-                "Converted spot inks to process: {} colour space(s) changed.",
-                spot.spaces
-            ));
-            for r in &spot.refused {
-                report
-                    .disclosures
-                    .push(format!("Spot ink \"{}\" left: {}", r.ink, r.reason));
-            }
-            report.disclosures.extend(spot.disclosures.iter().cloned());
-            report.spot_to_process = Some(spot);
-        }
-        self.pdfx_colours(level, conversion, converter, report)?;
-        self.settle_pdfx_intent(&conversion.intent, report)?;
-        if conversion.infer_trim_boxes {
-            self.infer_trim_boxes(report)?;
-        }
-        Ok(())
-    }
-
-    /// Step 3: convert what `level` forbids to the intent's profile and
-    /// embed it as the `/GTS_PDFX` output intent.
-    fn pdfx_colours(
-        &mut self,
-        level: PdfxLevel,
-        conversion: &PdfxConversion,
-        converter: &dyn ColourConverter,
-        report: &mut PdfxConversionReport,
-    ) -> Result<(), EditError> {
-        let destination = ColourDestination::Profile(conversion.intent.profile.clone());
-        let mut colours = ColourConversion::new(destination);
-        colours.intent = conversion.rendering_intent;
-        colours.embed_output_intent = Some("GTS_PDFX".to_owned());
-        if matches!(level, PdfxLevel::X1a2001 | PdfxLevel::X1a2003) {
-            colours.grey = self.draws_calibrated_grey();
-            if colours.grey {
-                report.disclosures.push(
-                    "CalGray or ICC grey is drawn, which X-1a forbids, so every grey \
-                     (DeviceGray too) was converted to the output profile."
-                        .to_owned(),
-                );
-            }
-        } else {
-            colours.icc_rgb = false;
-            colours.cal_rgb = false;
-            colours.lab = false;
-        }
-        let done = self.convert_colours(&ConvertScope::All, &colours, converter)?;
-        let families: Vec<&str> = done.by_source.iter().map(|c| c.source.name()).collect();
-        report.steps.push(if families.is_empty() {
-            "No colour needed converting.".to_owned()
-        } else {
-            format!(
-                "Converted {} to the output profile ({} object(s) changed).",
-                families.join(", "),
-                done.changed.len()
-            )
-        });
-        for u in &done.unconverted {
-            report.disclosures.push(match u.object {
-                Some(id) => format!("Not converted, {id} R: {}", u.reason),
-                None => format!("Not converted: {}", u.reason),
-            });
-        }
-        report.disclosures.extend(done.disclosures.iter().cloned());
-        report.colours = Some(done);
-        Ok(())
-    }
-
-    /// Whether anything drawn is `CalGray` or ICC grey.
-    fn draws_calibrated_grey(&self) -> bool {
-        let profile = Profile {
-            name: "calibrated grey".to_owned(),
-            description: String::new(),
-            rules: vec![ProfileRule::new(
-                "grey",
-                Check::ColourSpaceUsed {
-                    families: vec![ColourFamily::CalGray, ColourFamily::IccGray],
-                },
-                Severity::Info,
-            )],
-        };
-        !crate::preflight::run(&self.view(), &profile)
-            .findings
-            .is_empty()
-    }
-
-    /// Step 4: a `/TrimBox` equal to the crop box where neither a trim nor
-    /// an art box is written.
-    fn infer_trim_boxes(&mut self, report: &mut PdfxConversionReport) -> Result<(), EditError> {
-        let mut edits = Vec::new();
-        for (i, page) in self.pages()?.iter().enumerate() {
-            let defaulted = |r: BoxResolution| r == BoxResolution::Defaulted;
-            if !defaulted(page.trim_box_resolution) || !defaulted(page.art_box_resolution) {
-                continue;
-            }
-            let crop = page.crop_box;
-            if !defaulted(page.bleed_box_resolution) && !contains(page.bleed_box, crop) {
-                report.disclosures.push(format!(
-                    "Page {}: no trim box was written; the crop box lies outside the \
-                     bleed box, so the finished size cannot be determined.",
-                    i + 1
-                ));
-                continue;
-            }
-            edits.push(PageBoxEdit::new(i, PageBox::Trim, CropBoxEdit::Set(crop)));
-            report.trim_boxes.push(i);
-        }
-        if edits.is_empty() {
-            return Ok(());
-        }
-        self.page_ops_mut().set_page_boxes(&edits)?;
-        let pages: Vec<String> = report
-            .trim_boxes
-            .iter()
-            .map(|i| (i + 1).to_string())
-            .collect();
-        report.steps.push(format!(
-            "Wrote a TrimBox on {} page(s).",
-            report.trim_boxes.len()
-        ));
-        report.disclosures.push(format!(
-            "Inferred: the TrimBox of page(s) {} is the crop box, the finished size the \
-             file implied (ISO 32000-2 Table 30); check it against the job.",
-            pages.join(", ")
-        ));
-        Ok(())
+        pdfx::convert_to_pdfx(self, level, conversion, flattener, converter)
     }
 }
 
-/// `outer` contains `inner`.
-fn contains(outer: Rect, inner: Rect) -> bool {
-    outer.llx <= inner.llx
-        && outer.lly <= inner.lly
-        && outer.urx >= inner.urx
-        && outer.ury >= inner.ury
+impl PdfxHost for EditSession {
+    fn spot_to_process(&mut self, selection: &InkSelection) -> Result<InkEditReport, EditError> {
+        EditSession::spot_to_process(self, selection)
+    }
+    fn convert_colours(
+        &mut self,
+        scope: &ConvertScope,
+        conversion: &ColourConversion,
+        converter: &dyn ColourConverter,
+    ) -> Result<ConvertColoursReport, EditError> {
+        EditSession::convert_colours(self, scope, conversion, converter)
+    }
+    fn pages(&self) -> Result<Vec<Page>, EditError> {
+        Ok(EditSession::pages(self)?)
+    }
+    fn set_page_boxes(&mut self, edits: &[PageBoxEdit]) -> Result<(), EditError> {
+        self.page_ops_mut().set_page_boxes(edits).map(|_| ())
+    }
 }

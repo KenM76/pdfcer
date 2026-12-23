@@ -1566,6 +1566,7 @@ dependencies = [
  "pdfcer-json",
  "pdfcer-metadata",
  "pdfcer-model",
+ "pdfcer-pageops",
  "pdfcer-prepress",
  "pdfcer-samples",
  "pdfcer-session",

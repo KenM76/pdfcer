@@ -3,8 +3,10 @@
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, PageTabs};
 use crate::object::{Name, Object};
-use crate::preflight::{PdfuaPart, lang_well_formed};
+use crate::preflight::{PdfuaPart, PdfuaReport, lang_well_formed};
 use crate::textstring::{decode_text_string, encode_text_string};
+use pdfcer_preflight::verbs::pdfua_fix::{self as pdfua, ArtifactSummary, PdfuaFixHost};
+use pdfcer_preflight::verbs::ua_title::{self, TitleOutcome};
 
 pub use pdfcer_preflight::{
     FixPdfuaOptions, FixPdfuaReport, PdfuaFixup, PdfuaFixupOutcome, PdfuaFixupResult,
@@ -135,163 +137,44 @@ impl EditSession {
         part: PdfuaPart,
         options: &FixPdfuaOptions,
     ) -> Result<FixPdfuaReport, EditError> {
-        self.check_metadata_edit()?;
-        let mut results = Vec::new();
-        let mut disclosures = Vec::new();
-        self.grouped(CommandKind::FixPdfua, |s| {
-            results.push(s.fixup_language(options.lang.as_deref()));
-            results.push(s.fixup_title(options.title.as_deref(), &mut disclosures));
-            results.push(s.fixup_tabs(part));
-            results.push(s.fixup_artifacts(&mut disclosures));
-            results.push(s.fixup_identification(part));
-        });
-        Ok(FixPdfuaReport::new(
-            results,
-            disclosures,
-            self.validate_pdfua(part),
-        ))
-    }
-
-    /// Run one PDF/UA fixup as [`Self::fix_pdfua`] runs it, for
-    /// [`Self::apply_fixup`]; disclosures are appended to `out`.
-    pub(super) fn run_pdfua_step(
-        &mut self,
-        step: PdfuaFixup,
-        part: PdfuaPart,
-        options: &FixPdfuaOptions,
-        out: &mut Vec<String>,
-    ) -> PdfuaFixupResult {
-        match step {
-            PdfuaFixup::Language => self.fixup_language(options.lang.as_deref()),
-            PdfuaFixup::DisplayDocTitle => self.fixup_title(options.title.as_deref(), out),
-            PdfuaFixup::TabOrder => self.fixup_tabs(part),
-            PdfuaFixup::Artifacts => self.fixup_artifacts(out),
-            PdfuaFixup::Identification => self.fixup_identification(part),
-            // `PdfuaFixup` is non-exhaustive across the crate boundary.
-            _ => result(
-                step,
-                PdfuaFixupOutcome::Refused,
-                "This build does not know this fixup.".to_owned(),
-            ),
-        }
-    }
-
-    fn fixup_language(&mut self, lang: Option<&str>) -> PdfuaFixupResult {
-        let fixup = PdfuaFixup::Language;
-        let Some(tag) = lang else {
-            return match self.document_language() {
-                Some(l) if lang_well_formed(&l) => result(
-                    fixup,
-                    PdfuaFixupOutcome::AlreadyDone,
-                    format!("/Lang is {l}."),
-                ),
-                _ => result(
-                    fixup,
-                    PdfuaFixupOutcome::Skipped,
-                    "No language was given and the document states none; pdfcer does not \
-                     guess a language."
-                        .to_owned(),
-                ),
-            };
-        };
-        match self.set_document_language(tag) {
-            Ok(true) => result(
-                fixup,
-                PdfuaFixupOutcome::Applied,
-                format!("Set /Lang to {tag}."),
-            ),
-            Ok(false) => result(
-                fixup,
-                PdfuaFixupOutcome::AlreadyDone,
-                format!("/Lang is {tag}."),
-            ),
-            Err(e) => refused(fixup, &e),
-        }
-    }
-
-    fn fixup_title(&mut self, title: Option<&str>, out: &mut Vec<String>) -> PdfuaFixupResult {
-        use super::DocTitleSource as Src;
-        let fixup = PdfuaFixup::DisplayDocTitle;
-        let outcome = match self.set_display_doc_title(title) {
-            Ok(o) => o,
-            Err(e) => return refused(fixup, &e),
-        };
-        if outcome.source == Src::CopiedFromInfo && outcome.changed {
-            out.push("Copied the /Info /Title into the XMP dc:title.".to_owned());
-        }
-        if outcome.packet_created {
-            out.push("Created an XMP metadata stream to hold dc:title.".to_owned());
-        }
-        if outcome.changed {
-            let detail = "Set /DisplayDocTitle true and the title it shows.";
-            result(fixup, PdfuaFixupOutcome::Applied, detail.to_owned())
-        } else {
-            let detail = "/DisplayDocTitle is true and dc:title is present.";
-            result(fixup, PdfuaFixupOutcome::AlreadyDone, detail.to_owned())
-        }
-    }
-
-    fn fixup_tabs(&mut self, part: PdfuaPart) -> PdfuaFixupResult {
-        let fixup = PdfuaFixup::TabOrder;
-        match self.set_pdfua_tab_order(part) {
-            Ok(pages) if pages.is_empty() => {
-                let detail = "Every page with annotations has a permitted tab order.";
-                result(fixup, PdfuaFixupOutcome::AlreadyDone, detail.to_owned())
-            }
-            Ok(pages) => {
-                let list: Vec<String> = pages.iter().map(|p| (p + 1).to_string()).collect();
-                let detail = format!("Set /Tabs /S on page(s) {}.", list.join(", "));
-                result(fixup, PdfuaFixupOutcome::Applied, detail)
-            }
-            Err(e) => refused(fixup, &e),
-        }
-    }
-
-    fn fixup_artifacts(&mut self, out: &mut Vec<String>) -> PdfuaFixupResult {
-        let fixup = PdfuaFixup::Artifacts;
-        let report = match self.mark_untagged_as_artifacts(&[]) {
-            Ok(r) => r,
-            Err(e) => return refused(fixup, &e),
-        };
-        out.extend(report.disclosures);
-        for (page, why) in &report.skipped {
-            out.push(format!("Page {}: not marked: {why}.", page + 1));
-        }
-        if report.sequences == 0 {
-            let detail = "No untagged content was found that could be marked.";
-            return result(fixup, PdfuaFixupOutcome::AlreadyDone, detail.to_owned());
-        }
-        let detail = format!(
-            "Marked {} item(s) on {} page(s) as artifacts.",
-            report.items,
-            report.marked.len()
-        );
-        result(fixup, PdfuaFixupOutcome::Applied, detail)
-    }
-
-    fn fixup_identification(&mut self, part: PdfuaPart) -> PdfuaFixupResult {
-        let fixup = PdfuaFixup::Identification;
-        let n = part.number();
-        match self.write_pdfua_identification(part) {
-            Ok(true) => {
-                let detail = format!("Wrote the PDF/UA-{n} identification.");
-                result(fixup, PdfuaFixupOutcome::Applied, detail)
-            }
-            Ok(false) => {
-                let detail = format!("The PDF/UA-{n} identification is present.");
-                result(fixup, PdfuaFixupOutcome::AlreadyDone, detail)
-            }
-            Err(e) => refused(fixup, &e),
-        }
+        pdfua::fix_pdfua(self, part, options)
     }
 }
 
-fn result(fixup: PdfuaFixup, outcome: PdfuaFixupOutcome, detail: String) -> PdfuaFixupResult {
-    PdfuaFixupResult::new(fixup, outcome, detail)
-}
+impl PdfuaFixHost for EditSession {
+    type Error = EditError;
 
-fn refused(fixup: PdfuaFixup, e: &EditError) -> PdfuaFixupResult {
-    result(fixup, PdfuaFixupOutcome::Refused, e.to_string())
+    fn check_metadata_edit(&self) -> Result<(), EditError> {
+        EditSession::check_metadata_edit(self)
+    }
+    fn set_document_language(&mut self, tag: &str) -> Result<bool, EditError> {
+        EditSession::set_document_language(self, tag)
+    }
+    fn document_language(&self) -> Option<String> {
+        EditSession::document_language(self)
+    }
+    fn set_pdfua_tab_order(&mut self, part: PdfuaPart) -> Result<Vec<usize>, EditError> {
+        EditSession::set_pdfua_tab_order(self, part)
+    }
+    fn set_display_doc_title(&mut self, title: Option<&str>) -> Result<TitleOutcome, EditError> {
+        ua_title::set_display_doc_title(self, title)
+    }
+    fn mark_untagged_as_artifacts(&mut self) -> Result<ArtifactSummary, EditError> {
+        let report = EditSession::mark_untagged_as_artifacts(self, &[])?;
+        let mut summary = ArtifactSummary::default();
+        summary.sequences = report.sequences;
+        summary.items = report.items;
+        summary.pages_marked = report.marked.len();
+        summary.skipped = report.skipped;
+        summary.disclosures = report.disclosures;
+        Ok(summary)
+    }
+    fn write_pdfua_identification(&mut self, part: PdfuaPart) -> Result<bool, EditError> {
+        EditSession::write_pdfua_identification(self, part)
+    }
+    fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
+        EditSession::validate_pdfua(self, part)
+    }
 }
 
 #[cfg(test)]
