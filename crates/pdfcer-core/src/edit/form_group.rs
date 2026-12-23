@@ -2,8 +2,10 @@
 //! The bodies are `pdfcer_vector::verbs::form_group`.
 
 #[cfg(doc)]
-use super::EditSession;
+use super::{CommandKind, EditSession};
 use super::{EditError, ObjectsMut};
+#[cfg(doc)]
+use crate::vector::{FormLeaf, GroupError};
 use pdfcer_vector::group_shape::{FormGroupOutcome, FormUngroupOutcome};
 
 impl ObjectsMut<'_> {

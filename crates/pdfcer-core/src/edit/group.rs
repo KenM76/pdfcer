@@ -5,6 +5,8 @@
 use super::CommandKind;
 use super::EditError;
 use super::ObjectsMut;
+#[cfg(doc)]
+use crate::vector::GroupError;
 use pdfcer_vector::group_shape::{GroupOutcome, UngroupOutcome};
 
 impl ObjectsMut<'_> {
