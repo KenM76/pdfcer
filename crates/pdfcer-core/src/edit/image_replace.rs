@@ -3,7 +3,7 @@
 use super::{CommandKind, EditError, EditSession, ImageFit, ObjectWrite, PermissionBit};
 use crate::image_import::ImportedImage;
 use crate::object::{ObjId, Object};
-use crate::vector::{ImageObject, ImageSource, VectorObject};
+use crate::vector::ImageObject;
 pub use pdfcer_deskew::ImageReplaceOutcome;
 
 /// The `/XObject` resource-name prefix a replacement is bound under.
@@ -71,7 +71,7 @@ impl EditSession {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
         }
         let model = self.objects_mut().page_objects(page_index)?;
-        placed_image(&model, object_index)
+        Ok(pdfcer_deskew::placed_image(&model, object_index)?)
     }
 
     /// Replace the placement at `span` (a `Do`, or a whole inline image) by
@@ -121,33 +121,6 @@ impl EditSession {
             self.text_edit_command(kind, content_id, page, content, prior, &mut disclosures)?;
         self.commit(command);
         Ok(name)
-    }
-}
-
-/// The placed (non-form) image `object_index` of `model`.
-pub(super) fn placed_image(
-    model: &crate::vector::PageObjects,
-    object_index: usize,
-) -> Result<ImageObject, EditError> {
-    match model.objects.get(object_index) {
-        None => Err(crate::vector::VectorEditError::ObjectOutOfRange {
-            index: object_index,
-            count: model.objects.len(),
-        }
-        .into()),
-        Some(VectorObject::Image(img)) if img.source != ImageSource::Form => Ok(img.clone()),
-        Some(other) => Err(EditError::ReplaceImageOnOther {
-            index: object_index,
-            kind: kind_of(other),
-        }),
-    }
-}
-
-const fn kind_of(o: &VectorObject) -> &'static str {
-    match o {
-        VectorObject::Path(_) => "path",
-        VectorObject::Text(_) => "text",
-        VectorObject::Image(_) => "form",
     }
 }
 

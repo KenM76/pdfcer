@@ -4,7 +4,6 @@
 //! ISO 14289-2 §5).
 
 use super::{CommandKind, EditError, EditSession, InfoField, PermissionBit};
-use crate::object::{Dict, ObjId};
 use crate::preflight::{PdfuaPart, PdfuaReport};
 use pdfcer_metadata::xmp_rewrite::Policy;
 use pdfcer_preflight::verbs::ua_title::{self, Source, TitleHost};
@@ -121,11 +120,6 @@ impl EditSession {
         }
         self.check_certification()?;
         Ok(())
-    }
-
-    /// The catalog's id and a copy of its dictionary.
-    pub(super) fn catalog_entry(&self) -> Result<(ObjId, Dict), EditError> {
-        Ok(ua_title::catalog_entry(&self.core)?)
     }
 }
 

@@ -21,6 +21,7 @@
 mod deskew;
 mod encode;
 mod host;
+mod placed;
 mod replace;
 mod upscale;
 
@@ -30,5 +31,6 @@ pub use deskew::{
 };
 pub use encode::DeskewEncoding;
 pub use host::{DeskewFault, DeskewHost};
+pub use placed::{PlacedFault, placed_image, view_detect_image_skew, view_page_scan_image};
 pub use replace::{ImageReplaceHost, ImageReplaceOutcome, replace_image};
 pub use upscale::{ImageUpscale, upscale_image};
