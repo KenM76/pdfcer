@@ -116,7 +116,21 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 927.0 — the PDF/X conversion and the PDF/UA fixup run leave `pdfcer-core` for `pdfcer-preflight` — SHIPPED `50bccce6` (merge into `x-filing`), 2026-12-23 (1974th filing; crate moves, no capability)
+### Pass 928.0 — the content-mark and form-group bodies leave `pdfcer-core` for `pdfcer-text-edit` / `pdfcer-vector` — SHIPPED `cb7fb01e` (merge into `x-filing`; lead's fix-up `1652a583`), 2026-12-23 (1975th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **25,646 -> 24,999** on the corrected count, measured on the merge (-647 = 25,646 - 24,999). No manifest change and no new layering edge. `EditSession`'s public signatures and docs unchanged. No `FEATURES.md` change (`xc: none "pure relocation"`).
+- `2ff8231f`: the content-mark bodies (layer and hand-signature marking of what an add verb wrote) -> `pdfcer-text-edit` `verbs/content_mark.rs`. The internal vector verb error `ObjectEditError` gains a `HandSignature` variant, mapped variant-for-variant onto the existing `EditError::HandSignature` in `pdfcer-edit-error`.
+- `98a2db2a`: the form-group bodies (`group_objects_in_form`, `ungroup_form_in_form`) -> `pdfcer_vector::verbs::form_group`. Core keeps the `ObjectsMut` delegators and docs; dead `EditSession` helpers removed.
+- `1872c087`: rustfmt and `saturating_add` in the moved vector code. `97d61da7`: restores the doc-link imports. `cb7fb01e`: the lead's merge. `1652a583`: the lead's fix-up (rustfmts two core files; repoints a broken intra-doc link to `pdfcer_vector::hand_sig`).
+- **Skipped, remaining debt:**
+  - `text_handle`: nothing left to move. The bodies left in 922-927; what remains is deprecated forwarders, `set_format` (kept in core by design) and `search_text`, which calls `EditSession::scan_text_matches`.
+  - `region`: `RegionError` embeds the aggregate `EditError` and `PageOp`, and `extract_region` orchestrates layers, forms, annot, redact and pageops through `EditSession`. Moving it would change a public error type and needs a host above all of those crates.
+- **Verification, lead's merged verify on `cb7fb01e`:** workspace clippy `-D warnings` clean (both passes); core 4,483 passed / 0 failed; vector + text-edit + edit-error 418 / 0; CLI 1,237 / 0; project gates 0 failures. rustfmt and rustdoc broken links were red on the merge and are fixed by `1652a583` (both then 0).
+- **Worker CLI A/B:** base `50bccce6` vs head, 6 synthetic fixtures x both save modes; group-objects (plus `--leaf`), ungroup-form (page plus `--leaf`), add-text (point plus `--box`), find-text, object-list; 316 files compared. Two base runs gave 0 differences once the `/LastModified` stamp is masked; base vs head 0. **Coverage gap:** only `hello.pdf` exercised the in-form paths.
+- **Worker test run:** 20 `sign_*` tests failed (need external verifiers or a live TSA); the lead's merged run had none, so those were the worker environment.
+- Next: `Pass 929.0` in progress (`image_replace`, `hairlines` and `format_batch` leave core, plus `history_transfer` if it fits; worker running). Next free `930.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 927.0 — the PDF/X conversion and the PDF/UA fixup run leave `pdfcer-core` for `pdfcer-preflight` — SHIPPED `50bccce6` (merge into `x-filing`; pushed as `5ef7afeb`, CI green per the 1975th filing), 2026-12-23 (1974th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **25,947 -> 25,646** on the corrected count (-301 = 25,947 - 25,646). One new layering edge: `pdfcer-preflight` -> `pdfcer-pageops` (the PDF/X move needs `PageBoxEdit` for inferred trim boxes), recorded in `tools/crate-layering.toml`. No manifest dependency change outside workspace crates (`cargo tree` unchanged). `EditSession`'s public signatures and docs unchanged. No `FEATURES.md` change (`xc: none "pure relocation"`; core and cli boxes unchanged).
 - `3baf2236`: the PDF/X conversion -> `pdfcer-preflight` `verbs/pdfx_convert.rs`, with a `ConversionHost` shared with the PDF/A side in `conversion_host.rs`.

@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-23 (1975th filing) — `Pass 928.0` SHIPPED, the content-mark and form-group bodies leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 928.0`, merge `cb7fb01e` on `x-filing`; commits `2ff8231f` (content-mark bodies -> `pdfcer-text-edit` `verbs/content_mark.rs`; `ObjectEditError` gains `HandSignature`, mapped onto `EditError::HandSignature`), `98a2db2a` (`group_objects_in_form`, `ungroup_form_in_form` -> `pdfcer_vector::verbs::form_group`; core keeps `ObjectsMut` delegators; dead `EditSession` helpers removed), `1872c087` (rustfmt, `saturating_add`), `97d61da7` (doc-link imports), lead's fix-up `1652a583` (rustfmt of two core files, intra-doc link repointed to `pdfcer_vector::hand_sig`). Core **25,646 -> 24,999** (-647), measured on the merge. No manifest change, no new edge. `927.0` is pushed as `5ef7afeb`, CI green (per the lead).
+- **Verification:** lead's merged verify on `cb7fb01e`: clippy clean, core 4,483 / 0, vector + text-edit + edit-error 418 / 0, CLI 1,237 / 0, gates 0 failures; rustfmt and rustdoc links red then fixed by `1652a583`. Worker CLI A/B 316 files, base vs head 0 differences (two base runs 0 once `/LastModified` masked); gap: only `hello.pdf` exercised in-form paths. Worker saw 20 `sign_*` failures (external verifiers / live TSA), absent in the lead's run.
+- **Skipped, debt:** `text_handle` (nothing left: deprecated forwarders, `set_format` kept by design, `search_text` calls `EditSession::scan_text_matches`); `region` (`RegionError` embeds `EditError` and `PageOp`; `extract_region` orchestrates through `EditSession`; needs a host above all those crates and would change a public error type).
+- **In progress:** `Pass 929.0` (`image_replace`, `hairlines`, `format_batch`, plus `history_transfer` if it fits; worker running). Next free `930.0`, decision `236`.
+- **`FEATURES.md`: no rows change** (`xc: none "pure relocation"`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1974th filing) — `Pass 927.0` SHIPPED, the PDF/X conversion and PDF/UA fixup leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 927.0`, merge `50bccce6` on `x-filing`; commits `3baf2236` (PDF/X conversion -> `pdfcer-preflight` `verbs/pdfx_convert.rs`, shared `ConversionHost` in `conversion_host.rs`), `5f7c0250` (PDF/UA fixup run -> `verbs/pdfua_fix.rs` behind `PdfuaFixHost`), `b8ab3cb3` (clippy fixes), `0613d5e4` (layering edge `pdfcer-preflight` -> `pdfcer-pageops`, for `PageBoxEdit`), `521b96b0` (rustfmt). Core **25,947 -> 25,646** (-301). `926.0` is pushed as `4e778dc4`, CI green. `EditSession` public signatures unchanged.
