@@ -30,6 +30,7 @@ pub mod pdfa_signatures;
 pub mod pdfa_steps;
 pub mod pdfa_xfa;
 pub mod pdfx_claim;
+pub mod pdfua_fix;
 pub mod pdfx_convert;
 pub mod ua_title;
 

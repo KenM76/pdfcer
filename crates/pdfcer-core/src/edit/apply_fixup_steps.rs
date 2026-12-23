@@ -103,7 +103,7 @@ impl FixupHost for EditSession {
     ) -> Result<PdfuaFixupResult, String> {
         text(self.check_metadata_edit())?;
         Ok(self.grouped(CommandKind::FixPdfua, |me| {
-            me.run_pdfua_step(step, part, options, disclosures)
+            pdfcer_preflight::verbs::pdfua_fix::run_pdfua_step(me, step, part, options, disclosures)
         }))
     }
     fn downsample(
