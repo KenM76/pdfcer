@@ -8,7 +8,7 @@ use crate::edit::*;
 use crate::page_tree::Rect;
 
 impl EditSession {
-    /// Forwarder for [`RedactionsMut::apply_redactions`].
+    /// Forwarder for `RedactionsMut::apply_redactions`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().apply_redactions`; forwarder: gui"
@@ -19,7 +19,7 @@ impl EditSession {
         self.redaction_mut().apply_redactions()
     }
 
-    /// Forwarder for [`RedactionsMut::apply_redactions_deferred`].
+    /// Forwarder for `RedactionsMut::apply_redactions_deferred`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().apply_redactions_deferred`; forwarder: gui"
@@ -30,7 +30,7 @@ impl EditSession {
         self.redaction_mut().apply_redactions_deferred()
     }
 
-    /// Forwarder for [`Redactions::save_applying_redaction`].
+    /// Forwarder for `Redactions::save_applying_redaction`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction().save_applying_redaction`; forwarder: gui"
@@ -42,7 +42,7 @@ impl EditSession {
         self.redaction().save_applying_redaction(options)
     }
 
-    /// Forwarder for [`RedactionsMut::add_redaction`].
+    /// Forwarder for `RedactionsMut::add_redaction`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().add_redaction`; forwarder: gui"
@@ -55,7 +55,7 @@ impl EditSession {
         self.redaction_mut().add_redaction(page_index, spec)
     }
 
-    /// Forwarder for [`RedactionsMut::delete_redaction_mark`].
+    /// Forwarder for `RedactionsMut::delete_redaction_mark`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().delete_redaction_mark`; forwarder: gui"
@@ -64,7 +64,7 @@ impl EditSession {
         self.redaction_mut().delete_redaction_mark(annot_id)
     }
 
-    /// Forwarder for [`RedactionsMut::mark_redactions_by_search`].
+    /// Forwarder for `RedactionsMut::mark_redactions_by_search`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().mark_redactions_by_search`; forwarder: gui"
@@ -78,7 +78,7 @@ impl EditSession {
             .mark_redactions_by_search(query, case_insensitive)
     }
 
-    /// Forwarder for [`RedactionsMut::mark_redactions_by_search_with`].
+    /// Forwarder for `RedactionsMut::mark_redactions_by_search_with`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().mark_redactions_by_search_with`; forwarder: gui"
@@ -92,7 +92,7 @@ impl EditSession {
             .mark_redactions_by_search_with(query, options)
     }
 
-    /// Forwarder for [`RedactionsMut::mark_redactions_by_search_styled`].
+    /// Forwarder for `RedactionsMut::mark_redactions_by_search_styled`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().mark_redactions_by_search_styled`; forwarder: gui"
@@ -107,7 +107,7 @@ impl EditSession {
             .mark_redactions_by_search_styled(query, options, appearance)
     }
 
-    /// Forwarder for [`RedactionsMut::search_and_mark_redactions`].
+    /// Forwarder for `RedactionsMut::search_and_mark_redactions`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().search_and_mark_redactions`; forwarder: gui"
@@ -121,7 +121,7 @@ impl EditSession {
             .search_and_mark_redactions(query, options)
     }
 
-    /// Forwarder for [`RedactionsMut::search_and_mark_redactions_styled`].
+    /// Forwarder for `RedactionsMut::search_and_mark_redactions_styled`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().search_and_mark_redactions_styled`; forwarder: gui"
@@ -136,7 +136,7 @@ impl EditSession {
             .search_and_mark_redactions_styled(query, options, appearance)
     }
 
-    /// Forwarder for [`RedactionsMut::mark_redactions_by_pattern`].
+    /// Forwarder for `RedactionsMut::mark_redactions_by_pattern`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().mark_redactions_by_pattern`; forwarder: gui"
@@ -150,7 +150,7 @@ impl EditSession {
             .mark_redactions_by_pattern(pattern, case_insensitive)
     }
 
-    /// Forwarder for [`RedactionsMut::mark_redactions_by_pattern_styled`].
+    /// Forwarder for `RedactionsMut::mark_redactions_by_pattern_styled`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().mark_redactions_by_pattern_styled`; forwarder: gui"
@@ -168,7 +168,7 @@ impl EditSession {
         )
     }
 
-    /// Forwarder for [`RedactionsMut::search_and_mark_redactions_by_pattern`].
+    /// Forwarder for `RedactionsMut::search_and_mark_redactions_by_pattern`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().search_and_mark_redactions_by_pattern`; forwarder: gui"
@@ -182,7 +182,7 @@ impl EditSession {
             .search_and_mark_redactions_by_pattern(pattern, case_insensitive)
     }
 
-    /// Forwarder for [`RedactionsMut::search_and_mark_redactions_by_pattern_styled`].
+    /// Forwarder for `RedactionsMut::search_and_mark_redactions_by_pattern_styled`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().search_and_mark_redactions_by_pattern_styled`; forwarder: gui"
@@ -197,7 +197,7 @@ impl EditSession {
             .search_and_mark_redactions_by_pattern_styled(pattern, case_insensitive, appearance)
     }
 
-    /// Forwarder for [`Redactions::metadata_inventory`].
+    /// Forwarder for `Redactions::metadata_inventory`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction().metadata_inventory`; forwarder: gui"
@@ -206,7 +206,7 @@ impl EditSession {
         self.redaction().metadata_inventory()
     }
 
-    /// Forwarder for [`RedactionsMut::remove_metadata`].
+    /// Forwarder for `RedactionsMut::remove_metadata`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().remove_metadata`; forwarder: gui"
@@ -219,7 +219,7 @@ impl EditSession {
         self.redaction_mut().remove_metadata(ids, options)
     }
 
-    /// Forwarder for [`RedactionsMut::mark_redaction_outside`].
+    /// Forwarder for `RedactionsMut::mark_redaction_outside`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().mark_redaction_outside`; forwarder: gui"
@@ -234,7 +234,7 @@ impl EditSession {
             .mark_redaction_outside(page_index, keep, appearance)
     }
 
-    /// Forwarder for [`Redactions::residual_scope`].
+    /// Forwarder for `Redactions::residual_scope`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction().residual_scope`; forwarder: gui"
@@ -243,7 +243,7 @@ impl EditSession {
         self.redaction().residual_scope()
     }
 
-    /// Forwarder for [`Redactions::has_applied_redaction`].
+    /// Forwarder for `Redactions::has_applied_redaction`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction().has_applied_redaction`; forwarder: gui"
@@ -252,7 +252,7 @@ impl EditSession {
         self.redaction().has_applied_redaction()
     }
 
-    /// Forwarder for [`Redactions::has_pending_redaction`].
+    /// Forwarder for `Redactions::has_pending_redaction`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction().has_pending_redaction`; forwarder: gui"
@@ -261,7 +261,7 @@ impl EditSession {
         self.redaction().has_pending_redaction()
     }
 
-    /// Forwarder for [`RedactionsMut::set_residual_scope`].
+    /// Forwarder for `RedactionsMut::set_residual_scope`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().set_residual_scope`; forwarder: gui"
@@ -270,7 +270,7 @@ impl EditSession {
         self.redaction_mut().set_residual_scope(scope);
     }
 
-    /// Forwarder for [`RedactionsMut::cancel_pending_redaction`].
+    /// Forwarder for `RedactionsMut::cancel_pending_redaction`.
     #[deprecated(
         since = "0.194.0",
         note = "use `redaction_mut().cancel_pending_redaction`; forwarder: gui"

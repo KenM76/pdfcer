@@ -126,11 +126,11 @@ impl<H: RedactHost> RedactionsMut<'_, H> {
     ///
     /// # Errors
     ///
-    /// [`EditError::NotARedactionMark`] if `annot_id` is not a `/Redact`
+    /// `EditError::NotARedactionMark` if `annot_id` is not a `/Redact`
     /// annotation listed on a page (including a stale id from an already-
-    /// removed mark); [`EditError::DocumentEncrypted`];
-    /// [`EditError::CertificationForbidsChange`];
-    /// [`EditError::PageTree`]. Every refusal happens before any mutation.
+    /// removed mark); `EditError::DocumentEncrypted`;
+    /// `EditError::CertificationForbidsChange`;
+    /// `EditError::PageTree`. Every refusal happens before any mutation.
     pub fn delete_redaction_mark(&mut self, annot_id: ObjId) -> Result<(), H::Error> {
         Ok(crate::verbs::delete_redaction_mark(self.session, annot_id)?)
     }
@@ -225,24 +225,24 @@ impl<H: RedactHost> RedactionsMut<'_, H> {
     /// overlay and the entire undo/redo history are left exactly as they were.
     /// The operator can keep editing and undo freely, including undoing edits
     /// made *before* staging the redaction. To un-stage the redaction itself,
-    /// call [`cancel_pending_redaction`](EditSession::cancel_pending_redaction).
+    /// call `cancel_pending_redaction`.
     ///
     /// # The cost: ordinary saves are refused while pending
     ///
     /// Because the un-redacted content is still live in the session, **every
     /// operation that writes a whole document refuses by name** until the
     /// redaction is applied via [`save_applying_redaction`](Redactions::save_applying_redaction)
-    /// or cleared with [`cancel_pending_redaction`](EditSession::cancel_pending_redaction).
+    /// or cleared with `cancel_pending_redaction`.
     /// This is the §4.1 leak-guard the eager collapse did not need. The complete
     /// refused-while-staged set (`Pass 250.2` + `Pass 250.3`):
     ///
     /// | verb | refusal |
     /// |---|---|
-    /// | [`to_incremental_bytes`](EditSession::to_incremental_bytes) | [`WriteError::RedactionPending`](crate::writer::WriteError::RedactionPending) — would leak via `/Prev` |
-    /// | [`to_full_bytes`](EditSession::to_full_bytes) | [`WriteError::RedactionPending`] — would emit the marks with content intact |
-    /// | [`set_encryption`](EditSession::set_encryption) | [`EncryptError::RedactionPending`] — would encrypt the un-redacted content |
-    /// | [`set_permissions`](EditSession::set_permissions) | [`EncryptError::RedactionPending`] — re-key re-serialises the un-redacted session |
-    /// | [`remove_encryption`](EditSession::remove_encryption) | [`EncryptError::RedactionPending`] — full rewrite of the un-redacted session |
+    /// | `to_incremental_bytes` | `WriteError::RedactionPending` — would leak via `/Prev` |
+    /// | `to_full_bytes` | `WriteError::RedactionPending` — would emit the marks with content intact |
+    /// | `set_encryption` | `EncryptError::RedactionPending` — would encrypt the un-redacted content |
+    /// | `set_permissions` | `EncryptError::RedactionPending` — re-key re-serialises the un-redacted session |
+    /// | `remove_encryption` | `EncryptError::RedactionPending` — full rewrite of the un-redacted session |
     ///
     /// The ONLY document-writing verb that succeeds while staged is
     /// `save_applying_redaction`, which performs the removal first. Any future

@@ -11,7 +11,7 @@ impl Redactions<'_> {
     }
 
     /// Whether a redaction has been APPLIED and finalized into this session
-    /// ([`RedactionsMut::apply_redactions`]). This is a disclosure signal,
+    /// (`RedactionsMut::apply_redactions`). This is a disclosure signal,
     /// not a save gate: an applied redaction collapses the session onto a
     /// clean full rewrite, so every save mode is safe.
     #[must_use]
@@ -20,8 +20,8 @@ impl Redactions<'_> {
     }
 
     /// Whether a deferred redaction is staged
-    /// ([`RedactionsMut::apply_redactions_deferred`]). While true, ordinary
-    /// saves are refused; save via [`Redactions::save_applying_redaction`].
+    /// (`RedactionsMut::apply_redactions_deferred`). While true, ordinary
+    /// saves are refused; save via `Redactions::save_applying_redaction`.
     #[must_use]
     pub const fn has_pending_redaction(self) -> bool {
         self.inner.session.redaction_pending
@@ -32,9 +32,9 @@ impl RedactionsMut<'_> {
     /// Choose how far beyond the marked regions this session's redaction may
     /// act on text matching what was redacted.
     ///
-    /// Applies to all three redaction paths — [`Self::apply_redactions`],
-    /// [`Self::apply_redactions_deferred`] and
-    /// [`Redactions::save_applying_redaction`] — and survives the collapse
+    /// Applies to all three redaction paths — `Self::apply_redactions`,
+    /// `Self::apply_redactions_deferred` and
+    /// `Redactions::save_applying_redaction` — and survives the collapse
     /// `apply_redactions` performs, so a second redaction in the same sitting
     /// uses the scope the operator chose rather than silently reverting to the
     /// default.

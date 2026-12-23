@@ -18,7 +18,7 @@ impl RedactionsMut<'_> {
     /// bounds of every content object (plus a 1 pt margin), **not** the
     /// CropBox: content a crop hides, or content drawn off the MediaBox,
     /// is outside `keep` and must not survive the apply. Like every mark,
-    /// this removes nothing until [`Self::apply_redactions`]; anything that
+    /// this removes nothing until `Self::apply_redactions`; anything that
     /// crosses `keep`'s edge is caught by a strip and goes on apply.
     ///
     /// `keep` is clamped to the outer extent. This marks one page; a shell
@@ -30,7 +30,7 @@ impl RedactionsMut<'_> {
     /// [`EditError::PageOutOfRange`] for an unknown page;
     /// [`EditError::RedactOutsideNothing`] when `keep` covers the whole
     /// outer extent; [`EditError::VectorEditContent`] if the page content
-    /// cannot be read; plus every refusal of [`Self::add_redaction`].
+    /// cannot be read; plus every refusal of `Self::add_redaction`.
     pub fn mark_redaction_outside(
         &mut self,
         page_index: usize,
