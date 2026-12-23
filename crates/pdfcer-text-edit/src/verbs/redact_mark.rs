@@ -1,8 +1,9 @@
 //! Mark every text match for redaction: the engine behind the find-and-mark
 //! verbs (ISO 32000-1 §12.5.6.23).
 
+use crate::literal_find::{find_matches, find_pattern_matches};
 use crate::scan::{TextScanFault, scan_text_matches};
-use crate::search::{RedactionMarking, TextMatch, WordBoundary};
+use crate::search::{RedactionMarking, TextMatch, TextSearchOptions, WordBoundary};
 use pdfcer_annot::verbs::{AnnotEditError, check_certification_for_annotation};
 use pdfcer_forms::annot_author::RedactAppearance;
 use pdfcer_model::crypto::PermissionBit;
@@ -141,4 +142,60 @@ where
         created,
         diagnostics: found.diagnostics,
     })
+}
+
+/// Mark every literal occurrence of `query` for redaction, honouring the
+/// case and whole-word choices in `options`. An empty `query` marks nothing.
+///
+/// # Errors
+///
+/// As [`author_text_matches`].
+pub fn mark_by_search<H>(
+    host: &mut H,
+    query: &str,
+    options: &TextSearchOptions,
+    appearance: &RedactAppearance,
+) -> Result<RedactionMarking, RedactMarkError>
+where
+    H: SessionHost + ?Sized,
+{
+    if query.is_empty() {
+        return Ok(RedactionMarking::default());
+    }
+    let case_insensitive = options.case_insensitive;
+    author_text_matches(
+        host,
+        |text| find_matches(text, query, case_insensitive),
+        options.boundary_rule(),
+        appearance,
+    )
+}
+
+/// Mark every match of the wildcard `pattern` for redaction. An empty
+/// `pattern` marks nothing.
+///
+/// No whole-word option is offered on the pattern route: nothing calls for
+/// it, and the plumbing is generic over the rule if a caller ever does.
+///
+/// # Errors
+///
+/// As [`author_text_matches`].
+pub fn mark_by_pattern<H>(
+    host: &mut H,
+    pattern: &str,
+    case_insensitive: bool,
+    appearance: &RedactAppearance,
+) -> Result<RedactionMarking, RedactMarkError>
+where
+    H: SessionHost + ?Sized,
+{
+    if pattern.is_empty() {
+        return Ok(RedactionMarking::default());
+    }
+    author_text_matches(
+        host,
+        |text| find_pattern_matches(text, pattern, case_insensitive),
+        None,
+        appearance,
+    )
 }

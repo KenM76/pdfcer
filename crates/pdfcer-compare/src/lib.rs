@@ -32,6 +32,7 @@
 
 mod changes;
 mod diff;
+pub mod marks;
 mod words;
 
 use std::ops::Range;

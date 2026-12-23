@@ -2649,22 +2649,6 @@ impl EditSession {
         }
     }
 
-    /// Shared engine for search/pattern redaction, run by
-    /// [`pdfcer_text_edit::verbs::redact_mark::author_text_matches`].
-    fn author_text_matches<F>(
-        &mut self,
-        matcher: F,
-        whole_word: Option<WordBoundary>,
-        appearance: &crate::annot_author::RedactAppearance,
-    ) -> Result<RedactionMarking, EditError>
-    where
-        F: Fn(&str) -> Vec<(usize, usize)>,
-    {
-        Ok(pdfcer_text_edit::verbs::redact_mark::author_text_matches(
-            self, matcher, whole_word, appearance,
-        )?)
-    }
-
     /// The shared scan behind `find_text` and the find-and-mark redaction
     /// path, over the SESSION's view rather than the base revision so page
     /// indices agree with `page_slots`. See

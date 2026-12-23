@@ -239,7 +239,7 @@ impl EditSession {
         since = "0.194.0",
         note = "use `redaction().residual_scope`; forwarder: gui"
     )]
-    pub const fn residual_scope(&self) -> crate::redact::ResidualScope {
+    pub fn residual_scope(&self) -> crate::redact::ResidualScope {
         self.redaction().residual_scope()
     }
 
@@ -248,7 +248,7 @@ impl EditSession {
         since = "0.194.0",
         note = "use `redaction().has_applied_redaction`; forwarder: gui"
     )]
-    pub const fn has_applied_redaction(&self) -> bool {
+    pub fn has_applied_redaction(&self) -> bool {
         self.redaction().has_applied_redaction()
     }
 
@@ -257,7 +257,7 @@ impl EditSession {
         since = "0.194.0",
         note = "use `redaction().has_pending_redaction`; forwarder: gui"
     )]
-    pub const fn has_pending_redaction(&self) -> bool {
+    pub fn has_pending_redaction(&self) -> bool {
         self.redaction().has_pending_redaction()
     }
 
@@ -266,7 +266,7 @@ impl EditSession {
         since = "0.194.0",
         note = "use `redaction_mut().set_residual_scope`; forwarder: gui"
     )]
-    pub const fn set_residual_scope(&mut self, scope: crate::redact::ResidualScope) {
+    pub fn set_residual_scope(&mut self, scope: crate::redact::ResidualScope) {
         self.redaction_mut().set_residual_scope(scope);
     }
 
@@ -275,7 +275,7 @@ impl EditSession {
         since = "0.194.0",
         note = "use `redaction_mut().cancel_pending_redaction`; forwarder: gui"
     )]
-    pub const fn cancel_pending_redaction(&mut self) {
+    pub fn cancel_pending_redaction(&mut self) {
         self.redaction_mut().cancel_pending_redaction();
     }
 }

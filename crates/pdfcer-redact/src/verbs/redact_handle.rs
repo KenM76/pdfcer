@@ -12,7 +12,7 @@ use pdfcer_model::writer::SaveOptions;
 use pdfcer_session::apply::SessionHost;
 
 use super::MarkError;
-use crate::{RedactError, RedactionReport};
+use crate::{RedactError, RedactionReport, ResidualScope};
 
 /// What the redaction handles need of the session beyond [`SessionHost`].
 pub trait RedactHost: SessionHost {
@@ -38,6 +38,22 @@ pub trait RedactHost: SessionHost {
     /// Record that a redaction is pending: the marks stay in the session and
     /// only the clean save succeeds.
     fn defer_redaction(&mut self);
+
+    /// How far beyond the marked regions the host's redaction may act.
+    fn residual_scope(&self) -> ResidualScope;
+
+    /// Choose the host's residual scope; it survives the collapse
+    /// [`Self::adopt_redacted_base`] performs.
+    fn set_residual_scope(&mut self, scope: ResidualScope);
+
+    /// Whether a redaction has been applied and finalized into the host.
+    fn has_applied_redaction(&self) -> bool;
+
+    /// Whether a deferred redaction is staged on the host.
+    fn has_pending_redaction(&self) -> bool;
+
+    /// Clear the staged deferred redaction, restoring ordinary saves.
+    fn cancel_pending_redaction(&mut self);
 }
 
 /// Read-only redaction queries, and the save that applies pending marks to
@@ -63,6 +79,31 @@ impl<'a, H> Redactions<'a, H> {
     }
 }
 
+impl<H: RedactHost> Redactions<'_, H> {
+    /// How far beyond the marked regions this session's redaction may act.
+    #[must_use]
+    pub fn residual_scope(self) -> ResidualScope {
+        self.session.residual_scope()
+    }
+
+    /// Whether a redaction has been APPLIED and finalized into this session
+    /// (`RedactionsMut::apply_redactions`). This is a disclosure signal,
+    /// not a save gate: an applied redaction collapses the session onto a
+    /// clean full rewrite, so every save mode is safe.
+    #[must_use]
+    pub fn has_applied_redaction(self) -> bool {
+        self.session.has_applied_redaction()
+    }
+
+    /// Whether a deferred redaction is staged
+    /// (`RedactionsMut::apply_redactions_deferred`). While true, ordinary
+    /// saves are refused; save via `Redactions::save_applying_redaction`.
+    #[must_use]
+    pub fn has_pending_redaction(self) -> bool {
+        self.session.has_pending_redaction()
+    }
+}
+
 /// Redaction edits over a mutable borrow of the host: each verb commits one
 /// undoable command.
 #[derive(Debug)]
@@ -75,6 +116,32 @@ impl<'a, H> RedactionsMut<'a, H> {
     /// The redaction edits over `session`.
     pub const fn new(session: &'a mut H) -> Self {
         Self { session }
+    }
+}
+
+impl<H: RedactHost> RedactionsMut<'_, H> {
+    /// Choose how far beyond the marked regions this session's redaction may
+    /// act on text matching what was redacted.
+    ///
+    /// Applies to all three redaction paths — `Self::apply_redactions`,
+    /// `Self::apply_redactions_deferred` and
+    /// `Redactions::save_applying_redaction` — and survives the collapse
+    /// `apply_redactions` performs, so a second redaction in the same sitting
+    /// uses the scope the operator chose rather than silently reverting to the
+    /// default.
+    ///
+    /// Read [`ResidualScope`] before widening it: the widest setting edits
+    /// text on pages the operator never marked.
+    pub fn set_residual_scope(&mut self, scope: ResidualScope) {
+        self.session.set_residual_scope(scope);
+    }
+
+    /// Cancel a staged deferred redaction, restoring ordinary save behaviour.
+    ///
+    /// The session was never mutated by staging, so this simply clears the
+    /// flag — no content is affected and undo is unchanged. Idempotent.
+    pub fn cancel_pending_redaction(&mut self) {
+        self.session.cancel_pending_redaction();
     }
 }
 

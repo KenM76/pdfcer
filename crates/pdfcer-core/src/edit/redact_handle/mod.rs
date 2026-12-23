@@ -5,7 +5,7 @@
 //! [`EditSession`] method.
 //!
 //! Marking and applying live on the generic handles in
-//! `pdfcer_redact::verbs::redact_handle`; the search, state and metadata verbs need
+//! `pdfcer_redact::verbs::redact_handle`; the search and metadata verbs need
 //! session machinery and extend the wrappers here.
 //!
 //! Applying a redaction is the one exception to minimal-diff saving: the
@@ -15,7 +15,6 @@
 
 mod forwarders;
 mod search;
-mod state;
 
 use crate::edit::*;
 use pdfcer_redact::verbs::redact_handle as handle;
@@ -81,6 +80,26 @@ impl handle::RedactHost for EditSession {
 
     fn defer_redaction(&mut self) {
         self.redaction_pending = true;
+    }
+
+    fn residual_scope(&self) -> crate::redact::ResidualScope {
+        self.redact_options.residual_scope
+    }
+
+    fn set_residual_scope(&mut self, scope: crate::redact::ResidualScope) {
+        self.redact_options.residual_scope = scope;
+    }
+
+    fn has_applied_redaction(&self) -> bool {
+        self.redacted
+    }
+
+    fn has_pending_redaction(&self) -> bool {
+        self.redaction_pending
+    }
+
+    fn cancel_pending_redaction(&mut self) {
+        self.redaction_pending = false;
     }
 }
 

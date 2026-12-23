@@ -86,17 +86,10 @@ impl RedactionsMut<'_> {
         appearance: &crate::annot_author::RedactAppearance,
     ) -> Result<Vec<ObjId>, EditError> {
         let this = &mut *self.session;
-        if query.is_empty() {
-            return Ok(Vec::new());
-        }
-        let q = query.to_string();
-        let case_insensitive = options.case_insensitive;
-        this.author_text_matches(
-            |text| find_matches(text, &q, case_insensitive),
-            options.boundary_rule(),
-            appearance,
+        Ok(
+            pdfcer_text_edit::verbs::redact_mark::mark_by_search(this, query, options, appearance)?
+                .created,
         )
-        .map(|m| m.created)
     }
 
     /// [`EditSession::mark_redactions_by_search_with`], **plus what the scan
@@ -190,16 +183,9 @@ impl RedactionsMut<'_> {
         appearance: &crate::annot_author::RedactAppearance,
     ) -> Result<RedactionMarking, EditError> {
         let this = &mut *self.session;
-        if query.is_empty() {
-            return Ok(RedactionMarking::default());
-        }
-        let q = query.to_string();
-        let case_insensitive = options.case_insensitive;
-        this.author_text_matches(
-            |text| find_matches(text, &q, case_insensitive),
-            options.boundary_rule(),
-            appearance,
-        )
+        Ok(pdfcer_text_edit::verbs::redact_mark::mark_by_search(
+            this, query, options, appearance,
+        )?)
     }
 
     /// Mark every match of a simple pattern for redaction. In the
@@ -298,20 +284,11 @@ impl RedactionsMut<'_> {
         appearance: &crate::annot_author::RedactAppearance,
     ) -> Result<RedactionMarking, EditError> {
         let this = &mut *self.session;
-        if pattern.is_empty() {
-            return Ok(RedactionMarking::default());
-        }
-        let p = pattern.to_string();
-        // `None`: no whole-word option is exposed on the pattern verb.
-        // Not an oversight — nothing calls for it yet, and R151 says an
-        // uncalled API is a cost, not a courtesy. The plumbing below is
-        // already generic over the rule, so adding
-        // `mark_redactions_by_pattern_with` when a caller wants it is a
-        // one-line delegation.
-        this.author_text_matches(
-            |text| find_pattern_matches(text, &p, case_insensitive),
-            None,
+        Ok(pdfcer_text_edit::verbs::redact_mark::mark_by_pattern(
+            this,
+            pattern,
+            case_insensitive,
             appearance,
-        )
+        )?)
     }
 }
