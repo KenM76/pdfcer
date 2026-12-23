@@ -104,6 +104,8 @@ pub fn caret_rect(anchor: Rect) -> Rect {
     }
 }
 
+/// The pop-up note text a comparison mark carries for `c`: what was
+/// inserted, deleted or replaced, or which formatting properties changed.
 pub fn note_text(c: &Change) -> String {
     match c.kind {
         ChangeKind::Inserted => format!("Inserted: {}", c.new_text),
