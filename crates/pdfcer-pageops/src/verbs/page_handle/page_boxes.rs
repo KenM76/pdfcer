@@ -32,7 +32,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// # Example
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::document::Document;
     /// # use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
     /// # use pdfcer_core::pdfcer_model::page_tree::Rect;

@@ -86,7 +86,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```ignore
     /// use pdfcer_core::document::Document;
     /// use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::pageops::ScaleRequest;

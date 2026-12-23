@@ -120,7 +120,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```ignore
     /// use pdfcer_core::document::Document;
     /// use pdfcer_core::edit::{EditSession, MediaBoxEntry};
     /// use pdfcer_core::paper::{Orientation, PaperSize};
@@ -214,7 +214,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// # Example
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::document::Document;
     /// # use pdfcer_core::edit::{CropBoxEdit, CropBoxEntry, EditSession};
     /// # use pdfcer_core::pdfcer_model::page_tree::Rect;

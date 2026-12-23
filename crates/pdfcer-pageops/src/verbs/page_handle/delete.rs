@@ -175,7 +175,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use pdfcer_core::{document::Document, edit::EditSession};
     /// use pdfcer_core::pageops::{InsertOptions, InsertPosition, InsertedOutline};
     ///

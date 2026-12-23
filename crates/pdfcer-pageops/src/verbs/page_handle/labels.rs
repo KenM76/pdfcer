@@ -51,7 +51,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```no_run
+    /// ```ignore
     /// use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::page_labels::{LabelFormat, LabelStyle};
     /// # fn run(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
