@@ -337,7 +337,7 @@ fn write_xref_and_trailer(
 /// See this module's header: the export decodes, the original is compressed, so
 /// byte equality would call every stream in the document modified. The decoded
 /// payloads must match and the dictionaries must match ignoring
-/// [`ENCODING_KEYS`].
+/// `ENCODING_KEYS`.
 ///
 /// Returns `None` when either stream's span does not lie in its buffer, which
 /// is a genuine "cannot tell" rather than a difference — the caller treats it
