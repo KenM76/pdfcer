@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 940.0 — PDF/A steps, pasted anchors and region export leave `pdfcer-core`; new crate `pdfcer-region` — SHIPPED merge `358b03e5`, 2026-12-24 (1985th filing; relocation, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **17,626 -> 17,093** (-533 = 17,626 - 17,093). One new crate, `pdfcer-region` (tier 3 in `tools/crate-layering.toml`, 61 crates). No public signature change, no `docs/core-api` edit, no new third-party dependency. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
+- `2ba4360c`: PDF/A colour conversion, annotation baking, forbidden-annotation removal and appearance regeneration -> `pdfcer-pdfa-convert`, behind a widened `PdfaHost`.
+- `ada5e15b`: `attach_pasted_anchors` (ce dimensions' anchors on paste) -> `pdfcer-dimension` `verbs/paste_anchors.rs`; core keeps a thin wrapper.
+- `834b0008`: NEW crate `pdfcer-region`: `extract_region`, `RegionError` and the band-marking step behind a `RegionHost` trait. Core implements the host and keeps the `pageops::region` paths. The ce-dimension lookup stays in core because it uses `xcut::classify_annot`, which has no domain crate yet. Registered in the workspace, `crate-layering.toml` and the six `.github/workflows/ci.yml` crate lists.
+- `733a8008`: checked arithmetic in the moved steps (core's lint allowance does not carry to domain crates). `b84721f9`: fuzz lockfile gains `pdfcer-region`. `358b03e5`: merge.
+- **Skipped, with reasons:** `text_handle` runs/preview/find and `redact_handle` search already delegate to `pdfcer-text-edit` / `pdfcer-vector` (most of their lines are doc comments); `batch.rs`, `optimize.rs` are tangled with `EditSession` internals and fold state; `deskew.rs` already delegates to `pdfcer-deskew`.
+- **Owed:** in `apply_fixup_steps.rs`, `step_downsample` needs optimize types; moving it makes preflight depend on optimize (two crates at one tier), which needs a layering exception.
+- **CLI A/B** (base `562c8632` vs head, 425 fixtures): 1,704 runs. `extract-region` (two variants plus error paths: zero-area rectangle, page 99, missing file, non-PDF input): stdout, stderr, exit code and output bytes identical. 150 `to-pdfa` runs differed only by the random `/ID` (two runs of the same binary differ the same way); all 854 `to-pdfa` cases match with `/ID` and dates masked. The pasted-anchors move has no CLI route; it rests on the test suites.
+- **Verification (engineer-reported, merge `358b03e5`):** workspace clippy (all targets, all features, `-D warnings`) clean; core + cli tests 1,239 + 137 + 3,736 + 58 + 679 passed / 0 failed; pdfa-convert 3 / 0, dimension 140 + 28 / 0 (each alone); `pdfcer-region` has no tests of its own; rustfmt clean; gates clean (crate-layering 61 crates, code-structure, core-api-verbs, cross-cutting, public-fns-documented, cited-verbs-exist, forwarders, ci-crate-lists, bypass-paths); `cargo doc` (broken links denied) clean; nightly fuzz check clean.
+- Next free `941.0`; decision `236` (none made). Git, CI, backup not checked from here (no shell).
+
 ### Pass 939.0 — four method groups move out of `pdfcer-core`'s `edit.rs` — SHIPPED merge `7a17d6e5` plus `562c8632`, 2026-12-24 (1984th filing; relocation, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **17,778 -> 17,626** (-152 = 17,778 - 17,626); `edit.rs` **3,929 -> 3,777** (-152). No new crate, no public signature change, no `docs/core-api` edit, no new third-party dependency. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.

@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1985th filing) — `Pass 940.0` SHIPPED, PDF/A steps, pasted anchors and region export leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 940.0` (`2ba4360c`, `ada5e15b`, `834b0008`, `733a8008`, `b84721f9`, merge `358b03e5`): PDF/A colour conversion, annotation baking, forbidden-annotation removal and appearance regeneration -> `pdfcer-pdfa-convert` (widened `PdfaHost`); `attach_pasted_anchors` -> `pdfcer-dimension` `verbs/paste_anchors.rs` (thin core wrapper); region export (`extract_region`, `RegionError`, band marking) -> NEW crate `pdfcer-region` behind `RegionHost` (tier 3; workspace, `crate-layering.toml`, six `ci.yml` lists; ce-dimension lookup stays in core: `xcut::classify_annot` has no domain crate); checked arithmetic added in moved steps; fuzz lockfile updated. Core 17,626 -> 17,093 (-533).
+- **Skipped:** `text_handle` runs/preview/find, `redact_handle` search (already delegate; mostly doc comments); `batch.rs`, `optimize.rs` (fold state); `deskew.rs` (already delegates).
+- **Verification:** clippy all targets/features rc clean; core + cli 1,239 / 137 / 3,736 / 58 / 679 passed, 0 failed; pdfa-convert 3, dimension 140 + 28; rustfmt, 9 gates, `cargo doc`, fuzz check clean. CLI A/B 1,704 runs: `extract-region` identical; `to-pdfa` 854 cases identical with `/ID` and dates masked (150 differed by random `/ID` only). Pasted-anchors has no CLI route (tests only).
+- **Owed:** `step_downsample` (`apply_fixup_steps.rs`) needs optimize types; moving it needs a preflight -> optimize layering exception (same tier). In-core dedupe of a 4x repeated encryption/certification guard.
+- **In progress:** none. Next free `941.0`, decision `236` (none made). Next crating candidates: a domain crate for `xcut::classify_annot` (unblocks region's ce-dimension lookup); `batch.rs`/`optimize.rs` fold-state untangling; the 4x guard dedupe.
+- **`FEATURES.md`: no rows change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-24 (1984th filing) — `Pass 939.0` SHIPPED, four method groups leave `edit.rs`
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 939.0` (`810ae17c`, `363b150d`, `0ea68f3b`, `99bedf98`, `82bcaf49`, merge `7a17d6e5`, `562c8632`): redaction full-rewrite helpers -> `pdfcer-redact` `verbs/session_state.rs`; font embed/unembed verbs -> `pdfcer-fontsub` `verbs/session.rs` (`FontSubHost`, `FontVerbError`, bridged to `EditError`); memoised page text walk -> `pdfcer-text-edit` `walk_cache.rs` (unused `current_page_content` deleted); `changes_structure` -> `pdfcer-session::save`; `562c8632` added `bypass-exempt:` reasons and retargeted two doc links. Core 17,778 -> 17,626 (-152); `edit.rs` 3,929 -> 3,777.
