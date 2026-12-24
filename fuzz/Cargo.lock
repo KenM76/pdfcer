@@ -897,6 +897,7 @@ dependencies = [
 name = "pdfcer-attach"
 version = "0.199.0"
 dependencies = [
+ "pdfcer-annot",
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-layers",
@@ -929,7 +930,10 @@ dependencies = [
  "pdfcer-attach",
  "pdfcer-color",
  "pdfcer-compare",
+ "pdfcer-deskew",
  "pdfcer-dimension",
+ "pdfcer-edit-error",
+ "pdfcer-encrypt",
  "pdfcer-fonts",
  "pdfcer-fontsub",
  "pdfcer-forms",
@@ -947,11 +951,13 @@ dependencies = [
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pageops",
+ "pdfcer-pdfa-convert",
  "pdfcer-pkix",
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-print-ready",
  "pdfcer-redact",
+ "pdfcer-region",
  "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-settings",
@@ -963,6 +969,22 @@ dependencies = [
  "pdfcer-vector",
  "pdfcer-xfa",
  "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-deskew"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-optimize",
+ "pdfcer-redact",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-vector",
  "thiserror",
 ]
 
@@ -979,6 +1001,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-edit-error"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-attach",
+ "pdfcer-deskew",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-layers",
+ "pdfcer-metadata",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
+ "pdfcer-pageops",
+ "pdfcer-preflight",
+ "pdfcer-print-ready",
+ "pdfcer-redact",
+ "pdfcer-session",
+ "pdfcer-sign",
+ "pdfcer-text-edit",
+ "pdfcer-threed",
+ "pdfcer-vector",
+ "pdfcer-xfa",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-emf"
 version = "0.199.0"
 dependencies = [
@@ -988,6 +1038,15 @@ dependencies = [
  "skrifa",
  "thiserror",
  "tiny-skia",
+]
+
+[[package]]
+name = "pdfcer-encrypt"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
 ]
 
 [[package]]
@@ -1237,6 +1296,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-pdfa-convert"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-edit-error",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-session",
+ "pdfcer-vector",
+]
+
+[[package]]
 name = "pdfcer-pkix"
 version = "0.199.0"
 dependencies = [
@@ -1251,10 +1324,12 @@ dependencies = [
  "pdfcer-annot",
  "pdfcer-color",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-geom",
  "pdfcer-json",
  "pdfcer-metadata",
  "pdfcer-model",
+ "pdfcer-pageops",
  "pdfcer-prepress",
  "pdfcer-samples",
  "pdfcer-session",
@@ -1317,6 +1392,22 @@ dependencies = [
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-text",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-region"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-edit-error",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-layers",
+ "pdfcer-model",
+ "pdfcer-pageops",
+ "pdfcer-redact",
+ "pdfcer-vector",
  "thiserror",
 ]
 
@@ -1451,6 +1542,7 @@ dependencies = [
  "pdfcer-import",
  "pdfcer-model",
  "pdfcer-ocr",
+ "pdfcer-redact",
  "pdfcer-session",
  "pdfcer-settings",
  "pdfcer-sign",
@@ -1466,10 +1558,12 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-annot",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-import",
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-vec3",
+ "pdfcer-vector",
  "thiserror",
 ]
 
@@ -1483,6 +1577,7 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-3d-annot",
  "pdfcer-annot",
+ "pdfcer-attach",
  "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-forms",
