@@ -40,7 +40,7 @@ impl EditSession {
             return Ok(());
         };
         let mark = self.undo_top_serial();
-        let (group, adopted) = self.find_or_create_dimension_group_with(
+        let (group, adopted) = self.dimensions_mut().find_or_create_group_with(
             group_name,
             format,
             *scale,
@@ -52,7 +52,14 @@ impl EditSession {
         // match an incoming clip would change the label of every
         // ce dimension already in it -- a change nobody asked for,
         // to objects that were not part of the paste.
-        if !adopted && *scale != self.group_scale(group) {
+        if !adopted
+            && *scale
+                != self
+                    .dimensions()
+                    .dimension_model()
+                    .group(group)
+                    .map_or(crate::dimension::ScaleState::NeverSet, |g| g.scale)
+        {
             disclosures.push(format!(
                 "paste: this document already has a dimension group called {group_name:?}, and ITS scale was kept. The pasted ce dimension is measured at this document's scale, so its label may read differently from the one it was copied from -- the alternative was to re-scale every ce dimension already in that group."
             ));

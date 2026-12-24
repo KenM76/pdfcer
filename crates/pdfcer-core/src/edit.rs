@@ -1577,72 +1577,6 @@ impl EditSession {
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
 
-    /// The id of a dimension group with this name, creating one if the
-    /// document has none (`Pass 120.4`).
-    ///
-    /// Matched **by name**, because a `GroupId` means nothing in another
-    /// document. Two documents that both call a group "Site plan 1:200" are
-    /// asserting the same thing about it, and a paste that created a second
-    /// group of the same name would give the operator two identical entries in
-    /// their group list and no way to tell them apart.
-    /// [`Self::find_or_create_dimension_group`], carrying a scale and a
-    /// drafting standard onto a group it CREATES (`Pass 173.1`).
-    ///
-    /// Returns the group and whether it was newly created — `true` meaning
-    /// the clip's scale and standard were adopted, `false` meaning a group of
-    /// that name already existed and **its** settings were kept.
-    ///
-    /// # Why the destination's group wins
-    ///
-    /// A ce dimension's label is derived from its group's scale. Adopting an
-    /// incoming clip's scale into an existing group would silently change the
-    /// label of **every ce dimension already in that group** — objects that
-    /// were not part of the paste and whose operator did not ask for them to
-    /// move. So the existing group is authoritative about its own drawing,
-    /// and the paste discloses that the pasted ce dimension is now measured
-    /// at this document's scale.
-    fn find_or_create_dimension_group_with(
-        &mut self,
-        name: &str,
-        format: &crate::dimension::NumberFormat,
-        scale: crate::dimension::ScaleState,
-        standard: crate::dimension::DimStandard,
-        style: crate::dimension::GroupStyle,
-    ) -> Result<(crate::dimension::GroupId, bool), EditError> {
-        let model = pdfcer_dimension::verbs::read_model(&self.core);
-        if let Some(existing) = model.groups().iter().find(|g| g.name == name) {
-            return Ok((existing.id, false));
-        }
-        let id = self
-            .dimensions_mut()
-            .add_dimension_group(name, format.unit)?;
-        // Only what differs from a fresh group's defaults is written, so a
-        // clip from an uncalibrated group does not stamp a redundant setting
-        // onto the document it lands in.
-        // The scale and the format go together: `set_group_scale` takes both
-        // because a scale without the format that renders it is half an
-        // answer. Written whenever EITHER differs from a fresh group's
-        // defaults.
-        let fresh = format.unit.default_format();
-        if scale != crate::dimension::ScaleState::NeverSet || *format != fresh {
-            self.dimensions_mut().set_group_scale(id, scale, *format)?;
-        }
-        if standard != crate::dimension::DimStandard::default() {
-            self.dimensions_mut().set_group_standard(id, standard)?;
-        }
-        if style != crate::dimension::GroupStyle::default() {
-            self.dimensions_mut().set_group_style(id, style)?;
-        }
-        Ok((id, true))
-    }
-
-    /// A group's current scale, or `NeverSet` when it is not in the model.
-    fn group_scale(&self, group: crate::dimension::GroupId) -> crate::dimension::ScaleState {
-        pdfcer_dimension::verbs::read_model(&self.core)
-            .group(group)
-            .map_or(crate::dimension::ScaleState::NeverSet, |g| g.scale)
-    }
-
     fn paste_objects_unlayered(
         &mut self,
         page_index: usize,
@@ -1741,38 +1675,6 @@ impl EditSession {
     ///
     /// Returns the decoded stream as well as the model: the decode is the
     /// expensive half and both callers need it.
-    /// The objects a page's text-edit records depend on beyond its content
-    /// and resource dictionary: everything reachable from `/Font` and
-    /// `/Properties`, with the session's current value of each.
-    fn text_walk_deps(&self, resources: &Dict) -> Vec<(ObjId, Option<Object>)> {
-        // Font → Type0 → DescendantFonts → CIDFont → FontDescriptor →
-        // FontFile is six levels; the id cap bounds a hostile graph.
-        const MAX_DEPTH: u8 = 6;
-        const MAX_IDS: usize = 4096;
-        let view = self.view();
-        let mut ids = std::collections::BTreeSet::new();
-        let mut stack: Vec<(&Object, u8)> = [b"Font".as_slice(), b"Properties"]
-            .iter()
-            .filter_map(|k| resources.get(k).map(|o| (o, 0)))
-            .collect();
-        while let Some((o, depth)) = stack.pop() {
-            match o {
-                Object::Reference(id) => {
-                    if depth < MAX_DEPTH && ids.len() < MAX_IDS && ids.insert(*id) {
-                        stack.push((view.resolve(o), depth + 1));
-                    }
-                }
-                Object::Dict(d) => stack.extend(d.iter().map(|(_, v)| (v, depth))),
-                Object::Stream(st) => stack.extend(st.dict.iter().map(|(_, v)| (v, depth))),
-                Object::Array(a) => stack.extend(a.iter().map(|v| (v, depth))),
-                _ => {}
-            }
-        }
-        ids.into_iter()
-            .map(|id| (id, self.core.state.get(&id).cloned()))
-            .collect()
-    }
-
     /// A page's decoded content and its text-edit operator records, memoised
     /// (`Pass 366.0`). Reuses `page_memo`'s decode when it is
     /// current.
@@ -1787,7 +1689,7 @@ impl EditSession {
         crate::text_edit::EditError,
     > {
         let key = PageModelKey::of(&self.core, page);
-        let deps = self.text_walk_deps(&page.resources);
+        let deps = pdfcer_text_edit::walk_deps::text_walk_deps(&self.core, &page.resources);
         {
             let slot = self
                 .text_walk_cache
@@ -2983,12 +2885,6 @@ impl EditSession {
         pdfcer_vector::verbs::resources::free_name_in(&self.core, resources, category, prefix)
     }
 
-    /// The `/Resources` in effect for a page (§7.7.3.4): the page's own, or
-    /// the nearest ancestor's, cloned. Empty when none is found.
-    fn effective_resources(&self, page_id: ObjId, slots: &[PageSlot]) -> Dict {
-        pdfcer_session::page_overlay::effective_resources(&self.core, page_id, slots)
-    }
-
     /// Allocate the next object number for a created object, advancing the
     /// cached counter so two creations in one session cannot collide.
     ///
@@ -4039,43 +3935,6 @@ impl EditSession {
             img,
             objects,
         )?)
-    }
-
-    /// Pick a `/XObject` resource name not already in use on this page.
-    ///
-    /// §7.8.3: *"The scope of a resource name shall be local to a particular
-    /// content stream"* — but a page's `/Contents` streams share ONE
-    /// resource dictionary, so a name already used by the page's existing
-    /// content would collide with the new image. The **effective** resources
-    /// are consulted, not just the page's own, because §7.7.3.4 lets a page
-    /// inherit them from an ancestor.
-    ///
-    /// The `pdfcer` prefix is not decoration: it makes pdfcer-authored
-    /// resources identifiable in a saved file, which is what lets a later
-    /// Pass — or a human reading the PDF — tell them from the producer's.
-    fn free_xobject_name(&self, page_id: ObjId, slots: &[PageSlot]) -> Vec<u8> {
-        let graph = self.graph();
-        let existing = self
-            .value(page_id)
-            .and_then(Object::as_dict)
-            .and_then(|p| p.get(b"Resources"))
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_else(|| self.effective_resources(page_id, slots));
-        let xobj = existing
-            .get(b"XObject")
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_default();
-        for n in 1u32.. {
-            let candidate = format!("pdfceIm{n}").into_bytes();
-            if xobj.get(candidate.as_slice()).is_none() {
-                return candidate;
-            }
-        }
-        // `1u32..` is not empty, so this is unreachable; returning a
-        // deterministic name is still better than a panic if it ever were.
-        b"pdfceIm".to_vec()
     }
 }
 
