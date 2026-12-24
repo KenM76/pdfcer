@@ -1,8 +1,7 @@
 //! Deprecated forwarders of the ce dimension verbs' old session names.
 
 use crate::dimension::{
-    Anchor, AnchorOutcome, AnchorState, CentreMarkSpec, DimensionPreview, MeasurementDisplay,
-    Resolved,
+    Anchor, AnchorOutcome, CentreMarkSpec, DimensionPreview, MeasurementDisplay,
 };
 use crate::edit::*;
 
@@ -27,19 +26,6 @@ impl EditSession {
         moved: &DimensionKind,
     ) -> Result<crate::dimension::DimensionPreview, EditError> {
         self.dimensions().dimension_preview(id, moved)
-    }
-
-    /// Forwarder for [`Dimensions::new_dimension_preview`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().new_dimension_preview`; forwarder: gui"
-    )]
-    pub fn new_dimension_preview(
-        &self,
-        group: GroupId,
-        kind: &DimensionKind,
-    ) -> Result<crate::dimension::DimensionPreview, EditError> {
-        self.dimensions().new_dimension_preview(group, kind)
     }
 
     /// Forwarder for [`DimensionsMut::add_dimension`].
@@ -76,18 +62,6 @@ impl EditSession {
         name: &str,
     ) -> Result<(), EditError> {
         self.dimensions_mut().rename_dimension_group(group, name)
-    }
-
-    /// Forwarder for [`DimensionsMut::delete_dimension_group`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions_mut().delete_dimension_group`; forwarder: gui"
-    )]
-    pub fn delete_dimension_group(
-        &mut self,
-        group: crate::dimension::GroupId,
-    ) -> Result<(), EditError> {
-        self.dimensions_mut().delete_dimension_group(group)
     }
 
     /// Forwarder for [`DimensionsMut::delete_dimension_group_with`].
@@ -142,24 +116,6 @@ impl EditSession {
         visible: bool,
     ) -> Result<bool, EditError> {
         self.dimensions_mut().toggle_dimension_layer(group, visible)
-    }
-
-    /// Forwarder for [`Dimensions::dimension_rects`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().dimension_rects`; forwarder: gui"
-    )]
-    pub fn dimension_rects(&self, page_index: usize) -> Vec<(DimensionId, [f64; 4])> {
-        self.dimensions().dimension_rects(page_index)
-    }
-
-    /// Forwarder for [`Dimensions::dimension_groups_on_page`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().dimension_groups_on_page`; forwarder: gui"
-    )]
-    pub fn dimension_groups_on_page(&self, page_index: usize) -> Vec<GroupId> {
-        self.dimensions().dimension_groups_on_page(page_index)
     }
 
     /// Forwarder for [`DimensionsMut::place_dimension`].
@@ -258,42 +214,6 @@ impl EditSession {
         self.dimensions_mut().set_dimension_style(dimension, style)
     }
 
-    /// Forwarder for [`DimensionsMut::set_dimension_label`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions_mut().set_dimension_label`; forwarder: gui"
-    )]
-    pub fn set_dimension_label(
-        &mut self,
-        dimension: DimensionId,
-        label: Option<&str>,
-    ) -> Result<DimensionLabelChange, EditError> {
-        self.dimensions_mut().set_dimension_label(dimension, label)
-    }
-
-    /// Forwarder for [`DimensionsMut::delete_dimension`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions_mut().delete_dimension`; forwarder: gui"
-    )]
-    pub fn delete_dimension(&mut self, dimension: DimensionId) -> Result<(), EditError> {
-        self.dimensions_mut().delete_dimension(dimension)
-    }
-
-    /// Forwarder for [`DimensionsMut::move_dimension`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions_mut().move_dimension`; forwarder: gui"
-    )]
-    pub fn move_dimension(
-        &mut self,
-        dimension: DimensionId,
-        dx: f64,
-        dy: f64,
-    ) -> Result<(), EditError> {
-        self.dimensions_mut().move_dimension(dimension, dx, dy)
-    }
-
     /// Forwarder for [`DimensionsMut::rotate_dimension`].
     #[deprecated(
         since = "0.194.0",
@@ -354,28 +274,6 @@ impl EditSession {
             .remove_dimension_vertex(dimension, index)
     }
 
-    /// Forwarder for [`Dimensions::vertex_edit_preview`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().vertex_edit_preview`; forwarder: gui"
-    )]
-    pub fn vertex_edit_preview(
-        &self,
-        dimension: DimensionId,
-        edit: VertexEdit,
-    ) -> Result<VertexOutcome, EditError> {
-        self.dimensions().vertex_edit_preview(dimension, edit)
-    }
-
-    /// Forwarder for [`Dimensions::dimension_for_annotation`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().dimension_for_annotation`; forwarder: gui"
-    )]
-    pub fn dimension_for_annotation(&self, annot: ObjId) -> Option<DimensionId> {
-        self.dimensions().dimension_for_annotation(annot)
-    }
-
     /// Forwarder for [`DimensionsMut::set_dimension_anchor`].
     #[deprecated(
         since = "0.194.0",
@@ -389,58 +287,6 @@ impl EditSession {
     ) -> Result<AnchorOutcome, EditError> {
         self.dimensions_mut()
             .set_dimension_anchor(dimension, point, anchor)
-    }
-
-    /// Forwarder for [`DimensionsMut::add_dimension_anchored`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions_mut().add_dimension_anchored`; forwarder: gui"
-    )]
-    pub fn add_dimension_anchored(
-        &mut self,
-        page_index: usize,
-        group: GroupId,
-        kind: DimensionKind,
-        anchors: &[(usize, Anchor)],
-    ) -> Result<(ObjId, DimensionId), EditError> {
-        self.dimensions_mut()
-            .add_dimension_anchored(page_index, group, kind, anchors)
-    }
-
-    /// Forwarder for [`Dimensions::dimension_anchors`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().dimension_anchors`; forwarder: gui"
-    )]
-    pub fn dimension_anchors(&self, dimension: DimensionId) -> Vec<(usize, Anchor, AnchorState)> {
-        self.dimensions().dimension_anchors(dimension)
-    }
-
-    /// Forwarder for [`Dimensions::anchor_dependents`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().anchor_dependents`; forwarder: gui"
-    )]
-    pub fn anchor_dependents(&self, target: DimensionId) -> Vec<DimensionId> {
-        self.dimensions().anchor_dependents(target)
-    }
-
-    /// Forwarder for [`Dimensions::last_anchor_resolutions`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().last_anchor_resolutions`; forwarder: gui"
-    )]
-    pub fn last_anchor_resolutions(&self) -> &[Resolved] {
-        self.dimensions().last_anchor_resolutions()
-    }
-
-    /// Forwarder for [`Dimensions::centre_mark_host`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `dimensions().centre_mark_host`; forwarder: gui"
-    )]
-    pub fn centre_mark_host(&self, dimension: DimensionId) -> Option<CentreMarkHost> {
-        self.dimensions().centre_mark_host(dimension)
     }
 
     /// Forwarder for [`DimensionsMut::set_centre_mark`].

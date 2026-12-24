@@ -8,17 +8,6 @@ use crate::edit::*;
 use crate::page_tree::Rect;
 
 impl EditSession {
-    /// Forwarder for `RedactionsMut::apply_redactions`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().apply_redactions`; forwarder: gui"
-    )]
-    pub fn apply_redactions(
-        &mut self,
-    ) -> Result<crate::redact::RedactionReport, crate::redact::RedactError> {
-        self.redaction_mut().apply_redactions()
-    }
-
     /// Forwarder for `RedactionsMut::apply_redactions_deferred`.
     #[deprecated(
         since = "0.194.0",
@@ -78,49 +67,6 @@ impl EditSession {
             .mark_redactions_by_search(query, case_insensitive)
     }
 
-    /// Forwarder for `RedactionsMut::mark_redactions_by_search_with`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().mark_redactions_by_search_with`; forwarder: gui"
-    )]
-    pub fn mark_redactions_by_search_with(
-        &mut self,
-        query: &str,
-        options: &TextSearchOptions,
-    ) -> Result<Vec<ObjId>, EditError> {
-        self.redaction_mut()
-            .mark_redactions_by_search_with(query, options)
-    }
-
-    /// Forwarder for `RedactionsMut::mark_redactions_by_search_styled`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().mark_redactions_by_search_styled`; forwarder: gui"
-    )]
-    pub fn mark_redactions_by_search_styled(
-        &mut self,
-        query: &str,
-        options: &TextSearchOptions,
-        appearance: &crate::annot_author::RedactAppearance,
-    ) -> Result<Vec<ObjId>, EditError> {
-        self.redaction_mut()
-            .mark_redactions_by_search_styled(query, options, appearance)
-    }
-
-    /// Forwarder for `RedactionsMut::search_and_mark_redactions`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().search_and_mark_redactions`; forwarder: gui"
-    )]
-    pub fn search_and_mark_redactions(
-        &mut self,
-        query: &str,
-        options: &TextSearchOptions,
-    ) -> Result<RedactionMarking, EditError> {
-        self.redaction_mut()
-            .search_and_mark_redactions(query, options)
-    }
-
     /// Forwarder for `RedactionsMut::search_and_mark_redactions_styled`.
     #[deprecated(
         since = "0.194.0",
@@ -134,52 +80,6 @@ impl EditSession {
     ) -> Result<RedactionMarking, EditError> {
         self.redaction_mut()
             .search_and_mark_redactions_styled(query, options, appearance)
-    }
-
-    /// Forwarder for `RedactionsMut::mark_redactions_by_pattern`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().mark_redactions_by_pattern`; forwarder: gui"
-    )]
-    pub fn mark_redactions_by_pattern(
-        &mut self,
-        pattern: &str,
-        case_insensitive: bool,
-    ) -> Result<Vec<ObjId>, EditError> {
-        self.redaction_mut()
-            .mark_redactions_by_pattern(pattern, case_insensitive)
-    }
-
-    /// Forwarder for `RedactionsMut::mark_redactions_by_pattern_styled`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().mark_redactions_by_pattern_styled`; forwarder: gui"
-    )]
-    pub fn mark_redactions_by_pattern_styled(
-        &mut self,
-        pattern: &str,
-        case_insensitive: bool,
-        appearance: &crate::annot_author::RedactAppearance,
-    ) -> Result<Vec<ObjId>, EditError> {
-        self.redaction_mut().mark_redactions_by_pattern_styled(
-            pattern,
-            case_insensitive,
-            appearance,
-        )
-    }
-
-    /// Forwarder for `RedactionsMut::search_and_mark_redactions_by_pattern`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().search_and_mark_redactions_by_pattern`; forwarder: gui"
-    )]
-    pub fn search_and_mark_redactions_by_pattern(
-        &mut self,
-        pattern: &str,
-        case_insensitive: bool,
-    ) -> Result<RedactionMarking, EditError> {
-        self.redaction_mut()
-            .search_and_mark_redactions_by_pattern(pattern, case_insensitive)
     }
 
     /// Forwarder for `RedactionsMut::search_and_mark_redactions_by_pattern_styled`.
@@ -234,24 +134,6 @@ impl EditSession {
             .mark_redaction_outside(page_index, keep, appearance)
     }
 
-    /// Forwarder for `Redactions::residual_scope`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction().residual_scope`; forwarder: gui"
-    )]
-    pub fn residual_scope(&self) -> crate::redact::ResidualScope {
-        self.redaction().residual_scope()
-    }
-
-    /// Forwarder for `Redactions::has_applied_redaction`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction().has_applied_redaction`; forwarder: gui"
-    )]
-    pub fn has_applied_redaction(&self) -> bool {
-        self.redaction().has_applied_redaction()
-    }
-
     /// Forwarder for `Redactions::has_pending_redaction`.
     #[deprecated(
         since = "0.194.0",
@@ -259,23 +141,5 @@ impl EditSession {
     )]
     pub fn has_pending_redaction(&self) -> bool {
         self.redaction().has_pending_redaction()
-    }
-
-    /// Forwarder for `RedactionsMut::set_residual_scope`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().set_residual_scope`; forwarder: gui"
-    )]
-    pub fn set_residual_scope(&mut self, scope: crate::redact::ResidualScope) {
-        self.redaction_mut().set_residual_scope(scope);
-    }
-
-    /// Forwarder for `RedactionsMut::cancel_pending_redaction`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `redaction_mut().cancel_pending_redaction`; forwarder: gui"
-    )]
-    pub fn cancel_pending_redaction(&mut self) {
-        self.redaction_mut().cancel_pending_redaction();
     }
 }
