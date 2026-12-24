@@ -26,13 +26,13 @@ mod placed;
 mod replace;
 mod upscale;
 
-pub use orphan::drop_replaced_image;
 pub use deskew::{
     ImageDeskew, MIN_DESKEW_DEGREES, deskew_image_with, detect_image_skew, detect_skew_of,
     largest_image,
 };
 pub use encode::DeskewEncoding;
 pub use host::{DeskewFault, DeskewHost};
+pub use orphan::drop_replaced_image;
 pub use placed::{PlacedFault, placed_image, view_detect_image_skew, view_page_scan_image};
 pub use replace::{ImageReplaceHost, ImageReplaceOutcome, replace_image};
 pub use upscale::{ImageUpscale, upscale_image};

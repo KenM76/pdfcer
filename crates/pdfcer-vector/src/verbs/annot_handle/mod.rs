@@ -59,9 +59,9 @@ use crate::annot_review::{
     AnnotationResize, ResizeOptions, ReviewState, ReviewStateAdded, TextAnnotStyleChange,
 };
 use crate::markup_options::{MarkupOptions, MarkupOptionsError};
-use ext::AnnotHostExt;
 pub use batch::AnnotationBatchMove;
 pub use batch_transform::AnnotationBatchOutcome;
+use ext::AnnotHostExt;
 use pdfcer_forms::verbs::annot_delete_guard::AnnotDeleteFault;
 
 /// What the annotation handles need of the session beyond `SessionHost` and
