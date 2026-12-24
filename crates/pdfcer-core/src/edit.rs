@@ -1574,7 +1574,7 @@ impl EditSession {
     ///
     /// # What it is, exactly
     ///
-    /// A 64-bit FNV-1a hash of the [`PageModelKey`] the internal decomposition
+    /// A 64-bit FNV-1a hash of the [`PageModelKey`](pdfcer_vector::page_memo::PageModelKey) the internal decomposition
     /// cache is keyed on — the page's identity, every `/Contents` entry with
     /// its staged span, and the page's effective `/Resources` — **plus the
     /// descended-form set that key cannot contain**.

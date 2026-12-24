@@ -125,8 +125,8 @@ impl TextEditsMut<'_> {
     /// one-shot CLI) while an interactive shell needs each edit as one undo entry
     /// without a save-and-reparse per keystroke.
     ///
-    /// The surgery walks the page's CURRENT content (a prior edit's staged stream,
-    /// see [`EditSession::current_page_content`], else the base), so sequential
+    /// The surgery walks the page's CURRENT content (a prior edit's staged
+    /// stream, else the base), so sequential
     /// edits compose and each `before` restores the exact prior value. Saved
     /// output is minimal-diff (R32/R46): only the content stream object (and any
     /// collapsed extras) differs from the base.

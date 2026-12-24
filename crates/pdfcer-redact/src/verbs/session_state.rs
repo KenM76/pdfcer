@@ -27,6 +27,8 @@ pub fn full_bytes_decomposing_containers(
 ) -> Result<(Vec<u8>, SaveReport, ContainerDecomposition), WriteError> {
     let mut dirty = save_dirty_set(core, options.edited_stream_compression);
     let decomposition = decompose_object_stream_containers(&core.base, &mut dirty);
+    // bypass-exempt: serialises the session's own dirty set (called only from
+    // EditSession's redaction and purge wrappers), so nothing skips the session.
     let (bytes, report) = save_full(&core.base, &dirty, options)?;
     Ok((bytes, report, decomposition))
 }
@@ -45,6 +47,8 @@ pub fn redact_current_state(
     redact: &RedactOptions,
 ) -> Result<(Vec<u8>, RedactionReport), RedactError> {
     let identity = SaveOptions::identity();
+    // bypass-exempt: serialises the session's own dirty set for redaction's
+    // forced full rewrite; called only from EditSession's redaction wrapper.
     let (full, _) = save_full(
         &core.base,
         &save_dirty_set(core, identity.edited_stream_compression),
