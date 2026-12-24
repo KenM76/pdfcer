@@ -250,7 +250,6 @@ mod undo_fold;
 mod undo_group;
 pub use deskew::DeskewEncoding;
 pub use deskew::{ImageDeskew, MIN_DESKEW_DEGREES};
-mod resample_orphan;
 mod upscale_image;
 pub use upscale_image::ImageUpscale;
 mod image_replace;

@@ -186,6 +186,6 @@ impl DeskewHost for EditSession {
         page_index: usize,
         old: ObjId,
     ) -> Result<bool, EditError> {
-        Self::drop_replaced_image(self, kind, page_index, old)
+        pdfcer_deskew::drop_replaced_image(self, kind, page_index, old)
     }
 }
