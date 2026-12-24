@@ -3,13 +3,6 @@
 //!
 //! The verbs live on the generic handles in
 //! `pdfcer_dimension::verbs::dimension_handle`, over [`EditSession`].
-//!
-//! Each verb keeps a `#[deprecated]` forwarder of its old name on
-//! [`EditSession`]. Its `note` ends `forwarder: gui` or `forwarder: engine`;
-//! a `gui` forwarder is deleted only when `pdfcer-gui` reports the migration,
-//! an `engine` one two releases after `since` (decision 234 item 3a).
-
-mod forwarders;
 
 use crate::dimension::Resolved;
 use crate::edit::*;

@@ -59,7 +59,7 @@ impl TextEditsMut<'_> {
     ///   §9.4.4 AFM advances through the ONE greedy breaker
     ///   ([`crate::linebreak::greedy_pack`]);
     /// - the pages are created by building a scaffold document of blank pages
-    ///   and splicing them in with [`EditSession::insert_pages`], so `/Count`
+    ///   and splicing them in with [`page_ops_mut().insert_pages`](crate::edit::EditSession::page_ops_mut), so `/Count`
     ///   propagation, object renumbering and stream re-staging are the code
     ///   that already does those;
     /// - the fold is [`EditSession::coalesce_last`].
@@ -86,7 +86,7 @@ impl TextEditsMut<'_> {
     /// `position` places them relative to the pages already open, so an import
     /// **appends into the current document** rather than demanding an empty
     /// one. It does need at least one existing page to splice beside —
-    /// [`EditSession::insert_pages`] resolves its insertion point from a sibling slot
+    /// [`page_ops_mut().insert_pages`](crate::edit::EditSession::page_ops_mut) resolves its insertion point from a sibling slot
     /// — and says so by name
     /// ([`PlaceTextError::NoPageToInsertBeside`](crate::text_edit::PlaceTextError::NoPageToInsertBeside))
     /// rather than creating a page-less document.

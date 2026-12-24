@@ -1,14 +1,8 @@
 //! The annotation feature handle: every markup and annotation verb, reached
 //! as `session.annotations()` (queries) or `session.annotations_mut()` (edits),
 //! and the reshape verbs as `session.annotation_shapes[_mut]()`.
-//!
-//! Each verb keeps a `#[deprecated]` forwarder of its old name on
-//! [`EditSession`], deleted when `pdfcer-gui` reports the migration
-//! (decision 234 item 3a).
 
-mod forwarders;
 mod host;
-mod shape_forwarders;
 
 use crate::edit::*;
 use pdfcer_vector::verbs::{annot_handle, shape_handle};

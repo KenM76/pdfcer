@@ -127,6 +127,7 @@ fuzz_target!(|data: &[u8]| {
 
         let ok = match op {
             0 => session
+                .forms_mut()
                 .set_button_action(
                     &name,
                     Some(ButtonAction::ResetForm {
@@ -138,6 +139,7 @@ fuzz_target!(|data: &[u8]| {
                 // A reset naming a real field, so the target-existence
                 // check passes and the WRITE path is reached.
                 session
+                    .forms_mut()
                     .set_button_action(
                         &name,
                         Some(ButtonAction::ResetForm {
@@ -150,10 +152,12 @@ fuzz_target!(|data: &[u8]| {
                 let mut spec = SubmitSpec::new("https://example.invalid/collect");
                 spec.scope = SubmitScope::Except(vec![name.clone()]);
                 session
+                    .forms_mut()
                     .set_button_action(&name, Some(ButtonAction::SubmitForm(spec)))
                     .is_ok()
             }
             3 => session
+                .forms_mut()
                 .set_button_action(
                     &name,
                     Some(ButtonAction::SetHidden {
@@ -162,15 +166,15 @@ fuzz_target!(|data: &[u8]| {
                     }),
                 )
                 .is_ok(),
-            4 => session.set_button_action(&name, None).is_ok(),
+            4 => session.forms_mut().set_button_action(&name, None).is_ok(),
             // The repairing sweep. The new partial name is fixed rather
             // than derived: what matters is that a rename HAPPENS over a
             // document the fuzzer shaped, not which characters it uses,
             // and a derived name would spend iterations on the
             // period-refusal path the unit tests already cover.
-            5 => session.rename_field(&name, "fuzzed").is_ok(),
+            5 => session.forms_mut().rename_field(&name, "fuzzed").is_ok(),
             // The counting sweeps.
-            6 => session.delete_field(&name).is_ok(),
+            6 => session.forms_mut().delete_field(&name).is_ok(),
             _ => session.forms_mut().delete_field_group(&name).is_ok(),
         };
         if ok {

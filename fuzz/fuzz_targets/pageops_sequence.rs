@@ -114,17 +114,17 @@ fuzz_target!(|data: &[u8]| {
         let index = param % count;
 
         let ok = match op {
-            0 => session.delete_pages(&[index]).is_ok(),
+            0 => session.page_ops_mut().delete_pages(&[index]).is_ok(),
             1 => {
                 // A rotation of the whole document by a derived turn.
                 let delta = (i32::try_from(param % 4).unwrap_or(0) - 1) * 90;
                 let all: Vec<usize> = (0..count).collect();
-                session.rotate_pages(&all, delta).is_ok()
+                session.page_ops_mut().rotate_pages(&all, delta).is_ok()
             }
             2 => {
                 // Rotate one page, so the single-page and batch paths
                 // both get exercised in composition.
-                session.rotate_pages(&[index], 90).is_ok()
+                session.page_ops_mut().rotate_pages(&[index], 90).is_ok()
             }
             _ => {
                 // A rotation of the page order: move `index` to the
@@ -134,7 +134,7 @@ fuzz_target!(|data: &[u8]| {
                 let mut order: Vec<usize> = Vec::with_capacity(count);
                 order.push(index);
                 order.extend((0..count).filter(|i| *i != index));
-                session.reorder_pages(&order).is_ok()
+                session.page_ops_mut().reorder_pages(&order).is_ok()
             }
         };
         if ok {

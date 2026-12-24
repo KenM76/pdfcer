@@ -1,11 +1,6 @@
 //! The AcroForm and XFA form feature handle: every form-field verb, reached
 //! as `session.forms()` (queries) or `session.forms_mut()` (edits).
-//!
-//! Each verb keeps a `#[deprecated]` forwarder of its old name on
-//! [`EditSession`], deleted when `pdfcer-gui` reports the migration
-//! (decision 234 item 3a).
 
-mod forwarders;
 mod kernel;
 
 use crate::edit::*;

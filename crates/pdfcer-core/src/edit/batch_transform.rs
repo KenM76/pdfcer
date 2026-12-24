@@ -15,7 +15,7 @@ use super::{
 use crate::object::ObjId;
 
 /// Per-member outcome of `annotations_mut().resize_annotations` or
-/// [`EditSession::rotate_annotations`] (and their previews).
+/// [`annotations_mut().rotate_annotations`](crate::edit::EditSession::annotations_mut) (and their previews).
 ///
 /// `results` is in input order with repeated ids removed (the first
 /// occurrence is kept), so each annotation is transformed at most once.

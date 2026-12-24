@@ -42,7 +42,7 @@ impl EditSession {
     /// onto this session, which must be freshly opened from the same base
     /// bytes. Afterwards the session is the exporter's: same content, same
     /// unsaved state, same undo and redo steps, and the same
-    /// [`has_pending_redaction`](Self::has_pending_redaction) save guard.
+    /// [`has_pending_redaction`](crate::edit::EditSession::redaction) save guard.
     ///
     /// # Errors
     ///

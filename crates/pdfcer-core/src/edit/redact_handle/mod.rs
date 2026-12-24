@@ -9,11 +9,8 @@
 //! session machinery and extend the wrappers here.
 //!
 //! Applying a redaction is the one exception to minimal-diff saving: the
-//! covered content is removed, not hidden (`ARCHITECTURE.md` §5). Each verb
-//! keeps a `#[deprecated]` forwarder of its old name on [`EditSession`],
-//! deleted when `pdfcer-gui` reports the migration (decision 234 item 3a).
+//! covered content is removed, not hidden (`ARCHITECTURE.md` §5).
 
-mod forwarders;
 mod search;
 
 use crate::edit::*;

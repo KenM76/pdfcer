@@ -24,7 +24,7 @@ use crate::vector::Point;
 #[non_exhaustive]
 pub enum AnnotationBatchMove {
     /// A markup, link or other annotation, moved by
-    /// [`EditSession::move_annotation`]'s rules.
+    /// [`annotations_mut().move_annotation`](crate::edit::EditSession::annotations_mut)'s rules.
     Annotation(AnnotationMove),
     /// A ce dimension, re-placed by the drag rule: its label anchor moved by
     /// the delta and [`crate::edit::DimensionsMut::place_dimension`] given the placement that
@@ -60,7 +60,7 @@ impl EditSession {
 impl FormsMut<'_> {
     /// **Move several form-field widgets**, each by its own page-space
     /// `(dx, dy)`, as ONE undo entry — the widget counterpart of
-    /// [`EditSession::move_objects_each`].
+    /// [`objects_mut().move_objects_each`](crate::edit::EditSession::objects_mut).
     ///
     /// Each entry is `(fqn, index, dx, dy)` with `Self::move_widget`'s
     /// meaning. Results are in input order. A widget named twice moves by

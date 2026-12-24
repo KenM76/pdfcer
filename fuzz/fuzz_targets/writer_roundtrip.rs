@@ -314,7 +314,7 @@ fn exercise_edit_history(data: &[u8]) {
         match step {
             Step::Rotate { page, clockwise } => {
                 let delta = if clockwise { 90 } else { -90 };
-                applied_anything |= session.rotate_page_by(page, delta).is_ok();
+                applied_anything |= session.page_ops_mut().rotate_page_by(page, delta).is_ok();
             }
             Step::SetInfo { field, value } => {
                 applied_anything |= session

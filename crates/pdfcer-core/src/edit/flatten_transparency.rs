@@ -23,7 +23,7 @@ impl EditSession {
     /// reported with `mode: None`. Annotations that use transparency are
     /// left as they are and listed in
     /// [`crate::transparency::PageFlattenReport::annotations_left`]; flatten them first with
-    /// [`Self::flatten_annotations`] to include them. Everything the
+    /// [`annotations_mut().flatten_annotations`](crate::edit::EditSession::annotations_mut) to include them. Everything the
     /// flattener inferred (rasterised areas, outlined text, spot inks
     /// redrawn in process colour) is in the report and its
     /// [`FlattenTransparencyReport::disclosures`] (rule 4).
@@ -35,7 +35,7 @@ impl EditSession {
     ///
     /// - [`EditError::DocumentEncrypted`], a certification refusal or
     ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`]: the same
-    ///   guards as [`Self::flatten_annotations`].
+    ///   guards as [`annotations_mut().flatten_annotations`](crate::edit::EditSession::annotations_mut).
     /// - [`EditError::FlattenPpiOutOfRange`]: `raster_ppi` is outside
     ///   [`FlattenOptions::MIN_PPI`]`..=`[`FlattenOptions::MAX_PPI`].
     /// - [`EditError::PageOutOfRange`]: an index past the last page.
