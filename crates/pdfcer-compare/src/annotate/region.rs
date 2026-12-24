@@ -1,18 +1,20 @@
-//! Region marks for a visual comparison (Pass 645.2): each changed region
+//! Region marks for a visual comparison: each changed region
 //! a renderer found becomes an orange revision cloud on the NEW document,
-//! and a page with no counterpart a blue frame (decision 200).
+//! and a page with no counterpart a blue frame .
 //!
-//! Core cannot render, so the regions arrive already placed in each page's
+//! The compare crate cannot render, so the regions arrive already placed in each page's
 //! user space; this module only authors them.
 
-use crate::annot_author::{Color, MarkupSpec};
-use crate::compare::marks::grow;
-use crate::edit::{CommandKind, EditError, EditSession, MarkupNote, MarkupOptions};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::markup_options::MarkupOptions;
 
 pub use pdfcer_annot::region_mark::{RegionKind, RegionMark};
 
+use super::CompareMarkHost;
 use super::result::{INSERTED_COLOR, REPLACED_COLOR, ResultError, ResultOptions, Unmarked};
+use crate::marks::grow;
 
 /// Cloud intensity of a changed-region mark (`/BE /I`, §12.5.4).
 const CLOUD: f64 = 1.0;
@@ -34,58 +36,56 @@ pub struct RegionReport {
 /// Author `marks` on `session`. Uses [`ResultOptions::author`]; the summary
 /// page option is ignored here.
 ///
-/// Call it **before** [`super::mark_changes`] when that inserts a summary
+/// Call it **before** [`mark_changes`](super::mark_changes) when that inserts a summary
 /// page, because the summary page shifts every page index by one.
 ///
 /// Every mark together is ONE undo entry of kind
-/// [`CommandKind::MarkComparison`]. To mark regions and changes as one entry,
-/// call [`super::mark_comparison`]. A mark that cannot be authored is
+/// `CommandKind::MarkComparison`. To mark regions and changes as one entry,
+/// call [`mark_comparison`](super::mark_comparison). A mark that cannot be authored is
 /// listed in [`RegionReport::unmarked`] rather than failing the rest.
 ///
 /// # Errors
 ///
 /// [`ResultError::Pages`] when the page tree cannot be read, before
 /// anything is authored.
-pub fn mark_regions(
-    session: &mut EditSession,
+pub fn mark_regions<H: CompareMarkHost>(
+    host: &mut H,
     marks: &[RegionMark],
     options: &ResultOptions,
-) -> Result<RegionReport, ResultError> {
-    session.grouped(CommandKind::MarkComparison, |s| {
-        mark_regions_ungrouped(s, marks, options)
-    })
+) -> Result<RegionReport, ResultError<H::Error>> {
+    host.mark_group(|h| mark_regions_ungrouped(h, marks, options))
 }
 
-fn mark_regions_ungrouped(
-    session: &mut EditSession,
+fn mark_regions_ungrouped<H: CompareMarkHost>(
+    session: &mut H,
     marks: &[RegionMark],
     options: &ResultOptions,
-) -> Result<RegionReport, ResultError> {
-    let count = session
-        .pages()
-        .map_err(|e| ResultError::Pages(EditError::PageTree(e)))?
-        .len();
+) -> Result<RegionReport, ResultError<H::Error>> {
+    let count = session.page_count().map_err(ResultError::Pages)?;
     let mut out = RegionReport {
         annotations: 0,
         unmarked: Vec::new(),
     };
     for (i, m) in marks.iter().enumerate() {
         match mark_one(session, m, options, count) {
-            Ok(()) => out.annotations += 1,
+            Ok(()) => out.annotations = out.annotations.saturating_add(1),
             Err(reason) => out.unmarked.push(Unmarked::new(i, reason)),
         }
     }
     Ok(out)
 }
 
-fn mark_one(
-    session: &mut EditSession,
+fn mark_one<H: CompareMarkHost>(
+    session: &mut H,
     m: &RegionMark,
     options: &ResultOptions,
     count: usize,
 ) -> Result<(), String> {
     if m.page >= count {
-        return Err(format!("page {} is outside the document", m.page + 1));
+        return Err(format!(
+            "page {} is outside the document",
+            m.page.saturating_add(1)
+        ));
     }
     let mut note = MarkupNote::new(m.note.clone());
     if let Some(a) = &options.author {
@@ -102,9 +102,7 @@ fn mark_one(
     };
     let spec = square(rect, color, effect);
     session
-        .annotations_mut()
-        .add_markup_with(m.page, &spec, &opts)
-        .map(|_| ())
+        .add_markup(m.page, &spec, &opts)
         .map_err(|e| e.to_string())
 }
 

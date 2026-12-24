@@ -1,11 +1,10 @@
 //! One gesture that marks a visual comparison's regions and a text
 //! comparison's changes, as one undo entry.
 
-use crate::edit::{CommandKind, EditSession};
-
-use super::region_marks::{RegionMark, RegionReport, mark_regions};
+use super::CompareMarkHost;
+use super::region::{RegionMark, RegionReport, mark_regions};
 use super::result::{ResultError, ResultOptions, ResultReport, mark_changes};
-use crate::compare::CompareReport;
+use crate::CompareReport;
 
 /// What [`mark_comparison`] did.
 #[derive(Debug, Clone)]
@@ -24,24 +23,24 @@ pub struct ComparisonMarks {
 /// authored; this does.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct MarkComparisonError {
+pub struct MarkComparisonError<E: std::error::Error + 'static> {
     /// What failed.
-    pub error: ResultError,
+    pub error: ResultError<E>,
     /// The region marks' report when that stage completed before the
     /// failure; `None` when no regions were given or that stage failed.
     pub regions: Option<RegionReport>,
     /// Whether anything was authored. When `true` it is in the session as
-    /// ONE undo entry of kind [`CommandKind::MarkComparison`].
+    /// ONE undo entry of kind `CommandKind::MarkComparison`.
     pub authored: bool,
 }
 
-impl std::fmt::Display for MarkComparisonError {
+impl<E: std::error::Error + 'static> std::fmt::Display for MarkComparisonError<E> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.error.fmt(f)
     }
 }
 
-impl std::error::Error for MarkComparisonError {
+impl<E: std::error::Error + 'static> std::error::Error for MarkComparisonError<E> {
     // Display already is `error`'s message, so the chain continues at its
     // source rather than repeating it.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -52,7 +51,7 @@ impl std::error::Error for MarkComparisonError {
 /// [`mark_regions`] with `regions` (when given), then [`mark_changes`] with
 /// `report`, on the NEW document's session — the order the summary page
 /// needs. Everything authored is ONE undo entry of kind
-/// [`CommandKind::MarkComparison`], so one Undo takes the whole marking back.
+/// `CommandKind::MarkComparison`, so one Undo takes the whole marking back.
 ///
 /// # Errors
 ///
@@ -60,15 +59,15 @@ impl std::error::Error for MarkComparisonError {
 /// the region report when that stage had completed, and whether anything
 /// was authored. Whatever was authored stays in the session as one undo
 /// entry.
-pub fn mark_comparison(
-    session: &mut EditSession,
+pub fn mark_comparison<H: CompareMarkHost>(
+    session: &mut H,
     regions: Option<&[RegionMark]>,
     report: &CompareReport,
     options: &ResultOptions,
-) -> Result<ComparisonMarks, Box<MarkComparisonError>> {
+) -> Result<ComparisonMarks, Box<MarkComparisonError<H::Error>>> {
     let before = session.undo_top_serial();
     let mut marked = None;
-    let out = session.grouped(CommandKind::MarkComparison, |s| {
+    let out = session.mark_group(|s| {
         if let Some(r) = regions {
             marked = Some(mark_regions(s, r, options)?);
         }
@@ -79,12 +78,12 @@ pub fn mark_comparison(
 
 /// `before` is the undo top serial taken before the gesture; serials only
 /// grow, so any change means something committed.
-fn conclude(
-    session: &EditSession,
+fn conclude<H: CompareMarkHost>(
+    session: &H,
     before: u64,
     regions: Option<RegionReport>,
-    out: Result<ResultReport, ResultError>,
-) -> Result<ComparisonMarks, Box<MarkComparisonError>> {
+    out: Result<ResultReport, ResultError<H::Error>>,
+) -> Result<ComparisonMarks, Box<MarkComparisonError<H::Error>>> {
     match out {
         Ok(changes) => Ok(ComparisonMarks { regions, changes }),
         Err(error) => Err(Box::new(MarkComparisonError {
@@ -96,37 +95,58 @@ fn conclude(
 }
 
 #[cfg(test)]
-#[allow(clippy::expect_used)] // a test failing on a broken fixture is the point
+#[allow(clippy::expect_used)] // a test failing on a stub's refusal is the point
 mod tests {
     use super::*;
-    use crate::document::Document;
-    use crate::edit::InfoField;
-    use crate::text_edit::placetext::PlaceTextError;
+    use pdfcer_forms::annot_author::{CaretSpec, MarkupSpec};
+    use pdfcer_text_edit::placetext::{PlaceTextError, PlaceTextReport};
+    use pdfcer_vector::markup_options::MarkupOptions;
+    use std::cell::Cell;
 
-    fn session() -> EditSession {
-        let bytes = include_bytes!("../../../../../fixtures/synthetic/hello.pdf");
-        EditSession::new(Document::from_bytes(bytes.to_vec()).expect("fixture parses"))
+    #[derive(Debug, thiserror::Error)]
+    #[error("stub")]
+    struct Stub;
+
+    /// A host whose undo serial a test moves by hand.
+    struct Host(Cell<u64>);
+
+    impl CompareMarkHost for Host {
+        type Error = Stub;
+        fn page_count(&self) -> Result<usize, Stub> {
+            Ok(0)
+        }
+        fn mark_group<R>(&mut self, body: impl FnOnce(&mut Self) -> R) -> R {
+            body(self)
+        }
+        fn add_caret(&mut self, _: usize, _: &CaretSpec, _: &MarkupOptions) -> Result<(), Stub> {
+            Ok(())
+        }
+        fn add_markup(&mut self, _: usize, _: &MarkupSpec, _: &MarkupOptions) -> Result<(), Stub> {
+            Ok(())
+        }
+        fn place_summary(&mut self, _: &str) -> Result<PlaceTextReport, PlaceTextError> {
+            Err(PlaceTextError::EmptyText)
+        }
+        fn undo_top_serial(&self) -> u64 {
+            self.0.get()
+        }
     }
 
-    fn failed() -> Result<ResultReport, ResultError> {
+    fn failed() -> Result<ResultReport, ResultError<Stub>> {
         Err(ResultError::Summary(PlaceTextError::EmptyText))
     }
 
     #[test]
     fn a_failure_after_a_commit_says_it_authored() {
-        let mut s = session();
-        let before = s.undo_top_serial();
-        s.set_info_field(InfoField::Title, Some("t")).expect("sets");
-        let err = conclude(&s, before, None, failed()).expect_err("fails");
+        let h = Host(Cell::new(1));
+        let err = conclude(&h, 0, None, failed()).expect_err("fails");
         assert!(err.authored);
     }
 
     #[test]
     fn a_failure_with_nothing_committed_says_so() {
-        let mut s = session();
-        s.set_info_field(InfoField::Title, Some("t")).expect("sets");
-        let before = s.undo_top_serial();
-        let err = conclude(&s, before, None, failed()).expect_err("fails");
+        let h = Host(Cell::new(1));
+        let err = conclude(&h, 1, None, failed()).expect_err("fails");
         assert!(!err.authored);
         assert_eq!(err.to_string(), err.error.to_string());
     }

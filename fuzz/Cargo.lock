@@ -915,8 +915,12 @@ version = "0.199.0"
 name = "pdfcer-compare"
 version = "0.199.0"
 dependencies = [
+ "pdfcer-annot",
+ "pdfcer-forms",
  "pdfcer-model",
  "pdfcer-text",
+ "pdfcer-text-edit",
+ "pdfcer-vector",
  "thiserror",
 ]
 
@@ -1253,6 +1257,7 @@ dependencies = [
  "pdfcer-layers",
  "pdfcer-model",
  "pdfcer-pageops",
+ "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-redact",
  "pdfcer-samples",

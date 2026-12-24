@@ -112,7 +112,6 @@ pub use regroup::WidgetRegroup;
 mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor_paste;
-mod markup_rebake_keys;
 pub use pdfcer_dimension::verbs::{
     CentreMarkHost, CentreMarkOutcome, DimensionLabelChange, DimensionRotate, GroupDeletion,
     MIN_DIMENSION_ARC_RADIUS, VertexEdit, VertexOutcome,
@@ -205,8 +204,8 @@ pub use pdfcer_vector::outcome::{
     TransformOutcome, positions_to_indices,
 };
 use pdfcer_vector::verbs::markup_rebake;
-use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
-use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
+use pdfcer_vector::verbs::markup_regen::RegeneratedMarkup;
+use pdfcer_vector::verbs::markup_style;
 use pdfcer_vector::verbs::paste;
 use pdfcer_vector::verbs::review_markup;
 mod apply_fixup;
@@ -2267,30 +2266,6 @@ impl EditSession {
         })
     }
 
-    /// Build the two object writes a markup regeneration consists of — the
-    /// annotation dictionary with its geometry keys replaced, and the
-    /// `/AP` `/N` stream — without committing them.
-    ///
-    /// Factored out of [`EditSession::set_markup_style`] in `Pass 255.0`
-    /// so that restyle and reshape are **one** regeneration route: same
-    /// slot choice (reuse / copy-on-write / create), same key ownership,
-    /// same `/Size` guard. Two copies of this would be two chances for a
-    /// cloud to bake differently depending on which verb touched it.
-    ///
-    /// Stages the appearance bytes and may allocate an object number, so
-    /// it is `&mut self`; the caller decides what else goes into the
-    /// dictionary (a `/CA`, an `/M`) and then commits via
-    /// [`EditSession::commit_regenerated_markup`].
-    fn regenerate_markup_appearance(
-        &mut self,
-        annot_id: ObjId,
-        current: &Dict,
-        authored: annot_author::AuthoredAppearance,
-    ) -> Result<RegeneratedMarkup, EditError> {
-        markup_regen::regenerate_markup_appearance(self, annot_id, current, authored)
-            .map_err(EditError::from)
-    }
-
     /// Measure a `/FreeText`'s `multiline`, which is **not in the file**.
     fn measure_free_text_multiline(
         &self,
@@ -2312,20 +2287,6 @@ impl EditSession {
         new_text: &str,
     ) -> Option<RegeneratedMarkup> {
         markup_rebake::rebake_free_text_appearance(self, annot_id, before, after, new_text)
-    }
-
-    /// Commit a [`RegeneratedMarkup`] as one undoable command of `kind`.
-    fn commit_regenerated_markup(
-        &mut self,
-        annot_id: ObjId,
-        regen: RegeneratedMarkup,
-        kind: CommandKind,
-    ) {
-        markup_regen::commit_regenerated_markup(self, annot_id, regen, kind);
-    }
-
-    fn appearance_matches(&self, annot: &Dict, expected: &[u8]) -> bool {
-        markup_ap::appearance_matches(&self.core, annot, expected)
     }
 
     /// Find an annotation by object id, and hand back the whole document's

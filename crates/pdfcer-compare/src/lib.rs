@@ -30,6 +30,7 @@
     clippy::unimplemented
 )]
 
+pub mod annotate;
 mod changes;
 mod diff;
 pub mod marks;

@@ -1,4 +1,4 @@
-//! The annotated comparison result (Pass 645.1): marks a [`CompareReport`]'s
+//! The annotated comparison result: marks a [`CompareReport`]'s
 //! changes onto the NEW document as review annotations.
 //!
 //! Palette and annotation shapes are decision 199: inserted words get a blue
@@ -7,14 +7,16 @@
 //! `/AP`), and a deleted stretch a red `/Caret` (§12.5.6.11) where the words
 //! used to be. Each mark carries a note: the old text, or what changed.
 
-use crate::annot_author::{CaretSpec, Color, MarkupSpec, Quad, TextMarkupKind};
-use crate::edit::{CommandKind, EditError, EditSession, MarkupNote, MarkupOptions};
-use crate::pageops::InsertPosition;
-use crate::text_edit::{PageTemplate, PlaceTextError, PlaceTextReport};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_annot::style::Quad;
+use pdfcer_forms::annot_author::{CaretSpec, Color, MarkupSpec, TextMarkupKind};
+use pdfcer_text_edit::placetext::{PlaceTextError, PlaceTextReport};
+use pdfcer_vector::markup_options::MarkupOptions;
 
-use crate::compare::marks::{by_page, caret_rect, note_text, summary_text};
-use crate::compare::{Change, ChangeKind, CompareReport, Place, Side};
-pub use pdfcer_compare::marks::{ResultOptions, Unmarked};
+use super::CompareMarkHost;
+pub use crate::marks::{ResultOptions, Unmarked};
+use crate::marks::{by_page, caret_rect, note_text, summary_text};
+use crate::{Change, ChangeKind, CompareReport, Place, Side};
 
 /// Highlight colour of an inserted stretch.
 pub const INSERTED_COLOR: Color = Color::Rgb(0.25, 0.55, 1.0);
@@ -42,24 +44,24 @@ pub struct ResultReport {
     pub summary: Option<PlaceTextReport>,
 }
 
-/// Why [`mark_changes`] failed as a whole.
+/// Why [`mark_changes`] failed as a whole; `E` is the host's refusal type.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
-pub enum ResultError {
+pub enum ResultError<E: std::error::Error + 'static> {
     /// The session's page tree could not be read.
     #[error("the document's pages could not be read: {0}")]
-    Pages(#[source] EditError),
+    Pages(#[source] E),
     /// The summary page could not be placed. Every mark is already in the
     /// session.
     #[error("the summary page could not be placed: {0}")]
     Summary(#[source] PlaceTextError),
 }
 
-/// Mark `report`'s changes on `session`, which must hold the NEW document
+/// Mark `report`'s changes on `host`, which must hold the NEW document
 /// the report was computed against (page indices are taken as they are).
 ///
 /// Everything this call authors, the summary page included, is ONE undo
-/// entry of kind [`CommandKind::MarkComparison`]; nothing authored, no entry.
+/// entry of kind `CommandKind::MarkComparison`; nothing authored, no entry.
 /// A change that cannot be marked is listed in [`ResultReport::unmarked`] rather than
 /// failing the rest.
 ///
@@ -68,25 +70,20 @@ pub enum ResultError {
 /// [`ResultError::Pages`] when the page tree cannot be read, before
 /// anything is authored; [`ResultError::Summary`] when the summary page
 /// fails, after the marks.
-pub fn mark_changes(
-    session: &mut EditSession,
+pub fn mark_changes<H: CompareMarkHost>(
+    host: &mut H,
     report: &CompareReport,
     options: &ResultOptions,
-) -> Result<ResultReport, ResultError> {
-    session.grouped(CommandKind::MarkComparison, |s| {
-        mark_changes_ungrouped(s, report, options)
-    })
+) -> Result<ResultReport, ResultError<H::Error>> {
+    host.mark_group(|h| mark_changes_ungrouped(h, report, options))
 }
 
-fn mark_changes_ungrouped(
-    session: &mut EditSession,
+fn mark_changes_ungrouped<H: CompareMarkHost>(
+    session: &mut H,
     report: &CompareReport,
     options: &ResultOptions,
-) -> Result<ResultReport, ResultError> {
-    let page_count = session
-        .pages()
-        .map_err(|e| ResultError::Pages(EditError::PageTree(e)))?
-        .len();
+) -> Result<ResultReport, ResultError<H::Error>> {
+    let page_count = session.page_count().map_err(ResultError::Pages)?;
     let mut out = ResultReport {
         annotations: 0,
         changes_marked: 0,
@@ -100,26 +97,23 @@ fn mark_changes_ungrouped(
                 "it has no position in the new document".to_owned(),
             )),
             Ok(n) => {
-                out.annotations += n;
-                out.changes_marked += 1;
+                out.annotations = out.annotations.saturating_add(n);
+                out.changes_marked = out.changes_marked.saturating_add(1);
             }
             Err(reason) => out.unmarked.push(Unmarked::new(i, reason)),
         }
     }
     if options.summary_page {
         let text = summary_text(report, options);
-        let placed = session
-            .text_mut()
-            .place_text(&text, &PageTemplate::new(), InsertPosition::Start)
-            .map_err(ResultError::Summary)?;
+        let placed = session.place_summary(&text).map_err(ResultError::Summary)?;
         out.summary = Some(placed);
     }
     Ok(out)
 }
 
 /// Author one change's marks; returns how many.
-fn mark_one(
-    session: &mut EditSession,
+fn mark_one<H: CompareMarkHost>(
+    session: &mut H,
     change: &Change,
     options: &ResultOptions,
     page_count: usize,
@@ -136,7 +130,10 @@ fn mark_one(
         if p.page < page_count {
             Ok(())
         } else {
-            Err(format!("page {} is outside the document", p.page + 1))
+            Err(format!(
+                "page {} is outside the document",
+                p.page.saturating_add(1)
+            ))
         }
     };
     if change.kind == ChangeKind::Deleted {
@@ -147,8 +144,7 @@ fn mark_one(
         let mut spec = CaretSpec::new(caret_rect(at.rect));
         spec.color = DELETED_COLOR;
         session
-            .annotations_mut()
-            .add_caret_annotation(at.page, &spec, &opts)
+            .add_caret(at.page, &spec, &opts)
             .map_err(|e| e.to_string())?;
         return Ok(1);
     }
@@ -157,7 +153,7 @@ fn mark_one(
         ChangeKind::Formatting => (TextMarkupKind::Underline, FORMATTING_COLOR),
         _ => (TextMarkupKind::Highlight, REPLACED_COLOR),
     };
-    let mut made = 0;
+    let mut made = 0_usize;
     for (page, places) in by_page(&change.new_places) {
         if let Some(first) = places.first() {
             in_range(first)?;
@@ -168,10 +164,9 @@ fn mark_one(
             color,
         };
         session
-            .annotations_mut()
-            .add_markup_with(page, &spec, &opts)
+            .add_markup(page, &spec, &opts)
             .map_err(|e| e.to_string())?;
-        made += 1;
+        made = made.saturating_add(1);
     }
     Ok(made)
 }

@@ -284,6 +284,10 @@ impl From<pdfcer_vector::verbs::markup_reshape::ReshapeError> for EditError {
                 remaining,
                 minimum,
             },
+            pdfcer_vector::verbs::markup_reshape::ReshapeError::TextMarkupVerbOnOther { id, subtype } => {
+                Self::TextMarkupVerbOnOther { id, subtype }
+            }
+            pdfcer_vector::verbs::markup_reshape::ReshapeError::EmptyGeometry => Self::EmptyGeometry,
         }
     }
 }
