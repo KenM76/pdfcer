@@ -48,7 +48,7 @@ pub fn attach_pasted_anchors<H: SessionHost + ?Sized>(
                 kept.push((point, remapped));
             }
         }
-        let dropped = anchors.len() - kept.len();
+        let dropped = anchors.len().saturating_sub(kept.len());
         if let Some(record) = model.dimension_mut(*id) {
             record.anchors = kept;
         }

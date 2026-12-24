@@ -126,8 +126,8 @@ pub(crate) fn remove_forbidden_annotations<H: PdfaHost>(
     level: PdfaLevel,
     report: &mut PdfaConversionReport,
 ) -> Result<(), EditError> {
-    let mut burned = 0;
-    let mut popups = 0;
+    let mut burned: usize = 0;
+    let mut popups: usize = 0;
     for (index, annots) in host.page_annotations()?.into_iter().enumerate() {
         let forbidden = annots
             .into_iter()
@@ -137,15 +137,15 @@ pub(crate) fn remove_forbidden_annotations<H: PdfaHost>(
             let Some(id) = id else {
                 report.disclosures.push(format!(
                     "{what} on page {} is forbidden but is a direct object; it was left.",
-                    index + 1
+                    index.saturating_add(1)
                 ));
                 continue;
             };
             match host.flatten_page_annotation(index, id) {
                 Ok(outcome) => {
                     let outcome: AnnotFlattenOutcome = outcome;
-                    burned += outcome.flattened;
-                    popups += outcome.popups_removed;
+                    burned = burned.saturating_add(outcome.flattened);
+                    popups = popups.saturating_add(outcome.popups_removed);
                 }
                 Err(EditError::AnnotationNotFlattenable { reason, .. }) => {
                     let line = match host.delete_annotation(id) {
