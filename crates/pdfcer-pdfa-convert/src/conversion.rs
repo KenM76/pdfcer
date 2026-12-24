@@ -1,11 +1,11 @@
 //! The options, engines and report of a PDF/A conversion.
 
 use pdfcer_fontsub::font_embed_missing::{EmbedPlan, EmbedRequest};
-use pdfcer_prepress::{ColourConverter, ConvertColoursReport};
 use pdfcer_preflight::transparency::{
     FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
 };
 use pdfcer_preflight::{PdfaLevel, PdfaReport, PdfaVerdict};
+use pdfcer_prepress::{ColourConverter, ConvertColoursReport};
 
 /// The engines `EditSession::convert_to_pdfa_using` may call.
 /// pdfcer rasterises and converts colour through nothing else; a step
@@ -245,5 +245,44 @@ impl PdfaConversionReport {
             disclosures: Vec::new(),
             validation,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builders_set_their_fields() {
+        let c = PdfaConversion::new()
+            .with_output_profile(vec![1, 2])
+            .with_time(7)
+            .with_allow_signed(true)
+            .with_remove_signatures(true)
+            .with_require_conforms(true)
+            .with_keep_partial(true)
+            .with_remove_attachments(true)
+            .with_default_profile(vec![3]);
+        assert_eq!(c.output_profile, Some(vec![1, 2]));
+        assert_eq!(c.at, Some(7));
+        assert!(c.allow_signed && c.remove_signatures && c.require_conforms);
+        assert!(c.keep_partial && c.remove_attachments);
+        assert_eq!(c.default_profiles, vec![vec![3]]);
+    }
+
+    #[test]
+    fn default_conversion_refuses_signed_input_and_embeds_nothing() {
+        let c = PdfaConversion::default();
+        assert!(!c.allow_signed && c.embed.is_none() && c.at.is_none());
+    }
+
+    #[test]
+    fn engines_default_to_none() {
+        let e = PdfaEngines::new();
+        assert!(e.flattener.is_none() && e.converter.is_none());
+        assert_eq!(
+            format!("{e:?}"),
+            "PdfaEngines { flattener: false, converter: false }"
+        );
     }
 }

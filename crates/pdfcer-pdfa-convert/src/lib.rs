@@ -1,5 +1,5 @@
 //! PDF/A conversion: the options, engines and report of converting a
-//! document to a PDF/A level.
+//! document to a PDF/A level, and the run over a [`PdfaHost`].
 //!
 //! `pdfcer-core`'s edit session re-exports these at their old
 //! `pdfcer_core::preflight` paths.
@@ -17,5 +17,7 @@
 )]
 
 mod conversion;
+mod convert;
 
 pub use conversion::{PdfaConversion, PdfaConversionReport, PdfaEngines, RemovedAction};
+pub use convert::{PdfaHost, convert_to_pdfa_using};
