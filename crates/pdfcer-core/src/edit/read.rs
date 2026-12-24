@@ -37,13 +37,8 @@ impl EditSession {
     /// for every consumer that also needs stream BYTES — the rasterizer,
     /// the vector object model, `pageops`' cross-document copier.
     ///
-    /// This is the fix for the defect recorded in
-    /// `docs/decisions/018-edited-state-is-what-the-canvas-renders.md`:
-    /// from Pass 3.1 to Pass 16.2 the GUI rasterized
-    /// [`EditSession::document`] — the BASE revision — so every edit the
-    /// operator made was authored correctly and displayed not at all.
-    /// Passing `&session.view()` where `&session.document()` used to go is
-    /// the whole of the read-path half of that fix.
+    /// Pass `&session.view()`, not `&session.document()` (the BASE revision), to
+    /// anything that renders or reads stream bytes (`docs/decisions/018-edited-state-is-what-the-canvas-renders.md`).
     ///
     /// Two halves, matching [`crate::view`]'s two:
     ///
@@ -112,8 +107,6 @@ impl EditSession {
             std::borrow::Cow::Owned(combined)
         }
     }
-
-    // -- edits ---------------------------------------------------------
 
     /// The current raw bytes of a document-information field, or `None`
     /// if it is absent. Reflects unsaved edits.

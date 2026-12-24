@@ -3,8 +3,6 @@
 use super::*;
 
 impl EditSession {
-    // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
-
     /// Paste `clip` at `at` on the page, with no optional-content layer assignment.
     pub(super) fn paste_objects_unlayered(
         &mut self,
@@ -21,8 +19,7 @@ impl EditSession {
     ///
     /// # Why this exists
     ///
-    /// `pdfcer-gui` asked for it by name, and the reason is a real class of
-    /// defect rather than an optimisation. A shell maintains its own object
+    /// A shell maintains its own object
     /// model of the page — it must, because that is what the operator clicks
     /// on — and every geometry verb here is addressed by an **index into a
     /// decomposition**. If the two models disagree by one object, a drag
@@ -31,10 +28,8 @@ impl EditSession {
     ///
     /// So the shell needs a continuous, cheap agreement check. Comparing
     /// object *counts* means decomposing twice; comparing this number means
-    /// comparing two `u64`s. Its own words: *"our funnel already bumps an
-    /// edit epoch on every successful edit, and a per-page generation from
-    /// your side is what would let us assert agreement continuously rather
-    /// than in a test."*
+    /// comparing two `u64`s, which lets a shell assert agreement continuously
+    /// rather than only in a test.
     ///
     /// # What it is, exactly
     ///
@@ -43,13 +38,10 @@ impl EditSession {
     /// its staged span, and the page's effective `/Resources` — **plus the
     /// descended-form set that key cannot contain**.
     ///
-    /// This paragraph used to end *"because it is literally the cache key"*,
-    /// and that sentence was the defect stated as a reassurance. The cache
-    /// compares the key AND then re-reads the form spans separately, because
-    /// which forms a page reaches is an output of the walk rather than an input
-    /// to it. Publishing the key alone therefore made this number STRICTLY
-    /// WEAKER than the crate's own staleness test, and an edit inside a form
-    /// XObject left it unchanged (`Pass 197.0`).
+    /// The cache compares the key AND re-reads the form spans separately, because
+    /// which forms a page reaches is an output of the walk rather than an input to
+    /// it; the number therefore covers the descended-form set too, so an edit inside
+    /// a form XObject changes it.
     ///
     /// # What it does NOT promise, and this matters to a caller
     ///

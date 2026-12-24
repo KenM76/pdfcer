@@ -6,75 +6,41 @@ impl EditSession {
     /// **In debug builds only**, re-walk the page tree after every committed
     /// command and panic if it no longer resolves (`Pass 111.0`).
     ///
-    /// # The defect this exists for, and why a return value was not enough
+    /// # Why a postcondition
     ///
-    /// `add_image` on a page whose `/Contents` was an indirect reference to an
-    /// array produced a page dictionary that [`page_tree::pages`] rejects —
-    /// and returned `Ok`, and saved `Ok`, and wrote a file pdfcer could not
-    /// reopen. **Every layer above trusted the `Ok`**, which is what let it
-    /// ship: the shell's trace said `add-image page=0 n=1`, the disclosures
-    /// were correct, and the only visible symptom was that the page looked
-    /// unchanged.
+    /// A verb that leaves the document in a state the crate's own reader
+    /// rejects, and returns `Ok`, is invisible to every layer above it: the
+    /// shell's trace and disclosures are correct and the file cannot be
+    /// reopened. This turns "the reader and the writer disagree" into a
+    /// failing test at the first test that exercises the verb.
     ///
-    /// The reporting shell asked for exactly this, in these words: *"a verb
-    /// that leaves the document in a state the crate's own reader rejects, and
-    /// returns `Ok`, is the specific shape that let this ship."* A postcondition
-    /// is the mechanical answer to that shape — it converts "the reader and the
-    /// writer disagree" from a silent condition into a failing test, at the
-    /// first test that exercises the verb, without anybody having to think of
-    /// asserting it.
+    /// # Why `debug_assertions` only
     ///
-    /// # Why `debug_assertions` and not always
-    ///
-    /// It re-walks the whole tree, which is `O(pages)` per command — fine for
-    /// a test suite and for an interactive session, wasteful for a batch job
-    /// that commits thousands of edits. The value is entirely in catching a
-    /// developer's mistake at the moment it is made, and a release build's
-    /// operator gains nothing from paying for it. CI runs the test suite in
-    /// debug, so the guard is live where it earns its cost.
+    /// It re-walks the whole tree, `O(pages)` per command: worth it for a
+    /// test suite or an interactive session, wasteful for a batch job
+    /// committing thousands of edits. CI runs the tests in debug.
     ///
     /// # It asserts "this COMMAND broke it", not "this document is broken"
     ///
-    /// The first draft asserted only the post-state, and it fired immediately
-    /// on three existing tests whose fixtures have a page with **no
-    /// `/Resources`** — a required attribute (§7.7.3.4, Table 30). Those page
-    /// trees did not walk *before* the edit either, so the guard was reporting
-    /// the fixture rather than the verb. **A postcondition that fails on input
-    /// it was handed is one nobody can leave switched on**, and a guard that
-    /// gets switched off is worth less than no guard, because its silence then
-    /// reads as a pass.
+    /// A fixture whose page has no `/Resources` — a required attribute
+    /// (§7.7.3.4, Table 30) — does not walk even before the edit, so a guard
+    /// on the post-state alone would report the input rather than the verb.
+    /// The base is therefore walked once, at [`Self::new`], and this asserts
+    /// only when that succeeded ([`Self::base_page_tree_walked`]). A document
+    /// that arrived broken stays the caller's problem; one this session broke
+    /// is this session's.
     ///
-    /// So the base is walked ONCE, at [`Self::new`], and this asserts only
-    /// when that succeeded ([`Self::base_page_tree_walked`]). A document that
-    /// arrived broken stays the caller's problem; a document this session
-    /// broke is this session's.
+    /// A page whose `/Contents` an older pdfcer build damaged is healed on
+    /// read ([`page_tree::Page::contents_flattened`]), so it walks and is held
+    /// to the guard like any other.
     ///
-    /// That is also the honest scope. The claim being defended is *no verb
-    /// turns a readable document into an unreadable one* — exactly the claim
-    /// `add_image` violated. It says nothing about documents that were never
-    /// readable, and it should not.
+    /// # Scope
     ///
-    /// A page damaged by an older pdfcer build is healed on read
-    /// ([`page_tree::Page::contents_flattened`]), so those walk and are held
-    /// to the guard like anything else.
-    ///
-    /// # What it would and would NOT have caught, stated honestly
-    ///
-    /// **Before the read-side healing existed, this guard would have caught
-    /// the `/Contents` corruption at the first test that placed an image.**
-    /// After it, the same defect leaves a page that still *reads* — because
-    /// the reader now repairs it — so this guard alone would go green on it.
-    /// The byte-level assertions in `tests/contents_append_shapes.rs` are the
-    /// ones that hold that specific line, and they were checked against
-    /// exactly this: with the writer reverted and the healing left on, they
-    /// fail and this guard does not.
-    ///
-    /// That is not a reason to drop either. They cover different halves —
-    /// this one is a **general** postcondition over every structural edit
-    /// (a lost `/Resources`, a broken `/Kids`, a `/MediaBox` destroyed by a
-    /// dictionary rewrite), and it needs no test author to have thought of
-    /// asserting it. Claiming it as the guard for the `/Contents` class
-    /// specifically would be the overclaim, so it is not claimed.
+    /// A general postcondition over every structural edit (a lost
+    /// `/Resources`, a broken `/Kids`, a `/MediaBox` destroyed by a dictionary
+    /// rewrite). It does not guard the `/Contents` shape specifically, because
+    /// the read-side healing keeps such a page readable; the byte-level
+    /// assertions in `tests/contents_append_shapes.rs` hold that line.
     #[inline]
     fn debug_assert_page_tree_still_walks(&self) {
         #[cfg(debug_assertions)]

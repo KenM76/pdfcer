@@ -71,6 +71,34 @@ Five consequences a GUI author must internalise before writing any code:
    to it, and every type a consumer names is re-exported from `pdfcer_core`
    unchanged.
 
+### 0.1 The dirty set is a diff, and commands store the prior value
+
+`ARCHITECTURE.md` §11.1:
+
+> "the 'dirty set' … is computed as a **structural diff against the
+> base revision at save time** — it is *not* the union of every object
+> any command ever touched during the session. If a user edits an
+> object and then undoes that specific edit before saving, that object
+> must **not** appear in the incremental update."
+
+ISO 32000-2:2020 §7.5.6 requirement 1 is the spec-side reason: an update section
+*"shall contain entries **only for** objects that have been changed,
+replaced, or deleted"*. `EditSession::dirty_set` compares values and never
+consults history, so edit, undo, save is byte-identical. Three consequences
+follow: the undo stack can be bounded (`MAX_UNDO_DEPTH`), N edits to one
+object coalesce into one written object, and `is_modified` cannot disagree
+with a save.
+
+The base document is never mutated. An edit writes into the overlay `state`;
+an undo writes the recorded prior value back. Every untouched object keeps
+its original bytes and `ByteSpan`, so §5's verbatim re-emission works while
+edits are in flight.
+
+Each command stores the **prior value**, not an operation: for a value
+replacement the inverse is the prior value, and a recomputed inverse can
+drift. A structural operation with a large before-image (a page reorder) is
+one more command on the same stack (§11.3), never a second undo system.
+
 ---
 
 ## 1. Verb index — all 161 public `EditSession` methods

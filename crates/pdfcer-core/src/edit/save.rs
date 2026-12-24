@@ -3,8 +3,6 @@
 use super::*;
 
 impl EditSession {
-    // -- the save-time diff ------------------------------------------
-
     /// Compute the dirty set: **what currently differs from the base
     /// revision**, right now, at save time.
     ///
@@ -24,8 +22,6 @@ impl EditSession {
     pub fn dirty_set(&self) -> DirtySet {
         pdfcer_session::save::dirty_set(&self.core)
     }
-
-    // -- saving ---------------------------------------------------------
 
     /// Save an incremental update (§7.5.6) and return the bytes.
     ///

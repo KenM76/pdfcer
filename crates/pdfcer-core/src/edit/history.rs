@@ -14,8 +14,6 @@ impl EditSession {
         !self.dirty_set().is_empty()
     }
 
-    // -- undo / redo --------------------------------------------------
-
     /// Whether there is a command to undo.
     #[must_use]
     pub fn can_undo(&self) -> bool {
@@ -90,8 +88,6 @@ impl EditSession {
     pub fn redo_depth(&self) -> usize {
         self.core.redo.len()
     }
-
-    // -- internals ------------------------------------------------------
 
     /// Fold the last `count` committed commands into **one undo entry**
     /// (`Pass 168.0`).

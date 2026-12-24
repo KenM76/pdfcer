@@ -16,18 +16,12 @@ impl EditSession {
     /// Set the `/QuadPoints` corner order this session authors text markup in
     /// (§12.5.6.10, ambiguity `QP-A1`).
     ///
-    /// # Why this exists at all — a setting that did nothing
+    /// # Why it exists
     ///
-    /// `Settings::quad_point_order` has been parsed, defaulted, validated and
-    /// written to the generated settings file since it was introduced, and
-    /// **read by nothing**: `annot_author::build_appearance` called
-    /// `build_appearance_with(spec, QuadPointOrder::default())` and no caller
-    /// ever passed the operator's choice. An operator who switched to
-    /// `counterclockwise` saw no effect anywhere — the exact failure R83 names,
-    /// and `tools/check-settings-consumed.py` had been reporting it red.
-    ///
-    /// **A setting is a promise.** Storing one that does nothing breaks it
-    /// silently, which is worse than not offering the choice.
+    /// `Settings::quad_point_order` must be read by something (R83,
+    /// `tools/check-settings-consumed.py`): the session passes the operator's
+    /// choice to `annot_author::build_appearance_with` rather than the
+    /// default. A setting that does nothing breaks its promise silently.
     ///
     /// # What it changes, and what it deliberately does not
     ///
@@ -142,12 +136,10 @@ impl EditSession {
         SessionGraph { session: self }
     }
 
-    // -- in-place page-text editing (Pass 14.3 §0.2) ------------------
-
     /// **Give this page its own private copy of a shared form XObject**, so a
     /// later edit to it changes this page and no other.
     ///
-    /// # THIS IS THE "OPTION" HALF OF DECISION 076, AND IT WAS MISSING
+    /// # The "option" half of decision 076
     ///
     /// Decision 076 ruled that editing content inside a shared form XObject is
     /// **edit-in-place, disclosed** — a form may legally be invoked from more
@@ -156,13 +148,8 @@ impl EditSession {
     /// changes every sheet that invokes it. pdfcer cannot prevent that
     /// structurally: there is exactly one stream object to write.
     ///
-    /// `R206` says two defensible behaviours ship as **two options** with a
-    /// chosen default. Decision 076 argued its own compliance on the premise
-    /// that *"both are shipped"* — and that premise was **false**. This verb
-    /// was filed on the same day and never built, so for a week the operator
-    /// had the default and **no option at all**, which is the state `R206`
-    /// exists to prevent. The claim is corrected at decision 076 itself; this
-    /// is the correction.
+    /// `R206` says two defensible behaviours ship as **two options** with a chosen
+    /// default; this verb is the option.
     ///
     /// # What it does
     ///
@@ -441,8 +428,6 @@ impl EditSession {
         Ok(fv::password_purge::purge_password_values(self)?)
     }
 
-    // -- Pass 7.1: export/import, regenerate, flatten -------------------
-
     /// Regenerate widget appearances that need it and clear
     /// `/NeedAppearances` on pdfcer's own output (Pass 7.1, R51).
     ///
@@ -551,12 +536,10 @@ impl EditSession {
     ///
     /// # It subsumes a refusal predicate
     ///
-    /// The request offered a narrower `adopt_refusal(..) -> Option<EditError>`
-    /// matching [`Self::fill_refusal`] and `rename_refusal`, and said a
-    /// preview returning `Err` is that predicate with more in it. Correct, so
-    /// only this shipped: `adopt_preview(w, n).err()` **is** the refusal
-    /// predicate, and two entry points for one question is a cost paid
-    /// forever.
+    /// There is no separate `adopt_refusal(..) -> Option<EditError>` beside
+    /// [`Self::fill_refusal`] and `rename_refusal`: `adopt_preview(w, n).err()`
+    /// **is** the refusal predicate, and two entry points for one question is
+    /// a cost paid forever.
     ///
     /// # Errors
     ///
@@ -574,20 +557,6 @@ impl EditSession {
     /// **which of a shell's surfaces has to explain it** — a refusal in the
     /// plan arrives in a hover before a click, and the same refusal outside it
     /// arrives in a status bar after one.
-    ///
-    /// Recorded because it crossed the boundary unnoticed, in both
-    /// directions, on 2026-09-12. `Pass 298.0` put `reject_dotted_partial`
-    /// inside `adopt_plan` for reasons entirely internal to this crate. The
-    /// consuming shell's tab-order name box **had been greying on a dotted
-    /// name since that day** — and neither side knew: their `G011` request
-    /// stated that surface had no gate, and my reply agreed with them. They
-    /// measured it afterwards and corrected us both.
-    ///
-    /// It also landed badly for them, which is the half that makes this worth
-    /// a paragraph rather than a footnote: their hover had no wording for a
-    /// refusal they did not know could arrive, so the rule was enforced
-    /// correctly while the program told the operator it was confused. **No
-    /// shell code changed and nobody decided it.**
     pub fn adopt_preview(
         &self,
         widget: ObjId,
@@ -663,12 +632,10 @@ impl EditSession {
     /// `/Contents` and `/Resources` are two entries of the same object.
     /// Written as two [`ObjectWrite`]s they would not compose — each is
     /// built from the same pre-command state, so applying them in order
-    /// **overwrites** rather than merges and the last one wins. That defect
-    /// shipped once already, in `forms_mut().flatten_fields`, and produced
-    /// silent visual data loss: the objects were all created, and the page
-    /// referenced none of them. The rule it left behind — **at most one
-    /// `ObjectWrite` per object id per command** — is why the mutation
-    /// helpers used here take `&mut Dict`.
+    /// **overwrites** rather than merges and the last one wins, silently
+    /// losing the objects the page then fails to reference. The rule is
+    /// **at most one `ObjectWrite` per object id per command**, which is why
+    /// the mutation helpers used here take `&mut Dict`.
     ///
     /// # Round-trip discipline (R46, `ARCHITECTURE.md` §5)
     ///

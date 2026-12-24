@@ -20,8 +20,8 @@ impl EditSession {
     ///
     /// Document `/Info` metadata edits (Pass 3.1). Table 254's `P=1`
     /// forbids *any* change, so a strict reading gates those too — but
-    /// that would silently narrow a contract Pass 3.1 already shipped,
-    /// on a reading rather than on a measurement, and the RAG's
+    /// that would silently narrow the `Pass 3.1` contract, on a reading
+    /// rather than on a measurement, and the RAG's
     /// permitted-change vocabulary is phrased in document-content terms
     /// that `/Info` sits awkwardly against. Recorded as an owed decision
     /// rather than made in passing.
@@ -110,28 +110,15 @@ impl EditSession {
     /// }
     /// # }
     /// ```
-    /// # Why this delegates to [`Self::fill_guards`] rather than repeating it
+    /// # Why it shares the fill preamble
     ///
-    /// Until 2026-08-13 this asked only `check_certification_for_fill()`, while
-    /// `fill_guards` — the preamble every fill actually runs — asked **three**
-    /// questions: encryption, that certification gate, and the
-    /// `/Size`-suppression guard. So on an **encrypted** document, or one with
-    /// suppressed objects, this returned `None` and the fill then failed with
-    /// `DocumentEncrypted` or `ObjectCreationWouldExposeHiddenObjects`.
-    ///
-    /// That is precisely the outcome the doc example above exists to prevent: a
-    /// shell following it to the letter still shipped the box that rejects
-    /// whatever is typed into it, on two of the three refusal paths — and the
-    /// two most likely to occur. Reported from outside by the `pdfcer-gui`
-    /// session, which hit it building a Forms panel and had to re-derive the
-    /// missing conditions locally, duplicating a guard list it could not see.
-    ///
-    /// **The pair drifted because they were two independent transcriptions of
-    /// one list.** Delegating does not merely fix today's gap; it makes the
-    /// query and the guard **incapable** of disagreeing, so a future guard
-    /// added to `fill_guards` is reported here for free. `embed_fonts` and
-    /// `unembed_fonts` already had this property the other way round — the verb
-    /// calls the query — which is why they never drifted.
+    /// It reports the same three conditions every fill checks: encryption, the
+    /// certification gate and the `/Size`-suppression guard, so a shell that
+    /// gates its fill control on it never offers a box that will reject the
+    /// input. It calls that preamble rather than transcribing it, so the query
+    /// and the guard cannot disagree, and a guard added later is reported here
+    /// for free. `embed_fonts` and `unembed_fonts` have the same property: the
+    /// verb calls the query.
     #[must_use]
     pub fn fill_refusal(&self) -> Option<EditError> {
         self.fill_guards().err()
@@ -140,10 +127,8 @@ impl EditSession {
     /// Why **flattening** would refuse right now, or `None`.
     ///
     /// [`Self::fill_refusal`]'s and [`Self::deletion_refusal`]'s sibling, and a
-    /// **third distinct question** — added 2026-08-13 because a shell had no
-    /// way to ask it and was gating its Flatten control on `deletion_refusal`
-    /// under a local alias, which is a guess about this crate's intent encoded
-    /// in someone else's source.
+    /// **third distinct question**: a shell must not gate its Flatten control
+    /// on `deletion_refusal`, which is a guess about this crate's intent.
     ///
     /// # Why it is not `deletion_refusal`
     ///
@@ -167,8 +152,7 @@ impl EditSession {
     /// **strict** certification gate, and the `/Size`-suppression guard.
     ///
     /// Extracted from `flatten_fields`'s body so [`Self::flatten_refusal`] can
-    /// be the same expression rather than a second transcription of it — the
-    /// defect that made `fill_refusal` wrong for two of its three paths.
+    /// be the same expression rather than a second transcription of it.
     pub(super) fn flatten_guards(&self) -> Result<(), EditError> {
         Ok(pdfcer_forms::verbs::flatten::flatten_guards(&self.core)?)
     }
@@ -233,7 +217,7 @@ impl EditSession {
     /// A GUI disabling a Rename button through a method named
     /// `deletion_refusal` is that hazard with the name spelled out at the
     /// call site. This costs three lines and makes the coupling explicit:
-    /// both delegate to [`Self::structural_form_refusal`], so if a future
+    /// both delegate to `structural_form_refusal`, so if a future
     /// spec nuance ever separates them, the split happens HERE, once, and
     /// every caller keeps asking its own question.
     #[must_use]

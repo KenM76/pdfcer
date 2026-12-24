@@ -30,8 +30,6 @@ impl EditSession {
         Ok(fv::dr_promote::promote_inline_dr_fonts(self)?)
     }
 
-    // -- font unembedding (Pass 67.0 phase B) -------------------------
-
     /// What [`Self::unembed_fonts`] would do, computed without changing
     /// anything.
     ///
@@ -161,8 +159,6 @@ impl EditSession {
         // Every refusal fires BEFORE any mutation (rule 4).
         pdfcer_fontsub::verbs::session::unembed_fonts(self, request)
     }
-
-    // -- font embedding (Pass 67.0 phase E) ----------------------------
 
     /// What [`Self::embed_fonts`] would do, computed without changing
     /// anything.

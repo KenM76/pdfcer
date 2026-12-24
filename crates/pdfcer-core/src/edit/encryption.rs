@@ -3,8 +3,6 @@
 use super::*;
 
 impl EditSession {
-    // -- encryption authoring (Pass 5.4, ISO 32000-2:2020 §7.6) -------
-
     /// Encrypt the document on save with AES-256 `/R` 6 (`Pass 5.4`).
     ///
     /// This is a **save transform**, not an undoable edit: it does not mutate

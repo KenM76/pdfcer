@@ -14,53 +14,9 @@
 //! - the save-time diff and save-to-bytes: [`pdfcer_session::save`]
 //! - signature census and change impact: [`pdfcer_session::signature_status`]
 //!
-//! ## The design in one picture
-//!
-//! ```text
-//!   Document (the BASE revision)          ← immutable for the session's life
-//!      buf: the retained source bytes     ← every ByteSpan indexes into this
-//!      objects: id -> parsed value
-//!      trailer
-//!            │
-//!            │  overlay
-//!            ▼
-//!   SessionCore (inside EditSession)
-//!      state:   id -> CURRENT value       ← only for objects an edit touched
-//!      trailer: working copy
-//!      undo:    Vec<Entry>                ← each command carries its own inverse
-//!      redo:    Vec<Entry>
-//!            │
-//!            │  dirty_set()  =  structural diff(state, base), at SAVE time
-//!            ▼
-//!   DirtySet  ──►  writer::save_incremental / save_full
-//! ```
-//!
-//! The base document is **never mutated**. An edit writes into `state`; an
-//! undo writes the recorded prior value back. Every untouched object keeps
-//! its original bytes and `ByteSpan`, so §5's verbatim re-emission works
-//! while edits are in flight.
-//!
-//! ## The rule the overlay makes structural (§11.1)
-//!
-//! > "the 'dirty set' … is computed as a **structural diff against the
-//! > base revision at save time** — it is *not* the union of every object
-//! > any command ever touched during the session. If a user edits an
-//! > object and then undoes that specific edit before saving, that object
-//! > must **not** appear in the incremental update."
-//!
-//! §7.5.6 requirement 1 is the spec-side reason: an update section
-//! *"shall contain entries **only for** objects that have been changed,
-//! replaced, or deleted"*. [`EditSession::dirty_set`] compares values and
-//! never consults history, so edit → undo → save is byte-identical. Three
-//! consequences follow for free: the undo stack can be bounded
-//! ([`MAX_UNDO_DEPTH`]), N edits to one object coalesce into one written
-//! object, and [`EditSession::is_modified`] cannot disagree with a save.
-//!
-//! Each command stores the **prior value**, not an operation: for a value
-//! replacement the inverse *is* the prior value, and a recomputed inverse
-//! can drift. A structural operation with a large before-image (a page
-//! reorder) is one more command on this same stack (§11.3) — never a
-//! second undo system.
+//! The overlay design, the dirty-set-is-a-diff rule (`ARCHITECTURE.md` §11.1)
+//! and the prior-value command model are written up in
+//! `docs/core-api/02-editing-and-saving.md` §0 and §0.1.
 //!
 //! ## Spec sources
 //!
@@ -528,17 +484,13 @@ pub struct EditSession {
     /// (`tests/edit_latency.rs`): `decompose_page` is ~488 ms and
     /// `move_objects` ~405 ms on the same page. A shell decomposes to obtain
     /// the object indices it passes in, so without this the identical 5.6 MB
-    /// content stream is parsed twice for one drag — reported by `pdfcer-gui`
-    /// as a boundary finding, and reproduced here before being believed.
+    /// content stream is parsed twice for one drag.
     ///
-    /// # THE KEY IS A SPAN BECAUSE A DIGEST DEFEATED ITSELF
+    /// # The key is a span, not a digest
     ///
-    /// The first design hashed the decoded content bytes. It was provably
-    /// correct and it was nearly worthless, which the instrument showed and
-    /// no amount of reading would have: **a cache hit cost 292 ms**, because
-    /// computing the key requires *decoding* the stream, and the flate decode
-    /// is roughly 60 % of the total. The cache avoided the cheaper half of
-    /// the work it was built to avoid.
+    /// Hashing the decoded content bytes is correct but nearly worthless: a
+    /// cache hit still cost 292 ms, because computing the key requires
+    /// *decoding* the stream, roughly 60 % of the total.
     ///
     /// The span is exact and free. `stage_bytes` is strictly append-only —
     /// it takes `start` as the current end and only ever extends — so a
@@ -548,7 +500,7 @@ pub struct EditSession {
     /// Undo is safe for the same reason: restoring an earlier span restores
     /// exactly those bytes.
     ///
-    /// A generation counter was also rejected, and for a different reason: it
+    /// A generation counter is rejected for a different reason: it
     /// is correct only if every mutation site remembers to bump it, which is
     /// a claim about callers, and the cost of one forgotten site is a model
     /// whose indices address different objects than the page holds — silent
@@ -607,32 +559,9 @@ pub use crate::textstring::encode_text_string;
 /// - Otherwise the bytes are **PDFDocEncoding** (Annex D.3), decoded through
 ///   [`crate::textstring::decode_text_string`].
 ///
-/// # THIS USED TO BE ASCII-ONLY, AND THE REASON IT GAVE HAD EXPIRED
-///
-/// The previous wording, kept legible because the shape matters more than the
-/// correction:
-///
-/// > ~~"bytes 0x20–0x7E (plus tab, LF and CR) decode as themselves. **Any
-/// > other byte becomes U+FFFD and marks the result inexact**, because
-/// > decoding it correctly needs the PDFDocEncoding table from Annex D.3,
-/// > **which the spec RAG does not yet carry**."~~
-///
-/// That deferral was correct when written. `crate::textstring` has since
-/// implemented the table **in both directions** — it round-trips
-/// `"mesure — Ø 12,5 mm"` in 18 bytes, `exact: true`, `form: PdfDocEncoding`.
-/// The blocker the comment named was gone and nobody came back to the
-/// decision, because a refusal with a stated reason reads as settled.
-///
-/// **What it cost, measured:** `annot.rs` reads `/Contents`, `/T` and `/M`
-/// through this function. Every annotation whose text a conforming producer
-/// wrote in PDFDocEncoding — the compact, ordinary choice for Latin text, and
-/// what Acrobat emits — came back as **mojibake**, flagged inexact. A comment
-/// you cannot read is a comment you cannot edit.
-///
-/// The old rationale's *argument* was sound and is preserved by the fix
-/// rather than discarded: guessing **Latin-1** would be silently wrong in
-/// 0x80–0x9F where the two encodings disagree. The answer was never to guess
-/// Latin-1; it was to use the real table, which now exists.
+/// The Annex D.3 table is used rather than guessing Latin-1, which is wrong in
+/// 0x80–0x9F where the two encodings disagree; `annot.rs` reads `/Contents`,
+/// `/T` and `/M` through this function.
 ///
 /// # Examples
 ///
@@ -649,12 +578,7 @@ pub use crate::textstring::encode_text_string;
 ///
 /// // 0x91 is where PDFDocEncoding and Latin-1 disagree: SINGLE LOW-9
 /// // QUOTATION MARK (U+201A) in Annex D.3, a control character in
-/// // Latin-1. That disagreement is why the old code refused to guess.
-/// //
-/// // The first draft of this example asserted U+2018 — guessed from
-/// // memory, in a comment celebrating the arrival of the table, which is
-/// // the exact failure the text it replaced warned about. The doctest
-/// // caught it. 0x8F is U+2018; 0x91 is U+201A.
+/// // Latin-1. A Latin-1 guess would be wrong here.
 /// let quote = decode_text_string(&[0x91]);
 /// assert_eq!(quote.text, "\u{201A}");
 /// assert!(quote.exact);
@@ -667,14 +591,9 @@ pub fn decode_text_string(bytes: &[u8]) -> InfoText {
     // `DecodedText` carries five that most callers here do not use.
     //
     // Delegating rather than re-deriving is `R221`: a second decoder would
-    // drift from the first, and it already had — this one answered U+FFFD to
-    // bytes the other decoded exactly.
+    // drift from the first.
     InfoText::decode(bytes)
 }
-
-// ---------------------------------------------------------------------------
-// Pass 3.2 — structural page operations
-// ---------------------------------------------------------------------------
 
 /// A read view of an [`EditSession`]: the base revision with the
 /// operator's unsaved edits applied.
@@ -721,20 +640,12 @@ pub(crate) use pdfcer_model::reach::reachable;
 // affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
 // undoable command. Additive: no page content-stream byte is touched (§5.8).
 
-// =====================================================================
-// Layer properties (`set_layer_properties`)
-// =====================================================================
-
 pub use pdfcer_annot::markup_note::{MarkupDateError, MarkupNote, MarkupStyleSupport};
 pub use pdfcer_attach::layer_edit::{
     HiddenLayerPolicy, LayerContentPolicy, LayerDeleteOutcome, LayerEdit, LayerEditOutcome,
     LayerFlattenOutcome, LayerMergeOutcome, LayerOrderOutcome, ObjectsLayerChange,
 };
 pub use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
-
-// =====================================================================
-// Raster-image placement (`add_image`)
-// =====================================================================
 
 pub use pdfcer_import::image_author::{
     ImageAuthorDisclosures, ImageAuthorOutcome, ImageFit, NewImage,
