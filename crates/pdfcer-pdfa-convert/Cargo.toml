@@ -26,3 +26,9 @@ pdfcer-prepress.workspace = true
 pdfcer-session.workspace = true
 # The error every conversion step returns.
 pdfcer-edit-error.workspace = true
+# The annotation flatten and appearance bake outcomes a step reads.
+pdfcer-vector.workspace = true
+# The field appearance regeneration outcome a step discloses.
+pdfcer-forms.workspace = true
+# ObjId.
+pdfcer-model.workspace = true

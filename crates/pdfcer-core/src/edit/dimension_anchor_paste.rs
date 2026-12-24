@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Command, CommandKind, EditError, EditSession};
+use super::{EditError, EditSession};
 use crate::dimension::{Anchor, DimensionId, Resolved};
 use crate::vector::ClipAnnotation;
 
@@ -138,60 +138,11 @@ impl EditSession {
         anchored: &[(DimensionId, Vec<(usize, Anchor)>)],
         disclosures: &mut Vec<String>,
     ) -> Result<Vec<Resolved>, EditError> {
-        if anchored.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut model = pdfcer_dimension::verbs::read_model(&self.core);
-        let mut report = Vec::new();
-        for (id, anchors) in anchored {
-            let before_label = pdfcer_dimension::verbs::measured_label(&self.core, &model, *id);
-            let mut kept = Vec::new();
-            for &(point, anchor) in anchors {
-                let Some(&target) = pasted.get(&anchor.target) else {
-                    continue;
-                };
-                let remapped = Anchor::new(target, anchor.role);
-                let Some(record) = model.dimension(*id) else {
-                    continue;
-                };
-                let page = pdfcer_dimension::verbs::dimension_page(&self.core, record);
-                if pdfcer_dimension::verbs::check_anchor(
-                    &self.core,
-                    &model,
-                    (*id, &record.kind, page),
-                    remapped,
-                )
-                .is_ok()
-                {
-                    kept.push((point, remapped));
-                }
-            }
-            let dropped = anchors.len() - kept.len();
-            if let Some(record) = model.dimension_mut(*id) {
-                record.anchors = kept;
-            }
-            pdfcer_dimension::verbs::solve_record(&mut model, *id);
-            let after_label = pdfcer_dimension::verbs::measured_label(&self.core, &model, *id);
-            if dropped == 0 {
-                report.push(Resolved::new(*id, before_label, after_label));
-                continue;
-            }
-            disclosures.push(format!(
-                "paste: ce dimension {} was anchored to centre geometry that was not copied with it, so {dropped} of its {} anchor(s) were dropped; it keeps its pasted position and no longer follows that target.",
-                id.0,
-                anchors.len()
-            ));
-            report.push(Resolved::detached(*id, after_label));
-        }
-        let ids: Vec<DimensionId> = anchored.iter().map(|(id, _)| *id).collect();
-        let mut objects = pdfcer_dimension::verbs::regenerate_writes(&mut self.core, &model, &ids)?;
-        objects.push(pdfcer_dimension::verbs::catalog_write(&self.core, &model)?);
-        self.commit(Command {
-            kind: CommandKind::PasteObjects,
-            objects,
-            removals: Vec::new(),
-            trailer: None,
-        });
-        Ok(report)
+        Ok(pdfcer_dimension::verbs::attach_pasted_anchors(
+            self,
+            pasted,
+            anchored,
+            disclosures,
+        )?)
     }
 }

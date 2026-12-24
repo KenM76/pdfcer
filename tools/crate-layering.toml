@@ -19,8 +19,8 @@ tiers = [
    "pdfcer-fontsub", "pdfcer-forms", "pdfcer-import", "pdfcer-optimize", "pdfcer-pageops", "pdfcer-pagemarks", "pdfcer-preflight",
    "pdfcer-metadata", "pdfcer-ocr", "pdfcer-prepress", "pdfcer-print-ready", "pdfcer-redact", "pdfcer-settings", "pdfcer-sign", "pdfcer-structure", "pdfcer-text-edit", "pdfcer-compare", "pdfcer-separations", "pdfcer-threed", "pdfcer-vector", "pdfcer-xfa", "pdfcer-deskew", "pdfcer-encrypt"],
   # 3: the aggregate error over every feature crate.
-  # (pdfcer-pdfa-convert sits here: it returns EditError and drives the feature crates.)
-  ["pdfcer-edit-error", "pdfcer-pdfa-convert"],
+  # (pdfcer-pdfa-convert and pdfcer-region sit here: they return EditError and drive the feature crates.)
+  ["pdfcer-edit-error", "pdfcer-pdfa-convert", "pdfcer-region"],
   # 4: the renderer.
   ["pdfcer-render"],
   # 4: the facade.

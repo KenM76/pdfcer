@@ -1,19 +1,17 @@
 //! Step 6: mark the four bands around the region for redaction.
 
-use crate::annot_author::{Quad, RedactSpec};
-use crate::document::Document;
-use crate::edit::EditSession;
-use crate::offpage::{BAND_MARGIN, scan_page};
-use crate::page_tree::{self, Rect};
-use crate::vartext::Quadding;
-use crate::writer::SaveOptions;
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_forms::annot_author::{Quad, RedactSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_pageops::PageOpError;
+use pdfcer_redact::offpage::{BAND_MARGIN, scan_page};
 
-use super::RegionError;
-use crate::pageops::PageOpError;
+use super::{RegionError, RegionHost};
 
 /// Mark everything outside `rect` for redaction, out to the union of the
 /// region, the page's media box and every object the page draws.
-pub(super) fn mark_bands(doc: Document, rect: Rect) -> Result<Vec<u8>, RegionError> {
+pub(super) fn mark_bands<H: RegionHost>(doc: Document, rect: Rect) -> Result<Vec<u8>, RegionError> {
     let pages = page_tree::pages(&doc).map_err(PageOpError::from)?;
     let page = pages.first().ok_or(PageOpError::NoPages)?;
     let scan = scan_page(&doc.view(), page, 0, 0.0)?;
@@ -33,7 +31,7 @@ pub(super) fn mark_bands(doc: Document, rect: Rect) -> Result<Vec<u8>, RegionErr
         outer.urx = outer.urx.max(d.max.x);
         outer.ury = outer.ury.max(d.max.y);
     }
-    let mut session = EditSession::new(doc);
+    let mut session = H::open(doc);
     for band in bands(rect, outer) {
         let spec = RedactSpec {
             quads: vec![Quad::from_rect(band)],
@@ -43,9 +41,9 @@ pub(super) fn mark_bands(doc: Document, rect: Rect) -> Result<Vec<u8>, RegionErr
             overlay_text: None,
             quadding: Quadding::Left,
         };
-        session.redaction_mut().add_redaction(0, &spec)?;
+        session.add_first_page_redaction(&spec)?;
     }
-    Ok(session.to_full_bytes(&SaveOptions::identity())?.0)
+    Ok(session.to_identity_bytes()?)
 }
 
 /// The four non-overlapping bands between `rect` and `outer` grown by

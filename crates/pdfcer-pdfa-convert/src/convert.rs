@@ -1,18 +1,23 @@
 //! The PDF/A conversion run over a [`PdfaHost`]: the gates, the ordered
 //! steps, and the settlement of the claim.
 
+use crate::steps::{self, PageAnnotation};
 use crate::{PdfaConversion, PdfaConversionReport, PdfaEngines};
 use pdfcer_edit_error::EditError;
 use pdfcer_fontsub::font_embed_missing::{EmbedPlan, EmbedRequest};
+use pdfcer_forms::verbs::RegenOutcome;
+use pdfcer_model::object::ObjId;
 use pdfcer_preflight::transparency::{
     FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
 };
 use pdfcer_preflight::verbs::conversion_txn::{
     Settlement, Staged, UndoGroupHost, run_conversion, settle_claim,
 };
-use pdfcer_preflight::{PdfaLevel, PdfaReport, Severity};
-use pdfcer_prepress::ColourConverter;
+use pdfcer_preflight::{ColourFamily, PdfaIntent, PdfaLevel, PdfaReport, Severity};
+use pdfcer_prepress::{ColourConversion, ColourConverter, ConvertColoursReport, ConvertScope};
 use pdfcer_session::kind::CommandKind;
+use pdfcer_vector::annot_outcome::AnnotFlattenOutcome;
+use pdfcer_vector::verbs::bake_appearances::BakeAppearancesOutcome;
 
 /// The session operations a PDF/A conversion runs on. Each step method
 /// records what it did into `report` and changes the document through the
@@ -64,23 +69,58 @@ pub trait PdfaHost: UndoGroupHost {
         &mut self,
         level: PdfaLevel,
     ) -> Result<Vec<crate::RemovedAction>, EditError>;
-    /// Generate the missing markup appearances.
+    /// The output intent's colour space and the device colour families the
+    /// document paints.
+    fn pdfa_colour_state(&self) -> (PdfaIntent, Vec<ColourFamily>);
+    /// Convert colours as `conversion` asks, through `converter`.
     ///
     /// # Errors
     ///
-    /// A failed write.
-    fn bake_pdfa_appearances(&mut self, report: &mut PdfaConversionReport)
-    -> Result<(), EditError>;
-    /// Flatten or delete the annotation subtypes `level` forbids.
-    ///
-    /// # Errors
-    ///
-    /// A failed write.
-    fn remove_forbidden_annotations(
+    /// Any error of colour conversion.
+    fn convert_colours(
         &mut self,
-        level: PdfaLevel,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError>;
+        scope: &ConvertScope,
+        conversion: &ColourConversion,
+        converter: &dyn ColourConverter,
+    ) -> Result<ConvertColoursReport, EditError>;
+    /// Generate the markup appearances annotations lack.
+    ///
+    /// # Errors
+    ///
+    /// Any error of the bake.
+    fn bake_missing_appearances(&mut self) -> Result<BakeAppearancesOutcome, EditError>;
+    /// Every page's annotations, in page order.
+    ///
+    /// # Errors
+    ///
+    /// A page-tree error.
+    fn page_annotations(&self) -> Result<Vec<Vec<PageAnnotation>>, EditError>;
+    /// Burn the annotation `id` of page `page_index` into the page.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::AnnotationNotFlattenable`] and the flatten refusals.
+    fn flatten_page_annotation(
+        &mut self,
+        page_index: usize,
+        id: ObjId,
+    ) -> Result<AnnotFlattenOutcome, EditError>;
+    /// Delete the annotation `id`.
+    ///
+    /// # Errors
+    ///
+    /// Any error of the deletion.
+    fn delete_annotation(&mut self, id: ObjId) -> Result<(), EditError>;
+    /// A variable-text field needs its appearance generated: the AcroForm
+    /// sets `/NeedAppearances`, or a text or choice field with widgets has
+    /// none.
+    fn needs_appearance_regeneration(&self) -> bool;
+    /// Regenerate variable-text appearances and drop `/NeedAppearances`.
+    ///
+    /// # Errors
+    ///
+    /// Any error of the regeneration.
+    fn regenerate_appearances(&mut self) -> Result<RegenOutcome, EditError>;
     /// Fix annotation flags, opacity and appearances.
     ///
     /// # Errors
@@ -130,18 +170,6 @@ pub trait PdfaHost: UndoGroupHost {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError>;
-    /// Convert the device colour the output intent does not cover.
-    ///
-    /// # Errors
-    ///
-    /// Any error of the colour conversion.
-    fn convert_pdfa_colours(
-        &mut self,
-        level: PdfaLevel,
-        conversion: &PdfaConversion,
-        converter: Option<&dyn ColourConverter>,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError>;
     /// Install the default colour spaces (PDF/A-2 and -3).
     ///
     /// # Errors
@@ -153,8 +181,6 @@ pub trait PdfaHost: UndoGroupHost {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError>;
-    /// Regenerate variable-text appearances and drop `/NeedAppearances`.
-    fn resolve_need_appearances(&mut self, report: &mut PdfaConversionReport);
     /// Give every widget an appearance.
     ///
     /// # Errors
@@ -284,17 +310,17 @@ fn pdfa_steps<H: PdfaHost>(
         }
     }
     report.removed_actions = removed;
-    host.bake_pdfa_appearances(report)?;
-    host.remove_forbidden_annotations(level, report)?;
+    steps::bake_pdfa_appearances(host, report)?;
+    steps::remove_forbidden_annotations(host, level, report)?;
     host.settle_pdfa_annotations(level, report)?;
     host.promote_inline_file_specs(report)?;
     host.remove_pdfa_files(level, conversion, report);
     host.settle_pdfa_files(level, report)?;
     host.settle_pdfa_xfa(report);
     host.settle_pdfa_intent(level, conversion, report)?;
-    host.convert_pdfa_colours(level, conversion, engines.converter, report)?;
+    steps::convert_pdfa_colours(host, level, conversion, engines.converter, report)?;
     host.settle_pdfa_defaults(level, conversion, report)?;
-    host.resolve_need_appearances(report);
+    steps::resolve_need_appearances(host, report);
     host.settle_pdfa_widgets(report)?;
     host.ensure_document_id(report)
 }

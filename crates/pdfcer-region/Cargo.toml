@@ -1,0 +1,36 @@
+[package]
+name = "pdfcer-region"
+description = "pdfcer region export: a rectangle of one page as a one-page PDF with visibility applied and everything outside destroyed. Re-exported by pdfcer-core as `pageops::region`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "crop", "region"]
+categories = ["parser-implementations"]
+
+# Depends on feature crates and the aggregate error, never on pdfcer-core:
+# the session verbs are reached through the `RegionHost` trait.
+[dependencies]
+# ObjId, Document, Rect, DocumentView, ContentError, DocError, SaveOptions.
+pdfcer-model.workspace = true
+# The aggregate error the layer and flatten verbs return.
+pdfcer-edit-error.workspace = true
+# Page copy (assemble) and PageOpError.
+pdfcer-pageops.workspace = true
+# Band redaction, off-page scan, RedactError.
+pdfcer-redact.workspace = true
+# Layer reading and deletion types.
+pdfcer-layers.workspace = true
+# Frame, inline and the report types; the annotation flatten outcome.
+pdfcer-vector.workspace = true
+# RedactSpec, Quad, the field flatten outcome.
+pdfcer-forms.workspace = true
+# Quadding for the band marks.
+pdfcer-fonts.workspace = true
+# thiserror: C-GOOD-ERR error derive. MIT OR Apache-2.0.
+thiserror = "2"
