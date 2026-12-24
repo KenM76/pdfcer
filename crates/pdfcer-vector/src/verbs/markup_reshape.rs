@@ -90,6 +90,11 @@ pub enum ReshapeError {
         remaining: usize,
         minimum: usize,
     },
+    TextMarkupVerbOnOther {
+        id: ObjId,
+        subtype: String,
+    },
+    EmptyGeometry,
 }
 
 impl From<AnnotEditError> for ReshapeError {
