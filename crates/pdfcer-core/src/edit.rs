@@ -292,8 +292,8 @@ use crate::crypto::PermissionBit;
 // a caller meets them.
 pub use crate::annot::{StampLabelParameters, StampSizeSource};
 use crate::document::Document;
-use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
-use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
+use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
+use crate::font_unembed::{UnembedPlan, UnembedRequest};
 use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
@@ -2013,6 +2013,23 @@ impl pdfcer_encrypt::verbs::EncryptHost for EditSession {
 }
 
 /// The session crate's apply loop calls back into the editor's features here.
+impl pdfcer_fontsub::verbs::session::FontSubHost for EditSession {
+    type Error = EditError;
+
+    fn font_rewrite_refusal(&self) -> Option<EditError> {
+        self.unembed_refusal()
+    }
+
+    fn font_verb_error(error: pdfcer_fontsub::verbs::session::FontVerbError) -> EditError {
+        use pdfcer_fontsub::verbs::session::FontVerbError as V;
+        match error {
+            V::NothingToUnembed { blocked } => EditError::NoFontsToUnembed { blocked },
+            V::NothingToEmbed { blocked } => EditError::NoFontsToEmbed { blocked },
+            V::NumbersExhausted => EditError::ObjectNumbersExhausted,
+        }
+    }
+}
+
 impl SessionHost for EditSession {
     fn core(&self) -> &SessionCore {
         &self.core
@@ -3525,9 +3542,7 @@ impl EditSession {
     /// ```
     #[must_use]
     pub fn unembed_preview(&self, request: &UnembedRequest) -> UnembedPlan {
-        let view = self.view();
-        let inventory = crate::fontinfo::inventory(&view);
-        font_unembed::plan(&view, &inventory, request)
+        pdfcer_fontsub::verbs::session::unembed_preview(self, request)
     }
 
     /// Why [`Self::unembed_fonts`] would refuse this document outright, or
@@ -3621,18 +3636,7 @@ impl EditSession {
     /// ```
     pub fn unembed_fonts(&mut self, request: &UnembedRequest) -> Result<UnembedPlan, EditError> {
         // Every refusal fires BEFORE any mutation (rule 4).
-        if let Some(err) = self.unembed_refusal() {
-            return Err(err);
-        }
-        let plan = self.unembed_preview(request);
-        if plan.targets.is_empty() {
-            return Err(EditError::NoFontsToUnembed {
-                blocked: plan.blocked.len(),
-            });
-        }
-        let command = pdfcer_fontsub::verbs::unembed_command(&self.core, &plan);
-        self.commit(command);
-        Ok(plan)
+        pdfcer_fontsub::verbs::session::unembed_fonts(self, request)
     }
 
     // -- font embedding (Pass 67.0 phase E) ----------------------------
@@ -3671,9 +3675,7 @@ impl EditSession {
     /// ```
     #[must_use]
     pub fn embed_preview(&self, request: &EmbedRequest) -> EmbedPlan {
-        let view = self.view();
-        let inventory = crate::fontinfo::inventory(&view);
-        font_embed_missing::plan(&view, &inventory, request)
+        pdfcer_fontsub::verbs::session::embed_preview(self, request)
     }
 
     /// Why [`Self::embed_fonts`] would refuse this document outright, or
@@ -3767,19 +3769,7 @@ impl EditSession {
     /// ```
     pub fn embed_fonts(&mut self, request: &EmbedRequest) -> Result<EmbedPlan, EditError> {
         // Every refusal fires BEFORE any mutation (rule 4).
-        if let Some(err) = self.embed_refusal() {
-            return Err(err);
-        }
-        let plan = self.embed_preview(request);
-        if plan.targets.is_empty() {
-            return Err(EditError::NoFontsToEmbed {
-                blocked: plan.blocked.len(),
-            });
-        }
-        let command = pdfcer_fontsub::verbs::embed_command(&mut self.core, request, &plan)
-            .map_err(|_| EditError::ObjectNumbersExhausted)?;
-        self.commit(command);
-        Ok(plan)
+        pdfcer_fontsub::verbs::session::embed_fonts(self, request)
     }
 }
 
