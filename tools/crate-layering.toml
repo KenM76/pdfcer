@@ -178,6 +178,26 @@ to = "pdfcer-preflight"
 reason = "the downsample fixup step resamples the images a preflight fixup reaches and reports into its FixupStep"
 
 [[edge]]
+from = "pdfcer-compare"
+to = "pdfcer-annot"
+reason = "compare marks carry markup notes and quads, and take region marks from the annotation crate"
+
+[[edge]]
+from = "pdfcer-compare"
+to = "pdfcer-forms"
+reason = "compare marks are authored from the caret and markup specs"
+
+[[edge]]
+from = "pdfcer-compare"
+to = "pdfcer-text-edit"
+reason = "the summary page's placement report and refusal are text-edit's types"
+
+[[edge]]
+from = "pdfcer-compare"
+to = "pdfcer-vector"
+reason = "every authored mark is written with the vector crate's markup options"
+
+[[edge]]
 from = "pdfcer-settings"
 to = "pdfcer-annot"
 reason = "the store persists the annotation reader policies (annot::options)"
