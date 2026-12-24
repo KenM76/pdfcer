@@ -102,8 +102,8 @@ pub fn mark_untagged_as_artifacts<H: ArtifactHost>(
     pages: &[usize],
 ) -> Result<ArtifactMarkReport, H::Error> {
     host.check_content_edit()?;
-    let claimed = claimed_mcids(&host.core().view())
-        .ok_or_else(|| H::refusal(ArtifactRefusal::NotTagged))?;
+    let claimed =
+        claimed_mcids(&host.core().view()).ok_or_else(|| H::refusal(ArtifactRefusal::NotTagged))?;
     let count = host.pages()?.len();
     let wanted: Vec<usize> = if pages.is_empty() {
         (0..count).collect()

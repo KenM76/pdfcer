@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 use super::optimize_cleanup::Fold;
 use super::{EditSession, LayerContentPolicy};
 use crate::object::ObjId;
+use crate::optimize::OptimizeError;
 use crate::optimize::objects::{DiscardObject, ObjectDiscard};
 use crate::optimize::verbs::discard_objects::{self_measured, stage_item};
-use crate::optimize::OptimizeError;
 use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
 
 impl EditSession {
