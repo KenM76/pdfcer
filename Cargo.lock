@@ -1197,6 +1197,7 @@ dependencies = [
  "pdfcer-text-edit",
  "pdfcer-threed",
  "pdfcer-vector",
+ "pdfcer-xcut",
  "pdfcer-xfa",
  "sha2",
  "thiserror",
@@ -1861,6 +1862,14 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-xcut"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-dimension",
+ "pdfcer-model",
 ]
 
 [[package]]

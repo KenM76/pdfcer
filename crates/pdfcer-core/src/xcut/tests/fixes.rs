@@ -165,7 +165,7 @@ fn key_set(s: &crate::edit::EditSession, id: crate::object::ObjId) -> Vec<String
 #[test]
 #[allow(clippy::unwrap_used)]
 fn a_transformed_markup_paste_adds_no_key() {
-    use crate::xcut::policy::clipboard::MARKUP;
+    use crate::xcut::CLIPBOARD_MARKUP as MARKUP;
     use crate::xcut::{Change, Expect, Op, expect};
     let quarter = crate::vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
     let turn_and_grow = crate::vector::Matrix::new(0.0, 2.0, -2.0, 0.0, 500.0, 0.0);

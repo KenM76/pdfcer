@@ -1,6 +1,6 @@
 //! The clipboard group: Copy, Cut, Paste, Duplicate and ReloadRoundTrip.
 
-use crate::xcut::{Change, Disclosure, Expect, ObjectKind};
+use crate::{Change, Disclosure, Expect, ObjectKind};
 
 /// What the raw route (`RawAnnotation`: the dictionary and its closure,
 /// cloned, minus the source-bound keys) declares it changes.
@@ -8,7 +8,7 @@ use crate::xcut::{Change, Disclosure, Expect, ObjectKind};
 /// `/Popup`, `/IRT` and `/StructParent` name objects in the source document
 /// and are dropped and counted; `/OC` is carried verbatim but not yet
 /// registered in the destination's `/OCProperties` (ISO 32000-1 §8.11.4).
-pub(crate) const RAW: &[Change] = &[
+pub const RAW: &[Change] = &[
     Change::Translated("Rect"),
     Change::Translated("QuadPoints"),
     Change::Translated("CL"),
@@ -41,7 +41,7 @@ pub(crate) const RAW: &[Change] = &[
 /// redrawn from that geometry instead, and a scale patches the border width
 /// where the source holds it; no other key is added. The runner pastes by
 /// translation, so there `/AP` must arrive unchanged.
-pub(crate) const MARKUP: &[Change] = &[
+pub const MARKUP: &[Change] = &[
     Change::Translated("Rect"),
     Change::Translated("QuadPoints"),
     Change::Translated("CL"),

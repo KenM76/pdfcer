@@ -1,7 +1,8 @@
 //! [`ObjectKind`]: the one list of object kinds, and [`classify_annot`].
 
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
+use pdfcer_dimension::annot_form::is_measure_kind_form;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 /// The four families an [`ObjectKind`] belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -46,7 +47,7 @@ macro_rules! object_kinds {
         /// # Example
         ///
         /// ```
-        /// use pdfcer_core::xcut::ObjectKind;
+        /// use pdfcer_xcut::ObjectKind;
         ///
         /// let kind = ObjectKind::from_id("annot.stamp");
         /// assert_eq!(kind, Some(ObjectKind::Stamp));
@@ -195,8 +196,8 @@ impl std::fmt::Display for ObjectKind {
 /// # Example
 ///
 /// ```
-/// use pdfcer_core::object::{Dict, Name, Object};
-/// use pdfcer_core::xcut::{ObjectKind, classify_annot};
+/// use pdfcer_model::object::{Dict, Name, Object};
+/// use pdfcer_xcut::{ObjectKind, classify_annot};
 ///
 /// let mut annot = Dict::new();
 /// annot.insert(Name::from(b"Subtype"), Object::Name(Name::from(b"FreeText")));
@@ -204,8 +205,8 @@ impl std::fmt::Display for ObjectKind {
 ///
 /// // Every value above is direct, so a graph with no objects resolves them.
 /// struct Direct;
-/// impl pdfcer_core::graph::ObjectGraph for Direct {
-///     fn value(&self, _: pdfcer_core::object::ObjId) -> Option<&Object> {
+/// impl pdfcer_model::graph::ObjectGraph for Direct {
+///     fn value(&self, _: pdfcer_model::object::ObjId) -> Option<&Object> {
 ///         None
 ///     }
 ///     fn trailer_entry(&self, _: &[u8]) -> Option<&Object> {
@@ -230,9 +231,7 @@ pub fn classify_annot<G: ObjectGraph + ?Sized>(graph: &G, dict: &Dict) -> Object
         b"Polygon" if it == b"PolygonDimension" => ObjectKind::CeDimension,
         b"PolyLine" if it == b"PolyLineDimension" => ObjectKind::CeDimension,
         b"PolyLine" | b"Line" | b"Ink"
-            if crate::dimension::annot_form::is_measure_kind_form(dict, |o| {
-                graph.resolve(o).clone()
-            }) =>
+            if is_measure_kind_form(dict, |o| graph.resolve(o).clone()) =>
         {
             ObjectKind::CeDimension
         }

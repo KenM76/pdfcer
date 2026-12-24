@@ -4,8 +4,8 @@
 `docs/decisions/228-cross-cutting-coverage.md` is the contract; this script
 enforces the parts of it a compiler cannot. Stages, all run every time:
 
-1. freshness  -- the `object_kinds!` table in `crates/pdfcer-core/src/xcut/
-                 kind.rs` and the `ops!` table in `xcut/op.rs` match the rows,
+1. freshness  -- the `object_kinds!` table in `crates/pdfcer-xcut/src/
+                 kind.rs` and the `ops!` table in `op.rs` beside it match the rows,
                  sections and columns of `docs/cross-cutting.md`, in order.
 2. grammar    -- every matrix cell is `ok[:changes]`, `remove`, `consume`,
                  `represent`, `refused:<cause>`, `n/a:"<reason>"` or
@@ -58,8 +58,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 XCUT_BASE = "afaf89e5a2612c91fe2aa88d6fb10d20b867798c"
-KIND_RS = "crates/pdfcer-core/src/xcut/kind.rs"
-OP_RS = "crates/pdfcer-core/src/xcut/op.rs"
+KIND_RS = "crates/pdfcer-xcut/src/kind.rs"
+OP_RS = "crates/pdfcer-xcut/src/op.rs"
 MATRIX_MD = "docs/cross-cutting.md"
 ROADMAP_MD = "docs/ROADMAP.md"
 FEATURES_MD = "docs/FEATURES.md"

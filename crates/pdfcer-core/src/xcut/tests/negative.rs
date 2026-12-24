@@ -10,9 +10,9 @@ use crate::edit::EditSession;
 use crate::object::{Dict, Name, Object};
 use crate::vector::ClipAnnotation;
 use crate::writer::SaveOptions;
+use crate::xcut::CLIPBOARD_RAW as RAW;
 use crate::xcut::ObjectKind;
 use crate::xcut::dump::compare;
-use crate::xcut::policy::clipboard::RAW;
 
 /// Where each needle survives in a saved file: its raw bytes, any string in
 /// any object (object-stream members included, as the parser expands them)

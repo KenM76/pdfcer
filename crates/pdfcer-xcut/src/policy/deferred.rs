@@ -1,6 +1,6 @@
 //! The groups not yet driven: every kind, listed, pending one Pass.
 
-use crate::xcut::{Expect, ObjectKind};
+use crate::{Expect, ObjectKind};
 
 /// Every kind pending `pass`. The or-pattern names all of them so that a
 /// new kind is a compile error here too, not a silent extra `pass:` cell.
