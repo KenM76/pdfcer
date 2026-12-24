@@ -1132,9 +1132,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        pdfcer_redact::verbs::session_state::full_bytes_decomposing_containers(
-            &self.core, options,
-        )
+        pdfcer_redact::verbs::session_state::full_bytes_decomposing_containers(&self.core, options)
     }
 
     /// Serialise the current session to one full revision, reload it, and run

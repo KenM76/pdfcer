@@ -44,10 +44,7 @@ pub trait FontSubHost: SessionHost {
 
 /// What un-embedding would do, writing nothing.
 #[must_use]
-pub fn unembed_preview<H: SessionHost + ?Sized>(
-    host: &H,
-    request: &UnembedRequest,
-) -> UnembedPlan {
+pub fn unembed_preview<H: SessionHost + ?Sized>(host: &H, request: &UnembedRequest) -> UnembedPlan {
     let view = host.core().view();
     let fonts = inventory(&view);
     font_unembed::plan(&view, &fonts, request)
