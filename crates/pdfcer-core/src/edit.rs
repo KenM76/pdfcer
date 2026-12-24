@@ -292,7 +292,6 @@ pub use crate::annot::{StampLabelParameters, StampSizeSource};
 use crate::document::Document;
 use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
 use crate::font_unembed::{UnembedPlan, UnembedRequest};
-use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -2182,10 +2181,6 @@ impl EditSession {
     #[must_use]
     pub fn changes_structure(&self) -> bool {
         pdfcer_session::save::changes_structure(&self.core)
-    }
-
-    fn deletion_preflight(&mut self, fqn: &str) -> Result<(forms::Field, ()), EditError> {
-        Ok((fv::deletion_preflight(&self.core, fqn)?, ()))
     }
 
     fn add_file_attachment_annotation_inner(
