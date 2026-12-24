@@ -76,9 +76,8 @@ def main() -> int:
 
     sources = sorted(CORE.rglob("*.rs"))
     defined: set[str] = set()
-    # A verb may now live on a feature handle in a sibling crate (the core
-    # forwarder that used to define it by name is deleted), so definitions are
-    # read from every crate; citations are still read only from CORE + CITING.
+    # A cited verb may be defined on a feature handle in any crate; citations
+    # are read only from CORE + CITING.
     for f in sorted((ROOT / "crates").glob("*/src/**/*.rs")):
         for line in f.read_text(encoding="utf-8").splitlines():
             m = DEFINITION.match(line)
