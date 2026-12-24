@@ -1181,6 +1181,7 @@ dependencies = [
  "pdfcer-optimize",
  "pdfcer-pagemarks",
  "pdfcer-pageops",
+ "pdfcer-pdfa-convert",
  "pdfcer-pkix",
  "pdfcer-preflight",
  "pdfcer-prepress",
@@ -1544,6 +1545,17 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-forms",
  "pdfcer-model",
+]
+
+[[package]]
+name = "pdfcer-pdfa-convert"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-edit-error",
+ "pdfcer-fontsub",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-session",
 ]
 
 [[package]]
