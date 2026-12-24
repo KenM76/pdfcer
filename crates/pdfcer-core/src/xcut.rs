@@ -14,8 +14,8 @@
 //!   operation group with no wildcard arm.
 //! - Carrying an object (copy, cut, paste, duplicate) clones its COS
 //!   dictionary and closure, then strips or patches a declared key list; it
-//!   never rebuilds the dictionary from an allowlist. The crate-internal
-//!   `carry::clone_then_patch` is that primitive.
+//!   never rebuilds the dictionary from an allowlist. The
+//!   `pdfcer_session::carry::clone_then_patch` is that primitive.
 //!
 //! `docs/cross-cutting.md` is generated from [`expect`]: one cell per
 //! `(kind, op)`, in the grammar [`Expect`]'s `Display` writes.
@@ -25,7 +25,6 @@ mod kind;
 mod op;
 mod policy;
 
-pub(crate) use pdfcer_session::carry;
 // Only the gate test reads dumps until the 782.x columns drive them.
 #[cfg(test)]
 pub(crate) mod dump;

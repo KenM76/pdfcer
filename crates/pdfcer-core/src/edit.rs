@@ -111,7 +111,6 @@ pub use regroup::WidgetRegroup;
 mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor_paste;
-mod dimension_paste_carry;
 mod markup_rebake_keys;
 pub use pdfcer_dimension::verbs::{
     CentreMarkHost, CentreMarkOutcome, DimensionLabelChange, DimensionRotate, GroupDeletion,
@@ -1577,11 +1576,6 @@ impl EditSession {
     }
 
     // -- basic vector editing (Pass 9c-min, decision 011 §2.5) --------
-
-    /// Every `/NM` among `page_id`'s annotations (§12.5.2 Table 164).
-    fn page_annotation_names(&self, page_id: ObjId) -> Vec<Vec<u8>> {
-        pdfcer_forms::verbs::paste_dr::page_annotation_names(&self.core, page_id)
-    }
 
     /// The id of a dimension group with this name, creating one if the
     /// document has none (`Pass 120.4`).
