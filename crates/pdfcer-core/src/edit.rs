@@ -80,13 +80,14 @@ mod bake_appearances;
 mod flatten_transparency;
 mod text_capability;
 pub use bake_appearances::{BakeAppearancesOutcome, BakedAppearance, SkippedAppearance};
-mod batch;
 mod field_set;
 mod format_batch;
 mod rich_runs;
-pub use batch::AnnotationBatchMove;
-mod batch_transform;
-pub use batch_transform::AnnotationBatchOutcome;
+pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
+/// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
+/// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
+pub type AnnotationBatchOutcome<R> =
+    pdfcer_vector::verbs::annot_handle::AnnotationBatchOutcome<R, EditError>;
 mod block_text;
 mod checkpoint;
 mod claims;
@@ -249,7 +250,6 @@ mod undo_fold;
 mod undo_group;
 pub use deskew::DeskewEncoding;
 pub use deskew::{ImageDeskew, MIN_DESKEW_DEGREES};
-mod resample_orphan;
 mod upscale_image;
 pub use upscale_image::ImageUpscale;
 mod image_replace;
@@ -292,7 +292,6 @@ pub use crate::annot::{StampLabelParameters, StampSizeSource};
 use crate::document::Document;
 use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
 use crate::font_unembed::{UnembedPlan, UnembedRequest};
-use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
@@ -2184,10 +2183,6 @@ impl EditSession {
         pdfcer_session::save::changes_structure(&self.core)
     }
 
-    fn deletion_preflight(&mut self, fqn: &str) -> Result<(forms::Field, ()), EditError> {
-        Ok((fv::deletion_preflight(&self.core, fqn)?, ()))
-    }
-
     fn add_file_attachment_annotation_inner(
         &mut self,
         page_index: usize,
@@ -3777,6 +3772,7 @@ impl EditSession {
 )]
 mod tests {
     use super::*;
+    use crate::forms;
     use crate::annot::AnnotFlags;
     use crate::annot_author::TextAnnotSpec;
 

@@ -21,10 +21,12 @@
 mod deskew;
 mod encode;
 mod host;
+mod orphan;
 mod placed;
 mod replace;
 mod upscale;
 
+pub use orphan::drop_replaced_image;
 pub use deskew::{
     ImageDeskew, MIN_DESKEW_DEGREES, deskew_image_with, detect_image_skew, detect_skew_of,
     largest_image,

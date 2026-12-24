@@ -3,6 +3,8 @@
 //! `EditSession`): every markup and annotation verb that needs no more of the
 //! session than [`AnnotHost`] names.
 
+mod batch;
+mod batch_transform;
 mod create;
 mod delete;
 mod ext;
@@ -58,6 +60,8 @@ use crate::annot_review::{
 };
 use crate::markup_options::{MarkupOptions, MarkupOptionsError};
 use ext::AnnotHostExt;
+pub use batch::AnnotationBatchMove;
+pub use batch_transform::AnnotationBatchOutcome;
 use pdfcer_forms::verbs::annot_delete_guard::AnnotDeleteFault;
 
 /// What the annotation handles need of the session beyond `SessionHost` and

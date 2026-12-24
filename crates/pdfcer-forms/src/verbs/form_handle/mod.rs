@@ -6,6 +6,7 @@
 mod actions;
 mod author_button;
 mod author_text;
+mod batch;
 mod choice;
 mod delete;
 mod field_edit;
