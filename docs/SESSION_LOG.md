@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1984th filing) — `Pass 939.0` SHIPPED, four method groups leave `edit.rs`
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 939.0` (`810ae17c`, `363b150d`, `0ea68f3b`, `99bedf98`, `82bcaf49`, merge `7a17d6e5`, `562c8632`): redaction full-rewrite helpers -> `pdfcer-redact` `verbs/session_state.rs`; font embed/unembed verbs -> `pdfcer-fontsub` `verbs/session.rs` (`FontSubHost`, `FontVerbError`, bridged to `EditError`); memoised page text walk -> `pdfcer-text-edit` `walk_cache.rs` (unused `current_page_content` deleted); `changes_structure` -> `pdfcer-session::save`; `562c8632` added `bypass-exempt:` reasons and retargeted two doc links. Core 17,778 -> 17,626 (-152); `edit.rs` 3,929 -> 3,777.
+- **Skipped:** `delegated_route_for` (vector -> redact cycle); layer verbs, `adopt_plan`, `add_image`, `page_content_*`, form wrappers (already thin delegations).
+- **Verification:** clippy both configs rc=0; core 4,474 / 0; redact+fontsub+text-edit+session 314 / 0; CLI 1,237 / 0; rustfmt, fuzz check, `cargo doc` rc=0. CLI A/B 3,825 runs, exit/stdout/stderr and 269 outputs identical.
+- **Finding:** `check-fmt-excluded.py` fails only inside a worktree nested under `D:\Dev\pdfcer` (`cargo metadata` in `vendor/ocrcer-core` walks past the worktree manifest to the main checkout's older root manifest); CI un-nested is green. Local-environment gotcha, not a defect.
+- **Owed:** in-core dedupe of a 4x repeated encryption/certification guard.
+- **In progress:** none. Next free `940.0`, decision `236` (none made). Next crating candidates: `edit/text_handle/runs.rs` 397, `edit/region/mod.rs` 364, `edit/pdfa_convert.rs` 331, `text_handle/preview.rs` 301, `redact_handle/search.rs` 295.
+- **`FEATURES.md`: no rows change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-24 (1983rd filing) — `Pass 937.0` and `Pass 938.0` SHIPPED, PDF/A conversion gets its own crate, the last 253 forwarders deleted
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 937.0` (`443f8ad4`, `f9f3b2f8`, `4a6b42e5`, merge `e3be0a8f`, `30ad32b1`): PDF/A conversion -> new crate `pdfcer-pdfa-convert` behind a `PdfaHost` trait (about 20 methods; `EditSession` implements it; `convert_to_pdfa*` stay as thin wrappers); breaks the fontsub -> preflight cycle from `936.0`; depends on preflight, fontsub, prepress, session, edit-error, never core (tier 3); `ci.yml` crate lists updated. Core 21,034 -> 20,770 (-264). `Pass 938.0` (`882b3860`, `ac723d50`, `52554ffd`, `da63bdbc`, merge `bf850996`): all 253 `forwarder: gui` forwarders deleted; callers moved to handles (6 fuzz targets, 3 doctests, 1 docs example); `check-forwarders.py` 0; core-api verb count 414 -> 161. Core 20,770 -> 17,778 (-2,992).

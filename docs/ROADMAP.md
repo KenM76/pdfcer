@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 939.0 — four method groups move out of `pdfcer-core`'s `edit.rs` — SHIPPED merge `7a17d6e5` plus `562c8632`, 2026-12-24 (1984th filing; relocation, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **17,778 -> 17,626** (-152 = 17,778 - 17,626); `edit.rs` **3,929 -> 3,777** (-152). No new crate, no public signature change, no `docs/core-api` edit, no new third-party dependency. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
+- `810ae17c`: redaction full-rewrite helpers (`full_bytes_decomposing_containers`, `redact_current_state`) -> `pdfcer-redact/src/verbs/session_state.rs`; the `redaction_pending` guard stays in the core wrapper.
+- `363b150d`: font verbs (`unembed_preview`, `embed_preview`, `unembed_fonts`, `embed_fonts`) -> `pdfcer-fontsub/src/verbs/session.rs` behind `FontSubHost` + `FontVerbError`; the host's associated `Error` bridges to `EditError` because `pdfcer-edit-error` sits above fontsub.
+- `0ea68f3b`: memoised page text walk (`TextWalkCache`, `page_text_walk`) -> `pdfcer-text-edit/src/walk_cache.rs`; unused `current_page_content` deleted. `99bedf98`: `changes_structure` -> `pdfcer-session::save`. `82bcaf49`: rustfmt. `7a17d6e5`: merge.
+- `562c8632` (after verify): the moved serialisers carry `bypass-exempt:` reasons for `tools/check-bypass-paths.sh` (they serialise the session's own dirty set, called only from `EditSession`'s redaction/purge wrappers); two intra-doc links retargeted (one off the deleted `current_page_content`, one to `PageModelKey`, now in `pdfcer-vector`).
+- **Skipped, with reasons:** `delegated_route_for` (vector -> redact would cycle: redact already depends on vector); layer verbs, `adopt_plan`, `add_image`, `page_content_*`, form wrappers (already thin delegations).
+- **Owed:** a 4x repeated encryption/certification guard in core is an in-core dedupe, not a move.
+- **CLI A/B** (base `bf850996` vs head): 3,825 runs (425 fixtures x unembed-font full/incremental/dry-run, embed-font full/incremental, redact-apply, edit-text, format-text, find-text); exit codes 0, 1, 8, 9, 10 seen; stdout, stderr, exit and 269 output PDFs byte-identical after normalising the output-path text.
+- **Verification (engineer-reported, merge `7a17d6e5` plus `562c8632`):** workspace clippy (both configs) rc=0; core 4,474 / 0; redact + fontsub + text-edit + session 314 / 0; `pdfcer-cli` 1,237 / 0; rustfmt rc=0; nightly fuzz check rc=0; `cargo doc` (broken links denied) rc=0 after `562c8632`; bypass-paths gate fixed by `562c8632`. `check-fmt-excluded.py` fails locally only (nested-worktree `cargo metadata` gotcha, see `NEXT_SESSION.md`); CI un-nested was green on `8f9fad85`.
+- Next free `940.0`; decision `236` (none made). Git, CI, backup not checked from here (no shell).
+
 ### Pass 938.0 — the 253 remaining `forwarder: gui` forwarders are deleted from `pdfcer-core` — SHIPPED merge `bf850996`, 2026-12-24 (1983rd filing; internal cleanup, no user-visible change)
 
 **Verdict.** All 253 remaining deprecated `forwarder: gui` `EditSession` forwarders deleted; `tools/check-forwarders.py` now reports 0. `pdfcer-gui` calls none of them: its ten `reply_X166_migrated_*.md` files of 2026-12-08 say so, and a re-measure this session agrees. An earlier "100 still called" count was a regex false positive, retracted to the GUI in `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called_RETRACTED.md`. So the `X166` forwarder arc is closed. Callers moved to the handle form: 6 fuzz targets, 3 doctests, 1 docs example. `docs/core-api` verb count **414 -> 161**. Core production lines **20,770 -> 17,778** after this Pass (-2,992 = 20,770 - 17,778). No `Cargo.toml` change, no CLI source change. No `FEATURES.md` change (`xc: none "API surface cleanup, no capability change"`). Shells: core only.
