@@ -1553,9 +1553,12 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-edit-error",
  "pdfcer-fontsub",
+ "pdfcer-forms",
+ "pdfcer-model",
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-session",
+ "pdfcer-vector",
 ]
 
 [[package]]
