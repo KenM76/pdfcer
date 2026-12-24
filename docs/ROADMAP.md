@@ -116,6 +116,15 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 935.0 — the 76 deprecated `forwarder: gui` `EditSession` forwarders `pdfcer-gui` never calls are deleted — SHIPPED `580fae2a` (merge `4a73065a` plus gate-comment trim), 2026-12-23 (1981st filing; internal cleanup, no user-visible change)
+
+**Verdict.** 76 forwarders deleted, 100 that the GUI still calls kept (176 total). Re-confirmed against the GUI tree: its 44 call sites of the deleted names all go through handles. No workspace callers needed migrating. No `Cargo.toml` changed, so no `cargo tree` check; no CLI source changed, so no CLI A/B. Core production lines **22,907 -> 21,958** (-949 = 22,907 - 21,958). No `FEATURES.md` change (`xc: none "internal cleanup, no capability change"`). Shells: core only.
+- `9c06a130`: 24 annotation forwarders deleted. `4adfbf5c`: 27 form forwarders deleted. `640b7654`: 25 deleted (14 dimension, 11 redaction); `docs/core-api` verb count 490 -> 414 (`02-editing-and-saving.md`, `index.md`).
+- `c00f6090`: 20 intra-doc links rewritten to the handle form; the `search_and_mark_redactions` doctest moved to `redaction_mut()`; `tools/check-cited-verbs-exist.py` now reads verb definitions from every crate (a verb cited by `pdfcer-forms` is defined on a handle outside core). Merge `4a73065a`; `580fae2a` trims that gate's comment.
+- **Verification (engineer-reported), merged tree `580fae2a`:** clippy (two configs) rc=0; `pdfcer-core` tests 4,480 passed / 0 failed; `pdfcer-session` 34 passed; `pdfcer-cli --test all` 1,237 passed; rustfmt rc=0; all `tools/check-*.py` gates pass; rustdoc rc=0.
+- **OWED, cross-project:** the 100 kept forwarders await `pdfcer-gui` moving its remaining old-name calls to the handle form. Request: `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called.md`; expected reply `reply_X166_migrated_<batch>.md`. The forwarders are deleted when it replies.
+- `Pass 934.0`'s filing (`82e82048`) is pushed to `main` (per the engineer). No Pass in flight. Next free `936.0`; decision `236`. Git, CI, backup not checked from here (no shell).
+
 ### Pass 934.0 — the free-XObject-name lookup, the text-walk dependency scan and the ce dimension group find-or-create leave `pdfcer-core` — SHIPPED `e15dee11` (merge into `x-filing`), 2026-12-23 (1980th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **23,041 -> 22,907** (-134 = 23,041 - 22,907). No `Cargo.toml` changed, so no `cargo tree` check was required. No `FEATURES.md` change (`xc: none "internal crate split, no capability change"`). Shells: core only; cli byte-identical; gui none. ("ce dimensions" = pdfcer-authored dimension objects.)
@@ -761,7 +770,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (1980th filing; NEWEST): no queued item; `Pass 935.0` IN FLIGHT.** Delete the deprecated `forwarder: gui` `EditSession` forwarders `pdfcer-gui` never calls (76 of 176 by a grep of the GUI tree), migrating the ~30 workspace callers (CLI, tests) to the handle form. `Pass 934.0` shipped (see *Shipped*). Next free Pass `936.0`; decision `236`. `FEATURES.md`: no change. Engineer-reported; git and CI not checked from here (no shell).
+> **Head (1981st filing; NEWEST): no queued item; nothing in flight.** `Pass 935.0` shipped (see *Shipped*). **Owed (cross-project):** `pdfcer-gui` migrates its 100 remaining old-name forwarder calls to the handle form (`D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called.md`; reply `reply_X166_migrated_<batch>.md`), then those 100 forwarders are deleted. Next free Pass `936.0`; decision `236`. `FEATURES.md`: no change. Engineer-reported; git and CI not checked from here (no shell).
 >
 > **Superseded head (1948th filing): `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) FILED, both defect fixes, nothing started.** Items sit below, after the `Pass 899.0`-`903.0` pointer, ahead of `Pass 801.1-801.16`. `FEATURES.md`: no change (no capability box moves; any touched row gets `xc: none "defect fix, no new kind/op"` when the fix ships). Next free Pass `907.0`; decision `236`. Pass IDs `905.0`-`907.0` grep-checked unused across `docs/` before filing. Git, CI, GitHub and OneDrive not checked from here (no shell).
 >

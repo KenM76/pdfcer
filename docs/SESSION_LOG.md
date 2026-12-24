@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-23 (1981st filing) — `Pass 935.0` SHIPPED, 76 unused deprecated `EditSession` forwarders deleted
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 934.0`'s filing (`82e82048`) is pushed to `main`. `Pass 935.0`, merged tree `580fae2a` (merge `4a73065a`): deleted the 76 `forwarder: gui` forwarders `pdfcer-gui` never calls (re-confirmed: its 44 call sites of those names go through handles); 100 still-called forwarders kept. `9c06a130` 24 annotation; `4adfbf5c` 27 form; `640b7654` 25 (14 dimension, 11 redaction; core-api verb count 490 -> 414); `c00f6090` 20 intra-doc links to handle form, doctest moved to `redaction_mut()`, `tools/check-cited-verbs-exist.py` reads verbs from every crate; `580fae2a` trims its comment. No workspace callers needed migrating. No `Cargo.toml` change (no `cargo tree`), no CLI source change (no A/B). Core **22,907 -> 21,958** (-949).
+- **Verification:** clippy (two configs) rc=0; core 4,480 passed / 0 failed; session 34; CLI `--test all` 1,237; rustfmt, rustdoc rc=0; all `tools/check-*.py` pass.
+- **Owed, cross-project:** wrote `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called.md` asking `pdfcer-gui` to move its 100 remaining old-name calls to handles and reply `reply_X166_migrated_<batch>.md`; the 100 forwarders are deleted on reply.
+- **In progress:** none. Next free `936.0`, decision `236`.
+- **`FEATURES.md`: no rows change** (`xc: none "internal cleanup, no capability change"`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1980th filing) — `Pass 934.0` SHIPPED, three `edit.rs` helpers leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 933.0`'s filing (`dccf60f9`) is pushed to `main`. `Pass 934.0`, merge `e15dee11` (base `b675163e`): `2aa3ba76` free-XObject-name lookup -> `pdfcer-session`; `6d3db322` text-walk dependency scan -> `pdfcer-text-edit`; `d11fbbf6` find-or-create a ce dimension group by name -> `pdfcer-dimension`. Core **23,041 -> 22,907** (-134). No `Cargo.toml` change, so no `cargo tree` check.
