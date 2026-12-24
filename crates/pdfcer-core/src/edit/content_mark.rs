@@ -41,7 +41,7 @@ impl EditSession {
     ///     hand_signature: Some("Approver.Signature".to_owned()),
     ///     ..MarkupOptions::default()
     /// };
-    /// s.add_markup_as_content(0, &spec, &options)?;
+    /// s.annotations_mut().add_markup_as_content(0, &spec, &options)?;
     /// let found = s.hand_signatures(0)?;
     /// assert_eq!(found[0].field, "Approver.Signature");
     /// # Ok::<(), Box<dyn std::error::Error>>(())

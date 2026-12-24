@@ -379,8 +379,8 @@ fuzz_target!(|data: &[u8]| {
                 // must have decided the same. Captured BEFORE the call,
                 // because after it the target is gone and the preview
                 // could only answer `AnnotationNotFound`.
-                let previewed = session.annotation_deletion_preview(target);
-                let Ok(done) = session.delete_annotation(target) else {
+                let previewed = session.annotations().annotation_deletion_preview(target);
+                let Ok(done) = session.annotations_mut().delete_annotation(target) else {
                     continue;
                 };
                 applied += 1;
@@ -446,7 +446,7 @@ fuzz_target!(|data: &[u8]| {
             // avoids.
             5 => {
                 let dims: Vec<_> = {
-                    let model = session.dimension_model();
+                    let model = session.dimensions().dimension_model();
                     model.dimensions().iter().map(|d| d.id).collect()
                 };
                 if dims.is_empty() {

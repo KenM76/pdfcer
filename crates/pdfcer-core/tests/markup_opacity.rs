@@ -9,8 +9,8 @@
 //! 40 %-opaque highlight had to author it opaque and then restyle it:
 //!
 //! ```text
-//! let id = session.add_markup(page, &spec)?;         // opaque
-//! session.set_markup_style(id, &MarkupStyle {        // now translucent
+//! let id = session.annotations_mut().add_markup(page, &spec)?; // opaque
+//! session.annotations_mut().set_markup_style(id, &MarkupStyle {        // now translucent
 //!     opacity: Some(StyleEdit::Set(0.4)),
 //!     ..Default::default()
 //! })?;

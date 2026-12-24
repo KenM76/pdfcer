@@ -400,7 +400,7 @@ fuzz_target!(|data: &[u8]| {
         let s = spec(&mut c);
         // add_markup may refuse (empty geometry) — that is fine; it must
         // never panic.
-        let _ = session.add_markup(0, &s);
+        let _ = session.annotations_mut().add_markup(0, &s);
         // Interleave a Pass-6.2 text authoring (freetext/sticky/stamp). It
         // may refuse (symbolic font) — that is fine; it must never panic.
         let ts = text_spec(&mut c, data);

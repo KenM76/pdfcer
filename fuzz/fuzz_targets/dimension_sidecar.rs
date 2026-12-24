@@ -66,7 +66,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let session = EditSession::new(doc);
-    let model = session.dimension_model();
+    let model = session.dimensions().dimension_model();
 
     for group in model.groups() {
         let _ = group.unit();
