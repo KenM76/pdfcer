@@ -33,6 +33,7 @@ pub mod pdfa_xfa;
 pub mod pdfua_fix;
 pub mod pdfx_claim;
 pub mod pdfx_convert;
+pub mod ua_artifacts;
 pub mod ua_title;
 
 pub use pdfx_claim::name;
