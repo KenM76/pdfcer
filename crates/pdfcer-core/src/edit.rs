@@ -283,7 +283,7 @@ pub use xfa_sync::XfaSync;
 /// What a button-state set did beyond the AcroForm state.
 pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::annot_author::{
     self, CaretSpec, FileAttachmentSpec, MarkupSpec, ScreenSpec, SoundSpec, TextAnnotSpec,
