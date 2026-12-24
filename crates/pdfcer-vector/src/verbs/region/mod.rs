@@ -8,6 +8,7 @@
 
 pub mod frame;
 pub mod inline;
+pub mod report;
 
 use pdfcer_model::content::ContentError;
 use pdfcer_model::document::DocError;
