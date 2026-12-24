@@ -69,7 +69,7 @@ impl EditSession {
     /// let bytes = include_bytes!("../../../../fixtures/synthetic/encryption/enc-rc4-128.pdf");
     /// let doc = Document::from_bytes_with_password(bytes.to_vec(), Some(b"ownerpw"))?;
     /// let mut session = EditSession::new(doc);
-    /// assert!(session.rotate_pages(&[0], 90).is_err());
+    /// assert!(session.page_ops_mut().rotate_pages(&[0], 90).is_err());
     /// assert_eq!(session.encryption_refusal_cause(), Some(EncryptedRefusal::Rc4NotAllowed));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
