@@ -138,12 +138,17 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
         degrees: f64,
     ) -> Result<AnnotationBatchOutcome<AnnotationRotate, H::Error>, H::Error> {
         let ids = distinct(ids, |&id| id);
-        each_kept(self.session, &ids, CommandKind::RotateAnnotation, |s, &id| {
-            (
-                id,
-                AnnotationsMut::new(s).rotate_annotation(id, pivot, degrees),
-            )
-        })
+        each_kept(
+            self.session,
+            &ids,
+            CommandKind::RotateAnnotation,
+            |s, &id| {
+                (
+                    id,
+                    AnnotationsMut::new(s).rotate_annotation(id, pivot, degrees),
+                )
+            },
+        )
     }
 
     /// What [`Self::resize_annotations`] would report for these arguments,

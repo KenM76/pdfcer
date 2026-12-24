@@ -38,7 +38,7 @@ impl<H: FormsHost> FormsMut<'_, H> {
             CommandKind::MoveWidget,
             |s, &(fqn, index, dx, dy)| {
                 let mut m = crate::verbs::widget_place::move_widget(s, fqn, index, dx, dy)?;
-                let also_moving = moved.get(fqn).map_or(0, |set| set.len() - 1);
+                let also_moving = moved.get(fqn).map_or(0, |set| set.len().saturating_sub(1));
                 m.siblings_left_behind = m.siblings_left_behind.saturating_sub(also_moving);
                 Ok::<_, FormEditError>(Some(m))
             },
@@ -92,9 +92,7 @@ impl<H: FormsHost> FormsMut<'_, H> {
             self.session,
             &order,
             CommandKind::DeleteFormField,
-            |s, &(fqn, i)| {
-                crate::verbs::delete_widget(s, fqn, i).map(|d| Some(((fqn, i), d)))
-            },
+            |s, &(fqn, i)| crate::verbs::delete_widget(s, fqn, i).map(|d| Some(((fqn, i), d))),
         )
         .map_err(FormEditError::from)?;
         let by_box: BTreeMap<(&str, usize), FieldDeletion> = done.into_iter().collect();

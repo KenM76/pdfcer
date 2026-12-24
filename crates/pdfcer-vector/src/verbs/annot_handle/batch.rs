@@ -38,8 +38,7 @@ pub enum AnnotationBatchMove {
 pub(super) fn host_refusal<E: From<FormEditError>>(e: BatchRefusal<E>) -> E {
     match e {
         BatchRefusal::TooLarge { targets, limit } => {
-            FormEditError::from(PasteRefusal::SelectionTooLargeForOneUndo { targets, limit })
-                .into()
+            FormEditError::from(PasteRefusal::SelectionTooLargeForOneUndo { targets, limit }).into()
         }
         BatchRefusal::Step(e) => e,
     }
@@ -86,8 +85,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
                     .ok_or_else(|| {
                         H::Error::from(DimensionEditError::DimensionNotFound { id: dimension.0 })
                     })?;
-                place_dimension(s, dimension, placement.0, placement.1)
-                    .map_err(H::Error::from)?;
+                place_dimension(s, dimension, placement.0, placement.1).map_err(H::Error::from)?;
                 Ok(Some(AnnotationBatchMove::Dimension {
                     dimension,
                     placement,
