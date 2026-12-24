@@ -14,7 +14,7 @@ impl EditSession {
     /// its size and its stacking order — one undo entry
     /// ([`CommandKind::ReplaceImage`]).
     ///
-    /// `object_index` indexes [`Self::page_objects`]. The image's `Do` (or
+    /// `object_index` indexes [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut). The image's `Do` (or
     /// its whole inline `BI … EI`, §8.9.7) is replaced by a `Do` of a new
     /// image XObject at the same point in the content stream, so the CTM in
     /// force — position, size, rotation, clip, opacity and layer — is the

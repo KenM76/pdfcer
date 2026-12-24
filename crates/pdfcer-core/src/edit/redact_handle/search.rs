@@ -16,7 +16,7 @@ impl RedactionsMut<'_> {
     /// # Errors
     ///
     /// [`EditError::TextExtraction`] if the document's text cannot be
-    /// extracted, plus the guards of [`EditSession::add_redaction`].
+    /// extracted, plus the guards of [`redaction_mut().add_redaction`](crate::edit::EditSession::redaction_mut).
     pub fn mark_redactions_by_search(
         &mut self,
         query: &str,
@@ -32,7 +32,7 @@ impl RedactionsMut<'_> {
         )
     }
 
-    /// [`EditSession::mark_redactions_by_search`], with the full
+    /// [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut), with the full
     /// [`TextSearchOptions`] — whole-word matching in particular.
     ///
     /// # Why the options are shared with Find
@@ -43,14 +43,14 @@ impl RedactionsMut<'_> {
     ///
     /// # This is still literal matching
     ///
-    /// Like [`EditSession::mark_redactions_by_search`] and unlike
-    /// [`EditSession::find_text`], `query` is taken **literally**: `#`
+    /// Like [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut) and unlike
+    /// [`text_mut().find_text`](crate::edit::EditSession::text_mut), `query` is taken **literally**: `#`
     /// and `?` are ordinary characters here.
     /// `redaction_mut().mark_redactions_by_pattern` is the wildcard verb.
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn mark_redactions_by_search_with(
         &mut self,
         query: &str,
@@ -78,7 +78,7 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn mark_redactions_by_search_styled(
         &mut self,
         query: &str,
@@ -134,7 +134,7 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     ///
     /// # Examples
     ///
@@ -176,7 +176,7 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn search_and_mark_redactions_styled(
         &mut self,
         query: &str,
@@ -195,12 +195,12 @@ impl RedactionsMut<'_> {
     /// when requested). Example: `###-##-####` marks US-SSN-shaped runs.
     ///
     /// The fuzzy-never-sneaky sibling of
-    /// [`EditSession::mark_redactions_by_search`]: it authors reviewable
+    /// [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut): it authors reviewable
     /// marks, never a silent removal.
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn mark_redactions_by_pattern(
         &mut self,
         pattern: &str,
@@ -224,7 +224,7 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn mark_redactions_by_pattern_styled(
         &mut self,
         pattern: &str,
@@ -253,7 +253,7 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn search_and_mark_redactions_by_pattern(
         &mut self,
         pattern: &str,
@@ -277,7 +277,7 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`EditSession::mark_redactions_by_search`].
+    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
     pub fn search_and_mark_redactions_by_pattern_styled(
         &mut self,
         pattern: &str,

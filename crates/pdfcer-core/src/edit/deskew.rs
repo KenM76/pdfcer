@@ -12,13 +12,13 @@ pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
 use pdfcer_samples::SkewEstimate;
 
 impl EditSession {
-    /// The index into [`Self::page_objects`] of the page's largest image by
+    /// The index into [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut) of the page's largest image by
     /// area on the page — on a scanned page, the scan. `None` when the page
     /// draws no image (form XObjects are not counted).
     ///
     /// # Errors
     ///
-    /// As [`Self::page_objects`].
+    /// As [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut).
     pub fn page_scan_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
         Ok(pdfcer_deskew::largest_image(
             &*self.objects_mut().page_objects(page_index)?,
@@ -26,7 +26,7 @@ impl EditSession {
     }
 
     /// **Measure the skew** of the image `object_index` on `page_index`
-    /// (an index into [`Self::page_objects`]), in the image's own sample
+    /// (an index into [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut)), in the image's own sample
     /// grid. Read-only.
     ///
     /// Returns `Ok(None)` when the image holds too little ink to measure.
@@ -108,7 +108,7 @@ impl EditSession {
 /// [`EditSession::page_scan_image`] on any [`DocumentView`], read-only: the
 /// index, into the page's decomposition, of the
 /// page's largest image by area. On [`EditSession::view`] it is the index
-/// [`EditSession::page_objects`] uses.
+/// [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut) uses.
 ///
 /// # Errors
 ///

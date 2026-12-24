@@ -55,7 +55,7 @@ impl TextEditsMut<'_> {
     /// does not ask for.
     ///
     /// Note this returns `Vec` rather than `Result` and swallows that
-    /// error into an empty result; [`EditSession::find_text_with`] has the
+    /// error into an empty result; [`text_mut().find_text_with`](crate::edit::EditSession::text_mut) has the
     /// same shape and the same reason (a Find bar has nowhere to put an
     /// error, and "no hits" is the honest thing to show for a document
     /// whose text will not come out).
@@ -63,7 +63,7 @@ impl TextEditsMut<'_> {
     /// # Match modes
     ///
     /// Substring by default, case-sensitive unless the flag says
-    /// otherwise. [`EditSession::find_text_with`] is the same search with
+    /// otherwise. [`text_mut().find_text_with`](crate::edit::EditSession::text_mut) is the same search with
     /// the full [`TextSearchOptions`], and is where **whole-word**
     /// matching lives.
     ///
@@ -74,7 +74,7 @@ impl TextEditsMut<'_> {
     /// ASCII digit and `?` matches any single character.** Searching for a
     /// literal `?` therefore matches every character on the page.
     ///
-    /// [`EditSession::mark_redactions_by_search`] — the verb a front end
+    /// [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut) — the verb a front end
     /// naturally pairs with this one behind a *"redact every hit"* control
     /// — matches **literally**, so the two disagree for any query
     /// containing `#` or `?`: the search highlights hits the redaction
@@ -107,7 +107,7 @@ impl TextEditsMut<'_> {
         )
     }
 
-    /// [`EditSession::find_text`], with the full [`TextSearchOptions`] —
+    /// [`text_mut().find_text`](crate::edit::EditSession::text_mut), with the full [`TextSearchOptions`] —
     /// **whole-word matching** in particular. Changes nothing.
     ///
     /// `find_text(needle, flag)` is exactly
@@ -137,7 +137,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Inherited limits
     ///
-    /// Everything [`EditSession::find_text`] documents still holds and is
+    /// Everything [`text_mut().find_text`](crate::edit::EditSession::text_mut) documents still holds and is
     /// not repeated here: page content text only (not fields, annotations,
     /// bookmarks or attachments), glyph-backed runs only, and **matching
     /// is per text run**, so a needle the producer split across two runs
@@ -164,7 +164,7 @@ impl TextEditsMut<'_> {
         this.text_mut().search_text(needle, options).matches
     }
 
-    /// [`EditSession::find_text_with`], **plus what the search could not
+    /// [`text_mut().find_text_with`](crate::edit::EditSession::text_mut), **plus what the search could not
     /// read** — the same hits and the extraction diagnostics that produced
     /// them, in one [`TextSearch`].
     ///
@@ -192,7 +192,7 @@ impl TextEditsMut<'_> {
     /// invocation is the commit, so the CLI **prints** it on the way past.
     ///
     /// It is a separate method rather than a flag on
-    /// [`EditSession::find_text`] because the diagnostics are not free —
+    /// [`text_mut().find_text`](crate::edit::EditSession::text_mut) because the diagnostics are not free —
     /// they are the whole-document extraction's, and a caller that wants
     /// only hits should not be made to hold a `TextDiagnostics` it will
     /// drop. Both paths run the identical scan; this one simply does not

@@ -63,7 +63,7 @@ impl RedactionsMut<'_> {
     /// [`Redactions::metadata_inventory`]. One undo entry.
     ///
     /// - Comments, attachments, hidden layers (with their content) and form
-    ///   data go through [`EditSession::delete_annotation`], [`EditSession::detach_file`],
+    ///   data go through [`annotations_mut().delete_annotation`](crate::edit::EditSession::annotations_mut), [`attachments_mut().detach_file`](crate::edit::EditSession::attachments_mut),
     ///   [`EditSession::delete_layer`] and `forms_mut().reset_form`; form data resets
     ///   to each field's `/DV` (§12.7.5.3), skipping signatures and
     ///   read-only fields, which is disclosed.

@@ -184,7 +184,7 @@ impl TextEditsMut<'_> {
     /// `run_index` is into [`TextObject::runs`](crate::vector::TextObject::runs)
     /// in content order — the numbering [`Self::delete_text_run`] and
     /// [`hit_test_text_runs`](crate::vector::hit_test_text_runs) use. Nothing
-    /// renumbers. `dx`/`dy` are page-space, as for [`EditSession::move_subpath`];
+    /// renumbers. `dx`/`dy` are page-space, as for [`nodes_mut().move_subpath`](crate::edit::EditSession::nodes_mut);
     /// composing through the CTM and text matrix is this verb's job. Text on a CAD
     /// title block is **pdf dimensions** (rule 15): this moves it, never
     /// re-measures it. Pre-check with

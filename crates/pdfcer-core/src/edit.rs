@@ -673,7 +673,7 @@ impl EditSession {
     /// the document — a preference change is not an edit, and rewriting every
     /// markup annotation in a file because one moved is exactly the kind of
     /// unrequested normalisation `ARCHITECTURE.md` §5 forbids. A markup
-    /// annotation restyled through [`Self::set_markup_style`] IS regenerated
+    /// annotation restyled through [`annotations_mut().set_markup_style`](crate::edit::EditSession::annotations_mut) IS regenerated
     /// and picks up the current order at that point, which is correct: that
     /// call is already rewriting the keys authoring owns.
     pub const fn set_quad_point_order(&mut self, order: QuadPointOrder) {
@@ -681,7 +681,7 @@ impl EditSession {
     }
 
     /// Choose which reading of `/Tabs /W`'s second pass
-    /// [`Self::page_tab_sequence`] applies — spec ambiguity `TAB-A1`.
+    /// [`page_ops().page_tab_sequence`](crate::edit::EditSession::page_ops) applies — spec ambiguity `TAB-A1`.
     ///
     /// ISO 32000-2 describes that pass twice and differently: Table 31 says
     /// the non-widget tail follows in `/Annots` order, §12.5.1 says it
@@ -1313,7 +1313,7 @@ impl EditSession {
     ///    `/Resources` of its own uses an ancestor's; re-pointing a name there
     ///    would re-point it for every page under that ancestor. The page's
     ///    **effective** resources are written onto the page dict, which is the
-    ///    same inheritance-safe recipe [`Self::add_text`] and
+    ///    same inheritance-safe recipe [`text_mut().add_text`](crate::edit::EditSession::text_mut) and
     ///    [`Self::add_ocr_layer`] use.
     /// 2. **The `/XObject` subdictionary, if shared.** It is commonly an
     ///    indirect reference held by several pages. It is written back as a
@@ -1828,7 +1828,7 @@ impl EditSession {
     /// which is easy when the verb builds its own writes, and hard when it
     /// has to delegate to a per-target verb that commits for itself.
     ///
-    /// [`Self::delete_annotation`] is exactly that shape: it routes a ce
+    /// [`annotations_mut().delete_annotation`](crate::edit::EditSession::annotations_mut) is exactly that shape: it routes a ce
     /// dimension to [`crate::edit::DimensionsMut::delete_dimension`] and a redaction mark to
     /// `delete_redaction_mark`, each of which commits. Reimplementing all
     /// three cascades inside a multi-delete would be a second copy of the
@@ -2383,7 +2383,7 @@ impl EditSession {
     /// # Errors
     ///
     /// [`EditError::EmptyGeometry`] when `struck` is empty, then the guards
-    /// of [`Self::add_file_attachment_annotation`].
+    /// of [`annotations_mut().add_file_attachment_annotation`](crate::edit::EditSession::annotations_mut).
     pub fn add_replace_text(
         &mut self,
         page_index: usize,
@@ -2683,7 +2683,7 @@ impl EditSession {
     /// a document was certified TO allow (§12.8.2.2 Table 257). Deleting a
     /// field is a **structural** change to the form itself, which is
     /// precisely what a certification signature exists to freeze — so
-    /// [`Self::delete_field`] and [`Self::delete_widget`] take the STRICT
+    /// [`forms_mut().delete_field`](crate::edit::EditSession::forms_mut) and [`forms_mut().delete_widget`](crate::edit::EditSession::forms_mut) take the STRICT
     /// gate through `deletion_preflight`.
     ///
     /// The consequence a caller must not get wrong: **there are documents
@@ -2715,7 +2715,7 @@ impl EditSession {
     /// # This is `deletion_refusal`'s answer today, and it is deliberately
     /// its own function
     ///
-    /// [`Self::rename_field`] guards on encryption then
+    /// [`forms_mut().rename_field`](crate::edit::EditSession::forms_mut) guards on encryption then
     /// [`Self::check_certification`] — the identical pair, in the identical
     /// order, that [`Self::deletion_refusal`] reports. So a shell could call
     /// that one and be correct.
@@ -2804,7 +2804,7 @@ impl EditSession {
     /// # Errors
     ///
     /// The fill certification/encryption guards; an appearance failure as
-    /// [`Self::fill_text_field`].
+    /// [`forms_mut().fill_text_field`](crate::edit::EditSession::forms_mut).
     pub fn purge_password_values(&mut self) -> Result<PasswordPurgeOutcome, EditError> {
         Ok(fv::password_purge::purge_password_values(self)?)
     }
@@ -3430,8 +3430,8 @@ impl EditSession {
     /// every layer (`layer: None`).
     ///
     /// `object_indices` are paint-order indices into the page's
-    /// decomposition ([`Self::page_objects`]), the numbering
-    /// [`Self::delete_objects`] takes. Each object is wrapped in an
+    /// decomposition ([`objects_mut().page_objects`](crate::edit::EditSession::objects_mut)), the numbering
+    /// [`objects_mut().delete_objects`](crate::edit::EditSession::objects_mut) takes. Each object is wrapped in an
     /// `/OC /name BDC … EMC` section (ISO 32000-1 §8.11.3.2) naming `layer`,
     /// an optional content group registered in `/OCProperties /OCGs`; `name`
     /// is the page's existing `/Properties` binding for the group, or a new

@@ -64,7 +64,7 @@ impl AnnotationsMut<'_> {
     /// the marker's current colour and icon. A mismatch means another
     /// program drew it; that is refused unless
     /// [`MarkerStyle::redraw_as_plain`], the same contract as
-    /// [`super::EditSession::set_text_annot_style`]. A marker with no `/AP` gains
+    /// [`annotations_mut().set_text_annot_style`](crate::edit::EditSession::annotations_mut). A marker with no `/AP` gains
     /// one.
     ///
     /// # Errors

@@ -174,7 +174,7 @@ impl<'a> TextEdits<'a> {
         )
     }
 
-    /// [`EditSession::preview_font_resources`] for the text the caller is
+    /// [`text().preview_font_resources`](crate::edit::EditSession::text) for the text the caller is
     /// ABOUT TO WRITE.
     ///
     /// `find`/`pinned_span` locate the run exactly as before; `candidate` is
@@ -189,11 +189,11 @@ impl<'a> TextEdits<'a> {
     /// (`FontAcceptance::Refused { character }`).
     ///
     /// An empty `candidate` tests the located text, i.e. behaves exactly as
-    /// [`EditSession::preview_font_resources`].
+    /// [`text().preview_font_resources`](crate::edit::EditSession::text).
     ///
     /// # Errors
     ///
-    /// As [`EditSession::preview_font_resources`].
+    /// As [`text().preview_font_resources`](crate::edit::EditSession::text).
     pub fn preview_font_resources_for(
         self,
         page_index: usize,
