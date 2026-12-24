@@ -385,7 +385,7 @@ jobs:
   # and the COUNT is the part that decays, so the count is the part a gate
   # can falsify.
   audits:
-    name: repository audits (38 checks)
+    name: repository audits (39 checks)
     runs-on: ubuntu-latest
     steps:
       # ★ FULL HISTORY REQUIRED, and its absence was SILENT.
@@ -591,6 +591,13 @@ jobs:
         run: python tools/check-forwarders.py
       - name: check engine crates deny panics and exemptions only shrink
         run: python tools/check-panic-allows.py
+
+      # Only the pdfcer-session kernel writes the overlay, the deleted set and
+      # the undo/redo stacks; a direct write elsewhere skips the SessionHost
+      # hooks and the undo record (decision 236 item 7, Pass 945.0; the gate
+      # lists the three older writers outside the kernel as a ratchet).
+      - name: check only the session kernel writes the command log
+        run: python tools/check-session-write-path.py
 
       # A backslash escape routed through a Bash-tool heredoc loses one level
       # and lands in the file as the CONTROL BYTE it named: `\b` becomes a
