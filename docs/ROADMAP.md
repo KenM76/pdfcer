@@ -116,6 +116,21 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 943.0 — batch edits, metadata removal and orphan-image drop leave `pdfcer-core` — SHIPPED merge `218abc41` (base `7c5a1f4c`), 2026-12-24 (1988th filing; relocation, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **15,729 -> 15,135** (-594 = 15,729 - 15,135). No new crate, no new layering edge. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
+- **Finding:** core's `FormsMut` / `AnnotationsMut` handle types never blocked the batch moves. Generic `FormsMut<H>` / `AnnotationsMut<H>` already live in `pdfcer-forms` / `pdfcer-vector`, and core's wrappers `Deref` to them; `MarkupNote` is in `pdfcer-annot` and `MarkupOptions` in `pdfcer-vector`. So the batch bodies were rewritten against the session host trait and core's wrappers pick the methods up automatically.
+- `3640f544`: batch widget move and delete -> the forms handle. `b97e78e8`: core `edit.rs` tests import forms after that move (`3640f544` alone fails the all-targets check).
+- `eb5845f7`: batch annotation move/delete and resize/rotate -> the vector handle; `AnnotationBatchOutcome<R>` stays in core as an alias. `35d70d36`: lint and rustfmt fixes for the moved forms and vector code.
+- `46cb35ef`: `drop_replaced_image` -> `pdfcer-deskew`.
+- `0ac2499c`: metadata removal -> `pdfcer-attach` behind a one-method `MetadataRemoveHost`; core keeps the host impl, which dispatches to its own comment, attachment, layer and form verbs. `218abc41`: merge.
+- **Dead code removed:** `EditSession::deletion_preflight`, `abandon`, `pushed_since`.
+- **Skipped, with reasons:** `compare_marks/result.rs` (needs `place_text`, an undo-group host method and compare -> forms / vector / text-edit edges; `mark_all.rs` and `region_marks.rs` stay in core regardless); `step_downsample` (needs plan/apply_optimize plus a preflight -> optimize edge); `markup_respan.rs` NOT EXAMINED for lack of time, not shown to be unmovable.
+- **CLI A/B** (base vs head): 5,538 runs per build = 426 fixtures x 13 invocations (remove-metadata: all, bad id, incremental, dry run; move / resize / rotate / delete-annotation; move / delete-widget; deskew; upscale-images; error paths included); identical after normalising the output path. Exception: incremental remove-metadata on 2 encrypted fixtures, where two runs of the same binary also differ (encryption randomness).
+- **Verification (engineer-reported, merge `218abc41`):** workspace clippy (all targets, all features), rustfmt, rustdoc (broken links denied) and the fuzz check clean, `fuzz/Cargo.lock` unchanged; structure gate no new or grown entries; 17 test result lines across core, cli, forms, vector, deskew, attach, 0 failed (each destination crate also re-run alone, in progress at filing); CI gate list ran 37 checks, only `check-commits-filed` failed, expected before this filing.
+- **Lesson:** before calling a move "blocked on X", check whether X is already generic in a domain crate.
+- Next free `944.0`; decision `236` (none made). Git, CI, backup not checked from here (no shell).
+
 ### Pass 942.0 — optimize and artifact marking leave `pdfcer-core` behind host traits — SHIPPED merge `7c5a1f4c` (base `73fb089c`), 2026-12-24 (1987th filing; relocation, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **16,097 -> 15,729** (-368 = 16,097 - 15,729). No new crate. Public paths unchanged: core keeps the wrappers and the `impl ...Host for EditSession`. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.

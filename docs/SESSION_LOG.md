@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1988th filing) — `Pass 943.0` SHIPPED, batch edits, metadata removal and orphan-image drop leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 943.0` (`3640f544`, `b97e78e8`, `eb5845f7`, `35d70d36`, `46cb35ef`, `0ac2499c`, merge `218abc41`, base `7c5a1f4c`): batch widget move/delete -> forms handle; batch annotation move/delete and resize/rotate -> vector handle (`AnnotationBatchOutcome<R>` alias stays in core); `drop_replaced_image` -> `pdfcer-deskew`; metadata removal -> `pdfcer-attach` behind one-method `MetadataRemoveHost` (core keeps the host impl). Dead `deletion_preflight`, `abandon`, `pushed_since` removed. Core 15,729 -> 15,135 (-594); no new crate or edge.
+- **Finding:** `FormsMut` / `AnnotationsMut` never blocked anything: generic versions already live in `pdfcer-forms` / `pdfcer-vector`, core's wrappers `Deref` to them, `MarkupNote` is in `pdfcer-annot`, `MarkupOptions` in `pdfcer-vector`. Batch bodies rewritten against the session host trait. **Lesson:** check whether a named blocker is already generic in a domain crate before calling a move blocked. (The 941.0 / 942.0 entries recorded these handle types as blockers.)
+- **Skipped:** `compare_marks/result.rs` (`place_text`, undo-group host method, compare -> forms / vector / text-edit edges; `mark_all.rs`, `region_marks.rs` stay regardless); `step_downsample` (preflight -> optimize edge); `markup_respan.rs` not examined (time), not shown unmovable.
+- **Verification:** clippy, rustfmt, rustdoc, fuzz check clean (`fuzz/Cargo.lock` unchanged); structure gate no new/grown entries; 17 test result lines, 0 failed; 37 CI checks, only `check-commits-filed` red (pre-filing). CLI A/B 5,538 runs per build (426 fixtures x 13) identical after path normalisation, except incremental remove-metadata on 2 encrypted fixtures (the same binary differs run to run).
+- **In progress:** none. Next free `944.0`, decision `236` (none made).
+- **`FEATURES.md`: no rows change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-24 (1987th filing) — `Pass 942.0` SHIPPED, optimize and artifact marking leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 942.0` (`5cbe45da`, `b684877a`, `3b1c3b58`, `ab5aaab9`, `93fb7cfa`, merge `7c5a1f4c`, base `73fb089c`): artifact marking -> `pdfcer-preflight` (`ArtifactHost`); optimize plan/apply/save -> `pdfcer-optimize::verbs::run` (`OptimizeHost`, four dead `plan_*` helpers removed); image-fragment merge -> `verbs::merge_fragments` (`FragmentHost`); byte-budget search -> `verbs::budget_run` (unused `revert_last` removed). Core 16,097 -> 15,729 (-368); no new crate; public paths unchanged.
