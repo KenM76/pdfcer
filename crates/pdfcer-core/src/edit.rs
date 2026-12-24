@@ -309,7 +309,6 @@ use crate::span::ByteSpan;
 use crate::view::DocumentView;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
-use pdfcer_redact::decompose_object_stream_containers;
 
 /// How many commands the undo stack keeps before the oldest is dropped
 /// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
@@ -857,15 +856,6 @@ impl EditSession {
         pdfcer_session::save::dirty_set(&self.core)
     }
 
-    /// [`EditSession::dirty_set`] as a save writes it: under
-    /// [`EditedStreamCompression::KeepSourceFilter`], every replaced stream
-    /// whose base value was `/FlateDecode` and whose new value carries no
-    /// `/Filter` is Flate-encoded into the staging buffer. Kept out of
-    /// `dirty_set` because that runs per frame (`is_modified`).
-    fn save_dirty_set(&self, options: &SaveOptions) -> DirtySet {
-        pdfcer_session::save::save_dirty_set(&self.core, options.edited_stream_compression)
-    }
-
     /// The buffer this session's stream spans index into (R45): the base
     /// file alone when nothing has been authored, or `base ++ staging`
     /// when the session carries authored appearance streams.
@@ -1143,10 +1133,9 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        let mut dirty = self.save_dirty_set(options);
-        let decomposition = decompose_object_stream_containers(&self.core.base, &mut dirty);
-        let (bytes, report) = crate::writer::save_full(&self.core.base, &dirty, options)?;
-        Ok((bytes, report, decomposition))
+        pdfcer_redact::verbs::session_state::full_bytes_decomposing_containers(
+            &self.core, options,
+        )
     }
 
     /// Serialise the current session to one full revision, reload it, and run
@@ -1162,21 +1151,11 @@ impl EditSession {
         &self,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, crate::redact::RedactionReport), crate::redact::RedactError> {
-        use crate::redact::RedactError;
-        // 1. Serialise the session as one complete revision, carrying the
-        //    /Redact marks (they live in the session's edits) and every other
-        //    pending edit into a document the redactor can scan. Bypasses the
-        //    pending-redaction save guard on purpose (see the doc comment).
-        let (full, _) = crate::writer::save_full(
-            &self.core.base,
-            &self.save_dirty_set(&SaveOptions::identity()),
-            &SaveOptions::identity(),
+        pdfcer_redact::verbs::session_state::redact_current_state(
+            &self.core,
+            options,
+            &self.redact_options,
         )
-        .map_err(RedactError::Write)?;
-        // 2. Reload so the marks are document state.
-        let doc = Document::from_bytes(full).map_err(RedactError::Reload)?;
-        // 3. Remove the marked content (a full rewrite internally).
-        crate::redact::apply_redactions_with(&doc, options, &self.redact_options)
     }
 
     // -- encryption authoring (Pass 5.4, ISO 32000-2:2020 §7.6) -------

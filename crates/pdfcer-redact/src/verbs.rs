@@ -23,6 +23,7 @@ use pdfcer_session::session::{SessionCore, encryption_forbids};
 use crate::redaction_marks;
 
 pub mod redact_handle;
+pub mod session_state;
 
 /// A refusal from a verb in this module.
 ///
