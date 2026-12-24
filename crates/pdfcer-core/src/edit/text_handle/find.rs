@@ -70,7 +70,7 @@ impl TextEditsMut<'_> {
     /// ## `needle` is a PATTERN, not a literal — and its sibling is not
     ///
     /// This verb matches through the same simple-pattern engine
-    /// [`EditSession::mark_redactions_by_pattern`] uses: **`#` matches any
+    /// `redaction_mut().mark_redactions_by_pattern` uses: **`#` matches any
     /// ASCII digit and `?` matches any single character.** Searching for a
     /// literal `?` therefore matches every character on the page.
     ///

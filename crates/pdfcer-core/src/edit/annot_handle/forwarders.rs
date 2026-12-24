@@ -1,12 +1,11 @@
 //! Deprecated `EditSession` forwarders for the annotation verbs.
 
-use crate::annot_author::{FreeTextPreview, Quad};
+use crate::annot_author::Quad;
 use crate::edit::*;
 use crate::emf_import::ImportedEmf;
 use crate::page_tree::Rect;
 #[cfg(feature = "svg-import")]
 use crate::svg_import::ImportedSvg;
-use crate::vector::MarkupSnapGeometry;
 
 // Deprecated forwarders: counted by `tools/check-forwarders.py`, not by the
 // type-size gate.
@@ -23,20 +22,6 @@ impl EditSession {
     ) -> Result<crate::vector::ObjectClip, EditError> {
         self.annotations()
             .copy_annotations(page_index, annotation_indices)
-    }
-
-    /// Forwarder for [`AnnotationsMut::cut_annotations`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::cut_annotations).
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().cut_annotations`; forwarder: gui"
-    )]
-    pub fn cut_annotations(
-        &mut self,
-        page_index: usize,
-        annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
-        self.annotations_mut()
-            .cut_annotations(page_index, annotation_indices)
     }
 
     /// Forwarder for [`AnnotationsMut::add_markup`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_markup).
@@ -286,19 +271,6 @@ impl EditSession {
         self.annotations_mut().set_text_annot_style(annot_id, style)
     }
 
-    /// Forwarder for [`AnnotationsMut::set_stamp_label`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_stamp_label).
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().set_stamp_label`; forwarder: gui"
-    )]
-    pub fn set_stamp_label(
-        &mut self,
-        annot_id: ObjId,
-        label: &str,
-    ) -> Result<TextAnnotStyleChange, EditError> {
-        self.annotations_mut().set_stamp_label(annot_id, label)
-    }
-
     /// Forwarder for [`AnnotationsMut::set_annotation_flags`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_annotation_flags).
     #[deprecated(
         since = "0.194.0",
@@ -371,34 +343,6 @@ impl EditSession {
         self.annotations().annotation_deletion_refusal()
     }
 
-    /// Forwarder for [`AnnotationsMut::add_text_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_text_annotation).
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().add_text_annotation`; forwarder: gui"
-    )]
-    pub fn add_text_annotation(
-        &mut self,
-        page_index: usize,
-        spec: &TextAnnotSpec,
-    ) -> Result<ObjId, EditError> {
-        self.annotations_mut().add_text_annotation(page_index, spec)
-    }
-
-    /// Forwarder for [`AnnotationsMut::add_text_annotation_with`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_text_annotation_with).
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().add_text_annotation_with`; forwarder: gui"
-    )]
-    pub fn add_text_annotation_with(
-        &mut self,
-        page_index: usize,
-        spec: &TextAnnotSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        self.annotations_mut()
-            .add_text_annotation_with(page_index, spec, options)
-    }
-
     /// Forwarder for [`AnnotationsMut::add_text_annotation_reporting`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::add_text_annotation_reporting).
     #[deprecated(
         since = "0.194.0",
@@ -425,44 +369,6 @@ impl EditSession {
         ids: Option<&[ObjId]>,
     ) -> Result<AnnotFlattenOutcome, EditError> {
         self.annotations_mut().flatten_annotations(page_index, ids)
-    }
-
-    /// Forwarder for [`Annotations::annotation_flatten_refusals`](pdfcer_vector::verbs::annot_handle::Annotations::annotation_flatten_refusals).
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations().annotation_flatten_refusals`; forwarder: gui"
-    )]
-    pub fn annotation_flatten_refusals(
-        &self,
-        page_index: usize,
-    ) -> Result<Vec<AnnotFlattenRefusal>, EditError> {
-        self.annotations().annotation_flatten_refusals(page_index)
-    }
-
-    /// Forwarder for [`AnnotationsMut::set_annotation_layer`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::set_annotation_layer).
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().set_annotation_layer`; forwarder: gui"
-    )]
-    pub fn set_annotation_layer(
-        &mut self,
-        annot_id: ObjId,
-        layer: Option<ObjId>,
-    ) -> Result<AnnotationLayerChange, EditError> {
-        self.annotations_mut().set_annotation_layer(annot_id, layer)
-    }
-
-    /// Forwarder for [`AnnotationsMut::group_annotations`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().group_annotations`; forwarder: gui"
-    )]
-    pub fn group_annotations(
-        &mut self,
-        primary: ObjId,
-        members: &[ObjId],
-    ) -> Result<AnnotationGroupChange, EditError> {
-        self.annotations_mut().group_annotations(primary, members)
     }
 
     /// Forwarder for [`AnnotationsMut::merge_annotation_groups`].
@@ -518,55 +424,6 @@ impl EditSession {
         self.annotations_mut().set_marker_style(annot_id, style)
     }
 
-    /// Forwarder for [`Annotations::marker_color`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations().marker_color`; forwarder: gui"
-    )]
-    pub fn marker_color(&self, annot_id: ObjId) -> Result<MarkerColor, EditError> {
-        self.annotations().marker_color(annot_id)
-    }
-
-    /// Forwarder for [`AnnotationsMut::move_annotations_each`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().move_annotations_each`; forwarder: gui"
-    )]
-    pub fn move_annotations_each(
-        &mut self,
-        moves: &[(ObjId, f64, f64)],
-    ) -> Result<Vec<AnnotationBatchMove>, EditError> {
-        self.annotations_mut().move_annotations_each(moves)
-    }
-
-    /// Forwarder for [`AnnotationsMut::delete_annotations`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().delete_annotations`; forwarder: gui"
-    )]
-    pub fn delete_annotations(
-        &mut self,
-        ids: &[ObjId],
-    ) -> Result<Vec<AnnotationDeletion>, EditError> {
-        self.annotations_mut().delete_annotations(ids)
-    }
-
-    /// Forwarder for [`AnnotationsMut::resize_annotations`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().resize_annotations`; forwarder: gui"
-    )]
-    pub fn resize_annotations(
-        &mut self,
-        targets: &[(ObjId, ResizeOptions)],
-        anchor: (f64, f64),
-        sx: f64,
-        sy: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        self.annotations_mut()
-            .resize_annotations(targets, anchor, sx, sy)
-    }
-
     /// Forwarder for [`AnnotationsMut::rotate_annotations`].
     #[deprecated(
         since = "0.194.0",
@@ -580,37 +437,6 @@ impl EditSession {
     ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
         self.annotations_mut()
             .rotate_annotations(ids, pivot, degrees)
-    }
-
-    /// Forwarder for [`AnnotationsMut::resize_annotations_preview`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().resize_annotations_preview`; forwarder: gui"
-    )]
-    pub fn resize_annotations_preview(
-        &mut self,
-        targets: &[(ObjId, ResizeOptions)],
-        anchor: (f64, f64),
-        sx: f64,
-        sy: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        self.annotations_mut()
-            .resize_annotations_preview(targets, anchor, sx, sy)
-    }
-
-    /// Forwarder for [`AnnotationsMut::rotate_annotations_preview`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations_mut().rotate_annotations_preview`; forwarder: gui"
-    )]
-    pub fn rotate_annotations_preview(
-        &mut self,
-        ids: &[ObjId],
-        pivot: (f64, f64),
-        degrees: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
-        self.annotations_mut()
-            .rotate_annotations_preview(ids, pivot, degrees)
     }
 
     /// Forwarder for [`AnnotationsMut::add_emf_stamp`].
@@ -627,20 +453,6 @@ impl EditSession {
     ) -> Result<PlacedEmf, EditError> {
         self.annotations_mut()
             .add_emf_stamp(page_index, rect, emf, options)
-    }
-
-    /// Forwarder for [`Annotations::free_text_note_preview`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations().free_text_note_preview`; forwarder: gui"
-    )]
-    pub fn free_text_note_preview(
-        &self,
-        annot_id: ObjId,
-        new_text: &str,
-    ) -> Result<Option<FreeTextPreview>, EditError> {
-        self.annotations()
-            .free_text_note_preview(annot_id, new_text)
     }
 
     /// Forwarder for [`AnnotationsMut::add_image_stamp`].
@@ -672,20 +484,6 @@ impl EditSession {
     ) -> Result<TextMarkupRespan, EditError> {
         self.annotations_mut()
             .respan_text_markup(annot_id, quads, modified)
-    }
-
-    /// Forwarder for [`Annotations::markup_snap_geometry`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `annotations().markup_snap_geometry`; forwarder: gui"
-    )]
-    pub fn markup_snap_geometry(
-        &self,
-        page_index: usize,
-        hidden_layers: &BTreeSet<ObjId>,
-    ) -> Result<Vec<MarkupSnapGeometry>, EditError> {
-        self.annotations()
-            .markup_snap_geometry(page_index, hidden_layers)
     }
 
     /// Forwarder for [`AnnotationsMut::add_svg_stamp`].

@@ -12,7 +12,7 @@ use crate::vector::{MarkupSnapGeometry, PageObjects, SnapGeometry};
 impl EditSession {
     /// The snap targets of **every** object on `page_index`, for
     /// [`snap_candidates_with_markups`](crate::vector::snap_candidates_with_markups):
-    /// what [`Self::markup_snap_geometry`] reads, plus every other annotation
+    /// what `annotations().markup_snap_geometry` reads, plus every other annotation
     /// ([`annotation_snap_geometry`](pdfcer_vector::annotation_snap_geometry)), the page's ce dimensions and, when
     /// `model` is given, its images and text ([`content_snap_geometry`](pdfcer_vector::content_snap_geometry)).
     /// Each geometry names its [`SnapGeometry::source`].

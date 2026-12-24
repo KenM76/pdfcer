@@ -19,7 +19,7 @@ use crate::dimension::DimensionId;
 use crate::object::ObjId;
 use crate::vector::Point;
 
-/// What [`EditSession::move_annotations_each`] did to one target.
+/// What `annotations_mut().move_annotations_each` did to one target.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum AnnotationBatchMove {
