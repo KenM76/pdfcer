@@ -2190,22 +2190,7 @@ impl EditSession {
     /// was.
     #[must_use]
     pub fn changes_structure(&self) -> bool {
-        if !self.core.deleted.is_empty() {
-            return true;
-        }
-        let (Ok(before), Ok(after)) = (page_tree::page_slots(&*self.core.base), self.page_slots())
-        else {
-            // A tree that cannot be walked on one side is a change worth
-            // reporting conservatively; the alternative is claiming
-            // "nothing structural happened" about a document pdfcer
-            // cannot describe.
-            return true;
-        };
-        before.len() != after.len()
-            || before
-                .iter()
-                .zip(after.iter())
-                .any(|(a, b)| a.id != b.id || a.parent != b.parent)
+        pdfcer_session::save::changes_structure(&self.core)
     }
 
     fn deletion_preflight(&mut self, fqn: &str) -> Result<(forms::Field, ()), EditError> {
