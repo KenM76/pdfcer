@@ -126,6 +126,7 @@ pub mod synth;
 pub(crate) mod unicode_map;
 #[doc(hidden)]
 pub mod verbs;
+pub mod walk_cache;
 pub mod walk_deps;
 pub mod workaround;
 

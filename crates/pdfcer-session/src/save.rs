@@ -174,3 +174,28 @@ pub fn to_full_bytes(
     let dirty = save_dirty_set(core, options.edited_stream_compression);
     writer::save_full(&core.base, &dirty, options)
 }
+
+/// Whether the unsaved edits include a structural change: a page added,
+/// removed or moved.
+///
+/// Computed from the page tree, not the command history, so an undone edit is
+/// not a change. A tree that cannot be walked on either side is reported as
+/// structural: the alternative is claiming "nothing structural happened"
+/// about a document pdfcer cannot describe.
+#[must_use]
+pub fn changes_structure(core: &SessionCore) -> bool {
+    if !core.deleted.is_empty() {
+        return true;
+    }
+    let (Ok(before), Ok(after)) = (
+        pdfcer_model::page_tree::page_slots(&*core.base),
+        pdfcer_model::page_tree::page_slots(core),
+    ) else {
+        return true;
+    };
+    before.len() != after.len()
+        || before
+            .iter()
+            .zip(after.iter())
+            .any(|(a, b)| a.id != b.id || a.parent != b.parent)
+}

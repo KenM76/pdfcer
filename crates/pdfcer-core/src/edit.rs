@@ -203,7 +203,6 @@ pub use pdfcer_vector::outcome::{
     FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
     TransformOutcome, positions_to_indices,
 };
-use pdfcer_vector::page_memo::PageModelKey;
 use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::{self, RegeneratedMarkup};
 use pdfcer_vector::verbs::markup_style::{self, dropped_properties};
@@ -292,8 +291,8 @@ use crate::crypto::PermissionBit;
 // a caller meets them.
 pub use crate::annot::{StampLabelParameters, StampSizeSource};
 use crate::document::Document;
-use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
-use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
+use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
+use crate::font_unembed::{UnembedPlan, UnembedRequest};
 use crate::forms;
 use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
@@ -309,7 +308,6 @@ use crate::span::ByteSpan;
 use crate::view::DocumentView;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
-use pdfcer_redact::decompose_object_stream_containers;
 
 /// How many commands the undo stack keeps before the oldest is dropped
 /// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
@@ -580,7 +578,7 @@ pub struct EditSession {
     /// runs on `&self` while a render worker holds the session (`G048`). A
     /// `Mutex` keeps `EditSession` `Sync`; a `RefCell` would not. The lock is
     /// held only to read or store the slot, never across the walk.
-    text_walk_cache: std::sync::Mutex<Option<TextWalkCache>>,
+    text_walk_cache: std::sync::Mutex<Option<pdfcer_text_edit::walk_cache::TextWalkCache>>,
     /// Set once [`EditSession::apply_redactions`] has finalized a redaction
     /// into this session (`Pass 250.1`). A disclosure signal only: the
     /// redaction collapsed the session onto a clean, fully-rewritten base, so
@@ -855,15 +853,6 @@ impl EditSession {
     #[must_use]
     pub fn dirty_set(&self) -> DirtySet {
         pdfcer_session::save::dirty_set(&self.core)
-    }
-
-    /// [`EditSession::dirty_set`] as a save writes it: under
-    /// [`EditedStreamCompression::KeepSourceFilter`], every replaced stream
-    /// whose base value was `/FlateDecode` and whose new value carries no
-    /// `/Filter` is Flate-encoded into the staging buffer. Kept out of
-    /// `dirty_set` because that runs per frame (`is_modified`).
-    fn save_dirty_set(&self, options: &SaveOptions) -> DirtySet {
-        pdfcer_session::save::save_dirty_set(&self.core, options.edited_stream_compression)
     }
 
     /// The buffer this session's stream spans index into (R45): the base
@@ -1143,10 +1132,7 @@ impl EditSession {
         if self.redaction_pending {
             return Err(WriteError::RedactionPending);
         }
-        let mut dirty = self.save_dirty_set(options);
-        let decomposition = decompose_object_stream_containers(&self.core.base, &mut dirty);
-        let (bytes, report) = crate::writer::save_full(&self.core.base, &dirty, options)?;
-        Ok((bytes, report, decomposition))
+        pdfcer_redact::verbs::session_state::full_bytes_decomposing_containers(&self.core, options)
     }
 
     /// Serialise the current session to one full revision, reload it, and run
@@ -1162,21 +1148,11 @@ impl EditSession {
         &self,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, crate::redact::RedactionReport), crate::redact::RedactError> {
-        use crate::redact::RedactError;
-        // 1. Serialise the session as one complete revision, carrying the
-        //    /Redact marks (they live in the session's edits) and every other
-        //    pending edit into a document the redactor can scan. Bypasses the
-        //    pending-redaction save guard on purpose (see the doc comment).
-        let (full, _) = crate::writer::save_full(
-            &self.core.base,
-            &self.save_dirty_set(&SaveOptions::identity()),
-            &SaveOptions::identity(),
+        pdfcer_redact::verbs::session_state::redact_current_state(
+            &self.core,
+            options,
+            &self.redact_options,
         )
-        .map_err(RedactError::Write)?;
-        // 2. Reload so the marks are document state.
-        let doc = Document::from_bytes(full).map_err(RedactError::Reload)?;
-        // 3. Remove the marked content (a full rewrite internally).
-        crate::redact::apply_redactions_with(&doc, options, &self.redact_options)
     }
 
     // -- encryption authoring (Pass 5.4, ISO 32000-2:2020 §7.6) -------
@@ -1677,45 +1653,12 @@ impl EditSession {
         ),
         crate::text_edit::EditError,
     > {
-        let key = PageModelKey::of(&self.core, page);
-        let deps = pdfcer_text_edit::walk_deps::text_walk_deps(&self.core, &page.resources);
-        {
-            let slot = self
-                .text_walk_cache
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(c) = slot.as_ref()
-                && c.key == key
-                && c.deps == deps
-            {
-                return Ok((
-                    std::sync::Arc::clone(&c.stream),
-                    std::sync::Arc::clone(&c.recs),
-                ));
-            }
-        }
-        let stream = match self.page_memo.stream_for(&key) {
-            Some(s) => s,
-            None => std::sync::Arc::new(
-                self.current_page_content(page)
-                    .map_err(crate::text_edit::EditError::Content)?,
-            ),
-        };
-        let recs = std::sync::Arc::new(crate::text_edit::edit::walk_records(
-            &self.view(),
-            &page.resources,
-            &stream,
-        ));
-        *self
-            .text_walk_cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(TextWalkCache {
-            key,
-            deps,
-            stream: std::sync::Arc::clone(&stream),
-            recs: std::sync::Arc::clone(&recs),
-        });
-        Ok((stream, recs))
+        pdfcer_text_edit::walk_cache::page_text_walk(
+            &self.core,
+            &self.page_memo,
+            &self.text_walk_cache,
+            page,
+        )
     }
 
     fn page_content_and_objects(
@@ -1745,50 +1688,6 @@ impl EditSession {
         crate::content::ContentError,
     > {
         self.page_memo.content_and_objects(&self.core, page)
-    }
-
-    /// The page's CURRENT decoded content, tokenized — **read through the
-    /// session view**, so it is the page as this session has it, not as the
-    /// file on disk has it.
-    ///
-    /// This is what makes sequential edits ACCUMULATE (Pass 14.3 §0.2 /
-    /// UI spec §2.1's post-edit rebuild): a second edit composes on top of
-    /// the first rather than re-splicing the base.
-    ///
-    /// # Why this is one branch and not two (`Pass 186.0`)
-    ///
-    /// It used to be two. A content object already rewritten this session was
-    /// read **directly** out of the staging buffer, and every other page fell
-    /// through to `ContentStream::from_page(&self.core.base.view(), page)` — a BASE
-    /// read, justified on the ground that "base and session agree by
-    /// definition" when the session has not touched the content object.
-    ///
-    /// That premise was false, and `pdfcer-gui` measured it: a session can add a
-    /// **whole new content stream** to a page without touching the existing
-    /// one. [`Self::add_image`], `paste_objects`, `flatten_fields` and
-    /// `add_text` all append through `page_tree::plan_overlay_append`, which writes a
-    /// NEW object and patches the page's `/Contents` array. Neither branch
-    /// could see it — the base branch because the appended stream is not in
-    /// the base, the staged branch because it returned the first stream only.
-    /// The operator's report was the plain consequence: *"When I add a new
-    /// image to a pdf I can't edit it unless I save the document first."*
-    ///
-    /// [`ContentStream::from_page`] over [`Self::view`] answers both cases
-    /// with one path, because the session view resolves each `/Contents`
-    /// entry from the overlay and slices its bytes out of the split
-    /// base+staging source. The old "double-handling" worry does not apply: a
-    /// staged content stream is written by `make_raw_stream` with **`/Length`
-    /// and nothing else**, so `decode_stream` runs an empty filter chain over
-    /// it and hands the raw bytes straight back.
-    ///
-    /// `page` must be an **overlay-derived** page (see [`Self::pages`]) or the
-    /// `/Contents` list will be the base's and the appended stream is lost
-    /// again. Every caller reads it from `self.pages()?` for that reason.
-    fn current_page_content(
-        &self,
-        page: &Page,
-    ) -> Result<crate::content::ContentStream, crate::content::ContentError> {
-        crate::content::ContentStream::from_page(&self.view(), page)
     }
 
     /// The command that rewrites `content_id` (a stream of `page`) to
@@ -2034,6 +1933,23 @@ impl pdfcer_encrypt::verbs::EncryptHost for EditSession {
 }
 
 /// The session crate's apply loop calls back into the editor's features here.
+impl pdfcer_fontsub::verbs::session::FontSubHost for EditSession {
+    type Error = EditError;
+
+    fn font_rewrite_refusal(&self) -> Option<EditError> {
+        self.unembed_refusal()
+    }
+
+    fn font_verb_error(error: pdfcer_fontsub::verbs::session::FontVerbError) -> EditError {
+        use pdfcer_fontsub::verbs::session::FontVerbError as V;
+        match error {
+            V::NothingToUnembed { blocked } => EditError::NoFontsToUnembed { blocked },
+            V::NothingToEmbed { blocked } => EditError::NoFontsToEmbed { blocked },
+            V::NumbersExhausted => EditError::ObjectNumbersExhausted,
+        }
+    }
+}
+
 impl SessionHost for EditSession {
     fn core(&self) -> &SessionCore {
         &self.core
@@ -2214,32 +2130,6 @@ pub type RichFillOutcome = pdfcer_forms::verbs::form_handle::RichFillOutcome<Xfa
 /// [`XfaSync`], so the generic outcome of `pdfcer-forms` is named here once.
 pub type FillOutcome = fv::FillOutcome<XfaSync>;
 
-/// [`EditSession::page_text_walk`]'s memo (`Pass 366.0`).
-///
-/// The records depend on the page's content bytes and resources (the
-/// [`PageModelKey`]) and on every font and property-list object those
-/// resources reach: a font's widths and `/ToUnicode` are baked into each
-/// record. `deps` holds the session's CURRENT value of each such object --
-/// `None` for one no edit has touched -- so an in-place change to any of
-/// them misses. The keys are spans and values, never a counter a mutation
-/// site would have to remember to bump.
-struct TextWalkCache {
-    key: PageModelKey,
-    deps: Vec<(ObjId, Option<Object>)>,
-    stream: std::sync::Arc<crate::content::ContentStream>,
-    recs: std::sync::Arc<Vec<crate::text_edit::edit::OpRec>>,
-}
-
-impl std::fmt::Debug for TextWalkCache {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TextWalkCache")
-            .field("key", &self.key)
-            .field("deps", &self.deps.len())
-            .field("records", &self.recs.len())
-            .finish_non_exhaustive()
-    }
-}
-
 pub use pdfcer_forms::verbs::field_edit_types::{FieldEdit, FieldEditOutcome};
 pub use pdfcer_text_edit::search::{
     RedactionMarking, TextMatch, TextSearch, TextSearchOptions, WordBoundary, first_significant,
@@ -2298,22 +2188,7 @@ impl EditSession {
     /// was.
     #[must_use]
     pub fn changes_structure(&self) -> bool {
-        if !self.core.deleted.is_empty() {
-            return true;
-        }
-        let (Ok(before), Ok(after)) = (page_tree::page_slots(&*self.core.base), self.page_slots())
-        else {
-            // A tree that cannot be walked on one side is a change worth
-            // reporting conservatively; the alternative is claiming
-            // "nothing structural happened" about a document pdfcer
-            // cannot describe.
-            return true;
-        };
-        before.len() != after.len()
-            || before
-                .iter()
-                .zip(after.iter())
-                .any(|(a, b)| a.id != b.id || a.parent != b.parent)
+        pdfcer_session::save::changes_structure(&self.core)
     }
 
     fn deletion_preflight(&mut self, fqn: &str) -> Result<(forms::Field, ()), EditError> {
@@ -3546,9 +3421,7 @@ impl EditSession {
     /// ```
     #[must_use]
     pub fn unembed_preview(&self, request: &UnembedRequest) -> UnembedPlan {
-        let view = self.view();
-        let inventory = crate::fontinfo::inventory(&view);
-        font_unembed::plan(&view, &inventory, request)
+        pdfcer_fontsub::verbs::session::unembed_preview(self, request)
     }
 
     /// Why [`Self::unembed_fonts`] would refuse this document outright, or
@@ -3642,18 +3515,7 @@ impl EditSession {
     /// ```
     pub fn unembed_fonts(&mut self, request: &UnembedRequest) -> Result<UnembedPlan, EditError> {
         // Every refusal fires BEFORE any mutation (rule 4).
-        if let Some(err) = self.unembed_refusal() {
-            return Err(err);
-        }
-        let plan = self.unembed_preview(request);
-        if plan.targets.is_empty() {
-            return Err(EditError::NoFontsToUnembed {
-                blocked: plan.blocked.len(),
-            });
-        }
-        let command = pdfcer_fontsub::verbs::unembed_command(&self.core, &plan);
-        self.commit(command);
-        Ok(plan)
+        pdfcer_fontsub::verbs::session::unembed_fonts(self, request)
     }
 
     // -- font embedding (Pass 67.0 phase E) ----------------------------
@@ -3692,9 +3554,7 @@ impl EditSession {
     /// ```
     #[must_use]
     pub fn embed_preview(&self, request: &EmbedRequest) -> EmbedPlan {
-        let view = self.view();
-        let inventory = crate::fontinfo::inventory(&view);
-        font_embed_missing::plan(&view, &inventory, request)
+        pdfcer_fontsub::verbs::session::embed_preview(self, request)
     }
 
     /// Why [`Self::embed_fonts`] would refuse this document outright, or
@@ -3788,19 +3648,7 @@ impl EditSession {
     /// ```
     pub fn embed_fonts(&mut self, request: &EmbedRequest) -> Result<EmbedPlan, EditError> {
         // Every refusal fires BEFORE any mutation (rule 4).
-        if let Some(err) = self.embed_refusal() {
-            return Err(err);
-        }
-        let plan = self.embed_preview(request);
-        if plan.targets.is_empty() {
-            return Err(EditError::NoFontsToEmbed {
-                blocked: plan.blocked.len(),
-            });
-        }
-        let command = pdfcer_fontsub::verbs::embed_command(&mut self.core, request, &plan)
-            .map_err(|_| EditError::ObjectNumbersExhausted)?;
-        self.commit(command);
-        Ok(plan)
+        pdfcer_fontsub::verbs::session::embed_fonts(self, request)
     }
 }
 

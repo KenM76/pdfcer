@@ -4,6 +4,8 @@
 //! The session owns the guards, the plan and the commit; these build the
 //! object writes from the session state.
 
+pub mod session;
+
 use std::collections::BTreeMap;
 
 use pdfcer_model::filters::flate;
