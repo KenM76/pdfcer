@@ -1741,38 +1741,6 @@ impl EditSession {
     ///
     /// Returns the decoded stream as well as the model: the decode is the
     /// expensive half and both callers need it.
-    /// The objects a page's text-edit records depend on beyond its content
-    /// and resource dictionary: everything reachable from `/Font` and
-    /// `/Properties`, with the session's current value of each.
-    fn text_walk_deps(&self, resources: &Dict) -> Vec<(ObjId, Option<Object>)> {
-        // Font → Type0 → DescendantFonts → CIDFont → FontDescriptor →
-        // FontFile is six levels; the id cap bounds a hostile graph.
-        const MAX_DEPTH: u8 = 6;
-        const MAX_IDS: usize = 4096;
-        let view = self.view();
-        let mut ids = std::collections::BTreeSet::new();
-        let mut stack: Vec<(&Object, u8)> = [b"Font".as_slice(), b"Properties"]
-            .iter()
-            .filter_map(|k| resources.get(k).map(|o| (o, 0)))
-            .collect();
-        while let Some((o, depth)) = stack.pop() {
-            match o {
-                Object::Reference(id) => {
-                    if depth < MAX_DEPTH && ids.len() < MAX_IDS && ids.insert(*id) {
-                        stack.push((view.resolve(o), depth + 1));
-                    }
-                }
-                Object::Dict(d) => stack.extend(d.iter().map(|(_, v)| (v, depth))),
-                Object::Stream(st) => stack.extend(st.dict.iter().map(|(_, v)| (v, depth))),
-                Object::Array(a) => stack.extend(a.iter().map(|v| (v, depth))),
-                _ => {}
-            }
-        }
-        ids.into_iter()
-            .map(|id| (id, self.core.state.get(&id).cloned()))
-            .collect()
-    }
-
     /// A page's decoded content and its text-edit operator records, memoised
     /// (`Pass 366.0`). Reuses `page_memo`'s decode when it is
     /// current.
@@ -1787,7 +1755,7 @@ impl EditSession {
         crate::text_edit::EditError,
     > {
         let key = PageModelKey::of(&self.core, page);
-        let deps = self.text_walk_deps(&page.resources);
+        let deps = pdfcer_text_edit::walk_deps::text_walk_deps(&self.core, &page.resources);
         {
             let slot = self
                 .text_walk_cache
