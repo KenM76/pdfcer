@@ -43,7 +43,7 @@ impl PlaceHost for EditSession {
     }
 
     fn free_xobject_name(&self, page_id: ObjId, slots: &[PageSlot]) -> Vec<u8> {
-        EditSession::free_xobject_name(self, page_id, slots)
+        pdfcer_session::page_overlay::free_xobject_name(&self.core, page_id, slots)
     }
 
     fn annots_append(

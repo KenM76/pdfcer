@@ -2983,12 +2983,6 @@ impl EditSession {
         pdfcer_vector::verbs::resources::free_name_in(&self.core, resources, category, prefix)
     }
 
-    /// The `/Resources` in effect for a page (§7.7.3.4): the page's own, or
-    /// the nearest ancestor's, cloned. Empty when none is found.
-    fn effective_resources(&self, page_id: ObjId, slots: &[PageSlot]) -> Dict {
-        pdfcer_session::page_overlay::effective_resources(&self.core, page_id, slots)
-    }
-
     /// Allocate the next object number for a created object, advancing the
     /// cached counter so two creations in one session cannot collide.
     ///
@@ -4039,43 +4033,6 @@ impl EditSession {
             img,
             objects,
         )?)
-    }
-
-    /// Pick a `/XObject` resource name not already in use on this page.
-    ///
-    /// §7.8.3: *"The scope of a resource name shall be local to a particular
-    /// content stream"* — but a page's `/Contents` streams share ONE
-    /// resource dictionary, so a name already used by the page's existing
-    /// content would collide with the new image. The **effective** resources
-    /// are consulted, not just the page's own, because §7.7.3.4 lets a page
-    /// inherit them from an ancestor.
-    ///
-    /// The `pdfcer` prefix is not decoration: it makes pdfcer-authored
-    /// resources identifiable in a saved file, which is what lets a later
-    /// Pass — or a human reading the PDF — tell them from the producer's.
-    fn free_xobject_name(&self, page_id: ObjId, slots: &[PageSlot]) -> Vec<u8> {
-        let graph = self.graph();
-        let existing = self
-            .value(page_id)
-            .and_then(Object::as_dict)
-            .and_then(|p| p.get(b"Resources"))
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_else(|| self.effective_resources(page_id, slots));
-        let xobj = existing
-            .get(b"XObject")
-            .map(|o| graph.resolve(o))
-            .and_then(|o| o.as_dict().cloned())
-            .unwrap_or_default();
-        for n in 1u32.. {
-            let candidate = format!("pdfceIm{n}").into_bytes();
-            if xobj.get(candidate.as_slice()).is_none() {
-                return candidate;
-            }
-        }
-        // `1u32..` is not empty, so this is unreachable; returning a
-        // deterministic name is still better than a panic if it ever were.
-        b"pdfceIm".to_vec()
     }
 }
 

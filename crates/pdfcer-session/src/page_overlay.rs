@@ -31,6 +31,43 @@ pub fn effective_resources(core: &SessionCore, page_id: ObjId, slots: &[PageSlot
     Dict::new()
 }
 
+/// An `/XObject` resource name not already in use on `page_id`.
+///
+/// ISO 32000-1 §7.8.3: *"The scope of a resource name shall be local to a
+/// particular content stream"* — but a page's `/Contents` streams share ONE
+/// resource dictionary, so a name already used by the page's existing content
+/// would collide with the new image. The **effective** resources are
+/// consulted, not just the page's own, because §7.7.3.4 lets a page inherit
+/// them from an ancestor.
+///
+/// The `pdfceIm` prefix makes pdfcer-authored resources identifiable in a
+/// saved file, which lets a later Pass, or a human reading the PDF, tell them
+/// from the producer's.
+#[must_use]
+pub fn free_xobject_name(core: &SessionCore, page_id: ObjId, slots: &[PageSlot]) -> Vec<u8> {
+    let existing = core
+        .value(page_id)
+        .and_then(Object::as_dict)
+        .and_then(|p| p.get(b"Resources"))
+        .map(|o| core.resolve(o))
+        .and_then(|o| o.as_dict().cloned())
+        .unwrap_or_else(|| effective_resources(core, page_id, slots));
+    let xobj = existing
+        .get(b"XObject")
+        .map(|o| core.resolve(o))
+        .and_then(|o| o.as_dict().cloned())
+        .unwrap_or_default();
+    for n in 1u32.. {
+        let candidate = format!("pdfceIm{n}").into_bytes();
+        if xobj.get(candidate.as_slice()).is_none() {
+            return candidate;
+        }
+    }
+    // `1u32..` is not empty, so this is unreachable; returning a
+    // deterministic name is still better than a panic if it ever were.
+    b"pdfceIm".to_vec()
+}
+
 /// A `/Resources /<category>` name free on `page_id` (own or inherited
 /// resources) and not in `taken`: `{prefix}{n}` for the least `n >= 1`.
 #[must_use]
