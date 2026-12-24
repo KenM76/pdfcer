@@ -967,6 +967,7 @@ dependencies = [
  "pdfcer-text-edit",
  "pdfcer-threed",
  "pdfcer-vector",
+ "pdfcer-xcut",
  "pdfcer-xfa",
  "sha2",
  "thiserror",
@@ -1400,6 +1401,7 @@ dependencies = [
 name = "pdfcer-region"
 version = "0.199.0"
 dependencies = [
+ "pdfcer-annot",
  "pdfcer-edit-error",
  "pdfcer-fonts",
  "pdfcer-forms",
@@ -1408,6 +1410,7 @@ dependencies = [
  "pdfcer-pageops",
  "pdfcer-redact",
  "pdfcer-vector",
+ "pdfcer-xcut",
  "thiserror",
 ]
 
@@ -1595,6 +1598,14 @@ version = "0.199.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
+]
+
+[[package]]
+name = "pdfcer-xcut"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-dimension",
+ "pdfcer-model",
 ]
 
 [[package]]
