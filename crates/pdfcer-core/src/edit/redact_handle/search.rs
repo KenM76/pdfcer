@@ -46,7 +46,7 @@ impl RedactionsMut<'_> {
     /// Like [`EditSession::mark_redactions_by_search`] and unlike
     /// [`EditSession::find_text`], `query` is taken **literally**: `#`
     /// and `?` are ordinary characters here.
-    /// [`EditSession::mark_redactions_by_pattern`] is the wildcard verb.
+    /// `redaction_mut().mark_redactions_by_pattern` is the wildcard verb.
     ///
     /// # Errors
     ///
@@ -67,7 +67,7 @@ impl RedactionsMut<'_> {
         )
     }
 
-    /// [`EditSession::mark_redactions_by_search_with`], with the mark
+    /// `redaction_mut().mark_redactions_by_search_with`, with the mark
     /// APPEARANCE the operator chose.
     ///
     /// The appearance is an explicit parameter rather than session state
@@ -92,7 +92,7 @@ impl RedactionsMut<'_> {
         )
     }
 
-    /// [`EditSession::mark_redactions_by_search_with`], **plus what the scan
+    /// `redaction_mut().mark_redactions_by_search_with`, **plus what the scan
     /// could not read** — the annotations created and the extraction
     /// diagnostics together, in one [`RedactionMarking`].
     ///
@@ -128,7 +128,7 @@ impl RedactionsMut<'_> {
     /// assistance, never a guarantee, and a shell should say that where the
     /// operator chooses the method.
     ///
-    /// Nothing here changes what [`EditSession::apply_redactions`] then does.
+    /// Nothing here changes what `redaction_mut().apply_redactions` then does.
     /// This is about which marks exist, not about how thoroughly a mark is
     /// honoured.
     ///
@@ -143,6 +143,7 @@ impl RedactionsMut<'_> {
     /// # fn demo(doc: Document) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
     /// let marked = session
+    ///     .redaction_mut()
     ///     .search_and_mark_redactions("Ackerman", &TextSearchOptions::default())?;
     ///
     /// if marked.created.is_empty() && marked.diagnostics.ladder_failures > 0 {
@@ -170,7 +171,7 @@ impl RedactionsMut<'_> {
         )
     }
 
-    /// [`EditSession::search_and_mark_redactions`] with an explicit mark
+    /// `redaction_mut().search_and_mark_redactions` with an explicit mark
     /// appearance.
     ///
     /// # Errors
@@ -216,9 +217,9 @@ impl RedactionsMut<'_> {
         )
     }
 
-    /// [`EditSession::mark_redactions_by_pattern`], with the mark
+    /// `redaction_mut().mark_redactions_by_pattern`, with the mark
     /// APPEARANCE the operator chose. See
-    /// [`EditSession::mark_redactions_by_search_styled`] for why the
+    /// `redaction_mut().mark_redactions_by_search_styled` for why the
     /// appearance is a parameter.
     ///
     /// # Errors
@@ -239,7 +240,7 @@ impl RedactionsMut<'_> {
             .map(|m| m.created)
     }
 
-    /// [`EditSession::mark_redactions_by_pattern`] **plus what the extractor
+    /// `redaction_mut().mark_redactions_by_pattern` **plus what the extractor
     /// could not read** — the annotations created and the extraction
     /// diagnostics together, in one [`RedactionMarking`].
     ///
@@ -267,7 +268,7 @@ impl RedactionsMut<'_> {
             )
     }
 
-    /// [`EditSession::search_and_mark_redactions_by_pattern`] with an explicit
+    /// `redaction_mut().search_and_mark_redactions_by_pattern` with an explicit
     /// mark appearance.
     ///
     /// This is the verb the other three pattern entry points delegate to, so

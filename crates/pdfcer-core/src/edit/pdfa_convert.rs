@@ -67,7 +67,7 @@ impl EditSession {
     /// (unless converted or given a default space),
     /// attachments PDF/A forbids (EO-1, EO-2, EO-4) unless
     /// [`PdfaConversion::remove_attachments`], a dynamic XFA form (write
-    /// its pages with [`Self::materialize_xfa`] first). A full-rewrite save that
+    /// its pages with `forms_mut().materialize_xfa` first). A full-rewrite save that
     /// sets the producer breaks the `pdf:Producer` mirror; save
     /// incrementally or preserve the producer.
     ///

@@ -14,7 +14,7 @@ use super::{
 };
 use crate::object::ObjId;
 
-/// Per-member outcome of [`EditSession::resize_annotations`] or
+/// Per-member outcome of `annotations_mut().resize_annotations` or
 /// [`EditSession::rotate_annotations`] (and their previews).
 ///
 /// `results` is in input order with repeated ids removed (the first

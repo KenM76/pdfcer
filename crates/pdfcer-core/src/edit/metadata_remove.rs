@@ -64,7 +64,7 @@ impl RedactionsMut<'_> {
     ///
     /// - Comments, attachments, hidden layers (with their content) and form
     ///   data go through [`EditSession::delete_annotation`], [`EditSession::detach_file`],
-    ///   [`EditSession::delete_layer`] and [`EditSession::reset_form`]; form data resets
+    ///   [`EditSession::delete_layer`] and `forms_mut().reset_form`; form data resets
     ///   to each field's `/DV` (§12.7.5.3), skipping signatures and
     ///   read-only fields, which is disclosed.
     /// - Every other item deletes its key; objects nothing refers to

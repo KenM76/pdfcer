@@ -2218,7 +2218,7 @@ impl ObjectGraph for SessionGraph<'_> {
 
 pub use pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
 
-/// What [`EditSession::fill_rich_text_field`] did and owes the operator.
+/// What `forms_mut().fill_rich_text_field` did and owes the operator.
 pub type RichFillOutcome = pdfcer_forms::verbs::form_handle::RichFillOutcome<XfaSync>;
 
 /// What a text/choice form fill actually did; the XFA half is this crate's
@@ -2770,7 +2770,7 @@ impl EditSession {
         Ok(fv::fill_guards(&self.core)?)
     }
 
-    /// What [`Self::reset_form`] would do, without doing any of it.
+    /// What `forms_mut().reset_form` would do, without doing any of it.
     ///
     /// # Why this is in the core rather than in each shell
     ///
@@ -2782,7 +2782,7 @@ impl EditSession {
     /// says four". That is exactly the shape standing rule **R171** names:
     /// read the value off the one place that owns it, never restate it.
     ///
-    /// The rule is owned here because [`Self::reset_form`] enforces it, and
+    /// The rule is owned here because `forms_mut().reset_form` enforces it, and
     /// a preview that disagreed with the act it previews would be worse than
     /// no preview at all.
     ///
@@ -2944,7 +2944,7 @@ pub(crate) use pdfcer_model::reach::reachable;
 // affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
 // undoable command. Additive: no page content-stream byte is touched (§5.8).
 impl EditSession {
-    /// What [`Self::adopt_widget`] **would** do, deciding nothing and writing
+    /// What `forms_mut().adopt_widget` **would** do, deciding nothing and writing
     /// nothing. `&self`.
     ///
     /// # Why this exists: a control whose applicability is only knowable by
@@ -2984,7 +2984,7 @@ impl EditSession {
     ///
     /// # Errors
     ///
-    /// Exactly [`Self::adopt_widget`]'s, evaluated identically — the two
+    /// Exactly `forms_mut().adopt_widget`'s, evaluated identically — the two
     /// share one body ([`Self::adopt_plan`]) rather than agreeing by
     /// inspection, so a preview that says "this will work" and a call that
     /// then refuses is not a state this code can reach.
@@ -3858,7 +3858,7 @@ impl EditSession {
     /// Written as two [`ObjectWrite`]s they would not compose — each is
     /// built from the same pre-command state, so applying them in order
     /// **overwrites** rather than merges and the last one wins. That defect
-    /// shipped once already, in [`Self::flatten_fields`], and produced
+    /// shipped once already, in `forms_mut().flatten_fields`, and produced
     /// silent visual data loss: the objects were all created, and the page
     /// referenced none of them. The rule it left behind — **at most one
     /// `ObjectWrite` per object id per command** — is why the mutation
