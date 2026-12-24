@@ -38,6 +38,8 @@ pdfcer-layers.workspace = true
 pdfcer-fontsub.workspace = true
 # The JPEG encoder and image row stride.
 pdfcer-import.workspace = true
+# The fixup step the downsample reports into, and the reach it resamples.
+pdfcer-preflight.workspace = true
 # Image colour-space component counts.
 pdfcer-redact.workspace = true
 # Named destinations the clean-up resolves and removes.

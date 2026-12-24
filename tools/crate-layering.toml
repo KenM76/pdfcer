@@ -173,6 +173,11 @@ to = "pdfcer-preflight"
 reason = "both plans disclose the document's PDF/A claim (preflight::claim)"
 
 [[edge]]
+from = "pdfcer-optimize"
+to = "pdfcer-preflight"
+reason = "the downsample fixup step resamples the images a preflight fixup reaches and reports into its FixupStep"
+
+[[edge]]
 from = "pdfcer-settings"
 to = "pdfcer-annot"
 reason = "the store persists the annotation reader policies (annot::options)"

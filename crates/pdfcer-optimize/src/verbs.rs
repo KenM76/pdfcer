@@ -23,6 +23,7 @@ pub mod cleanup_session;
 pub mod copies;
 pub mod discard_items;
 pub mod discard_objects;
+pub mod fixup_downsample;
 pub mod fold;
 pub mod gate;
 pub mod live;
