@@ -11,7 +11,7 @@ use crate::vector::ClipAnnotation;
 impl EditSession {
     /// Place one carried ce dimension: find or create its group by name,
     /// apply its per-object overrides, plant its carried dictionary
-    /// ([`Self::overlay_pasted_dimension`]), and record its source id and
+    /// ([`pdfcer_vector::verbs::paste_dimension_carry::overlay_pasted_dimension`]), and record its source id and
     /// anchors for [`Self::attach_pasted_anchors`]. Everything it commits is
     /// one undo entry.
     pub(super) fn paste_clip_dimension(
@@ -76,7 +76,16 @@ impl EditSession {
         if let Some(text) = label_override {
             self.paste_dimension_label(id, text, disclosures);
         }
-        self.overlay_pasted_dimension(id, annotation, at, mark, disclosures)
+        Ok(
+            pdfcer_vector::verbs::paste_dimension_carry::overlay_pasted_dimension(
+                self,
+                id,
+                annotation,
+                at,
+                mark,
+                disclosures,
+            )?,
+        )
     }
 
     /// Apply a carried text override to the pasted ce dimension `id`.
