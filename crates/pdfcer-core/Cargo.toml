@@ -280,6 +280,8 @@ pdfcer-ocr.workspace = true
 pdfcer-deskew.workspace = true
 # pdfcer-edit-error: EditError and its From conversions; re-exported by edit.
 pdfcer-edit-error.workspace = true
+# pdfcer-pdfa-convert: PDF/A conversion options and report (preflight::PdfaConversion).
+pdfcer-pdfa-convert.workspace = true
 # pdfcer-encrypt: EncryptionSettings, EncryptError and the encryption save transforms.
 pdfcer-encrypt.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------

@@ -1,13 +1,14 @@
-//! The options and report of
-//! [`EditSession::convert_to_pdfa`](crate::edit::EditSession::convert_to_pdfa).
+//! The options, engines and report of a PDF/A conversion.
 
-use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
-use crate::prepress::{ColourConverter, ConvertColoursReport};
-use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
+use pdfcer_fontsub::font_embed_missing::{EmbedPlan, EmbedRequest};
+use pdfcer_preflight::transparency::{
+    FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
+};
 use pdfcer_preflight::{PdfaLevel, PdfaReport, PdfaVerdict};
+use pdfcer_prepress::{ColourConverter, ConvertColoursReport};
 
-/// The engines [`crate::edit::EditSession::convert_to_pdfa_using`] may call.
-/// pdfcer-core rasterises and converts colour through nothing else; a step
+/// The engines `EditSession::convert_to_pdfa_using` may call.
+/// pdfcer rasterises and converts colour through nothing else; a step
 /// whose engine is `None` is skipped and what it would have fixed is
 /// disclosed.
 #[derive(Clone, Copy, Default)]
@@ -54,7 +55,7 @@ impl std::fmt::Debug for PdfaEngines<'_> {
     }
 }
 
-/// How [`crate::edit::EditSession::convert_to_pdfa`] converts.
+/// How `EditSession::convert_to_pdfa` converts.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
 pub struct PdfaConversion {
@@ -64,12 +65,12 @@ pub struct PdfaConversion {
     /// `None` adds no intent, and a page painting device colour then fails
     /// validation.
     pub output_profile: Option<Vec<u8>>,
-    /// Fonts to embed first ([`crate::edit::EditSession::embed_fonts`]).
+    /// Fonts to embed first (`EditSession::embed_fonts`).
     /// `None` embeds nothing.
     pub embed: Option<EmbedRequest>,
     /// Seconds since 1970-01-01 UTC, written as `/ModDate` and
     /// `xmp:ModifyDate`, and as the creation date when there is none.
-    /// `None` writes no date; pdfcer-core never reads the clock.
+    /// `None` writes no date; pdfcer never reads the clock.
     pub at: Option<i64>,
     /// Convert a signed document. Off by default: the conversion changes
     /// what every signature covers (spec RAG `pdfa__req__interactive.md`
@@ -99,7 +100,7 @@ pub struct PdfaConversion {
     pub remove_attachments: bool,
     /// How transparency is flattened at PDF/A-1b, which forbids it
     /// (ISO 19005-1 §6.4). Used only by
-    /// [`crate::edit::EditSession::convert_to_pdfa_using`] with a flattener.
+    /// `EditSession::convert_to_pdfa_using` with a flattener.
     pub flatten: FlattenOptions,
     /// ICC profiles to install as default colour spaces at PDF/A-2 and -3
     /// (ISO 19005-2 §6.2.4.3; ISO 32000-2 §8.6.5.6): one whose data
@@ -191,7 +192,7 @@ impl PdfaConversion {
 
 pub use pdfcer_preflight::verbs::pdfa_actions::RemovedAction;
 
-/// What [`crate::edit::EditSession::convert_to_pdfa`] did.
+/// What `EditSession::convert_to_pdfa` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct PdfaConversionReport {
@@ -209,7 +210,7 @@ pub struct PdfaConversionReport {
     /// The font embedding, when asked for and anything was embedded.
     pub fonts: Option<EmbedPlan>,
     /// The transparency flatten, at PDF/A-1b through
-    /// [`crate::edit::EditSession::convert_to_pdfa_using`] with a flattener.
+    /// `EditSession::convert_to_pdfa_using` with a flattener.
     pub flatten: Option<FlattenTransparencyReport>,
     /// The colour conversion to the output intent's profile, when one ran.
     pub colours: Option<ConvertColoursReport>,
@@ -228,7 +229,7 @@ pub struct PdfaConversionReport {
 impl PdfaConversionReport {
     /// An empty report for `level`, with `validation` standing for both
     /// verdicts until the conversion runs.
-    pub(crate) fn new(level: PdfaLevel, validation: PdfaReport) -> Self {
+    pub fn new(level: PdfaLevel, validation: PdfaReport) -> Self {
         let before = validation.verdict();
         Self {
             level,
@@ -244,5 +245,44 @@ impl PdfaConversionReport {
             disclosures: Vec::new(),
             validation,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builders_set_their_fields() {
+        let c = PdfaConversion::new()
+            .with_output_profile(vec![1, 2])
+            .with_time(7)
+            .with_allow_signed(true)
+            .with_remove_signatures(true)
+            .with_require_conforms(true)
+            .with_keep_partial(true)
+            .with_remove_attachments(true)
+            .with_default_profile(vec![3]);
+        assert_eq!(c.output_profile, Some(vec![1, 2]));
+        assert_eq!(c.at, Some(7));
+        assert!(c.allow_signed && c.remove_signatures && c.require_conforms);
+        assert!(c.keep_partial && c.remove_attachments);
+        assert_eq!(c.default_profiles, vec![vec![3]]);
+    }
+
+    #[test]
+    fn default_conversion_refuses_signed_input_and_embeds_nothing() {
+        let c = PdfaConversion::default();
+        assert!(!c.allow_signed && c.embed.is_none() && c.at.is_none());
+    }
+
+    #[test]
+    fn engines_default_to_none() {
+        let e = PdfaEngines::new();
+        assert!(e.flattener.is_none() && e.converter.is_none());
+        assert_eq!(
+            format!("{e:?}"),
+            "PdfaEngines { flattener: false, converter: false }"
+        );
     }
 }

@@ -2,16 +2,14 @@
 //! removed, an output intent and file identifier added, the claim
 //! written, and the result validated before the claim may stay.
 
-use super::{CommandKind, EditError, EditSession};
+use super::{EditError, EditSession};
 use crate::document::Document;
 use crate::preflight::{
-    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, Severity,
-    validate_pdfa,
+    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaReport, validate_pdfa,
 };
-use pdfcer_preflight::verbs::conversion_txn::{Settlement, Staged, run_conversion, settle_claim};
-use pdfcer_print_ready::InkHost as _;
-
 use crate::writer::SaveOptions;
+use pdfcer_pdfa_convert::PdfaHost;
+use pdfcer_print_ready::InkHost as _;
 
 impl EditSession {
     /// Convert the document to PDF/A `level` (conformance B), and write the
@@ -132,129 +130,11 @@ impl EditSession {
         conversion: &PdfaConversion,
         engines: PdfaEngines<'_>,
     ) -> Result<PdfaConversionReport, EditError> {
-        debug_assert!(
-            !self.in_undo_group(),
-            "convert_to_pdfa reverts its own entries"
-        );
-        if conversion.remove_signatures {
-            if crate::encryption_gate::forbids(
-                &self.core.base,
-                &[crate::crypto::PermissionBit::ModifyContents],
-            ) {
-                return Err(EditError::DocumentEncrypted);
-            }
-        } else {
-            self.check_ink_edit()?;
-        }
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        let signatures = self.signing().signature_census().signatures;
-        if signatures > 0 && !conversion.allow_signed && !conversion.remove_signatures {
-            return Err(EditError::SignedInputRefused { signatures });
-        }
-        let mut report = PdfaConversionReport::new(level, validate_pdfa(&self.view(), level));
-        if signatures > 0 && !conversion.remove_signatures {
-            report.disclosures.push(format!(
-                "The document carries {signatures} signature(s); the conversion invalidates them."
-            ));
-        }
-        let staged = run_conversion(
-            self,
-            CommandKind::ConvertToPdfa,
-            &mut report,
-            |s, r| s.pdfa_steps(level, conversion, engines, r),
-            |s, r| s.write_pdfa_claim(level, conversion, r),
-        )?;
-        report.validation = self.pdfa_saved_validation(level, &mut report.disclosures);
-        report.after = report.validation.verdict();
-        self.settle_pdfa_claim(conversion, staged, &mut report);
-        Ok(report)
+        pdfcer_pdfa_convert::convert_to_pdfa_using(self, level, conversion, engines)
     }
+}
 
-    /// The validation of the file an incremental save writes now: the
-    /// header, binary comment and trailing-byte rows (FS-1, FS-2, FS-6)
-    /// need bytes, which an edited session does not have.
-    fn pdfa_saved_validation(&self, level: PdfaLevel, disclosures: &mut Vec<String>) -> PdfaReport {
-        let saved = self
-            .to_incremental_bytes(&SaveOptions::identity())
-            .ok()
-            .and_then(|(bytes, _)| Document::from_bytes(bytes).ok());
-        if let Some(doc) = saved {
-            return validate_pdfa(&doc.view(), level);
-        }
-        disclosures.push(
-            "The converted document could not be saved for validation; the file-structure \
-             rows were not checked."
-                .to_owned(),
-        );
-        validate_pdfa(&self.view(), level)
-    }
-
-    /// Steps 1 to 5 of [`Self::convert_to_pdfa`], inside its undo group.
-    fn pdfa_steps(
-        &mut self,
-        level: PdfaLevel,
-        conversion: &PdfaConversion,
-        engines: PdfaEngines<'_>,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
-        if conversion.remove_signatures {
-            self.strip_pdfa_signatures(report);
-        }
-        if let Some(request) = &conversion.embed {
-            match self.embed_fonts(request) {
-                Ok(plan) => {
-                    report
-                        .steps
-                        .push("Embedded the document's missing fonts.".to_owned());
-                    report.fonts = Some(plan);
-                }
-                Err(EditError::NoFontsToEmbed { blocked }) => report.disclosures.push(format!(
-                    "No font was embedded: {blocked} candidate(s) were refused."
-                )),
-                Err(e) => return Err(e),
-            }
-        }
-        if let (PdfaLevel::A1b, Some(flattener)) = (level, engines.flattener) {
-            let flat = self.flatten_every_page(
-                &conversion.flatten,
-                flattener,
-                &mut report.steps,
-                &mut report.disclosures,
-            )?;
-            report.flatten = Some(flat);
-        }
-        let removed = self.strip_pdfa_actions(level)?;
-        if !removed.is_empty() {
-            report.steps.push(format!(
-                "Removed {} action(s) PDF/A forbids.",
-                removed.len()
-            ));
-            for r in &removed {
-                report.disclosures.push(format!(
-                    "Removed /{} from {} R: {}.",
-                    r.key, r.holder, r.reason
-                ));
-            }
-        }
-        report.removed_actions = removed;
-        self.bake_pdfa_appearances(report)?;
-        self.remove_forbidden_annotations(level, report)?;
-        self.settle_pdfa_annotations(level, report)?;
-        self.promote_inline_file_specs(report)?;
-        self.remove_pdfa_files(level, conversion, report);
-        self.settle_pdfa_files(level, report)?;
-        self.settle_pdfa_xfa(report);
-        self.settle_pdfa_intent(level, conversion, report)?;
-        self.convert_pdfa_colours(level, conversion, engines.converter, report)?;
-        self.settle_pdfa_defaults(level, conversion, report)?;
-        self.resolve_need_appearances(report);
-        self.settle_pdfa_widgets(report)?;
-        self.ensure_document_id(report)
-    }
-
+impl EditSession {
     /// IA-11, IA-12: regenerate every variable-text appearance from its
     /// value and drop `/NeedAppearances` ([`Self::regenerate_appearances`]);
     /// without the flag, only fields with no appearance are drawn. The
@@ -309,37 +189,143 @@ impl EditSession {
             )),
         }
     }
+}
 
-    /// Keep the claim when the validation allows it; otherwise take it,
-    /// and the steps unless asked to keep them, back.
-    fn settle_pdfa_claim(
+impl PdfaHost for EditSession {
+    fn forbids_modify_contents(&self) -> bool {
+        crate::encryption_gate::forbids(
+            &self.core.base,
+            &[crate::crypto::PermissionBit::ModifyContents],
+        )
+    }
+    fn check_edit_allowed(&self) -> Result<(), EditError> {
+        self.check_ink_edit()
+    }
+    fn suppressed_object_count(&self) -> usize {
+        self.core.base.suppressed_object_count()
+    }
+    fn signature_count(&self) -> usize {
+        self.signing().signature_census().signatures
+    }
+    fn validate(&self, level: PdfaLevel) -> PdfaReport {
+        validate_pdfa(&self.view(), level)
+    }
+    /// The validation of the file an incremental save writes now: the
+    /// header, binary comment and trailing-byte rows (FS-1, FS-2, FS-6)
+    /// need bytes, which an edited session does not have.
+    fn validate_saved(&self, level: PdfaLevel) -> Option<PdfaReport> {
+        let (bytes, _) = self.to_incremental_bytes(&SaveOptions::identity()).ok()?;
+        let doc = Document::from_bytes(bytes).ok()?;
+        Some(validate_pdfa(&doc.view(), level))
+    }
+    fn strip_pdfa_signatures(&mut self, report: &mut PdfaConversionReport) {
+        EditSession::strip_pdfa_signatures(self, report);
+    }
+    fn embed_fonts(
         &mut self,
+        request: &crate::font_embed_missing::EmbedRequest,
+    ) -> Result<crate::font_embed_missing::EmbedPlan, EditError> {
+        EditSession::embed_fonts(self, request)
+    }
+    fn flatten_every_page(
+        &mut self,
+        options: &crate::transparency::FlattenOptions,
+        flattener: &dyn crate::transparency::TransparencyFlattener,
+        steps: &mut Vec<String>,
+        disclosures: &mut Vec<String>,
+    ) -> Result<crate::transparency::FlattenTransparencyReport, EditError> {
+        EditSession::flatten_every_page(self, options, flattener, steps, disclosures)
+    }
+    fn strip_pdfa_actions(
+        &mut self,
+        level: PdfaLevel,
+    ) -> Result<Vec<crate::preflight::RemovedAction>, EditError> {
+        EditSession::strip_pdfa_actions(self, level)
+    }
+    fn bake_pdfa_appearances(
+        &mut self,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::bake_pdfa_appearances(self, report)
+    }
+    fn remove_forbidden_annotations(
+        &mut self,
+        level: PdfaLevel,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::remove_forbidden_annotations(self, level, report)
+    }
+    fn settle_pdfa_annotations(
+        &mut self,
+        level: PdfaLevel,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::settle_pdfa_annotations(self, level, report)
+    }
+    fn promote_inline_file_specs(
+        &mut self,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::promote_inline_file_specs(self, report)
+    }
+    fn remove_pdfa_files(
+        &mut self,
+        level: PdfaLevel,
         conversion: &PdfaConversion,
-        staged: Staged,
         report: &mut PdfaConversionReport,
     ) {
-        let failed = report
-            .validation
-            .preflight
-            .findings
-            .iter()
-            .filter(|f| f.severity == Severity::Error)
-            .count();
-        let settlement = Settlement {
-            verdict: report.after.into(),
-            claim: report.level.claim(),
-            require_conforms: conversion.require_conforms,
-            keep_partial: conversion.keep_partial,
-            failed,
-        };
-        let settled = settle_claim(
-            self,
-            CommandKind::ConvertToPdfa,
-            &settlement,
-            staged,
-            &mut report.disclosures,
-        );
-        report.claimed = settled.claimed;
-        report.kept_partial = settled.kept_partial;
+        EditSession::remove_pdfa_files(self, level, conversion, report);
+    }
+    fn settle_pdfa_files(
+        &mut self,
+        level: PdfaLevel,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::settle_pdfa_files(self, level, report)
+    }
+    fn settle_pdfa_xfa(&mut self, report: &mut PdfaConversionReport) {
+        EditSession::settle_pdfa_xfa(self, report);
+    }
+    fn settle_pdfa_intent(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::settle_pdfa_intent(self, level, conversion, report)
+    }
+    fn convert_pdfa_colours(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        converter: Option<&dyn crate::prepress::ColourConverter>,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::convert_pdfa_colours(self, level, conversion, converter, report)
+    }
+    fn settle_pdfa_defaults(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::settle_pdfa_defaults(self, level, conversion, report)
+    }
+    fn resolve_need_appearances(&mut self, report: &mut PdfaConversionReport) {
+        EditSession::resolve_need_appearances(self, report);
+    }
+    fn settle_pdfa_widgets(&mut self, report: &mut PdfaConversionReport) -> Result<(), EditError> {
+        EditSession::settle_pdfa_widgets(self, report)
+    }
+    fn ensure_document_id(&mut self, report: &mut PdfaConversionReport) -> Result<(), EditError> {
+        EditSession::ensure_document_id(self, report)
+    }
+    fn write_pdfa_claim(
+        &mut self,
+        level: PdfaLevel,
+        conversion: &PdfaConversion,
+        report: &mut PdfaConversionReport,
+    ) -> Result<(), EditError> {
+        EditSession::write_pdfa_claim(self, level, conversion, report)
     }
 }

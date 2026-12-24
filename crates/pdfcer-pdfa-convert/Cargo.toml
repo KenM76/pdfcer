@@ -1,0 +1,28 @@
+[package]
+name = "pdfcer-pdfa-convert"
+description = "pdfcer PDF/A conversion: the options, engines and report of converting a document to a PDF/A level, and the orchestration that runs the conversion steps and settles the claim. Re-exported by pdfcer-core as `preflight::PdfaConversion` and the `EditSession::convert_to_pdfa` verbs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "pdfa", "conversion"]
+categories = ["parser-implementations"]
+
+# Depends on feature crates and the aggregate error, never on pdfcer-core:
+# the session verbs are reached through the `PdfaHost` trait.
+[dependencies]
+# The PDF/A level, report and verdict, the claim settlement transaction.
+pdfcer-preflight.workspace = true
+# The font embedding request and plan a conversion carries.
+pdfcer-fontsub.workspace = true
+# The colour converter engine and its report.
+pdfcer-prepress.workspace = true
+# CommandKind for the conversion's undo entry.
+pdfcer-session.workspace = true
+# The error every conversion step returns.
+pdfcer-edit-error.workspace = true
