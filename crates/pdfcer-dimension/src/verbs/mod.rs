@@ -19,6 +19,7 @@ mod error;
 mod groups;
 mod label;
 mod model;
+mod paste_anchors;
 mod read;
 mod vertex;
 
@@ -45,6 +46,7 @@ pub use label::{DimensionLabelChange, MAX_DIMENSION_LABEL, set_dimension_label};
 pub use model::{
     catalog_write, check_sidecar, read_model, regenerate_writes, try_read_model, user_unit,
 };
+pub use paste_anchors::attach_pasted_anchors;
 pub use read::{
     dimension_display, dimension_for_annotation, dimension_groups_on_page, dimension_preview,
     dimension_rects, is_measure_kind_form, new_dimension_preview, new_dimension_preview_on,
