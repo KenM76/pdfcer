@@ -880,7 +880,9 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (1981st filing; NEWEST): no queued item; nothing in flight.** `Pass 935.0` shipped (see *Shipped*). **Owed (cross-project):** `pdfcer-gui` migrates its 100 remaining old-name forwarder calls to the handle form (`D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called.md`; reply `reply_X166_migrated_<batch>.md`), then those 100 forwarders are deleted. Next free Pass `936.0`; decision `236`. `FEATURES.md`: no change. Engineer-reported; git and CI not checked from here (no shell).
+> **Head (1990th filing; NEWEST): `Pass 945.0`-`947.x` FILED (decision 236, EditSession facade redesign), nothing shipped.** Operator, 2026-12-24: "Go ahead and do the redesign." Plan: thin `EditSession` to at most 49 inherent methods by moving verbs onto feature handles; decision `docs/decisions/236-editsession-facade-thinned-onto-feature-handles.md`. In flight (engineer-reported): `945.0` and `945.1` + `945.2`. Next free Pass `948.0`; decision `237`. Pass IDs `945.0`-`947.x` grep-checked unused across `docs/` before filing. **Every entry below: ObjectKind x Op cells none (relocation, no behaviour change); `FEATURES.md` rows unaffected; `xc: none "facade restructure, no behaviour change"`.** Git and CI not checked from here (no shell).
+
+> **Superseded head (1981st filing): no queued item; nothing in flight.** `Pass 935.0` shipped (see *Shipped*). **Owed (cross-project):** `pdfcer-gui` migrates its 100 remaining old-name forwarder calls to the handle form (`D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called.md`; reply `reply_X166_migrated_<batch>.md`), then those 100 forwarders are deleted. Next free Pass `936.0`; decision `236`. `FEATURES.md`: no change. Engineer-reported; git and CI not checked from here (no shell).
 >
 > **Superseded head (1948th filing): `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) FILED, both defect fixes, nothing started.** Items sit below, after the `Pass 899.0`-`903.0` pointer, ahead of `Pass 801.1-801.16`. `FEATURES.md`: no change (no capability box moves; any touched row gets `xc: none "defect fix, no new kind/op"` when the fix ships). Next free Pass `907.0`; decision `236`. Pass IDs `905.0`-`907.0` grep-checked unused across `docs/` before filing. Git, CI, GitHub and OneDrive not checked from here (no shell).
 >
@@ -3399,6 +3401,56 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 > `Pass 899.0`-`903.0` (`X181`, `X182`, `X184`, `X185`, `X186`) SHIPPED and have left this section (1945th filing); full entries at the top of *Shipped*. `Pass 904.0` (`X187`) DECLINED, nothing moved (see the entry at the top of *Shipped*); reopenable if deskew / `text_edit` leave core first.
 
 > `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED and have left this section (1949th filing, `7c2421cc`, `15b18e75`); full entries at the top of *Shipped*. Next free Pass `907.0`, decision `236`.
+
+### Pass 945.0 — decision 236, gates and baseline (tooling only)
+
+- **Scope:** (1) decision 236 filed (done in the 1990th filing). (2) Re-baseline `tools/code-structure-baseline.txt` to measured values: `edit.rs` 4,817 -> 3,726, `EditSession` type 373 -> 254. (3) New tests and gates: **CLI A/B harness** `tools/ab-harness.py` (fixture corpus through every subcommand at `b43f30d7` and at HEAD; sha256 of outputs, incremental and full saves, undo/redo traces); **hook-order test** `crates/pdfcer-core/tests/session_hook_order.rs` (anchor clear -> `page_memo` -> decorations -> `fold_into_group` -> postcondition); **redaction-refusal test** (incremental, full and decomposing saves all refuse while `redaction_pending`); **write-path gate** `tools/check-session-write-path.py` (fails if any crate outside `pdfcer-session/src/apply*` writes `core_mut().state`, `.deleted`, `.undo` or `.redo`); **public-API snapshot** `tools/public-api-snapshot.sh` (rustdoc-JSON of `pdfcer-core` and every feature crate).
+- **Files moved:** none. **API effect:** none.
+- **Accept when:** A/B harness at HEAD vs HEAD identical; new tests and gates green on `tools/run-gates.sh`.
+- **State:** in flight (engineer-reported).
+
+### Pass 945.1 — pure split of `edit.rs`
+
+- **Scope:** new private child modules of `edit` (`mod`, not `pub mod`): `construct.rs`, `history.rs`, `save.rs`, `encryption.rs` (with the `EncryptHost` impl), `host_hooks.rs` (`SessionHost`, debug page-tree walk, `PageImportHost`, `FontSubHost`), `read.rs` (both `ObjectGraph` impls), `page_content.rs`, `layers.rs`, `fonts.rs`, `ocr_bates.rs`, `refusals.rs`, `authoring.rs`. `edit.rs` keeps the trimmed module doc, the `mod` list, the struct, re-exports and type aliases; test modules stay put.
+- **API effect:** none.
+- **Accept when:** comment-stripped sorted code-line diff shows only `use` and `mod` changes; public-API diff empty; A/B harness identical; `cargo test --workspace --all-features` passes; read-only GUI check (decision 236 item 8) gives 0 errors.
+- **State:** in flight, with `945.2` (engineer-reported).
+
+### Pass 945.2 — bound the docs of `edit.rs` and `edit/`
+
+- **Scope:** a reviewed regex pass, judged by its diffstat, strips history and restated-code lines from `edit.rs` and `edit/` (65 history hits plus the equivalent in `edit/`). Module essays ("design in one picture", the §11 narrative) move to `docs/core-api/02-editing-and-saving.md`, each replaced by a one-line pointer. Per-method `///` docs on `pub` items stay. `#[doc = include_str!]` is not used.
+- **API effect:** none; only module-level rustdoc gets shorter.
+- **Accept when:** `cargo doc` with `-D rustdoc::broken_intra_doc_links` clean; code-line diff empty; public-API diff empty.
+- **State:** in flight, with `945.1` (engineer-reported).
+
+### Pass 945.3 / 945.4 / 945.5 — wrapper newtypes become aliases of the generic handles
+
+- **Batches:** `945.3` annotations + text; `945.4` forms + objects/nodes; `945.5` redaction + signing.
+- **Scope:** the 55 inherent blocks on core's newtypes (e.g. `field_set.rs`, `annot_restyle.rs`, `form_group.rs`, `emf.rs`, `svg.rs`) move onto the feature crates' generic handles as `impl<H: FormsHost> FormsMut<'_, H>`; newtype + `Deref` pairs become `pub type` aliases (`pub type FormsMut<'a> = pdfcer_forms::FormsMut<'a, EditSession>;`), each alias carrying a doc line. Moved bodies call `SessionHost::core()` instead of `self.session.core`. Core helpers a body needs become narrow required Host-trait methods implemented in core (`grouped`, `check_certification`, `adopt_plan`, `dr_font_objects`, `quad_point_order`). Variants only `EditError` has become domain errors via a flat `From` arm (pattern `pdfcer-edit-error/src/from/form.rs:138`). A verb needing a new feature-to-feature edge stays core-defined.
+- **GUI:** with `945.3`, file `D:/Dev/FeatureRequests/pdfcer-gui/X166_facade_aliases_notice.md` (informational: aliases, unchanged names and paths, rustdoc/error text now `FormsMut<'_, EditSession>`).
+- **API effect:** none (paths, names, `EditError` variants unchanged).
+- **Accept when:** A/B harness identical; public-API diff for core empty apart from struct -> alias, feature crates additions only; new test `error_variant_identity` (each moved error maps to the same variant); `check-crate-layering.py` reports no new edges; wasm32 `cargo check` passes on core and render; `cargo tree -p pdfcer-core` / `-p pdfcer-render` show no GUI deps; fuzz build, render parity, read-only GUI check and full gates pass.
+
+### Pass 946.0 — new handles plus deprecated forwarders
+
+- **Scope:** add `revision` / `revision_mut` (core `edit/revision.rs`: `undo_kind(s)`, `redo_kind(s)`, `redo_depth`, `dirty_set`, `checkpoint`, `export_history`, `snapshot`, `info_bytes`, `info_text`, `page_slots`, `to_full_bytes_decomposing_containers`; mut: `commit`, `rollback`, `import_history`), `settings` / `settings_mut` (core `edit/settings.rs`: the 4 quad-point / tab-tail / rich-style / tab-row get/set pairs), `layers` / `layers_mut` (generic over a new `LayersHost` in `pdfcer-layers`: the 10 layer verbs), `output_mut` (core `edit/output.rs`: PDF/A, PDF/UA, PDF/X setters, `set_encryption`, `set_permissions`, `remove_encryption`). Also move the leftover verbs: `text_mut()` font embed/unembed x6, OCR layer x3, `add_replace_text`; `page_ops_mut()` Bates x2; `forms_mut()` `unshare_form` and fill/flatten refusals; `objects_mut()` `add_image`. Each old inherent method stays a one-line `#[deprecated(note = "use session.X().Y()")]` forwarder.
+- **GUI:** `X166_editsession_facade_handles.md` filed before this Pass merges (complete before/after table; unchanged: `view`, `graph`, `undo`/`redo`, `undo_depth`, `coalesce_last`, `to_incremental_bytes`, `to_full_bytes`, all handle chains, all `EditError` arms; no new imports; window open until per-feature `reply_X166_migrated_<handle>.md`, no deadline).
+- **API effect:** additive plus deprecations.
+- **Accept when:** all `945.3` checks pass; the GUI builds with deprecation warnings only and their count equals the published list; public-API diff equals the listed additions and deprecations.
+
+### Pass 946.1 / 946.2 / 946.3 — the 150 `edit/*` EditSession verbs move to handles
+
+- **Batches:** `946.1` vector, objects, annot, dimension; `946.2` forms, redact, sign, pageops, attach; `946.3` preflight, pdfa, optimize, import, deskew, xfa, threed, outline.
+- **Scope:** public verbs move to their feature crate's handle, with deprecated forwarders; private and `pub(crate)` helpers become Host methods or stay in core; Host impls stay in core; large bodies (`pdfa_convert.rs`, `redact_handle/search.rs`) move into their crate's `verbs` module.
+- **GUI:** per-batch appendix to the `946.0` note, filed before the batch merges.
+- **API effect:** additive plus deprecations.
+- **Accept when:** the same checks as `946.0`.
+
+### Pass 947.x — forwarder removal, one feature per GUI reply
+
+- **Scope:** delete a feature's forwarders only after `reply_X166_migrated_<handle>.md` arrives (decision 234 item 3a); never on a timer. Each removal lowers the `EditSession` baseline entry. Final step: delete the type entry once at or under 50; delete the `edit.rs` file entry once under 800 (already after `945.1`); set `edit_session_method_budget` to 49.
+- **API effect:** breaking, only for paths the GUI has reported migrated.
+- **Accept when:** a read-only deprecation grep over the GUI tree finds 0 and the GUI builds with zero warnings from core paths.
 
 ### Pass 801.1-801.16 — split `pdfcer-core` into feature crates over a session base (`X161`; filed 1826th; `801.0` SHIPPED; `801.1` SHIPPED, COMPLETE (sweep `f0b73740`); `801.2` SHIPPED, COMPLETE (cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; 1839th filing); `801.3` SHIPPED, COMPLETE (`807b7211`; 1840th filing); `801.11` PART 1 SHIPPED (`01563438` + rustdoc fix `89845131`; 1840th filing); `801.17` foundation lift `pdfcer-annot` SHIPPED (`fa5fb341` + `fcf33465`; 1841st filing); `801.10` PART 1 SHIPPED (`pdfcer-forms` reader `c505c3d1` + `pdfcer-geom` `f154702c` + annot prep `208031f5` + doctest fix `db0e8df4`; 1842nd filing; `forms_author`/`annot_author`/`richtext`/`widget_draw` etc. remain); `801.12` PART 2 `table_detect` SHIPPED (`632ed8c7`; 1845th filing); `801.16` PART 1 SHIPPED (`09066eb3`; 1845th filing) and DEVIATES from the phase table: the read-only decomposer (`vector::decompose`, `text_inherited`) became its own foundation crate `pdfcer-vector`, NOT the planned single `pdfcer-content-edit`; the edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is still in core and owed; next: a `tools/crate-coupling.py` survey to pick the next cut)
 

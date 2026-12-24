@@ -203,3 +203,9 @@ deleted; the 40,000-line figure is reported, never failing) and **realises item 
 reasons and machine-checked by `tools/check-crate-layering.py`; the listing table
 above is superseded by that file). Items 5's lint and panic-allow bullets are
 unchanged. The text above is left as written.
+
+## Amendment 2026-12-24 (1990th filing): see decision 236
+
+`docs/decisions/236-editsession-facade-thinned-onto-feature-handles.md` **amends item 2**
+to read: verbs are inherent on the wrapper **or on its feature handle; never an
+extension trait.** The text above is left as written.
