@@ -41,8 +41,11 @@ pub trait OptimizeHost: SessionHost + Sized {
     /// # Errors
     ///
     /// A removal failed; the clean-up already committed is undone.
-    fn apply_cleanup(&mut self, plan: &CleanupPlan, fold: &mut Fold)
-    -> Result<usize, OptimizeError>;
+    fn apply_cleanup(
+        &mut self,
+        plan: &CleanupPlan,
+        fold: &mut Fold,
+    ) -> Result<usize, OptimizeError>;
     /// Remove the user data in `items`; returns how many were removed.
     ///
     /// # Errors
@@ -69,8 +72,11 @@ pub trait OptimizeHost: SessionHost + Sized {
     /// # Errors
     ///
     /// The unembed failed.
-    fn apply_unembed(&mut self, plan: &OptimizePlan, fold: &mut Fold)
-    -> Result<usize, OptimizeError>;
+    fn apply_unembed(
+        &mut self,
+        plan: &OptimizePlan,
+        fold: &mut Fold,
+    ) -> Result<usize, OptimizeError>;
     /// The document as a full rewrite, as `to_full_bytes` writes it.
     ///
     /// # Errors
@@ -142,9 +148,11 @@ pub fn apply_optimize<H: OptimizeHost>(
     host: &mut H,
     plan: &OptimizePlan,
 ) -> Result<usize, OptimizeError> {
-    if let Some(w) = plan.writes.iter().find(|w| {
-        host.core().value(w.id) != Some(&w.before) || host.core().deleted.contains(&w.id)
-    }) {
+    if let Some(w) = plan
+        .writes
+        .iter()
+        .find(|w| host.core().value(w.id) != Some(&w.before) || host.core().deleted.contains(&w.id))
+    {
         return Err(OptimizeError::StalePlan { id: w.id });
     }
     unembed::check_unembed_fresh(host.core(), plan)?;

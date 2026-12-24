@@ -33,7 +33,8 @@ impl FragmentHost for EditSession {
         EditSession::pages(self)
     }
     fn page_content(&mut self, page: &Page) -> Result<Arc<ContentStream>, EditError> {
-        self.page_content_and_objects(page).map(|(content, _)| content)
+        self.page_content_and_objects(page)
+            .map(|(content, _)| content)
     }
     fn next_object_number(&mut self) -> Result<u32, EditError> {
         self.alloc_number()
@@ -58,11 +59,17 @@ impl FragmentHost for EditSession {
         .map(drop)
     }
     fn remove_xobject_entries(&self, page: ObjId, names: &[Vec<u8>]) -> Vec<(ObjId, Object)> {
-        crate::text_edit::addtext::patch_resource(&self.graph(), page, true, b"XObject", |entries| {
-            for n in names {
-                entries.remove(n);
-            }
-        })
+        crate::text_edit::addtext::patch_resource(
+            &self.graph(),
+            page,
+            true,
+            b"XObject",
+            |entries| {
+                for n in names {
+                    entries.remove(n);
+                }
+            },
+        )
         .0
     }
     fn reachable_from(&self, seeds: &[ObjId]) -> Vec<ObjId> {

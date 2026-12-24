@@ -267,7 +267,6 @@ mod xfa_host;
 mod xfa_materialize;
 mod xfa_sync;
 
-use checkpoint::Entry;
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
 pub use page_artwork::PlacedPageContent;
@@ -963,12 +962,6 @@ impl EditSession {
     /// makes it not exist again. The loop is [`pdfcer_session::apply::undo`].
     pub fn undo(&mut self) -> Option<CommandKind> {
         apply::undo(self)
-    }
-
-    /// Pop the newest undo entry and restore its `before` state, without
-    /// offering it to Redo.
-    fn revert_last(&mut self) -> Option<Entry> {
-        apply::revert_last(self)
     }
 
     /// Redo the most recently undone command, returning what was redone.

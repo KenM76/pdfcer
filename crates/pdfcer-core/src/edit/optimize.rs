@@ -1,8 +1,8 @@
 //! Optimize on a session: [`EditSession::plan_optimize`],
 //! [`EditSession::apply_optimize`] and [`EditSession::save_optimized`].
 
-use super::optimize_cleanup::Fold;
 use super::EditSession;
+use super::optimize_cleanup::Fold;
 use crate::doc_metadata::MetadataItem;
 use crate::optimize::objects::ObjectDiscard;
 use crate::optimize::verbs::run::{self, OptimizeHost};
@@ -80,7 +80,11 @@ impl EditSession {
 }
 
 impl OptimizeHost for EditSession {
-    fn apply_cleanup(&mut self, plan: &CleanupPlan, fold: &mut Fold) -> Result<usize, OptimizeError> {
+    fn apply_cleanup(
+        &mut self,
+        plan: &CleanupPlan,
+        fold: &mut Fold,
+    ) -> Result<usize, OptimizeError> {
         EditSession::apply_cleanup(self, plan, fold)
     }
     fn apply_discard(
@@ -98,7 +102,11 @@ impl OptimizeHost for EditSession {
     ) -> Result<usize, OptimizeError> {
         EditSession::apply_discard_objects(self, items, smooth_tolerance, fold)
     }
-    fn apply_unembed(&mut self, plan: &OptimizePlan, fold: &mut Fold) -> Result<usize, OptimizeError> {
+    fn apply_unembed(
+        &mut self,
+        plan: &OptimizePlan,
+        fold: &mut Fold,
+    ) -> Result<usize, OptimizeError> {
         EditSession::apply_unembed(self, plan, fold)
     }
     fn to_full_bytes(&self, options: &SaveOptions) -> Result<(Vec<u8>, SaveReport), WriteError> {
