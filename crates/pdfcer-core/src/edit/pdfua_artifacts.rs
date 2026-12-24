@@ -2,7 +2,7 @@
 //! 14289-2 §8.2.2; Matterhorn 01-005). The planning lives in
 //! `crate::preflight::pdfua::artifact`; this is the verb that writes it.
 
-use super::{CommandKind, EditError, EditSession, PermissionBit};
+use super::{CommandKind, EditError, EditSession};
 use crate::object::{ObjId, Object};
 use crate::preflight::{claimed_mcids, plan_page};
 
@@ -50,10 +50,7 @@ impl EditSession {
         &mut self,
         pages: &[usize],
     ) -> Result<ArtifactMarkReport, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
+        self.check_content_edit()?;
         let claimed = claimed_mcids(&self.view()).ok_or(EditError::DocumentNotTagged)?;
         let count = self.pages()?.len();
         let wanted: Vec<usize> = if pages.is_empty() {

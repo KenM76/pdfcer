@@ -114,7 +114,7 @@ impl PdfuaFixHost for EditSession {
     type Error = EditError;
 
     fn check_metadata_edit(&self) -> Result<(), EditError> {
-        EditSession::check_metadata_edit(self)
+        EditSession::check_content_edit(self)
     }
     fn set_document_language(&mut self, tag: &str) -> Result<bool, EditError> {
         EditSession::set_document_language(self, tag)

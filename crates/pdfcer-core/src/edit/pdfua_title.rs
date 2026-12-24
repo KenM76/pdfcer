@@ -113,8 +113,9 @@ impl EditSession {
         ua_title::validate(&self.core, part)
     }
 
-    /// The gate every catalog-level PDF/UA fixup passes.
-    pub(super) fn check_metadata_edit(&self) -> Result<(), EditError> {
+    /// The gate every content or catalog edit passes: the `ModifyContents`
+    /// permission, then the certification check.
+    pub(super) fn check_content_edit(&self) -> Result<(), EditError> {
         if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
             return Err(EditError::DocumentEncrypted);
         }
@@ -127,7 +128,7 @@ impl TitleHost for EditSession {
     type Error = EditError;
 
     fn check_metadata_edit(&self) -> Result<(), EditError> {
-        EditSession::check_metadata_edit(self)
+        EditSession::check_content_edit(self)
     }
     fn info_title(&self) -> Option<String> {
         self.info_text(InfoField::Title).map(|t| t.text)

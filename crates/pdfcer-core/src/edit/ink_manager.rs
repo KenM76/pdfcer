@@ -2,7 +2,6 @@
 //! `pdfcer_print_ready::ink_manager`.
 
 use super::{EditError, EditSession, ObjectWrite};
-use crate::crypto::PermissionBit;
 #[cfg(doc)]
 use crate::prepress::InkUse;
 use crate::prepress::{InkEditReport, InkList, InkSelection, Planned};
@@ -12,10 +11,7 @@ impl InkHost for EditSession {
     type Error = EditError;
 
     fn check_ink_edit(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
+        self.check_content_edit()?;
         Ok(())
     }
 }
