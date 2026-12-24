@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-23 (1982nd filing) — `Pass 936.0` SHIPPED, `editable` and the wrapper detector leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 936.0`, head `c8918233` (merge `eb7c4c02`): `ecb77609` `editable` -> `pdfcer-model` (core re-exports, keeps the `EditSession` impl); `2e73fe1e` the §7.6.7 encrypted-payload wrapper detector -> `pdfcer-attach` (core re-exports); `3f9cf6b9`, `ee8d1145` lint/import-order/doc-link fix-ups; `c8918233` `pdfcer-attach` dev-dependency on `pdfcer-forms` (feature `test-support`) because its standalone test build failed (feature unification had hidden it). Core **21,958 -> 21,034** (-924). No public path change (no `docs/core-api` edit), no new edge.
+- **Verification:** core 4,474 / 0; model + attach 594 / 0; CLI 1,237; clippy `-D warnings`, rustfmt, all gates, rustdoc clean. CLI A/B 26 invocations over 6 fixtures byte-identical (stdout, stderr, exit codes, outputs).
+- **Skipped, debt:** PDF/A conversion -> `pdfcer-preflight` blocked by a cycle (`pdfcer-fontsub` -> `pdfcer-preflight`; `PdfaConversion*` hold fontsub's `EmbedRequest` / `EmbedPlan`), needs its own new crate; `node_handle` / `page_handle` / `object_handle` are deprecated `forwarder: gui` wrappers kept until the GUI migrates (`X166`).
+- **In progress:** none; work paused for an operator PC restart, then resume the crate-split loop. Next free `937.0`, decision `236`.
+- **`FEATURES.md`: no rows change** (`xc: none "relocation, no behaviour change"`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1981st filing) — `Pass 935.0` SHIPPED, 76 unused deprecated `EditSession` forwarders deleted
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 934.0`'s filing (`82e82048`) is pushed to `main`. `Pass 935.0`, merged tree `580fae2a` (merge `4a73065a`): deleted the 76 `forwarder: gui` forwarders `pdfcer-gui` never calls (re-confirmed: its 44 call sites of those names go through handles); 100 still-called forwarders kept. `9c06a130` 24 annotation; `4adfbf5c` 27 form; `640b7654` 25 (14 dimension, 11 redaction; core-api verb count 490 -> 414); `c00f6090` 20 intra-doc links to handle form, doctest moved to `redaction_mut()`, `tools/check-cited-verbs-exist.py` reads verbs from every crate; `580fae2a` trims its comment. No workspace callers needed migrating. No `Cargo.toml` change (no `cargo tree`), no CLI source change (no A/B). Core **22,907 -> 21,958** (-949).

@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 936.0 — `editable` and the encrypted-payload wrapper detector leave `pdfcer-core` — SHIPPED `c8918233` (merge `eb7c4c02` plus a test-build fix), 2026-12-23 (1982nd filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **21,958 -> 21,034** (-924 = 21,958 - 21,034). No public path changed, so no `docs/core-api` edit; no new crate edge. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`). Shells: core only; cli byte-identical; gui none.
+- `ecb77609`: `editable` (editable-PDF export / import / fingerprint and the `EditableSource` trait) `pdfcer-core` -> `pdfcer-model`; core re-exports at the old path and keeps only the `EditSession` impl.
+- `2e73fe1e`: the ISO 32000-2 §7.6.7 encrypted-payload wrapper detector -> `pdfcer-attach`; core re-exports. `3f9cf6b9`, `ee8d1145`: lint, import-order and doc-link fix-ups. `eb7c4c02`: merge into the engineer branch.
+- `c8918233`: `pdfcer-attach` gains a dev-dependency on `pdfcer-forms` with feature `test-support`; its own test build failed standalone (feature unification had hidden it in wider runs).
+- **Skipped, remaining debt:** PDF/A conversion -> `pdfcer-preflight` is blocked by a cycle (`pdfcer-fontsub` depends on `pdfcer-preflight`, and `PdfaConversion` / `PdfaConversionReport` hold fontsub's `EmbedRequest` / `EmbedPlan`); the fix is a new crate of its own. `node_handle` / `page_handle` / `object_handle` are almost entirely deprecated `forwarder: gui` wrappers that stay until the GUI migrates (`X166`).
+- **Verification (engineer-reported):** core 4,474 passed / 0 failed; `pdfcer-model` + `pdfcer-attach` 594 / 0; `pdfcer-cli` 1,237 passed; workspace clippy `-D warnings` clean; rustfmt clean; all gates pass; rustdoc clean. **CLI A/B:** 26 invocations over 6 fixtures byte-identical (stdout, stderr, exit codes, output files).
+- No Pass in flight; work paused for an operator PC restart. Next free `937.0`; decision `236`. Git, CI, backup not checked from here (no shell).
+
 ### Pass 935.0 — the 76 deprecated `forwarder: gui` `EditSession` forwarders `pdfcer-gui` never calls are deleted — SHIPPED `580fae2a` (merge `4a73065a` plus gate-comment trim), 2026-12-23 (1981st filing; internal cleanup, no user-visible change)
 
 **Verdict.** 76 forwarders deleted, 100 that the GUI still calls kept (176 total). Re-confirmed against the GUI tree: its 44 call sites of the deleted names all go through handles. No workspace callers needed migrating. No `Cargo.toml` changed, so no `cargo tree` check; no CLI source changed, so no CLI A/B. Core production lines **22,907 -> 21,958** (-949 = 22,907 - 21,958). No `FEATURES.md` change (`xc: none "internal cleanup, no capability change"`). Shells: core only.
