@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1987th filing) — `Pass 942.0` SHIPPED, optimize and artifact marking leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 942.0` (`5cbe45da`, `b684877a`, `3b1c3b58`, `ab5aaab9`, `93fb7cfa`, merge `7c5a1f4c`, base `73fb089c`): artifact marking -> `pdfcer-preflight` (`ArtifactHost`); optimize plan/apply/save -> `pdfcer-optimize::verbs::run` (`OptimizeHost`, four dead `plan_*` helpers removed); image-fragment merge -> `verbs::merge_fragments` (`FragmentHost`); byte-budget search -> `verbs::budget_run` (unused `revert_last` removed). Core 16,097 -> 15,729 (-368); no new crate; public paths unchanged.
+- **Survey finding:** `edit.rs` 3,777 lines, 1,177 of code, largest function 23 code lines: the session facade (state, command log, undo, save); it stays.
+- **Skipped:** `metadata_remove.rs` (host trait in attach + Forms/Annotations handles); `compare_marks/result.rs` (`MarkupNote`/`MarkupOptions`, `annotations_mut()`); `batch.rs`, `batch_transform.rs` (`FormsMut`/`AnnotationsMut` handles); `step_downsample` (preflight -> optimize edge); `markup_respan.rs`; `resample_orphan.rs` (deskew -> text-edit edge); `xcut/dump.rs`; `build.rs`.
+- **Verification:** clippy, rustfmt, rustdoc, fuzz check clean; core 3,736 (lib) + cli + optimize + preflight pass; 37 CI checks, only `check-commits-filed` red (pre-filing). CLI A/B 2,128 cases byte-identical. `mark_untagged_as_artifacts`: unit tests only.
+- **In progress:** none. Next free `943.0`, decision `236` (none made).
+- **`FEATURES.md`: no rows change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-24 (1986th filing) — `Pass 941.0` SHIPPED, object classification gets `pdfcer-xcut`; CI lint-header fix
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 941.0` (`8c050b2f`, `680454bd`, `e3e30e06`, `cf4b445b`, merge `20711830`): `ObjectKind`, `classify_annot`, `Op`, `Expect`, `Change`, `Disclosure` and the clipboard policy tables -> NEW crate `pdfcer-xcut` (depends on model + dimension only; core re-exports, gate/matrix tests stay in core; `check-cross-cutting.py` and decision 228's file map repointed; `#[non_exhaustive]` dropped from `Change` / `Disclosure`); ce-dimension lookup -> `pdfcer-region` (`RegionHost` exposes object graph + first page id); four copies of the encryption/certification guard -> one `check_content_edit`; fuzz lockfile. Core 17,093 -> 16,097 (-996); 62 crates.

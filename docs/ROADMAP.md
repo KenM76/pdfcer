@@ -116,6 +116,19 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 942.0 — optimize and artifact marking leave `pdfcer-core` behind host traits — SHIPPED merge `7c5a1f4c` (base `73fb089c`), 2026-12-24 (1987th filing; relocation, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **16,097 -> 15,729** (-368 = 16,097 - 15,729). No new crate. Public paths unchanged: core keeps the wrappers and the `impl ...Host for EditSession`. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
+- `5cbe45da`: marking untagged content as artifacts -> `pdfcer-preflight` behind `ArtifactHost`.
+- `b684877a`: optimize plan / apply / save -> `pdfcer-optimize::verbs::run` behind `OptimizeHost`; four dead `plan_*` helpers removed.
+- `3b1c3b58`: image-fragment merge -> `pdfcer-optimize::verbs::merge_fragments` behind `FragmentHost`.
+- `ab5aaab9`: byte-budget search -> `pdfcer-optimize::verbs::budget_run`; unused `revert_last` wrapper removed. `93fb7cfa`: rustfmt. `7c5a1f4c`: merge.
+- **Survey finding:** `edit.rs` is 3,777 lines but only 1,177 are code and its largest function is 23 code lines. It is the session facade (state, command log, undo, save) and stays.
+- **Skipped, with reasons:** `metadata_remove.rs` (needs a host trait in `pdfcer-attach` plus the Forms/Annotations handles); `compare_marks/result.rs` (blocked on core's `MarkupNote` / `MarkupOptions` and `annotations_mut()`); `batch.rs`, `batch_transform.rs` (blocked on the `FormsMut` / `AnnotationsMut` handle types); `step_downsample` (needs a preflight -> optimize layering edge); `markup_respan.rs` (coupled to core internals); `resample_orphan.rs` (needs a deskew -> text-edit edge); `xcut/dump.rs` (`cfg(test)` gate infrastructure); `build.rs` (51-line report type).
+- **CLI A/B** (base `73fb089c` vs head): 2,128 cases = 5 optimize variants x 425 fixtures + 3 error cases; byte-identical, no normalisation needed. `mark_untagged_as_artifacts` has no CLI caller, so only its unit tests cover it.
+- **Verification (engineer-reported, merge `7c5a1f4c`):** clippy (workspace, all targets, all features), rustfmt, `cargo doc` (broken links denied) and the fuzz check clean; tests pass for `pdfcer-core` (3,736 in the lib), `pdfcer-cli`, `pdfcer-optimize`, `pdfcer-preflight`; full CI gate list ran 37 checks, only `check-commits-filed` failed, expected before this filing.
+- Next free `943.0`; decision `236` (none made). Git, CI, backup not checked from here (no shell).
+
 ### Pass 941.0 — object classification leaves `pdfcer-core` for new crate `pdfcer-xcut`; region ce-dimension lookup, one edit guard — SHIPPED merge `20711830` plus CI fix `c88dfca1`, 2026-12-24 (1986th filing; relocation, no capability)
 
 **Verdict.** Relocation plus one in-core dedupe, no behaviour change. Core production lines **17,093 -> 16,097** (-996 = 17,093 - 16,097). One new crate, `pdfcer-xcut` (62 crates); it depends only on `pdfcer-model` and `pdfcer-dimension`. No `docs/core-api` verb change, no new third-party dependency. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
