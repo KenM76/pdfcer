@@ -116,6 +116,29 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 932.0 — the document-language verbs and the read-only placed-image lookups leave `pdfcer-core` for `pdfcer-preflight` / `pdfcer-deskew` — SHIPPED `4d26f566` (merge into `x-filing`), 2026-12-23 (1978th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **23,500 -> 23,412** (-88 = 23,500 - 23,412). No manifest change touching GUI deps, no new external dependency (`cargo tree` for core and render: only intra-workspace crates). No `FEATURES.md` change (`xc: none "internal crate move, no behaviour change"`). Shells: core only; cli unchanged (byte-identical output); gui none.
+- `ef24695c`: `set_document_language` / `document_language` -> `pdfcer-preflight`, behind a new `TitleFault::LanguageTagMalformed`. Dead `EditSession::catalog_entry` deleted.
+- `ea05b6fd`: `view_page_objects`, `placed_image`, `view_page_scan_image`, `view_detect_image_skew` -> new `crates/pdfcer-deskew/src/placed.rs`. New `PlacedFault` -> `EditError` in `pdfcer-edit-error`; core keeps thin wrappers.
+- `9b004c70`: removed a stale doc comment welded onto `page_scan_image`; fixed a broken intra-doc link. `4d26f566`: the merge.
+- **Skipped, remaining debt:** `pdfa_convert` (`EmbedPlan` comes from `pdfcer-fontsub`, which depends on preflight: cycle); `apply_fixup_steps` `step_downsample` (needs a new preflight -> optimize edge); `set_pdfua_tab_order`, `repoint_image_placement` (session internals). Deskew and image_replace mostly moved in earlier Passes.
+- **Verification, combined on `4d26f566` (covers 931.0 and 932.0):** clippy workspace all-targets all-features `-D warnings` clean; rustfmt clean; core 4,480 passed / 0 failed; domain crates (redact, text-edit, compare, deskew, preflight, edit-error) 388 / 0; `pdfcer-cli --test all` 1,237 / 0; all `tools/check-*.py` gates pass; rustdoc with broken intra-doc links denied, workspace clean.
+- **CLI A/B** (debug binaries; release builds crash rustc intermittently here): 28 jobs including refusals; base vs base 0 diffs; base vs head 0 diffs; 13 output PDFs byte-identical.
+- Next free `933.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
+### Pass 931.0 — redaction state, search-and-redact and the compare-mark wording/geometry leave `pdfcer-core` for `pdfcer-redact` / `pdfcer-text-edit` / `pdfcer-compare` — SHIPPED `b4592198` (merge into `x-filing`), 2026-12-23 (1978th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **23,753 -> 23,500** (-253 = 23,753 - 23,500). No new external dependency. No `FEATURES.md` change (`xc: none "internal crate move, no behaviour change"`). Shells: core only; cli unchanged (byte-identical output); gui none.
+- `d87051ce`: deletes `redact_handle/state.rs`; does not build alone, `abb9bfd5` restores.
+- `abb9bfd5`: residual-scope, has-applied, has-pending, set-residual-scope and cancel-pending verbs -> `pdfcer-redact`; five forwarders go from `const fn` to `fn`.
+- `869c84a4`: search-and-redact bodies -> `pdfcer-text-edit` as `mark_by_search` / `mark_by_pattern`; dead `author_text_matches` deleted.
+- `3975c3f4`: compare-mark wording and geometry -> new `crates/pdfcer-compare/src/marks.rs` (`ResultOptions`, `Unmarked`, `by_page`, `caret_rect`, `note_text`, `summary_text`, `grow`); core re-exports.
+- `160f3e12`: rustfmt. `30ed49c0`: `saturating_add` in `summary_text` (fix on discovery). `42f4efc4`: doc comment on the moved pub `note_text` (`check-public-fns-documented` caught it). `b4592198`: the merge.
+- **Skipped:** ce dimension handle (already in `pdfcer_dimension`); annot, form, node and object handles (forwarders or session internals only); compare `mark_changes` / `mark_regions` / `mark_comparison` (would add a new layering edge).
+- **Verification:** see `Pass 932.0` (combined verify on `4d26f566`). **CLI A/B** (debug binaries): 17 jobs over 15 PDFs, 0 noise, 0 diffs.
+- Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 930.0 — the printer-marks, bake-appearances and decoration-refresh bodies leave `pdfcer-core` for `pdfcer-pageops` / `pdfcer-vector` / `pdfcer-text-edit` — SHIPPED `932cfa7a` (merge into `x-filing`), 2026-12-23 (1977th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **24,263 -> 23,753** (-510 = 24,263 - 23,753), measured on the merge. No new layering edge; public API unchanged. No `FEATURES.md` change (`xc: none "refactor, no behaviour change"`).
@@ -129,7 +152,7 @@ wherever it appears.*
   - `optimize.rs` remainder, `optimize_fragments.rs`, `optimize_budget.rs`: session orchestration over `Fold`, `repoint_image_placement`, `pages()` and `commit`. Only `plan_optimize` (about 35 lines) could move, and it would need a `DocumentView` built from `SessionCore`; not worth it.
 - **Verification, merged verify on `932cfa7a`:** workspace all-features clippy and CLI no-default-features clippy clean; core 4,483 passed / 0 failed; vector + text-edit + pageops + edit-error 473 / 0; CLI `--test all` 1,237 / 0; rustfmt clean; all CI gates 0 failures; `cargo doc` with broken intra-doc links denied exits 0.
 - **Worker CLI A/B:** 686 jobs, base run twice, 0 noise and 0 diffs; 403 bake-appearances runs and 231 format-text decoration runs. **Coverage gap:** printer marks has no CLI caller; covered by `pdfcer-pageops` tests only.
-- Pass `929.0` is pushed (`f55e8594`), CI green (per the engineer).
+- Pass `929.0` is pushed (`f55e8594`), CI green (per the engineer). Pass `930.0` is pushed to `main` as `9414f965`, CI green (per the engineer, 1978th filing).
 - Next: `Pass 931.0` in progress (verb bodies out of the `edit/` subdirectories: annot, redact, form, object and ce dimension handles). Next free `932.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
 
 ### Pass 929.0 — the image-replace, hairline, format-batch and history-codec bodies leave `pdfcer-core` for `pdfcer-deskew` / `pdfcer-preflight` / `pdfcer-text-edit` / `pdfcer-session` — SHIPPED `48969912` (lead's merge into `x-filing`; pushed as `f55e8594`, CI green per the 1977th filing), 2026-12-23 (1976th filing; crate moves, no capability)
