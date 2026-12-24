@@ -282,6 +282,8 @@ pdfcer-deskew.workspace = true
 pdfcer-edit-error.workspace = true
 # pdfcer-pdfa-convert: PDF/A conversion options and report (preflight::PdfaConversion).
 pdfcer-pdfa-convert.workspace = true
+# pdfcer-region: region export (pageops::region).
+pdfcer-region.workspace = true
 # pdfcer-encrypt: EncryptionSettings, EncryptError and the encryption save transforms.
 pdfcer-encrypt.workspace = true
 # --- Encryption increment 3: AES-256 at /R 5 --------------------------

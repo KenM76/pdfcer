@@ -1187,6 +1187,7 @@ dependencies = [
  "pdfcer-prepress",
  "pdfcer-print-ready",
  "pdfcer-redact",
+ "pdfcer-region",
  "pdfcer-samples",
  "pdfcer-session",
  "pdfcer-settings",
@@ -1649,6 +1650,21 @@ dependencies = [
  "pdfcer-model",
  "pdfcer-session",
  "pdfcer-text",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-region"
+version = "0.199.0"
+dependencies = [
+ "pdfcer-edit-error",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-layers",
+ "pdfcer-model",
+ "pdfcer-pageops",
+ "pdfcer-redact",
  "pdfcer-vector",
  "thiserror",
 ]
