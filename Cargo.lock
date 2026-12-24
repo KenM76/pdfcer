@@ -1659,6 +1659,7 @@ dependencies = [
 name = "pdfcer-region"
 version = "0.199.0"
 dependencies = [
+ "pdfcer-annot",
  "pdfcer-edit-error",
  "pdfcer-fonts",
  "pdfcer-forms",
@@ -1667,6 +1668,7 @@ dependencies = [
  "pdfcer-pageops",
  "pdfcer-redact",
  "pdfcer-vector",
+ "pdfcer-xcut",
  "thiserror",
 ]
 

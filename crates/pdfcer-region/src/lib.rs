@@ -36,6 +36,7 @@ mod frame;
 
 pub use pdfcer_vector::verbs::region::report::{RegionExport, RegionReport};
 
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_edit_error::EditError;
 use pdfcer_forms::annot_author::RedactSpec;
 use pdfcer_forms::verbs::FlattenOutcome;
@@ -43,7 +44,8 @@ use pdfcer_layers::layer_edit::{LayerContentPolicy, LayerDeleteOutcome};
 use pdfcer_layers::{Layer, LayerScan, read_layers_with};
 use pdfcer_model::content::ContentError;
 use pdfcer_model::document::{DocError, Document};
-use pdfcer_model::object::ObjId;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::view::DocumentView;
 use pdfcer_model::writer::{SaveOptions, WriteError};
@@ -55,6 +57,7 @@ use pdfcer_vector::annot_outcome::AnnotFlattenOutcome;
 use pdfcer_vector::verbs::region::frame::{frame as frame_page, strip_annots};
 use pdfcer_vector::verbs::region::inline::inline_forms;
 use pdfcer_vector::verbs::region::{InlineTally, StepError};
+use pdfcer_xcut::{ObjectKind, classify_annot};
 
 /// The session operations a region export runs on a scratch copy of the
 /// page, so the export never touches the operator's own session.
@@ -97,12 +100,20 @@ pub trait RegionHost: Sized {
     /// Any refusal of the flatten.
     fn flatten_first_page_annotations(&mut self) -> Result<AnnotFlattenOutcome, EditError>;
 
-    /// The annotation ids of the first page's ce dimensions.
+    /// The object graph classification reads through.
+    type Graph<'a>: ObjectGraph
+    where
+        Self: 'a;
+
+    /// The session's current object graph.
+    fn graph(&self) -> Self::Graph<'_>;
+
+    /// The id of the session's first page, `None` for a document with none.
     ///
     /// # Errors
     ///
     /// A page-tree error.
-    fn first_page_ce_dimensions(&self) -> Result<Vec<ObjId>, PageOpError>;
+    fn first_page_id(&self) -> Result<Option<ObjId>, PageOpError>;
 
     /// Add a `/Redact` mark to the first page.
     ///
@@ -276,6 +287,25 @@ fn layer_plan(
         .collect()
 }
 
+/// The ce dimensions on the copied page, by the annotation classifier: every
+/// dimension subtype and the angle form, not only `/Line`.
+fn first_page_ce_dimensions<H: RegionHost>(session: &H) -> Result<Vec<ObjId>, RegionError> {
+    let Some(page) = session.first_page_id().map_err(RegionError::PageOp)? else {
+        return Ok(Vec::new());
+    };
+    let graph = session.graph();
+    Ok(page_annotations(&graph, page)
+        .into_iter()
+        .filter_map(|a| a.id)
+        .filter(|id| {
+            graph
+                .value(*id)
+                .and_then(Object::as_dict)
+                .is_some_and(|d| classify_annot(&graph, d) == ObjectKind::CeDimension)
+        })
+        .collect())
+}
+
 /// Step 3: fields first (their widgets are annotations too), then every
 /// other annotation on the page.
 fn flatten<H: RegionHost>(session: &mut H, report: &mut RegionReport) -> Result<(), RegionError> {
@@ -287,9 +317,7 @@ fn flatten<H: RegionHost>(session: &mut H, report: &mut RegionReport) -> Result<
         Err(EditError::NoInteractiveForm) => {}
         Err(err) => return Err(err.into()),
     }
-    let dimensions = session
-        .first_page_ce_dimensions()
-        .map_err(RegionError::PageOp)?;
+    let dimensions = first_page_ce_dimensions(session)?;
     let done = session.flatten_first_page_annotations()?;
     report.annotations_flattened = done.flattened;
     report.ce_dimensions_flattened = dimensions

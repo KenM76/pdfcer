@@ -37,7 +37,7 @@ pub use pdfcer_region::{RegionError, RegionExport, RegionHost, RegionReport};
 use crate::document::Document;
 use crate::edit::{EditError, EditSession, LayerContentPolicy};
 use crate::layers::{Layer, LayerScan, read_layers_with};
-use crate::object::{ObjId, Object};
+use crate::object::ObjId;
 use crate::page_tree::Rect;
 use crate::pageops::PageOpError;
 use crate::view::DocumentView;
@@ -74,27 +74,15 @@ impl RegionHost for EditSession {
         self.annotations_mut().flatten_annotations(0, None)
     }
 
-    /// The ce dimensions on the copied page, by the annotation classifier:
-    /// every dimension subtype and the angle form, not only `/Line`.
-    fn first_page_ce_dimensions(&self) -> Result<Vec<ObjId>, PageOpError> {
-        let graph = self.graph();
+    type Graph<'a> = crate::edit::SessionGraph<'a>;
+
+    fn graph(&self) -> Self::Graph<'_> {
+        EditSession::graph(self)
+    }
+
+    fn first_page_id(&self) -> Result<Option<ObjId>, PageOpError> {
         let slots = self.page_slots().map_err(PageOpError::from)?;
-        let Some(slot) = slots.first() else {
-            return Ok(Vec::new());
-        };
-        let ids = crate::annot::page_annotations(&graph, slot.id)
-            .into_iter()
-            .filter_map(|a| a.id)
-            .filter(|id| {
-                crate::graph::ObjectGraph::value(&graph, *id)
-                    .and_then(Object::as_dict)
-                    .is_some_and(|d| {
-                        crate::xcut::classify_annot(&graph, d)
-                            == crate::xcut::ObjectKind::CeDimension
-                    })
-            })
-            .collect();
-        Ok(ids)
+        Ok(slots.first().map(|slot| slot.id))
     }
 
     fn add_first_page_redaction(
