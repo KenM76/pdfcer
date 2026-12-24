@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1983rd filing) — `Pass 937.0` and `Pass 938.0` SHIPPED, PDF/A conversion gets its own crate, the last 253 forwarders deleted
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 937.0` (`443f8ad4`, `f9f3b2f8`, `4a6b42e5`, merge `e3be0a8f`, `30ad32b1`): PDF/A conversion -> new crate `pdfcer-pdfa-convert` behind a `PdfaHost` trait (about 20 methods; `EditSession` implements it; `convert_to_pdfa*` stay as thin wrappers); breaks the fontsub -> preflight cycle from `936.0`; depends on preflight, fontsub, prepress, session, edit-error, never core (tier 3); `ci.yml` crate lists updated. Core 21,034 -> 20,770 (-264). `Pass 938.0` (`882b3860`, `ac723d50`, `52554ffd`, `da63bdbc`, merge `bf850996`): all 253 `forwarder: gui` forwarders deleted; callers moved to handles (6 fuzz targets, 3 doctests, 1 docs example); `check-forwarders.py` 0; core-api verb count 414 -> 161. Core 20,770 -> 17,778 (-2,992).
+- **Finding:** the GUI's `reply_X166_migrated_*` files (ten, 2026-12-08) already said it calls none of them; the earlier "100 still called" count was a regex false positive, retracted in `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called_RETRACTED.md`. The `X166` forwarder arc is closed.
+- **Verification (merge `bf850996`):** clippy both configs rc=0; core 4,474 / 0; pdfa-convert + annot + attach 142 / 0; CLI 1,237 / 0; rustfmt, gates, `cargo doc`, nightly fuzz check clean; `cargo tree` core: no GUI crates. CLI A/B `to-pdfa`, 144 runs (16 fixtures x 3 levels x 3 option sets), exit/stdout/stderr identical, 22 outputs identical apart from dates and trailer `/ID`.
+- **Owed:** `RUSTDOCFLAGS=-Dwarnings cargo doc -p pdfcer-core` fails already (about 10 private-item or redundant links in `edit.rs`, `text_handle/replace.rs`; CI denies only broken links); `docs/core-api` verb tables still use old `EditSession` names for about 300 rows.
+- **In progress:** none. Next free `939.0`, decision `236` (none made). Next candidate: remaining node, page, object handle bodies in `edit/`.
+- **`FEATURES.md`: no rows change** (`xc: none`; the PDF/A conversion row at line 999 carries its own xc tag, boxes untouched). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1982nd filing) — `Pass 936.0` SHIPPED, `editable` and the wrapper detector leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 936.0`, head `c8918233` (merge `eb7c4c02`): `ecb77609` `editable` -> `pdfcer-model` (core re-exports, keeps the `EditSession` impl); `2e73fe1e` the §7.6.7 encrypted-payload wrapper detector -> `pdfcer-attach` (core re-exports); `3f9cf6b9`, `ee8d1145` lint/import-order/doc-link fix-ups; `c8918233` `pdfcer-attach` dev-dependency on `pdfcer-forms` (feature `test-support`) because its standalone test build failed (feature unification had hidden it). Core **21,958 -> 21,034** (-924). No public path change (no `docs/core-api` edit), no new edge.

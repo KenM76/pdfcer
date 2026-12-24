@@ -116,6 +116,25 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 938.0 — the 253 remaining `forwarder: gui` forwarders are deleted from `pdfcer-core` — SHIPPED merge `bf850996`, 2026-12-24 (1983rd filing; internal cleanup, no user-visible change)
+
+**Verdict.** All 253 remaining deprecated `forwarder: gui` `EditSession` forwarders deleted; `tools/check-forwarders.py` now reports 0. `pdfcer-gui` calls none of them: its ten `reply_X166_migrated_*.md` files of 2026-12-08 say so, and a re-measure this session agrees. An earlier "100 still called" count was a regex false positive, retracted to the GUI in `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_forwarders_still_called_RETRACTED.md`. So the `X166` forwarder arc is closed. Callers moved to the handle form: 6 fuzz targets, 3 doctests, 1 docs example. `docs/core-api` verb count **414 -> 161**. Core production lines **20,770 -> 17,778** after this Pass (-2,992 = 20,770 - 17,778). No `Cargo.toml` change, no CLI source change. No `FEATURES.md` change (`xc: none "API surface cleanup, no capability change"`). Shells: core only.
+- `882b3860`: annotation, dimension, form forwarders. `ac723d50`: page, object, node, text forwarders.
+- `52554ffd`: redaction, outline, link, attachment, signing, 3D forwarders; `edit.rs` import cleanup; `docs/core-api` counts.
+- `da63bdbc`: intra-doc links retargeted to the handle accessors. `bf850996`: merge.
+- **Owed (small):** `RUSTDOCFLAGS=-Dwarnings cargo doc -p pdfcer-core` already failed before this Pass (about 10 links to private items or redundant link targets in `edit.rs` and `text_handle/replace.rs`); CI denies only broken links, so it is not red. `docs/core-api` verb tables still describe about 300 rows by the old `EditSession` names.
+- **Verification (engineer-reported, merge `bf850996`, both Passes):** see `Pass 937.0`.
+- Next free `939.0`; decision `236`. Git, CI, backup not checked from here (no shell).
+
+### Pass 937.0 — PDF/A conversion leaves `pdfcer-core` for the new crate `pdfcer-pdfa-convert` — SHIPPED merge `e3be0a8f` plus `30ad32b1`, 2026-12-24 (1983rd filing; crate move, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. The new crate breaks the `pdfcer-fontsub` -> `pdfcer-preflight` cycle that blocked this move in `Pass 936.0`: it depends on preflight, fontsub, prepress, session and edit-error, never on core (tier 3 in `tools/crate-layering.toml`). Core production lines **21,034 -> 20,770** (-264 = 21,034 - 20,770). No public path changed (types re-exported at `pdfcer_core::preflight::*`). No new third-party dependency; `THIRD_PARTY_LICENSES.md` unchanged. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
+- `443f8ad4`: `PdfaConversion`, `PdfaConversionReport`, `PdfaEngines`, `RemovedAction` move.
+- `f9f3b2f8`: the conversion run moves behind a `PdfaHost` trait (about 20 methods) with `convert_to_pdfa_using<H>`; `EditSession` implements it with one-line delegators; `convert_to_pdfa` and `convert_to_pdfa_using` stay as thin wrappers. `4a6b42e5`: clippy. `e3be0a8f`: merge. `30ad32b1`: `ci.yml` per-crate GUI-dependency, wasm and tree crate lists gain `pdfcer-pdfa-convert`.
+- **CLI A/B** (base `75ce99a9` vs head, `to-pdfa`): 144 runs (16 fixtures x 1b/2b/3b x 3 option sets = 144), exit codes 0, 4, 9 and 18 seen; stdout, stderr and exit codes identical; 22 output PDFs identical apart from `CreationDate`, `ModDate`, `xmp:ModifyDate` and the trailer `/ID`.
+- **Verification (engineer-reported, merge `bf850996`, both Passes):** workspace clippy (both configs) rc=0; core 4,474 passed / 0 failed; `pdfcer-pdfa-convert` + `pdfcer-annot` + `pdfcer-attach` 142 / 0; `pdfcer-cli` 1,237 / 0; rustfmt rc=0; project gates 0 failing; `cargo doc` rc=0; nightly fuzz check rc=0; `cargo tree -p pdfcer-core`: no GUI crates. Core after both Passes: **17,778**.
+- Next free `939.0`; decision `236`. Next candidate: the remaining node, page and object handle bodies in core `edit/`.
+
 ### Pass 936.0 — `editable` and the encrypted-payload wrapper detector leave `pdfcer-core` — SHIPPED `c8918233` (merge `eb7c4c02` plus a test-build fix), 2026-12-23 (1982nd filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **21,958 -> 21,034** (-924 = 21,958 - 21,034). No public path changed, so no `docs/core-api` edit; no new crate edge. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`). Shells: core only; cli byte-identical; gui none.
