@@ -404,7 +404,7 @@ fuzz_target!(|data: &[u8]| {
         // Interleave a Pass-6.2 text authoring (freetext/sticky/stamp). It
         // may refuse (symbolic font) — that is fine; it must never panic.
         let ts = text_spec(&mut c, data);
-        let _ = session.add_text_annotation(0, &ts);
+        let _ = session.annotations_mut().add_text_annotation(0, &ts);
     }
 
     // Save both ways and reload; walk the reloaded annotations. The

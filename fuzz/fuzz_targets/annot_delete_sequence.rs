@@ -452,7 +452,11 @@ fuzz_target!(|data: &[u8]| {
                 if dims.is_empty() {
                     continue;
                 }
-                if session.delete_dimension(dims[param % dims.len()]).is_ok() {
+                if session
+                    .dimensions_mut()
+                    .delete_dimension(dims[param % dims.len()])
+                    .is_ok()
+                {
                     applied += 1;
                 }
             }

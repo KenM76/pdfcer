@@ -171,7 +171,7 @@ fuzz_target!(|data: &[u8]| {
             5 => session.rename_field(&name, "fuzzed").is_ok(),
             // The counting sweeps.
             6 => session.delete_field(&name).is_ok(),
-            _ => session.delete_field_group(&name).is_ok(),
+            _ => session.forms_mut().delete_field_group(&name).is_ok(),
         };
         if ok {
             applied += 1;
