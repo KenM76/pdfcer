@@ -31,6 +31,10 @@ pdfcer-password-history.workspace = true
 pdfcer-session.workspace = true
 thiserror = "2"
 
+[dev-dependencies]
+# test_support builds the wrapper detector's fixture PDFs.
+pdfcer-forms = { workspace = true, features = ["test-support"] }
+
 [[test]]
 name = "all"
 path = "tests/all.rs"
