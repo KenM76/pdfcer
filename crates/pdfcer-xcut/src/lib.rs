@@ -21,6 +21,16 @@
 //! `(kind, op)`, in the grammar [`Expect`]'s `Display` writes.
 
 #![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
 
 mod expect;
 mod kind;

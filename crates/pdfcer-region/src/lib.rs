@@ -32,6 +32,18 @@
 //! are re-serialized, annotations are burned into content, and a clipping
 //! path that crosses the edge is kept whole ([`RegionReport::clips_kept`]).
 
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
+
 mod frame;
 
 pub use pdfcer_vector::verbs::region::report::{RegionExport, RegionReport};
@@ -227,10 +239,14 @@ fn resolve_layers<H: RegionHost>(
         };
         let done = session.delete_layer(id, policy)?;
         if hide {
-            report.layers_hidden += 1;
-            report.layer_content_removed += done.sections + done.xobject_calls + done.annotations;
+            report.layers_hidden = report.layers_hidden.saturating_add(1);
+            report.layer_content_removed = report
+                .layer_content_removed
+                .saturating_add(done.sections)
+                .saturating_add(done.xobject_calls)
+                .saturating_add(done.annotations);
         } else {
-            report.layers_kept += 1;
+            report.layers_kept = report.layers_kept.saturating_add(1);
         }
     }
     Ok(())
@@ -394,13 +410,15 @@ pub fn extract_region<H: RegionHost>(
     let prepared = prepare::<H>(Document::from_bytes(copied)?, view, state, &mut report)?;
     let mut inline = InlineTally::default();
     let inlined = inline_forms(Document::from_bytes(prepared)?, rect, &mut inline)?;
-    report.forms_dropped += inline.forms_dropped;
-    report.forms_inlined += inline.forms_inlined;
+    report.forms_dropped = report.forms_dropped.saturating_add(inline.forms_dropped);
+    report.forms_inlined = report.forms_inlined.saturating_add(inline.forms_inlined);
     report.forms_kept_straddling = inline.forms_kept_straddling;
     report.notes.extend(inline.notes);
     let (framed, framing) = frame_page(&Document::from_bytes(inlined)?, rect)?;
-    report.annotations_removed += framing.annotations_removed;
-    report.boxes_clamped += framing.boxes_clamped;
+    report.annotations_removed = report
+        .annotations_removed
+        .saturating_add(framing.annotations_removed);
+    report.boxes_clamped = report.boxes_clamped.saturating_add(framing.boxes_clamped);
     let marked = frame::mark_bands::<H>(Document::from_bytes(framed)?, rect)?;
     let options = RedactOptions::with_residual_scope(ResidualScope::MarkedOnly);
     let (cut, redaction) = apply_redactions_with(
