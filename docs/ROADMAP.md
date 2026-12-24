@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 933.0 — the pasted ce dimension carry body and the region report types leave `pdfcer-core` for `pdfcer-vector` — SHIPPED `b675163e` (merge into `x-filing`), 2026-12-23 (1979th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **23,412 -> 23,041** (-371 = 23,412 - 23,041). No manifest change, no new layering edge. No `FEATURES.md` change (`xc: none "internal crate move, no behaviour change"`). Shells: core only; cli unchanged (byte-identical output); gui none. ("ce dimensions" = pdfcer-authored dimension objects.)
+- `00a93993`: the pasted ce dimension carry body (`edit/dimension_paste_carry.rs`) -> `pdfcer-vector/src/verbs/paste_dimension_carry.rs`, generic over `SessionHost`; core keeps a thin call from `paste_clip_dimension`. Dead `page_annotation_names` and an unused carry re-export in `xcut.rs` deleted.
+- `f1d9cb0c`: `RegionExport` / `RegionReport` -> `pdfcer-vector/src/verbs/region/report.rs`; core re-exports, so `pageops::region` paths are unchanged. `b675163e`: the merge.
+- **Skipped, remaining debt:** `edit/region/mod.rs` orchestration (needs `vector -> layers` and `vector -> redact` edges, rejected by the layering gate); `text_handle` runs/preview/find and `redact_handle/search.rs` (already thin forwarders); `edit/batch.rs` (session wiring, already delegates to `pdfcer_session::batch`).
+- **Verification, on merge `b675163e`:** clippy workspace all-targets all-features `-D warnings` clean; rustfmt clean; core 4,480 passed / 0 failed; `pdfcer-vector` 0 failed; `pdfcer-cli --test all` 1,237 / 0; all `tools/check-*.py` gates pass; rustdoc with broken intra-doc links denied, workspace clean.
+- **CLI A/B** (debug binaries): 16 commands incl. refusals (`extract-region`, `object-copy` / `object-paste` of ce dimensions with scale / rotate / preview; bad page, degenerate rect, unknown layer, missing clip, no ce dimensions), 59 files compared; base vs base 0 diffs, base vs head 0 diffs; PDFs byte-identical.
+- Passes `931.0` and `932.0` are pushed to `main` (filing commit `06566ea4`), CI green (per the engineer). Next: `Pass 934.0` in progress (worker on `edit.rs`). Next free `935.0`; decision `236`. Engineer-reported; git, CI, backup not checked from here (no shell).
+
 ### Pass 932.0 — the document-language verbs and the read-only placed-image lookups leave `pdfcer-core` for `pdfcer-preflight` / `pdfcer-deskew` — SHIPPED `4d26f566` (merge into `x-filing`), 2026-12-23 (1978th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **23,500 -> 23,412** (-88 = 23,500 - 23,412). No manifest change touching GUI deps, no new external dependency (`cargo tree` for core and render: only intra-workspace crates). No `FEATURES.md` change (`xc: none "internal crate move, no behaviour change"`). Shells: core only; cli unchanged (byte-identical output); gui none.

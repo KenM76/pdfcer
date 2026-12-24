@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-23 (1979th filing) — `Pass 933.0` SHIPPED, the pasted ce dimension carry body and the region report types leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Passes 931.0` and `932.0` are pushed to `main` (filing commit `06566ea4`), CI green. `Pass 933.0`, merge `b675163e`: `00a93993` (ce dimension paste carry body -> `pdfcer-vector` `verbs/paste_dimension_carry.rs`, generic over `SessionHost`; core keeps a thin call from `paste_clip_dimension`; dead `page_annotation_names` and an unused carry re-export in `xcut.rs` deleted), `f1d9cb0c` (`RegionExport` / `RegionReport` -> `pdfcer-vector` `verbs/region/report.rs`; core re-exports, `pageops::region` paths unchanged). Core **23,412 -> 23,041** (-371). No manifest change, no new edge.
+- **Verification (on `b675163e`):** clippy workspace all-targets all-features clean, rustfmt clean, core 4,480 / 0, vector 0 failed, CLI `--test all` 1,237 / 0, all `tools/check-*.py` gates pass, rustdoc links clean. CLI A/B (debug binaries): 16 commands incl. refusals, 59 files, base-vs-base 0 diffs, base-vs-head 0 diffs, PDFs byte-identical.
+- **Skipped, debt:** `edit/region/mod.rs` orchestration (needs `vector -> layers` / `vector -> redact` edges, rejected by the layering gate); `text_handle` runs/preview/find, `redact_handle/search.rs` (thin forwarders); `edit/batch.rs` (already delegates to `pdfcer_session::batch`).
+- **In progress:** `Pass 934.0` (worker on `edit.rs`). Next free `935.0`, decision `236`.
+- **`FEATURES.md`: no rows change** (`xc: none "internal crate move, no behaviour change"`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1978th filing) — `Pass 931.0` and `Pass 932.0` SHIPPED, redaction/compare-mark and document-language/placed-image bodies leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 930.0` is pushed to `main` as `9414f965`, CI green. `Pass 931.0`, merge `b4592198`: `d87051ce` (deletes `redact_handle/state.rs`; does not build alone), `abb9bfd5` (redact state verbs -> `pdfcer-redact`; five forwarders `const fn` -> `fn`), `869c84a4` (search-and-redact -> `pdfcer-text-edit` `mark_by_search` / `mark_by_pattern`), `3975c3f4` (compare-mark wording and geometry -> `pdfcer-compare` `marks.rs`), `160f3e12`, `30ed49c0` (`saturating_add`), `42f4efc4` (doc on moved `note_text`). Core **23,753 -> 23,500** (-253). `Pass 932.0`, merge `4d26f566`: `ef24695c` (document-language verbs -> `pdfcer-preflight`, `TitleFault::LanguageTagMalformed`; dead `catalog_entry` deleted), `ea05b6fd` (placed-image lookups -> `pdfcer-deskew` `placed.rs`; `PlacedFault` -> `EditError`), `9b004c70` (stale doc comment, broken link). Core **23,500 -> 23,412** (-88). No new external dependency.
