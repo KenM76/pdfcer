@@ -11,7 +11,7 @@ impl AnnotationsMut<'_> {
     /// Replace a text markup's `/QuadPoints` with `quads` and re-bake its
     /// appearance, keeping colour, opacity, `/Contents`, replies and object
     /// identity (§12.5.6.10). One undo entry,
-    /// [`CommandKind::RespanTextMarkup`].
+    /// [`crate::edit::CommandKind::RespanTextMarkup`].
     ///
     /// `quads` are in unrotated page space, y-up, one per line of covered
     /// text — the same quads a shell passes to `add_markup` when it creates
