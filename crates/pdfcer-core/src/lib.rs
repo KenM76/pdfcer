@@ -7,7 +7,7 @@
 //!
 //! | modules | crate |
 //! |---|---|
-//! | `content`, `crypto`, `document`, `filters`, `graph`, `lexer`, `linearization`, `object`, `objstm`, `page_tree`, `paper`, `parser`, `recover`, `span`, `view`, `writer`, `xref`, header probing | `pdfcer-model` |
+//! | `content`, `crypto`, `document`, `editable`, `filters`, `graph`, `lexer`, `linearization`, `object`, `objstm`, `page_tree`, `paper`, `parser`, `recover`, `span`, `view`, `writer`, `xref`, header probing | `pdfcer-model` |
 //! | `image_codec` (`ccitt`, `dct`, `jbig2`, `jpx`) | `pdfcer-image-codec` |
 //! | `font_embed`, `fontdata`, `fontinfo`, `linebreak`, `textstring`, `vartext` | `pdfcer-fonts` |
 //! | `trust_chain`, `trust_store` (and the private `asn1`, `cms`) | `pdfcer-pkix` |
@@ -61,7 +61,6 @@ pub mod deskew;
 pub use pdfcer_attach::doc_metadata;
 pub use pdfcer_dimension as dimension;
 pub mod edit;
-pub mod editable;
 pub use pdfcer_import::emf_import;
 mod encryption_gate;
 pub mod export;
@@ -133,7 +132,7 @@ pub use pdfcer_model::{
     HEADER_SCAN_WINDOW, PdfError, PdfVersion, probe_cos_header, probe_file, probe_header,
 };
 pub use pdfcer_model::{
-    content, crypto, document, filters, graph, lexer, linearization, object, objstm, page_tree,
+    content, crypto, document, editable, filters, graph, lexer, linearization, object, objstm, page_tree,
     parser, recover, span, view, writer, xref,
 };
 pub use pdfcer_pkix::{trust_chain, trust_store};

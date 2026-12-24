@@ -41,6 +41,7 @@ pub mod content;
 pub mod crypto;
 pub mod device_color;
 pub mod document;
+pub mod editable;
 pub mod filters;
 pub mod graph;
 pub mod lexer;

@@ -86,7 +86,7 @@ mod fingerprint;
 mod source;
 
 pub use fingerprint::{Fingerprint, fingerprint, recorded_base};
-pub use source::EditableSource;
+pub use source::{EditableSource, sealed};
 
 /// Why an export or import could not be performed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -187,7 +187,7 @@ struct Collected {
     undecoded: usize,
 }
 
-/// Export `src` — a [`Document`] or an open [`crate::edit::EditSession`] — as
+/// Export `src` — a [`Document`] or an open `EditSession` — as
 /// an editable PDF.
 ///
 /// The header carries a `%PdfcerExportBase` comment holding `src`'s
@@ -378,17 +378,18 @@ fn dicts_match_ignoring_encoding(a: &Dict, b: &Dict) -> bool {
     keep(a) == keep(b)
 }
 
-/// The comparison [`import`] and [`crate::edit::EditSession::import_editable`]
+/// The comparison [`import`] and `EditSession::import_editable`
 /// share: the report, and which of `edited`'s objects must be written.
-pub(crate) struct Diff {
-    pub(crate) report: ImportReport,
+#[doc(hidden)]
+pub struct Diff {
+    pub report: ImportReport,
     changed: Vec<ObjId>,
 }
 
 impl Diff {
     /// The objects to write — modified and added — with their values in
     /// `edited`.
-    pub(crate) fn writes<'e>(
+    pub fn writes<'e>(
         &self,
         edited: &'e Document,
     ) -> impl Iterator<Item = (ObjId, &'e Object)> + use<'_, 'e> {
@@ -399,7 +400,7 @@ impl Diff {
 }
 
 /// Diff `edited` against `original`, and check the base `edited` records.
-pub(crate) fn diff<S: EditableSource + ?Sized>(original: &S, edited: &Document) -> Diff {
+pub fn diff<S: EditableSource + ?Sized>(original: &S, edited: &Document) -> Diff {
     let mut report = ImportReport {
         base: match recorded_base(edited) {
             None => ExportBase::Unrecorded,
@@ -459,7 +460,7 @@ pub(crate) fn diff<S: EditableSource + ?Sized>(original: &S, edited: &Document) 
 /// [`ImportReport::base`] says whether `edited` was exported from `original`
 /// as it is now. The set is built either way; refusing a
 /// [`ExportBase::Differs`] import is the caller's decision. To compile into an
-/// open session instead, use [`crate::edit::EditSession::import_editable`].
+/// open session instead, use `EditSession::import_editable`.
 #[must_use]
 pub fn import(original: &Document, edited: &Document) -> (DirtySet, ImportReport) {
     // bypass-exempt: `import` BUILDS a DirtySet, it does not APPLY one.
