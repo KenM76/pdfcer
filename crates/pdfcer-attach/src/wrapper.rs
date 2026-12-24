@@ -4,7 +4,7 @@
 //!
 //! pdfcer refuses an encrypted document by name: the parser sees `/Encrypt` in
 //! the trailer and stops with
-//! [`XrefErrorKind::EncryptionUnsupported`](crate::xref::XrefErrorKind::EncryptionUnsupported).
+//! [`XrefErrorKind::EncryptionUnsupported`](pdfcer_model::xref::XrefErrorKind::EncryptionUnsupported).
 //! That guard is correct and it does not fire here.
 //!
 //! An unencrypted wrapper **has no `/Encrypt` at all.** It is a perfectly
@@ -55,8 +55,8 @@
 //! protected one?* — so a shell can say so instead of letting the operator
 //! infer it from a cover page they may not read.
 
-use crate::graph::ObjectGraph;
-use crate::object::Object;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 /// The `/AFRelationship` value that marks an encrypted payload (§7.6.7).
 pub const ENCRYPTED_PAYLOAD: &[u8] = b"EncryptedPayload";
@@ -121,7 +121,7 @@ pub fn detect<G: ObjectGraph + ?Sized>(graph: &G) -> WrapperInfo {
                 .or_else(|| spec.get(b"F"))
                 .map(|o| graph.resolve(o))
                 .and_then(|o| match o {
-                    Object::String(s) => Some(crate::textstring::decode_text_string(s).text),
+                    Object::String(s) => Some(pdfcer_fonts::textstring::decode_text_string(s).text),
                     _ => None,
                 });
         }
@@ -169,8 +169,8 @@ impl WrapperInfo {
 )]
 mod tests {
     use super::*;
-    use crate::document::Document;
-    use crate::pageops::tests_support::build_pdf_bytes;
+    use pdfcer_model::document::Document;
+    use pdfcer_forms::test_support::build_pdf_bytes;
 
     fn doc_with_catalog(catalog: &str, extra: &[(u32, &str)]) -> Document {
         let mut objects: Vec<(u32, &str)> = vec![

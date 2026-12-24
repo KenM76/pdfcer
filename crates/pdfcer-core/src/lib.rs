@@ -118,7 +118,7 @@ pub use pdfcer_preflight::transparency;
 pub use pdfcer_threed as threed;
 pub mod vector;
 pub use pdfcer_forms::widget_draw;
-pub mod wrapper;
+pub use pdfcer_attach::wrapper;
 pub mod xcut;
 pub use pdfcer_xfa as xfa;
 
