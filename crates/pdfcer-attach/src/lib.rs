@@ -247,5 +247,6 @@ pub use pdfcer_password_history as password_history;
 mod read;
 #[doc(hidden)]
 pub mod verbs;
+pub mod wrapper;
 
 pub use read::*;

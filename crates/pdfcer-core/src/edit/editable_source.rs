@@ -5,10 +5,13 @@ use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, Removal};
 use crate::PdfVersion;
 use crate::crypto::PermissionBit;
 use crate::document::Document;
+use crate::editable::sealed::Sealed;
 use crate::editable::{EditableSource, ImportReport, diff};
 use crate::object::{Name, ObjId, Object, Stream};
 use crate::view::StreamSource;
 use std::collections::BTreeSet;
+
+impl Sealed for EditSession {}
 
 impl EditableSource for EditSession {
     fn object_ids(&self) -> Vec<ObjId> {

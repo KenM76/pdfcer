@@ -1,18 +1,21 @@
 //! The read surface [`super::export`] and [`super::fingerprint`] need, so both
-//! accept a [`Document`] or an open [`EditSession`] with its unsaved edits.
+//! accept a [`Document`] or an open edit session with its unsaved edits.
 
 use crate::PdfVersion;
 use crate::document::Document;
-use crate::edit::EditSession;
 use crate::object::{ObjId, Object, Stream};
 use crate::writer::serialize;
 
-pub(crate) mod sealed {
+/// Keeps [`EditableSource`] closed to the implementations this workspace
+/// provides (a [`Document`], and `pdfcer-core`'s `EditSession`).
+#[doc(hidden)]
+pub mod sealed {
+    /// Marker for the sealed trait.
     pub trait Sealed {}
 }
 
 /// A document whose objects can be enumerated and whose streams can be read:
-/// a [`Document`], or an [`EditSession`] as the operator currently has it.
+/// a [`Document`], or an `EditSession` as the operator currently has it.
 ///
 /// Sealed: implemented for exactly those two.
 pub trait EditableSource: sealed::Sealed {
@@ -60,5 +63,3 @@ impl EditableSource for Document {
         self.encryption().is_some()
     }
 }
-
-impl sealed::Sealed for EditSession {}
