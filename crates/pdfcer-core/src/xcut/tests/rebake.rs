@@ -11,7 +11,7 @@ use crate::graph::ObjectGraph;
 use crate::object::{ObjId, Object};
 use crate::page_tree::Rect;
 use crate::vector::Matrix;
-use crate::xcut::policy::clipboard::MARKUP;
+use crate::xcut::CLIPBOARD_MARKUP as MARKUP;
 use crate::xcut::{Change, Expect, ObjectKind, Op, expect};
 
 /// The markup kinds the clipboard policy re-bakes.

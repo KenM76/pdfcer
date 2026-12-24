@@ -101,7 +101,7 @@ impl FixupHost for EditSession {
         options: &FixPdfuaOptions,
         disclosures: &mut Vec<String>,
     ) -> Result<PdfuaFixupResult, String> {
-        text(self.check_metadata_edit())?;
+        text(self.check_content_edit())?;
         Ok(self.grouped(CommandKind::FixPdfua, |me| {
             pdfcer_preflight::verbs::pdfua_fix::run_pdfua_step(me, step, part, options, disclosures)
         }))

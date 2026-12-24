@@ -3,10 +3,11 @@
 //! No arm in this module or under `policy/` is a wildcard. A new [`Op`] or
 //! [`ObjectKind`] fails to compile here until someone decides its cells.
 
-pub(super) mod clipboard;
+mod clipboard;
+pub use clipboard::{MARKUP, RAW};
 mod deferred;
 
-use super::{Expect, ObjectKind, Op};
+use crate::{Expect, ObjectKind, Op};
 
 /// What `op` must do to an object of kind `kind` (decision 228).
 ///
@@ -16,7 +17,7 @@ use super::{Expect, ObjectKind, Op};
 /// # Example
 ///
 /// ```
-/// use pdfcer_core::xcut::{Expect, ObjectKind, Op, expect};
+/// use pdfcer_xcut::{Expect, ObjectKind, Op, expect};
 ///
 /// assert!(matches!(expect(Op::Copy, ObjectKind::Popup), Expect::Refused(_)));
 /// let cells = Op::ALL.len() * ObjectKind::ALL.len();

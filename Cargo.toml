@@ -85,6 +85,7 @@ members = [
     "crates/pdfcer-edit-error",
     "crates/pdfcer-pdfa-convert",
     "crates/pdfcer-region",
+    "crates/pdfcer-xcut",
     "crates/pdfcer-encrypt",
     "crates/pdfcer-raster",
     "crates/pdfcer-emf",
@@ -226,6 +227,7 @@ pdfcer-deskew = { path = "crates/pdfcer-deskew", version = "0.199.0" }
 pdfcer-edit-error = { path = "crates/pdfcer-edit-error", version = "0.199.0" }
 pdfcer-pdfa-convert = { path = "crates/pdfcer-pdfa-convert", version = "0.199.0" }
 pdfcer-region = { path = "crates/pdfcer-region", version = "0.199.0" }
+pdfcer-xcut = { path = "crates/pdfcer-xcut", version = "0.199.0" }
 pdfcer-encrypt = { path = "crates/pdfcer-encrypt", version = "0.199.0" }
 pdfcer-raster = { path = "crates/pdfcer-raster", version = "0.199.0" }
 pdfcer-print = { path = "crates/pdfcer-print" }

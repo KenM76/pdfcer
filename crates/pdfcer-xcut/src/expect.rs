@@ -68,8 +68,10 @@ impl fmt::Display for Expect {
 
 /// One declared difference between the dump before and after a
 /// [`Expect::Preserve`] operation. Anything not declared must be equal.
+///
+/// Not `#[non_exhaustive]`, on purpose: the gate test matches it exhaustively
+/// from `pdfcer-core`, so a new variant must break that match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum Change {
     /// The key's numbers move by exactly the operation's offset (x at even
     /// positions, y at odd), within 1e-9.
@@ -129,8 +131,9 @@ impl fmt::Display for Change {
 }
 
 /// The report counter a [`Change::Dropped`] key must be counted in.
+///
+/// Not `#[non_exhaustive]`, for the reason [`Change`] is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub enum Disclosure {
     /// `PasteOutcome::dropped_keys`, keyed by the key's name.
     PasteDroppedKeys,

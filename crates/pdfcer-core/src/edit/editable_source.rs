@@ -3,7 +3,6 @@
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, Removal};
 use crate::PdfVersion;
-use crate::crypto::PermissionBit;
 use crate::document::Document;
 use crate::editable::sealed::Sealed;
 use crate::editable::{EditableSource, ImportReport, diff};
@@ -87,10 +86,7 @@ impl EditSession {
     /// # }
     /// ```
     pub fn import_editable(&mut self, edited: &Document) -> Result<ImportReport, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
+        self.check_content_edit()?;
         let found = diff(&*self, edited);
         let mut objects = Vec::new();
         for (id, value) in found.writes(edited) {

@@ -1,6 +1,6 @@
 //! Replace a placed image's pixels in place (pdfcer-gui request G156).
 
-use super::{CommandKind, EditError, EditSession, ImageFit, ObjectWrite, PermissionBit};
+use super::{CommandKind, EditError, EditSession, ImageFit, ObjectWrite};
 use crate::image_import::ImportedImage;
 use crate::object::{ObjId, Object};
 use crate::vector::ImageObject;
@@ -62,10 +62,7 @@ impl EditSession {
         page_index: usize,
         object_index: usize,
     ) -> Result<ImageObject, EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
+        self.check_content_edit()?;
         let suppressed = self.core.base.suppressed_object_count();
         if suppressed > 0 {
             return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });

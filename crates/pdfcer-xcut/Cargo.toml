@@ -1,0 +1,21 @@
+[package]
+name = "pdfcer-xcut"
+description = "pdfcer cross-cutting coverage: the object-kind list, the operation list, the per-cell expectations and the annotation classifier of decision 228. Re-exported by pdfcer-core as `xcut`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "coverage", "annotation"]
+categories = ["parser-implementations"]
+
+# Depends on the model and the ce dimension recogniser, never on pdfcer-core.
+[dependencies]
+# ObjectGraph, Dict, Object.
+pdfcer-model.workspace = true
+# The measure-form test that makes an annotation a ce dimension.
+pdfcer-dimension.workspace = true

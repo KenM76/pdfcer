@@ -49,11 +49,11 @@ A `pdfcer-core::xcut` module with four parts, each closing a different hole:
 
 ```
 crates/pdfcer-core/src/xcut.rs              module doc: contract, links this decision
-crates/pdfcer-core/src/xcut/kind.rs         ObjectKind, ALL, id(), classify_annot()
-crates/pdfcer-core/src/xcut/op.rs           Op, ALL
-crates/pdfcer-core/src/xcut/expect.rs       Expect, Change, Disclosure
-crates/pdfcer-core/src/xcut/policy.rs       fn expect(op, kind) -> Expect (exhaustive over Op)
-crates/pdfcer-core/src/xcut/policy/*.rs     one exhaustive match over ObjectKind per Op group
+crates/pdfcer-xcut/src/kind.rs              ObjectKind, ALL, id(), classify_annot()
+crates/pdfcer-xcut/src/op.rs                Op, ALL
+crates/pdfcer-xcut/src/expect.rs            Expect, Change, Disclosure
+crates/pdfcer-xcut/src/policy.rs            fn expect(op, kind) -> Expect (exhaustive over Op)
+crates/pdfcer-xcut/src/policy/*.rs          one exhaustive match over ObjectKind per Op group
 crates/pdfcer-core/src/xcut/dump.rs         PropertyDump (canonical, renumber-proof)
 crates/pdfcer-core/src/xcut/carry.rs        clone_then_patch(): the only carry primitive
 crates/pdfcer-core/src/xcut/tests/*.rs      fixture, runner, matrix_doc, negative (#[cfg(test)])
