@@ -285,18 +285,12 @@ pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
 use std::collections::BTreeMap;
 
-use crate::annot_author::{
-    self, CaretSpec, FileAttachmentSpec, MarkupSpec, ScreenSpec, SoundSpec, TextAnnotSpec,
-};
+use crate::annot_author::{self, CaretSpec, FileAttachmentSpec, MarkupSpec};
 use crate::crypto::PermissionBit;
 // `Pass 292.0`: the stamp-parameter types live in `annot`, where the parse
 // they describe lives, and are re-exported here because `EditSession` is where
 // a caller meets them.
 pub use crate::annot::{StampLabelParameters, StampSizeSource};
-use crate::dimension::{
-    DimStandard, DimensionId, DimensionKind, DimensionModel, GroupId, NumberFormat, ScaleState,
-    Unit,
-};
 use crate::document::Document;
 use crate::font_embed_missing::{self, EmbedPlan, EmbedRequest};
 use crate::font_unembed::{self, UnembedPlan, UnembedRequest};
@@ -305,18 +299,13 @@ use crate::graph::ObjectGraph;
 use crate::image_import::ImportedImage;
 use crate::object::{Dict, Name, ObjId, Object, Stream};
 use crate::page_tree::{self, Page, PageSlot, PageTreeError};
-use crate::pageops::separation::SeparationPolicy;
-use crate::pageops::{DeletedPageLabels, ReorderedPageLabels};
 use crate::settings::{
     MAX_TAB_ROW_TOLERANCE, MIN_TAB_ROW_TOLERANCE, QuadPointOrder, RichStylePrecedence,
     WidgetTabTail,
 };
-#[cfg(feature = "signing")]
-use crate::sign::ltv::{DssReport, ValidationMaterial};
 use crate::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impact_of};
 
 use crate::span::ByteSpan;
-use crate::vector::Point;
 use crate::view::DocumentView;
 use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
@@ -441,7 +430,7 @@ pub struct OcrPageLayer<'a> {
 ///     include_bytes!("../../../fixtures/synthetic/hello.pdf").to_vec();
 /// let mut session = EditSession::new(Document::from_bytes(bytes.clone())?);
 ///
-/// session.set_page_rotation(0, 90)?;
+/// session.page_ops_mut().set_page_rotation(0, 90)?;
 /// assert!(session.is_modified());
 ///
 /// session.undo();
@@ -3948,6 +3937,7 @@ impl EditSession {
 mod tests {
     use super::*;
     use crate::annot::AnnotFlags;
+    use crate::annot_author::TextAnnotSpec;
 
     // -----------------------------------------------------------------
     // reset_form (§12.7.5.3)
