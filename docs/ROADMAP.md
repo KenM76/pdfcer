@@ -116,6 +116,15 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 934.0 — the free-XObject-name lookup, the text-walk dependency scan and the ce dimension group find-or-create leave `pdfcer-core` — SHIPPED `e15dee11` (merge into `x-filing`), 2026-12-23 (1980th filing; crate moves, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **23,041 -> 22,907** (-134 = 23,041 - 22,907). No `Cargo.toml` changed, so no `cargo tree` check was required. No `FEATURES.md` change (`xc: none "internal crate split, no capability change"`). Shells: core only; cli byte-identical; gui none. ("ce dimensions" = pdfcer-authored dimension objects.)
+- `2aa3ba76`: free-XObject-name lookup -> `pdfcer-session`. `6d3db322`: text-walk dependency scan -> `pdfcer-text-edit`. `d11fbbf6`: find-or-create a ce dimension group by name -> `pdfcer-dimension`. `e15dee11`: the merge (base `b675163e`; only docs differ between base and merge parent `dccf60f9`, so the worker's test run certifies the merged tree).
+- **Skipped, remaining debt:** `remove_encryption`, `unshare_form`, `scan_text_matches`, `set_objects_layer`, `paste_objects_unlayered` are already thin (1-10 line) forwarders; `embed_refusal` / `unembed_refusal` need core's encryption gate and certification check; `named_destination_reference` needs `EditError`; unifying `ObjectsLayerChange` with vector's `LayerMove` needs a `vector -> layers` edge that does not exist; `markup_author` and `xfa_sync` are already tiny host impls.
+- **Verification (engineer-reported), on `e15dee11`:** 6,151 passed / 0 failed (4,914 core + session + text-edit + dimension all-features; 1,237 `pdfcer-cli --test all`). clippy `-D warnings` workspace, rustfmt, rustdoc, crate-layering, code-structure, core-api-verbs, cross-cutting, public-fns-documented all green.
+- **CLI A/B base vs head:** 15 invocations byte-identical (`add-image` x3 incl. page-out-of-range refusal, `add-image-stamp`, `find-text` incl. nonexistent-text refusal, `edit-text`, `format-text`, `dimension-list`, `dimension-group`, `merge-document` both ways, `dimension-add`). Gap: the moved ce dimension group code is reached by the CLI only via paste; unit tests cover it.
+- `Pass 933.0`'s filing (`dccf60f9`) is pushed to `main` (per the engineer). **In flight: `Pass 935.0`** (delete the deprecated `forwarder: gui` `EditSession` forwarders that `pdfcer-gui` never calls, 76 of 176 by a grep of the GUI tree; migrate the ~30 workspace callers in the CLI and tests to the handle form). Next free `936.0`; decision `236`. Git, CI, backup not checked from here (no shell).
+
 ### Pass 933.0 — the pasted ce dimension carry body and the region report types leave `pdfcer-core` for `pdfcer-vector` — SHIPPED `b675163e` (merge into `x-filing`), 2026-12-23 (1979th filing; crate moves, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **23,412 -> 23,041** (-371 = 23,412 - 23,041). No manifest change, no new layering edge. No `FEATURES.md` change (`xc: none "internal crate move, no behaviour change"`). Shells: core only; cli unchanged (byte-identical output); gui none. ("ce dimensions" = pdfcer-authored dimension objects.)
@@ -752,7 +761,9 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (1948th filing; NEWEST): `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) FILED, both defect fixes, nothing started.** Items sit below, after the `Pass 899.0`-`903.0` pointer, ahead of `Pass 801.1-801.16`. `FEATURES.md`: no change (no capability box moves; any touched row gets `xc: none "defect fix, no new kind/op"` when the fix ships). Next free Pass `907.0`; decision `236`. Pass IDs `905.0`-`907.0` grep-checked unused across `docs/` before filing. Git, CI, GitHub and OneDrive not checked from here (no shell).
+> **Head (1980th filing; NEWEST): no queued item; `Pass 935.0` IN FLIGHT.** Delete the deprecated `forwarder: gui` `EditSession` forwarders `pdfcer-gui` never calls (76 of 176 by a grep of the GUI tree), migrating the ~30 workspace callers (CLI, tests) to the handle form. `Pass 934.0` shipped (see *Shipped*). Next free Pass `936.0`; decision `236`. `FEATURES.md`: no change. Engineer-reported; git and CI not checked from here (no shell).
+>
+> **Superseded head (1948th filing): `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) FILED, both defect fixes, nothing started.** Items sit below, after the `Pass 899.0`-`903.0` pointer, ahead of `Pass 801.1-801.16`. `FEATURES.md`: no change (no capability box moves; any touched row gets `xc: none "defect fix, no new kind/op"` when the fix ships). Next free Pass `907.0`; decision `236`. Pass IDs `905.0`-`907.0` grep-checked unused across `docs/` before filing. Git, CI, GitHub and OneDrive not checked from here (no shell).
 >
 > **Superseded head (1947th filing): `v0.199.0` PUBLISHED; no release in flight; Next up has no head item.** Tag on `7b27d87a`, CI run `50929753239` green; GitHub release 8 assets; OneDrive `pdfcer2` = 0.199.0, `pdfcer1` = 0.198.0 (**the next release writes `pdfcer1`**); crates.io not published (decision 231). Entry at the top of *Shipped*. `FEATURES.md`: no change. Next free Pass `905.0`; decision `236`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here.
 >

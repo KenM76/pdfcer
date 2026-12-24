@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-23 (1980th filing) — `Pass 934.0` SHIPPED, three `edit.rs` helpers leave core
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 933.0`'s filing (`dccf60f9`) is pushed to `main`. `Pass 934.0`, merge `e15dee11` (base `b675163e`): `2aa3ba76` free-XObject-name lookup -> `pdfcer-session`; `6d3db322` text-walk dependency scan -> `pdfcer-text-edit`; `d11fbbf6` find-or-create a ce dimension group by name -> `pdfcer-dimension`. Core **23,041 -> 22,907** (-134). No `Cargo.toml` change, so no `cargo tree` check.
+- **Verification:** 6,151 passed / 0 failed (4,914 core+session+text-edit+dimension all-features; 1,237 CLI `--test all`); clippy `-D warnings`, rustfmt, rustdoc, crate-layering, code-structure, core-api-verbs, cross-cutting, public-fns-documented green. CLI A/B base vs head: 15 invocations byte-identical; gap: moved ce dimension group code reached by CLI only via paste (unit-tested).
+- **Skipped, debt:** thin forwarders (`remove_encryption`, `unshare_form`, `scan_text_matches`, `set_objects_layer`, `paste_objects_unlayered`); `embed_refusal` / `unembed_refusal` (core encryption gate and certification check); `named_destination_reference` (`EditError`); `ObjectsLayerChange` vs vector `LayerMove` (needs absent `vector -> layers` edge); `markup_author`, `xfa_sync` (tiny host impls).
+- **In progress:** `Pass 935.0` (delete deprecated `forwarder: gui` forwarders `pdfcer-gui` never calls, 76 of 176; migrate ~30 CLI/test callers to handle form). Next free `936.0`, decision `236`.
+- **`FEATURES.md`: no rows change** (`xc: none "internal crate split, no capability change"`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-23 (1979th filing) — `Pass 933.0` SHIPPED, the pasted ce dimension carry body and the region report types leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Passes 931.0` and `932.0` are pushed to `main` (filing commit `06566ea4`), CI green. `Pass 933.0`, merge `b675163e`: `00a93993` (ce dimension paste carry body -> `pdfcer-vector` `verbs/paste_dimension_carry.rs`, generic over `SessionHost`; core keeps a thin call from `paste_clip_dimension`; dead `page_annotation_names` and an unused carry re-export in `xcut.rs` deleted), `f1d9cb0c` (`RegionExport` / `RegionReport` -> `pdfcer-vector` `verbs/region/report.rs`; core re-exports, `pageops::region` paths unchanged). Core **23,412 -> 23,041** (-371). No manifest change, no new edge.
