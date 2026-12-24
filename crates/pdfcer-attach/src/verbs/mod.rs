@@ -11,6 +11,7 @@ mod attachment_annot;
 mod clip;
 mod detach;
 mod handle;
+pub mod metadata_remove;
 pub use pdfcer_layers::verbs::{layer_delete, layer_folder, layer_order, layer_props};
 #[doc(hidden)]
 pub mod metadata_stage;

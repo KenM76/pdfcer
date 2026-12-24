@@ -41,10 +41,4 @@ impl EditSession {
     pub fn rollback(&mut self, checkpoint: Checkpoint) -> Result<Rollback, CheckpointError> {
         cp::rollback(self, checkpoint)
     }
-
-    /// How many commands were pushed after `checkpoint`; see
-    /// [`cp::pushed_since`].
-    pub(super) fn pushed_since(&self, checkpoint: &Checkpoint) -> usize {
-        cp::pushed_since(&self.core, checkpoint)
-    }
 }
