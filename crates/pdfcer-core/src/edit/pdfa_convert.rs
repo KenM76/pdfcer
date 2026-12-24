@@ -130,9 +130,7 @@ impl EditSession {
         conversion: &PdfaConversion,
         engines: PdfaEngines<'_>,
     ) -> Result<PdfaConversionReport, EditError> {
-        Ok(pdfcer_pdfa_convert::convert_to_pdfa_using(
-            self, level, conversion, engines,
-        )?)
+        pdfcer_pdfa_convert::convert_to_pdfa_using(self, level, conversion, engines)
     }
 }
 
