@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1986th filing) — `Pass 941.0` SHIPPED, object classification gets `pdfcer-xcut`; CI lint-header fix
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 941.0` (`8c050b2f`, `680454bd`, `e3e30e06`, `cf4b445b`, merge `20711830`): `ObjectKind`, `classify_annot`, `Op`, `Expect`, `Change`, `Disclosure` and the clipboard policy tables -> NEW crate `pdfcer-xcut` (depends on model + dimension only; core re-exports, gate/matrix tests stay in core; `check-cross-cutting.py` and decision 228's file map repointed; `#[non_exhaustive]` dropped from `Change` / `Disclosure`); ce-dimension lookup -> `pdfcer-region` (`RegionHost` exposes object graph + first page id); four copies of the encryption/certification guard -> one `check_content_edit`; fuzz lockfile. Core 17,093 -> 16,097 (-996); 62 crates.
+- **CI fix `c88dfca1`:** the 1985th filing's push (`5cd8982a`) turned CI's "repository audits" red: `check-engine-lint-policy.py` found `pdfcer-region` without the forbid-unsafe + deny-list header (and `pdfcer-xcut` without the deny list). Headers added; seven region counters now `saturating_add`. Root cause: the `940.0` worker's verify list had nine checks, not the full CI gate list, and the merged batch was pushed without the full list.
+- **Standing steps:** every new crate gets the engine lint header from its first commit; every merged worker batch runs the whole CI gate list before push.
+- **Skipped:** `batch.rs` (needs `FormsMut` / `AnnotationsMut` handle types out of core first); `optimize.rs` (already a thin driver; remainder is session internals).
+- **Verification:** clippy `-D warnings` clean; core + cli 5,847 / 0; xcut and region alone pass; xcut matrix gate passes, `docs/cross-cutting.md` byte-identical; 8 gates, `cargo doc`, nightly fuzz check, rustfmt clean. CLI A/B 3,408 cases (1,479 successes + 1,929 error paths) byte-identical, nothing masked.
+- **Owed:** `step_downsample` (preflight -> optimize layering exception). The 4x guard dedupe is CLOSED.
+- **In progress:** none. Next free `942.0`, decision `236` (none made). Next candidates: `batch.rs` after its handle types leave core; `step_downsample`; the rest of `edit.rs`.
+- **`FEATURES.md`: no rows change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-24 (1985th filing) — `Pass 940.0` SHIPPED, PDF/A steps, pasted anchors and region export leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 940.0` (`2ba4360c`, `ada5e15b`, `834b0008`, `733a8008`, `b84721f9`, merge `358b03e5`): PDF/A colour conversion, annotation baking, forbidden-annotation removal and appearance regeneration -> `pdfcer-pdfa-convert` (widened `PdfaHost`); `attach_pasted_anchors` -> `pdfcer-dimension` `verbs/paste_anchors.rs` (thin core wrapper); region export (`extract_region`, `RegionError`, band marking) -> NEW crate `pdfcer-region` behind `RegionHost` (tier 3; workspace, `crate-layering.toml`, six `ci.yml` lists; ce-dimension lookup stays in core: `xcut::classify_annot` has no domain crate); checked arithmetic added in moved steps; fuzz lockfile updated. Core 17,626 -> 17,093 (-533).
