@@ -117,8 +117,8 @@ pub mod text_edit;
 pub use pdfcer_preflight::transparency;
 pub use pdfcer_threed as threed;
 pub mod vector;
-pub use pdfcer_forms::widget_draw;
 pub use pdfcer_attach::wrapper;
+pub use pdfcer_forms::widget_draw;
 pub mod xcut;
 pub use pdfcer_xfa as xfa;
 
@@ -132,8 +132,8 @@ pub use pdfcer_model::{
     HEADER_SCAN_WINDOW, PdfError, PdfVersion, probe_cos_header, probe_file, probe_header,
 };
 pub use pdfcer_model::{
-    content, crypto, document, editable, filters, graph, lexer, linearization, object, objstm, page_tree,
-    parser, recover, span, view, writer, xref,
+    content, crypto, document, editable, filters, graph, lexer, linearization, object, objstm,
+    page_tree, parser, recover, span, view, writer, xref,
 };
 pub use pdfcer_pkix::{trust_chain, trust_store};
 pub use pdfcer_text::{

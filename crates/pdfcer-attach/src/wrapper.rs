@@ -111,7 +111,7 @@ pub fn detect<G: ObjectGraph + ?Sized>(graph: &G) -> WrapperInfo {
             continue;
         }
         info.is_wrapper = true;
-        info.payload_count += 1;
+        info.payload_count = info.payload_count.saturating_add(1);
         if info.payload_name.is_none() {
             // `/UF` in preference to `/F`: §7.11.3 makes `/UF` the Unicode
             // form, and a name shown to an operator should be the one the
@@ -169,8 +169,8 @@ impl WrapperInfo {
 )]
 mod tests {
     use super::*;
-    use pdfcer_model::document::Document;
     use pdfcer_forms::test_support::build_pdf_bytes;
+    use pdfcer_model::document::Document;
 
     fn doc_with_catalog(catalog: &str, extra: &[(u32, &str)]) -> Document {
         let mut objects: Vec<(u32, &str)> = vec![
