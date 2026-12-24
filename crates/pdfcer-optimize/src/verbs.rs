@@ -28,6 +28,7 @@ pub mod live;
 pub mod matte;
 pub mod plan;
 pub mod resubset;
+pub mod run;
 pub mod starts;
 pub mod unembed;
 

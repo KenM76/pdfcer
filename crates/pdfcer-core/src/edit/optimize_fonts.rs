@@ -4,27 +4,9 @@
 
 use super::optimize_cleanup::Fold;
 use super::{EditError, EditSession};
-use crate::optimize::verbs::unembed;
-use crate::optimize::{OptimizeError, OptimizePlan, OptimizeSettings};
+use crate::optimize::{OptimizeError, OptimizePlan};
 
 impl EditSession {
-    /// Plan [`OptimizeSettings::unembed`] into `plan`. A freed program is
-    /// dropped from the stream changes, since nothing is left to recompress.
-    pub(super) fn plan_unembed(
-        &self,
-        plan: &mut OptimizePlan,
-        settings: &OptimizeSettings,
-        notes: &mut Vec<String>,
-    ) {
-        unembed::plan_unembed(&self.core, plan, settings, notes);
-    }
-
-    /// [`OptimizeError::StalePlan`] when the fonts the plan unembeds would
-    /// now be planned differently.
-    pub(super) fn check_unembed_fresh(&self, plan: &OptimizePlan) -> Result<(), OptimizeError> {
-        unembed::check_unembed_fresh(&self.core, plan)
-    }
-
     /// Unembed the planned fonts into the run's undo entry; the number of
     /// fonts unembedded.
     pub(super) fn apply_unembed(

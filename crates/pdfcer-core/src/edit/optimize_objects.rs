@@ -7,21 +7,11 @@ use super::optimize_cleanup::Fold;
 use super::{EditSession, LayerContentPolicy};
 use crate::object::ObjId;
 use crate::optimize::objects::{DiscardObject, ObjectDiscard};
-use crate::optimize::verbs::discard_objects::{plan_discard_objects, self_measured, stage_item};
-use crate::optimize::{OptimizeError, OptimizeSettings};
+use crate::optimize::verbs::discard_objects::{self_measured, stage_item};
+use crate::optimize::OptimizeError;
 use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
 
 impl EditSession {
-    /// Every carrier of an object class `options` discards, each measured.
-    /// A certification forbidding deletions is noted by `plan_discard`.
-    pub(super) fn plan_discard_objects(
-        &self,
-        settings: &OptimizeSettings,
-        notes: &mut Vec<String>,
-    ) -> Vec<ObjectDiscard> {
-        plan_discard_objects(&self.core, settings, notes)
-    }
-
     /// Delete `items` inside the run `fold` is collecting, with every object
     /// only they reached. On a failure the whole run is undone.
     pub(super) fn apply_discard_objects(
