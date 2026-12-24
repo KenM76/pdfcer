@@ -268,4 +268,60 @@ impl<H: DimensionHost> DimensionsMut<'_, H> {
     ) -> Result<usize, H::Error> {
         Ok(crate::verbs::set_group_style(self.session, group, style)?)
     }
+
+    /// The id of the dimension group called `name`, creating it when the
+    /// document has none, and whether it was newly created (`Pass 120.4`,
+    /// `Pass 173.1`).
+    ///
+    /// Matched **by name**, because a [`GroupId`] means nothing in another
+    /// document. Two documents that both call a group "Site plan 1:200" are
+    /// asserting the same thing about it, and a paste that created a second
+    /// group of the same name would give the operator two identical entries in
+    /// their group list and no way to tell them apart.
+    ///
+    /// On a group it CREATES, `scale`, `standard` and `style` are carried
+    /// over from the incoming clip, each written only when it differs from a
+    /// fresh group's default so an uncalibrated source stamps no redundant
+    /// setting. The scale goes with its `format`: a scale without the format
+    /// that renders it is half an answer.
+    ///
+    /// # Why the destination's group wins
+    ///
+    /// A ce dimension's label is derived from its group's scale. Adopting an
+    /// incoming clip's scale into an existing group would silently change the
+    /// label of **every ce dimension already in that group** — objects that
+    /// were not part of the paste and whose operator did not ask for them to
+    /// move. So an existing group is authoritative about its own drawing and
+    /// the call returns `false`; the caller discloses that the pasted ce
+    /// dimension is measured at this document's scale.
+    ///
+    /// # Errors
+    ///
+    /// The refusals of [`Self::add_dimension_group`],
+    /// [`Self::set_group_scale`], [`Self::set_group_standard`] and
+    /// [`Self::set_group_style`].
+    pub fn find_or_create_group_with(
+        &mut self,
+        name: &str,
+        format: &NumberFormat,
+        scale: ScaleState,
+        standard: DimStandard,
+        style: crate::GroupStyle,
+    ) -> Result<(GroupId, bool), H::Error> {
+        let model = crate::verbs::read_model(self.session.core());
+        if let Some(existing) = model.groups().iter().find(|g| g.name == name) {
+            return Ok((existing.id, false));
+        }
+        let id = self.add_dimension_group(name, format.unit)?;
+        if scale != ScaleState::NeverSet || *format != format.unit.default_format() {
+            self.set_group_scale(id, scale, *format)?;
+        }
+        if standard != DimStandard::default() {
+            self.set_group_standard(id, standard)?;
+        }
+        if style != crate::GroupStyle::default() {
+            self.set_group_style(id, style)?;
+        }
+        Ok((id, true))
+    }
 }
