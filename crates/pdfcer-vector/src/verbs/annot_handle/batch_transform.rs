@@ -7,28 +7,28 @@
 //! single-target verb; the commands that applied fold into one entry and
 //! every member gets its own outcome.
 
-use super::AnnotationsMut;
-use super::{
-    AnnotationResize, AnnotationRotate, CommandKind, EditError, EditSession, MAX_UNDO_DEPTH,
-    ResizeOptions,
-};
-use crate::object::ObjId;
+use super::batch::host_refusal;
+use super::*;
+use pdfcer_session::apply::MAX_UNDO_DEPTH;
+use pdfcer_session::batch::BatchRefusal;
+use pdfcer_session::checkpoint::{abandon, checkpoint, pushed_since};
+use pdfcer_session::fold::coalesce;
 
 /// Per-member outcome of `annotations_mut().resize_annotations` or
-/// [`annotations_mut().rotate_annotations`](crate::edit::EditSession::annotations_mut) (and their previews).
+/// `annotations_mut().rotate_annotations` (and their previews).
 ///
 /// `results` is in input order with repeated ids removed (the first
 /// occurrence is kept), so each annotation is transformed at most once.
 /// A refused member left its annotation unchanged; the applied members are
-/// one undo entry.
+/// one undo entry. `E` is the host's refusal type.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
-pub struct AnnotationBatchOutcome<R> {
+pub struct AnnotationBatchOutcome<R, E> {
     /// One `(id, outcome)` per distinct id, in input order.
-    pub results: Vec<(ObjId, Result<R, EditError>)>,
+    pub results: Vec<(ObjId, Result<R, E>)>,
 }
 
-impl<R> AnnotationBatchOutcome<R> {
+impl<R, E> AnnotationBatchOutcome<R, E> {
     /// How many members applied.
     #[must_use]
     pub fn applied(&self) -> usize {
@@ -36,49 +36,47 @@ impl<R> AnnotationBatchOutcome<R> {
     }
 
     /// The members that refused, with the refusal, in input order.
-    pub fn refused(&self) -> impl Iterator<Item = (ObjId, &EditError)> {
+    pub fn refused(&self) -> impl Iterator<Item = (ObjId, &E)> {
         self.results
             .iter()
             .filter_map(|(id, r)| r.as_ref().err().map(|e| (*id, e)))
     }
 }
 
-impl EditSession {
-    /// Run `step` per target, keep what applied, fold it into one entry.
-    /// A member that fails after pushing is reverted on its own.
-    fn each_kept<T, R>(
-        &mut self,
-        targets: &[T],
-        kind: CommandKind,
-        mut step: impl FnMut(&mut Self, &T) -> (ObjId, Result<R, EditError>),
-    ) -> Result<AnnotationBatchOutcome<R>, EditError> {
-        if targets.len() > MAX_UNDO_DEPTH {
-            return Err(EditError::SelectionTooLargeForOneUndo {
-                targets: targets.len(),
-                limit: MAX_UNDO_DEPTH,
-            });
-        }
-        let start = self.checkpoint();
-        let mut results = Vec::with_capacity(targets.len());
-        for target in targets {
-            let member = self.checkpoint();
-            let (id, r) = step(self, target);
-            if r.is_err() && self.pushed_since(&member) > 0 {
-                self.abandon(member);
-            }
-            results.push((id, r));
-        }
-        let pushed = self.pushed_since(&start);
-        if pushed > 1 {
-            let _ = self.coalesce_last(pushed, kind);
-        }
-        Ok(AnnotationBatchOutcome { results })
+/// Run `step` per target, keep what applied, fold it into one entry.
+/// A member that fails after pushing is reverted on its own.
+fn each_kept<H: AnnotHost, T, R>(
+    host: &mut H,
+    targets: &[T],
+    kind: CommandKind,
+    mut step: impl FnMut(&mut H, &T) -> (ObjId, Result<R, H::Error>),
+) -> Result<AnnotationBatchOutcome<R, H::Error>, H::Error> {
+    if targets.len() > MAX_UNDO_DEPTH {
+        return Err(host_refusal(BatchRefusal::TooLarge {
+            targets: targets.len(),
+            limit: MAX_UNDO_DEPTH,
+        }));
     }
+    let start = checkpoint(host.core());
+    let mut results = Vec::with_capacity(targets.len());
+    for target in targets {
+        let member = checkpoint(host.core());
+        let (id, r) = step(host, target);
+        if r.is_err() && pushed_since(host.core(), &member) > 0 {
+            abandon(host, member);
+        }
+        results.push((id, r));
+    }
+    let pushed = pushed_since(host.core(), &start);
+    if pushed > 1 {
+        let _ = coalesce(host, pushed, kind);
+    }
+    Ok(AnnotationBatchOutcome { results })
 }
 
 /// `items` with later repeats of an id dropped, order kept.
 fn distinct<T: Clone>(items: &[T], id: impl Fn(&T) -> ObjId) -> Vec<T> {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     items
         .iter()
         .filter(|t| seen.insert(id(t)))
@@ -86,9 +84,9 @@ fn distinct<T: Clone>(items: &[T], id: impl Fn(&T) -> ObjId) -> Vec<T> {
         .collect()
 }
 
-impl AnnotationsMut<'_> {
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// **Scale several annotations** about one `anchor` by `(sx, sy)` as ONE
-    /// undo entry: the multi-selection form of [`resize_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::resize_annotation),
+    /// undo entry: the multi-selection form of [`Self::resize_annotation`],
     /// with that verb's rules for each member.
     ///
     /// Each target carries its own [`ResizeOptions`] (a stamp's options
@@ -100,7 +98,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// Only [`EditError::SelectionTooLargeForOneUndo`], for more than
+    /// Only the selection-too-large refusal, for more than
     /// [`MAX_UNDO_DEPTH`] distinct ids, before anything runs. Member
     /// refusals are in the outcome, not here.
     pub fn resize_annotations(
@@ -109,43 +107,43 @@ impl AnnotationsMut<'_> {
         anchor: (f64, f64),
         sx: f64,
         sy: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
+    ) -> Result<AnnotationBatchOutcome<AnnotationResize, H::Error>, H::Error> {
         let targets = distinct(targets, |t| t.0);
-        self.inner
-            .session
-            .each_kept(&targets, CommandKind::ResizeAnnotation, |s, &(id, opts)| {
+        each_kept(
+            self.session,
+            &targets,
+            CommandKind::ResizeAnnotation,
+            |s, &(id, opts)| {
                 (
                     id,
-                    s.annotations_mut()
-                        .resize_annotation(id, anchor, sx, sy, &opts),
+                    AnnotationsMut::new(s).resize_annotation(id, anchor, sx, sy, &opts),
                 )
-            })
+            },
+        )
     }
 
     /// **Rotate several annotations** about one `pivot` by `degrees`
     /// (counter-clockwise, default user space) as ONE undo entry: the
-    /// multi-selection form of [`rotate_annotation`](pdfcer_vector::verbs::annot_handle::AnnotationsMut::rotate_annotation), with that verb's
+    /// multi-selection form of [`Self::rotate_annotation`], with that verb's
     /// rules for each member. Partial results as for
     /// [`Self::resize_annotations`].
     ///
     /// # Errors
     ///
-    /// Only [`EditError::SelectionTooLargeForOneUndo`], before anything runs.
+    /// Only the selection-too-large refusal, before anything runs.
     pub fn rotate_annotations(
         &mut self,
         ids: &[ObjId],
         pivot: (f64, f64),
         degrees: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
+    ) -> Result<AnnotationBatchOutcome<AnnotationRotate, H::Error>, H::Error> {
         let ids = distinct(ids, |&id| id);
-        self.inner
-            .session
-            .each_kept(&ids, CommandKind::RotateAnnotation, |s, &id| {
-                (
-                    id,
-                    s.annotations_mut().rotate_annotation(id, pivot, degrees),
-                )
-            })
+        each_kept(self.session, &ids, CommandKind::RotateAnnotation, |s, &id| {
+            (
+                id,
+                AnnotationsMut::new(s).rotate_annotation(id, pivot, degrees),
+            )
+        })
     }
 
     /// What [`Self::resize_annotations`] would report for these arguments,
@@ -162,10 +160,10 @@ impl AnnotationsMut<'_> {
         anchor: (f64, f64),
         sx: f64,
         sy: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationResize>, EditError> {
-        let before = self.inner.session.checkpoint();
+    ) -> Result<AnnotationBatchOutcome<AnnotationResize, H::Error>, H::Error> {
+        let before = checkpoint(self.session.core());
         let out = self.resize_annotations(targets, anchor, sx, sy);
-        self.inner.session.abandon(before);
+        abandon(self.session, before);
         out
     }
 
@@ -180,10 +178,10 @@ impl AnnotationsMut<'_> {
         ids: &[ObjId],
         pivot: (f64, f64),
         degrees: f64,
-    ) -> Result<AnnotationBatchOutcome<AnnotationRotate>, EditError> {
-        let before = self.inner.session.checkpoint();
+    ) -> Result<AnnotationBatchOutcome<AnnotationRotate, H::Error>, H::Error> {
+        let before = checkpoint(self.session.core());
         let out = self.rotate_annotations(ids, pivot, degrees);
-        self.inner.session.abandon(before);
+        abandon(self.session, before);
         out
     }
 }

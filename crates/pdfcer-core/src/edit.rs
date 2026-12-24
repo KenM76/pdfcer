@@ -80,13 +80,14 @@ mod bake_appearances;
 mod flatten_transparency;
 mod text_capability;
 pub use bake_appearances::{BakeAppearancesOutcome, BakedAppearance, SkippedAppearance};
-mod batch;
 mod field_set;
 mod format_batch;
 mod rich_runs;
-pub use batch::AnnotationBatchMove;
-mod batch_transform;
-pub use batch_transform::AnnotationBatchOutcome;
+pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
+/// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
+/// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
+pub type AnnotationBatchOutcome<R> =
+    pdfcer_vector::verbs::annot_handle::AnnotationBatchOutcome<R, EditError>;
 mod block_text;
 mod checkpoint;
 mod claims;
