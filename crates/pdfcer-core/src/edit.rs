@@ -3772,6 +3772,7 @@ impl EditSession {
 )]
 mod tests {
     use super::*;
+    use crate::forms;
     use crate::annot::AnnotFlags;
     use crate::annot_author::TextAnnotSpec;
 
