@@ -6,21 +6,11 @@ use super::{EditError, EditSession};
 use crate::graph::ObjectGraph;
 use crate::object::ObjId;
 use crate::optimize::OptimizeError;
-use crate::optimize::cleanup::{CleanupOptions, CleanupPlan};
+use crate::optimize::cleanup::CleanupPlan;
 use crate::optimize::verbs::cleanup_session::{self, NamedDestError};
 pub(super) use crate::optimize::verbs::fold::Fold;
 
 impl EditSession {
-    /// What `options` would remove, with disclosures for what was not
-    /// checked appended to `notes`.
-    pub(super) fn plan_cleanup(
-        &self,
-        options: &CleanupOptions,
-        notes: &mut Vec<String>,
-    ) -> CleanupPlan {
-        cleanup_session::plan_cleanup(&self.core, options, notes)
-    }
-
     /// Commit `plan`'s removals, folding each verb's entry into one undo
     /// entry. Returns the objects removed or rewritten. On a failure every
     /// clean-up already committed is undone.

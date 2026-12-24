@@ -16,6 +16,7 @@ use crate::{
 };
 use pdfcer_model::object::{Dict, ObjId, Object, Stream};
 
+pub mod budget_run;
 pub mod catalog;
 pub mod cleanup;
 pub mod cleanup_session;
@@ -26,8 +27,10 @@ pub mod fold;
 pub mod gate;
 pub mod live;
 pub mod matte;
+pub mod merge_fragments;
 pub mod plan;
 pub mod resubset;
+pub mod run;
 pub mod starts;
 pub mod unembed;
 

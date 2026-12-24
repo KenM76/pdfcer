@@ -4,20 +4,9 @@
 use super::EditSession;
 use super::optimize_cleanup::Fold;
 use crate::doc_metadata::{MetadataItem, MetadataRemoveOptions};
-use crate::optimize::verbs::discard_items::plan_discard;
-use crate::optimize::{DiscardOptions, OptimizeError};
+use crate::optimize::OptimizeError;
 
 impl EditSession {
-    /// Every inventory item of a kind `options` discards, with the
-    /// disclosures the removal will need.
-    pub(super) fn plan_discard(
-        &self,
-        options: DiscardOptions,
-        notes: &mut Vec<String>,
-    ) -> Vec<MetadataItem> {
-        plan_discard(&self.core, options, notes)
-    }
-
     /// Remove `items` inside the run `fold` is collecting. On any failure
     /// the whole run is undone.
     pub(super) fn apply_discard(
