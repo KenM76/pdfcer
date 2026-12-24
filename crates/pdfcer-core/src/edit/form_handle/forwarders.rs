@@ -2,10 +2,8 @@
 
 use crate::edit::*;
 use crate::formclip::{FieldClipSet, FieldSetPasteOutcome, FieldSetPastePolicy};
-use crate::richtext::{FlatText, Run};
 use crate::xfa::{
-    LayoutPage, MergeOptions, MergedForm, PaintOptions, Template, XfaFieldRef, XfaFillOutcome,
-    XfaFonts,
+    LayoutPage, MergeOptions, MergedForm, PaintOptions, XfaFieldRef, XfaFillOutcome, XfaFonts,
 };
 
 // Deprecated forwarders: counted by `tools/check-forwarders.py`, not by the
@@ -29,18 +27,6 @@ impl EditSession {
         self.forms_mut().add_check_box(spec)
     }
 
-    /// Forwarder for `FormsMut::add_radio_button`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().add_radio_button`; forwarder: gui"
-    )]
-    pub fn add_radio_button(
-        &mut self,
-        spec: &NewRadioButton,
-    ) -> Result<FieldAuthorOutcome, EditError> {
-        self.forms_mut().add_radio_button(spec)
-    }
-
     /// Forwarder for `FormsMut::delete_field`.
     #[deprecated(
         since = "0.194.0",
@@ -50,27 +36,6 @@ impl EditSession {
         self.forms_mut().delete_field(fqn)
     }
 
-    /// Forwarder for `FormsMut::field_group_deletion_preview`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().field_group_deletion_preview`; forwarder: gui"
-    )]
-    pub fn field_group_deletion_preview(
-        &mut self,
-        fqn: &str,
-    ) -> Result<FieldGroupDeletion, EditError> {
-        self.forms_mut().field_group_deletion_preview(fqn)
-    }
-
-    /// Forwarder for `FormsMut::delete_field_group`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().delete_field_group`; forwarder: gui"
-    )]
-    pub fn delete_field_group(&mut self, fqn: &str) -> Result<FieldGroupDeletion, EditError> {
-        self.forms_mut().delete_field_group(fqn)
-    }
-
     /// Forwarder for `FormsMut::delete_widget`.
     #[deprecated(
         since = "0.194.0",
@@ -78,20 +43,6 @@ impl EditSession {
     )]
     pub fn delete_widget(&mut self, fqn: &str, index: usize) -> Result<FieldDeletion, EditError> {
         self.forms_mut().delete_widget(fqn, index)
-    }
-
-    /// Forwarder for `FormsMut::rotate_widget`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().rotate_widget`; forwarder: gui"
-    )]
-    pub fn rotate_widget(
-        &mut self,
-        fqn: &str,
-        index: usize,
-        degrees: i64,
-    ) -> Result<WidgetRotation, EditError> {
-        self.forms_mut().rotate_widget(fqn, index, degrees)
     }
 
     /// Forwarder for `FormsMut::edit_widget`.
@@ -145,39 +96,6 @@ impl EditSession {
         self.forms_mut().move_widget(fqn, index, dx, dy)
     }
 
-    /// Forwarder for `Forms::field_defaults`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms().field_defaults`; forwarder: gui"
-    )]
-    pub fn field_defaults(&self, source: &str) -> Result<FieldDefaults, EditError> {
-        self.forms().field_defaults(source)
-    }
-
-    /// Forwarder for `FormsMut::add_push_button`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().add_push_button`; forwarder: gui"
-    )]
-    pub fn add_push_button(
-        &mut self,
-        spec: &NewPushButton,
-    ) -> Result<FieldAuthorOutcome, EditError> {
-        self.forms_mut().add_push_button(spec)
-    }
-
-    /// Forwarder for `FormsMut::add_choice_field`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().add_choice_field`; forwarder: gui"
-    )]
-    pub fn add_choice_field(
-        &mut self,
-        spec: &NewChoiceField,
-    ) -> Result<FieldAuthorOutcome, EditError> {
-        self.forms_mut().add_choice_field(spec)
-    }
-
     /// Forwarder for `FormsMut::fill_text_field`.
     #[deprecated(
         since = "0.194.0",
@@ -214,81 +132,6 @@ impl EditSession {
             .fill_text_field_downgrading_rich_text(fqn, text)
     }
 
-    /// Forwarder for `FormsMut::fill_rich_text_field`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().fill_rich_text_field`; forwarder: gui"
-    )]
-    pub fn fill_rich_text_field(
-        &mut self,
-        fqn: &str,
-        rv: &str,
-        flat: crate::richtext::FlatText,
-    ) -> Result<RichFillOutcome, EditError> {
-        self.forms_mut().fill_rich_text_field(fqn, rv, flat)
-    }
-
-    /// Forwarder for `FormsMut::set_button_state`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().set_button_state`; forwarder: gui"
-    )]
-    pub fn set_button_state(
-        &mut self,
-        fqn: &str,
-        on_state: &str,
-    ) -> Result<ButtonOutcome, EditError> {
-        self.forms_mut().set_button_state(fqn, on_state)
-    }
-
-    /// Forwarder for `Forms::button_action`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms().button_action`; forwarder: gui"
-    )]
-    pub fn button_action(&self, fqn: &str) -> Result<ButtonActionState, EditError> {
-        self.forms().button_action(fqn)
-    }
-
-    /// Forwarder for `FormsMut::set_field_format`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().set_field_format`; forwarder: gui"
-    )]
-    pub fn set_field_format(
-        &mut self,
-        fqn: &str,
-        helper: Option<crate::form_script::FormatHelper>,
-    ) -> Result<FieldScriptChange, EditError> {
-        self.forms_mut().set_field_format(fqn, helper)
-    }
-
-    /// Forwarder for `FormsMut::set_field_validation`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().set_field_validation`; forwarder: gui"
-    )]
-    pub fn set_field_validation(
-        &mut self,
-        fqn: &str,
-        helper: Option<crate::form_script::AdvisoryHelper>,
-    ) -> Result<FieldScriptChange, EditError> {
-        self.forms_mut().set_field_validation(fqn, helper)
-    }
-
-    /// Forwarder for `FormsMut::set_field_calculation`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().set_field_calculation`; forwarder: gui"
-    )]
-    pub fn set_field_calculation(
-        &mut self,
-        fqn: &str,
-        helper: Option<crate::form_script::CalcHelper>,
-    ) -> Result<FieldScriptChange, EditError> {
-        self.forms_mut().set_field_calculation(fqn, helper)
-    }
-
     /// Forwarder for `FormsMut::set_button_action`.
     #[deprecated(
         since = "0.194.0",
@@ -300,77 +143,6 @@ impl EditSession {
         action: Option<ButtonAction>,
     ) -> Result<ButtonActionChange, EditError> {
         self.forms_mut().set_button_action(fqn, action)
-    }
-
-    /// Forwarder for `FormsMut::reset_form`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().reset_form`; forwarder: gui"
-    )]
-    pub fn reset_form(&mut self, only: Option<&[String]>) -> Result<ResetOutcome, EditError> {
-        self.forms_mut().reset_form(only)
-    }
-
-    /// Forwarder for `FormsMut::set_choice_value`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().set_choice_value`; forwarder: gui"
-    )]
-    pub fn set_choice_value(
-        &mut self,
-        fqn: &str,
-        selections: &[&str],
-    ) -> Result<FillOutcome, EditError> {
-        self.forms_mut().set_choice_value(fqn, selections)
-    }
-
-    /// Forwarder for `Forms::export_form_data`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms().export_form_data`; forwarder: gui"
-    )]
-    pub fn export_form_data(&self) -> Option<crate::fdf::FormData> {
-        self.forms().export_form_data()
-    }
-
-    /// Forwarder for `FormsMut::import_form_data`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().import_form_data`; forwarder: gui"
-    )]
-    pub fn import_form_data(
-        &mut self,
-        data: &crate::fdf::FormData,
-    ) -> Result<ImportOutcome, EditError> {
-        self.forms_mut().import_form_data(data)
-    }
-
-    /// Forwarder for `FormsMut::flatten_fields`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().flatten_fields`; forwarder: gui"
-    )]
-    pub fn flatten_fields(&mut self, names: Option<&[&str]>) -> Result<FlattenOutcome, EditError> {
-        self.forms_mut().flatten_fields(names)
-    }
-
-    /// Forwarder for `FormsMut::adopt_widget`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().adopt_widget`; forwarder: gui"
-    )]
-    pub fn adopt_widget(
-        &mut self,
-        widget: ObjId,
-        name: Option<&str>,
-    ) -> Result<AdoptOutcome, EditError> {
-        self.forms_mut().adopt_widget(widget, name)
-    }
-
-    /// Forwarder for `Forms::widget_rects`.
-    #[deprecated(since = "0.194.0", note = "use `forms().widget_rects`; forwarder: gui")]
-    pub fn widget_rects(&self, page_index: usize) -> Vec<(ObjId, [f64; 4])> {
-        self.forms().widget_rects(page_index)
     }
 
     /// Forwarder for `Forms::copy_field`.
@@ -392,39 +164,6 @@ impl EditSession {
         policy: &crate::formclip::FieldPastePolicy,
     ) -> Result<crate::formclip::FieldPasteOutcome, EditError> {
         self.forms_mut().paste_field(clip, page_index, rect, policy)
-    }
-
-    /// Forwarder for `FormsMut::cut_field`.
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().cut_field`; forwarder: gui"
-    )]
-    pub fn cut_field(&mut self, fqn: &str) -> Result<crate::formclip::FieldCut, EditError> {
-        self.forms_mut().cut_field(fqn)
-    }
-
-    /// Forwarder for [`FormsMut::move_widgets_each`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().move_widgets_each`; forwarder: gui"
-    )]
-    pub fn move_widgets_each(
-        &mut self,
-        moves: &[(&str, usize, f64, f64)],
-    ) -> Result<Vec<WidgetMove>, EditError> {
-        self.forms_mut().move_widgets_each(moves)
-    }
-
-    /// Forwarder for [`FormsMut::delete_widgets`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().delete_widgets`; forwarder: gui"
-    )]
-    pub fn delete_widgets(
-        &mut self,
-        boxes: &[(&str, usize)],
-    ) -> Result<Vec<FieldDeletion>, EditError> {
-        self.forms_mut().delete_widgets(boxes)
     }
 
     /// Forwarder for [`Forms::copy_fields`].
@@ -449,20 +188,6 @@ impl EditSession {
             .paste_fields(set, page_index, origin, policy)
     }
 
-    /// Forwarder for [`FormsMut::paste_fields_each`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().paste_fields_each`; forwarder: gui"
-    )]
-    pub fn paste_fields_each(
-        &mut self,
-        set: &FieldClipSet,
-        placements: &[(usize, (f64, f64))],
-        policy: &FieldSetPastePolicy,
-    ) -> Result<FieldSetPasteOutcome, EditError> {
-        self.forms_mut().paste_fields_each(set, placements, policy)
-    }
-
     /// Forwarder for [`FormsMut::move_widget_to_field`].
     #[deprecated(
         since = "0.194.0",
@@ -476,20 +201,6 @@ impl EditSession {
     ) -> Result<WidgetRegroup, EditError> {
         self.forms_mut()
             .move_widget_to_field(fqn, index, target_fqn)
-    }
-
-    /// Forwarder for [`FormsMut::fill_rich_text_field_runs`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().fill_rich_text_field_runs`; forwarder: gui"
-    )]
-    pub fn fill_rich_text_field_runs(
-        &mut self,
-        fqn: &str,
-        runs: &[Run],
-        flat: FlatText,
-    ) -> Result<RichFillOutcome, EditError> {
-        self.forms_mut().fill_rich_text_field_runs(fqn, runs, flat)
     }
 
     /// Forwarder for [`FormsMut::turn_widget`].
@@ -506,20 +217,6 @@ impl EditSession {
         self.forms_mut().turn_widget(fqn, index, degrees)
     }
 
-    /// Forwarder for [`FormsMut::fill_xfa_field`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().fill_xfa_field`; forwarder: gui"
-    )]
-    pub fn fill_xfa_field(
-        &mut self,
-        path: &[usize],
-        value: &str,
-        opts: &MergeOptions,
-    ) -> Result<XfaFillOutcome, EditError> {
-        self.forms_mut().fill_xfa_field(path, value, opts)
-    }
-
     /// Forwarder for [`FormsMut::fill_xfa_field_at`].
     #[deprecated(
         since = "0.194.0",
@@ -532,23 +229,6 @@ impl EditSession {
         opts: &MergeOptions,
     ) -> Result<XfaFillOutcome, EditError> {
         self.forms_mut().fill_xfa_field_at(field, value, opts)
-    }
-
-    /// Forwarder for [`FormsMut::materialize_xfa`].
-    #[deprecated(
-        since = "0.194.0",
-        note = "use `forms_mut().materialize_xfa`; forwarder: gui"
-    )]
-    pub fn materialize_xfa(
-        &mut self,
-        template: &Template,
-        pages: &[LayoutPage],
-        paint: &PaintOptions,
-        fonts: &XfaFonts,
-        signatures: XfaSignatures,
-    ) -> Result<XfaMaterializeOutcome, EditError> {
-        self.forms_mut()
-            .materialize_xfa(template, pages, paint, fonts, signatures)
     }
 
     /// Forwarder for [`FormsMut::materialize_merged_xfa`].
