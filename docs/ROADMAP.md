@@ -116,6 +116,20 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 944.0 — markup respan, downsample fixup and compare marks leave `pdfcer-core` — SHIPPED merge `eb5b17b4` (base `08bb16ca`), 2026-12-24 (1989th filing; relocation, no capability)
+
+**Verdict.** Pure relocation, no behaviour change. Core production lines **15,135 -> 14,620** (-515 = 15,135 - 14,620; counted with comments; **6,616 code-only**). No new crate; four new layering edges (below). Public paths and error variants unchanged. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
+- `aad94271`: re-spanning a text markup -> `pdfcer-vector`. Reuses `ReshapeError`, which gains two variants.
+- `ffeb68bb`: the downsample fixup step -> `pdfcer-optimize`, not preflight: a preflight -> optimize edge would be a cycle (optimize -> fontsub -> preflight), so an **optimize -> preflight** edge was added instead.
+- `e921ab9d`: marking a comparison onto a session -> `pdfcer-compare` behind `CompareMarkHost`. New edges compare -> annot, forms, text-edit, vector; only core depends on compare, so no cycle. `ResultError` and `MarkComparisonError` are now generic over the host error and core aliases them at `EditError`, so public paths and variants are unchanged. Two `mark_comparison` tests moved onto a stub host.
+- `ac43d947`: intra-doc link fix. `462a7df6`: `fuzz/Cargo.lock` follows the new compare and optimize edges. `eb5b17b4`: merge.
+- **Facade floor reached.** The re-survey found nothing left in core that moves cleanly. The largest non-`edit.rs` file is `pdfa_convert.rs` at 196 code lines, already a `PdfaHost` impl plus a wrapper; `edit.rs` is the session facade. Further reduction would be restructuring the facade, not relocation.
+- **Layering:** 62 crates, 78 edges.
+- **CLI A/B:** 136 invocations (respan-markup incremental and full; compare including `--visual` and `--output`; `preflight --fix` downsampling on 40 image fixtures), error paths included (bad page, bad index, bad quads, locked, certified, not a PDF, output overwriting an input). All matched; the 107 output PDFs were byte-identical.
+- **Verification (engineer-reported, merge `eb5b17b4`):** workspace clippy `-D warnings` clean; tests pass for core (1,239 integration, 3,736 unit), cli, vector, optimize, compare; rustdoc with broken links denied and the fuzz check clean; CI gate list ran 37 checks, only `check-commits-filed` failed, expected before this filing.
+- **CI fix `89188cf4`:** CI's `cargo fmt --check` went red on the 943.0 docs push (`08bb16ca`). Four lines were unformatted: `pdfcer-core` `edit.rs`, `pdfcer-deskew` `lib.rs`, `pdfcer-vector` `verbs/mod.rs` and `verbs/annot_handle/mod.rs`. The 943.0 and 944.0 workers reported "rustfmt clean on changed files" but had checked a subset in a nested worktree. Now `rustfmt --edition 2024 --check` over every tracked `crates/*.rs` passes. **Standing step added to `NEXT_SESSION.md`.**
+- Next free `945.0`; decision `236` (none made). Git, CI, backup not checked from here (no shell).
+
 ### Pass 943.0 — batch edits, metadata removal and orphan-image drop leave `pdfcer-core` — SHIPPED merge `218abc41` (base `7c5a1f4c`), 2026-12-24 (1988th filing; relocation, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **15,729 -> 15,135** (-594 = 15,729 - 15,135). No new crate, no new layering edge. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.

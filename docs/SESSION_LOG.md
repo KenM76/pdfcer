@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1989th filing) — `Pass 944.0` SHIPPED, markup respan, downsample fixup and compare marks leave core; CI rustfmt fix
+
+- **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 944.0` (`aad94271`, `ffeb68bb`, `e921ab9d`, `ac43d947`, `462a7df6`, merge `eb5b17b4`, base `08bb16ca`): text-markup respan -> `pdfcer-vector` (`ReshapeError` +2 variants); downsample fixup -> `pdfcer-optimize` (new edge optimize -> preflight, because preflight -> optimize would cycle through fontsub); comparison marking -> `pdfcer-compare` behind `CompareMarkHost` (new edges compare -> annot, forms, text-edit, vector; `ResultError` / `MarkComparisonError` generic over the host error, core aliases at `EditError`; two tests moved to a stub host). Core 15,135 -> 14,620 (-515; 6,616 code-only). 62 crates, 78 edges.
+- **Finding: core is at its facade floor.** Nothing left moves cleanly; largest non-`edit.rs` file is `pdfa_convert.rs` (196 code lines, already host impl plus wrapper). Further reduction means restructuring the `EditSession` facade, which is a design decision, not a relocation pass.
+- **CI fix `89188cf4`:** `cargo fmt --check` was red on the 943.0 docs push (`08bb16ca`); four unformatted lines (core `edit.rs`, deskew `lib.rs`, vector `verbs/mod.rs`, `verbs/annot_handle/mod.rs`). Workers checked only changed files in a nested worktree. Now `rustfmt --edition 2024 --check` over all tracked `crates/*.rs` passes. New standing step: run that over `git ls-files 'crates/*.rs'` before every push.
+- **Verification:** clippy `-D warnings`, rustdoc (broken links denied), fuzz check clean; tests pass for core (1,239 integration, 3,736 unit), cli, vector, optimize, compare; 37 CI checks, only `check-commits-filed` red (pre-filing). CLI A/B 136 invocations incl. error paths, 107 output PDFs byte-identical.
+- **In progress:** none. Next free `945.0`, decision `236` (none made).
+- **`FEATURES.md`: no rows change** (`xc: none`). Edited: `ROADMAP.md`, this log, `NEXT_SESSION.md`.
+
 ## 2026-12-24 (1988th filing) — `Pass 943.0` SHIPPED, batch edits, metadata removal and orphan-image drop leave core
 
 - **Filed (engineer-reported; no shell: no git/CI/backup state checked):** `Pass 943.0` (`3640f544`, `b97e78e8`, `eb5845f7`, `35d70d36`, `46cb35ef`, `0ac2499c`, merge `218abc41`, base `7c5a1f4c`): batch widget move/delete -> forms handle; batch annotation move/delete and resize/rotate -> vector handle (`AnnotationBatchOutcome<R>` alias stays in core); `drop_replaced_image` -> `pdfcer-deskew`; metadata removal -> `pdfcer-attach` behind one-method `MetadataRemoveHost` (core keeps the host impl). Dead `deletion_preflight`, `abandon`, `pushed_since` removed. Core 15,729 -> 15,135 (-594); no new crate or edge.
