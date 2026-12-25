@@ -1,15 +1,11 @@
-//! Resize, rotate, skew or mirror objects inside a form XObject (pdfcer-gui
-//! requests G144, G180): the form-scoped twins of `transform_objects` and
-//! `transform_objects_each`.
+//! Resize, rotate, skew or mirror objects inside a form XObject.
 
-use super::ObjectsMut;
-use super::{EditError, FormSurgeryOutcome};
-use crate::vector::{Matrix, TransformOptions};
-
-impl ObjectsMut<'_> {
+use super::*;
+use crate::{FormSurgeryOutcome, Matrix, TransformOptions};
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Transform objects inside a form XObject by one page-space matrix**
     /// — `Self::transform_objects` addressed by
-    /// [`crate::vector::PageObjects::leaves`] index.
+    /// [`crate::PageObjects::leaves`] index.
     ///
     /// `matrix` is in page space exactly as for the page verb (compose a
     /// pivot with [`Matrix::about`]); the form is decomposed from the matrix
@@ -34,20 +30,20 @@ impl ObjectsMut<'_> {
         leaf_indices: &[usize],
         matrix: Matrix,
         options: TransformOptions,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::form_transform::transform_objects_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::form_transform::transform_objects_in_form(
             &mut *self.session,
             page_index,
             leaf_indices,
             matrix,
             options,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Transform objects inside a form XObject, each by its own page-space
     /// matrix**, as ONE undoable command — `Self::transform_objects_each`
-    /// addressed by [`crate::vector::PageObjects::leaves`] index.
+    /// addressed by [`crate::PageObjects::leaves`] index.
     ///
     /// `transforms` holds `(leaf_index, matrix)`; each matrix is in page space
     /// as for [`Self::transform_objects_in_form`]. Leaves, the in-place reach
@@ -64,13 +60,13 @@ impl ObjectsMut<'_> {
         page_index: usize,
         transforms: &[(usize, Matrix)],
         options: TransformOptions,
-    ) -> Result<FormSurgeryOutcome, EditError> {
-        pdfcer_vector::verbs::form_transform::transform_objects_each_in_form(
+    ) -> Result<FormSurgeryOutcome, H::Error> {
+        crate::verbs::form_transform::transform_objects_each_in_form(
             &mut *self.session,
             page_index,
             transforms,
             options,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

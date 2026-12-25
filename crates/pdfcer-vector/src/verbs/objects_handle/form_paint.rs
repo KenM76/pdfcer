@@ -1,19 +1,14 @@
-//! Colour, line width, dash and opacity for paths inside a form XObject
-//! (pdfcer-gui request G142): the form-scoped twins of `set_object_paint`
-//! and `set_object_stroke_style`.
+//! Colour, line width, dash and opacity for paths inside a form XObject.
 
-use super::ObjectsMut;
-use super::{EditError, FormPaintOutcome};
-use crate::vector::StrokeStyle;
-#[cfg(doc)]
-use {super::EditSession, crate::vector::VectorEditError};
-
-impl ObjectsMut<'_> {
+use super::*;
+use crate::StrokeStyle;
+use crate::outcome::FormPaintOutcome;
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Recolour paths inside a form XObject** — the form-scoped twin of
     /// `Self::set_object_paint`, with its refusals (spot or calibrated
     /// inks by name, patterns, non-paths), reported by leaf index.
     ///
-    /// `leaf_indices` index [`crate::vector::PageObjects::leaves`] and must
+    /// `leaf_indices` index [`crate::PageObjects::leaves`] and must
     /// all lie in one invocation of one form, as for
     /// `Self::move_objects_in_form`. The edit is in place: it changes every
     /// place the form is drawn, and [`FormPaintOutcome::reach`] says how many
@@ -28,17 +23,17 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         leaf_indices: &[usize],
-        fill: Option<pdfcer_forms::annot_author::Color>,
-        stroke: Option<pdfcer_forms::annot_author::Color>,
-    ) -> Result<FormPaintOutcome, EditError> {
-        pdfcer_vector::verbs::form_paint::set_object_paint_in_form(
+        fill: Option<Color>,
+        stroke: Option<Color>,
+    ) -> Result<FormPaintOutcome, H::Error> {
+        crate::verbs::form_paint::set_object_paint_in_form(
             &mut *self.session,
             page_index,
             leaf_indices,
             fill,
             stroke,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Set line width, dash and/or opacity of paths inside a form
@@ -60,13 +55,13 @@ impl ObjectsMut<'_> {
         page_index: usize,
         leaf_indices: &[usize],
         style: &StrokeStyle,
-    ) -> Result<FormPaintOutcome, EditError> {
-        pdfcer_vector::verbs::form_paint::set_object_stroke_style_in_form(
+    ) -> Result<FormPaintOutcome, H::Error> {
+        crate::verbs::form_paint::set_object_stroke_style_in_form(
             &mut *self.session,
             page_index,
             leaf_indices,
             style,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

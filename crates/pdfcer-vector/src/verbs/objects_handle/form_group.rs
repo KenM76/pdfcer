@@ -1,19 +1,13 @@
-//! Grouping and ungrouping **inside** a form XObject: groups within groups.
-//! The bodies are `pdfcer_vector::verbs::form_group`.
+//! Grouping and ungrouping inside a form XObject: groups within groups.
 
-#[cfg(doc)]
-use super::{CommandKind, EditSession};
-use super::{EditError, ObjectsMut};
-#[cfg(doc)]
-use crate::vector::{FormLeaf, GroupError};
-use pdfcer_vector::group_shape::{FormGroupOutcome, FormUngroupOutcome};
-
-impl ObjectsMut<'_> {
+use super::*;
+use crate::group_shape::{FormGroupOutcome, FormUngroupOutcome};
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// Group objects that are **inside a form XObject** into a new form
     /// painted from that form — a group within a group. One command, one
     /// undo entry ([`CommandKind::GroupObjects`]).
     ///
-    /// `leaf_indices` index [`crate::vector::PageObjects::leaves`] and must
+    /// `leaf_indices` index [`crate::PageObjects::leaves`] and must
     /// all lie in one invocation of one form, as for
     /// `Self::move_objects_in_form`. The new group is built exactly as
     /// [`Self::group_objects`] builds one and is bound in the containing
@@ -44,13 +38,13 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         leaf_indices: &[usize],
-    ) -> Result<FormGroupOutcome, EditError> {
-        pdfcer_vector::verbs::form_group::group_objects_in_form(
+    ) -> Result<FormGroupOutcome, H::Error> {
+        crate::verbs::form_group::group_objects_in_form(
             &mut *self.session,
             page_index,
             leaf_indices,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 
     /// **Ungroup inside a form**: dissolve the form the leaf at `leaf_index`
@@ -82,12 +76,8 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         leaf_index: usize,
-    ) -> Result<FormUngroupOutcome, EditError> {
-        pdfcer_vector::verbs::form_group::ungroup_form_in_form(
-            &mut *self.session,
-            page_index,
-            leaf_index,
-        )
-        .map_err(EditError::from)
+    ) -> Result<FormUngroupOutcome, H::Error> {
+        crate::verbs::form_group::ungroup_form_in_form(&mut *self.session, page_index, leaf_index)
+            .map_err(H::Error::from)
     }
 }

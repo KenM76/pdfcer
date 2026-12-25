@@ -1,15 +1,8 @@
-//! Grouping page objects into a form XObject and ungrouping a form
-//! (pdfcer-gui request G280).
+//! Grouping page objects into a form XObject and ungrouping a form.
 
-#[cfg(doc)]
-use super::CommandKind;
-use super::EditError;
-use super::ObjectsMut;
-#[cfg(doc)]
-use crate::vector::GroupError;
-use pdfcer_vector::group_shape::{GroupOutcome, UngroupOutcome};
-
-impl ObjectsMut<'_> {
+use super::*;
+use crate::group_shape::{GroupOutcome, UngroupOutcome};
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// Group page objects into **one form XObject** painted by one `Do` —
     /// one command, one undo entry ([`CommandKind::GroupObjects`]). Indices
     /// are into `Self::page_objects``(page_index).objects`; order and
@@ -26,7 +19,7 @@ impl ObjectsMut<'_> {
     /// The form has no `/Group` entry (it is not a transparency group), a
     /// `/BBox` enclosing its members' paint, `/Resources` naming only what
     /// its content uses, and a `/PieceInfo` `/pdfcer` marker
-    /// ([`crate::vector::is_group_form`]). It is bound in the page's
+    /// ([`crate::is_group_form`]). It is bound in the page's
     /// `/XObject` resources under a free `pdfcerG<n>` name.
     ///
     /// # Errors
@@ -38,7 +31,7 @@ impl ObjectsMut<'_> {
     ///   marked-content section (an `/OC` layer, a tagged element) than the
     ///   front-most member, or whose own bytes set one.
     /// - [`GroupError::NotInvertible`] under a degenerate transform.
-    /// - [`crate::vector::VectorEditError::ObjectOutOfRange`] and
+    /// - [`crate::VectorEditError::ObjectOutOfRange`] and
     ///   `OverlappingObjectSpans` (as [`GroupError::Edit`]).
     /// - [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
     ///   and the encryption and certification guards.
@@ -46,9 +39,9 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         object_indices: &[usize],
-    ) -> Result<GroupOutcome, EditError> {
-        pdfcer_vector::verbs::group::group_objects(&mut *self.session, page_index, object_indices)
-            .map_err(EditError::from)
+    ) -> Result<GroupOutcome, H::Error> {
+        crate::verbs::group::group_objects(&mut *self.session, page_index, object_indices)
+            .map_err(H::Error::from)
     }
 
     /// **Ungroup**: replace the `Do` painting a form XObject with the form's
@@ -89,8 +82,8 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         object_index: usize,
-    ) -> Result<UngroupOutcome, EditError> {
-        pdfcer_vector::verbs::group::ungroup_form(&mut *self.session, page_index, object_index)
-            .map_err(EditError::from)
+    ) -> Result<UngroupOutcome, H::Error> {
+        crate::verbs::group::ungroup_form(&mut *self.session, page_index, object_index)
+            .map_err(H::Error::from)
     }
 }

@@ -1,13 +1,11 @@
-//! Several form fields copied and pasted as one: one shared closure on the
-//! way out, one all-or-nothing undo entry on the way in.
+//! Several form fields copied and pasted as one.
 
-use super::{Forms, FormsMut};
-
-use super::EditError;
+use super::prelude::*;
+use super::{Forms, FormsHost, FormsMut};
 use crate::formclip::{FieldClipSet, FieldSetPasteOutcome, FieldSetPastePolicy};
-use pdfcer_forms::verbs::paste_field_set::paste_placed;
+use crate::verbs::paste_field_set::paste_placed;
 
-impl<'a> Forms<'a> {
+impl<H: FormsHost> Forms<'_, H> {
     /// **Copy several form fields as one clip** (`Pass 587.0`).
     ///
     /// The fields share one object closure, so a font, appearance or action
@@ -22,15 +20,15 @@ impl<'a> Forms<'a> {
     /// [`EditError::FieldHasNoWidget`], [`EditError::SignedFieldNotCopyable`]
     /// — and [`EditError::Clip`] with `ClipTooLarge` for more than
     /// [`MAX_CLIP_SET_FIELDS`](crate::formclip::MAX_CLIP_SET_FIELDS) fields or a closure over the object ceiling.
-    pub fn copy_fields(self, fqns: &[&str]) -> Result<FieldClipSet, EditError> {
-        Ok(pdfcer_forms::verbs::field_read::copy_fields(
-            &self.session.core,
+    pub fn copy_fields(self, fqns: &[&str]) -> Result<FieldClipSet, H::Error> {
+        Ok(crate::verbs::field_read::copy_fields(
+            self.session.core(),
             fqns,
         )?)
     }
 }
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// **Paste several copied form fields onto a page** as ONE undoable
     /// command, all or nothing (`Pass 587.0`).
     ///
@@ -70,13 +68,13 @@ impl FormsMut<'_> {
         page_index: usize,
         origin: (f64, f64),
         policy: &FieldSetPastePolicy,
-    ) -> Result<FieldSetPasteOutcome, EditError> {
+    ) -> Result<FieldSetPasteOutcome, H::Error> {
         let Some(bbox) = set.bbox() else {
             return Ok(FieldSetPasteOutcome::empty());
         };
         let delta = (origin.0 - bbox.llx, origin.1 - bbox.lly);
         Ok(paste_placed(
-            self.session,
+            &mut *self.session,
             set,
             &vec![(page_index, delta); set.len()],
             policy,
@@ -96,7 +94,7 @@ impl FormsMut<'_> {
     /// [`FieldSetPastePolicy::AdditionalWidgets`] every widget of a member
     /// takes that member's placement.
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use pdfcer_core::edit::EditSession;
     /// # use pdfcer_core::formclip::FieldSetPastePolicy;
     /// # fn demo(s: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
@@ -119,13 +117,14 @@ impl FormsMut<'_> {
         set: &FieldClipSet,
         placements: &[(usize, (f64, f64))],
         policy: &FieldSetPastePolicy,
-    ) -> Result<FieldSetPasteOutcome, EditError> {
+    ) -> Result<FieldSetPasteOutcome, H::Error> {
         if placements.len() != set.len() {
-            return Err(EditError::PastePlacementsCount {
+            return Err(FormEditError::from(PasteRefusal::PastePlacementsCount {
                 fields: set.len(),
                 placements: placements.len(),
-            });
+            })
+            .into());
         }
-        Ok(paste_placed(self.session, set, placements, policy)?)
+        Ok(paste_placed(&mut *self.session, set, placements, policy)?)
     }
 }
