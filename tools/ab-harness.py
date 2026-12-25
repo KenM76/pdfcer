@@ -51,6 +51,28 @@ WHAT IS COMPARED
   fixtures/synthetic/ (a form edit on a form fixture, a vector-node edit on a
   vector fixture); every other case runs on every fixture.
 
+COVERAGE
+  Every top-level subcommand runs in at least one case except these, which cannot
+  run offline and deterministically on synthetic fixtures (tools/ab-harness.py
+  --list-cases lists the rest):
+    needs the OS clipboard (parallel workers race on one shared clipboard):
+      copy-page, paste-clipboard
+    needs a printer or print spooler (none on a CI host):
+      print, print-preview, printer-properties, list-printers, list-paper-sizes,
+      list-finishing
+    needs the network:
+      timestamp (a TSA URL), fetch-ocr-models
+    needs a recognition engine and a model file:
+      ocr
+    random key material on every run, so no two runs can match:
+      create-digital-id
+  encrypt, encrypt-then-decrypt, encrypt-permissions-only and set-permissions
+  write random salts, so their raw bytes are skipped and the case compares the
+  output decrypted by remove-encryption of the same binary. Cases whose refusal
+  is the point (for example move-widget-to-field into the field it is already in,
+  set-marker-color on a subtype with no marker colour, text-run-merge across a
+  marked-content boundary) compare the refusal's exit code and text.
+
 RUN-TO-RUN VARIANCE, AND WHEN /ID AND DATES ARE NORMALISED
   A PDF written by pdfcer can carry a fresh /ID or a timestamp on every run, so
   two correct binaries can differ byte for byte. The harness never assumes
@@ -69,7 +91,7 @@ RUN-TO-RUN VARIANCE, AND WHEN /ID AND DATES ARE NORMALISED
                                         normalisation (and listed as "normalised").
                                         If it does not, the variance is unexplained
                                         and the run FAILS.
-  Cases marked nondeterministic in CASES (random salts: encryption) are compared on exit code and stdout/stderr only; their output files are skipped and the report says so.
+  Cases marked nondeterministic in CASES (random salts: encryption) are compared on exit code and stdout/stderr, plus the files the case names in keep (the decrypted result, written by the same binary on both sides); every other output file is skipped and the report says so.
 
   to-pdfa stamps the wall clock in exactly four places and nothing else varies
   between two runs: the Info /CreationDate and /ModDate, the XMP
@@ -111,6 +133,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TIMEOUT_S = 180
 FIX_ROOT = ROOT / "fixtures" / "synthetic"
+ASSET_ROOT = Path(tempfile.gettempdir()) / "pdfcer-ab-assets"  # tiny SVG / EMF / WAV / text inputs, written by make_assets()
+
+
+def make_assets() -> None:
+    """Synthetic inputs for the add-svg, add-emf, add-sound and attach cases; the bytes are fixed so both sides see the same file."""
+    import struct
+    ASSET_ROOT.mkdir(parents=True, exist_ok=True)
+    (ASSET_ROOT / "note.txt").write_bytes(b"ab harness attachment\n")
+    (ASSET_ROOT / "mark.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20">'
+        '<rect x="2" y="2" width="36" height="16" fill="#cc2200"/></svg>', encoding="utf8")
+    le = lambda *v: b"".join(struct.pack("<i", x) for x in v)
+    recs = [(0x27, le(1, 0, 0x0000FF, 0)), (0x25, le(1)), (0x2B, le(100, 100, 500, 300))]
+    body = b"".join(struct.pack("<II", k, 8 + len(f)) + f for k, f in recs)
+    emf = le(1, 108, 0, 0, 999, 499, 0, 0, 9999, 4999) + b" EMF" + le(0x10000, 108 + len(body) + 20)
+    emf += le(len(recs) + 2, 8, 0, 0, 0) + le(1000, 1000, 100, 100, 0, 0, 0, 100000, 100000) + body + le(0x0E, 20, 0, 16, 20)
+    (ASSET_ROOT / "mark.emf").write_bytes(emf)
+    import base64
+    tri = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0)
+    (ASSET_ROOT / "tri.gltf").write_text(
+        '{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"name":"tri"}],'
+        '"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],'
+        '"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],'
+        '"bufferViews":[{"buffer":0,"byteLength":36}],'
+        '"buffers":[{"byteLength":36,"uri":"data:application/octet-stream;base64,' + base64.b64encode(tri).decode() + '"}]}', encoding="utf8")
+    pcm = bytes(range(0, 256, 4)) * 4
+    (ASSET_ROOT / "tone.wav").write_bytes(
+        b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 8000, 1, 8) + b"data" + struct.pack("<I", len(pcm)) + pcm)
 
 
 @dataclass(frozen=True)
@@ -119,11 +169,12 @@ class Case:
     steps: tuple[tuple[str, ...], ...]
     nondeterministic: bool = False
     only: tuple[str, ...] = ()  # fixture path prefixes under fixtures/synthetic/; empty = every fixture
+    keep: tuple[str, ...] = ()  # nondeterministic cases still hash these work-dir files (the decrypted result)
 
 
-def case(name: str, *steps: str, nondeterministic: bool = False, only: tuple[str, ...] = ()) -> Case:
+def case(name: str, *steps: str, nondeterministic: bool = False, only: tuple[str, ...] = (), keep: tuple[str, ...] = ()) -> Case:
     """Each step is one shell-like string (shlex rules)."""
-    return Case(name, tuple(tuple(shlex.split(s)) for s in steps), nondeterministic, only)
+    return Case(name, tuple(tuple(shlex.split(s)) for s in steps), nondeterministic, only, keep)
 
 
 FORMS = ("forms/", "annot/")
@@ -131,6 +182,18 @@ FORM_FILES = ("forms/",)
 VECTOR = ("vector/",)
 TEXT = ("textedit/", "text/", "addtext/", "textblocks/")
 PFX = "--cert {fix}/signing/rsa2048-modern.pfx --password pdfcer --signing-time D:20260101000000Z"
+BASES = ("dimension/plain-base.pdf", "dimension/short-arc-base.pdf", "dimension/two-region-base.pdf")
+SMALL = ("hello.pdf", "minimal.pdf")
+LAYERS = ("layers/basic-layers.pdf", "layers/painted-layers.pdf", "layers/no-layers.pdf")
+SQ = "annotate --type square --page 1 --rect 72,72,200,160 --output {out} {in}"
+TXT = "annotate --type text --page 1 --rect 72,72,92,92 --text hi --output {out} {in}"
+HL = "annotate --type highlight --page 1 --rect 72,90,300,110 --output {out} {in}"
+POLY = "annotate --type polygon --page 1 --points '72,72 200,72 140,180' --output {out} {in}"
+INK = "annotate --type ink --page 1 --strokes '72,72 90,120 | 200,80 230,140' --output {out} {in}"
+DIMR = "dimension-add --page 1 --kind radius --points '100,100 140,140 100,180 60,140' --output {out} {in}"
+DIMA = "dimension-add --page 1 --kind area --points '100,100 300,100 300,200 100,200' --output {out} {in}"
+DIMP = "dimension-add --page 1 --kind path --points '100,100 200,150 300,100' --output {out} {in}"
+E3 = "3d-embed --model {fix}/prc/square.prc --page 1 --rect 50,50,250,250 --apply --output {out} {in}"
 DIM = "dimension-add --page 1 --kind linear --points '100,100 300,100' --output {out} {in}"
 
 CASES: tuple[Case, ...] = (
@@ -303,12 +366,17 @@ CASES: tuple[Case, ...] = (
     case("redact-outside", "redact-mark --outside --rect 50,50,300,300 --page 1 --output {out} {in}"),
     case("redact-search-apply-list", "redact-mark --search e --output {out} {in}", "list-redactions {prev}", "redact-apply --acknowledge-residuals --acknowledge-unverified --allow-drawn-survivors --output {out} {prev}", only=("redact/", "text/")),
     # --- signing and encryption (create-digital-id is left out: its stdout carries a random key fingerprint) -
+    case("stamp-pack", "stamp-pack --category Demo --stamp One --stamp Two --output {out} {in}", only=("hello.pdf", "minimal.pdf", "pageops/")),
+    case("add-ltv", "sign --cert {fix}/ocsp/leaf.pfx --password pdfcer --signing-time D:20260930000000Z --output {out} {in}", "add-ltv --ocsp {fix}/ocsp/ocsp-basic-only.der --crl {fix}/ocsp/crl-clear.crl -o {out} {prev}", only=("hello.pdf",)),
+    case("add-ltv-refused", "sign --cert {fix}/ocsp/leaf.pfx --password pdfcer --signing-time D:20260930000000Z --output {out} {in}", "add-ltv --ocsp {fix}/ocsp/ocsp-trylater.der -o {out} {prev}", only=("hello.pdf",)),
     case("sign", f"sign {PFX} --output {{out}} {{in}}", only=("hello.pdf", "minimal.pdf", "pageops/", "signature/")),
     case("sign-certify", f"sign {PFX} --certify --mdp-level form-fill --output {{out}} {{in}}", only=("hello.pdf", "minimal.pdf", "pageops/")),
     case("sign-then-verify", f"sign {PFX} --output {{out}} {{in}}", "verify-signatures {prev}", "list-signatures {prev}", only=("hello.pdf", "minimal.pdf", "pageops/")),
     case("sign-then-edit-refused", f"sign {PFX} --output {{out}} {{in}}", "rotate --degrees 90 --output {out} {prev}", only=("hello.pdf", "minimal.pdf")),
-    case("encrypt", "encrypt --user-password u --owner-password o {in} {out}", nondeterministic=True),
-    case("encrypt-then-decrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True),
+    # The encrypted bytes carry random salts, so only the decrypted result (step 2, written by the same binary) is hashed.
+    case("encrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, keep=("step2.pdf",)),
+    case("encrypt-then-decrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, keep=("step2.pdf",)),
+    case("encrypt-permissions-only", "encrypt --owner-password o --deny print --deny copy {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, keep=("step2.pdf",)),
     case("remove-encryption", "remove-encryption --open-password ownerpw {in} {out}", only=("encryption/",)),
     # --- ce dimensions --------------------------------------------------------
     case("dimension-add-linear", "dimension-add --page 1 --kind linear --points '100,100 300,100' --verify-undo --output {out} {in}", only=("dimension/",)),
@@ -325,6 +393,176 @@ CASES: tuple[Case, ...] = (
     case("dimension-symbols", "dimension-symbols"),
     # --- command log under a full save of a long chain -------------------------
     case("chain-annot-form-text", "annotate --type square --page 1 --rect 72,72,200,160 --output {out} {in}", "set-info --title AB --output {out} {prev}", "rotate-page --page 1 --degrees 90 --verify-undo --output {out} {prev}", only=("hello.pdf", "pageops/", "forms/")),
+    # --- every other offline subcommand: reports (a small fixed fixture set unless a case says otherwise) ---
+    case("font-preflight", "font-preflight --find e {in}", only=SMALL + TEXT),
+    case("extract-tags", "extract-tags {in}", only=SMALL + ("textedit/tagged.pdf",)),
+    case("extract-layout", "extract-layout {in}", only=SMALL + TEXT),
+    case("extract-tables", "extract-tables {in}", only=SMALL + ("textblocks/",)),
+    case("coverage-warning", "coverage-warning --tac 300 {in}", only=SMALL + ("transparency/", "cmyk-variants/")),
+    case("tac", "tac --limit 300 {in}", only=SMALL + ("cmyk-variants/",)),
+    case("tag-at", "tag-at --page 1 --x 100 --y 700 {in}", only=SMALL + ("textedit/tagged.pdf",)),
+    case("stamp-list", "stamp-list {in}", only=SMALL),
+    case("copy-text", "copy-text --output {outdir}/t.txt {in}", only=SMALL + TEXT),
+    case("tab-order", "tab-order {in}", only=SMALL + ("tab-order/", "forms/demo-form.pdf")),
+    case("dump-object", "dump-object --id 1 {in}", only=SMALL),
+    case("dump-structure", "dump-structure {in}", only=SMALL),
+    case("export-structure", "export-structure --output {out} {in}", only=SMALL),
+    case("import-structure", "export-structure --output {out} {in}", "import-structure --edited {prev} --output {out} {in}", only=SMALL),
+    case("audit-space", "audit-space {in}", only=SMALL),
+    case("audit-space-diff", "audit-space --diff {fix}/hello.pdf {in}", only=SMALL),
+    case("compare-self", "compare {in} {in}", only=SMALL),
+    case("compare-visual", "compare --visual --dpi 36 {in} {fix}/hello.pdf", only=SMALL),
+    case("matching-measures", "matching-measures --factor 0.5 {in}", only=("dimension/",)),
+    case("inks", "inks {in}", only=SMALL + ("cmyk-variants/", "overprint/")),
+    case("validate-pdfua", "validate-pdfua {in}", only=SMALL + ("textedit/tagged.pdf",)),
+    case("validate-pdfa", "validate-pdfa --level 2b {in}", only=SMALL),
+    case("validate-pdfx", "validate-pdfx --level x-4 {in}", only=SMALL),
+    case("preflight", "preflight {in}", only=SMALL + ("cmyk-variants/",)),
+    case("preflight-fix", "preflight --fix-suggested --fix {out} {in}", only=SMALL),
+    case("list-standards", "list-standards"),
+    case("list-icc-profiles", "list-icc-profiles"),
+    case("trust-store-list", "trust-store-list"),
+    case("ocr-models", "ocr-models"),
+    case("run-repertoire", "run-repertoire --page 1 --find e --list {in}", only=TEXT),
+    case("group-length", "group-length --page 1 {in}", only=("dimension/",)),
+        case("render-page", "render-page --page 1 --scale 0.25 --output {out} {in}", only=SMALL + ("vector/", "transparency/")),
+    case("export-image", "export-image --pages 1 --dpi 36 --output-dir {outdir} {in}", only=SMALL + ("vector/",)),
+    case("export-xlsx", "export-xlsx --output {out} {in}", only=("textblocks/",)),
+    case("export-ods", "export-ods --output {out} {in}", only=("textblocks/",)),
+    case("export-docx", "export-docx --output {out} {in}", only=SMALL + ("textblocks/",)),
+    case("export-dxf", "export-dxf --output {out} {in}", only=("vector/",)),
+    case("deskew", "deskew --output {out} {in}", only=("ocr/scan_rotated_90.pdf", "ocr/scan.pdf")),
+    # --- every other offline subcommand: rewrites ---------------------------------
+    case("set-permissions", "encrypt --owner-password o {in} {out}", "set-permissions --open-password o --owner-password o --deny print --deny copy {prev} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, only=SMALL, keep=("step3.pdf",)),
+    case("embed-font", "embed-font --all-missing --font-dir {fix}/embed/fonts --apply --output {out} {in}", only=("embed/", "nonembedded_calibri.pdf", "textedit/nonembedded.pdf")),
+    case("fix-hairlines", "fix-hairlines --output {out} {in}", only=SMALL + VECTOR),
+    case("bake-appearances", "bake-appearances --output {out} {in}", only=SMALL + FORM_FILES),
+    case("print-ready", "print-ready --output {out} {in}", only=SMALL + FORM_FILES),
+    case("purge-password-values", "purge-password-values --output {out} {in}", only=FORM_FILES),
+    case("promote-dr-fonts", "promote-dr-fonts --output {out} {in}", only=SMALL + FORM_FILES),
+    case("fix-pdfua", "fix-pdfua --lang en --title AB --output {out} {in}", only=SMALL + ("textedit/tagged.pdf",)),
+    case("flatten-transparency", "flatten-transparency --output {out} {in}", only=("transparency/", "hello.pdf")),
+    case("convert-colours", "convert-colours --profile {fix}/icc-rgb/dest-cmyk.icc --output {out} {in}", only=("icc-rgb/", "cmyk-variants/", "hello.pdf")),
+    case("convert-pdfx", "convert-pdfx --level x-4 --icc {fix}/icc-rgb/dest-cmyk.icc --output {out} {in}", only=("hello.pdf", "cmyk-variants/v0.pdf")),
+    case("spot-to-process", "spot-to-process --output {out} {in}", only=("overprint/", "devicen-image/")),
+    case("alias-ink", "alias-ink --from Spot1 --to Spot2 --output {out} {in}", only=("overprint/", "devicen-image/")),
+    case("upscale-images", "upscale-images --factor 2 --output {out} {in}", only=("bilevel/", "images/", "ocr/scan.pdf")),
+    case("replace-image", "replace-image --page 1 --object 0 --image {fix}/images/rgb8.png --output {out} {in}", only=("bilevel/", "images/", "ocr/scan.pdf")),
+    case("add-image", "add-image --image {fix}/images/rgb8.png --page 1 --rect 72,72,172,172 --output {out} {in}", only=SMALL),
+    case("add-image-stamp", "add-image-stamp --image {fix}/images/rgb8.png --page 1 --rect 72,72,172,172 --output {out} {in}", only=SMALL),
+    case("add-svg", "add-svg --svg {asset}/mark.svg --page 1 --rect 72,72,172,122 --output {out} {in}", only=SMALL),
+    case("add-svg-stamp", "add-svg --svg {asset}/mark.svg --stamp --page 1 --rect 72,72,172,122 --output {out} {in}", only=SMALL),
+    case("add-emf", "add-emf --emf {asset}/mark.emf --page 1 --rect 72,72,172,122 --output {out} {in}", only=SMALL),
+    case("extract-region", "extract-region --page 1 --rect 0,0,300,300 --output {out} {in}", only=SMALL),
+    case("place-stamp", "place-stamp --from {fix}/hello.pdf --stamp-page 1 --page 1 --at 50,50 --output {out} {in}", only=SMALL),
+    case("place-stamp-content", "place-stamp --from {fix}/hello.pdf --as-content --page 1 --at 50,50 --output {out} {in}", only=SMALL),
+    case("merge-document", "merge-document --source {fix}/hello.pdf --output {out} {in}", only=SMALL),
+    case("merge-document-dimension", "merge-document --source {fix}/dimension/linear-dim.pdf --output {out} {in}", only=("dimension/plain-base.pdf",)),
+    case("bates-stamp", "bates-stamp --out-dir {outdir} --prefix AB --start 5 {in}", only=SMALL),
+    case("bates-stamp-remove", "bates-stamp --out-dir {outdir} --prefix AB {in}", "bates-remove --out-dir {outdir} {outdir1}/{name}", only=SMALL),
+    case("redact-offpage", "redact-offpage --out-dir {outdir} --force {in}", only=SMALL + ("deletion-collateral/",)),
+    case("redact-offpage-dry", "redact-offpage --dry-run --out-dir {outdir} {in}", only=SMALL + ("deletion-collateral/",)),
+    case("set-bookmark-open", "set-bookmark-open --n 1 --collapse --output {out} {in}", only=("outline/basic-tree.pdf",)),
+    case("attach-file-annotation", "attach-file-annotation --file {asset}/note.txt --page 1 --rect 72,72,92,92 --apply --output {out} {in}", only=SMALL),
+    case("add-screen", "add-screen --file {asset}/tone.wav --content-type audio/wav --page 1 --rect 72,72,172,122 --apply --output {out} {in}", only=SMALL),
+    case("add-sound", "add-sound --file {asset}/tone.wav --page 1 --rect 72,72,92,92 --apply --output {out} {in}", only=SMALL),
+    case("add-caret", "add-caret --page 1 --rect 72,72,92,92 --text AB --apply --output {out} {in}", only=SMALL),
+    # --- annotation edits on an annotation the first step made ---------------------
+    case("set-marker-color", SQ, "set-marker-color --page 1 --index 0 --color 00AA00 --output {out} {prev}", only=SMALL),
+    case("respan-markup", HL, "respan-markup --page 1 --index 0 --rect 72,90,200,110 --output {out} {prev}", only=SMALL),
+    case("set-text-annot-style", TXT, "set-text-annot-style --page 1 --index 0 --icon comment --color 0000FF --output {out} {prev}", only=SMALL),
+    case("set-review-state", SQ, "set-review-state --page 1 --index 0 --state accepted --author AB --output {out} {prev}", only=SMALL),
+    case("add-reply", SQ, "add-reply --page 1 --index 0 --note hi --note-author AB --output {out} {prev}", only=SMALL),
+    case("set-annotation-open", SQ, "set-annotation-open --page 1 --index 0 --open true --output {out} {prev}", only=SMALL),
+    case("reorder-annotations", SQ, SQ.replace("{in}", "{prev}"), "reorder-annotations --page 1 --order 1,0 --output {out} {prev}", only=SMALL),
+    case("rotate-annotation", SQ, "rotate-annotation --page 1 --index 0 --degrees 30 --anchor-x 100 --anchor-y 100 --output {out} {prev}", only=SMALL),
+    case("resize-annotation", SQ, "resize-annotation --page 1 --index 0 --sx 1.5 --sy 1.5 --anchor-x 72 --anchor-y 72 --output {out} {prev}", only=SMALL),
+    case("annotation-vertex", POLY, "annotation-vertex --page 1 --annot 0 --op move --index 0 --dx 5 --dy 5 --output {out} {prev}", only=SMALL),
+    case("annotation-vertex-insert", POLY, "annotation-vertex --page 1 --annot 0 --op insert --index 0 --at 150,60 --output {out} {prev}", only=SMALL),
+    case("ink-edit", INK, "ink-edit --page 1 --annot 0 --op move-point --stroke 0 --point 0 --dx 4 --dy 4 --output {out} {prev}", only=SMALL),
+    case("group-annotations", SQ, SQ.replace("{in}", "{prev}"), "group-annotations --page 1 --primary 0 --members 1 --output {out} {prev}", only=SMALL),
+    case("ungroup-annotations", SQ, SQ.replace("{in}", "{prev}"), "group-annotations --page 1 --primary 0 --members 1 --output {out} {prev}", "ungroup-annotations --page 1 --index 0 --output {out} {prev}", only=SMALL),
+    case("flatten-annotations", SQ, "flatten-annotations --page 1 --output {out} {prev}", only=SMALL),
+    case("flatten-annotations-dry", SQ, "flatten-annotations --page 1 --dry-run {prev}", only=SMALL),
+    case("set-page-tabs", "set-page-tabs --page 1 --tabs R --output {out} {in}", only=SMALL + FORM_FILES),
+    case("set-link-target", "set-link-target --page 1 --index 0 --to-page 1 --output {out} {in}", only=("links/goto-actions.pdf", "links/named-links.pdf")),
+    case("set-link-target-uri", "set-link-target --page 1 --index 0 --uri https://example.org/ --output {out} {in}", only=("links/goto-actions.pdf",)),
+    case("set-link-border", "set-link-border --page 1 --index 0 --border-width 2 --border-color FF0000 --output {out} {in}", only=("links/goto-actions.pdf",)),
+    case("set-link-border-none", "set-link-border --page 1 --index 0 --none --output {out} {in}", only=("links/goto-actions.pdf",)),
+    # --- form widgets and the field clipboard ---------------------------------------
+    case("delete-widget", "delete-widget --name FullName --index 0 --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("delete-widget-multi", "delete-widget --name Reference --index 1 --output {out} {in}", only=("forms/multi-widget-form.pdf",)),
+    case("edit-widget", "edit-widget --name FullName --rect 40,40,200,80 --border-width 2 --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("move-widget-to-field", "move-widget-to-field --name Priority --index 1 --into Priority --output {out} {in}", only=("forms/radio-group-form.pdf",)),
+        case("turn-widget", "turn-widget --name FullName --degrees 30 --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("rotate-widget", "rotate-widget --name FullName --degrees 90 --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("adopt-widget", "adopt-widget --page 1 --index 0 --name Adopted --dry-run {in}", only=("forms/demo-form.pdf", "annot/as-state-checkbox.pdf")),
+    case("delete-field-group", "delete-field-group --name A --yes --output {out} {in}", only=("forms/group-delete-",)),
+    case("unshare-form", "unshare-form --page 1 --form 0 --output {out} {in}", only=("forms-xobject/",)),
+    case("copy-fields", "copy-fields --name FullName --output {clip} {in}", only=("forms/demo-form.pdf",)),
+    case("inspect-field-clip", "copy-field --name FullName --output {clip} {in}", "inspect-field-clip {clip}", only=("forms/demo-form.pdf",)),
+    case("paste-fields", "copy-fields --name FullName --output {clip} {in}", "paste-fields --clip {clip} --page 1 --at 100,300 --as-widgets --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("paste-fields-as-new", "copy-fields --name FullName --output {clip} {in}", "paste-fields --clip {clip} --page 1 --at 100,300 --as-new --no-tooltip --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("paste-field", "copy-field --name FullName --output {clip} {in}", "paste-field --clip {clip} --page 1 --rect 100,300,220,330 --as-new Copy1 --no-tooltip --output {out} {in}", only=("forms/demo-form.pdf",)),
+    case("page-copy-paste", "page-copy --pages 1 --clip {clip} {in}", "page-paste --clip {clip} --at end --output {out} {in}", only=SMALL + ("pageops/",)),
+    case("page-cut-paste", "page-copy --pages 1 --clip {clip} --cut {out} {in}", "page-paste --clip {clip} --output {out} {in}", only=("pageops/",)),
+    case("bookmark-copy-paste", "bookmark-copy --item 9 --clip {clip} {in}", "bookmark-paste --clip {clip} --output {out} {in}", only=("outline/basic-tree.pdf",)),
+    case("bookmark-cut-paste", "bookmark-copy --item 9 --clip {clip} --cut {out} {in}", "bookmark-paste --clip {clip} --output {out} {prev}", only=("outline/basic-tree.pdf",)),
+    # --- layers ---------------------------------------------------------------------
+    case("layer-add", "layer-add --name AB --output {out} {in}", only=LAYERS),
+    case("layer-edit", "layer-edit --layer Dimensions --rename Dims --locked on --output {out} {in}", only=("layers/basic-layers.pdf",)),
+    case("layer-toggle", "layer-toggle --group 1 --hide --output {out} {in}", only=("dimension/two-group.pdf",)),
+    case("layer-delete", "layer-delete --layer 'Hidden Notes' --content keep --output {out} {in}", only=("layers/basic-layers.pdf",)),
+    case("layer-delete-remove", "layer-delete --layer 'Hidden Notes' --content remove --output {out} {in}", only=("layers/painted-layers.pdf", "layers/basic-layers.pdf")),
+    case("layer-merge", "layer-merge --into Dimensions --layer 'Hidden Notes' --output {out} {in}", only=("layers/basic-layers.pdf",)),
+    case("layer-flatten", "layer-flatten --hidden show --output {out} {in}", only=LAYERS),
+    case("layer-flatten-remove", "layer-flatten --hidden remove --output {out} {in}", only=LAYERS),
+    case("layer-flatten-dry", "layer-flatten --hidden show --dry-run {in}", only=LAYERS),
+    case("layer-folder-add", "layer-folder-add --label Folder --output {out} {in}", only=("layers/basic-layers.pdf", "layers/nested-order.pdf")),
+    case("layer-folder-rename", "layer-folder-add --label Folder --output {out} {in}", "layer-folder-rename --at 3 --label Renamed --output {out} {prev}", only=("layers/basic-layers.pdf",)),
+    case("layer-folder-delete", "layer-folder-add --label Folder --output {out} {in}", "layer-folder-delete --at 3 --output {out} {prev}", only=("layers/basic-layers.pdf",)),
+    case("layer-move", "layer-folder-add --label Folder --output {out} {in}", "layer-move --from 1 --parent 0 --output {out} {prev}", only=("layers/basic-layers.pdf",)),
+    case("set-annotation-layer", SQ, "set-annotation-layer --page 1 --index 0 --layer Dimensions --output {out} {prev}", only=("layers/basic-layers.pdf",)),
+    case("set-object-layer", "set-object-layer --page 1 --objects 0 --layer 'Visible Box' --output {out} {in}", only=("layers/painted-layers.pdf",)),
+    # --- groups, centre marks and ce dimension edits --------------------------------
+    case("group-add", "group-add --name AB --unit mm --output {out} {in}", only=("dimension/",)),
+    case("group-rename", "group-rename --group 0 --name AB --output {out} {in}", only=("dimension/linear-dim.pdf", "dimension/two-group.pdf")),
+    case("group-delete", "group-delete --group 1 --members reassign --to 0 --output {out} {in}", only=("dimension/two-group.pdf",)),
+    
+    case("group-set-standard", "group-set-standard --group 0 --standard iso --output {out} {in}", only=("dimension/linear-dim.pdf", "dimension/two-group.pdf")),
+    case("group-set-unit", "group-set-unit --group 0 --unit mm --output {out} {in}", only=("dimension/linear-dim.pdf", "dimension/two-group.pdf")),
+    case("group-set-scale", "group-set-scale --group 0 --ratio 1:50 --output {out} {in}", only=("dimension/linear-dim.pdf", "dimension/plain-base.pdf")),
+    case("group-set-scale-drawn", "group-set-scale --group 0 --real-length 5 --drawn 200 --unit m --output {out} {in}", only=("dimension/linear-dim.pdf",)),
+    case("group-style", "group-style --group 0 --output {out} {in}", only=("dimension/linear-dim.pdf",)),
+    case("group-style-set", "group-style --group 0 --text-height 11 --line-width 1 --output {out} {in}", only=("dimension/linear-dim.pdf",)),
+    case("dimension-offset", "dimension-offset --dimension 0 --offset 12 --output {out} {in}", only=("dimension/linear-dim.pdf",)),
+    case("dimension-display", DIMR, "dimension-display --dimension 0 --show diameter --output {out} {prev}", only=BASES),
+    case("dimension-area-show", DIMA, "dimension-area --dimension 0 --show perimeter --output {out} {prev}", only=BASES),
+    case("dimension-circle", DIMR, "dimension-circle --dimension 0 --circle hidden --output {out} {prev}", only=BASES),
+    case("dimension-centre-mark", DIMR, "dimension-centre-mark --dimension 0 --extension-lines --output {out} {prev}", only=BASES),
+    case("dimension-centre-mark-clear", DIMR, "dimension-centre-mark --dimension 0 --clear --output {out} {prev}", only=BASES),
+    case("dimension-extension-gap", DIM, "dimension-extension-gap --dimension 0 --end a --gap 0.5 --output {out} {prev}", only=BASES),
+    case("dimension-anchor", DIMR, DIM.replace("{in}", "{prev}"), "dimension-anchor --dimension 1 --point 0 --target 0 --role mark-centre --output {out} {prev}", only=BASES),
+    case("dimension-vertex", DIMP, "dimension-vertex --dimension 0 --op move --index 1 --dx 5 --dy 5 --output {out} {prev}", only=BASES),
+    case("dimension-vertex-insert", DIMP, "dimension-vertex --dimension 0 --op insert --index 0 --at 150,120 --output {out} {prev}", only=BASES),
+    case("centre-mark", "centre-mark --page 1 --circle 100,100,50 --output {out} {in}", only=("dimension/", "vector/")),
+    case("centre-line", "centre-line --page 1 --points '100,100 200,100  100,200 200,200' --output {out} {in}", only=("dimension/", "vector/")),
+    case("object-transform-each", "object-transform-each --page 1 --transform 0,1,0,0,1,10,10 --output {out} {in}", only=("vector/",)),
+    case("text-run-width", "text-run-width --page 1 --object 0 --run 0 --width 120 --output {out} {in}", only=("textedit/embedded_full.pdf", "text/")),
+    case("text-run-merge", "text-run-merge --page 1 --object 0 --run 0 --run 1 --output {out} {in}", only=("textedit/embedded_full.pdf", "text/")),
+    case("path-extend", "path-extend --page 1 --object 0 --node 0 --to 300,300 --output {out} {in}", only=("vector/",)),
+    # --- 3D: embed the synthetic PRC, then read and rewrite the result ---------------
+    case("3d-embed", E3, only=SMALL),
+    case("3d-extract", E3, "3d-extract --index 0 --output {outdir}/m.prc {prev}", only=SMALL),
+    case("3d-mesh", E3, "3d-mesh --index 0 --output {outdir}/m.obj {prev}", only=SMALL),
+    case("3d-tree", E3, "3d-tree --index 0 {prev}", only=SMALL),
+    case("3d-tree-json", E3, "3d-tree --index 0 --json {prev}", only=SMALL),
+    case("3d-render", E3, "3d-render --index 0 --width 64 --height 64 --output {outdir}/r.png {prev}", only=SMALL),
+    case("3d-convert", "3d-convert --output {outdir}/m.prc {asset}/tri.gltf", only=("hello.pdf",)),
+    case("3d-embed-gltf", "3d-embed --model {asset}/tri.gltf --page 1 --rect 50,50,250,250 --apply --output {out} {in}", only=SMALL),
+    case("3d-poster", E3, "3d-poster --index 0 --image {fix}/images/rgb8.png --apply --output {out} {prev}", only=SMALL),
+    case("3d-views", E3, "3d-views --index 0 --view top --apply --output {out} {prev}", only=SMALL),
+    case("3d-view-measures", E3, "3d-views --index 0 --view top --apply --output {out} {prev}", "3d-view-measures --index 0 --view 0 --measure 0,0,0:1,0,0 --units mm --apply --output {out} {prev}", only=SMALL),
     case("round-trip", "round-trip --output {out} {in}"),
 )
 
@@ -385,6 +623,7 @@ def run_case(binary: Path, c: Case, fixture: Path, work: Path) -> Run:
         argv = [
             a.replace("{in}", str(fixture)).replace("{prev}", prev).replace("{out}", str(outfile))
             .replace("{outdir}", str(outdir)).replace("{fix}", FIX_ROOT.as_posix())
+            .replace("{name}", fixture.name).replace("{outdir1}", str(work / "step1-dir")).replace("{asset}", ASSET_ROOT.as_posix()).replace("{clip}", (work / "clip.bin").as_posix())
             for a in step
         ]
         try:
@@ -403,8 +642,10 @@ def run_case(binary: Path, c: Case, fixture: Path, work: Path) -> Run:
             break
     res = Run(code, normalise_text("".join(outs), work, fixture.parent, binary),
               normalise_text("".join(errs), work, fixture.parent, binary))
-    if not c.nondeterministic:
+    if True:
         for f in sorted(p for p in work.rglob("*") if p.is_file()):
+            if c.nondeterministic and f.relative_to(work).as_posix() not in c.keep:
+                continue
             data = f.read_bytes()
             rel = f.relative_to(work).as_posix()
             res.files[rel] = hashlib.sha256(data).hexdigest()
@@ -441,7 +682,7 @@ def one(a: Path, b: Path, c: Case, fixture: Path, scratch: Path, normalize: bool
         mode = "normalised"
     diffs = same(ra1, rb, mode == "normalised")
     return {"case": c.name, "fixture": fixture.name, "status": "DIFF" if diffs else "same",
-            "mode": mode + ("(output files skipped)" if c.nondeterministic else ""), "diffs": diffs,
+            "mode": mode + ("(random-salt files skipped)" if c.nondeterministic else ""), "diffs": diffs,
             "exit": ra1.code}
 
 
@@ -461,6 +702,7 @@ def build_rev(rev: str, target: Path) -> Path:
 
 
 def main() -> int:
+    make_assets()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--a"), ap.add_argument("--b"), ap.add_argument("--a-rev"), ap.add_argument("--b-rev")
     ap.add_argument("--target-dir")
