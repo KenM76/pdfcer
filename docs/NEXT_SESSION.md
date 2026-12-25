@@ -6,7 +6,7 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 
 ## State
 
-- **Release IN PROGRESS:** `v0.201.0`, version bump `d7d30b87` (parent `60fa4b6d`); tags on top of the 2000th filing (doc fix `26f8fe8a`, `Pass 949.0`; `run-gates.sh` caught the undocumented `ScaleWork::new`); ships `Pass 945.4`, `949.0`, `950.0`. OneDrive writes `pdfcer2`; `pdfcer1` keeps 0.200.0. Still to do: push, CI from GitHub, tag, package, fresh-folder smoke, publish, deploy.
+- **Latest release DONE:** `v0.201.0`, tag `db6c96a7` (not moved); GitHub release has 8 assets (portable zip, three OCR add-ons unchanged from 0.200.0, a `.sha256` each). OneDrive `pdfcer2` = 0.201.0, `pdfcer1` = 0.200.0, so **the next release writes `pdfcer1`**. Fresh-folder smoke passed. `verify-release.py` passes all but "CI is GREEN at the tagged commit": the Windows fuzz job was red (fixed by `1412ca2c`, `Pass 950.0` addendum); the fuzz build is not shipped. No release in flight.
 - **Previous release:** `v0.200.0`, tag on `59d5bf3c` (bump `067a1e85`), CI green, GitHub release 8 assets, `verify-release.py` clean. OneDrive `pdfcer1` = 0.200.0, `pdfcer2` = 0.199.0, so **the next release writes `pdfcer2`**. No release in flight. Known nit: the binary's `revision:` reads `workflow-pre-x179-271-g067a1e85` (describe matched a non-`v*` tag); fixed in `b9030076` + `dbe2e8fb` (`Pass 948.0`), takes effect from the next release's binary.
 - **crates.io is NOT published** (decision 231).
 - **HEAD of `x-filing`:** read it with `git log -1`; `origin/main` trails it until the next push.

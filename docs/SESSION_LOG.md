@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2001st filing) — `v0.201.0` published; fuzz fix `1412ca2c` (`Pass 950.0` addendum)
+
+**Filed (engineer-reported; no shell here, git/CI/GitHub/OneDrive not checked):**
+- `v0.201.0` published, tag `db6c96a7` (not moved). GitHub release: 8 assets (portable zip, three OCR add-ons unchanged from v0.200.0, a `.sha256` each). Deployed to OneDrive `pdfcer2`; `pdfcer1` keeps 0.200.0. Fresh-folder smoke passed: `--version` revision `v0.201.0`, rotate works, `matching-measures --shared-measures` works.
+- `verify-release.py` passes all but "CI is GREEN at the tagged commit", failing on the Windows fuzz job below; the fuzz build is not shipped, so the shipped binary is unaffected.
+- Fix `1412ca2c`: `14c7c99d` (`G356`, `Pass 950.0`) added direct deps in `fuzz/Cargo.toml` on `pdfcer-ocr`, `-image-codec`, `-sign`, `-threed` without `default-features = false`; `pdfcer-ocr`'s default `ocrs` engine pulled in `rten`, whose cdylib fails to link (LNK2001 unresolved `main`); CI red for `60fa4b6d` and `db6c96a7`. **Lesson:** a new direct dep on a crate with default features must opt out; only the Windows nightly fuzz job sees it.
+- Edited: `ROADMAP.md` (`Pass 950.0` addendum; Next up note), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none.
+
 ## 2026-12-25 (2000th filing) — `Pass 949.0` (`G355`) addendum: `26f8fe8a`
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
