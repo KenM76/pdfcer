@@ -71,7 +71,7 @@ struct Outline {
 ///
 /// Built by [`markup_snap_geometry`], [`annotation_snap_geometry`](super::annotation_snap_geometry),
 /// [`content_snap_geometry`](super::content_snap_geometry) and
-/// `EditSession::page_snap_geometry`;
+/// `Objects::page_snap_geometry`;
 /// answered by [`snap_candidates_with_markups`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct SnapGeometry {
@@ -430,7 +430,7 @@ fn pairs(nums: &[f64]) -> Vec<(f64, f64)> {
 
 /// [`snap_candidates`](super::snap_candidates) over the page objects and any
 /// [`SnapGeometry`] together: the page's markups, or every source
-/// `EditSession::page_snap_geometry`
+/// `Objects::page_snap_geometry`
 /// reads.
 ///
 /// A candidate carries its geometry's [`SnapGeometry::source`] in
@@ -486,7 +486,7 @@ pub fn snap_candidates_with_markups(
 /// indices giving no target: no node, centre, centreline or intersection.
 /// Pass [`hidden_objects`](super::hidden_objects) so a path on a layer
 /// switched off is not snapped to, as
-/// `pdfcer_core::edit::EditSession::page_snap_geometry` already leaves
+/// `Objects::page_snap_geometry` already leaves
 /// out hidden images, text and annotations.
 ///
 /// # Examples

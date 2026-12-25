@@ -25,7 +25,7 @@ pub(crate) fn cmd_bake_appearances(
             settings.free_text_c
         }
     };
-    let outcome = match session.bake_missing_appearances(free_text_c) {
+    let outcome = match session.annotations_mut().bake_missing_appearances(free_text_c) {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };

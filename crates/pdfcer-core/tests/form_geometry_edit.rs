@@ -478,10 +478,10 @@ fn deleting_inside_a_shared_form_empties_every_invocation() {
 #[test]
 fn an_edit_inside_a_form_moves_the_page_generation() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
-    let before = s.page_content_generation(0).unwrap();
+    let before = s.objects_mut().page_content_generation(0).unwrap();
     assert_eq!(
         before,
-        s.page_content_generation(0).unwrap(),
+        s.objects_mut().page_content_generation(0).unwrap(),
         "the generation must be stable across a repeat call, or the rest of this proves nothing"
     );
 
@@ -496,7 +496,7 @@ fn an_edit_inside_a_form_moves_the_page_generation() {
 
     assert_ne!(
         before,
-        s.page_content_generation(0).unwrap(),
+        s.objects_mut().page_content_generation(0).unwrap(),
         "an edit INSIDE a form XObject left the page generation unchanged. A shell keying its \
          decomposition cache on this number now serves a pre-edit model, and PageObjects \
          addresses content by INDEX -- so the next edit lands on the wrong object and returns Ok"
@@ -511,9 +511,9 @@ fn an_edit_inside_a_form_moves_the_page_generation() {
 #[test]
 fn the_page_generation_still_holds_still_when_nothing_is_edited() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
-    let a = s.page_content_generation(0).unwrap();
+    let a = s.objects_mut().page_content_generation(0).unwrap();
     let _ = s.objects_mut().page_objects(0).unwrap();
-    let b = s.page_content_generation(0).unwrap();
+    let b = s.objects_mut().page_content_generation(0).unwrap();
     assert_eq!(
         a, b,
         "decomposing the page is not an edit and must not move the generation"

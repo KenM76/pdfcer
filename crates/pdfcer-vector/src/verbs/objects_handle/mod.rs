@@ -11,10 +11,12 @@ mod form_paint;
 mod form_transform;
 mod group;
 mod listing;
+mod marks;
 mod moving;
 mod paint;
 mod paste;
 mod restack;
+mod snap;
 mod stroke_style;
 mod transform;
 

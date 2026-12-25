@@ -3,6 +3,7 @@
 //! `EditSession`): every markup and annotation verb that needs no more of the
 //! session than [`AnnotHost`] names.
 
+mod bake;
 mod batch;
 mod batch_transform;
 mod create;

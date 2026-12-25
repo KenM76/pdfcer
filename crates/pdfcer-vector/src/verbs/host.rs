@@ -26,6 +26,10 @@ pub trait ObjectHost: SessionHost {
         page: &Page,
     ) -> Result<(Arc<ContentStream>, Arc<PageObjects>), ContentError>;
 
+    /// The memoised digest of `page`'s drawable content: it changes whenever
+    /// the page's decomposition does (see `ObjectsMut::page_content_generation`).
+    fn page_generation(&mut self, page: &Page) -> u64;
+
     /// The command that rewrites the page's first content stream to
     /// `content`, appending any disclosure the rewrite owes.
     ///

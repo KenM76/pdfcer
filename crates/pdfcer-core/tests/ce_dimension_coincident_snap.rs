@@ -99,6 +99,7 @@ fn hole(c: Point, drawn_r: f64, measured_r: f64) -> (EditSession, DimensionId) {
 fn pick(s: &mut EditSession, q: Point) -> Vec<SnapCandidate> {
     let model = s.objects_mut().page_objects(0).unwrap();
     let geometry = s
+        .objects()
         .page_snap_geometry(0, Some(&model), &BTreeSet::new())
         .unwrap();
     let cfg = SnapConfig::new(3.0).with_from(Some(Point::new(100.0, 100.0)));

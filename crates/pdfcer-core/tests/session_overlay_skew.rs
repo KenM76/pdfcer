@@ -313,15 +313,15 @@ fn reflow_follows_the_overlay_page_set_after_a_structural_edit() {
 #[test]
 fn the_page_generation_moves_only_when_the_page_model_does() {
     let mut s = plain();
-    let g0 = s.page_content_generation(0).unwrap();
+    let g0 = s.objects_mut().page_content_generation(0).unwrap();
     assert_eq!(
         g0,
-        s.page_content_generation(0).unwrap(),
+        s.objects_mut().page_content_generation(0).unwrap(),
         "the generation must not move on its own"
     );
 
     place_image(&mut s, 0);
-    let g1 = s.page_content_generation(0).unwrap();
+    let g1 = s.objects_mut().page_content_generation(0).unwrap();
     assert_ne!(
         g0, g1,
         "an appended content stream must move the generation"
@@ -338,7 +338,7 @@ fn the_page_generation_moves_only_when_the_page_model_does() {
         .unwrap();
     assert_ne!(
         g1,
-        s.page_content_generation(0).unwrap(),
+        s.objects_mut().page_content_generation(0).unwrap(),
         "a content rewrite must move the generation"
     );
 }
@@ -349,12 +349,12 @@ fn the_page_generation_moves_only_when_the_page_model_does() {
 #[test]
 fn the_page_generation_is_indexed_against_the_edited_page_set() {
     let mut s = four_pages();
-    let g_second_sheet = s.page_content_generation(1).unwrap();
+    let g_second_sheet = s.objects_mut().page_content_generation(1).unwrap();
     s.page_ops_mut().delete_pages(&[0]).unwrap();
     assert_eq!(
-        s.page_content_generation(0).unwrap(),
+        s.objects_mut().page_content_generation(0).unwrap(),
         g_second_sheet,
         "the sheet that was index 1 is index 0 now, and is the same sheet"
     );
-    assert!(s.page_content_generation(3).is_err());
+    assert!(s.objects_mut().page_content_generation(3).is_err());
 }

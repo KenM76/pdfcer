@@ -13,77 +13,10 @@ impl EditSession {
         paste::paste_objects_unlayered(self, page_index, clip, at).map_err(EditError::from)
     }
 
-    /// **A cheap number that changes whenever a page's drawable content
-    /// changes**, so a front end can tell that its own decomposition has gone
-    /// stale without paying for a second one (`Pass 186.0`).
-    ///
-    /// # Why this exists
-    ///
-    /// A shell maintains its own object
-    /// model of the page — it must, because that is what the operator clicks
-    /// on — and every geometry verb here is addressed by an **index into a
-    /// decomposition**. If the two models disagree by one object, a drag
-    /// lands on the wrong object and returns `Ok`. Nothing in either process
-    /// can notice: the index is in range on both sides.
-    ///
-    /// So the shell needs a continuous, cheap agreement check. Comparing
-    /// object *counts* means decomposing twice; comparing this number means
-    /// comparing two `u64`s, which lets a shell assert agreement continuously
-    /// rather than only in a test.
-    ///
-    /// # What it is, exactly
-    ///
-    /// A 64-bit FNV-1a hash of the [`PageModelKey`](pdfcer_vector::page_memo::PageModelKey) the internal decomposition
-    /// cache is keyed on — the page's identity, every `/Contents` entry with
-    /// its staged span, and the page's effective `/Resources` — **plus the
-    /// descended-form set that key cannot contain**.
-    ///
-    /// The cache compares the key AND re-reads the form spans separately, because
-    /// which forms a page reaches is an output of the walk rather than an input to
-    /// it; the number therefore covers the descended-form set too, so an edit inside
-    /// a form XObject changes it.
-    ///
-    /// # What it does NOT promise, and this matters to a caller
-    ///
-    /// - **It is not a content digest.** Two *different* pages can collide,
-    ///   as any 64-bit hash can. It answers "has this page's model changed
-    ///   since I last looked", not "are these two pages the same".
-    /// - **It is not stable across sessions or across saves.** A staged span
-    ///   is an offset into this session's staging buffer. Reopen the document
-    ///   and the same visual page yields a different number. Compare it only
-    ///   against a value from the same [`EditSession`].
-    /// - **It changes on edits that do not change the picture.** Re-staging
-    ///   byte-identical content moves the span. False "changed" is the safe
-    ///   direction: it costs a redundant re-decomposition, where a false
-    ///   "unchanged" costs an edit to the wrong object.
-    /// - **It says nothing about annotations.** Those are addressed by
-    ///   [`ObjId`] and never by index, so they cannot skew this way
-    ///   (`request_edit_verbs_read_the_base_not_the_overlay` §7 verified the
-    ///   whole group).
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`] for a page index outside the document
-    /// **as this session has it** — which, since `Pass 186.0`, is the same
-    /// page set every editing verb resolves against.
+    /// Moved: [`ObjectsMut::page_content_generation`](crate::edit::ObjectsMut).
+    #[deprecated(note = "use session.objects_mut().page_content_generation(..)")]
     pub fn page_content_generation(&mut self, page_index: usize) -> Result<u64, EditError> {
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?
-            .clone();
-
-        // The memo runs the decomposition so the DESCENDED-FORM set exists
-        // (which forms a page reaches is an output of the walk) and folds
-        // it into the digest. A page whose content will not decode has no
-        // model to be stale against, so that error is deliberately
-        // discarded: this accessor's contract is "has the model changed",
-        // not "is the page decodable".
-        Ok(self.page_memo.generation(&self.core, &page))
+        self.objects_mut().page_content_generation(page_index)
     }
 
     /// The cache lookup shared by [`Self::page_objects`] and the editing

@@ -62,7 +62,7 @@ struct Candidate {
     dict: Dict,
 }
 
-/// `EditSession::bake_missing_appearances`: write the look pdfcer draws for
+/// `AnnotationsMut::bake_missing_appearances`: write the look pdfcer draws for
 /// each `/AP`-less markup annotation as its `/AP /N`, one undo entry; nothing
 /// to bake commits nothing.
 ///

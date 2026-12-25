@@ -579,7 +579,7 @@ Geometry the canvas needs comes from `pdfcer_core::vector`:
 (`vector/decompose.rs`), then
 `snap_candidates(Point, &SnapConfig, &PageObjects) -> Vec<SnapCandidate>`
 (`vector/snap.rs`; `snap_candidates_with_markups` to include the page's
-markups, or with `EditSession::page_snap_geometry` every page object,
+markups, or with `objects().page_snap_geometry` every page object,
 `01-reading-and-model.md` §10.4) and
 `linepick::pick_line_in_page(&PageObjects, Point, tolerance) -> Option<PickedLine>`
 (`vector/linepick.rs`).
@@ -1900,7 +1900,7 @@ disclosures, each named in the annotation's note:
 Declined: rich text with no plain `/Contents`; a missing or unreadable `/DA`.
 
 **The derivation is core's (`Pass 646.23`)**, shared by render and the opt-in
-bake verb (`EditSession::bake_missing_appearances`, 02), so the two cannot
+bake verb (`annotations_mut().bake_missing_appearances`, 02), so the two cannot
 drift:
 
 | item | contract |

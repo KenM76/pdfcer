@@ -192,7 +192,7 @@ fn each_verb_round_trips_its_mark() {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
         assert_eq!(s.undo_depth(), 1, "{verb:?}");
-        assert_one_mark(&s.hand_signatures(0).unwrap(), verb);
+        assert_one_mark(&s.objects_mut().hand_signatures(0).unwrap(), verb);
         let dirty = s.dirty_set();
         assert!(
             !dirty.contains(SIG_FIELD) && !dirty.contains(SIG_WIDGET),
@@ -205,7 +205,7 @@ fn each_verb_round_trips_its_mark() {
         let page = &pages(&doc).unwrap()[0];
         assert_one_mark(&hand_signatures(&doc.view(), page).unwrap(), verb);
         let mut reopened = EditSession::new(doc);
-        assert_one_mark(&reopened.hand_signatures(0).unwrap(), verb);
+        assert_one_mark(&reopened.objects_mut().hand_signatures(0).unwrap(), verb);
     }
 }
 
@@ -216,7 +216,7 @@ fn undo_removes_the_mark() {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
         s.undo().unwrap();
-        assert!(s.hand_signatures(0).unwrap().is_empty(), "{verb:?}");
+        assert!(s.objects_mut().hand_signatures(0).unwrap().is_empty(), "{verb:?}");
         assert!(s.dirty_set().is_empty(), "{verb:?}");
     }
 }
@@ -231,10 +231,10 @@ fn a_mark_whose_content_was_deleted_is_not_reported() {
         let count = s.objects_mut().page_objects(0).unwrap().objects.len();
         // Object 0 is the page's own path; the verb's output follows it.
         s.objects_mut().delete_objects(0, &[0]).unwrap();
-        assert_one_mark(&s.hand_signatures(0).unwrap(), verb);
+        assert_one_mark(&s.objects_mut().hand_signatures(0).unwrap(), verb);
         let added: Vec<usize> = (0..count - 1).collect();
         s.objects_mut().delete_objects(0, &added).unwrap();
-        assert!(s.hand_signatures(0).unwrap().is_empty(), "{verb:?}");
+        assert!(s.objects_mut().hand_signatures(0).unwrap().is_empty(), "{verb:?}");
 
         let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
         let doc = Document::from_bytes(bytes.clone()).unwrap();
@@ -256,7 +256,7 @@ fn a_mark_names_its_objects_and_moves_with_them() {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
         let count = s.objects_mut().page_objects(0).unwrap().objects.len();
-        let mark = s.hand_signatures(0).unwrap().remove(0);
+        let mark = s.objects_mut().hand_signatures(0).unwrap().remove(0);
         // Object 0 is the page's own path; the verb's output follows it.
         assert_eq!(mark.objects, (1..count).collect::<Vec<_>>(), "{verb:?}");
         let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
@@ -274,7 +274,7 @@ fn a_mark_names_its_objects_and_moves_with_them() {
             s.objects_mut().page_objects(0).unwrap().objects[0].page_bbox(),
             own
         );
-        let moved = s.hand_signatures(0).unwrap();
+        let moved = s.objects_mut().hand_signatures(0).unwrap();
         assert_eq!(moved.len(), 1, "{verb:?}: {moved:?}");
         assert_eq!(moved[0].field, FIELD, "{verb:?}");
         let (a, b) = (&mark.bounds, &moved[0].bounds);
@@ -296,6 +296,7 @@ fn marks_for_several_fields_are_told_apart() {
     add(&mut s, Verb::Markup, "First");
     add(&mut s, Verb::Text, "Second");
     let fields: Vec<String> = s
+        .objects_mut()
         .hand_signatures(0)
         .unwrap()
         .into_iter()
@@ -398,7 +399,7 @@ fn a_layer_and_a_hand_signature_nest() {
         assert!(added.ends_with("\nEMC\nEMC\n"), "{added:?}");
     }
     let mut reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
-    assert_eq!(reopened.hand_signatures(0).unwrap().len(), 3);
+    assert_eq!(reopened.objects_mut().hand_signatures(0).unwrap().len(), 3);
 }
 
 /// A page that leaves a `cm` in effect is wrapped in a save/restore pair by
@@ -421,7 +422,7 @@ fn the_overlay_wrap_is_not_marked() {
         );
         assert!(streams[3].starts_with("/pdfc_HandSig"), "{verb:?}");
         let mut reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
-        assert_one_mark(&reopened.hand_signatures(0).unwrap(), verb);
+        assert_one_mark(&reopened.objects_mut().hand_signatures(0).unwrap(), verb);
     }
 }
 
@@ -436,9 +437,9 @@ fn reading_an_empty_or_missing_page() {
         ]))
         .unwrap(),
     );
-    assert!(s.hand_signatures(0).unwrap().is_empty());
+    assert!(s.objects_mut().hand_signatures(0).unwrap().is_empty());
     assert!(matches!(
-        s.hand_signatures(1),
+        s.objects_mut().hand_signatures(1),
         Err(EditError::PageOutOfRange { index: 1, count: 1 })
     ));
 }

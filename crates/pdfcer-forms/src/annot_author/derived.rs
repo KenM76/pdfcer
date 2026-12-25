@@ -2,7 +2,7 @@
 //! own dictionary states (decision 203: derived, not invented).
 //!
 //! One derivation, two callers: `pdfcer-render` paints it and stores nothing;
-//! `pdfcer_core::edit::EditSession::bake_missing_appearances` writes it as a real
+//! `AnnotationsMut::bake_missing_appearances` writes it as a real
 //! `/AP` on request. Anything the file does not state is declined with a
 //! reason or, where ISO 32000 leaves it open, settled and disclosed in
 //! [`DerivedAppearance::notes`].

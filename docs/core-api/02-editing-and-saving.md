@@ -5561,6 +5561,21 @@ another PDF is safe precisely because it never touches a path.
 now extracts and detaches as one gesture, rather than two invocations an
 operator has to get the order of right.
 
+### 1.32 Verbs moved onto feature handles (`Pass 946.1`)
+
+These four `EditSession` verbs moved to the feature handles that already
+exist; names, arguments, returns and errors are unchanged. The old
+`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders until
+pdfcer-gui replies `reply_X166_migrated_<handle>.md`. Tables elsewhere in this file that
+write `<verb>(&self, …)`/`(&mut self, …)` for them mean the handle call.
+
+| Old | New |
+|---|---|
+| `session.page_snap_geometry(..)` | `session.objects().page_snap_geometry(..)` |
+| `session.hand_signatures(page)` | `session.objects_mut().hand_signatures(page)` |
+| `session.page_content_generation(page)` | `session.objects_mut().page_content_generation(page)` |
+| `session.bake_missing_appearances(c)` | `session.annotations_mut().bake_missing_appearances(c)` |
+
 ### 1.31 Digital signing (1) — `Pass 10.9`
 
 **The call shape: a signing handle (decision 234, `Pass 805.0` step i).**

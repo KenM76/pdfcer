@@ -52,6 +52,7 @@ fn with(kind: DimensionKind) -> (EditSession, DimensionId) {
 fn near(s: &mut EditSession, q: Point, from: Option<Point>) -> Vec<SnapCandidate> {
     let model = s.objects_mut().page_objects(0).unwrap();
     let all = s
+        .objects()
         .page_snap_geometry(0, Some(&model), &BTreeSet::new())
         .unwrap();
     let cfg = SnapConfig::new(3.0).with_axes(false).with_from(from);

@@ -99,7 +99,7 @@ pub struct PageModelKey {
 
 impl PageModelKey {
     /// A 64-bit FNV-1a digest of this key PLUS the descended-form set, for
-    /// `EditSession::page_content_generation`.
+    /// `ObjectsMut::page_content_generation`.
     ///
     /// # Why it hashes the `Debug` rendering rather than walking the fields
     ///

@@ -57,7 +57,7 @@ pub struct HandSignatureMark {
     pub bounds: Rect,
     /// The indices of the objects the sequence encloses, ascending: into
     /// `EditSession::page_objects(page)` when found by
-    /// `EditSession::hand_signatures`, or into
+    /// `ObjectsMut::hand_signatures`, or into
     /// `decompose_page(view, page, Matrix::IDENTITY).objects` when found by
     /// [`hand_signatures`]. Pass them to `transform_objects` or
     /// `delete_objects` to act on exactly the mark. Never empty.
@@ -119,7 +119,7 @@ pub fn open_sequence(field: &str) -> Vec<u8> {
 ///
 /// `view` carries its usual meaning: `&doc.view()` reads the file as loaded,
 /// `&session.view()` the edited state. In a session prefer
-/// `EditSession::hand_signatures` (`pdfcer-core`), which reuses the session's page model.
+/// `ObjectsMut::hand_signatures` (`pdfcer-core`), which reuses the session's page model.
 ///
 /// # Errors
 ///

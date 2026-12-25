@@ -487,7 +487,7 @@ pub enum CommandKind {
         count: usize,
     },
     /// Markup annotations with no `/AP` were given one drawn from their own
-    /// keys (`EditSession::bake_missing_appearances`). One undo entry.
+    /// keys (`AnnotationsMut::bake_missing_appearances`). One undo entry.
     BakeAppearances {
         /// How many annotations gained an `/AP`.
         count: usize,
