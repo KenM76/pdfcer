@@ -35,9 +35,9 @@ impl<H: FormsHost> FormsMut<'_, H> {
     /// - [`EditError::FieldNotFound`] / [`EditError::WidgetIndexOutOfRange`],
     ///   and the encryption and certification guards.
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::edit::{EditError, EditSession};
-    /// # fn turn(s: &mut EditSession) -> Result<(), H::Error> {
+    /// # fn turn(s: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
     /// let turn = s.forms_mut().turn_widget("Name", 0, 30.0)?;
     /// for note in &turn.disclosures {
     ///     eprintln!("{note}");

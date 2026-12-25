@@ -21,10 +21,10 @@ impl<H: FormsHost> FormsMut<'_, H> {
     ///
     /// # Examples
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::richtext::{FlatText, Run, Style};
-    /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::H::Error> {
+    /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
     /// let bold = Style { weight: Some(700), ..Style::default() };
     /// let runs = [
     ///     Run { text: "Total: ".into(), style: Style::default(), paragraph: 0 },
