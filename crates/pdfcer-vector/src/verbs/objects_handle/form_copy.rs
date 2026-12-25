@@ -1,14 +1,11 @@
-//! Copy objects inside a form XObject to a clipboard payload (pdfcer-gui
-//! request G145).
+//! Copying objects inside a form XObject to a clipboard payload.
 
-use super::EditError;
-use super::ObjectsMut;
-use crate::vector::ObjectClip;
-
-impl ObjectsMut<'_> {
+use super::*;
+use crate::ObjectClip;
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// **Copy objects inside a form XObject to a clipboard payload** — the
     /// form-scoped twin of [`crate::edit::Objects::copy_objects`], addressed by
-    /// [`crate::vector::PageObjects::leaves`] index.
+    /// [`crate::PageObjects::leaves`] index.
     ///
     /// Returns the same [`ObjectClip`] `copy_objects` does, so
     /// [`Self::paste_objects`] needs nothing new. Each item's CTM is the
@@ -31,12 +28,8 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         leaf_indices: &[usize],
-    ) -> Result<ObjectClip, EditError> {
-        pdfcer_vector::verbs::copy::copy_objects_in_form(
-            &mut *self.session,
-            page_index,
-            leaf_indices,
-        )
-        .map_err(EditError::from)
+    ) -> Result<ObjectClip, H::Error> {
+        crate::verbs::copy::copy_objects_in_form(&mut *self.session, page_index, leaf_indices)
+            .map_err(H::Error::from)
     }
 }

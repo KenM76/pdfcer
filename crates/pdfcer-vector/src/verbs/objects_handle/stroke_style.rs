@@ -1,12 +1,8 @@
-use super::ObjectsMut;
-#[cfg(doc)]
-use super::{CommandKind, PaintRefusalReason};
-use super::{EditError, PaintOutcome};
-use crate::vector::StrokeStyle;
-#[cfg(doc)]
-use crate::vector::VectorEditError;
+//! Line width, dash and opacity of page paths.
 
-impl ObjectsMut<'_> {
+use super::*;
+use crate::{PaintOutcome, StrokeStyle};
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// Set the **line width, dash pattern and/or constant alpha** of page
     /// paths — one command, one undo entry ([`CommandKind::SetObjectStrokeStyle`]).
     ///
@@ -20,12 +16,12 @@ impl ObjectsMut<'_> {
     ///
     /// `None` fields are left alone; the values set replace (do not combine
     /// with) the ones in force. The current values are on
-    /// [`crate::vector::PathObject`]: `line_width`, `dash`, `stroke_alpha`,
+    /// [`crate::PathObject`]: `line_width`, `dash`, `stroke_alpha`,
     /// `fill_alpha`.
     ///
-    /// With [`StrokeUnits::Page`](crate::vector::StrokeUnits::Page) the width
+    /// With [`StrokeUnits::Page`](crate::StrokeUnits::Page) the width
     /// and dash are points: each path gets them divided by its own
-    /// [`PathObject::stroke_scale`](crate::vector::PathObject::stroke_scale),
+    /// [`PathObject::stroke_scale`](crate::PathObject::stroke_scale),
     /// so one call strokes a selection under mixed CTM scales alike, and
     /// `line_width_pt` reads the value back. A path whose CTM scales its axes
     /// differently gets the geometric mean, and
@@ -37,7 +33,7 @@ impl ObjectsMut<'_> {
     /// are left out, so a form's own content never inherits them. An image
     /// reads `fill_alpha` (`/ca`; §11.6.4.4, `Do` on an image is a
     /// non-stroking operation); a form starts its content from both. The
-    /// values in force are [`crate::vector::ImageObject::fill_alpha`] and
+    /// values in force are [`crate::ImageObject::fill_alpha`] and
     /// `stroke_alpha`.
     ///
     /// **A second fade reuses the first one's wrapper** (request X125): an
@@ -70,13 +66,13 @@ impl ObjectsMut<'_> {
         page_index: usize,
         object_indices: &[usize],
         style: &StrokeStyle,
-    ) -> Result<PaintOutcome, EditError> {
-        pdfcer_vector::verbs::stroke_style::set_object_stroke_style(
+    ) -> Result<PaintOutcome, H::Error> {
+        crate::verbs::stroke_style::set_object_stroke_style(
             &mut *self.session,
             page_index,
             object_indices,
             style,
         )
-        .map_err(EditError::from)
+        .map_err(H::Error::from)
     }
 }

@@ -5,9 +5,17 @@
 
 mod clip;
 mod delete;
+mod form_copy;
+mod form_group;
+mod form_paint;
+mod form_transform;
+mod group;
 mod listing;
 mod moving;
 mod paint;
+mod paste;
+mod restack;
+mod stroke_style;
 mod transform;
 
 use pdfcer_annot::style::Color;
@@ -22,13 +30,32 @@ use crate::{FormSurgeryOutcome, PaintOutcome, TransformOutcome};
 pub trait ObjectsHost: CutHost {
     /// The host's refusal type.
     type Error: From<ObjectEditError> + From<CutSelectionError<Self::Refusal>>;
+
+    /// Paste `clip` onto page `page_index` at `at`, placing everything pasted
+    /// on `layer` when given, as one undo entry.
+    ///
+    /// The paste is session-bound: it wraps the layer section, runs the paste
+    /// under one grouped command when the clip carries ce-dimension anchors,
+    /// and records the anchors' resolutions for the host's anchor report.
+    ///
+    /// # Errors
+    ///
+    /// The host's paste refusals: the encryption and certification guards, a
+    /// missing page, an unreadable clip, an unregistered `layer`.
+    fn paste_on_layer(
+        &mut self,
+        page_index: usize,
+        clip: &crate::ObjectClip,
+        at: crate::Matrix,
+        layer: Option<pdfcer_model::object::ObjId>,
+    ) -> Result<PasteOutcome, Self::Error>;
 }
 
 /// Read-only object verbs; a `Copy` borrow of the host.
 #[derive(Debug)]
 pub struct Objects<'a, H> {
     /// The borrowed host.
-    pub session: &'a H,
+    session: &'a H,
 }
 
 impl<H> Clone for Objects<'_, H> {
@@ -50,7 +77,7 @@ impl<'a, H> Objects<'a, H> {
 #[derive(Debug)]
 pub struct ObjectsMut<'a, H> {
     /// The borrowed host.
-    pub session: &'a mut H,
+    session: &'a mut H,
 }
 
 impl<'a, H> ObjectsMut<'a, H> {

@@ -1,17 +1,9 @@
-//! A form widget turned to any angle (pdfcer-gui request G160), and a
-//! widget's constant opacity `/CA`.
-//!
-//! `/MK /R` can only state a multiple of 90 (ISO 32000-1 §12.5.6.19 Table
-//! 189), so a free angle lives in the appearance stream's `/Matrix` (§8.10.1
-//! Table 95) on top of the quarter turn, and `/Rect` becomes the upright bound
-//! of the turned artwork (§12.5.5). The angle is read back from that
-//! `/Matrix`, so no private key records it.
+//! A form widget turned to any angle, and a widget's constant opacity.
 
-use super::{EditError, FormsMut};
+use super::{FormsHost, FormsMut};
+use crate::verbs::turn_widget::WidgetTurn;
 
-pub use pdfcer_forms::verbs::turn_widget::WidgetTurn;
-
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// Turn one widget to `degrees` counterclockwise on top of its `/MK /R`
     /// quarter turn (pdfcer-gui request G160).
     ///
@@ -45,7 +37,7 @@ impl FormsMut<'_> {
     ///
     /// ```
     /// # use pdfcer_core::edit::{EditError, EditSession};
-    /// # fn turn(s: &mut EditSession) -> Result<(), EditError> {
+    /// # fn turn(s: &mut EditSession) -> Result<(), H::Error> {
     /// let turn = s.forms_mut().turn_widget("Name", 0, 30.0)?;
     /// for note in &turn.disclosures {
     ///     eprintln!("{note}");
@@ -57,9 +49,9 @@ impl FormsMut<'_> {
         fqn: &str,
         index: usize,
         degrees: f64,
-    ) -> Result<WidgetTurn, EditError> {
-        Ok(pdfcer_forms::verbs::turn_widget::turn_widget(
-            self.session,
+    ) -> Result<WidgetTurn, H::Error> {
+        Ok(crate::verbs::turn_widget::turn_widget(
+            &mut *self.session,
             fqn,
             index,
             degrees,

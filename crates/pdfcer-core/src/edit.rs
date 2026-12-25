@@ -36,9 +36,7 @@ mod bake_appearances;
 mod flatten_transparency;
 mod text_capability;
 pub use bake_appearances::{BakeAppearancesOutcome, BakedAppearance, SkippedAppearance};
-mod field_set;
 mod format_batch;
-mod rich_runs;
 pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
 /// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
 /// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
@@ -62,9 +60,8 @@ mod pdfa_widgets;
 mod pdfa_xfa;
 mod pdfx_convert;
 mod recognised_block;
-mod regroup;
 pub use history_transfer::{HistoryError, HistoryImport};
-pub use regroup::WidgetRegroup;
+pub use pdfcer_forms::verbs::regroup::WidgetRegroup;
 mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor_paste;
@@ -122,9 +119,6 @@ pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
 mod editable_source;
 mod emf;
-mod form_copy;
-mod form_paint;
-mod form_transform;
 mod markup_snap;
 mod paste_host;
 mod place_host;
@@ -147,10 +141,8 @@ pub use pdfcer_pageops::page_change::{
 };
 pub use pdfcer_pageops::tab_order::{TabExclusion, TabOrderBasis, TabSequence};
 mod annot_group;
-pub use annot_group::{AnnotationGroupChange, AnnotationGroupError, GroupNesting};
-mod form_group;
-mod group;
 pub use crate::vector::is_group_form;
+pub use annot_group::{AnnotationGroupChange, AnnotationGroupError, GroupNesting};
 pub use pdfcer_vector::group_shape::{
     FormGroupOutcome, FormUngroupOutcome, GroupOutcome, UngroupOutcome,
 };
@@ -169,10 +161,7 @@ mod hairlines;
 mod pdfua_artifacts;
 mod pdfua_fix;
 mod pdfua_title;
-mod restack;
 mod running_text;
-mod stroke_style;
-mod widget_angle;
 mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,
@@ -221,8 +210,8 @@ pub use upscale_image::ImageUpscale;
 mod image_replace;
 pub use image_replace::ImageReplaceOutcome;
 mod text_form_reshape;
+pub use pdfcer_forms::verbs::turn_widget::WidgetTurn;
 pub use text_form_reshape::FormTextOutcome;
-pub use widget_angle::WidgetTurn;
 mod image_stamp;
 mod page_artwork;
 mod rc4_append;

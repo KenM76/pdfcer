@@ -1,12 +1,8 @@
-//! Changing objects' place in paint order (pdfcer-gui request G157).
+//! Changing objects' place in paint order.
 
-#[cfg(doc)]
-use super::CommandKind;
-use super::EditError;
-use super::ObjectsMut;
-use crate::vector::{RestackOutcome, StackMove};
-
-impl ObjectsMut<'_> {
+use super::*;
+use crate::{RestackOutcome, StackMove};
+impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// Move page objects **to the front, to the back, or one step forward or
     /// backward** in paint order — one command, one undo entry
     /// ([`CommandKind::RestackObjects`]). Indices are into
@@ -39,8 +35,8 @@ impl ObjectsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`crate::vector::VectorEditError::ObjectOutOfRange`] for a bad index.
-    /// - [`crate::vector::VectorEditError::OverlappingObjectSpans`] for a page
+    /// - [`crate::VectorEditError::ObjectOutOfRange`] for a bad index.
+    /// - [`crate::VectorEditError::OverlappingObjectSpans`] for a page
     ///   whose objects' bytes overlap.
     /// - [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
     ///   and the encryption and certification guards.
@@ -49,13 +45,8 @@ impl ObjectsMut<'_> {
         page_index: usize,
         object_indices: &[usize],
         how: StackMove,
-    ) -> Result<RestackOutcome, EditError> {
-        pdfcer_vector::verbs::restack::restack_objects(
-            &mut *self.session,
-            page_index,
-            object_indices,
-            how,
-        )
-        .map_err(EditError::from)
+    ) -> Result<RestackOutcome, H::Error> {
+        crate::verbs::restack::restack_objects(&mut *self.session, page_index, object_indices, how)
+            .map_err(H::Error::from)
     }
 }

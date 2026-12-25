@@ -1,9 +1,9 @@
-//! `FormsMut::move_widget_to_field`: the body is `pdfcer_forms::verbs::regroup`.
+//! Moving a widget between fields.
 
-use super::{EditError, FormsMut};
-pub use pdfcer_forms::verbs::regroup::WidgetRegroup;
+use super::{FormsHost, FormsMut};
+use crate::verbs::regroup::WidgetRegroup;
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// **Move one radio button into another radio group** as one undoable
     /// command.
     ///
@@ -47,8 +47,8 @@ impl FormsMut<'_> {
         fqn: &str,
         index: usize,
         target_fqn: &str,
-    ) -> Result<WidgetRegroup, EditError> {
-        pdfcer_forms::verbs::regroup::move_widget_to_field(self.session, fqn, index, target_fqn)
-            .map_err(EditError::from)
+    ) -> Result<WidgetRegroup, H::Error> {
+        crate::verbs::regroup::move_widget_to_field(&mut *self.session, fqn, index, target_fqn)
+            .map_err(H::Error::from)
     }
 }

@@ -10,10 +10,14 @@ mod batch;
 mod choice;
 mod delete;
 mod field_edit;
+mod field_set;
 mod fill;
 mod read;
+mod regroup;
 mod reset;
+mod rich_runs;
 mod structure;
+mod widget_angle;
 mod widget_edit;
 mod widgets;
 
@@ -75,8 +79,7 @@ pub trait FormsHost: FormHost {
 /// Read-only form-field queries; a `Copy` borrow of the host.
 #[derive(Debug)]
 pub struct Forms<'a, H> {
-    /// The borrowed host.
-    pub session: &'a H,
+    session: &'a H,
 }
 
 impl<H> Clone for Forms<'_, H> {

@@ -8,36 +8,27 @@ mod host;
 
 use crate::edit::*;
 use pdfcer_vector::verbs::objects_handle as handle;
-use std::ops::{Deref, DerefMut};
 
 impl handle::ObjectsHost for EditSession {
     type Error = EditError;
+
+    fn paste_on_layer(
+        &mut self,
+        page_index: usize,
+        clip: &crate::vector::ObjectClip,
+        at: crate::vector::Matrix,
+        layer: Option<ObjId>,
+    ) -> Result<PasteOutcome, EditError> {
+        self.paste_on_layer_session(page_index, clip, at, layer)
+    }
 }
 
 /// Read-only verbs; a `Copy` borrow from [`EditSession::objects`].
 pub type Objects<'a> = handle::Objects<'a, EditSession>;
 
-/// Edits, from [`EditSession::objects_mut`]. The handle's verbs live in
-/// `pdfcer_vector::verbs::objects_handle`; the paste, grouping, restack and
-/// form verbs that need session state are inherent here.
-#[derive(Debug)]
-pub struct ObjectsMut<'a> {
-    pub(in crate::edit) inner: handle::ObjectsMut<'a, EditSession>,
-}
-
-impl<'a> Deref for ObjectsMut<'a> {
-    type Target = handle::ObjectsMut<'a, EditSession>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.inner
-    }
-}
-
-impl DerefMut for ObjectsMut<'_> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.inner
-    }
-}
+/// Edits, from [`EditSession::objects_mut`]. The verbs live on the generic
+/// handle in `pdfcer_vector::verbs::objects_handle`.
+pub type ObjectsMut<'a> = handle::ObjectsMut<'a, EditSession>;
 
 impl EditSession {
     /// The read-only objects verbs of this session.
@@ -47,8 +38,6 @@ impl EditSession {
 
     /// The objects edits of this session.
     pub const fn objects_mut(&mut self) -> ObjectsMut<'_> {
-        ObjectsMut {
-            inner: handle::ObjectsMut::new(self),
-        }
+        ObjectsMut::new(self)
     }
 }

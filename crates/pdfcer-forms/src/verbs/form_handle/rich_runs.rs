@@ -1,10 +1,10 @@
 //! Filling a rich-text field from styled runs rather than markup.
 
-use super::FormsMut;
-use super::{EditError, RichFillOutcome};
+use super::RichFillOutcome;
+use super::{FormsHost, FormsMut};
 use crate::richtext::{self, FlatText, Run};
 
-impl FormsMut<'_> {
+impl<H: FormsHost> FormsMut<'_, H> {
     /// **Fill a rich-text field from styled runs** (§12.7.3.4): exactly
     /// `Self::fill_rich_text_field` with `rv` = [`richtext::to_xhtml`]`(runs)`,
     /// so it is one undoable fill, `/V` is the runs' plain text joined as
@@ -24,7 +24,7 @@ impl FormsMut<'_> {
     /// ```no_run
     /// # use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::richtext::{FlatText, Run, Style};
-    /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
+    /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::H::Error> {
     /// let bold = Style { weight: Some(700), ..Style::default() };
     /// let runs = [
     ///     Run { text: "Total: ".into(), style: Style::default(), paragraph: 0 },
@@ -39,7 +39,7 @@ impl FormsMut<'_> {
         fqn: &str,
         runs: &[Run],
         flat: FlatText,
-    ) -> Result<RichFillOutcome, EditError> {
+    ) -> Result<RichFillOutcome<H::Xfa>, H::Error> {
         self.fill_rich_text_field(fqn, &richtext::to_xhtml(runs), flat)
     }
 }
