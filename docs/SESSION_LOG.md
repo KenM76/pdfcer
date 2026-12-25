@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1999th filing) — `v0.201.0` release in progress: version bump `d7d30b87`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer commits):**
+- Bump commit `d7d30b87` ("chore: bump version to 0.201.0"; parent `60fa4b6d`, the 1998th filing): `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`. The fuzz lockfile also drops the four core edges `pdfcer-3d-annot`, `pdfcer-color`, `pdfcer-function`, `pdfcer-pkix` that `Pass 950.0` moved to core dev-dependencies.
+- Ships `Pass 945.4`, `949.0` (`G355`), `950.0` (`G356`), filed at `60fa4b6d`. Release plan: OneDrive `pdfcer2` gets 0.201.0, `pdfcer1` keeps 0.200.0.
+- Edited: `ROADMAP.md` (Next up head only), `NEXT_SESSION.md` ("Release IN PROGRESS" line), this log. `FEATURES.md`: no change. **Decisions:** none (next free 237).
+
+**Still in flight:** the release. **For next session:** push, CI from GitHub, tag, package, fresh-folder smoke, publish; OneDrive slot `pdfcer2`. Next free Pass `951.0`. Working tree only: left uncommitted.
+
 ## 2026-12-25 (1998th filing) — `Pass 945.4`, `Pass 949.0` (`G355`) and `Pass 950.0` (`G356`) SHIPPED
 
 **Filed (engineer-reported; this role checked no git, CI or backup state and has no shell here, so NO commit was made by this role and the gates were not run):**
