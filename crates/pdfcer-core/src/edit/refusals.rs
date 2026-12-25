@@ -23,8 +23,7 @@ impl EditSession {
     /// that would silently narrow the `Pass 3.1` contract, on a reading
     /// rather than on a measurement, and the RAG's
     /// permitted-change vocabulary is phrased in document-content terms
-    /// that `/Info` sits awkwardly against. Recorded as an owed decision
-    /// rather than made in passing.
+    /// that `/Info` sits awkwardly against. This is an open decision.
     pub(super) fn check_certification(&self) -> Result<SignatureCensus, EditError> {
         let found = census(&self.graph());
         match found.structural_refusal() {

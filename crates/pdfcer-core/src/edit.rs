@@ -419,7 +419,7 @@ pub struct EditSession {
     /// the thing worth asserting (*no verb turns a readable document into an
     /// unreadable one*) rather than the thing that merely happens to be true
     /// (*this document is readable*). See that method for why the distinction
-    /// had to be drawn the moment the guard was first switched on.
+    /// matters.
     #[cfg(debug_assertions)]
     base_page_tree_walked: bool,
     /// The `/QuadPoints` corner order this session authors text markup in
