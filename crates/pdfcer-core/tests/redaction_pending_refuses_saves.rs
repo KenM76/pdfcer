@@ -1,16 +1,21 @@
 //! A pending (deferred) redaction refuses every save path that would write the
 //! un-redacted content, and the refusal lifts when the redaction is cancelled.
 //!
-//! The three paths are the incremental save, the full rewrite and the
-//! container-decomposing rewrite. Each has its own guard in `EditSession`.
+//! The paths are the incremental save, the full rewrite, the
+//! container-decomposing rewrite, the optimized save and both print-ready
+//! copies. Each reaches a guard from `EditSession`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::Path;
 
+use std::collections::BTreeSet;
+
+use pdfcer_core::annot_author::FreeTextC;
 use pdfcer_core::document::Document;
-use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::{SaveOptions, WriteError};
+use pdfcer_core::edit::{EditSession, PrintReadyError};
+use pdfcer_core::optimize::OptimizeSettings;
+use pdfcer_core::writer::{RebuildOptions, SaveOptions, WriteError};
 
 fn pending_session() -> EditSession {
     let doc = Document::load(
@@ -31,7 +36,7 @@ fn pending_session() -> EditSession {
 }
 
 #[test]
-fn all_three_save_paths_refuse_while_a_redaction_is_pending() {
+fn the_three_write_paths_refuse_while_a_redaction_is_pending() {
     let s = pending_session();
     let o = SaveOptions::default();
     assert!(matches!(
@@ -49,11 +54,35 @@ fn all_three_save_paths_refuse_while_a_redaction_is_pending() {
 }
 
 #[test]
-fn cancelling_the_pending_redaction_lifts_all_three_refusals() {
+fn the_optimized_save_refuses_while_a_redaction_is_pending() {
+    let s = pending_session();
+    let plan = s.plan_optimize(&OptimizeSettings::new()).unwrap();
+    let saved = s.save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none());
+    assert!(matches!(saved, Err(WriteError::RedactionPending)));
+}
+
+#[test]
+fn both_print_ready_copies_refuse_while_a_redaction_is_pending() {
+    let s = pending_session();
+    assert!(matches!(
+        s.to_print_ready_bytes(FreeTextC::default()),
+        Err(PrintReadyError::Write(WriteError::RedactionPending))
+    ));
+    assert!(matches!(
+        s.to_print_ready_bytes_with_layers(FreeTextC::default(), &BTreeSet::new()),
+        Err(PrintReadyError::Write(WriteError::RedactionPending))
+    ));
+}
+
+#[test]
+fn cancelling_the_pending_redaction_lifts_every_refusal() {
     let mut s = pending_session();
     s.redaction_mut().cancel_pending_redaction();
     let o = SaveOptions::default();
     assert!(s.to_incremental_bytes(&o).is_ok());
     assert!(s.to_full_bytes(&o).is_ok());
     assert!(s.to_full_bytes_decomposing_containers(&o).is_ok());
+    let plan = s.plan_optimize(&OptimizeSettings::new()).unwrap();
+    assert!(s.save_optimized(&plan, &o, &RebuildOptions::none()).is_ok());
+    assert!(s.to_print_ready_bytes(FreeTextC::default()).is_ok());
 }
