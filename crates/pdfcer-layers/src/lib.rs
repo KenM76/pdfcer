@@ -34,4 +34,4 @@ pub use layers::{
     Layer, LayerDiagnostics, LayerIntent, LayerOutputState, LayerScan, LayerSource, Layers,
     OrderNode, list_layers, read_layers, read_layers_with,
 };
-pub use verbs::LayerEditError;
+pub use verbs::{LayerEditError, LayersHost, LayersMut, LayersView};

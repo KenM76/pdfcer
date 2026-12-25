@@ -11,7 +11,9 @@ mod layer_oc;
 pub mod layer_order;
 mod layer_plan;
 pub mod layer_props;
+mod layers_handle;
 
+pub use layers_handle::{LayersHost, LayersMut, LayersView};
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::PageTreeError;
