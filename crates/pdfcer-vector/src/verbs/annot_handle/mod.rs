@@ -11,13 +11,18 @@ mod ext;
 mod flags;
 mod flatten;
 mod flatten_dimensions;
+mod group;
 mod media;
 mod moving;
 mod notes;
+mod preview;
 mod read;
 mod reorder;
 mod resize;
+mod respan;
+mod restyle;
 mod rotate;
+mod snap;
 mod style;
 
 use pdfcer_annot::annot::Annotation;
@@ -83,6 +88,9 @@ pub trait AnnotHost: MarkupAuthorHost {
         + From<AnnotBurnFault>
         + From<AnnotDeleteFault>
         + From<DimensionEditError>
+        + From<pdfcer_annot::verbs::GroupEditError>
+        + From<super::annot_restyle::RestyleError>
+        + From<super::markup_reshape::ReshapeError>
         + From<pdfcer_annot::markup_note::MarkupDateError>;
 
     /// Copy the annotations at `annotation_indices` of page `page_index` to
