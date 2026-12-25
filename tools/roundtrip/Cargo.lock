@@ -913,10 +913,8 @@ name = "pdfcer-core"
 version = "0.200.0"
 dependencies = [
  "flate2",
- "pdfcer-3d-annot",
  "pdfcer-annot",
  "pdfcer-attach",
- "pdfcer-color",
  "pdfcer-compare",
  "pdfcer-deskew",
  "pdfcer-dimension",
@@ -925,7 +923,6 @@ dependencies = [
  "pdfcer-fonts",
  "pdfcer-fontsub",
  "pdfcer-forms",
- "pdfcer-function",
  "pdfcer-geom",
  "pdfcer-image-codec",
  "pdfcer-import",
@@ -940,7 +937,6 @@ dependencies = [
  "pdfcer-pagemarks",
  "pdfcer-pageops",
  "pdfcer-pdfa-convert",
- "pdfcer-pkix",
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-print-ready",

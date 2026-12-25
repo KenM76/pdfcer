@@ -674,17 +674,23 @@ fn check_mutation(doc: &Document, source: &[u8], stats: &mut Stats) -> Option<Ou
     // what keeps this mode a measurement of the dirty-set machinery
     // rather than of content re-emission.
     let pages = session.pages().unwrap_or_default();
-    let (edit, edited_id, expected_rotation) = if let Some(page) = pages.first() {
+    let (refused, edited_id, expected_rotation) = if let Some(page) = pages.first() {
         let expected = (page.rotate + 90) % 360;
-        (session.rotate_page_by(0, 90), Some(page.id), Some(expected))
+        (
+            session.page_ops_mut().rotate_page_by(0, 90).is_err(),
+            Some(page.id),
+            Some(expected),
+        )
     } else {
         (
-            session.set_info_field(InfoField::Title, Some("pdfcer round-trip probe")),
+            session
+                .set_info_field(InfoField::Title, Some("pdfcer round-trip probe"))
+                .is_err(),
             None,
             None,
         )
     };
-    if edit.is_err() || !session.is_modified() {
+    if refused || !session.is_modified() {
         // A named refusal (a page object that is not a dictionary) or a
         // document with nothing editable. Outside this gate's
         // denominator; counted so the percentage stays honest.
