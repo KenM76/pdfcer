@@ -1,12 +1,17 @@
 //! The verbs that moved onto the generic annotation and text handles
-//! (Pass 945.3) refuse with the same `EditError` variants as before the move.
+//! (Pass 945.3, 945.4) refuse with the same `EditError` variants as before the move.
 
 use pdfcer_core::annot_author::Color;
 use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     AnnotationGroupError, EditError, EditSession, GroupNesting, MarkerStyle, StyleEdit,
 };
+use pdfcer_core::formclip::{FieldCopyNaming, FieldSetPastePolicy, PasteTooltip};
 use pdfcer_core::object::ObjId;
+use pdfcer_core::richtext::FlatText;
+use pdfcer_core::vector::{
+    GroupError, Matrix, StackMove, StrokeStyle, TransformOptions, VectorEditError,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -179,4 +184,186 @@ fn form_target_capability_reaches_the_host_form_check() {
         .text()
         .edit_capability_for(0, span, EditTarget::Form { object: 5 });
     assert!(matches!(r, Err(TextError::NoMatch { .. })), "{r:?}");
+}
+
+fn form_session(name: &str) -> EditSession {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/synthetic/forms")
+        .join(name);
+    EditSession::new(Document::load(&path).expect("load fixture"))
+}
+
+fn vector_session() -> EditSession {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/vector/paths.pdf");
+    EditSession::new(Document::load(&path).expect("load fixture"))
+}
+
+#[test]
+fn form_verbs_refuse_with_field_not_found_and_their_own_variants() {
+    let mut s = form_session("field-set-form.pdf");
+    let depth = s.undo_depth();
+    let r = s.forms().copy_fields(&["nope"]);
+    assert!(matches!(r, Err(EditError::FieldNotFound { .. })), "{r:?}");
+    let r = s.forms_mut().turn_widget("nope", 0, 10.0);
+    assert!(matches!(r, Err(EditError::FieldNotFound { .. })), "{r:?}");
+    let r = s.forms_mut().move_widget_to_field("nope", 0, "Total");
+    assert!(matches!(r, Err(EditError::FieldNotFound { .. })), "{r:?}");
+    let r = s
+        .forms_mut()
+        .fill_rich_text_field_runs("nope", &[], FlatText::default());
+    assert!(matches!(r, Err(EditError::FieldNotFound { .. })), "{r:?}");
+    let r = s.forms_mut().turn_widget("Qty", 0, f64::NAN);
+    assert!(
+        matches!(
+            r,
+            Err(EditError::ResizeFactorInvalid {
+                axis: "degrees",
+                ..
+            })
+        ),
+        "{r:?}"
+    );
+    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
+}
+
+#[test]
+fn paste_fields_each_refuses_a_placement_count_mismatch() {
+    let mut s = form_session("field-set-form.pdf");
+    let set = s.forms().copy_fields(&["Qty", "Total"]).expect("copy");
+    let policy = FieldSetPastePolicy::NewFields {
+        names: None,
+        naming: FieldCopyNaming::ContinueNumber,
+        tooltip: PasteTooltip::Declined,
+        copy_value: false,
+        copy_actions: false,
+    };
+    let r = s
+        .forms_mut()
+        .paste_fields_each(&set, &[(0, (0.0, 0.0))], &policy);
+    assert!(
+        matches!(
+            r,
+            Err(EditError::PastePlacementsCount {
+                fields: 2,
+                placements: 1
+            })
+        ),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn object_group_restack_and_style_verbs_refuse_with_their_variants() {
+    let mut s = vector_session();
+    let depth = s.undo_depth();
+    let r = s.objects_mut().group_objects(99, &[0]);
+    assert!(
+        matches!(r, Err(EditError::PageOutOfRange { index: 99, .. })),
+        "{r:?}"
+    );
+    let r = s.objects_mut().group_objects(0, &[]);
+    assert!(
+        matches!(r, Err(EditError::Group(GroupError::NoObjects))),
+        "{r:?}"
+    );
+    let r = s.objects_mut().ungroup_form(0, 999);
+    assert!(
+        matches!(
+            r,
+            Err(EditError::Group(GroupError::Edit(
+                VectorEditError::ObjectOutOfRange { index: 999, .. }
+            )))
+        ),
+        "{r:?}"
+    );
+    let r = s
+        .objects_mut()
+        .restack_objects(99, &[0], StackMove::Forward);
+    assert!(
+        matches!(r, Err(EditError::PageOutOfRange { index: 99, .. })),
+        "{r:?}"
+    );
+    let bad = StrokeStyle {
+        width: Some(-1.0),
+        ..Default::default()
+    };
+    let r = s.objects_mut().set_object_stroke_style(0, &[0], &bad);
+    assert!(
+        matches!(
+            r,
+            Err(EditError::VectorEdit(
+                VectorEditError::InvalidStrokeStyle { .. }
+            ))
+        ),
+        "{r:?}"
+    );
+    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
+}
+
+#[test]
+fn in_form_object_verbs_refuse_with_form_leaf_out_of_range() {
+    let mut s = vector_session();
+    let opts = TransformOptions::default();
+    let r = s.objects_mut().copy_objects_in_form(0, &[]);
+    assert!(
+        matches!(r, Err(EditError::FormLeafOutOfRange { index: 0, count: 0 })),
+        "{r:?}"
+    );
+    let r = s.objects_mut().group_objects_in_form(0, &[]);
+    assert!(
+        matches!(r, Err(EditError::Group(GroupError::NoObjects))),
+        "{r:?}"
+    );
+    let r = s.objects_mut().ungroup_form_in_form(0, 999);
+    assert!(
+        matches!(r, Err(EditError::FormLeafOutOfRange { index: 999, .. })),
+        "{r:?}"
+    );
+    let r = s
+        .objects_mut()
+        .set_object_paint_in_form(0, &[999], None, None);
+    assert!(
+        matches!(r, Err(EditError::FormLeafOutOfRange { index: 999, .. })),
+        "{r:?}"
+    );
+    let r = s
+        .objects_mut()
+        .set_object_stroke_style_in_form(0, &[999], &StrokeStyle::default());
+    assert!(
+        matches!(r, Err(EditError::FormLeafOutOfRange { index: 999, .. })),
+        "{r:?}"
+    );
+    let r = s
+        .objects_mut()
+        .transform_objects_in_form(0, &[], Matrix::IDENTITY, opts);
+    assert!(
+        matches!(r, Err(EditError::FormLeafOutOfRange { index: 0, count: 0 })),
+        "{r:?}"
+    );
+    let r = s.objects_mut().transform_objects_each_in_form(0, &[], opts);
+    assert!(
+        matches!(r, Err(EditError::FormLeafOutOfRange { index: 0, count: 0 })),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn paste_refuses_through_the_session_host_with_its_variants() {
+    let mut s = vector_session();
+    let clip = s.objects().copy_objects(0, &[0]).expect("copy");
+    let depth = s.undo_depth();
+    let r = s.objects_mut().paste_objects_on_layer(
+        0,
+        &clip,
+        Matrix::IDENTITY,
+        Some(ObjId::new(9_999, 0)),
+    );
+    assert!(matches!(r, Err(EditError::LayerNotFound { .. })), "{r:?}");
+    let r = s.objects_mut().paste_objects(99, &clip, Matrix::IDENTITY);
+    assert!(
+        matches!(r, Err(EditError::PageOutOfRange { index: 99, .. })),
+        "{r:?}"
+    );
+    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
 }
