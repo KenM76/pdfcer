@@ -249,7 +249,8 @@ impl PdfaHost for EditSession {
         EditSession::convert_colours(self, scope, conversion, converter)
     }
     fn bake_missing_appearances(&mut self) -> Result<super::BakeAppearancesOutcome, EditError> {
-        self.annotations_mut().bake_missing_appearances(Default::default())
+        self.annotations_mut()
+            .bake_missing_appearances(Default::default())
     }
     fn page_annotations(&self) -> Result<Vec<Vec<PageAnnotation>>, EditError> {
         Ok(self

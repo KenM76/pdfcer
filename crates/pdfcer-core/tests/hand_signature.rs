@@ -216,7 +216,10 @@ fn undo_removes_the_mark() {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
         s.undo().unwrap();
-        assert!(s.objects_mut().hand_signatures(0).unwrap().is_empty(), "{verb:?}");
+        assert!(
+            s.objects_mut().hand_signatures(0).unwrap().is_empty(),
+            "{verb:?}"
+        );
         assert!(s.dirty_set().is_empty(), "{verb:?}");
     }
 }
@@ -234,7 +237,10 @@ fn a_mark_whose_content_was_deleted_is_not_reported() {
         assert_one_mark(&s.objects_mut().hand_signatures(0).unwrap(), verb);
         let added: Vec<usize> = (0..count - 1).collect();
         s.objects_mut().delete_objects(0, &added).unwrap();
-        assert!(s.objects_mut().hand_signatures(0).unwrap().is_empty(), "{verb:?}");
+        assert!(
+            s.objects_mut().hand_signatures(0).unwrap().is_empty(),
+            "{verb:?}"
+        );
 
         let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
         let doc = Document::from_bytes(bytes.clone()).unwrap();

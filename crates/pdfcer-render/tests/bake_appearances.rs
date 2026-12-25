@@ -103,7 +103,10 @@ fn a_line_whose_caps_pass_its_rect_changes_the_rect() {
     let annot = "<< /Type /Annot /Subtype /Line /C [0 0 0] /L [50 150 250 150] \
                  /LE [/OpenArrow /None] /BS << /W 3 >> /Rect [50 150 250 150] >>";
     let mut s = EditSession::new(Document::from_bytes(no_ap_pdf("4 0 R", annot, 1)).unwrap());
-    let out = s.annotations_mut().bake_missing_appearances(FreeTextC::Fill).unwrap();
+    let out = s
+        .annotations_mut()
+        .bake_missing_appearances(FreeTextC::Fill)
+        .unwrap();
     assert!(out.baked[0].rect_changed);
 }
 
@@ -117,7 +120,10 @@ fn one_undo_removes_every_bake() {
         2,
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let out = s.annotations_mut().bake_missing_appearances(FreeTextC::Fill).unwrap();
+    let out = s
+        .annotations_mut()
+        .bake_missing_appearances(FreeTextC::Fill)
+        .unwrap();
     assert_eq!(out.baked.len(), 2);
     assert_eq!(s.undo_depth(), 1);
     assert_eq!(s.undo(), Some(CommandKind::BakeAppearances { count: 2 }));
@@ -142,7 +148,10 @@ fn declined_and_locked_annotations_are_skipped_by_name() {
         4,
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let out = s.annotations_mut().bake_missing_appearances(FreeTextC::Fill).unwrap();
+    let out = s
+        .annotations_mut()
+        .bake_missing_appearances(FreeTextC::Fill)
+        .unwrap();
     assert!(out.baked.is_empty());
     let reasons: Vec<_> = out
         .skipped
@@ -166,7 +175,10 @@ fn a_baked_annotation_is_not_baked_again() {
         ),
         FreeTextC::Fill,
     );
-    let again = s.annotations_mut().bake_missing_appearances(FreeTextC::Fill).unwrap();
+    let again = s
+        .annotations_mut()
+        .bake_missing_appearances(FreeTextC::Fill)
+        .unwrap();
     assert!(again.baked.is_empty() && again.skipped.is_empty());
     assert_eq!(s.undo_depth(), 1);
 }
@@ -182,6 +194,9 @@ fn a_substituted_free_text_font_is_reported() {
         ))
         .unwrap(),
     );
-    let out = s.annotations_mut().bake_missing_appearances(FreeTextC::Fill).unwrap();
+    let out = s
+        .annotations_mut()
+        .bake_missing_appearances(FreeTextC::Fill)
+        .unwrap();
     assert!(out.baked[0].notes.iter().any(|n| n.contains("Helvetica")));
 }

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::{PageObjects, SnapGeometry};
 use crate::verbs::surgery::page_at;
+use crate::{PageObjects, SnapGeometry};
 use pdfcer_model::object::ObjId;
 
 impl<H: ObjectsHost> Objects<'_, H> {
