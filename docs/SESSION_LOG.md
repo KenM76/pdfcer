@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1992nd filing) — `Pass 945.0` SHIPPED, session write-path gate, wiring tests, public-API snapshot, CLI A/B harness (decision 236)
+
+- **Shipped:** `945.0`, merge `19fd09e6` (onto `1b863955`). Tooling and tests only; core production lines unchanged. `check-session-write-path.py` CI gate (known residual bypass shapes listed in ROADMAP, none in the repo); `session_hook_order.rs`, `redaction_pending_refuses_saves.rs`, 9 in-crate wiring tests; `EditSession` baseline 373 -> 254; `public-api-snapshot.sh` + `public-api-dump.py` over 61 crates; `ab-harness.py` 267 of 279 subcommands, 345 cases over 425 fixtures, HEAD vs HEAD 47,761 comparisons identical.
+- **Bug fixed on discovery (`fda58e2f`):** ce dimension extension-gap refusal printed an empty range; now says no gap fits. FEATURES row untouched (row at size cap); tag `xc: none "error wording only"`.
+- **Verified (engineer-reported):** 12,144 tests, 0 failed; clippy, fmt, doc, fuzz clean; 38 CI gates clean except commits-filed; three adversarial rounds, last FAIL only on commit self-containment (fixed by rebuilding).
+- **Commits** (`git log --oneline 1b863955..19fd09e6^2`, oldest first): `6ac54d59`, `6ceec535`, `507eb1f2`, `4b8461cc`, `5f8bf130`, `f3d230fe`, `a056dba0`, `02b058bc`, `8dc55c57`, `fda58e2f`; subjects in the ROADMAP entry.
+- **Still in flight:** nothing. Next `945.3`; `945.4`-`947.x` queued. Next free Pass `948.0`, decision `237`. No shell: git, CI, backup not checked.
+- **Edited:** `ROADMAP.md`, `NEXT_SESSION.md`, this log. `FEATURES.md` unchanged.
+
 ## 2026-12-24 (1991st filing) — `Pass 945.1` + `945.2` SHIPPED, `edit.rs` split into 12 private modules and its comments bounded (decision 236)
 
 - **Shipped:** `945.1` (`5c3f5331`) and `945.2` (`1d0ac731`, follow-up `4b579563`), merge `eb5939b0`. `edit.rs` production 3,726 -> 742 lines; verbatim move (29 fns `pub(super)`); public API unchanged; baseline drops the `edit.rs` file entry. History comments removed; design essay now `docs/core-api/02-editing-and-saving.md` §0.1; citation ISO 32000-2:2020 §7.5.6.
