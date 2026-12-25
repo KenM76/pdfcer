@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1993rd filing) — `v0.200.0` release in progress: version bump `067a1e85`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer commits):**
+- Bump commit `067a1e85` ("chore: bump version to 0.200.0"; parent `d5ffa2f5`, main, which is the 1992nd filing; CI green on the parent): `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`, version lines only; no third-party dependency drift was verified.
+- Release plan: OneDrive `pdfcer1` gets 0.200.0, `pdfcer2` keeps 0.199.0. OCR code and models unchanged since `v0.199.0`, so the three OCR add-on assets are re-published unchanged. Tag to be placed on this filing commit.
+- Edited: `ROADMAP.md` (Next up head only), `NEXT_SESSION.md` ("Released" line), this log. `FEATURES.md`: no change. **Decisions:** none (next free 237).
+
+**Still in flight:** the release. **For next session:** push, CI from GitHub, tag, package, fresh-folder smoke, publish; OneDrive slot `pdfcer1`; GitHub. Next free Pass `948.0`. Working tree only: left uncommitted.
+
 ## 2026-12-24 (1992nd filing) — `Pass 945.0` SHIPPED, session write-path gate, wiring tests, public-API snapshot, CLI A/B harness (decision 236)
 
 - **Shipped:** `945.0`, merge `19fd09e6` (onto `1b863955`). Tooling and tests only; core production lines unchanged. `check-session-write-path.py` CI gate (known residual bypass shapes listed in ROADMAP, none in the repo); `session_hook_order.rs`, `redaction_pending_refuses_saves.rs`, 9 in-crate wiring tests; `EditSession` baseline 373 -> 254; `public-api-snapshot.sh` + `public-api-dump.py` over 61 crates; `ab-harness.py` 267 of 279 subcommands, 345 cases over 425 fixtures, HEAD vs HEAD 47,761 comparisons identical.

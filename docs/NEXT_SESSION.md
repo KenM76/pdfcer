@@ -6,7 +6,7 @@ paragraphs are in `docs/history/next-session-through-2026-12-21.md`.
 
 ## State
 
-- **Released:** `v0.199.0`, tag on `7b27d87a`. OneDrive `pdfcer2` = 0.199.0, `pdfcer1` = 0.198.0, so the next release writes `pdfcer1`.
+- **Released:** `v0.199.0`, tag on `7b27d87a`. **`v0.200.0` RELEASE IN PROGRESS:** bump `067a1e85` (parent `d5ffa2f5`, CI green); tag to be placed on the 1993rd filing commit. OneDrive `pdfcer1` gets 0.200.0, `pdfcer2` keeps 0.199.0; the three OCR add-on assets are re-published unchanged (OCR code and models unchanged since 0.199.0).
 - **crates.io is NOT published** (decision 231).
 - **HEAD of `x-filing`:** read it with `git log -1`; `origin/main` trails it until the next push.
 - **Core production lines: 14,488 after `945.1`+`945.2` (6,654 code-only; `edit.rs` 742); 14,620 (CORRECTED count, with comments; 6,616 code-only), after `Pass 944.0`; 15,135 after `943.0`; 15,729 after `942.0`; 16,097 after `941.0`; 17,093 after `940.0`; 17,626 after `939.0`; 17,778 after `938.0`; 20,770 after `937.0`; 21,034 after `936.0`; 21,958 after `935.0`; 22,907 after `934.0`; 23,041 after `933.0`; 23,412 after `932.0`; 24,263 after `929.0`; 24,999 after `928.0`; 25,646 after `927.0`; 25,947 after `926.0`; 28,170 after `925.0`; 30,730 after `924.0`, 32,523 after `923.0`, 35,195 after `922.0`, 36,243 after `921.0`, 36,874 after `920.0`).** Earlier figures in this file, ROADMAP and SESSION_LOG (48,312 at `v0.199.0` ... 38,260 after `919.0`) are on the OLD basis, which wrongly included test-only code: `edit/redact_tests/` (1,292 lines) and `test_pdf.rs` (28 lines); old basis after 920.0 = 38,194. Use only the corrected recipe below from now on; re-measure after every split and tell the operator the number.
