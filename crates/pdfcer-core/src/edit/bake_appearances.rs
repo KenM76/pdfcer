@@ -9,7 +9,10 @@ pub use pdfcer_vector::verbs::bake_appearances::{
 
 impl EditSession {
     /// Moved: `AnnotationsMut::bake_missing_appearances`.
-    #[deprecated(note = "use session.annotations_mut().bake_missing_appearances(..)")]
+    #[deprecated(
+        since = "0.201.0",
+        note = "use session.annotations_mut().bake_missing_appearances(..); forwarder: gui"
+    )]
     pub fn bake_missing_appearances(
         &mut self,
         free_text_c: FreeTextC,

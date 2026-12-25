@@ -15,7 +15,10 @@ pub use cm::{AddedContentSnapshot, ContentMarks};
 
 impl EditSession {
     /// Moved: [`ObjectsMut::hand_signatures`](crate::edit::ObjectsMut).
-    #[deprecated(note = "use session.objects_mut().hand_signatures(..)")]
+    #[deprecated(
+        since = "0.201.0",
+        note = "use session.objects_mut().hand_signatures(..); forwarder: gui"
+    )]
     pub fn hand_signatures(
         &mut self,
         page_index: usize,

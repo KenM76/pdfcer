@@ -9,7 +9,10 @@ use pdfcer_model::object::ObjId;
 
 impl EditSession {
     /// Moved: [`Objects::page_snap_geometry`](crate::edit::Objects).
-    #[deprecated(note = "use session.objects().page_snap_geometry(..)")]
+    #[deprecated(
+        since = "0.201.0",
+        note = "use session.objects().page_snap_geometry(..); forwarder: gui"
+    )]
     pub fn page_snap_geometry(
         &self,
         page_index: usize,
