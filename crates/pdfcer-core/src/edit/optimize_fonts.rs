@@ -1,5 +1,5 @@
 //! Font work in an optimize run: removing embedded font programs through
-//! [`crate::font_unembed`], planned with the rest of the run and committed
+//! [`pdfcer_fontsub::font_unembed`], planned with the rest of the run and committed
 //! in its one undo entry.
 
 use super::optimize_cleanup::Fold;

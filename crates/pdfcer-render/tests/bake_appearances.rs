@@ -3,11 +3,11 @@
 //! The page renders the same before and after, and now through the `/AP`.
 
 use crate::named_icon_without_ap::{no_ap_pdf, render};
-use pdfcer_core::annot_author::FreeTextC;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::FreeTextC;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::{RenderOptions, RenderedPage};
 
 const ID: ObjId = ObjId::new(4, 0);
@@ -32,7 +32,7 @@ fn diff(a: &RenderedPage, b: &RenderedPage) -> (usize, u8) {
 
 fn render_opts(bytes: Vec<u8>, options: &RenderOptions) -> RenderedPage {
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     pdfcer_render::render_page_with(&doc, &pages[0], 1.0, options).unwrap()
 }
 

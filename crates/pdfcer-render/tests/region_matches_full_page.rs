@@ -57,8 +57,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{
     DisplayListKey, MAX_PIXMAP_EDGE, PoisonReason, RenderError, RenderOptions, record_page,
     render_page_region, render_page_view,
@@ -321,8 +321,8 @@ fn one_page(resources: &str, content: &str) -> Vec<u8> {
 /// Assert that replaying `region` from a recorded list is byte-identical to
 /// rendering it directly, and say something useful when it is not.
 fn assert_replay_matches(
-    doc: &pdfcer_core::document::Document,
-    page: &pdfcer_core::page_tree::Page,
+    doc: &pdfcer_model::document::Document,
+    page: &pdfcer_model::page_tree::Page,
     scale: f32,
     region: Rect,
     what: &str,
@@ -549,7 +549,7 @@ fn a_list_reports_its_own_size() {
 #[test]
 fn a_key_survives_a_hash_map_round_trip() {
     use std::collections::HashMap;
-    let page = pdfcer_core::object::ObjId::new(3, 0);
+    let page = pdfcer_model::object::ObjId::new(3, 0);
     let mut map: HashMap<DisplayListKey, &str> = HashMap::new();
     let key = DisplayListKey {
         page,
@@ -628,8 +628,8 @@ fn a_display_list_can_be_shared_across_threads() {
 /// whole replay, byte for byte. Bands are uneven on purpose: an off-by-one
 /// in the row arithmetic shows on a band that is not a divisor of the page.
 fn assert_bands_stitch(
-    doc: &pdfcer_core::document::Document,
-    page: &pdfcer_core::page_tree::Page,
+    doc: &pdfcer_model::document::Document,
+    page: &pdfcer_model::page_tree::Page,
     scale: f32,
     bands: usize,
     what: &str,

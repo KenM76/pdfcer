@@ -2,8 +2,8 @@
 //! so only chosen annotations, and decoration added afterwards, print.
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite};
-use crate::graph::ObjectGraph;
-use crate::object::{Name, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Name, Object};
 
 impl EditSession {
     /// **Clear page content**: remove every page's `/Contents` and every

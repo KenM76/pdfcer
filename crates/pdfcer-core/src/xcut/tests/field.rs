@@ -6,14 +6,14 @@ use std::collections::BTreeSet;
 
 use super::fixture::{self, SENTINEL, SENTINEL_KEY};
 use super::runner::{annots, disclosed, dump, offset};
-use crate::document::Document;
 use crate::edit::EditSession;
 use crate::formclip::{FieldClip, FieldPasteOutcome, FieldPastePolicy, PasteTooltip};
-use crate::object::{ObjId, Object};
-use crate::page_tree::Rect;
-use crate::writer::SaveOptions;
 use crate::xcut::dump::{Canon, PropertyDump, compare};
 use crate::xcut::{Change, ObjectKind, Op};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 /// The name the paste plants the copy under (free in every fixture).
 const PASTED: &str = "XcutPasted";
@@ -219,8 +219,8 @@ pub(super) fn preserve_reload(changes: &[Change]) -> Vec<String> {
         Err(e) => return vec![format!("reopen: {e}")],
     };
     let view = doc.view();
-    let Some(after_id) =
-        crate::forms::parse_acroform(&view).and_then(|f| f.field_by_name("fld").map(|f| f.id))
+    let Some(after_id) = pdfcer_forms::forms::parse_acroform(&view)
+        .and_then(|f| f.field_by_name("fld").map(|f| f.id))
     else {
         return vec!["the field did not survive the reload".to_owned()];
     };

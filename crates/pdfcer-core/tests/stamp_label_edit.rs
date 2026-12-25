@@ -2,18 +2,18 @@
 //! stamp's face (pdfcer-gui request G151), keeping its size, colour, comment
 //! and object identity, and survive save and reopen.
 
-use pdfcer_core::annot_author::{
-    Color, StampFit, StampLabelFit, StampName, StampStyle, TextAnnotSpec,
-};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     CommandKind, EditError, EditSession, MarkupNote, StyleEdit, TextAnnotStyle,
 };
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::vartext::{Quadding, TextColor};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::{
+    Color, StampFit, StampLabelFit, StampName, StampStyle, TextAnnotSpec,
+};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 const BLANK: &[u8] = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
 2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\

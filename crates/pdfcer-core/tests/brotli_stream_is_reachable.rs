@@ -32,9 +32,10 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::Object;
-use pdfcer_core::{filters, page_tree};
+use pdfcer_model::document::Document;
+use pdfcer_model::filters;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree;
 
 /// Decode the first page's content stream of one fixture.
 fn page_content(name: &str) -> Vec<u8> {

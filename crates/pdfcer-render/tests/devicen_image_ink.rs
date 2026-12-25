@@ -6,7 +6,7 @@
 //! four-colorant buffer. A `Separation`/`DeviceN` **image** resolved its colour
 //! through its tint transform **to sRGB** and never to its `DeviceCMYK`
 //! alternate, so it entered that buffer through a `CMYK -> sRGB -> CMYK` round
-//! trip. The outbound leg is [`pdfcer_core::color`]'s calibrated conversion,
+//! trip. The outbound leg is [`pdfcer_color::color`]'s calibrated conversion,
 //! carrying a rendering intent; the return leg is `overprint::rgb_to_cmyk`, a
 //! naive maximum-GCR formula. Those two are not an inverse pair, so the ink
 //! that arrived was not the ink that left.
@@ -77,8 +77,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 
 const SCALE: f32 = 2.0;

@@ -31,9 +31,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::Object;
-use pdfcer_core::xref;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::xref;
 
 /// A fixture path under `fixtures/synthetic/xref-eol/`.
 fn fixture(name: &str) -> PathBuf {
@@ -164,8 +164,8 @@ fn mixed_eol_forms_load() {
 // silently and pdfcer's own lenient parser will happily reload") from the
 // opposite side.
 
-use pdfcer_core::settings::{TrailingEol, XrefEntryEol};
-use pdfcer_core::writer::{DirtySet, SaveOptions, save_full};
+use pdfcer_model::writer::{DirtySet, SaveOptions, save_full};
+use pdfcer_settings::{TrailingEol, XrefEntryEol};
 
 /// A small, well-formed classic-xref document to rewrite.
 fn classic_source() -> Vec<u8> {

@@ -5,9 +5,9 @@
 
 #![allow(clippy::unwrap_used)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::fontinfo::inventory;
+use pdfcer_fonts::fontinfo::inventory;
+use pdfcer_model::document::Document;
 
 #[test]
 fn inventory_runs_over_an_edit_session_view() {

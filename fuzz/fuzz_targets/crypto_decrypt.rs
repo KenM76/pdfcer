@@ -1,6 +1,6 @@
 //! Fuzz target: the `/AESV2` and `/AESV3` decryption paths
-//! (`pdfcer_core::crypto::aes`), plus `/R` 5's password preparation
-//! (`pdfcer_core::crypto::r5`).
+//! (`pdfcer_model::crypto::aes`), plus `/R` 5's password preparation
+//! (`pdfcer_model::crypto::r5`).
 //!
 //! # Why this target exists, and why it did not before
 //!
@@ -82,8 +82,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::crypto::PreparedPassword;
-use pdfcer_core::crypto::aes::{
+use pdfcer_model::crypto::PreparedPassword;
+use pdfcer_model::crypto::aes::{
     BLOCK_LEN, IV_LEN, KEY_LEN_256, MIN_CIPHERTEXT_LEN, decrypt_cbc_128, decrypt_cbc_256,
     unwrap_key_cbc_256,
 };

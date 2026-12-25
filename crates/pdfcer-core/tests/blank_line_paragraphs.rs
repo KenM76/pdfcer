@@ -3,13 +3,13 @@
 //! reflow editor's options and the defaults must see one block per
 //! paragraph: never the whole page as one block, never one block per line.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{
     BlockRecognitionOptions, EditableTextModel, reflow_recognition_options,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 use crate::block_layout::doc_from_pages;
 

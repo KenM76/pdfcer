@@ -3,9 +3,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use crate::document::Document;
 use crate::edit::EditSession;
 use crate::text_edit::{EditOptions, EditRequest};
+use pdfcer_model::document::Document;
 
 /// A minimal one-page PDF with a Helvetica (WinAnsi, non-embedded) run.
 fn helvetica_pdf(content: &str) -> Document {
@@ -120,7 +120,7 @@ fn a_narrowed_preview_names_the_rewritten_part() {
     ));
     let find = "Date Premises Required____ ";
     // `(Date Premises ) Tj`: a pinned request may cross `ET`.
-    let first = crate::span::ByteSpan { start: 23, len: 19 };
+    let first = pdfcer_model::span::ByteSpan { start: 23, len: 19 };
     let req = EditRequest::spanning_from(0, first, find, &format!("{find}_"));
     let s = EditSession::new(doc);
     let preview = s

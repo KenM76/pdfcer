@@ -8,7 +8,7 @@ use crate::scratch_dir::Scratch;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use pdfcer_core::ocr::addons::{VerifyError, check_digest};
+use pdfcer_ocr::addons::{VerifyError, check_digest};
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 const EXE: &str = pdfcer_ocr_host::tesseract::EXE_FILE;

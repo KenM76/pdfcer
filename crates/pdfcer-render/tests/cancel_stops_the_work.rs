@@ -6,10 +6,10 @@
 //! here is about ELAPSED TIME, not about the returned value.
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::view::DocumentView;
 use pdfcer_render::cancel::RenderCancel;
 use pdfcer_render::font::FontEnvironment;
 use pdfcer_render::gstate::GraphicsState;

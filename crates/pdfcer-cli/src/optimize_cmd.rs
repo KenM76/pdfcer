@@ -9,8 +9,8 @@ use pdfcer_core::optimize::{
     DiscardOptions, OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile, Preset,
     RebuildReport, Refusal, profile,
 };
-use pdfcer_core::space_audit;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_optimize::space_audit;
 
 use super::*;
 use crate::optimize_budget_cmd::BudgetSummary;

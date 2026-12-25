@@ -1,10 +1,10 @@
 //! An encryption refusal reports which cause applies: RC4 not allowed, or a
 //! password that does not grant the edit.
 
-use pdfcer_core::crypto::PermissionBit;
-use pdfcer_core::document::{Document, EncryptedRefusal};
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::writer::Rc4Append;
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::document::{Document, EncryptedRefusal};
+use pdfcer_model::writer::Rc4Append;
 
 const DIR: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

@@ -93,7 +93,7 @@ pub(crate) fn cmd_preflight(a: &PreflightArgs<'_>) -> u8 {
 
 /// Run `profile` over `view`, measuring ink coverage with the renderer.
 pub(crate) fn check(
-    view: &pdfcer_core::view::DocumentView<'_>,
+    view: &pdfcer_model::view::DocumentView<'_>,
     profile: &Profile,
     a: &PreflightArgs<'_>,
 ) -> PreflightReport {

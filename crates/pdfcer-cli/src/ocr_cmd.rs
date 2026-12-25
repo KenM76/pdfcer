@@ -2,15 +2,15 @@ use super::*;
 
 /// `fetch-ocr-models` — download one pinned model set and write its manifest.
 ///
-/// The pins are `pdfcer_core::ocr::models::FETCHABLE_MODELS`, the one list
+/// The pins are `pdfcer_ocr::models::FETCHABLE_MODELS`, the one list
 /// every shell fetches from. The manifest is written only after every file
 /// has verified, so a folder holding one is complete.
 #[cfg(feature = "download")]
 pub(crate) fn cmd_fetch_ocr_models(model: &str, dir: Option<&Path>) -> u8 {
-    use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
     use pdfcer_fetch::{PinnedArtifact, fetch_verified};
+    use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
 
-    let Some(set) = pdfcer_core::ocr::models::fetchable_model(model) else {
+    let Some(set) = pdfcer_ocr::models::fetchable_model(model) else {
         eprintln!("pdfcer: fetch-ocr-models: no downloadable model set is named {model:?}");
         return exit::RUNTIME_ERROR;
     };
@@ -106,7 +106,7 @@ pub(crate) fn cmd_fetch_ocr_models(_model: &str, _dir: Option<&Path>) -> u8 {
 /// value can bear. Most of these are `best-effort`: the standards mostly do
 /// not legislate this far, and saying so is the honest output.
 pub(crate) fn cmd_list_standards(only: Option<&str>) -> u8 {
-    use pdfcer_core::settings::presets::{RenderPreset, RenderStandard};
+    use pdfcer_settings::presets::{RenderPreset, RenderStandard};
 
     let wanted: Vec<RenderStandard> = match only {
         None => RenderStandard::all().to_vec(),
@@ -171,7 +171,7 @@ pub(crate) fn cmd_list_standards(only: Option<&str>) -> u8 {
 /// fourth occurrence sat in a font the scan could not read.
 pub(crate) fn report_unsearchable_redaction(
     input: &Path,
-    d: &pdfcer_core::text_extract::TextDiagnostics,
+    d: &pdfcer_text::text_extract::TextDiagnostics,
 ) {
     if d.ladder_failures == 0 {
         return;

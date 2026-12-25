@@ -46,7 +46,7 @@ pub(crate) fn cmd_extract_text(
         spans,
         word_gap_auto,
     } = flags;
-    use pdfcer_core::text_extract::{self, ExtractOptions};
+    use pdfcer_text::text_extract::{self, ExtractOptions};
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -55,7 +55,7 @@ pub(crate) fn cmd_extract_text(
             return exit_code_for_doc(&err);
         }
     };
-    let page_list = match pdfcer_core::page_tree::pages(&doc) {
+    let page_list = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -75,7 +75,7 @@ pub(crate) fn cmd_extract_text(
     // extract wrong, so this is a knob worth honouring rather than a
     // constant worth defending.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let options = ExtractOptions::default()
         .with_artifacts(include_artifacts)
@@ -266,7 +266,7 @@ contents_unresolved={} type3_no_tounicode={} pages_resources_defaulted={}",
 /// resolve.
 pub(crate) fn extraction_json(
     input: &Path,
-    extracted: &pdfcer_core::text_extract::ExtractedText,
+    extracted: &pdfcer_text::text_extract::ExtractedText,
 ) -> String {
     let d = &extracted.diagnostics;
     let mut out = String::with_capacity(4096);
@@ -458,7 +458,7 @@ pub(crate) fn extraction_json(
                     // none.
                     if let Some(prov) = g.provenance.as_ref() {
                         let stream = match prov.content_stream {
-                            pdfcer_core::text_extract::ContentStreamRef::Form { object } => {
+                            pdfcer_text::text_extract::ContentStreamRef::Form { object } => {
                                 format!("\"form:{object}\"")
                             }
                             _ => "\"page\"".to_owned(),
@@ -1003,7 +1003,7 @@ pub(crate) fn cmd_inspect_forms(input: &Path, pages_spec: &str) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let page_list = match pdfcer_core::page_tree::pages(&doc) {
+    let page_list = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -1101,7 +1101,7 @@ pub(crate) fn cmd_inspect_forms(input: &Path, pages_spec: &str) -> u8 {
 /// payload already occupies stdout, in which case it goes to stderr.
 pub(crate) fn cmd_inspect_text_blocks(input: &Path, pages_spec: &str, json: bool) -> u8 {
     use pdfcer_core::text_edit::{BlockRecognitionOptions, EditableTextModel};
-    use pdfcer_core::text_extract::{self, ExtractOptions};
+    use pdfcer_text::text_extract::{self, ExtractOptions};
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -1110,7 +1110,7 @@ pub(crate) fn cmd_inspect_text_blocks(input: &Path, pages_spec: &str, json: bool
             return exit_code_for_doc(&err);
         }
     };
-    let page_list = match pdfcer_core::page_tree::pages(&doc) {
+    let page_list = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -1133,7 +1133,7 @@ pub(crate) fn cmd_inspect_text_blocks(input: &Path, pages_spec: &str, json: bool
     // extract wrong, so this is a knob worth honouring rather than a
     // constant worth defending.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let options = ExtractOptions::default()
         .with_provenance(true)
@@ -1180,7 +1180,7 @@ pub(crate) fn cmd_inspect_text_blocks(input: &Path, pages_spec: &str, json: bool
         };
         // A page whose content does not parse has no marks; its blocks then
         // report `"line_end_source": "inferred"`, which is the truth.
-        let marks = pdfcer_core::content::ContentStream::from_page(&doc.view(), &page_list[index])
+        let marks = pdfcer_model::content::ContentStream::from_page(&doc.view(), &page_list[index])
             .map(|c| pdfcer_core::text_edit::LineMarks::scan(&c))
             .unwrap_or_default();
         let model =
@@ -1467,7 +1467,7 @@ pub(crate) fn cmd_inspect_reflow_preview(
     use pdfcer_core::text_edit::{
         BlockAlignment, EditableTextModel, ReflowEngine, ReflowError, ReflowRequest,
     };
-    use pdfcer_core::text_extract::{self, ExtractOptions};
+    use pdfcer_text::text_extract::{self, ExtractOptions};
 
     // Parse the alignment override up front, so a typo fails cleanly before
     // any document work (the R27 fail-clean posture).
@@ -1492,7 +1492,7 @@ pub(crate) fn cmd_inspect_reflow_preview(
             return exit_code_for_doc(&err);
         }
     };
-    let page_list = match pdfcer_core::page_tree::pages(&doc) {
+    let page_list = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -1537,7 +1537,7 @@ pub(crate) fn cmd_inspect_reflow_preview(
         Ok(cells) => cells,
         Err(code) => return code,
     };
-    let marks = pdfcer_core::content::ContentStream::from_page(&doc.view(), page)
+    let marks = pdfcer_model::content::ContentStream::from_page(&doc.view(), page)
         .map(|c| pdfcer_core::text_edit::LineMarks::scan(&c))
         .unwrap_or_default();
     let model =
@@ -1857,7 +1857,7 @@ fn append_cell_json(out: &mut String, block: &pdfcer_core::text_edit::Block) {
 /// The ruled-table cells of page `index`, so `inspect` resolves blocks the
 /// way reflow does; on failure prints why and returns the exit code.
 fn page_cells(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     index: usize,
     input: &Path,
 ) -> Result<Vec<pdfcer_core::text_edit::CellRegion>, u8> {
@@ -1871,9 +1871,9 @@ fn page_cells(
     })
 }
 
-/// A stable identifier for a [`pdfcer_core::text_extract::ContentStreamRef`].
-pub(crate) fn content_stream_str(stream: pdfcer_core::text_extract::ContentStreamRef) -> String {
-    use pdfcer_core::text_extract::ContentStreamRef;
+/// A stable identifier for a [`pdfcer_text::text_extract::ContentStreamRef`].
+pub(crate) fn content_stream_str(stream: pdfcer_text::text_extract::ContentStreamRef) -> String {
+    use pdfcer_text::text_extract::ContentStreamRef;
     match stream {
         ContentStreamRef::Page => "page".to_string(),
         ContentStreamRef::Form { object } => format!("form:{object}"),
@@ -1882,8 +1882,8 @@ pub(crate) fn content_stream_str(stream: pdfcer_core::text_extract::ContentStrea
 
 /// A JSON value for a fill colour: a tagged string, or `null` for the
 /// §8.6.8 default (unset) colour.
-pub(crate) fn fill_color_json(color: Option<&pdfcer_core::text_extract::TextColor>) -> String {
-    use pdfcer_core::text_extract::TextColor;
+pub(crate) fn fill_color_json(color: Option<&pdfcer_text::text_extract::TextColor>) -> String {
+    use pdfcer_text::text_extract::TextColor;
     match color {
         None => "null".to_string(),
         Some(TextColor::Gray(g)) => format!("\"gray:{g:.3}\""),
@@ -1902,8 +1902,8 @@ pub(crate) fn fill_color_json(color: Option<&pdfcer_core::text_extract::TextColo
 /// `running-header`, `running-footer` or `page-number`, and `<source>` is
 /// `inferred` or `tagged`. The result line counts each inference by kind.
 pub(crate) fn cmd_extract_layout(input: &Path, output: Option<&Path>, json: bool) -> u8 {
-    use pdfcer_core::block_layout::{LayoutOptions, analyze_layout};
-    use pdfcer_core::text_extract::ExtractOptions;
+    use pdfcer_text::block_layout::{LayoutOptions, analyze_layout};
+    use pdfcer_text::text_extract::ExtractOptions;
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -1966,8 +1966,8 @@ multi_column_pages={} spanning_lines={} runs_not_horizontal={} runs_watermark_sk
     exit::SUCCESS
 }
 
-fn block_kind_name(kind: &pdfcer_core::block_layout::BlockKind) -> String {
-    use pdfcer_core::block_layout::BlockKind;
+fn block_kind_name(kind: &pdfcer_text::block_layout::BlockKind) -> String {
+    use pdfcer_text::block_layout::BlockKind;
     match kind {
         BlockKind::Heading { level } => format!("heading{level}"),
         BlockKind::Paragraph => "paragraph".to_owned(),
@@ -1980,8 +1980,8 @@ fn block_kind_name(kind: &pdfcer_core::block_layout::BlockKind) -> String {
     }
 }
 
-fn block_source_name(source: pdfcer_core::block_layout::BlockSource) -> &'static str {
-    use pdfcer_core::block_layout::BlockSource;
+fn block_source_name(source: pdfcer_text::block_layout::BlockSource) -> &'static str {
+    use pdfcer_text::block_layout::BlockSource;
     match source {
         BlockSource::Tagged => "tagged",
         BlockSource::Structure => "structure",
@@ -1989,8 +1989,8 @@ fn block_source_name(source: pdfcer_core::block_layout::BlockSource) -> &'static
     }
 }
 
-fn alignment_name(alignment: pdfcer_core::block_layout::Alignment) -> &'static str {
-    use pdfcer_core::block_layout::Alignment;
+fn alignment_name(alignment: pdfcer_text::block_layout::Alignment) -> &'static str {
+    use pdfcer_text::block_layout::Alignment;
     match alignment {
         Alignment::Center => "center",
         Alignment::Right => "right",
@@ -1999,7 +1999,7 @@ fn alignment_name(alignment: pdfcer_core::block_layout::Alignment) -> &'static s
     }
 }
 
-fn layout_text(layout: &pdfcer_core::block_layout::DocumentLayout) -> String {
+fn layout_text(layout: &pdfcer_text::block_layout::DocumentLayout) -> String {
     let mut out = String::new();
     for page in &layout.pages {
         out.push_str(&format!("page {}", page.page_index + 1));
@@ -2020,12 +2020,12 @@ fn layout_text(layout: &pdfcer_core::block_layout::DocumentLayout) -> String {
     out
 }
 
-fn layout_rect_json(r: &pdfcer_core::page_tree::Rect) -> String {
+fn layout_rect_json(r: &pdfcer_model::page_tree::Rect) -> String {
     format!("[{:.2}, {:.2}, {:.2}, {:.2}]", r.llx, r.lly, r.urx, r.ury)
 }
 
-fn layout_json(layout: &pdfcer_core::block_layout::DocumentLayout) -> String {
-    use pdfcer_core::block_layout::BlockKind;
+fn layout_json(layout: &pdfcer_text::block_layout::DocumentLayout) -> String {
+    use pdfcer_text::block_layout::BlockKind;
     let mut out = String::from("{\n  \"pages\": [");
     for (pi, page) in layout.pages.iter().enumerate() {
         if pi > 0 {
@@ -2092,11 +2092,11 @@ fn layout_json(layout: &pdfcer_core::block_layout::DocumentLayout) -> String {
 
 /// Resolve `--pages` against the document, reporting a bad spec.
 fn chosen_pages(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     input: &Path,
     spec: &str,
 ) -> Result<Vec<usize>, u8> {
-    let count = match pdfcer_core::page_tree::pages(doc) {
+    let count = match pdfcer_model::page_tree::pages(doc) {
         Ok(pages) => pages.len(),
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -2123,8 +2123,8 @@ pub(crate) fn cmd_extract_tables(
     json: bool,
     pages: &str,
 ) -> u8 {
-    use pdfcer_core::table_detect::{TableOptions, detect_tables_in_pages};
-    use pdfcer_core::text_extract::ExtractOptions;
+    use pdfcer_structure::table_detect::{TableOptions, detect_tables_in_pages};
+    use pdfcer_text::text_extract::ExtractOptions;
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -2192,27 +2192,27 @@ enum StructureChoice {
     /// The structure tree was used: its layout, cut to `--pages` in
     /// `--pages` order, and the geometry of each kept page.
     Tree(
-        Box<pdfcer_core::tagged_layout::TaggedLayout>,
-        Vec<pdfcer_core::block_layout::PageGeometry>,
+        Box<pdfcer_text::tagged_layout::TaggedLayout>,
+        Vec<pdfcer_text::block_layout::PageGeometry>,
     ),
     /// Inferred from the page; the report says why the tree was not used.
-    Layout(pdfcer_core::tagged_layout::TaggedLayoutReport),
+    Layout(pdfcer_text::tagged_layout::TaggedLayoutReport),
 }
 
 /// Reads the structure tree of the `--pages` selection unless
 /// `--structure layout`, and lays it out from the tree when the tree
 /// qualifies. The coverage test runs over the selected pages.
 fn choose_structure(
-    view: &pdfcer_core::view::DocumentView<'_>,
+    view: &pdfcer_model::view::DocumentView<'_>,
     input: &Path,
     indices: &[usize],
     structure: StructureArg,
-    extract: &pdfcer_core::text_extract::ExtractOptions,
+    extract: &pdfcer_text::text_extract::ExtractOptions,
 ) -> Result<StructureChoice, u8> {
-    use pdfcer_core::block_layout::{LayoutOptions, PageGeometry};
-    use pdfcer_core::page_tree::pages_in;
-    use pdfcer_core::structure_tree::{has_structure_tree, read_structure_tree_in_pages};
-    use pdfcer_core::tagged_layout::{
+    use pdfcer_model::page_tree::pages_in;
+    use pdfcer_text::block_layout::{LayoutOptions, PageGeometry};
+    use pdfcer_text::structure_tree::{has_structure_tree, read_structure_tree_in_pages};
+    use pdfcer_text::tagged_layout::{
         FallbackReason, LayoutSourceUsed, StructureUse, TaggedLayoutOptions, TaggedLayoutReport,
         layout_from_structure,
     };
@@ -2259,8 +2259,8 @@ fn choose_structure(
 }
 
 /// The `structure…` fields every export's result line ends with.
-fn structure_fields(report: &pdfcer_core::tagged_layout::TaggedLayoutReport) -> String {
-    use pdfcer_core::tagged_layout::{FallbackReason, LayoutSourceUsed};
+fn structure_fields(report: &pdfcer_text::tagged_layout::TaggedLayoutReport) -> String {
+    use pdfcer_text::tagged_layout::{FallbackReason, LayoutSourceUsed};
     let source = match report.source {
         LayoutSourceUsed::StructureTree => "tree",
         _ => "layout",
@@ -2298,11 +2298,11 @@ pub(crate) fn cmd_export_docx(
     pages: &str,
     ocr_layer: OcrLayerArg,
 ) -> u8 {
-    use pdfcer_core::block_layout::{LayoutOptions, PageGeometry, layout_text};
     use pdfcer_core::export::docx::{DocxOptions, write_docx};
-    use pdfcer_core::page_tree::pages_in;
-    use pdfcer_core::table_detect::{TableOptions, detect_tables_in_pages, tables_from_structure};
-    use pdfcer_core::text_extract::{ExtractOptions, extract_pages_view};
+    use pdfcer_model::page_tree::pages_in;
+    use pdfcer_structure::table_detect::{self, TableOptions, detect_tables_in_pages};
+    use pdfcer_text::block_layout::{LayoutOptions, PageGeometry, layout_text};
+    use pdfcer_text::text_extract::{ExtractOptions, extract_pages_view};
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -2322,7 +2322,7 @@ pub(crate) fn cmd_export_docx(
             Err(code) => return code,
             Ok(StructureChoice::Tree(tagged, geometry)) => {
                 let detected = if tables {
-                    tables_from_structure(&tagged.tables, &tagged.layout.text)
+                    table_detect::tables_from_structure(&tagged.tables, &tagged.layout.text)
                 } else {
                     Vec::new()
                 };
@@ -2422,16 +2422,16 @@ fn tables_for_export(
     structure: StructureArg,
 ) -> Result<
     (
-        Vec<pdfcer_core::table_detect::Table>,
-        pdfcer_core::table_detect::TableDiagnostics,
-        pdfcer_core::tagged_layout::TaggedLayoutReport,
+        Vec<pdfcer_structure::table_detect::Table>,
+        pdfcer_structure::table_detect::TableDiagnostics,
+        pdfcer_text::tagged_layout::TaggedLayoutReport,
     ),
     u8,
 > {
-    use pdfcer_core::table_detect::{
+    use pdfcer_structure::table_detect::{
         TableDiagnostics, TableOptions, detect_tables_in_pages, tables_from_structure,
     };
-    use pdfcer_core::text_extract::ExtractOptions;
+    use pdfcer_text::text_extract::ExtractOptions;
 
     let doc = open_document(input).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", input.display());
@@ -2444,7 +2444,7 @@ fn tables_for_export(
         input,
         &indices,
         structure,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )? {
         StructureChoice::Tree(tagged, _) => {
             let mut diagnostics = TableDiagnostics::default();
@@ -2598,8 +2598,8 @@ characters_dropped={} cells_beyond_limits={} {}",
     exit::SUCCESS
 }
 
-fn header_evidence_name(e: Option<pdfcer_core::table_detect::HeaderEvidence>) -> &'static str {
-    use pdfcer_core::table_detect::HeaderEvidence;
+fn header_evidence_name(e: Option<pdfcer_structure::table_detect::HeaderEvidence>) -> &'static str {
+    use pdfcer_structure::table_detect::HeaderEvidence;
     match e {
         None => "none",
         Some(HeaderEvidence::Bold) => "bold",
@@ -2611,8 +2611,8 @@ fn header_evidence_name(e: Option<pdfcer_core::table_detect::HeaderEvidence>) ->
     }
 }
 
-fn table_source_name(s: pdfcer_core::table_detect::BoundarySource) -> &'static str {
-    use pdfcer_core::table_detect::BoundarySource;
+fn table_source_name(s: pdfcer_structure::table_detect::BoundarySource) -> &'static str {
+    use pdfcer_structure::table_detect::BoundarySource;
     match s {
         BoundarySource::Ruled => "ruled",
         BoundarySource::Aligned => "aligned",
@@ -2621,7 +2621,7 @@ fn table_source_name(s: pdfcer_core::table_detect::BoundarySource) -> &'static s
     }
 }
 
-fn tables_text(found: &pdfcer_core::table_detect::DocumentTables) -> String {
+fn tables_text(found: &pdfcer_structure::table_detect::DocumentTables) -> String {
     let mut out = String::new();
     let mut per_page = std::collections::HashMap::<usize, usize>::new();
     for t in &found.tables {
@@ -2648,8 +2648,8 @@ fn tables_text(found: &pdfcer_core::table_detect::DocumentTables) -> String {
     out
 }
 
-fn tables_json(found: &pdfcer_core::table_detect::DocumentTables) -> String {
-    let rects = |v: &[pdfcer_core::page_tree::Rect]| {
+fn tables_json(found: &pdfcer_structure::table_detect::DocumentTables) -> String {
+    let rects = |v: &[pdfcer_model::page_tree::Rect]| {
         v.iter()
             .map(layout_rect_json)
             .collect::<Vec<_>>()

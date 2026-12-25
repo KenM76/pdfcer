@@ -3,9 +3,9 @@
 //! state carries across windows, and a decompression bomb draws what it
 //! decoded within `MAX_DECODE_RATIO` times its encoded size.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::filters::flate;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 
 const SIDE: u32 = 400;

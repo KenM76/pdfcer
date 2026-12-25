@@ -39,7 +39,7 @@ pub(crate) fn cmd_recompute(
     apply: bool,
     output: Option<&Path>,
     mode: SaveMode,
-    policy: pdfcer_core::form_script::calc::CommaPolicy,
+    policy: pdfcer_forms::form_script::calc::CommaPolicy,
     verify_undo: bool,
 ) -> u8 {
     if apply && output.is_none() {
@@ -53,7 +53,7 @@ pub(crate) fn cmd_recompute(
     };
     let plan = {
         let view = session.view();
-        pdfcer_core::form_script::recompute::plan(&view, policy)
+        pdfcer_forms::form_script::recompute::plan(&view, policy)
     };
 
     print_recompute_plan(&plan);
@@ -114,8 +114,8 @@ JavaScript-running reader still recomputes independently.",
     finish_edit(input, &outcome)
 }
 
-fn print_recompute_plan(plan: &pdfcer_core::form_script::recompute::RecomputePlan) {
-    use pdfcer_core::form_script::recompute::Skip;
+fn print_recompute_plan(plan: &pdfcer_forms::form_script::recompute::RecomputePlan) {
+    use pdfcer_forms::form_script::recompute::Skip;
     for change in &plan.changes {
         println!(
             "change field={:?} from={:?} to={:?} op={} operands={} coerced={}",
@@ -144,9 +144,9 @@ fn print_recompute_plan(plan: &pdfcer_core::form_script::recompute::RecomputePla
 }
 
 fn recompute_order_token(
-    plan: &pdfcer_core::form_script::recompute::RecomputePlan,
+    plan: &pdfcer_forms::form_script::recompute::RecomputePlan,
 ) -> &'static str {
-    use pdfcer_core::form_script::recompute::OrderSource;
+    use pdfcer_forms::form_script::recompute::OrderSource;
     match plan.order_source {
         OrderSource::CalculationOrder => "calc_order",
         OrderSource::Mixed => "mixed",
@@ -159,7 +159,7 @@ fn recompute_order_token(
 /// should be trusted, so they precede the summary line they qualify.
 fn print_recompute_caveats(
     input: &Path,
-    plan: &pdfcer_core::form_script::recompute::RecomputePlan,
+    plan: &pdfcer_forms::form_script::recompute::RecomputePlan,
 ) {
     if plan.order_source.is_pdfcer_choice() {
         eprintln!(
@@ -232,8 +232,8 @@ pub(crate) fn cmd_list_scripts(input: &Path, reproducible_only: bool) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let view = pdfcer_core::view::DocumentView::new(&doc, doc.bytes(), doc.version());
-    let inv = pdfcer_core::form_script::inventory::inventory(&view);
+    let view = pdfcer_model::view::DocumentView::new(&doc, doc.bytes(), doc.version());
+    let inv = pdfcer_forms::form_script::inventory::inventory(&view);
 
     let mut shown = 0usize;
     for s in &inv.scripts {
@@ -242,9 +242,9 @@ pub(crate) fn cmd_list_scripts(input: &Path, reproducible_only: bool) -> u8 {
         }
         shown += 1;
         let source = match s.source {
-            pdfcer_core::form_script::inventory::ScriptSource::LiteralString => "string",
-            pdfcer_core::form_script::inventory::ScriptSource::Stream => "stream",
-            pdfcer_core::form_script::inventory::ScriptSource::Unreadable => "unreadable",
+            pdfcer_forms::form_script::inventory::ScriptSource::LiteralString => "string",
+            pdfcer_forms::form_script::inventory::ScriptSource::Stream => "stream",
+            pdfcer_forms::form_script::inventory::ScriptSource::Unreadable => "unreadable",
         };
         // The field name is quoted because a fully-qualified name may
         // contain spaces (`/T` is a text string, not a name object), and an

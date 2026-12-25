@@ -3,11 +3,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::edit_preview::paint_dimension_preview;
 use pdfcer_render::tiny_skia::{Color, Pixmap};
 use pdfcer_render::{RenderOptions, page_device_geometry, render_page_with};
@@ -70,7 +70,7 @@ fn a_ce_dimension_preview_paints_what_the_commit_renders() {
     s.dimensions_mut().place_dimension(id, 25.0, 35.0).unwrap();
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(saved).unwrap();
-    let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);
+    let page = pdfcer_model::page_tree::pages(&doc).unwrap().remove(0);
     let rendered = render_page_with(&doc, &page, scale, &options).unwrap();
 
     let ink = |p: &[u8]| {

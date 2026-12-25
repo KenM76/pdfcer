@@ -4,13 +4,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::forms::{self, FieldValue};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::widget_draw::WidgetAppearances;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::forms::{self, FieldValue};
+use pdfcer_forms::widget_draw::WidgetAppearances;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -177,7 +177,7 @@ impl Drawn {
 }
 
 /// The appearance the view-time synthesizer draws, and its notes.
-fn synthesized(field: &str) -> (Drawn, pdfcer_core::field_display::DisplayNotes) {
+fn synthesized(field: &str) -> (Drawn, pdfcer_forms::field_display::DisplayNotes) {
     let s = session(field);
     let view = s.view();
     let wa = WidgetAppearances::read(&view).unwrap();
@@ -286,7 +286,7 @@ fn list(extra: &str) -> String {
     format!("/FT /Ch {OPTS} {extra}")
 }
 
-fn regen(field: &str) -> (Drawn, pdfcer_core::field_display::DisplayCounts) {
+fn regen(field: &str) -> (Drawn, pdfcer_forms::field_display::DisplayCounts) {
     let mut s = session(field);
     let out = s.regenerate_appearances().unwrap();
     (drawn(&normal_ap(&s)), out.display)

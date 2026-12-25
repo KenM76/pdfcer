@@ -2,15 +2,15 @@
 //! request G247): the poster's camera, the automatic-lighting rule, and one
 //! `/VA` for every shell. Synthetic documents and models only.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, MarkupOptions};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::threed::{
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::{SaveOptions, save_full};
+use pdfcer_threed::{
     OPENING_VIEW_NAME, ThreeDLighting, ThreeDSpec, default_3d_view, list_3d, opening_view,
     saved_3d_views,
 };
-use pdfcer_core::writer::{SaveOptions, save_full};
 
 const RECT: Rect = Rect {
     llx: 20.0,
@@ -155,10 +155,9 @@ fn the_opening_view_is_the_poster_camera_fitted_to_the_rectangle() {
     let model = pdfcer_3d::assemble(&spec.data).expect("meshes");
     let aspect = 160.0 / 100.0;
     let camera = pdfcer_3d::default_view_camera(&model, aspect).expect("camera");
-    let expected =
-        pdfcer_core::threed::ThreeDSavedView::from_camera(OPENING_VIEW_NAME, &camera, aspect)
-            .expect("a view")
-            .with_lighting(ThreeDLighting::White);
+    let expected = pdfcer_threed::ThreeDSavedView::from_camera(OPENING_VIEW_NAME, &camera, aspect)
+        .expect("a view")
+        .with_lighting(ThreeDLighting::White);
     assert_eq!(opened.view, expected);
 }
 

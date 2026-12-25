@@ -94,10 +94,10 @@
 //! every step**, and the run gets *further* than it did before (the corruption
 //! used to empty the page, ending the sequence early).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::SaveOptions;
 
 /// Mirrors `fuzz/fuzz_targets/annot_delete_sequence.rs`'s constant. Split at a
 /// fixed offset so a mutation to the program half does not shift the document
@@ -119,7 +119,7 @@ fn annotation_ids(session: &EditSession) -> Vec<ObjId> {
     let graph = session.graph();
     let mut out = Vec::new();
     for slot in &slots {
-        for annot in pdfcer_core::annot::page_annotations(&graph, slot.id) {
+        for annot in pdfcer_annot::annot::page_annotations(&graph, slot.id) {
             if let Some(id) = annot.id {
                 out.push(id);
             }
@@ -138,7 +138,7 @@ fn page_annotation_ids(session: &EditSession, page_index: usize) -> Vec<ObjId> {
         return Vec::new();
     };
     let graph = session.graph();
-    pdfcer_core::annot::page_annotations(&graph, slot.id)
+    pdfcer_annot::annot::page_annotations(&graph, slot.id)
         .into_iter()
         .filter_map(|a| a.id)
         .collect()
@@ -151,7 +151,7 @@ fn page_annotation_ids(session: &EditSession, page_index: usize) -> Vec<ObjId> {
 /// stronger one — a file pdfcer itself cannot reopen is strictly worse than a
 /// refusal, and it is the shape the 2026-08-20 `/Contents` corruption had.
 fn observe(session: &EditSession, label: &str) {
-    let walks = pdfcer_core::page_tree::pages_in(&session.graph());
+    let walks = pdfcer_model::page_tree::pages_in(&session.graph());
     let incremental = match session.to_incremental_bytes(&SaveOptions::identity()) {
         Ok((bytes, _)) => match Document::from_bytes(bytes) {
             Ok(_) => "yes".to_owned(),
@@ -167,7 +167,7 @@ fn observe(session: &EditSession, label: &str) {
     // so it is the one an operator would actually reach.
     let full = match session.to_full_bytes(&SaveOptions::identity()) {
         Ok((bytes, _)) => match Document::from_bytes(bytes.clone()) {
-            Ok(d) => match pdfcer_core::page_tree::pages_in(d.view().graph()) {
+            Ok(d) => match pdfcer_model::page_tree::pages_in(d.view().graph()) {
                 Ok(p) => format!("yes, {} page(s), {} B", p.len(), bytes.len()),
                 Err(e) => format!("★ RELOADS BUT PAGE TREE IS BROKEN ({e:?})"),
             },

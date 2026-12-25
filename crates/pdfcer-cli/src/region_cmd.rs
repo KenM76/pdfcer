@@ -68,10 +68,10 @@ pub(crate) fn cmd_extract_region(args: &RegionArgs<'_>) -> u8 {
 
 /// `None` when neither list was given, so the document's `/D` state rules;
 /// otherwise `/D`'s hidden set with the named layers moved in or out.
-type LayerOverride = (Option<Vec<pdfcer_core::object::ObjId>>, Vec<String>);
+type LayerOverride = (Option<Vec<pdfcer_model::object::ObjId>>, Vec<String>);
 
 fn hidden_layers(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     show: &[String],
     hide: &[String],
 ) -> Result<LayerOverride, String> {

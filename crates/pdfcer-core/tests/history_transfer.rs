@@ -6,10 +6,10 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession, HistoryError, InfoField};
 use pdfcer_core::text_edit::AddTextRequest;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn base() -> Vec<u8> {
     std::fs::read(

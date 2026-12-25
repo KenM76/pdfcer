@@ -4,11 +4,11 @@
 
 #![allow(clippy::unwrap_used)] // test fixtures: a failed setup is a failed test
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::redact::*;
-use crate::text_extract::{self, ExtractOptions};
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::*;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 /// One page, `/F1` Helvetica and `/F2` Courier (standard 14, exact AFM
 /// widths), showing `content`.

@@ -1,15 +1,15 @@
 //! `EditSession::convert_to_pdfa` over synthetic fixtures. ISO 19005-1/-2/-3;
 //! spec RAG `pdfa__req__*.md`.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
 use pdfcer_core::preflight::{
     PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, PdfaVerdict, Severity,
     validate_pdfa,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 /// The RGB v2.1 monitor profile fixture.
 fn srgb() -> Vec<u8> {
@@ -94,7 +94,7 @@ fn conversion() -> PdfaConversion {
         .with_time(1_700_000_000)
 }
 
-fn catalog(s: &EditSession) -> pdfcer_core::object::Dict {
+fn catalog(s: &EditSession) -> pdfcer_model::object::Dict {
     let view = s.view();
     let id = view.trailer_entry(b"Root").and_then(Object::as_reference);
     match id.and_then(|id| view.graph().value(id).cloned()) {
@@ -410,7 +410,7 @@ fn annotation_flags_and_appearances_are_settled_and_disclosed() {
             report.disclosures
         );
         let button = s
-            .value(pdfcer_core::object::ObjId::new(8, 0))
+            .value(pdfcer_model::object::ObjId::new(8, 0))
             .and_then(Object::as_dict)
             .cloned()
             .expect("button");
@@ -501,7 +501,7 @@ fn a_subtype_permitted_at_2b_is_kept() {
     );
     assert!(!report.disclosures.iter().any(|l| l.contains("opaque")));
     assert!(
-        s.value(pdfcer_core::object::ObjId::new(5, 0))
+        s.value(pdfcer_model::object::ObjId::new(5, 0))
             .is_some_and(|o| o.as_dict().is_some())
     );
 }
@@ -593,7 +593,7 @@ fn attachment_keys_are_supplied_at_3b_and_disclosed() {
     );
     let af = catalog(&s).get(b"AF").cloned();
     assert!(
-        matches!(&af, Some(Object::Array(a)) if a.contains(&Object::Reference(pdfcer_core::object::ObjId::new(5, 0)))),
+        matches!(&af, Some(Object::Array(a)) if a.contains(&Object::Reference(pdfcer_model::object::ObjId::new(5, 0)))),
         "{af:?}"
     );
 }
@@ -704,7 +704,7 @@ fn a_static_xfa_form_keeps_its_acroform_and_loses_the_xfa() {
         );
     }
     assert!(report.claimed, "{:?}", failures(&report));
-    let Some(Object::Dict(acro)) = s.value(pdfcer_core::object::ObjId::new(6, 0)).cloned() else {
+    let Some(Object::Dict(acro)) = s.value(pdfcer_model::object::ObjId::new(6, 0)).cloned() else {
         panic!("acroform");
     };
     assert!(!acro.contains_key(b"XFA"));
@@ -742,15 +742,17 @@ struct Opaque {
     calls: std::cell::Cell<usize>,
 }
 
-impl pdfcer_core::transparency::TransparencyFlattener for Opaque {
+impl pdfcer_preflight::transparency::TransparencyFlattener for Opaque {
     fn flatten_page(
         &self,
-        _view: &pdfcer_core::view::DocumentView<'_>,
+        _view: &pdfcer_model::view::DocumentView<'_>,
         _page: usize,
-        _options: &pdfcer_core::transparency::FlattenOptions,
-    ) -> Result<pdfcer_core::transparency::FlattenedPage, pdfcer_core::transparency::FlattenFailure>
-    {
-        use pdfcer_core::transparency::{FlattenMode, FlattenedPage};
+        _options: &pdfcer_preflight::transparency::FlattenOptions,
+    ) -> Result<
+        pdfcer_preflight::transparency::FlattenedPage,
+        pdfcer_preflight::transparency::FlattenFailure,
+    > {
+        use pdfcer_preflight::transparency::{FlattenMode, FlattenedPage};
         self.calls.set(self.calls.get() + 1);
         let mut page = FlattenedPage::new(FlattenMode::Rebuilt);
         page.content = b"0.5 0.5 1 rg 10 10 50 50 re f".to_vec();
@@ -866,7 +868,7 @@ fn remove_signatures_strips_a_certified_document_and_claims() {
         .and_then(Object::as_dict)
         .expect("form");
     assert!(acro.get(b"SigFlags").is_none());
-    let field_ref = Object::Reference(pdfcer_core::object::ObjId::new(8, 0));
+    let field_ref = Object::Reference(pdfcer_model::object::ObjId::new(8, 0));
     let graph = s.graph();
     let field = graph.resolve(&field_ref).as_dict().expect("field");
     assert!(field.get(b"V").is_none());
@@ -926,7 +928,7 @@ fn bare_widgets() -> Vec<u8> {
 
 #[test]
 fn widgets_without_an_appearance_get_one_and_are_disclosed() {
-    use pdfcer_core::object::ObjId;
+    use pdfcer_model::object::ObjId;
     let mut s = session(bare_widgets());
     let before: Vec<String> = validate_pdfa(&s.view(), PdfaLevel::A1b)
         .preflight
@@ -955,7 +957,7 @@ fn widgets_without_an_appearance_get_one_and_are_disclosed() {
         !widget(12).contains_key(b"AP"),
         "the stateless radio is left"
     );
-    let name = |d: &pdfcer_core::object::Dict| {
+    let name = |d: &pdfcer_model::object::Dict| {
         d.get(b"AS")
             .and_then(Object::as_name)
             .map(|n| n.as_bytes().to_vec())
@@ -1003,7 +1005,7 @@ fn widgets_without_an_appearance_get_one_and_are_disclosed() {
 /// it; a two-kid field cannot say which kid `/V` belongs to, so both stay.
 #[test]
 fn a_lone_radio_takes_its_on_state_from_the_field_value() {
-    use pdfcer_core::object::ObjId;
+    use pdfcer_model::object::ObjId;
     let w = "/Type /Annot /Subtype /Widget /P 3 0 R /F 4";
     let bytes = build(
         &[
@@ -1077,7 +1079,7 @@ fn a_direct_widget_is_moved_into_an_object_and_given_an_appearance() {
     let keep = conversion().with_keep_partial(true);
     let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
     let page = s
-        .value(pdfcer_core::object::ObjId::new(3, 0))
+        .value(pdfcer_model::object::ObjId::new(3, 0))
         .and_then(Object::as_dict)
         .cloned()
         .expect("page");
@@ -1100,7 +1102,7 @@ fn a_direct_widget_is_moved_into_an_object_and_given_an_appearance() {
     assert_eq!(ia12(&report), 0, "nothing trips IA-12");
     assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfa));
     let restored = s
-        .value(pdfcer_core::object::ObjId::new(3, 0))
+        .value(pdfcer_model::object::ObjId::new(3, 0))
         .and_then(Object::as_dict)
         .and_then(|p| p.get(b"Annots"))
         .and_then(Object::as_array)
@@ -1123,7 +1125,7 @@ fn a_callout_with_a_malformed_cl_gets_its_box_as_an_appearance() {
     let keep = conversion().with_keep_partial(true);
     let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
     let annot = s
-        .value(pdfcer_core::object::ObjId::new(5, 0))
+        .value(pdfcer_model::object::ObjId::new(5, 0))
         .and_then(Object::as_dict)
         .cloned()
         .expect("callout");

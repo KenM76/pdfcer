@@ -36,16 +36,16 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::page_tree;
 use pdfcer_core::pageops::InsertPosition;
 use pdfcer_core::text_edit::{
     BlockAlignment, PageTemplate, PlaceTextError, PlaceTextReport, Unmappable,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/hello.pdf")

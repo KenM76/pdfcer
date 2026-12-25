@@ -6,15 +6,15 @@
 //! is shared with a second font, so routes A and the allocated code refuse
 //! `Δ`, which the program (object 7, carrying a `cmap`) outlines.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{
     self, CidFontProgram, CidProgramUse, EditOptions, EditOutcome, EditRequest, FallbackSource,
 };
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree;
+use pdfcer_model::view::DocumentView;
 use pdfcer_render::font::embedded_glyphs::EmbeddedProgramGlyphs;
 use pdfcer_render::{RenderOptions, render_page_with};
 
@@ -98,7 +98,7 @@ fn stream_bytes(doc: &Document, id: ObjId) -> Vec<u8> {
     let Some(Object::Stream(s)) = view.value(id) else {
         panic!("{id:?} is not a stream")
     };
-    pdfcer_core::filters::decode_stream(&s.dict, view.slice(s.data_span).unwrap()).unwrap()
+    pdfcer_model::filters::decode_stream(&s.dict, view.slice(s.data_span).unwrap()).unwrap()
 }
 
 fn has_cmap(program: &[u8]) -> bool {
@@ -112,7 +112,7 @@ fn draws_cleanly(bytes: &[u8]) {
     let r = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
     assert_eq!(r.diagnostics.glyphs_notdef, 0);
     assert_eq!(r.diagnostics.glyphs_substituted, 0);
-    let text = pdfcer_core::text_extract::extract_page(&doc, &page, 0, &Default::default())
+    let text = pdfcer_text::text_extract::extract_page(&doc, &page, 0, &Default::default())
         .unwrap()
         .sourced_text();
     assert!(text.contains("AB\u{394}"), "{text}");

@@ -7,7 +7,7 @@ its markers, removal and refold, the conversion of a scan into editable
 content, and four recognisers behind Cargo features (`ocrs`, `ocrcer`,
 `paddle`, `ocr-vl`), all on by default. Model files are operator-supplied or
 shipped beside the binary; nothing is downloaded. `pdfcer-core` re-exports the
-crate as `pdfcer_core::ocr`, and its edit session adds and removes layers
+crate as `pdfcer_ocr`, and its edit session adds and removes layers
 through it.
 
 Part of [pdfcer](https://github.com/KenM76/pdfcer), an MIT-licensed PDF engine

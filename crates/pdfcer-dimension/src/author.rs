@@ -10,7 +10,7 @@
 //!
 //! ## Why a baked `/AP`, always (R44)
 //!
-//! Like `pdfcer_core::annot_author`, every dimension carries a complete `/AP` so
+//! Like `pdfcer_forms::annot_author`, every dimension carries a complete `/AP` so
 //! the drawn dimension + value render in **any** reader (pdfium included, the
 //! R59 gate), never relying on a consumer to synthesise appearance from the
 //! `/Line`/`/IT`/`/Measure` keys. The value text is laid out in Base-14
@@ -335,7 +335,7 @@ pub const AUTHORED_ANNOT_KEYS: [&[u8]; 10] = [
 pub const AUTHORED_MEASURE_KEY: &[u8] = b"Measure";
 
 /// The result of authoring one dimension — the pieces `pdfcer_core::edit` wires
-/// into a document. Mirrors `pdfcer_core::annot_author::AuthoredAppearance` so the
+/// into a document. Mirrors `pdfcer_forms::annot_author::AuthoredAppearance` so the
 /// edit-session wiring is identical (allocate `/AP` + annot numbers, stage
 /// content, patch `/Annots`).
 #[derive(Debug, Clone, PartialEq)]

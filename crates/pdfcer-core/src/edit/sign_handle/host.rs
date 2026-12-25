@@ -1,8 +1,8 @@
 //! The core-only facts the signature verb bodies in `pdfcer_sign::verbs` need.
 
 use crate::edit::{EditSession, ImportedImage, ObjId, ObjectWrite, SaveOptions, SaveReport};
-use crate::sign::apply::SignApplyError;
-use crate::writer::WriteError;
+use pdfcer_model::writer::WriteError;
+use pdfcer_sign::sign::apply::SignApplyError;
 use pdfcer_sign::verbs::SignHost;
 
 impl SignHost for EditSession {

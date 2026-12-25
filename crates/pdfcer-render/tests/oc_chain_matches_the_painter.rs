@@ -5,11 +5,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot::optional_content_default_off;
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::pages;
+use pdfcer_annot::annot::optional_content_default_off;
 use pdfcer_core::vector::{Bounds, ImageSource, Matrix, VectorObject, decompose_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::pages;
 use pdfcer_render::render_page;
 
 const OUTER: ObjId = ObjId::new(4, 0);

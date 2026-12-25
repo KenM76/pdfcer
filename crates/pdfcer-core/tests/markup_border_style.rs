@@ -58,16 +58,16 @@
 //! by name, and `MarkupStyleSupport` lets a shell ask in advance instead of
 //! carrying its own copy of which subtypes have borders.
 
-use pdfcer_core::annot_author::{BorderDash, Color, MarkupSpec, TextMarkupKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     DroppedProperty, EditError, EditSession, MarkupOptions, MarkupStyle, MarkupStyleSupport,
     StyleEdit, VertexEdit,
 };
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec, TextMarkupKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -107,7 +107,7 @@ fn polygon() -> MarkupSpec {
 fn highlight() -> MarkupSpec {
     MarkupSpec::TextMarkup {
         kind: TextMarkupKind::Highlight,
-        quads: vec![pdfcer_core::annot_author::Quad {
+        quads: vec![pdfcer_forms::annot_author::Quad {
             ul: (10.0, 40.0),
             ur: (60.0, 40.0),
             ll: (10.0, 10.0),
@@ -122,7 +122,7 @@ fn dash(pattern: &[f64]) -> BorderDash {
 }
 
 /// The annotation's `/BS` sub-dictionary, resolved off the session's graph.
-fn border_style(s: &EditSession, id: ObjId) -> Option<pdfcer_core::object::Dict> {
+fn border_style(s: &EditSession, id: ObjId) -> Option<pdfcer_model::object::Dict> {
     let graph = s.graph();
     let Object::Dict(annot) = graph.value(id)? else {
         return None;
@@ -393,7 +393,7 @@ fn an_unusable_dash_pattern_is_refused_at_construction() {
 /// file would compare as foreign on its next restyle.
 #[test]
 fn authoring_solid_is_unchanged_by_this_pass() {
-    use pdfcer_core::annot_author::{AppearanceOptions, build_appearance, build_appearance_opts};
+    use pdfcer_forms::annot_author::{AppearanceOptions, build_appearance, build_appearance_opts};
 
     let spec = square();
     let old = build_appearance(&spec);
@@ -418,8 +418,8 @@ fn line_spec() -> MarkupSpec {
         color: Color::Gray(0.0),
         width: 1.0,
         endings: (
-            pdfcer_core::annot_author::LineEnding::OpenArrow,
-            pdfcer_core::annot_author::LineEnding::None,
+            pdfcer_forms::annot_author::LineEnding::OpenArrow,
+            pdfcer_forms::annot_author::LineEnding::None,
         ),
         interior: None,
     }
@@ -467,7 +467,7 @@ fn clearing_the_endings_removes_the_key() {
 /// different bytes, and this project does not treat those as one document.
 #[test]
 fn setting_none_none_still_writes_the_key() {
-    use pdfcer_core::annot_author::LineEnding;
+    use pdfcer_forms::annot_author::LineEnding;
     let mut s = session();
     let id = s
         .annotations_mut()
@@ -550,7 +550,7 @@ fn a_dash_on_a_text_markup_is_refused_by_name() {
 /// `/LE` is a `/Line` property; asking for it elsewhere is refused.
 #[test]
 fn endings_on_a_square_are_refused_by_name() {
-    use pdfcer_core::annot_author::LineEnding;
+    use pdfcer_forms::annot_author::LineEnding;
     let mut s = session();
     let id = s
         .annotations_mut()
@@ -675,7 +675,7 @@ fn the_predicate_and_the_refusal_agree() {
 /// The dash `page_annotations` reports for annotation `id`.
 fn read_dash(s: &EditSession, id: ObjId) -> Option<BorderDash> {
     let page = s.page_slots().expect("slots").first().expect("a page").id;
-    pdfcer_core::annot::page_annotations(&s.graph(), page)
+    pdfcer_annot::annot::page_annotations(&s.graph(), page)
         .into_iter()
         .find(|a| a.id == Some(id))
         .expect("the annotation is on page 0")
@@ -774,7 +774,7 @@ fn the_dash_reads_every_table_166_spelling() {
 // 4. The cloudy border (`/BE`, ISO 32000-1 §12.5.4 Table 167) — Pass 264.3
 // ---------------------------------------------------------------------------
 
-fn annot_dict(s: &EditSession, id: ObjId) -> pdfcer_core::object::Dict {
+fn annot_dict(s: &EditSession, id: ObjId) -> pdfcer_model::object::Dict {
     match s.graph().value(id) {
         Some(Object::Dict(d)) => d.clone(),
         other => panic!("annotation {id:?} is not a dictionary: {other:?}"),

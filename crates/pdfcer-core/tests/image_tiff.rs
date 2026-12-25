@@ -35,15 +35,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage};
-use pdfcer_core::filters::flate;
-use pdfcer_core::image_import::{
+use pdfcer_import::image_import::{
     self, ImageFormat, ImageImportError, ImportColorSpace, ImportFilter, ImportedImage,
     Orientation, RecompressReason, SUPPORTED_FORMATS,
 };
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------------------

@@ -2,15 +2,15 @@
 //! retyped box previews exactly the appearance the commit writes
 //! (pdfcer-gui request G282).
 
-use pdfcer_core::annot_author::{
+use pdfcer_core::edit::{EditSession, MarkupNote};
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::{Quadding, TextColor, text_width};
+use pdfcer_forms::annot_author::{
     Color, FreeTextCallout, FreeTextFrame, LineEnding, StickyIcon, TextAnnotSpec, free_text_preview,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditSession, MarkupNote};
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::vartext::{Quadding, TextColor, text_width};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 const WORDS: &str = "one two three four five six seven eight nine ten";
 
@@ -123,7 +123,7 @@ fn alignment_moves_the_lines_and_the_preview_is_the_baked_appearance() {
     assert!((right.layout.lines[0].x1 - 198.0).abs() < 1e-9);
     assert_eq!(
         right.authored,
-        pdfcer_core::annot_author::build_text_annotation(&right_spec).unwrap()
+        pdfcer_forms::annot_author::build_text_annotation(&right_spec).unwrap()
     );
     assert_eq!(right.spec, right_spec);
 }

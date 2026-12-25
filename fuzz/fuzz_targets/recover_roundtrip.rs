@@ -28,8 +28,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::writer::{DirtySet, SaveOptions, WriteError, save_full, save_incremental};
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::{DirtySet, SaveOptions, WriteError, save_full, save_incremental};
 
 fuzz_target!(|data: &[u8]| {
     // Invariant 1: from_bytes is total — never panics, always terminates.

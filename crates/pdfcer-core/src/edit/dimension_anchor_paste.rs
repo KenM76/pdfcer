@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use super::{EditError, EditSession};
-use crate::dimension::{Anchor, DimensionId, Resolved};
 use crate::vector::ClipAnnotation;
+use pdfcer_dimension::{Anchor, DimensionId, Resolved};
 
 impl EditSession {
     /// Place one carried ce dimension: find or create its group by name,
@@ -58,13 +58,13 @@ impl EditSession {
                     .dimensions()
                     .dimension_model()
                     .group(group)
-                    .map_or(crate::dimension::ScaleState::NeverSet, |g| g.scale)
+                    .map_or(pdfcer_dimension::ScaleState::NeverSet, |g| g.scale)
         {
             disclosures.push(format!(
                 "paste: this document already has a dimension group called {group_name:?}, and ITS scale was kept. The pasted ce dimension is measured at this document's scale, so its label may read differently from the one it was copied from -- the alternative was to re-scale every ce dimension already in that group."
             ));
         }
-        let moved = crate::dimension::transform_kind(kind, at);
+        let moved = pdfcer_dimension::transform_kind(kind, at);
         let (_, id) = self
             .dimensions_mut()
             .add_dimension(page_index, group, moved)?;
@@ -77,7 +77,7 @@ impl EditSession {
         // The per-ce-dimension overrides are the BOTTOM tier of
         // the cascade and belong to this object alone, so they are
         // applied whether the group was created or matched.
-        if style != &crate::dimension::StyleOverrides::default() {
+        if style != &pdfcer_dimension::StyleOverrides::default() {
             self.dimensions_mut().set_dimension_style(id, *style)?;
         }
         if let Some(text) = label_override {

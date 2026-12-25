@@ -2,7 +2,7 @@
 //!
 //! The **hardest single piece of appearance generation**, isolated into
 //! Pass 6.2 so Pass 7 (Forms) inherits a proven generator. Where
-//! `pdfcer_core::annot_author` turns *geometry* into an `/AP` `/N` form
+//! `pdfcer_forms::annot_author` turns *geometry* into an `/AP` `/N` form
 //! XObject, this module turns *text* into one: given a text value, a `/DA`
 //! default-appearance string, a `/Q` quadding code, and a resource set, it
 //! produces the `/Tx BMC … EMC` marked-content body §12.7.3.3 specifies
@@ -1264,7 +1264,7 @@ fn winansi_code(ch: char) -> Option<u8> {
 /// named Base-14-Latin limit — disclosed, never silently dropped).
 ///
 /// `pub(crate)` since `Pass 68.0`: the ce-dimension `/AP` baker
-/// (`pdfcer_core::dimension::author_dimension`) declares the same
+/// (`pdfcer_dimension::author_dimension`) declares the same
 /// `/WinAnsiEncoding` Base-14 font this module does, and was writing raw UTF-8
 /// into it. That was invisible for as long as every label was ASCII, and
 /// became visible the moment angular ce dimensions put a degree sign in one —

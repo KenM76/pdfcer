@@ -10,13 +10,13 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -104,7 +104,7 @@ fn adding_an_image_keeps_the_images_an_indirect_xobject_dict_already_holds() {
         "<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] /Length 0 >>\nstream\n\nendstream",
     ]);
     let bytes = std::fs::read(fixture("images/rgba8.png")).expect("image fixture");
-    let img = pdfcer_core::image_import::import(&bytes).expect("imports");
+    let img = pdfcer_import::image_import::import(&bytes).expect("imports");
     s.add_image(&NewImage::new(
         0,
         Rect {
@@ -282,8 +282,8 @@ fn a_redaction_overlay_on_an_inheriting_page_keeps_the_inherited_fonts() {
         &stream_obj("", content),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     ]);
-    let spec = pdfcer_core::annot_author::RedactSpec {
-        quads: vec![pdfcer_core::annot_author::Quad {
+    let spec = pdfcer_forms::annot_author::RedactSpec {
+        quads: vec![pdfcer_forms::annot_author::Quad {
             ul: (35.0, 215.0),
             ur: (110.0, 215.0),
             ll: (35.0, 195.0),
@@ -291,7 +291,7 @@ fn a_redaction_overlay_on_an_inheriting_page_keeps_the_inherited_fonts() {
         }],
         fill: None,
         overlay_text: Some("X".to_owned()),
-        quadding: pdfcer_core::vartext::Quadding::default(),
+        quadding: pdfcer_fonts::vartext::Quadding::default(),
     };
     s.redaction_mut().add_redaction(0, &spec).expect("marks");
     s.redaction_mut().apply_redactions().expect("applies");

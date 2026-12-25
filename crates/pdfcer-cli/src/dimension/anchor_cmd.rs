@@ -2,10 +2,10 @@
 //! ce-dimension commands print (G332).
 
 use super::*;
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::EditSession;
+use pdfcer_dimension::{
     Anchor, AnchorRole, AnchorState, ArcCondition, DimensionEnd, DimensionId, Resolved,
 };
-use pdfcer_core::edit::EditSession;
 
 /// The role an anchored point takes on its target; the names are the
 /// sidecar tokens.

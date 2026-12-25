@@ -48,13 +48,13 @@
 //! be supported as well"* — so a producer's own name must arrive unmangled
 //! rather than being normalised to `Note` on the way past.
 
-use pdfcer_core::annot::{Annotation, page_annotations};
-use pdfcer_core::annot_author::{Color, MarkupSpec, StampStyle, StickyIcon, TextAnnotSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::{Annotation, page_annotations};
 use pdfcer_core::edit::{EditError, EditSession, MarkupNote, TextAnnotStyle};
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, MarkupSpec, StampStyle, StickyIcon, TextAnnotSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -93,7 +93,7 @@ fn saved(s: &EditSession) -> Vec<Annotation> {
         .or_else(|_| s.to_full_bytes(&SaveOptions::identity()))
         .expect("save");
     let doc = Document::from_bytes(bytes).expect("re-parse");
-    let page = pdfcer_core::page_tree::page_slots(&doc).expect("pages")[0].id;
+    let page = pdfcer_model::page_tree::page_slots(&doc).expect("pages")[0].id;
     page_annotations(&doc, page)
 }
 
@@ -158,7 +158,7 @@ fn a_malformed_colour_array_is_reported_not_repaired() {
 trailer << /Size 6 /Root 1 0 R >>
 "#;
     let doc = Document::from_bytes(bytes.to_vec()).expect("rebuildable");
-    let page = pdfcer_core::page_tree::page_slots(&doc).expect("pages")[0].id;
+    let page = pdfcer_model::page_tree::page_slots(&doc).expect("pages")[0].id;
     let list = page_annotations(&doc, page);
 
     assert_eq!(
@@ -194,7 +194,7 @@ fn the_icon_reads_back_including_a_name_pdfcer_does_not_author() {
 trailer << /Size 5 /Root 1 0 R >>
 "#;
     let doc = Document::from_bytes(bytes.to_vec()).expect("rebuildable");
-    let page = pdfcer_core::page_tree::page_slots(&doc).expect("pages")[0].id;
+    let page = pdfcer_model::page_tree::page_slots(&doc).expect("pages")[0].id;
     assert_eq!(
         page_annotations(&doc, page)[0].icon.as_deref(),
         Some(&b"Sparkle"[..]),
@@ -310,7 +310,7 @@ fn an_icon_on_a_stamp_is_refused_by_name() {
                     urx: 90.0,
                     ury: 40.0,
                 },
-                name: pdfcer_core::annot_author::StampName::Approved,
+                name: pdfcer_forms::annot_author::StampName::Approved,
                 label: None,
                 color: Color::Gray(0.0),
                 style: StampStyle::default(),
@@ -366,7 +366,7 @@ fn a_reply_can_be_authored() {
     );
     assert_eq!(
         reply.reply_type,
-        Some(pdfcer_core::annot::ReplyType::Reply),
+        Some(pdfcer_annot::annot::ReplyType::Reply),
         "★ /RT is written EXPLICITLY even though Table 170 defaults to R — \
          a reply pdfcer authored should SAY what it is rather than rely on \
          a reader applying a default, and the model reports absence as a \
@@ -467,8 +467,8 @@ fn replying_to_a_ce_dimension_is_refused() {
                 color: Color::Gray(0.0),
                 width: 1.0,
                 endings: (
-                    pdfcer_core::annot_author::LineEnding::None,
-                    pdfcer_core::annot_author::LineEnding::None,
+                    pdfcer_forms::annot_author::LineEnding::None,
+                    pdfcer_forms::annot_author::LineEnding::None,
                 ),
                 interior: None,
             },
@@ -689,10 +689,10 @@ fn free_text_spec(text: &str, multiline: bool) -> TextAnnotSpec {
             ury: 90.0,
         },
         text: text.to_owned(),
-        font: pdfcer_core::fontdata::Std14::Helvetica,
+        font: pdfcer_fonts::fontdata::Std14::Helvetica,
         font_size: 12.0,
-        color: pdfcer_core::vartext::TextColor::Gray(0.0),
-        quadding: pdfcer_core::vartext::Quadding::Left,
+        color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+        quadding: pdfcer_fonts::vartext::Quadding::Left,
         multiline,
         border: Some(Color::Gray(0.0)),
         border_width: 1.0,
@@ -706,14 +706,14 @@ fn painted(s: &EditSession, id: ObjId) -> String {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let doc = Document::from_bytes(bytes).expect("re-parse");
-    let pdfcer_core::object::Object::Dict(annot) = &doc.get(id).expect("annotation").value else {
+    let pdfcer_model::object::Object::Dict(annot) = &doc.get(id).expect("annotation").value else {
         return String::new();
     };
-    let Some(pdfcer_core::object::Object::Dict(ap)) = annot.get(b"AP").map(|o| doc.resolve(o))
+    let Some(pdfcer_model::object::Object::Dict(ap)) = annot.get(b"AP").map(|o| doc.resolve(o))
     else {
         return String::new();
     };
-    let pdfcer_core::object::Object::Stream(stream) = doc.resolve(ap.get(b"N").expect("/AP /N"))
+    let pdfcer_model::object::Object::Stream(stream) = doc.resolve(ap.get(b"N").expect("/AP /N"))
     else {
         return String::new();
     };

@@ -4,8 +4,8 @@
 
 use crate::edit::content_mark::{AddedContentSnapshot, ContentMarks};
 use crate::edit::{EditError, EditSession};
-use crate::page_tree::Page;
 use crate::text_edit::{AddTextError, AddTextRequest};
+use pdfcer_model::page_tree::Page;
 use pdfcer_text_edit::verbs::host::{TextHost, TextWalk};
 
 fn marks_of(req: &AddTextRequest) -> ContentMarks<'_> {

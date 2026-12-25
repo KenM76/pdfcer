@@ -1,5 +1,5 @@
 //! [`RecordingFlattener`], the shipped
-//! [`pdfcer_core::transparency::TransparencyFlattener`]: a page's
+//! [`pdfcer_preflight::transparency::TransparencyFlattener`]: a page's
 //! transparency (ISO 32000-2 §11.3 basic compositing, §11.4 groups, §11.6
 //! the transparency parameters) composited into opaque content.
 //!
@@ -14,13 +14,13 @@
 
 mod content;
 
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::page_tree::{self, Page, Rect};
-use pdfcer_core::transparency::{
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::page_tree::{self, Page, Rect};
+use pdfcer_model::view::DocumentView;
+use pdfcer_preflight::transparency::{
     FlattenFailure, FlattenMode, FlattenOptions, FlattenedPage, RasterPatch, RasterReason,
     RasterisedRegion, TransparencyFlattener,
 };
-use pdfcer_core::view::DocumentView;
 use pdfcer_render::export::Rgb;
 use pdfcer_render::font::RenderOptions;
 use pdfcer_render::writer_seam::{Op, UNKNOWN, op_box, record_page_for_export};
@@ -32,9 +32,9 @@ use crate::patch::{PxRect, composites, merge, px_rect};
 /// paints into opaque regions and rasterising what cannot be resolved.
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_core::edit::EditSession;
-/// use pdfcer_core::transparency::FlattenOptions;
+/// use pdfcer_preflight::transparency::FlattenOptions;
 /// use pdfcer_emf::RecordingFlattener;
 ///
 /// let doc = Document::from_bytes(std::fs::read("../../fixtures/synthetic/hello.pdf")?)?;

@@ -14,7 +14,7 @@ impl EditSession {
     ) -> Result<crate::text_edit::edit::EditPlan, EditError> {
         if crate::encryption_gate::forbids(
             &self.core.base,
-            &[crate::crypto::PermissionBit::ModifyContents],
+            &[pdfcer_model::crypto::PermissionBit::ModifyContents],
         ) {
             return Err(EditError::Encrypted);
         }
@@ -28,7 +28,7 @@ impl EditSession {
             .into_iter()
             .find(|f| f.id.num == object)
             .ok_or_else(|| EditError::no_match(req.find.clone()))?;
-        let stream = crate::content::ContentStream::from_form(&view, form.id)
+        let stream = pdfcer_model::content::ContentStream::from_form(&view, form.id)
             .map_err(|_| EditError::no_match(req.find.clone()))?;
         let invocations = forms::invocation_map(&view)
             .remove(&object)

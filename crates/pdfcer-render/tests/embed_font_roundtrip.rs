@@ -11,8 +11,8 @@
 //! stays out of core — decision 021 §3.2, R21), so core's own tests can only
 //! ever construct a plan by hand.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::text_edit::addtext::{self, AddTextRequest};
+use pdfcer_model::document::Document;
 use pdfcer_render::font::subset::plan_subset;
 
 /// The synthetic donor from `tools/gen-subset-font-fixtures.py`, carrying
@@ -110,7 +110,7 @@ fn a_donor_face_becomes_an_embedded_type0_font_in_the_saved_file() {
     // assertions above cannot tell you.
     let reparsed = Document::from_bytes(out.bytes.clone()).expect("output re-parses");
     assert_eq!(
-        pdfcer_core::page_tree::pages(&reparsed)
+        pdfcer_model::page_tree::pages(&reparsed)
             .expect("pages")
             .len(),
         1
@@ -129,7 +129,7 @@ fn a_donor_face_becomes_an_embedded_type0_font_in_the_saved_file() {
 /// re-parsed document presents the merged view of both revisions, so "which
 /// objects did the update section rewrite" is not directly visible from
 /// here. The authoritative R107 check is the object-id-disjointness test in
-/// `pdfcer_core::font_embed`, which asserts it over the emitter's own output
+/// `pdfcer_fonts::font_embed`, which asserts it over the emitter's own output
 /// where the question is answerable.
 ///
 /// Named for what it checks rather than for the rule it supports, because a
@@ -141,7 +141,7 @@ fn embedded_add_allocates_at_least_six_new_objects() {
     let doc = Document::from_bytes(base.clone()).expect("fixture parses");
 
     let before: Vec<u32> = doc.objects().map(|o| o.id.num).collect();
-    let page_id = pdfcer_core::page_tree::pages(&doc).expect("pages")[0]
+    let page_id = pdfcer_model::page_tree::pages(&doc).expect("pages")[0]
         .id
         .num;
 
@@ -177,8 +177,8 @@ fn embedded_add_allocates_at_least_six_new_objects() {
 /// ignores it and the run extracts, searches and copies as nothing.
 #[test]
 fn text_added_in_an_embedded_face_extracts_as_typed() {
-    use pdfcer_core::page_tree;
-    use pdfcer_core::text_extract::{self, ExtractOptions};
+    use pdfcer_model::page_tree;
+    use pdfcer_text::text_extract::{self, ExtractOptions};
 
     let plan = plan_subset(&donor(), 0, &['A', 'B', 'C'], "pdfceSubsetDemo", "ABCDEF")
         .expect("the donor covers A, B and C");
@@ -209,7 +209,7 @@ fn the_session_add_text_embeds_the_donor_too() {
         .add_text(&req)
         .expect("embedded add-text succeeds");
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");
     let saved = String::from_utf8_lossy(&bytes);
     assert!(saved.contains("/Type0"), "no /Type0 wrapper");
@@ -217,9 +217,9 @@ fn the_session_add_text_embeds_the_donor_too() {
     assert!(saved.contains("ABCDEF+pdfceSubsetDemo"), "no subset name");
     assert!(saved.contains("> Tj"), "no hex CID show operator");
     let reloaded = Document::from_bytes(bytes).expect("output re-parses");
-    let text = pdfcer_core::text_extract::extract_document(
+    let text = pdfcer_text::text_extract::extract_document(
         &reloaded,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("extraction runs");
     let page: String = text.pages[0].runs.iter().map(|r| r.text.as_str()).collect();
@@ -250,7 +250,7 @@ fn a_second_subset_of_the_same_donor_gets_a_new_tag() {
         .add_text(&AddTextRequest::new(0, (72.0, 650.0), "BC").with_embedded_face(second))
         .expect("second run");
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");
     let saved = String::from_utf8_lossy(&bytes);
     let mut tags = demo_subset_tags(&saved);

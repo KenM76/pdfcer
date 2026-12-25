@@ -11,18 +11,18 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::bates::{BatesNumbering, BatesStamp};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage, OcrPageLayer};
-use pdfcer_core::filters;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::ocr::layer::{ExistingLayers, OcrLayerOptions};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect, WRAP_RESTORE, WRAP_SAVE, is_state_neutral};
 use pdfcer_core::text_edit::AddTextRequest;
-use pdfcer_core::text_extract::{self, ExtractOptions, TextRun};
 use pdfcer_core::vector::Matrix;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::{self, Rect, WRAP_RESTORE, WRAP_SAVE, is_state_neutral};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::{ExistingLayers, OcrLayerOptions};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
+use pdfcer_pagemarks::bates::{BatesNumbering, BatesStamp};
+use pdfcer_text::text_extract::{self, ExtractOptions, TextRun};
 
 /// One 400 x 400 page whose `/Contents` is `contents` (one stream each, as
 /// objects 4, 5, …; `None` omits the key). A `(true, body)` entry is written
@@ -159,11 +159,11 @@ fn wrap_pairs(doc: &Document) -> usize {
     contents(doc).iter().filter(|(_, b)| b == WRAP_SAVE).count()
 }
 
-fn tiny_image() -> pdfcer_core::image_import::ImportedImage {
+fn tiny_image() -> pdfcer_import::image_import::ImportedImage {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/images/rgb8.png");
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    pdfcer_core::image_import::import(&bytes).expect("import")
+    pdfcer_import::image_import::import(&bytes).expect("import")
 }
 
 fn ocr_page(word: &str) -> OcrPage {
@@ -476,8 +476,8 @@ fn a_full_rewrite_keeps_the_wrapper_recognisable() {
 
 #[test]
 fn the_one_shot_writers_isolate_their_overlay_and_reuse_the_wrapper() {
-    use pdfcer_core::ocr::layer;
     use pdfcer_core::text_edit;
+    use pdfcer_ocr::layer;
 
     let doc = Document::from_bytes(zoomed_page()).expect("fixture");
     let once = layer::add_ocr_layer(&doc, 0, &ocr_page("INVOICE"), &OcrLayerOptions::new())

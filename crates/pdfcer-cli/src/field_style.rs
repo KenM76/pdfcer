@@ -65,7 +65,7 @@ impl FieldStyleArgs {
             return Err(exit::RUNTIME_ERROR);
         };
         let colour = match self.font_color.as_deref() {
-            None => pdfcer_core::vartext::TextColor::Gray(0.0),
+            None => pdfcer_fonts::vartext::TextColor::Gray(0.0),
             Some(raw) => parse_text_colour(raw).ok_or_else(|| {
                 eprintln!(
                     "pdfcer: --font-color {raw:?} -- expected 1 (gray), 3 (RGB) or 4 (CMYK) comma-separated components in 0-1"

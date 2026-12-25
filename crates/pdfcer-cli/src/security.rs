@@ -3,8 +3,8 @@ use super::*;
 /// Map a CLI permission-bit name to a `PermissionBit`.
 pub(crate) fn parse_permission_bit(
     name: &str,
-) -> Result<pdfcer_core::crypto::PermissionBit, String> {
-    use pdfcer_core::crypto::PermissionBit as B;
+) -> Result<pdfcer_model::crypto::PermissionBit, String> {
+    use pdfcer_model::crypto::PermissionBit as B;
     Ok(match name.trim().to_ascii_lowercase().as_str() {
         "print" => B::Print,
         "print-high-quality" | "print-hq" => B::PrintHighQuality,
@@ -28,8 +28,8 @@ pub(crate) fn parse_permission_bit(
 pub(crate) fn resolve_permissions(
     allow: &[String],
     deny: &[String],
-) -> Result<Vec<pdfcer_core::crypto::PermissionBit>, String> {
-    use pdfcer_core::crypto::PermissionBit;
+) -> Result<Vec<pdfcer_model::crypto::PermissionBit>, String> {
+    use pdfcer_model::crypto::PermissionBit;
     let mut granted: Vec<PermissionBit> = if allow.is_empty() {
         PermissionBit::all().to_vec()
     } else {
@@ -68,7 +68,7 @@ pub(crate) struct EncryptCliArgs<'a> {
 /// Implement `pdfcer encrypt` and `pdfcer set-permissions` (`Pass 5.4`).
 pub(crate) fn cmd_encrypt(args: &EncryptCliArgs<'_>) -> u8 {
     use pdfcer_core::edit::{EditSession, EncryptError, EncryptionSettings};
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_model::writer::SaveOptions;
 
     let user =
         match resolve_cli_password(args.user_password.clone(), args.user_password_file.clone()) {
@@ -158,7 +158,7 @@ pub(crate) fn cmd_encrypt(args: &EncryptCliArgs<'_>) -> u8 {
 /// Implement `pdfcer remove-encryption` (`Pass 5.4`). Owner-only.
 pub(crate) fn cmd_remove_encryption(input: &Path, output: &Path) -> u8 {
     use pdfcer_core::edit::{EditSession, EncryptError};
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_model::writer::SaveOptions;
 
     let doc = match open_document(input) {
         Ok(d) => d,
@@ -215,7 +215,7 @@ pub(crate) fn acrobat_trust_store_paths() -> Vec<PathBuf> {
 
 /// Implement `pdfcer trust-store-list` (`Pass 10.2`) — READ-ONLY.
 pub(crate) fn cmd_trust_store_list(file: Option<&Path>, source: &str, identities: bool) -> u8 {
-    use pdfcer_core::trust_store::{self, SourceFilter};
+    use pdfcer_pkix::trust_store::{self, SourceFilter};
 
     let filter = match source.trim().to_ascii_lowercase().as_str() {
         "all" => SourceFilter::All,
@@ -312,7 +312,7 @@ pub(crate) fn cmd_list_redactions(input: &Path) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let count = pdfcer_core::redact::count_redaction_marks(&doc);
+    let count = pdfcer_redact::count_redaction_marks(&doc);
     println!(
         "list-redactions {}: {count} unapplied /Redact mark(s)",
         input.display()

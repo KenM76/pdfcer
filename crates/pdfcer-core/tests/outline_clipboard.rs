@@ -24,9 +24,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::{DestView, Destination, OutlineClip, read_outline};
 use pdfcer_core::edit::{EditSession, OutlinePlacement};
-use pdfcer_core::outline::{DestView, Destination, OutlineClip, read_outline};
+use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -41,7 +41,7 @@ fn session(rel: &str) -> EditSession {
 
 /// Build a small outline: a parent with two children, the parent open, one
 /// child pointing at page 0 at 400% zoom.
-fn with_outline(s: &mut EditSession) -> pdfcer_core::object::ObjId {
+fn with_outline(s: &mut EditSession) -> pdfcer_model::object::ObjId {
     let parent = s
         .outline_mut()
         .add_outline_item(None, "Sheet 1", None)
@@ -70,7 +70,7 @@ fn with_outline(s: &mut EditSession) -> pdfcer_core::object::ObjId {
 }
 
 fn titles(s: &EditSession) -> Vec<String> {
-    fn walk(items: &[pdfcer_core::outline::OutlineItem], out: &mut Vec<String>) {
+    fn walk(items: &[pdfcer_annot::outline::OutlineItem], out: &mut Vec<String>) {
         for item in items {
             out.push(item.title.clone());
             walk(&item.children, out);
@@ -259,7 +259,7 @@ fn pasting_a_subtree_is_one_undo_entry() {
 fn a_payload_that_is_not_a_bookmark_clip_is_refused_by_its_signature() {
     assert!(matches!(
         OutlineClip::from_bytes(b"not a clip"),
-        Err(pdfcer_core::outline::OutlineClipError::NotAClip)
+        Err(pdfcer_annot::outline::OutlineClipError::NotAClip)
     ));
 }
 
@@ -286,14 +286,14 @@ fn nested_payload(levels: usize) -> Vec<u8> {
     for _ in 0..levels {
         body.push_str(" >>]");
     }
-    let mut out = pdfcer_core::outline::OUTLINE_CLIP_MAGIC.to_vec();
+    let mut out = pdfcer_annot::outline::OUTLINE_CLIP_MAGIC.to_vec();
     out.extend_from_slice(body.as_bytes());
     out
 }
 
 #[test]
 fn a_clip_deeper_than_the_cap_reports_the_subtree_it_cut() {
-    let cap = pdfcer_core::outline::MAX_OUTLINE_DEPTH;
+    let cap = pdfcer_annot::outline::MAX_OUTLINE_DEPTH;
     let (clip, loss) = OutlineClip::from_bytes_with_loss(&nested_payload(cap + 5)).unwrap();
     assert_eq!(clip.len(), cap + 1);
     assert_eq!(loss.cut_at_depth, 1);
@@ -311,7 +311,7 @@ fn a_clip_deeper_than_the_cap_reports_the_subtree_it_cut() {
 
 #[test]
 fn a_clip_entry_that_is_not_a_dictionary_is_skipped_and_counted() {
-    let mut payload = pdfcer_core::outline::OUTLINE_CLIP_MAGIC.to_vec();
+    let mut payload = pdfcer_annot::outline::OUTLINE_CLIP_MAGIC.to_vec();
     payload.extend_from_slice(b"[<< /T (A) /K [7 << /T (B) >> (x)] >> /Oops]");
     let (clip, loss) = OutlineClip::from_bytes_with_loss(&payload).unwrap();
     assert_eq!(clip.len(), 2);

@@ -4,13 +4,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::text_edit::decoration::DecorationSet;
 use pdfcer_core::text_edit::{FormatOptions, FormatReport, FormatRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// MCID 0 holds "Hello", MCID 1 holds "World" and "Again"; "Loose" is
 /// untagged.
@@ -111,7 +111,7 @@ fn saved_a(s: &EditSession, num: u32) -> Option<Object> {
 }
 
 fn decoration_of(a: &Object) -> Option<Vec<u8>> {
-    let dicts: Vec<&pdfcer_core::object::Dict> = match a {
+    let dicts: Vec<&pdfcer_model::object::Dict> = match a {
         Object::Array(items) => items.iter().filter_map(Object::as_dict).collect(),
         other => other.as_dict().into_iter().collect(),
     };

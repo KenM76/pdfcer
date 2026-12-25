@@ -100,7 +100,7 @@ fn band_and_widget() -> EditSession {
         format!("trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n")
             .as_bytes(),
     );
-    EditSession::new(pdfcer_core::document::Document::from_bytes(buf).unwrap())
+    EditSession::new(pdfcer_model::document::Document::from_bytes(buf).unwrap())
 }
 
 /// Blue, red, green and near-black pixel counts of page 0, printed

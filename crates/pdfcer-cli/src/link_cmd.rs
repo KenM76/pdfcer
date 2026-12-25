@@ -2,8 +2,8 @@
 //! `/Link` annotations (ISO 32000-1 §12.5.6.5).
 
 use super::*;
+use pdfcer_annot::outline::DestView;
 use pdfcer_core::edit::{LinkBorder, LinkTarget, StyleEdit};
-use pdfcer_core::outline::DestView;
 
 /// Where a link goes: exactly one of `--to-page`, `--dest-name`, `--uri`.
 #[derive(Debug, Clone, Default, clap::Args)]
@@ -86,7 +86,7 @@ impl LinkBorderFlags {
         };
         let color = match &self.border_color {
             Some(hex) => parse_color(hex)?,
-            None => pdfcer_core::annot_author::Color::Gray(0.0),
+            None => pdfcer_forms::annot_author::Color::Gray(0.0),
         };
         let border = LinkBorder::new(width, color);
         Ok(Some(match parse_dash_edit(self.dash.as_deref())? {

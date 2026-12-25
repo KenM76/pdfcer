@@ -3,9 +3,9 @@
 
 use std::fmt::Write as _;
 
-use pdfcer_core::font_unembed::{UnembedPlan, UnembedRequest};
 use pdfcer_core::optimize::resubset::ResubsetFonts;
 use pdfcer_core::optimize::{OptimizePlan, OptimizeSettings};
+use pdfcer_fontsub::font_unembed::{UnembedPlan, UnembedRequest};
 
 use super::json_escape;
 
@@ -86,7 +86,7 @@ pub(crate) fn fonts_text(plan: &OptimizePlan) -> String {
             t.id.to_string(),
             t.base_font.as_deref().unwrap_or("-"),
             t.reclaimed_bytes(),
-            pdfcer_core::fontinfo::format_page_ranges(&t.pages)
+            pdfcer_fonts::fontinfo::format_page_ranges(&t.pages)
         );
     }
     for b in &u.blocked {
@@ -218,7 +218,7 @@ pub(crate) fn resubset_json(plan: &OptimizePlan) -> String {
         return "null".to_owned();
     };
     let q = |s: &str| format!("\"{}\"", json_escape(s));
-    let ids = |v: &[pdfcer_core::object::ObjId]| {
+    let ids = |v: &[pdfcer_model::object::ObjId]| {
         v.iter()
             .map(|id| q(&id.to_string()))
             .collect::<Vec<_>>()

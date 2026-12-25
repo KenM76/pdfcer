@@ -2,7 +2,7 @@
 
 XFA forms for pdfcer: the XDP packets, the template, the data merge, the
 layout engine and the page painter behind dynamic XFA forms.
-`pdfcer-core` re-exports it as `pdfcer_core::xfa`, and its edit session fills
+`pdfcer-core` re-exports it as `pdfcer_xfa`, and its edit session fills
 and materialises XFA fields through it; `pdfcer-render` paints XFA pages with
 it.
 

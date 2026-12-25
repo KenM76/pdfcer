@@ -52,13 +52,13 @@
 
 use std::io::Write as _;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::linearization::Linearization;
-use pdfcer_core::object::{ObjId, Object, Provenance, equivalent_across_buffers};
-use pdfcer_core::writer::{
+use pdfcer_model::document::Document;
+use pdfcer_model::linearization::Linearization;
+use pdfcer_model::object::{ObjId, Object, Provenance, equivalent_across_buffers};
+use pdfcer_model::writer::{
     DirtySet, ProducerPolicy, SaveOptions, WriteError, save_full, save_incremental,
 };
-use pdfcer_core::xref::{SectionShape, XrefEntry};
+use pdfcer_model::xref::{SectionShape, XrefEntry};
 
 // ---------------------------------------------------------------------------
 // Fixture builders
@@ -403,7 +403,7 @@ fn is_section_object(doc: &Document, id: ObjId) -> bool {
 /// `Object`'s derived `PartialEq` compares a stream's `ByteSpan`, which
 /// is position-dependent — so a save that legitimately relocates a
 /// stream would report a phantom change on every stream-bearing file.
-/// See `pdfcer_core::object::equivalent_across_buffers`.
+/// See `pdfcer_model::object::equivalent_across_buffers`.
 fn same_object(after: &Document, before: &Document, id: ObjId) -> bool {
     match (after.get(id), before.get(id)) {
         (Some(a), Some(b)) => {
@@ -1006,13 +1006,13 @@ fn a_live_linearized_file_is_detected_and_the_save_reports_the_loss() {
     lin.extend_from_slice(make(total).as_bytes());
     assert_eq!(lin.len() as u64, total);
     assert_eq!(
-        pdfcer_core::linearization::detect(&lin),
+        pdfcer_model::linearization::detect(&lin),
         Linearization::Live {
             declared_length: total
         }
     );
     assert!(
-        pdfcer_core::linearization::detect(&lin).save_invalidates_fast_web_view(),
+        pdfcer_model::linearization::detect(&lin).save_invalidates_fast_web_view(),
         "a live linearized file must warn on save"
     );
     // pdfcer never strips the dictionary and never patches /L.
@@ -1207,7 +1207,7 @@ fn replace_key(doc: &Document, dirty: &mut DirtySet, id: ObjId, key: &[u8], valu
         Some(Object::Dict(d)) => d,
         other => panic!("expected a dictionary, got {other:?}"),
     };
-    dict.insert(pdfcer_core::object::Name::from(key), value);
+    dict.insert(pdfcer_model::object::Name::from(key), value);
     dirty.replace(id, Object::Dict(dict));
 }
 

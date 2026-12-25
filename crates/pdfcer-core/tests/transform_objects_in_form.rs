@@ -1,10 +1,10 @@
 //! `EditSession::transform_objects_in_form` (pdfcer-gui request G144):
 //! resize and rotate a leaf inside a form XObject, in page space.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_core::vector::{Bounds, Matrix, Point, TransformOptions, VectorObject};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 /// One path inside one form placed at `2 0 0 2 40 30 cm` — a scale, so a

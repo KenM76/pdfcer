@@ -36,9 +36,9 @@
 //!    caller that asserts a fact about the document gets told when the
 //!    assertion is wrong, rather than having the search quietly widen.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::text_edit::{EditOptions, EditRequest, EditTarget, edit_text};
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -267,10 +267,10 @@ fn the_form_dictionary_is_preserved_key_for_key() {
     let reloaded = Document::from_bytes(outcome.bytes).expect("the edited document reloads");
 
     let obj = reloaded
-        .get(pdfcer_core::object::ObjId::new(5, 0))
+        .get(pdfcer_model::object::ObjId::new(5, 0))
         .map(|io| &io.value)
         .expect("object 5 is present after the edit");
-    let pdfcer_core::object::Object::Stream(stream) = obj else {
+    let pdfcer_model::object::Object::Stream(stream) = obj else {
         panic!("object 5 must still be a stream, got {obj:?}");
     };
     for key in [
@@ -497,7 +497,7 @@ fn the_session_edits_form_text_as_one_undoable_command() {
     assert_eq!(session.undo_depth(), 1, "exactly one command, not two");
 
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");
     assert!(all_text(&bytes).contains("SHEET"));
 }
@@ -525,7 +525,7 @@ fn a_form_edit_that_is_undone_leaves_no_trace_in_the_save() {
     session.undo().expect("there is a command to undo");
 
     let (bytes, report) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");
     assert_eq!(
         report.objects_written, 0,
@@ -562,7 +562,7 @@ fn sequential_edits_to_one_form_accumulate() {
     assert_eq!(session.undo_depth(), 2);
 
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");
     let text = all_text(&bytes);
     assert!(text.contains("PLATE"), "{text:?}");
@@ -736,7 +736,7 @@ fn the_session_formats_form_text_as_one_undoable_command() {
 
     session.undo().expect("there is a command to undo");
     let (_bytes, save) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");
     assert_eq!(
         save.objects_written, 0,

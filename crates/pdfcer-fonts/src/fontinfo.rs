@@ -5,7 +5,7 @@
 //! Read-only. Nothing in this module mutates a document, stages a byte, or
 //! decides anything on the operator's behalf. It is the *report* half of
 //! the font-cleanup story; the removal half is
-//! `pdfcer_core::font_unembed`, which consumes [`Removability`] as given rather than deriving a second
+//! `pdfcer_fontsub::font_unembed`, which consumes [`Removability`] as given rather than deriving a second
 //! classifier. That is what makes "the report and the action cannot
 //! disagree" a structural fact rather than a promise: there is one
 //! classifier, and if a verdict is wrong it is wrong in one place.

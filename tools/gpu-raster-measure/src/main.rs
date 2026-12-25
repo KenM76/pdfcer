@@ -8,8 +8,8 @@
 
 use std::time::Instant;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{
     BAND_ROW_LATTICE, GLSL_ES_300_FRAGMENT, GLSL_ES_300_VERTEX, RenderOptions, record_page,
 };

@@ -9,13 +9,13 @@
 
 use std::path::Path;
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession};
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{BlockEditError, BlockEditOptions, EditableTextModel};
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 const TAGGED: usize = 0;
 const PER_LINE: usize = 1;

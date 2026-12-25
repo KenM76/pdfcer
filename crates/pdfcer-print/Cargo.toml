@@ -43,6 +43,9 @@ icccer-cmm = "=0.4.2"
 # tree at 0.62 via eframe/winit, MIT-OR-Apache-2.0, and already listed in
 # THIRD_PARTY_LICENSES.md. Verified with `cargo tree` before adding
 # rather than assumed (rule 13).
+pdfcer-annot.workspace = true
+pdfcer-image-codec.workspace = true
+pdfcer-model.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Foundation",

@@ -3,18 +3,18 @@
 use std::collections::BTreeSet;
 
 use super::fixture::{self, SENTINEL, SENTINEL_KEY};
-use crate::document::Document;
 use crate::edit::{EditError, EditSession, PasteOutcome};
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
 use crate::vector::{ClipAnnotation, Matrix, ObjectClip};
-use crate::writer::SaveOptions;
 use crate::xcut::dump::{Canon, PropertyDump, compare};
 use crate::xcut::{Change, Disclosure, Expect, ObjectKind, Op, classify_annot, expect};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// Each page's object id, in page order.
 pub(super) fn pages<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<ObjId> {
-    crate::page_tree::page_slots(graph)
+    pdfcer_model::page_tree::page_slots(graph)
         .map(|slots| slots.iter().map(|s| s.id).collect())
         .unwrap_or_default()
 }
@@ -24,7 +24,7 @@ pub(super) fn annots<G: ObjectGraph + ?Sized>(graph: &G, page: usize) -> Vec<Obj
     pages(graph)
         .get(page)
         .map(|&p| {
-            crate::annot::page_annotations(graph, p)
+            pdfcer_annot::annot::page_annotations(graph, p)
                 .iter()
                 .filter_map(|a| a.id)
                 .collect()
@@ -347,7 +347,7 @@ fn every_fixture_classifies_as_its_kind() {
             panic!("{kind}: no target");
         };
         if kind == ObjectKind::Field {
-            let form = crate::forms::parse_acroform(&s.graph()).expect("form");
+            let form = pdfcer_forms::forms::parse_acroform(&s.graph()).expect("form");
             assert_eq!(form.field_by_name("fld").map(|f| f.id), Some(id));
             assert!(dict.contains_key(b"Kids"), "{kind}: no kids");
         } else {

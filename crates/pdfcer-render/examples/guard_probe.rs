@@ -85,9 +85,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::page_tree;
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderError, RenderOptions, display_list_budget, record_page};
 
 fn main() {

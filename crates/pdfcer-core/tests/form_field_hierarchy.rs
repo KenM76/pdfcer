@@ -36,12 +36,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::forms::{self, FieldType};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::writer::{SaveOptions, save_full};
+use pdfcer_forms::forms::{self, FieldType};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::{SaveOptions, save_full};
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {

@@ -3,9 +3,9 @@
 //! vector-sheet print route share these, so the file written and the sheets
 //! printed are composed the same way.
 
-use pdfcer_core::annot::{Annotation, page_annotations};
+use pdfcer_annot::annot::{Annotation, page_annotations};
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::page_tree::PageTreeError;
+use pdfcer_model::page_tree::PageTreeError;
 
 use super::{ComposeError, Composed, Paper, Request, Shape, compose};
 use crate::{Orientation, ScaleMode};

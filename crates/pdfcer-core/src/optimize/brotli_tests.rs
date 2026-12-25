@@ -7,11 +7,11 @@
 
 use super::tests::{build, content, dict, id, session};
 use super::*;
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::object::{Dict, Object};
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::writer::SaveOptions;
 
 const URL: &[u8] = b"https://pdfa.org/resource/extension-brotli";
 
@@ -86,7 +86,7 @@ fn a_brotli_plan_writes_brotli_streams_the_extension_and_version_2() {
     assert!(plan.uses_brotli());
     assert_eq!(
         plan.version_raise(),
-        Some(crate::PdfVersion { major: 2, minor: 0 })
+        Some(pdfcer_model::PdfVersion { major: 2, minor: 0 })
     );
     assert!(plan.notes.iter().any(|n| n.contains("Brotli extension")));
     let after = saved(&s, &plan);
@@ -95,11 +95,13 @@ fn a_brotli_plan_writes_brotli_streams_the_extension_and_version_2() {
     };
     assert_eq!(
         c.dict.get(b"Filter"),
-        Some(&Object::Name(crate::object::Name::from(b"BrotliDecode")))
+        Some(&Object::Name(pdfcer_model::object::Name::from(
+            b"BrotliDecode"
+        )))
     );
     let raw = after.bytes()[c.data_span.start..c.data_span.start + c.data_span.len].to_vec();
     assert_eq!(
-        crate::filters::decode_stream(&c.dict, &raw).unwrap(),
+        pdfcer_model::filters::decode_stream(&c.dict, &raw).unwrap(),
         content()
     );
     let catalog = after
@@ -109,7 +111,7 @@ fn a_brotli_plan_writes_brotli_streams_the_extension_and_version_2() {
     assert!(is_brotli(&pdfa_entry(&catalog)));
     assert_eq!(
         catalog.get(b"Version"),
-        Some(&Object::Name(crate::object::Name::from(b"2.0")))
+        Some(&Object::Name(pdfcer_model::object::Name::from(b"2.0")))
     );
 }
 
@@ -195,7 +197,7 @@ fn a_brotli_stream_is_decoded_by_recompress_rather_than_refused() {
     // Quality 0 on a padded run leaves room for Flate 9 to win.
     let mut plain = content();
     plain.extend(std::iter::repeat_n(b' ', 50_000));
-    let packed = crate::filters::brotli::encode(&plain, 0).unwrap();
+    let packed = pdfcer_model::filters::brotli::encode(&plain, 0).unwrap();
     let bytes = build(&[
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),

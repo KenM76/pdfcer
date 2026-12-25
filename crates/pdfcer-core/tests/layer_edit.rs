@@ -1,14 +1,14 @@
 //! `EditSession::set_layer_properties`: a layer's name, default
 //! visibility, lock, print/export state and intent (ISO 32000-1 §8.11).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     CommandKind, EditError, EditSession, HiddenLayerPolicy, LayerContentPolicy, LayerEdit,
     LayerIntent, LayerOutputState,
 };
-use pdfcer_core::graph::ObjectGraph as _;
 use pdfcer_core::layers::read_layers;
-use pdfcer_core::object::{Dict, ObjId, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 fn fixture(name: &str) -> EditSession {
     let path = concat!(
@@ -399,7 +399,7 @@ fn add_layer_refuses_an_empty_name() {
 /// Page 1's content stream, as saved by a full rewrite and reloaded.
 fn saved_content(s: &EditSession) -> String {
     let (bytes, _) = s
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("full rewrite");
     let doc = Document::from_bytes(bytes).expect("reopens");
     let view = doc.view();
@@ -477,7 +477,7 @@ fn delete_layer_refuses_a_membership_member() {
 /// The unfiltered data of stream `num` after a full rewrite and reload.
 fn saved_stream(s: &EditSession, num: u32) -> String {
     let (bytes, _) = s
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("full rewrite");
     let doc = Document::from_bytes(bytes).expect("reopens");
     let view = doc.view();
@@ -609,7 +609,7 @@ fn order_session() -> EditSession {
 }
 
 /// The layer panel as text: a folder is `(label: …)`, sublayers `{…}`.
-fn shape<G: pdfcer_core::graph::ObjectGraph + ?Sized>(g: &G) -> String {
+fn shape<G: pdfcer_model::graph::ObjectGraph + ?Sized>(g: &G) -> String {
     fn walk(
         read: &pdfcer_core::layers::Layers,
         nodes: &[pdfcer_core::layers::OrderNode],
@@ -781,7 +781,7 @@ fn layer_order_edit_round_trips() {
     let mut s = order_session();
     s.move_layer_node(&[0], &[0], 1).unwrap();
     let (bytes, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("incremental save");
     let doc = Document::from_bytes(bytes).expect("reopens");
     let view = doc.view();
@@ -899,11 +899,11 @@ fn set_annotation_layer_round_trips() {
         .unwrap();
     assert_eq!(s.dirty_set().len(), 2);
     let (bytes, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("incremental save");
     let doc = Document::from_bytes(bytes).expect("reopens");
     let view = doc.view();
-    let annots = pdfcer_core::annot::page_annotations(view.graph(), ObjId::new(3, 0));
+    let annots = pdfcer_annot::annot::page_annotations(view.graph(), ObjId::new(3, 0));
     assert_eq!(annots.first().and_then(|a| a.oc), Some(ObjId::new(9, 0)));
 }
 
@@ -1049,7 +1049,7 @@ fn set_objects_layer_round_trips() {
     s.set_objects_layer(0, &[0, 2], Some(ObjId::new(9, 0)))
         .unwrap();
     let (bytes, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("incremental save");
     let mut reopened = EditSession::new(Document::from_bytes(bytes).expect("reopens"));
     assert_eq!(layers_of(&mut reopened), [Some(9), Some(4), Some(9)]);
@@ -1134,7 +1134,7 @@ fn add_text_refuses_an_unregistered_layer() {
     assert!(s.dirty_set().is_empty());
     // The one-shot route has no session to hold the writes.
     let doc = Document::from_bytes(
-        s.to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        s.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap()
             .0,
     )
@@ -1153,7 +1153,7 @@ fn add_text_on_a_layer_round_trips() {
         .add_text(&text_request().on_layer(holes()))
         .unwrap();
     let (bytes, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     let mut reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
     assert_eq!(layers_of(&mut reopened), [None, Some(9)]);
@@ -1163,8 +1163,8 @@ fn add_text_on_a_layer_round_trips() {
 fn add_image_on_a_layer() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/images/rgb8.png");
-    let image = pdfcer_core::image_import::import(&std::fs::read(path).unwrap()).unwrap();
-    let rect = pdfcer_core::page_tree::Rect {
+    let image = pdfcer_import::image_import::import(&std::fs::read(path).unwrap()).unwrap();
+    let rect = pdfcer_model::page_tree::Rect {
         llx: 10.0,
         lly: 10.0,
         urx: 110.0,
@@ -1185,15 +1185,15 @@ fn add_image_on_a_layer() {
     assert_eq!(s.undo_depth(), 1);
 }
 
-fn square() -> pdfcer_core::annot_author::MarkupSpec {
-    pdfcer_core::annot_author::MarkupSpec::Square {
-        rect: pdfcer_core::page_tree::Rect {
+fn square() -> pdfcer_forms::annot_author::MarkupSpec {
+    pdfcer_forms::annot_author::MarkupSpec::Square {
+        rect: pdfcer_model::page_tree::Rect {
             llx: 100.0,
             lly: 100.0,
             urx: 200.0,
             ury: 150.0,
         },
-        border: Some(pdfcer_core::annot_author::Color::Rgb(1.0, 0.0, 0.0)),
+        border: Some(pdfcer_forms::annot_author::Color::Rgb(1.0, 0.0, 0.0)),
         interior: None,
         border_width: 2.0,
         border_effect: None,

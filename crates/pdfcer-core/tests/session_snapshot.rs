@@ -3,12 +3,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
-use pdfcer_core::running_text::{RunningText, RunningTextKind};
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_pagemarks::running_text::{RunningText, RunningTextKind};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 const HELLO: &str = "BT /F1 12 Tf 20 100 Td (Hello) Tj ET";
 

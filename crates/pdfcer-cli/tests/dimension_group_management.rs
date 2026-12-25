@@ -1004,12 +1004,12 @@ fn group_add_like_copies_the_setup() {
     assert_eq!(code, 0, "{err}");
     assert!(out.contains("unit=m ") && out.contains("group=1 "), "{out}");
     let s = pdfcer_core::edit::EditSession::new(
-        pdfcer_core::document::Document::from_bytes(std::fs::read(&b).unwrap()).unwrap(),
+        pdfcer_model::document::Document::from_bytes(std::fs::read(&b).unwrap()).unwrap(),
     );
     let model = s.dimensions().dimension_model();
     let (from, copy) = (
-        model.group(pdfcer_core::dimension::GroupId(0)).unwrap(),
-        model.group(pdfcer_core::dimension::GroupId(1)).unwrap(),
+        model.group(pdfcer_dimension::GroupId(0)).unwrap(),
+        model.group(pdfcer_dimension::GroupId(1)).unwrap(),
     );
     assert_eq!((copy.scale, copy.format), (from.scale, from.format));
     let (code, _, _) = run(&[

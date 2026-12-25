@@ -28,9 +28,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// A document whose `/AcroForm /Fields` names the **page** object.
 ///
@@ -101,7 +101,7 @@ fn deleting_a_field_that_is_a_page_never_produces_an_unreadable_file() {
     );
     let doc = reloaded.unwrap();
     assert!(
-        pdfcer_core::page_tree::pages(&doc).is_ok(),
+        pdfcer_model::page_tree::pages(&doc).is_ok(),
         "the page tree must still walk after the operation, whatever it decided"
     );
 }
@@ -194,7 +194,7 @@ fn deleting_a_field_that_is_the_catalog_never_produces_an_unreadable_file() {
         "delete_field returned {result:?} and produced a file pdfcer cannot reopen"
     );
     assert!(
-        pdfcer_core::page_tree::pages(&reloaded.unwrap()).is_ok(),
+        pdfcer_model::page_tree::pages(&reloaded.unwrap()).is_ok(),
         "the page tree must still walk: losing the CATALOG is what NoPageTreeRoot means"
     );
 }

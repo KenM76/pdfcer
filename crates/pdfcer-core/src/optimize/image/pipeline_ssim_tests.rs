@@ -5,14 +5,14 @@
     clippy::indexing_slicing
 )]
 
-use crate::filters::flate;
-use crate::image_codec::decode_image_view;
 use crate::jpeg_write::{Chroma, JpegOptions, encode};
-use crate::object::{ObjId, Object};
 use crate::optimize::image::ssim::structural_similarity as ssim;
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan};
 use crate::optimize::{ImagePatch, JpegQuality, OptimizePlan, SsimScore, StreamAction};
 use crate::test_pdf::stream;
+use pdfcer_image_codec::decode_image_view;
+use pdfcer_model::filters::flate;
+use pdfcer_model::object::{ObjId, Object};
 
 /// A `components`-channel `N` x `N` raster with smooth ramps and a hard
 /// edge, so quality changes the score.

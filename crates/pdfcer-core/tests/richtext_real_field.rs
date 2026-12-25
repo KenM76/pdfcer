@@ -8,7 +8,7 @@
 //! PDF actually stores reach it intact.
 //!
 //! Three independent things sit between a `/RV` in a file and a
-//! [`pdfcer_core::richtext::Run`], and each has its own way of being
+//! [`pdfcer_forms::richtext::Run`], and each has its own way of being
 //! wrong:
 //!
 //! 1. `forms::parse_acroform` must find `/RV` and `/DS` on the field and
@@ -35,10 +35,10 @@
 //! right one. That difference is why the fixture is written this way, and
 //! this file asserts against it directly.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::forms;
-use pdfcer_core::richtext::{self, Run};
+use pdfcer_forms::forms;
+use pdfcer_forms::richtext::{self, Run};
+use pdfcer_model::document::Document;
 use std::path::Path;
 
 /// The `Notes` field of the shared forms fixture.

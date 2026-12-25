@@ -19,13 +19,13 @@ pub(crate) fn cmd_print_ready(
         Some(arg) => arg.into(),
         None => {
             let (settings, report) =
-                pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+                pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
             report_settings(&report);
             settings.free_text_c
         }
     };
     let made = if apply_print_usage {
-        let off = pdfcer_core::annot::optional_content_default_off(&session.graph());
+        let off = pdfcer_annot::annot::optional_content_default_off(&session.graph());
         session.to_print_ready_bytes_with_layers(free_text_c, &off)
     } else {
         session.to_print_ready_bytes(free_text_c)

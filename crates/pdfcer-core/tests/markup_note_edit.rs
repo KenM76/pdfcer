@@ -37,13 +37,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{EditError, EditSession, MarkupNote};
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -80,7 +80,7 @@ fn note_of(s: &EditSession, id: ObjId) -> (Option<String>, Option<String>, Optio
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("incremental save");
     let doc = Document::from_bytes(bytes).expect("re-parse");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("pages");
     let a = page_annotations(&doc.view(), pages[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -225,7 +225,7 @@ fn undo_restores_the_previous_words_and_keeps_the_shape() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let doc = Document::from_bytes(bytes).expect("re-parse");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("pages");
     assert!(
         page_annotations(&doc.view(), pages[0].id)
             .iter()

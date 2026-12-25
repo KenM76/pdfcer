@@ -8,10 +8,10 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_core::vector::{GroupError, ImageSource, VectorObject, is_group_form};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::render_page;
 
 /// 0 blue square; 1 a thick mitred stroke under a rotating `cm`; 2 a green
@@ -80,7 +80,7 @@ fn session(bytes: Vec<u8>) -> EditSession {
 fn pixels(s: &EditSession) -> Vec<u8> {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     render_page(&doc, &pages[0], 2.0)
         .unwrap()
         .pixmap
@@ -198,7 +198,7 @@ fn a_member_under_another_clip_cannot_join() {
 }
 
 /// The leaves directly inside `form`, as page leaf indices.
-fn leaves_in(s: &mut EditSession, form: pdfcer_core::object::ObjId) -> Vec<usize> {
+fn leaves_in(s: &mut EditSession, form: pdfcer_model::object::ObjId) -> Vec<usize> {
     let model = s.objects_mut().page_objects(0).unwrap();
     (0..model.leaves.len())
         .filter(|&i| model.leaves[i].parent() == Some(form))

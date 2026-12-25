@@ -15,7 +15,7 @@ pub(crate) fn cmd_respan_markup(
     let quads = match (quads, rect) {
         (Some(q), _) => parse_quads(q),
         (None, Some(r)) => {
-            rect_from(r).map(|r| vec![pdfcer_core::annot_author::Quad::from_rect(r)])
+            rect_from(r).map(|r| vec![pdfcer_forms::annot_author::Quad::from_rect(r)])
         }
         (None, None) => Err("respan-markup needs --quads or --rect".to_owned()),
     };

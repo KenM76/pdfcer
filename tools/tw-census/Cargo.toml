@@ -49,6 +49,8 @@ publish = false
 # The crate under measurement, path-referenced so the harness fails to
 # compile (rather than silently drifting) if its API changes under it.
 pdfcer-core = { path = "../../crates/pdfcer-core" }
+pdfcer-model = { path = "../../crates/pdfcer-model" }
+pdfcer-text = { path = "../../crates/pdfcer-text" }
 
 [profile.release]
 # The corpus is ~4,000 files and every page of every one is extracted with

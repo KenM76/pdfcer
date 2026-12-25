@@ -1,7 +1,7 @@
 //! Document comparison end to end over synthetic in-memory PDFs.
 
 use pdfcer_core::compare::{ChangeKind, CompareError, CompareOptions, Side, compare_documents};
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 
 fn build_pdf(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();
@@ -194,21 +194,21 @@ fn a_document_withholding_copy_is_refused() {
 
 mod result {
     use super::*;
-    use pdfcer_core::annot::page_annotations;
-    use pdfcer_core::annot_author::Color;
+    use pdfcer_annot::annot::page_annotations;
     use pdfcer_core::compare::{
         DELETED_COLOR, INSERTED_COLOR, REPLACED_COLOR, ResultOptions, mark_changes,
     };
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::object::Object;
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_forms::annot_author::Color;
+    use pdfcer_model::object::Object;
+    use pdfcer_model::writer::SaveOptions;
 
     const OLD: &[(&str, f32, &str)] = &[("F1", 12.0, "one two three four five")];
     const NEW: &[(&str, f32, &str)] = &[("F1", 12.0, "one three FOUR five six")];
 
     /// (subtype, /C, /Rect llx, /Contents) of every annotation on `page`.
     fn marks(doc: &Document, page: usize) -> Vec<(String, Vec<f64>, f64, String)> {
-        let pages = pdfcer_core::page_tree::pages(doc).expect("pages");
+        let pages = pdfcer_model::page_tree::pages(doc).expect("pages");
         page_annotations(doc, pages[page].id)
             .into_iter()
             .map(|a| {
@@ -262,7 +262,10 @@ mod result {
     #[test]
     fn one_mark_per_change_coloured_by_kind_with_the_old_text() {
         let (_, _, doc, n) = build(&ResultOptions::default().with_summary_page(false));
-        assert_eq!(pdfcer_core::page_tree::pages(&doc).expect("pages").len(), 1);
+        assert_eq!(
+            pdfcer_model::page_tree::pages(&doc).expect("pages").len(),
+            1
+        );
         let m = marks(&doc, 0);
         assert_eq!(n, 3);
         assert_eq!(
@@ -289,11 +292,14 @@ mod result {
     #[test]
     fn the_summary_page_goes_first_and_the_marks_stay_on_their_page() {
         let (_, _, doc, _) = build(&ResultOptions::default().with_labels("a.pdf", "b.pdf"));
-        assert_eq!(pdfcer_core::page_tree::pages(&doc).expect("pages").len(), 2);
+        assert_eq!(
+            pdfcer_model::page_tree::pages(&doc).expect("pages").len(),
+            2
+        );
         assert!(marks(&doc, 0).is_empty());
         assert_eq!(marks(&doc, 1).len(), 3);
-        let opts = pdfcer_core::text_extract::ExtractOptions::default();
-        let text = pdfcer_core::text_extract::extract_pages(&doc, &[0], &opts).expect("reads");
+        let opts = pdfcer_text::text_extract::ExtractOptions::default();
+        let text = pdfcer_text::text_extract::extract_pages(&doc, &[0], &opts).expect("reads");
         let first: String = text.pages[0].runs.iter().map(|r| r.text.as_str()).collect();
         assert!(first.contains("Comparison summary"), "{first}");
         assert!(first.contains("a.pdf"), "{first}");
@@ -311,7 +317,7 @@ mod undo {
         RegionMark, ResultOptions, mark_changes, mark_comparison, mark_regions,
     };
     use pdfcer_core::edit::{CommandKind, EditSession, InfoField, MAX_UNDO_DEPTH};
-    use pdfcer_core::page_tree::Rect;
+    use pdfcer_model::page_tree::Rect;
 
     const OLD: &[(&str, f32, &str)] = &[("F1", 12.0, "one two three four five")];
     const NEW: &[(&str, f32, &str)] = &[("F1", 12.0, "one three FOUR five six")];

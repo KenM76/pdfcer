@@ -1,4 +1,4 @@
-//! Fuzz target: Tesseract TSV output (`pdfcer_core::ocr::tesseract_tsv`).
+//! Fuzz target: Tesseract TSV output (`pdfcer_ocr::tesseract_tsv`).
 //!
 //! The TSV comes from an external program — a bundled build or whatever the
 //! operator points `--model-dir` at — so it is untrusted. Invariant: for any
@@ -9,7 +9,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::ocr::tesseract_tsv::parse_tsv;
+use pdfcer_ocr::tesseract_tsv::parse_tsv;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {

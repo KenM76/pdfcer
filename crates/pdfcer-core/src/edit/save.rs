@@ -16,7 +16,7 @@ impl EditSession {
     /// Equality uses `Object`'s derived `PartialEq`, and that is correct
     /// **here specifically**: both sides come from the same retained
     /// buffer, so a `Stream`'s `ByteSpan` is comparable rather than
-    /// misleading (see [`crate::object::equivalent_across_buffers`] for
+    /// misleading (see [`pdfcer_model::object::equivalent_across_buffers`] for
     /// the cross-buffer case, which this is not).
     #[must_use]
     pub fn dirty_set(&self) -> DirtySet {
@@ -57,7 +57,7 @@ impl EditSession {
     /// ⚠️ Destroys every existing digital signature (§12.8.1), and does
     /// **not** by itself remove the superseded value of a compressed
     /// object that an edit promoted out of its object stream — see
-    /// `crate::writer::save`'s "Promotion, and the stale copy it leaves".
+    /// `pdfcer_model::writer::save`'s "Promotion, and the stale copy it leaves".
     ///
     /// # Errors
     ///
@@ -107,13 +107,13 @@ impl EditSession {
     /// [`apply_redactions_deferred`](Self::apply_redactions_deferred) preview,
     /// and [`save_applying_redaction`](Self::save_applying_redaction).
     ///
-    /// It serialises via [`crate::writer::save_full`] **directly**, NOT via
+    /// It serialises via [`pdfcer_model::writer::save_full`] **directly**, NOT via
     /// [`to_full_bytes`](Self::to_full_bytes): the latter now refuses when a
     /// redaction is pending, and this helper must run precisely then.
     pub(super) fn redact_current_state(
         &self,
         options: &SaveOptions,
-    ) -> Result<(Vec<u8>, crate::redact::RedactionReport), crate::redact::RedactError> {
+    ) -> Result<(Vec<u8>, pdfcer_redact::RedactionReport), pdfcer_redact::RedactError> {
         pdfcer_redact::verbs::session_state::redact_current_state(
             &self.core,
             options,

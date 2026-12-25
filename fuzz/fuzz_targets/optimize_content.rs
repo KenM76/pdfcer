@@ -10,9 +10,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::optimize::{ContentPatch, OptimizeSettings};
+use pdfcer_model::document::Document;
 
 const SPECS: [&str; 8] = [
     "content()",

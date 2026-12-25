@@ -4,7 +4,7 @@
 //!
 //! A target includes this with `#[path = "../decode_limits.rs"] mod
 //! decode_limits;` and calls [`decode_image`] in place of
-//! `pdfcer_core::image_codec::decode_image`. The module installs the
+//! `pdfcer_image_codec::decode_image`. The module installs the
 //! binary's global allocator.
 //!
 //! ## Configuration (environment, read once)
@@ -28,12 +28,10 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::OnceLock;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::image_codec::peak::{DecodeLimits, predict_peak};
-use pdfcer_core::image_codec::{
-    CodedImage, DecodeOptions, ImageCodecError, decode_image_view_with,
-};
-use pdfcer_core::object::Dict;
+use pdfcer_image_codec::peak::{DecodeLimits, predict_peak};
+use pdfcer_image_codec::{CodedImage, DecodeOptions, ImageCodecError, decode_image_view_with};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Dict;
 
 /// Slack above the prediction before the tripwire fires.
 const SLACK: u64 = 16 << 20;
@@ -68,7 +66,7 @@ fn config() -> &'static Config {
     })
 }
 
-/// `pdfcer_core::image_codec::decode_image` under the harness's limits,
+/// `pdfcer_image_codec::decode_image` under the harness's limits,
 /// with the tripwire checked on the way out.
 pub fn decode_image(
     doc: &Document,

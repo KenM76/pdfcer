@@ -4,12 +4,12 @@
 
 use std::time::Instant;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession};
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{FormatBatchError, FormatOptions, FormatRequest};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 use crate::helvetica_page::build_pdf;
 
@@ -28,7 +28,7 @@ fn content(rows: usize) -> String {
 }
 
 fn spans(doc: &Document) -> Vec<ByteSpan> {
-    let pages = pdfcer_core::page_tree::pages(doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(doc).unwrap();
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(doc, &pages[0], 0, &opts).unwrap();
     let mut out: Vec<ByteSpan> = Vec::new();

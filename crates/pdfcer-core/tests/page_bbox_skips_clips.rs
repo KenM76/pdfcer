@@ -1,9 +1,9 @@
 //! A page's drawn extent (`PageObjects::page_bbox`) and the off-page scan
 //! skip a path ended by `n`: a clip or bare end-path paints nothing.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::offpage::scan_document;
+use pdfcer_model::document::Document;
+use pdfcer_redact::offpage::scan_document;
 
 /// A 100 x 100 pt page with the given content stream.
 fn page(content: &[u8]) -> Vec<u8> {

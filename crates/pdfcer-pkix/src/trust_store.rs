@@ -4,7 +4,7 @@
 //! # What this is, and why it exists
 //!
 //! pdfcer's signature verification (`Pass 10.1`) proves a signed byte range is
-//! intact but reports `pdfcer_core::signature_verify::Trust::NotChecked` —
+//! intact but reports `pdfcer_sign::signature_verify::Trust::NotChecked` —
 //! it has no set of trusted anchors to chain a signer to. The Adobe Approved
 //! Trust List (AATL) and the EU Trusted Lists (EUTL) are the anchor sets a
 //! signature reader needs, and AATL in particular is a **superset of the

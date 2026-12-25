@@ -40,13 +40,13 @@
 //! subtype — the same reasoning that produced `MarkupStyleSupport` in
 //! `Pass 258.0`.
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{Color, StickyIcon, TextAnnotSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, StickyIcon, TextAnnotSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -76,16 +76,16 @@ fn sticky(open: bool) -> TextAnnotSpec {
 
 /// Every annotation on page 1 of the SAVED document, so the assertions are
 /// about what another program would read (R159).
-fn saved_annotations(s: &EditSession) -> Vec<pdfcer_core::annot::Annotation> {
+fn saved_annotations(s: &EditSession) -> Vec<pdfcer_annot::annot::Annotation> {
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let doc = Document::from_bytes(bytes).expect("re-parse");
-    let page = pdfcer_core::page_tree::page_slots(&doc).expect("pages")[0].id;
+    let page = pdfcer_model::page_tree::page_slots(&doc).expect("pages")[0].id;
     page_annotations(&doc, page)
 }
 
-fn by_id(list: &[pdfcer_core::annot::Annotation], id: ObjId) -> &pdfcer_core::annot::Annotation {
+fn by_id(list: &[pdfcer_annot::annot::Annotation], id: ObjId) -> &pdfcer_annot::annot::Annotation {
     list.iter()
         .find(|a| a.id == Some(id))
         .expect("annotation present")
@@ -148,7 +148,7 @@ fn an_absent_key_reads_as_none_not_false() {
         .annotations_mut()
         .add_markup(
             0,
-            &pdfcer_core::annot_author::MarkupSpec::Square {
+            &pdfcer_forms::annot_author::MarkupSpec::Square {
                 rect: Rect {
                     llx: 1.0,
                     lly: 1.0,
@@ -183,7 +183,7 @@ fn a_non_boolean_open_reads_as_none() {
 trailer << /Size 5 /Root 1 0 R >>
 "#;
     let doc = Document::from_bytes(bytes.to_vec()).expect("rebuildable");
-    let page = pdfcer_core::page_tree::page_slots(&doc).expect("pages")[0].id;
+    let page = pdfcer_model::page_tree::page_slots(&doc).expect("pages")[0].id;
     let list = page_annotations(&doc, page);
     assert_eq!(
         list[0].open, None,
@@ -262,7 +262,7 @@ fn a_geometric_markup_takes_the_state_on_its_popup_only() {
         .annotations_mut()
         .add_markup(
             0,
-            &pdfcer_core::annot_author::MarkupSpec::Square {
+            &pdfcer_forms::annot_author::MarkupSpec::Square {
                 rect: Rect {
                     llx: 1.0,
                     lly: 1.0,
@@ -304,7 +304,7 @@ fn a_no_op_pushes_no_undo_entry() {
         .annotations_mut()
         .add_markup(
             0,
-            &pdfcer_core::annot_author::MarkupSpec::Square {
+            &pdfcer_forms::annot_author::MarkupSpec::Square {
                 rect: Rect {
                     llx: 1.0,
                     lly: 1.0,

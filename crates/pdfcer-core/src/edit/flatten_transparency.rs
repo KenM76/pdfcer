@@ -3,7 +3,9 @@
 //! conversions use.
 
 use super::{EditError, EditSession};
-use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
+use pdfcer_preflight::transparency::{
+    FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
+};
 use pdfcer_print_ready::FlattenHost;
 
 impl FlattenHost for EditSession {
@@ -19,10 +21,10 @@ impl EditSession {
     /// `CommandKind::FlattenTransparency`.
     ///
     /// A page whose content uses no transparency
-    /// ([`crate::transparency::has_transparency`]) is left untouched and
+    /// ([`pdfcer_preflight::transparency::has_transparency`]) is left untouched and
     /// reported with `mode: None`. Annotations that use transparency are
     /// left as they are and listed in
-    /// [`crate::transparency::PageFlattenReport::annotations_left`]; flatten them first with
+    /// [`pdfcer_preflight::transparency::PageFlattenReport::annotations_left`]; flatten them first with
     /// [`annotations_mut().flatten_annotations`](crate::edit::EditSession::annotations_mut) to include them. Everything the
     /// flattener inferred (rasterised areas, outlined text, spot inks
     /// redrawn in process colour) is in the report and its

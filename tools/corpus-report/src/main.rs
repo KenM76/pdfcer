@@ -89,9 +89,9 @@ use std::process::ExitCode;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use pdfcer_core::document::{DocError, Document};
-use pdfcer_core::page_tree::{self, PageTreeError};
-use pdfcer_core::xref::XrefErrorKind;
+use pdfcer_model::document::{DocError, Document};
+use pdfcer_model::page_tree::{self, PageTreeError};
+use pdfcer_model::xref::XrefErrorKind;
 use pdfcer_render::render_page;
 
 /// Per-file wall-clock budget. A file that exceeds it is recorded as
@@ -174,7 +174,7 @@ struct DiagTotals {
 /// docs/decisions/008): re-measures §1.2's numbers with **pdfcer's own
 /// machinery** so the Pass gate has a pinned baseline whose denominator
 /// pdfcer actually produced (W16). Computed over **all** pages
-/// ([`pdfcer_core::annot::page_annotations`]), not just the rendered page
+/// ([`pdfcer_annot::annot::page_annotations`]), not just the rendered page
 /// 1, because an annotation on page 40 counts as much as one on page 1.
 ///
 /// The `with_appearance` count is pdfcer's **usable-appearance** count
@@ -243,10 +243,10 @@ impl Outcome {
 /// Census every page's `/Annots` with pdfcer's own model (Pass 6.0
 /// acceptance criterion 1).
 fn census_annotations(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     pages: &[page_tree::Page],
 ) -> AnnotCensus {
-    use pdfcer_core::annot::{Appearance, need_appearances, page_annotations};
+    use pdfcer_annot::annot::{Appearance, need_appearances, page_annotations};
     let mut c = AnnotCensus {
         has_acroform: doc
             .catalog()

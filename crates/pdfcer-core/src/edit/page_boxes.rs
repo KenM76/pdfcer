@@ -6,8 +6,8 @@
 mod tests {
     use super::super::{CommandKind, CropBoxEdit, CropBoxEntry, EditSession, PageBox};
     use super::super::{EditError, PageBoxEdit};
-    use crate::document::Document;
-    use crate::page_tree::Rect;
+    use pdfcer_model::document::Document;
+    use pdfcer_model::page_tree::Rect;
 
     const PAGES: usize = 3;
 

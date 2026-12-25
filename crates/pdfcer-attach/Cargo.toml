@@ -34,6 +34,8 @@ thiserror = "2"
 [dev-dependencies]
 # test_support builds the wrapper detector's fixture PDFs.
 pdfcer-forms = { workspace = true, features = ["test-support"] }
+pdfcer-redact.workspace = true
+pdfcer-settings.workspace = true
 
 [[test]]
 name = "all"

@@ -54,7 +54,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -70,7 +70,7 @@ fn fixture(name: &str) -> PathBuf {
 /// this directory use.
 fn render(name: &str) -> (Vec<u8>, usize) {
     let doc = Document::load(&fixture(name)).expect("fixture must load");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     let out = pdfcer_render::render_page(&doc, &pages[0], 1.0).expect("render must succeed");
     let w = out.pixmap.width() as usize;
     (out.pixmap.data().to_vec(), w)

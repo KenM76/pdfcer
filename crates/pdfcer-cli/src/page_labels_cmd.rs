@@ -2,7 +2,7 @@
 //! (ISO 32000-1 §12.4.2).
 
 use super::*;
-use pdfcer_core::page_labels::{LabelFormat, label_ranges, page_labels};
+use pdfcer_pagemarks::page_labels::{LabelFormat, label_ranges, page_labels};
 
 /// `page-labels` — the stored ranges, then every page's label.
 pub(crate) fn cmd_page_labels(input: &Path) -> u8 {

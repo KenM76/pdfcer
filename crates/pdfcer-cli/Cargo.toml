@@ -155,6 +155,30 @@ pdfcer-3d = { workspace = true, optional = true }
 # the Linux/macOS CI jobs still compile this crate. License: BSL-1.0,
 # already in about.toml's accepted list (docs/clipboard-interop-survey.md
 # s4.1, s6).
+pdfcer-3d-annot.workspace = true
+pdfcer-annot.workspace = true
+pdfcer-attach.workspace = true
+pdfcer-color.workspace = true
+pdfcer-dimension.workspace = true
+pdfcer-fonts.workspace = true
+pdfcer-fontsub.workspace = true
+pdfcer-forms.workspace = true
+pdfcer-image-codec.workspace = true
+pdfcer-import.workspace = true
+pdfcer-model.workspace = true
+pdfcer-ocr.workspace = true
+pdfcer-optimize.workspace = true
+pdfcer-pagemarks.workspace = true
+pdfcer-pkix.workspace = true
+pdfcer-preflight.workspace = true
+pdfcer-redact.workspace = true
+pdfcer-settings.workspace = true
+pdfcer-sign.workspace = true
+pdfcer-structure.workspace = true
+pdfcer-text.workspace = true
+pdfcer-threed.workspace = true
+pdfcer-vector.workspace = true
+pdfcer-xfa.workspace = true
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"
 # windows: `GetClipboardData` + `GetEnhMetaFileBits` for a pasted

@@ -4,7 +4,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::plates::{Plates, render_plates};
 use pdfcer_render::{CoverageWarning, RenderOptions, coverage_warning_masks};
 
@@ -55,7 +55,7 @@ fn digest(dir: &str) -> u64 {
         let Ok(doc) = Document::from_bytes(std::fs::read(&file).unwrap()) else {
             continue;
         };
-        let Ok(pages) = pdfcer_core::page_tree::pages(&doc) else {
+        let Ok(pages) = pdfcer_model::page_tree::pages(&doc) else {
             continue;
         };
         let view = doc.view();

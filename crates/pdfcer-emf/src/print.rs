@@ -8,8 +8,8 @@
 
 use std::fmt;
 
-use pdfcer_core::page_tree::Page;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::view::DocumentView;
 
 use super::{EmfExport, EmfOptions, EmfOutcome, export_emf_view};
 use pdfcer_render::RenderError;
@@ -156,7 +156,7 @@ pub fn print_metafile_with(
 /// # Examples
 ///
 /// ```no_run
-/// # fn f(view: &pdfcer_core::view::DocumentView<'_>, page: &pdfcer_core::page_tree::Page)
+/// # fn f(view: &pdfcer_model::view::DocumentView<'_>, page: &pdfcer_model::page_tree::Page)
 /// # -> Result<(), pdfcer_emf::PrintMetafileError> {
 /// use pdfcer_render::RenderOptions;
 /// use pdfcer_emf::{EmfOptions, print_export_with};

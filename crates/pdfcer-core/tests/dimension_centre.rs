@@ -9,16 +9,16 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
+use pdfcer_core::vector::{HitTarget, Point};
+use pdfcer_dimension::{
     CentreLineRefusal, CentreMarkSize, CentreMarkSpec, CentreSnapRole, DEFAULT_GROUP_ID,
     DimensionId, DimensionKind, FitCircle, GroupStyle, author_centre_line,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
-use pdfcer_core::vector::{HitTarget, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// One page plus an untouched content stream (object 4), so the byte check
 /// has something to compare.
@@ -116,7 +116,7 @@ fn saved(bytes: Vec<u8>, id: ObjId) -> (Dict, String) {
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
     let text =
-        String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+        String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
             .into_owned();
     (annot, text)
 }

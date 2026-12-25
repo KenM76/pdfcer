@@ -398,7 +398,7 @@ pub(crate) fn structure_text(r: &RebuildReport) -> String {
 
 /// The structure rebuild's summary, as JSON.
 pub(crate) fn structure_json(r: &RebuildReport) -> String {
-    let id = |id: &pdfcer_core::object::ObjId| format!("\"{id}\"");
+    let id = |id: &pdfcer_model::object::ObjId| format!("\"{id}\"");
     let unreferenced: Vec<String> = r.unreferenced.iter().map(id).collect();
     let merged: Vec<String> = r
         .merged

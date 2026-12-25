@@ -9,14 +9,14 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind, NumberFormat, ScaleState, Unit};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
 use pdfcer_core::pageops::{self, AssembleOptions, DocumentView};
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind, NumberFormat, ScaleState, Unit};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 fn two_page_pdf() -> Vec<u8> {
     let bodies = [

@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use super::*;
-use crate::document::Document;
 use crate::optimize::tests::{build, id};
 use crate::test_pdf::stream;
+use pdfcer_model::document::Document;
 
 const OP: &str = "<< /Type /ExtGState /OP true >>";
 

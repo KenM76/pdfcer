@@ -36,7 +36,7 @@ use super::*;
 /// line and the difference is stated on stderr when it bites.
 pub(crate) fn cmd_unembed_font(args: &UnembedArgs<'_>) -> u8 {
     use pdfcer_core::edit::EditError;
-    use pdfcer_core::font_unembed::{PdfaClaim, UnembedRequest, UnembedSelection};
+    use pdfcer_fontsub::font_unembed::{PdfaClaim, UnembedRequest, UnembedSelection};
 
     if args.apply && args.output.is_none() {
         eprintln!("pdfcer: --apply needs --output <PATH>; a dry run needs neither");
@@ -97,7 +97,7 @@ charset_removed={} cidset_removed={} pages={}{shared}",
             u32::from(t.program_freed),
             u32::from(t.char_set_removed),
             u32::from(t.cid_set_removed),
-            pdfcer_core::fontinfo::format_page_ranges(&t.pages),
+            pdfcer_fonts::fontinfo::format_page_ranges(&t.pages),
         );
     }
     // The disclosure Acrobat does not make. Every refused font, by name,
@@ -333,7 +333,7 @@ in_bytes={} undo_verified={} undo_identical={}",
 /// still reject.
 pub(crate) fn cmd_embed_font(args: &EmbedArgs<'_>) -> u8 {
     use pdfcer_core::edit::EditError;
-    use pdfcer_core::font_embed_missing::{EmbedRequest, EmbedSelection, FontMatch};
+    use pdfcer_fontsub::font_embed_missing::{EmbedRequest, EmbedSelection, FontMatch};
 
     if args.apply && args.output.is_none() {
         eprintln!("pdfcer: --apply needs --output <PATH>; a dry run needs neither");
@@ -362,7 +362,7 @@ pdfcer's own standard-14 substitutes."
 
     // Resolve a donor for every font the document is missing. The inventory
     // is phase A's, consumed rather than re-derived.
-    let inventory = pdfcer_core::fontinfo::inventory(&session.view());
+    let inventory = pdfcer_fonts::fontinfo::inventory(&session.view());
     let selection = if args.all_missing {
         EmbedSelection::AllMissing
     } else {
@@ -403,7 +403,7 @@ match={} bytes={} redeclared={} widths={} encoding={} descriptor={} rename={} pa
             u32::from(t.encoding_written),
             u32::from(t.descriptor_written),
             t.rename.as_deref().unwrap_or("unchanged"),
-            pdfcer_core::fontinfo::format_page_ranges(&t.pages),
+            pdfcer_fonts::fontinfo::format_page_ranges(&t.pages),
         );
         println!("    source: {}", t.source);
     }
@@ -651,23 +651,23 @@ pub(crate) type FontResolution = (
     String,
     String,
     String,
-    pdfcer_core::font_embed_missing::FontMatch,
+    pdfcer_fontsub::font_embed_missing::FontMatch,
 );
 
 /// Supply `request` with a donor from `font_env` for every unembedded font
 /// in `inventory` that one resolves for; shared by `embed-font` and
 /// `to-pdfa`.
 pub(crate) fn supply_missing_fonts(
-    inventory: &pdfcer_core::fontinfo::FontInventory,
+    inventory: &pdfcer_fonts::fontinfo::FontInventory,
     font_env: &pdfcer_render::font::FontEnvironment,
     use_bundled: bool,
-    mut request: pdfcer_core::font_embed_missing::EmbedRequest,
+    mut request: pdfcer_fontsub::font_embed_missing::EmbedRequest,
 ) -> (
-    pdfcer_core::font_embed_missing::EmbedRequest,
+    pdfcer_fontsub::font_embed_missing::EmbedRequest,
     Vec<FontResolution>,
 ) {
-    use pdfcer_core::font_embed_missing::{FontMatch, SuppliedFont};
-    use pdfcer_core::fontinfo::Program;
+    use pdfcer_fonts::fontinfo::Program;
+    use pdfcer_fontsub::font_embed_missing::{FontMatch, SuppliedFont};
     use pdfcer_render::font::EmbedMatch;
 
     let mut resolutions: Vec<FontResolution> = Vec::new();

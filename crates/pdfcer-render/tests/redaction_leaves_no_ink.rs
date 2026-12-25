@@ -18,13 +18,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{Quad, RedactSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::redact;
-use pdfcer_core::vartext::Quadding;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_forms::annot_author::{Quad, RedactSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact as redact;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 /// Assemble a classic one-page PDF from binary bodies (objects `1..=n`).
@@ -160,7 +160,7 @@ fn the_redacted_region_renders_white_and_the_rest_still_paints() {
         std::fs::write(format!("{dir}/after.pdf"), &out).unwrap();
         let d = Document::from_bytes(out.clone()).unwrap();
         let p = page_tree::pages(&d).unwrap().remove(0);
-        let cs = pdfcer_core::content::ContentStream::from_page(&d.view(), &p).unwrap();
+        let cs = pdfcer_model::content::ContentStream::from_page(&d.view(), &p).unwrap();
         std::fs::write(format!("{dir}/after_content.txt"), &cs.buf).unwrap();
         let r = render(out.clone());
         r.pixmap.save_png(format!("{dir}/after.png")).unwrap();

@@ -3,13 +3,13 @@
 //! content for the next scan to find. `overlay_off_page` keeps the old
 //! behaviour, which also shows the default is what makes the scan clean.
 
-use pdfcer_core::annot_author::{Color, Quad, RedactSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::offpage::{offpage_bands, scan_document};
-use pdfcer_core::redact::{RedactOptions, apply_redactions_with};
-use pdfcer_core::vartext::Quadding;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_forms::annot_author::{Color, Quad, RedactSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::offpage::{offpage_bands, scan_document};
+use pdfcer_redact::{RedactOptions, apply_redactions_with};
 
 const TOL: f64 = 0.25;
 

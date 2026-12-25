@@ -16,16 +16,16 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{BorderDash, Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::vector::{
     CLIP_MAGIC, CLIP_VERSION, CLIP_VERSION_PRE_ANCHORS, CLIP_VERSION_PRE_DIMENSION_CARRY,
     CLIP_VERSION_PRE_LABEL_OVERRIDE, CLIP_VERSION_PRE_REPLY_COUNT, ClipAnnotation, ObjectClip,
 };
+use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

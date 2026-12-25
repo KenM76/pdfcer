@@ -6,9 +6,9 @@
 //! glyph, and expanding it to `f`+`i` is a normalisation a consumer can apply
 //! (NFKC) but cannot undo. Changing this is a deliberate decision.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn fixture() -> Vec<u8> {
     let content = "BT /F1 12 Tf 72 300 Td <41804242> Tj ET";

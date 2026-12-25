@@ -2,13 +2,13 @@
 //! change that page only. The edited page gets its own copy; the other page
 //! renders byte-identically, and the report says so.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{
     EditOptions, EditRequest, FontSelector, FormatOptions, FormatRequest, edit_text, set_format,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 pub(crate) fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -97,7 +97,7 @@ fn editing_one_page_leaves_a_page_sharing_its_stream_unchanged() {
 /// The single `/Contents` reference of page `index` in `bytes`.
 fn page_contents(bytes: &[u8], index: usize) -> u32 {
     let doc = Document::from_bytes(bytes.to_vec()).expect("reloads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree walks");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree walks");
     assert_eq!(
         pages[index].contents.len(),
         1,
@@ -206,8 +206,8 @@ fn a_format_adding_a_font_keeps_both_page_changes() {
                 .all(|g| (g.advance - 0.6 * g.size).abs() < 0.01),
             "{body:?}"
         );
-        let pages = pdfcer_core::page_tree::pages(&reloaded).expect("page tree walks");
-        let other = pdfcer_core::content::ContentStream::from_page(&reloaded.view(), &pages[1])
+        let pages = pdfcer_model::page_tree::pages(&reloaded).expect("page tree walks");
+        let other = pdfcer_model::content::ContentStream::from_page(&reloaded.view(), &pages[1])
             .expect("page 2 parses")
             .buf;
         assert_eq!(
@@ -283,8 +283,8 @@ const LINE: &str = "10 10 m 100 10 l S";
 
 fn page_stream(bytes: &[u8], index: usize) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).expect("edited document reloads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree walks");
-    let content = pdfcer_core::content::ContentStream::from_page(&doc.view(), &pages[index])
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree walks");
+    let content = pdfcer_model::content::ContentStream::from_page(&doc.view(), &pages[index])
         .expect("page parses")
         .buf;
     String::from_utf8_lossy(&content).trim().to_owned()
@@ -369,7 +369,7 @@ fn a_move_in_a_pages_own_stream_rewrites_only_that_stream() {
         .expect("the session saves");
     assert_eq!(report.objects_written, 1, "{report:?}");
     let reloaded = Document::from_bytes(bytes.clone()).expect("reloads");
-    let pages = pdfcer_core::page_tree::pages(&reloaded).expect("page tree walks");
+    let pages = pdfcer_model::page_tree::pages(&reloaded).expect("page tree walks");
     let ids: Vec<u32> = pages[0].contents.iter().map(|c| c.num).collect();
     assert_eq!(ids, [4, 6]);
     let p1 = page_stream(&bytes, 0);

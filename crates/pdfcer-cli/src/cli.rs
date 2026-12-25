@@ -213,7 +213,7 @@ pub(crate) enum OcrLayerArg {
     Without,
 }
 
-impl From<OcrLayerArg> for pdfcer_core::text_extract::OcrLayerFilter {
+impl From<OcrLayerArg> for pdfcer_text::text_extract::OcrLayerFilter {
     fn from(arg: OcrLayerArg) -> Self {
         match arg {
             OcrLayerArg::All => Self::All,
@@ -410,13 +410,13 @@ pub(crate) enum OnMalformedArg {
 
 impl OnMalformedArg {
     /// The core-side options this argument selects.
-    pub(crate) fn to_load_options(self) -> pdfcer_core::document::LoadOptions {
-        use pdfcer_core::parser::DuplicateKeyPolicy;
+    pub(crate) fn to_load_options(self) -> pdfcer_model::document::LoadOptions {
+        use pdfcer_model::parser::DuplicateKeyPolicy;
         match self {
-            Self::KeepLast => pdfcer_core::document::LoadOptions::new(),
-            Self::KeepFirst => pdfcer_core::document::LoadOptions::new()
+            Self::KeepLast => pdfcer_model::document::LoadOptions::new(),
+            Self::KeepFirst => pdfcer_model::document::LoadOptions::new()
                 .with_duplicate_keys(DuplicateKeyPolicy::KeepFirst),
-            Self::Refuse => pdfcer_core::document::LoadOptions::strict(),
+            Self::Refuse => pdfcer_model::document::LoadOptions::strict(),
         }
     }
 }
@@ -427,7 +427,7 @@ impl OnMalformedArg {
 /// Same shape as [`CLI_PASSWORD`] and for the same reason: threading an
 /// argument through ninety subcommands to serve one flag would be a bigger
 /// change than the feature.
-pub(crate) static CLI_LOAD_OPTIONS: std::sync::OnceLock<pdfcer_core::document::LoadOptions> =
+pub(crate) static CLI_LOAD_OPTIONS: std::sync::OnceLock<pdfcer_model::document::LoadOptions> =
     std::sync::OnceLock::new();
 
 /// Set from `--allow-rc4-append` before dispatch; every document open
@@ -436,19 +436,19 @@ pub(crate) static CLI_RC4_APPEND: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// Apply `--allow-rc4-append` to a freshly opened document.
-fn with_rc4_policy(mut doc: pdfcer_core::document::Document) -> pdfcer_core::document::Document {
+fn with_rc4_policy(mut doc: pdfcer_model::document::Document) -> pdfcer_model::document::Document {
     if CLI_RC4_APPEND.load(std::sync::atomic::Ordering::Relaxed) {
-        doc.set_rc4_append(pdfcer_core::writer::Rc4Append::Preserve);
+        doc.set_rc4_append(pdfcer_model::writer::Rc4Append::Preserve);
     }
     doc
 }
 
 /// The load options in force, defaulting to the tolerant ones.
-pub(crate) fn cli_load_options() -> pdfcer_core::document::LoadOptions {
+pub(crate) fn cli_load_options() -> pdfcer_model::document::LoadOptions {
     CLI_LOAD_OPTIONS
         .get()
         .copied()
-        .unwrap_or_else(pdfcer_core::document::LoadOptions::new)
+        .unwrap_or_else(pdfcer_model::document::LoadOptions::new)
 }
 
 /// The password for opening encrypted documents, or `None` if none was given.
@@ -506,7 +506,7 @@ pub(crate) fn resolve_cli_password(
 /// not a feature yet.
 pub(crate) fn open_document(
     path: &Path,
-) -> Result<pdfcer_core::document::Document, pdfcer_core::document::DocError> {
+) -> Result<pdfcer_model::document::Document, pdfcer_model::document::DocError> {
     open_document_with(path, cli_password())
 }
 
@@ -515,8 +515,8 @@ pub(crate) fn open_document(
 pub(crate) fn open_document_with(
     path: &Path,
     password: Option<&[u8]>,
-) -> Result<pdfcer_core::document::Document, pdfcer_core::document::DocError> {
-    pdfcer_core::document::Document::load_with_options(path, password, cli_load_options())
+) -> Result<pdfcer_model::document::Document, pdfcer_model::document::DocError> {
+    pdfcer_model::document::Document::load_with_options(path, password, cli_load_options())
         .map(with_rc4_policy)
 }
 
@@ -526,8 +526,8 @@ pub(crate) fn open_document_with(
 /// have already read the file (usually because they also need the raw bytes).
 pub(crate) fn open_document_bytes(
     bytes: Vec<u8>,
-) -> Result<pdfcer_core::document::Document, pdfcer_core::document::DocError> {
-    pdfcer_core::document::Document::from_bytes_with_options(
+) -> Result<pdfcer_model::document::Document, pdfcer_model::document::DocError> {
+    pdfcer_model::document::Document::from_bytes_with_options(
         bytes,
         cli_password(),
         cli_load_options(),
@@ -913,7 +913,7 @@ pub(crate) enum Command {
         /// Ignored fringe in points. A border stroked exactly on the page
         /// edge overhangs by half its line width; reporting that would bury
         /// the real finding. Raising this does not find less — it looks less.
-        #[arg(long, default_value_t = pdfcer_core::offpage::DEFAULT_TOLERANCE_PT)]
+        #[arg(long, default_value_t = pdfcer_redact::offpage::DEFAULT_TOLERANCE_PT)]
         tolerance: f64,
         /// Write the report here instead of to the screen.
         #[arg(long, short)]
@@ -966,7 +966,7 @@ pub(crate) enum Command {
         #[arg(long)]
         force: bool,
         /// Ignored fringe in points, as `scan-offpage`.
-        #[arg(long, default_value_t = pdfcer_core::offpage::DEFAULT_TOLERANCE_PT)]
+        #[arg(long, default_value_t = pdfcer_redact::offpage::DEFAULT_TOLERANCE_PT)]
         tolerance: f64,
         /// Report what would be removed and write nothing.
         #[arg(long)]
@@ -5241,7 +5241,7 @@ pub(crate) enum Command {
             long,
             default_value = "ocrs",
             value_parser = clap::builder::PossibleValuesParser::new(
-                pdfcer_core::ocr::models::FETCHABLE_MODELS.iter().map(|m| m.name)
+                pdfcer_ocr::models::FETCHABLE_MODELS.iter().map(|m| m.name)
             )
         )]
         model: String,
@@ -5668,7 +5668,7 @@ pub(crate) enum Command {
         /// `lanczos`, sharper with more ringing. Bicubic was as good or
         /// better in most measured cases.
         #[arg(long, value_name = "FILTER", requires = "upscale")]
-        upscale_filter: Option<pdfcer_core::ocr::upscale::UpscaleFilter>,
+        upscale_filter: Option<pdfcer_ocr::upscale::UpscaleFilter>,
         /// How the page render enlarges a scan when `--dpi` is above the
         /// scan's own resolution: `smooth` (the default, bilinear) or
         /// `point-sample`, which repeats pixels into square blocks as a
@@ -5678,7 +5678,7 @@ pub(crate) enum Command {
         /// On a sharp 50 dpi page read with `ocrs` at `--dpi 150`,
         /// `point-sample` read 42.6 % of words.
         #[arg(long, value_name = "FILTER", default_value = "smooth")]
-        magnify: pdfcer_core::settings::MagnifyFilter,
+        magnify: pdfcer_settings::MagnifyFilter,
         /// What to write: `searchable` (the default) adds invisible text over
         /// the unchanged scan; `editable` replaces each recognised word in the
         /// scan with visible, editable text.
@@ -8596,7 +8596,7 @@ pub(crate) enum Command {
         /// How the pixels are interpolated: `bicubic` (the default) or
         /// `lanczos`, sharper with more ringing.
         #[arg(long, value_name = "FILTER", default_value = "bicubic")]
-        filter: pdfcer_core::ocr::upscale::UpscaleFilter,
+        filter: pdfcer_ocr::upscale::UpscaleFilter,
         /// Output path. Without it, only report (dry run).
         #[arg(short, long)]
         output: Option<PathBuf>,
@@ -11784,7 +11784,7 @@ pub(crate) enum Command {
         picks: Option<String>,
         /// How far the centre line runs past each end of the shared length,
         /// in points.
-        #[arg(long, default_value_t = pdfcer_core::dimension::DEFAULT_CENTRE_LINE_OVERSHOOT)]
+        #[arg(long, default_value_t = pdfcer_dimension::DEFAULT_CENTRE_LINE_OVERSHOOT)]
         overshoot: f64,
         /// Read the two lines as parallel whatever their measured angle. The
         /// measured angle is still printed.
@@ -13840,10 +13840,10 @@ pub(crate) enum Command {
         /// `MODEL:comps` to write it in that device space: `gray:0.5`,
         /// `rgb:1,0,0`, `cmyk:0,1,1,0`.
         #[arg(long, value_parser = parse_device_color, required_unless_present = "stroke")]
-        fill: Option<pdfcer_core::annot_author::Color>,
+        fill: Option<pdfcer_forms::annot_author::Color>,
         /// New stroke colour, in the same forms as `--fill`.
         #[arg(long, value_parser = parse_device_color)]
-        stroke: Option<pdfcer_core::annot_author::Color>,
+        stroke: Option<pdfcer_forms::annot_author::Color>,
         /// Treat each index as a form-leaf index (`object-list`'s
         /// `kind=leaf:` lines) rather than a page object. The paths must all
         /// be in one placement of one form, and the edit changes every place

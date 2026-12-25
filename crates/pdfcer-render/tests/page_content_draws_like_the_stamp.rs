@@ -3,9 +3,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
 use pdfcer_render::render_page_view;
 
 fn one_page(media: &str, body: &str) -> Vec<u8> {

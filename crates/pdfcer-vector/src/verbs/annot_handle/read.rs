@@ -138,7 +138,8 @@ impl<H: AnnotHost> Annotations<'_, H> {
     /// ask before offering the control).
     ///
     /// ```ignore
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let session = EditSession::new(doc);
     /// if let Some(err) = session.annotations().annotation_deletion_refusal() {

@@ -1,10 +1,11 @@
 //! `redact-apply`: true removal, the redaction report and the absence proof.
 
 use super::*;
-use pdfcer_core::redact::{
-    self, AbsenceVerdict, AbsenceVerification, RedactError, RedactOptions, RedactionReport,
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::{
+    self as redact, AbsenceVerdict, AbsenceVerification, RedactError, RedactOptions,
+    RedactionReport,
 };
-use pdfcer_core::writer::SaveOptions;
 
 /// The operator's acknowledgements for `redact-apply`, one per safety
 /// property so no flag stands in for another.

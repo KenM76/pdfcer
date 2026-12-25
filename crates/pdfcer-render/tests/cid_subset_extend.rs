@@ -7,14 +7,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{self, EditOptions, EditRequest};
-use pdfcer_core::text_extract::cmap::ToUnicodeCMap;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::embedded_glyphs::EmbeddedProgramGlyphs;
 use pdfcer_render::{RenderOptions, render_page_with};
+use pdfcer_text::text_extract::cmap::ToUnicodeCMap;
 
 fn variant(name: &str) -> Document {
     let path = format!(
@@ -56,7 +56,7 @@ fn edit(doc: &Document, replace: &str) -> Result<text_edit::EditOutcome, String>
 fn page_text(bytes: &[u8], index: usize) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
     let pages = page_tree::pages(&doc).unwrap();
-    pdfcer_core::text_extract::extract_page(&doc, &pages[index], index, &Default::default())
+    pdfcer_text::text_extract::extract_page(&doc, &pages[index], index, &Default::default())
         .unwrap()
         .sourced_text()
 }

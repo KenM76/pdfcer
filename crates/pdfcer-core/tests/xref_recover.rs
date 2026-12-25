@@ -25,10 +25,10 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::{DocError, Document};
-use pdfcer_core::object::Object;
-use pdfcer_core::recover::{RecoverError, RecoveryReason, TrailerSource};
-use pdfcer_core::writer::{DirtySet, SaveOptions, WriteError, save_full, save_incremental};
+use pdfcer_model::document::{DocError, Document};
+use pdfcer_model::object::Object;
+use pdfcer_model::recover::{RecoverError, RecoveryReason, TrailerSource};
+use pdfcer_model::writer::{DirtySet, SaveOptions, WriteError, save_full, save_incremental};
 
 /// Read a fixture from `fixtures/synthetic/xref-recover/`.
 fn fixture(name: &str) -> Vec<u8> {
@@ -148,7 +148,7 @@ fn xref_stream_corrupt_recovers_file_level_and_objstm() {
     assert_eq!(doc.object_count(), 7);
     // Object 6 (the ExtGState in the ObjStm) resolved.
     let g6 = doc
-        .resolve(&Object::Reference(pdfcer_core::object::ObjId::new(6, 0)))
+        .resolve(&Object::Reference(pdfcer_model::object::ObjId::new(6, 0)))
         .as_dict()
         .cloned();
     assert!(
@@ -168,7 +168,7 @@ fn duplicate_superseded_last_wins() {
     );
     // Last-valid-wins: the SECOND definition of object 3 governs.
     let page3 = doc
-        .get(pdfcer_core::object::ObjId::new(3, 0))
+        .get(pdfcer_model::object::ObjId::new(3, 0))
         .expect("object 3 present");
     let note = page3
         .value
@@ -229,16 +229,16 @@ fn crlf_shifted_lengths_recovers_the_content_stream() {
 
     // The page resolves to a real content stream, and that stream holds
     // the real text.
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     assert_eq!(pages.len(), 1);
     assert_eq!(pages[0].contents.len(), 1);
     assert_eq!(
         pages[0].contents_unresolved, 0,
         "nothing degraded — the object was genuinely recovered"
     );
-    let text = pdfcer_core::text_extract::extract_document(
+    let text = pdfcer_text::text_extract::extract_document(
         &doc,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("extract");
     assert!(
@@ -264,7 +264,7 @@ fn dangling_contents_degrades_on_the_strict_path_and_round_trips() {
         "this fixture's xref is valid — it must NOT take the recovery path"
     );
 
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("a dangling /Contents is not fatal");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("a dangling /Contents is not fatal");
     assert_eq!(pages.len(), 1);
     assert!(
         pages[0].contents.is_empty(),
@@ -293,7 +293,7 @@ fn dangling_contents_array_keeps_the_surviving_streams_in_order() {
     let doc = Document::from_bytes(source.clone()).expect("must load");
     assert!(doc.recovery().is_none());
 
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("must walk");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("must walk");
     assert_eq!(pages.len(), 1);
     let nums: Vec<u32> = pages[0].contents.iter().map(|id| id.num).collect();
     assert_eq!(

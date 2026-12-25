@@ -8,16 +8,16 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::annot_author::Color;
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimDash, DimensionId, DimensionKind, FitCircle, GroupStyle, PartStroke,
     ResolvedStroke, StyleOverrides, StyleSource,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::Color;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 fn hello() -> EditSession {
@@ -66,7 +66,7 @@ fn ap_of(bytes: Vec<u8>, id: ObjId) -> String {
         panic!("no /N");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 
@@ -216,7 +216,7 @@ fn the_circle_stroke_survives_save_and_reopen_at_both_tiers() {
         rec.style.circle.dash,
         DimDash::new(&[2.0, 2.0]).map(Into::into)
     );
-    let p = pdfcer_core::dimension::style_provenance(g, &rec.style);
+    let p = pdfcer_dimension::style_provenance(g, &rec.style);
     assert_eq!(p.circle_width, StyleSource::Group);
     assert_eq!(p.circle_dash, StyleSource::Dimension);
     assert_eq!(p.circle_color, StyleSource::Factory);
@@ -255,7 +255,7 @@ fn part_strokes_are_built_outside_the_crate() {
     assert_eq!(p.count(), 1);
     assert!(PartStroke::default().is_follow());
     let main = ResolvedStroke::new(DimDash::SOLID, 0.75, Color::Gray(0.0));
-    let r = p.resolve(main, pdfcer_core::dimension::DimStandard::Ansi, 1.0);
+    let r = p.resolve(main, pdfcer_dimension::DimStandard::Ansi, 1.0);
     assert_eq!((r.width, r.color), (0.75, Color::Gray(0.5)));
     let lower = PartStroke::FOLLOW.with_width(Some(1.0)).with_color(None);
     assert_eq!(p.or(lower).width, Some(1.0));

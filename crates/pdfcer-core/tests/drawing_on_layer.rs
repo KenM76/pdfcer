@@ -1,11 +1,11 @@
 //! `add_svg_on_layer` / `add_emf_on_layer`: a placed drawing goes on a
 //! layer in the same undo entry as the add (`Pass 509.0`, pdfcer-gui G130).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 const LAYER: ObjId = ObjId::new(4, 0);
 const RECT: Rect = Rect {
@@ -46,8 +46,8 @@ fn session() -> EditSession {
     EditSession::new(Document::from_bytes(buf).expect("parses"))
 }
 
-fn emf() -> pdfcer_core::emf_import::ImportedEmf {
-    pdfcer_core::emf_import::import(&super::emf_import::filled_rectangle().finish())
+fn emf() -> pdfcer_import::emf_import::ImportedEmf {
+    pdfcer_import::emf_import::import(&super::emf_import::filled_rectangle().finish())
         .expect("imports")
 }
 
@@ -112,8 +112,8 @@ fn an_unregistered_layer_is_refused_before_any_write() {
 mod svg {
     use super::*;
 
-    fn svg() -> pdfcer_core::svg_import::ImportedSvg {
-        pdfcer_core::svg_import::import(
+    fn svg() -> pdfcer_import::svg_import::ImportedSvg {
+        pdfcer_import::svg_import::import(
             br#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="red"/></svg>"#,
         )
         .expect("imports")

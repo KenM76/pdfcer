@@ -3,14 +3,14 @@
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)] // a panic here is the test failing
 
-use pdfcer_core::xfa::{ChoiceOpen, FieldWidget, Template, field_widget, read_template, read_xdp};
+use pdfcer_xfa::{ChoiceOpen, FieldWidget, Template, field_widget, read_template, read_xdp};
 
 fn template(body: &str) -> Template {
     let xdp = format!(
         r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><subform name="form1">{body}</subform></template></xdp:xdp>"#
     );
     let bytes = crate_pdf(&xdp);
-    let doc = pdfcer_core::document::Document::from_bytes(bytes).unwrap();
+    let doc = pdfcer_model::document::Document::from_bytes(bytes).unwrap();
     let x = read_xdp(&doc.view()).unwrap().unwrap();
     read_template(&x).unwrap().unwrap()
 }

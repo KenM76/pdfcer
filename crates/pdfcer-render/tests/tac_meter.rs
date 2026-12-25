@@ -3,9 +3,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::preflight::{CoverageMeter, TacRequest};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
 use pdfcer_render::{RenderOptions, TacMeter, total_area_coverage};
 
 /// A one-page 144x72 document drawing `content`, with `page_extra` in the
@@ -41,7 +41,7 @@ fn page(content: &str, page_extra: &str, resources: &str) -> Document {
 }
 
 fn measure(doc: &Document, limit: f64) -> pdfcer_core::preflight::TacMeasurement {
-    let pages = pdfcer_core::page_tree::pages(doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(doc).unwrap();
     TacMeter::new()
         .measure_tac(&doc.view(), &pages[0], &TacRequest::new(limit, 72.0))
         .unwrap()
@@ -55,7 +55,7 @@ fn close(a: Rect, b: Rect) -> bool {
 #[test]
 fn rich_black_four_solid_plates_reads_400_percent() {
     let doc = page("1 1 1 1 k 10 20 30 20 re f", "", "<< >>");
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let tac = total_area_coverage(&doc.view(), &pages[0], 1.0, &RenderOptions::default()).unwrap();
     assert!(tac.in_ink);
     assert_eq!((tac.width, tac.height), (144, 72));

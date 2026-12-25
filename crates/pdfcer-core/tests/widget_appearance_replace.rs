@@ -5,14 +5,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     AppearanceOutcome, BorderSpec, BorderStyle, EditSession, ForeignAppearance, WidgetEdit,
     WidgetEditOutcome,
 };
-use pdfcer_core::forms::{self, MkColor};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{Dict, Object};
+use pdfcer_forms::forms::{self, MkColor};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{Dict, Object};
 
 fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -89,7 +89,7 @@ fn foreign_check_box() -> EditSession {
 
 fn widget_dict(s: &EditSession) -> Dict {
     s.graph()
-        .resolved(pdfcer_core::object::ObjId::new(4, 0))
+        .resolved(pdfcer_model::object::ObjId::new(4, 0))
         .as_dict()
         .cloned()
         .unwrap()

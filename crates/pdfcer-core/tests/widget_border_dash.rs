@@ -4,14 +4,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{BorderDash, WidgetChrome};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     BorderSpec, BorderStyle, EditSession, NewCheckBox, NewTextField, WidgetEdit,
 };
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::{BorderDash, WidgetChrome};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::Path;
 
 fn session() -> EditSession {
@@ -42,7 +42,7 @@ fn dash(pattern: &[f64]) -> BorderDash {
 
 /// A black border colour: without `/MK /BC` the builders stroke no border.
 fn chrome() -> WidgetChrome {
-    WidgetChrome::new(None, Some(pdfcer_core::forms::MkColor::Gray(0.0)))
+    WidgetChrome::new(None, Some(pdfcer_forms::forms::MkColor::Gray(0.0)))
 }
 
 fn text_field(s: &mut EditSession, border: BorderSpec, chrome: WidgetChrome) {
@@ -55,7 +55,7 @@ fn text_field(s: &mut EditSession, border: BorderSpec, chrome: WidgetChrome) {
 }
 
 fn widget_dict(s: &EditSession, name: &str) -> Dict {
-    let fields = pdfcer_core::forms::parse_acroform(&s.graph())
+    let fields = pdfcer_forms::forms::parse_acroform(&s.graph())
         .unwrap()
         .fields;
     let field = fields
@@ -173,7 +173,7 @@ fn a_dash_can_be_set_and_removed_on_an_existing_widget() {
 
 /// The forms model reads back what `edit_widget` wrote (G126).
 fn model_dash(s: &EditSession, name: &str) -> Option<Vec<f64>> {
-    let fields = pdfcer_core::forms::parse_acroform(&s.graph())
+    let fields = pdfcer_forms::forms::parse_acroform(&s.graph())
         .unwrap()
         .fields;
     let field = fields

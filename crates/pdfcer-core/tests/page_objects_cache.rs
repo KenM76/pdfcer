@@ -24,8 +24,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
+use pdfcer_model::document::Document;
 
 /// A one-page PDF with three separate `re`-filled rectangles, so an edit to
 /// one is visible in the decomposition of the others' neighbourhood.

@@ -69,8 +69,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{InkProbeSource, RenderOptions, RenderedPage};
 
 /// Device pixels per point. 2.0 puts the 100 pt patch at 200 px square, so a

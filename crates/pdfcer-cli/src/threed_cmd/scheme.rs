@@ -13,7 +13,7 @@ pub(super) struct RenderLighting {
 /// view's, else artwork.
 pub(super) fn render_lighting(
     arg: RenderLightingArg,
-    saved: Option<&pdfcer_core::threed::ThreeDSavedView>,
+    saved: Option<&pdfcer_threed::ThreeDSavedView>,
 ) -> RenderLighting {
     let (scheme, source) = match (arg.scheme(), saved.and_then(|v| v.lighting)) {
         (Some(scheme), _) => (scheme, "--lighting"),

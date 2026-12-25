@@ -146,7 +146,8 @@ impl TextEditsMut<'_> {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let mut session = EditSession::new(doc);
     /// let options = TextSearchOptions::default()
@@ -201,7 +202,8 @@ impl TextEditsMut<'_> {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let mut session = EditSession::new(doc);
     /// let found = session.text_mut().search_text("total", &TextSearchOptions::default());

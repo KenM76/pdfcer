@@ -46,13 +46,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::edit::{plan_move_text_run, text_run_move_refusal};
 use pdfcer_core::vector::{Bounds, Matrix, PlannedEdit, TextObject, VectorObject, decompose_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 
 /// How close two page-space coordinates must be to count as the same place.
 ///

@@ -91,6 +91,24 @@ libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 # No fuzz target needs OCR. `jpx`/`jxl` are kept because `image_codec_jpx`/`_jxl` need them,
 # and it is named explicitly rather than inherited, so a future default that
 # adds another heavyweight capability does not silently re-break this.
+pdfcer-3d-annot = { path = "../crates/pdfcer-3d-annot" }
+pdfcer-annot = { path = "../crates/pdfcer-annot" }
+pdfcer-dimension = { path = "../crates/pdfcer-dimension" }
+pdfcer-fonts = { path = "../crates/pdfcer-fonts" }
+pdfcer-forms = { path = "../crates/pdfcer-forms" }
+pdfcer-function = { path = "../crates/pdfcer-function" }
+pdfcer-image-codec = { path = "../crates/pdfcer-image-codec" }
+pdfcer-import = { path = "../crates/pdfcer-import" }
+pdfcer-model = { path = "../crates/pdfcer-model" }
+pdfcer-ocr = { path = "../crates/pdfcer-ocr" }
+pdfcer-optimize = { path = "../crates/pdfcer-optimize" }
+pdfcer-redact = { path = "../crates/pdfcer-redact" }
+pdfcer-settings = { path = "../crates/pdfcer-settings" }
+pdfcer-sign = { path = "../crates/pdfcer-sign" }
+pdfcer-structure = { path = "../crates/pdfcer-structure" }
+pdfcer-text = { path = "../crates/pdfcer-text" }
+pdfcer-threed = { path = "../crates/pdfcer-threed" }
+pdfcer-xfa = { path = "../crates/pdfcer-xfa" }
 [dependencies.pdfcer-core]
 path = "../crates/pdfcer-core"
 default-features = false

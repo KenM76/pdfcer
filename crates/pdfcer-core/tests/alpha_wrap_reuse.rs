@@ -3,11 +3,11 @@
 //! opacity already in force is refused, and fading back to the opacity
 //! outside the wrapper takes the wrapper out.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, PaintRefusalReason};
-use pdfcer_core::object::Object;
 use pdfcer_core::vector::{ImageObject, Matrix, StrokeStyle, VectorObject, decompose_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 const IMAGE: &str = "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 \
                      /ColorSpace /DeviceGray /Length 1 >>\nstream\nA\nendstream";
@@ -69,20 +69,20 @@ fn saved(s: &EditSession) -> Document {
 
 fn page_content(s: &EditSession) -> String {
     let doc = saved(s);
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let content_ref = Object::Reference(pages[0].contents[0]);
     let Object::Stream(st) = doc.resolve(&content_ref) else {
         panic!("no content stream");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 
 /// The page's `/ExtGState` names after a save.
 fn gs_names(s: &EditSession) -> Vec<String> {
     let doc = saved(s);
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let res = &pages[0].resources;
     let Some(Object::Dict(gs)) = res.get(b"ExtGState").map(|o| doc.resolve(o)) else {
         return Vec::new();
@@ -94,7 +94,7 @@ fn gs_names(s: &EditSession) -> Vec<String> {
 
 fn image(s: &EditSession, i: usize) -> ImageObject {
     let doc = saved(s);
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let objs = decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects;

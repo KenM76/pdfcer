@@ -10,11 +10,11 @@
 #![cfg(feature = "signing")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::sign::digital_id::{
+use pdfcer_sign::sign::digital_id::{
     DigitalIdSpec, IdError, IdKeyAlgorithm, IdUsage, create_self_signed_id,
 };
-use pdfcer_core::sign::pkcs12::{Pkcs12Error, Pkcs12Signer};
-use pdfcer_core::sign::{Signer, verify_raw_signature};
+use pdfcer_sign::sign::pkcs12::{Pkcs12Error, Pkcs12Signer};
+use pdfcer_sign::sign::{Signer, verify_raw_signature};
 
 /// 2026-09-30T00:00:00Z.
 const NOW: u64 = 1_790_726_400;

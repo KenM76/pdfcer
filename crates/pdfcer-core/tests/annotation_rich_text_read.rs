@@ -1,10 +1,10 @@
 //! `/RC` rich text and `/DS` default style on the annotation read model
 //! (ISO 32000-1 §12.5.6.2 Table 170, §12.7.3.4, §7.9.3).
 
-use pdfcer_core::annot::{Annotation, RichText, page_annotations, rich_text_in};
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::pages;
-use pdfcer_core::view::StreamSource;
+use pdfcer_annot::annot::{Annotation, RichText, page_annotations, rich_text_in};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::pages;
+use pdfcer_model::view::StreamSource;
 use std::path::Path;
 
 fn load(name: &str) -> Document {

@@ -46,11 +46,11 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::settings::StylePolicy;
 use pdfcer_core::text_edit::{
     FontSelector, FormatError, FormatOptions, FormatRequest, StyleSynthesis, set_format,
 };
+use pdfcer_model::document::Document;
+use pdfcer_settings::StylePolicy;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -9,9 +9,9 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{ReflowRequest, apply_reflow};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::render_page;
 
 const PAGE: usize = 2;

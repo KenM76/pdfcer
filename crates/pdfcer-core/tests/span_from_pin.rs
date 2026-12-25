@@ -82,9 +82,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{EditError, EditOptions, EditRequest, edit_text};
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
 
 /// Byte spans in the fixture's content stream, as its generator prints them.
 ///

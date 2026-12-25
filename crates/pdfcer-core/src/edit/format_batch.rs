@@ -36,7 +36,9 @@ impl TextEditsMut<'_> {
     /// # Example
     ///
     /// ```no_run
-    /// # use pdfcer_core::{document::Document, edit::EditSession, span::ByteSpan};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_model::span::ByteSpan;
     /// # use pdfcer_core::text_edit::{FormatOptions, FormatRequest};
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(Document::load(std::path::Path::new("in.pdf"))?);

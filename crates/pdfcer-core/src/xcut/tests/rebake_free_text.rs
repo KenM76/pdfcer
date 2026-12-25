@@ -4,12 +4,12 @@
 //! ending (ISO 32000-2 §12.5.6.6, Table 179), and names what it cannot draw.
 
 use super::fixture;
-use crate::annot_author::Color;
 use crate::edit::{EditSession, TextAnnotStyle, TextAnnotStyleChange};
-use crate::editable::EditableSource;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, ObjId, Object};
 use crate::xcut::ObjectKind;
+use pdfcer_forms::annot_author::Color;
+use pdfcer_model::editable::EditableSource;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 fn dict(s: &EditSession, id: ObjId) -> Dict {
     match s.value(id) {
@@ -164,7 +164,7 @@ fn callout_with(le: &str) -> (EditSession, ObjId) {
 /// (drawn straight) still is, and the dictionary keeps both.
 #[test]
 fn every_table_179_callout_ending_is_drawn_not_reported() {
-    for ending in crate::annot_author::LineEnding::ALL {
+    for ending in pdfcer_forms::annot_author::LineEnding::ALL {
         let le = String::from_utf8_lossy(ending.name()).into_owned();
         let (mut s, id) = callout_with(&le);
         let before = key_set(&s, id);

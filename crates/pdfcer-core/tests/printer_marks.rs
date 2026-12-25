@@ -4,15 +4,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     CommandKind, EditError, EditSession, PrintDecoration, PrintDecorationReport,
 };
-use pdfcer_core::page_tree::{self, BoxResolution, Rect};
-use pdfcer_core::printer_marks::{PrinterMarks, PrinterMarksError};
-use pdfcer_core::running_text::{RunningText, RunningTextKind};
-use pdfcer_core::text_extract::{self, ArtifactKind, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, BoxResolution, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_pagemarks::printer_marks::{PrinterMarks, PrinterMarksError};
+use pdfcer_pagemarks::running_text::{RunningText, RunningTextKind};
+use pdfcer_text::text_extract::{self, ArtifactKind, ExtractOptions};
 
 const HELLO: &str = "BT /F1 12 Tf 20 100 Td (Hello) Tj ET";
 
@@ -326,7 +326,7 @@ fn clear_page_content_empties_pages_and_keeps_only_chosen_annotations() {
     assert!(!page_text(&doc).contains("Hello"), "content gone");
     let page = page_tree::pages(&doc).unwrap().remove(0);
     assert!(page.contents.is_empty());
-    let annots: Vec<_> = pdfcer_core::annot::page_annotations(&doc.view(), page.id)
+    let annots: Vec<_> = pdfcer_annot::annot::page_annotations(&doc.view(), page.id)
         .into_iter()
         .map(|a| a.subtype)
         .collect();

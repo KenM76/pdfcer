@@ -63,8 +63,8 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 
 /// Render scale. 2.0 gives a 200 × 200 raster for a 100 × 100 pt page, so

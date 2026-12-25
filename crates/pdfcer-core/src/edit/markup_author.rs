@@ -20,7 +20,7 @@ impl MarkupAuthorHost for EditSession {
     fn belongs_to_dimension_verb(
         &self,
         annot_id: ObjId,
-        target: &crate::annot::Annotation,
+        target: &pdfcer_annot::annot::Annotation,
     ) -> bool {
         matches!(
             self.delegated_route_for(annot_id, target),

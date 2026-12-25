@@ -2,15 +2,15 @@
 
 use std::cell::Cell;
 
-use crate::document::Document;
 use crate::edit::{CommandKind, EditError, EditSession};
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
-use crate::page_tree::Rect;
 use crate::pageops::tests_support::build_pdf_bytes;
-use crate::transparency::*;
-use crate::view::DocumentView;
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_preflight::transparency::*;
 
 /// A flattener that paints one opaque square and one 1x1 patch, counting
 /// its calls.

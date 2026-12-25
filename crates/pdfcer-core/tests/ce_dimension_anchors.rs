@@ -9,17 +9,17 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::pageops::{self, DocumentView};
+use pdfcer_core::vector::{AxisConstraint, CeDimensionTarget, Point};
+use pdfcer_dimension::{
     Anchor, AnchorOutcome, AnchorRole, AnchorState, ArcCondition, CentreMarkSpec, DEFAULT_GROUP_ID,
     DimensionEnd, DimensionId, DimensionKind, FitCircle, Resolved, Unsolvable, serialize_model,
     sidecar_version,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::Object;
-use pdfcer_core::pageops::{self, DocumentView};
-use pdfcer_core::vector::{AxisConstraint, CeDimensionTarget, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 const C: Point = Point::new(300.0, 300.0);
@@ -128,7 +128,7 @@ fn ap(s: &EditSession, id: DimensionId) -> Vec<u8> {
         panic!("no /N");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap()
+    pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap()
 }
 
 #[test]

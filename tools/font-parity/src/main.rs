@@ -84,8 +84,8 @@ use std::process::ExitCode;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::{Dict, ObjId, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_render::font::program::{FontProgram, ProgramError};
 
 /// Per-file wall-clock budget. Font parsing is fast and zero-copy, but a
@@ -456,7 +456,7 @@ fn decode_program(doc: &Document, id: ObjId) -> Option<Vec<u8>> {
         return None;
     };
     let raw = stream.data_span.slice(doc.bytes())?;
-    let bytes = pdfcer_core::filters::decode_stream(&stream.dict, raw).ok()?;
+    let bytes = pdfcer_model::filters::decode_stream(&stream.dict, raw).ok()?;
     if bytes.is_empty() { None } else { Some(bytes) }
 }
 

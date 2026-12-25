@@ -4,20 +4,20 @@
 
 use std::cell::Cell;
 
-use pdfcer_core::color::RenderingIntent;
-use pdfcer_core::document::Document;
+use pdfcer_color::color::RenderingIntent;
 use pdfcer_core::edit::{CommandKind, EditSession};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::preflight::{PdfxLevel, PdfxVerdict, Severity};
 use pdfcer_core::prepress::{
     ColourConverter, ColourSource, ColourTransform, ConvertFailure, ConvertedColour,
     PdfxConversion, PdfxConversionReport, PdfxOutputIntent,
 };
-use pdfcer_core::transparency::{
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_preflight::transparency::{
     FlattenFailure, FlattenMode, FlattenOptions, FlattenedPage, RasterPatch, TransparencyFlattener,
 };
-use pdfcer_core::view::DocumentView;
-use pdfcer_core::writer::SaveOptions;
 
 /// RGB and grey to CMYK as `1 - x`.
 struct Mock;

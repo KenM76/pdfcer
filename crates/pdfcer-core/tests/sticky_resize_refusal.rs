@@ -49,13 +49,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::AnnotFlags;
-use pdfcer_core::annot_author::{Color, MarkupSpec, StickyIcon, TextAnnotSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::AnnotFlags;
 use pdfcer_core::edit::{EditError, EditSession, ResizeOptions};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::{Color, MarkupSpec, StickyIcon, TextAnnotSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/annot/demo-annotated.pdf")
@@ -133,10 +133,10 @@ fn a_free_text_still_resizes() {
             &TextAnnotSpec::FreeText {
                 rect: rect(),
                 text: "RESIZE ME".to_owned(),
-                font: pdfcer_core::fontdata::Std14::Helvetica,
+                font: pdfcer_fonts::fontdata::Std14::Helvetica,
                 font_size: 12.0,
-                color: pdfcer_core::vartext::TextColor::Gray(0.0),
-                quadding: pdfcer_core::vartext::Quadding::Left,
+                color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+                quadding: pdfcer_fonts::vartext::Quadding::Left,
                 multiline: false,
                 border: None,
                 border_width: 0.0,
@@ -305,7 +305,7 @@ fn a_refused_resize_leaves_the_rect_untouched() {
 
 /// The `/Rect` of an annotation as the session currently holds it.
 fn annot_rect(s: &EditSession, id: ObjId) -> Vec<f64> {
-    use pdfcer_core::object::Object;
+    use pdfcer_model::object::Object;
     let g = s.graph();
     let Some(Object::Dict(d)) = s.value(id) else {
         panic!("not a dict")

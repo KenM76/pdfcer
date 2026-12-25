@@ -5,12 +5,12 @@
     clippy::panic
 )] // tests
 
-use crate::document::Document;
 use crate::edit::{CommandKind, EditSession};
 use crate::pageops::tests_support::build_pdf_bytes;
 use crate::preflight::{HAIRLINES_NOT_COVERED, hairlines_in};
 use crate::vector::{PathObject, VectorObject};
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn session() -> EditSession {
     EditSession::new(Document::from_bytes(fixture()).unwrap())
@@ -85,7 +85,7 @@ fn untouched_objects_are_not_rewritten() {
         assert!(!tail.contains(untouched), "{untouched} was rewritten");
     }
     let reopened = Document::from_bytes(saved).unwrap();
-    let pages = crate::page_tree::pages(&reopened).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&reopened).unwrap();
     assert!(
         crate::preflight::hairlines(&reopened.view(), &pages[0], 0.25)
             .unwrap()

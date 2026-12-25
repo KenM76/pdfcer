@@ -2,11 +2,11 @@
 //! in core: the placeholder frame the annotation author draws and the layer
 //! marking of an added annotation.
 
-use crate::annot_author::{self, AuthoredTextAnnot, Color};
 use crate::edit::{EditError, EditSession, ObjectWrite};
-use crate::image_import::ImportedImage;
-use crate::object::ObjId;
-use crate::page_tree::Rect;
+use pdfcer_forms::annot_author::{self, AuthoredTextAnnot, Color};
+use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 use pdfcer_threed::verbs::{FittedPoster, ThreeDHost};
 
 impl ThreeDHost for EditSession {

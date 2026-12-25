@@ -55,8 +55,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::graph::ObjectGraph;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
 use pdfcer_render::type3::Type3Font;
 
 /// Wrap the fuzz bytes as the body of a Type 3 font dictionary.
@@ -87,7 +87,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let view = doc.view();
-    let Some(obj) = view.value(pdfcer_core::object::ObjId::new(2, 0)) else {
+    let Some(obj) = view.value(pdfcer_model::object::ObjId::new(2, 0)) else {
         return;
     };
     let Some(dict) = view.resolve(obj).as_dict() else {

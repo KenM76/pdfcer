@@ -2,9 +2,9 @@
 //! (decision 190).
 
 use super::EditSession;
-use crate::crypto::PermissionBit;
-use crate::document::EncryptedRefusal;
-use crate::writer::Rc4Append;
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::document::EncryptedRefusal;
+use pdfcer_model::writer::Rc4Append;
 
 impl EditSession {
     /// Choose whether edits to an RC4-encrypted document are allowed and
@@ -15,17 +15,17 @@ impl EditSession {
     /// Under the default, every editing verb on an RC4 document returns
     /// [`EditError::DocumentEncrypted`](crate::edit::EditError::DocumentEncrypted)
     /// and a save returns
-    /// [`WriteError::Rc4AppendRefused`](crate::writer::WriteError::Rc4AppendRefused).
+    /// [`WriteError::Rc4AppendRefused`](pdfcer_model::writer::WriteError::Rc4AppendRefused).
     /// Under Preserve, each save reports
-    /// [`SaveReport::rc4_keystream_reused`](crate::writer::SaveReport::rc4_keystream_reused),
+    /// [`SaveReport::rc4_keystream_reused`](pdfcer_model::writer::SaveReport::rc4_keystream_reused),
     /// which a shell must disclose.
     ///
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::EditSession;
-    /// use pdfcer_core::writer::Rc4Append;
+    /// use pdfcer_model::writer::Rc4Append;
     ///
     /// let bytes = include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec();
     /// let mut session = EditSession::new(Document::from_bytes(bytes)?);
@@ -46,7 +46,7 @@ impl EditSession {
     /// Why an edit governed by any of `bits` would be refused on this
     /// session's document, or `None` when it is allowed (a plain document is
     /// never refused). See
-    /// [`DocumentEncryption::edit_refusal`](crate::document::DocumentEncryption::edit_refusal)
+    /// [`DocumentEncryption::edit_refusal`](pdfcer_model::document::DocumentEncryption::edit_refusal)
     /// for which verbs need which bit.
     #[must_use]
     pub fn encryption_refusal(&self, bits: &[PermissionBit]) -> Option<EncryptedRefusal> {
@@ -58,12 +58,12 @@ impl EditSession {
 
     /// The cause of an encryption refusal an editing verb has already
     /// returned, or `None` for a plain document. See
-    /// [`DocumentEncryption::refusal_cause`](crate::document::DocumentEncryption::refusal_cause).
+    /// [`DocumentEncryption::refusal_cause`](pdfcer_model::document::DocumentEncryption::refusal_cause).
     ///
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::document::{Document, EncryptedRefusal};
+    /// use pdfcer_model::document::{Document, EncryptedRefusal};
     /// use pdfcer_core::edit::EditSession;
     ///
     /// let bytes = include_bytes!("../../../../fixtures/synthetic/encryption/enc-rc4-128.pdf");

@@ -2,7 +2,7 @@
 //! §13.6, ISO 32000-2 §13.7).
 
 use super::*;
-use pdfcer_core::threed::{ThreeDArtwork, ThreeDSource, extract_3d, list_3d_with_notes};
+use pdfcer_threed::{ThreeDArtwork, ThreeDSource, extract_3d, list_3d_with_notes};
 
 #[cfg(feature = "3d")]
 mod aim;
@@ -43,7 +43,7 @@ pub(crate) use view_measures::{ViewMeasuresArgs, cmd_view_measures_3d};
 pub(crate) use views::{ViewsThreeDArgs, cmd_views_3d};
 
 /// One `measure` line per 3D measurement of the view named `view`.
-fn print_measurements(list: &[pdfcer_core::threed::ThreeDMeasurement], view: &str) {
+fn print_measurements(list: &[pdfcer_threed::ThreeDMeasurement], view: &str) {
     let point =
         |p: Option<[f64; 3]>| p.map_or_else(|| "-".to_owned(), |[x, y, z]| format!("{x},{y},{z}"));
     for (i, m) in list.iter().enumerate() {
@@ -64,8 +64,8 @@ fn edit_refused(input: &Path, err: impl std::fmt::Display) -> u8 {
     exit::EDIT_REFUSED
 }
 
-fn measure_kind(k: pdfcer_core::threed::ThreeDMeasureKind) -> &'static str {
-    use pdfcer_core::threed::ThreeDMeasureKind as K;
+fn measure_kind(k: pdfcer_threed::ThreeDMeasureKind) -> &'static str {
+    use pdfcer_threed::ThreeDMeasureKind as K;
     match k {
         K::Linear => "linear",
         K::Perpendicular => "perpendicular",
@@ -109,7 +109,7 @@ pub(crate) fn cmd_list_3d(input: &Path) -> u8 {
             if art.has_poster { "yes" } else { "no" },
             String::from_utf8_lossy(art.activation.name()),
         );
-        let saved = pdfcer_core::threed::saved_3d_views(&doc, art);
+        let saved = pdfcer_threed::saved_3d_views(&doc, art);
         for (i, view) in saved.views.iter().enumerate() {
             println!(
                 "  view index={i} name={:?} default={}",
@@ -148,7 +148,7 @@ pub(crate) fn cmd_extract_3d(input: &Path, index: usize, output: &Path) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let found = pdfcer_core::threed::list_3d(&doc);
+    let found = pdfcer_threed::list_3d(&doc);
     let Some(art) = found.get(index) else {
         eprintln!(
             "pdfcer: {}: no 3D artwork at index {index} (the document has {}). Run \
@@ -208,7 +208,7 @@ pub(crate) fn cmd_mesh_3d(
 fn artwork_bytes(
     input: &Path,
     index: usize,
-) -> Result<(Vec<u8>, Option<pdfcer_core::threed::ThreeDSavedView>), u8> {
+) -> Result<(Vec<u8>, Option<pdfcer_threed::ThreeDSavedView>), u8> {
     let doc = match open_document(input) {
         Ok(doc) => doc,
         Err(err) => {
@@ -216,7 +216,7 @@ fn artwork_bytes(
             return Err(exit_code_for_doc(&err));
         }
     };
-    let found = pdfcer_core::threed::list_3d(&doc);
+    let found = pdfcer_threed::list_3d(&doc);
     let Some(art) = found.get(index) else {
         eprintln!(
             "pdfcer: {}: no 3D artwork at index {index} (the document has {}). Run \
@@ -227,10 +227,7 @@ fn artwork_bytes(
         return Err(exit::EDIT_REFUSED);
     };
     match extract_3d(&doc.view(), art) {
-        Ok(extracted) => Ok((
-            extracted.data,
-            pdfcer_core::threed::default_3d_view(&doc, art),
-        )),
+        Ok(extracted) => Ok((extracted.data, pdfcer_threed::default_3d_view(&doc, art))),
         Err(err) => {
             eprintln!("pdfcer: {}: 3D artwork {index}: {err}", input.display());
             Err(exit::EDIT_REFUSED)
@@ -531,7 +528,7 @@ pub(crate) fn cmd_render_3d(a: &RenderThreeDArgs<'_>) -> u8 {
 fn render_from_bytes(
     a: &RenderThreeDArgs<'_>,
     data: &[u8],
-    saved: Option<&pdfcer_core::threed::ThreeDSavedView>,
+    saved: Option<&pdfcer_threed::ThreeDSavedView>,
 ) -> u8 {
     use pdfcer_3d::{Bounds, RenderOptions};
     let refuse = |why: String| {
@@ -724,7 +721,7 @@ pub(crate) fn print_texture_notes(textured: usize, notes: &[(String, usize)]) {
 fn render_from_bytes(
     a: &RenderThreeDArgs<'_>,
     _data: &[u8],
-    _saved: Option<&pdfcer_core::threed::ThreeDSavedView>,
+    _saved: Option<&pdfcer_threed::ThreeDSavedView>,
 ) -> u8 {
     no_3d_feature(a.input, a.index, "3d-render")
 }

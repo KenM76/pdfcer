@@ -5,10 +5,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
 use pdfcer_core::pageops::InsertPosition;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
 use std::collections::BTreeSet;
 
 /// `count` pages, each with a content stream naming `marker` and its index.
@@ -83,7 +83,7 @@ fn a_repeated_page_is_inserted_as_separate_copies() {
                 .resolved(s.id)
                 .as_dict()
                 .and_then(|d| d.get(b"Contents"))
-                .and_then(pdfcer_core::object::Object::as_reference)
+                .and_then(pdfcer_model::object::Object::as_reference)
                 .expect("a content reference")
         })
         .collect();
@@ -100,7 +100,7 @@ fn repeated_copies_save_reload_and_undo() {
         .expect("insert");
 
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::default())
         .expect("save");
     let reloaded = EditSession::new(Document::from_bytes(bytes).expect("reload"));
     assert_eq!(reloaded.page_slots().expect("walks").len(), 4);

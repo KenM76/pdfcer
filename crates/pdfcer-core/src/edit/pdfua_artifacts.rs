@@ -3,8 +3,8 @@
 //! `pdfcer_preflight::verbs::ua_artifacts`; this is the session's seat.
 
 use super::{CommandKind, EditError, EditSession};
-use crate::object::ObjId;
-use crate::page_tree::{Page, PageTreeError};
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::{Page, PageTreeError};
 pub use pdfcer_preflight::verbs::ua_artifacts::ArtifactMarkReport;
 use pdfcer_preflight::verbs::ua_artifacts::{self as artifacts, ArtifactHost, ArtifactRefusal};
 

@@ -13,8 +13,8 @@
 
 use std::time::{Duration, Instant};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::cancel::RenderCancel;
 use pdfcer_render::{RenderOptions, record_page, render_page_with_view};
 

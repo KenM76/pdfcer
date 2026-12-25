@@ -4,7 +4,7 @@ Embedded files for pdfcer: lists a PDF's document-level attachments (the
 `/EmbeddedFiles` name tree) and its file-attachment annotations, reads and
 extracts their bytes, and turns an untrusted embedded name into a safe file
 name. Adding and removing attachments is `pdfcer-core`'s edit session, which
-re-exports this crate as `pdfcer_core::attachments`.
+re-exports this crate as `pdfcer_attach`.
 
 It also holds `doc_metadata` (the inventory of removable metadata carriers),
 which pdfcer-core re-exports at the same name. `password_history` re-exports

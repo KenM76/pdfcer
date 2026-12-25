@@ -4,7 +4,7 @@
 #![cfg(test)]
 
 use super::{Command, CommandKind, EditSession, ObjectWrite};
-use crate::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
 
 impl EditSession {
     /// Replace object `id`'s value as one command.

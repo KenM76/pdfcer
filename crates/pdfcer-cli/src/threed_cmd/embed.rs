@@ -2,7 +2,7 @@
 //! poster (ISO 32000-1 §13.6.2).
 
 use super::*;
-use pdfcer_core::threed::{PlaceholderReason, RenderedPoster, ThreeDPoster, ThreeDSpec};
+use pdfcer_threed::{PlaceholderReason, RenderedPoster, ThreeDPoster, ThreeDSpec};
 
 /// The arguments of `3d-embed`, borrowed from the parsed command.
 pub(crate) struct EmbedThreeDArgs<'a> {
@@ -24,12 +24,12 @@ pub(crate) struct EmbedThreeDArgs<'a> {
 }
 
 /// Read and import a poster image, or the exit code after the reason.
-fn read_poster(path: &Path) -> Result<pdfcer_core::image_import::ImportedImage, u8> {
+fn read_poster(path: &Path) -> Result<pdfcer_import::image_import::ImportedImage, u8> {
     let bytes = std::fs::read(path).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", path.display());
         exit::IO_ERROR
     })?;
-    pdfcer_core::image_import::import(&bytes).map_err(|err| {
+    pdfcer_import::image_import::import(&bytes).map_err(|err| {
         eprintln!("pdfcer: --poster {}: {err}", path.display());
         exit::EDIT_REFUSED
     })
@@ -42,7 +42,7 @@ type GltfReport = (Vec<String>, usize);
 /// lines and light count when the model was converted, or the exit code
 /// after the reason.
 fn embed_spec(a: &EmbedThreeDArgs<'_>) -> Result<(ThreeDSpec, Option<GltfReport>), u8> {
-    use pdfcer_core::threed::{ThreeDActivation, ThreeDFormat};
+    use pdfcer_threed::{ThreeDActivation, ThreeDFormat};
     let refuse = |what: &str, err: &dyn std::fmt::Display| {
         eprintln!("pdfcer: {what}: {err}");
         exit::EDIT_REFUSED
@@ -189,7 +189,7 @@ fn print_format_lines(format: ThreeDFormatArg, spec: &ThreeDSpec, gltf: Option<&
 fn light_view(
     three_d: &mut pdfcer_core::edit::ThreeDMut<'_>,
     page_index: usize,
-    annot: pdfcer_core::object::ObjId,
+    annot: pdfcer_model::object::ObjId,
     spec: &ThreeDSpec,
     arg: ThreeDLightingArg,
     converted: bool,
@@ -213,8 +213,8 @@ fn light_view(
 }
 
 /// The scheme `arg` names; `auto` is `None`, the engine's automatic rule.
-fn scheme_of(arg: ThreeDLightingArg) -> Option<pdfcer_core::threed::ThreeDLighting> {
-    use pdfcer_core::threed::ThreeDLighting as L;
+fn scheme_of(arg: ThreeDLightingArg) -> Option<pdfcer_threed::ThreeDLighting> {
+    use pdfcer_threed::ThreeDLighting as L;
     Some(match arg {
         ThreeDLightingArg::Auto => return None,
         ThreeDLightingArg::Artwork => L::Artwork,
@@ -319,11 +319,9 @@ pub(crate) fn cmd_set_3d_poster(a: &PosterThreeDArgs<'_>) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let found = pdfcer_core::threed::list_3d(&doc);
+    let found = pdfcer_threed::list_3d(&doc);
     let target = found.get(a.index).and_then(|art| match art.source {
-        pdfcer_core::threed::ThreeDSource::Stream { .. } => {
-            art.annot_id.map(|id| (art.page_index, id))
-        }
+        pdfcer_threed::ThreeDSource::Stream { .. } => art.annot_id.map(|id| (art.page_index, id)),
         _ => None,
     });
     let Some((page_index, annot_id)) = target else {

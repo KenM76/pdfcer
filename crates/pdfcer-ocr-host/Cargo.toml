@@ -27,6 +27,7 @@ thiserror = "2"
 # A stand-in OCR program for this crate's tests: it speaks the Tesseract
 # protocol and reports its own name. Never packaged
 # (tools/package-portable.py ships `pdfcer.exe` only).
+pdfcer-ocr.workspace = true
 [[bin]]
 name = "pdfcer-ocr-test-engine"
 path = "src/bin/pdfcer-ocr-test-engine.rs"

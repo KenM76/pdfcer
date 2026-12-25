@@ -6,17 +6,17 @@ use super::EditError;
 use super::EditSession;
 use super::FormsMut;
 #[cfg(doc)]
-use crate::xfa::XfaFillError;
-use crate::xfa::{MergeOptions, XfaFieldRef, XfaFillOutcome};
+use pdfcer_xfa::XfaFillError;
+use pdfcer_xfa::{MergeOptions, XfaFieldRef, XfaFillOutcome};
 
 impl FormsMut<'_> {
     /// Write `value` into the XFA field (or exclusion group) at template
     /// `path` (child indices from the `template` element, as
-    /// [`crate::xfa::LayoutItem::path`]). One undo entry; committed at Save.
+    /// [`pdfcer_xfa::LayoutItem::path`]). One undo entry; committed at Save.
     ///
     /// The value goes into the data node the field is bound to under `opts`
     /// (XFA 3.3 Ch.9 p.343), so it reads back through
-    /// [`crate::xfa::merge_data`] and any other container sharing that node
+    /// [`pdfcer_xfa::merge_data`] and any other container sharing that node
     /// ([`XfaFillOutcome::shared_with`]) shows it too. Only the `datasets`
     /// text of that node changes; every other byte of the XDP is kept. The
     /// rewritten packet stream is FlateDecode when it had any filter, and
@@ -25,7 +25,7 @@ impl FormsMut<'_> {
     ///
     /// A field bound to nothing gets a data node created, unless
     /// [`MergeOptions::data_creation`] is
-    /// [`crate::xfa::DataCreation::Refuse`]: a value named as the field,
+    /// [`pdfcer_xfa::DataCreation::Refuse`]: a value named as the field,
     /// appended last to the data group of its nearest bound ancestor, with
     /// a data group inserted for each unmatched ancestor subform (XFA 3.3
     /// re-normalization, pp.209-210). A `global` field's value goes under
@@ -36,7 +36,7 @@ impl FormsMut<'_> {
     /// groups (XFA 3.3 p.199). [`XfaFillOutcome::created`] names what was
     /// created, for the caller to disclose.
     ///
-    /// A `multiSelect` choice list ([`crate::xfa::ChoiceOpen::MultiSelect`])
+    /// A `multiSelect` choice list ([`pdfcer_xfa::ChoiceOpen::MultiSelect`])
     /// takes its selections' save values one per line, joined by `'\n'`;
     /// the form preview and the fillable `/V` read the value the same way.
     ///
@@ -69,7 +69,7 @@ impl FormsMut<'_> {
     /// [`Self::fill_xfa_field`] for the container `field` names, which may
     /// be one page instance of a page-background field (decision 229).
     ///
-    /// Under [`crate::xfa::PageBackgroundData::PerPage`] a named field in a
+    /// Under [`pdfcer_xfa::PageBackgroundData::PerPage`] a named field in a
     /// named `pageArea` that is neither `global` nor a data reference keeps
     /// instance `n`'s value at `<record>/<pageArea>[n]/<named
     /// subforms…>/<field>` (gaps G-PB1, G-PB3). Missing groups are created,
@@ -88,7 +88,7 @@ impl FormsMut<'_> {
     /// - [`XfaFillError::PageDataCollision`]: a container outside the page
     ///   set has the `pageArea`'s name;
     /// - [`XfaFillError::Unbound`]: the field is a page-background field
-    ///   under [`crate::xfa::PageBackgroundData::Unbound`], or its
+    ///   under [`pdfcer_xfa::PageBackgroundData::Unbound`], or its
     ///   `pageArea` or a name on the way is not an XML name.
     pub fn fill_xfa_field_at(
         &mut self,

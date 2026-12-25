@@ -2,14 +2,14 @@
 //! `pdfcer-metadata` and these are the public delegators.
 
 use super::{EditError, EditSession, InfoEditOutcome, InfoEntry, InfoField, XmpSyncOptions};
-use crate::object::ObjId;
 use pdfcer_metadata::verbs::{self};
+use pdfcer_model::object::ObjId;
 
 impl EditSession {
     /// Set or clear one standard document-information field (§14.3.3),
     /// keeping the XMP packet in step.
     ///
-    /// `Some(text)` sets it; `None` removes the entry (see [`Dict::remove`](crate::object::Dict::remove)
+    /// `Some(text)` sets it; `None` removes the entry (see [`Dict::remove`](pdfcer_model::object::Dict::remove)
     /// for why removal rather than an explicit `null`). Text is encoded by
     /// [`encode_text_string`](super::encode_text_string). When the catalog
     /// has `/Metadata`, the matching XMP property is set or removed in the

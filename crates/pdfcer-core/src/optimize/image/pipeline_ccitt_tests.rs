@@ -1,14 +1,14 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::image_codec::decode_image_view;
-use crate::object::{Dict, ObjId, Object};
 use crate::optimize::image::{ImageEncode, ImageSkip};
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc, grey, plan, skip};
 use crate::optimize::{OptimizePlan, OptimizedFile, RebuildOptions, SkipReason};
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_image_codec::decode_image_view;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// `N` x `N` packed 1-bit rows: short ink dashes on a 1-valued
 /// background, or the complement when `invert`.

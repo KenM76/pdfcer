@@ -24,7 +24,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use pdfcer_core::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 fn name(s: &str) -> Name {
     Name(s.as_bytes().to_vec())

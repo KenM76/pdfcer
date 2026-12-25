@@ -10,7 +10,7 @@ use pdfcer_core::text_edit::model::{
     RichTextSources,
 };
 use pdfcer_core::text_edit::{EditableTextModel, reflow_recognition_options};
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 /// What `copy-text -o` writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -94,7 +94,7 @@ fn rich_pages(input: &Path, pages_spec: &str) -> Result<RichText, u8> {
         eprintln!("pdfcer: {}: {err}", input.display());
         exit_code_for_doc(&err)
     })?;
-    let pages = pdfcer_core::page_tree::pages(&doc).map_err(|err| {
+    let pages = pdfcer_model::page_tree::pages(&doc).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", input.display());
         exit::RUNTIME_ERROR
     })?;
@@ -102,8 +102,7 @@ fn rich_pages(input: &Path, pages_spec: &str) -> Result<RichText, u8> {
         eprintln!("pdfcer: {}: --pages {message}", input.display());
         exit::EDIT_REFUSED
     })?;
-    let (settings, report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+    let (settings, report) = pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&report);
     let options = ExtractOptions::default()
         .with_word_gap_ratio(settings.word_gap_ratio)

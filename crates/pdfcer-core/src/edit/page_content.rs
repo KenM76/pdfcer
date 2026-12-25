@@ -9,7 +9,7 @@ impl EditSession {
         page_index: usize,
         clip: &crate::vector::ObjectClip,
         at: crate::vector::Matrix,
-    ) -> Result<(PasteOutcome, Vec<crate::dimension::Resolved>), EditError> {
+    ) -> Result<(PasteOutcome, Vec<pdfcer_dimension::Resolved>), EditError> {
         paste::paste_objects_unlayered(self, page_index, clip, at).map_err(EditError::from)
     }
 
@@ -104,7 +104,7 @@ impl EditSession {
         page: &Page,
     ) -> Result<
         (
-            std::sync::Arc<crate::content::ContentStream>,
+            std::sync::Arc<pdfcer_model::content::ContentStream>,
             std::sync::Arc<Vec<crate::text_edit::edit::OpRec>>,
         ),
         crate::text_edit::EditError,
@@ -123,7 +123,7 @@ impl EditSession {
         page: &Page,
     ) -> Result<
         (
-            std::sync::Arc<crate::content::ContentStream>,
+            std::sync::Arc<pdfcer_model::content::ContentStream>,
             std::sync::Arc<crate::vector::PageObjects>,
         ),
         EditError,
@@ -139,10 +139,10 @@ impl EditSession {
         page: &Page,
     ) -> Result<
         (
-            std::sync::Arc<crate::content::ContentStream>,
+            std::sync::Arc<pdfcer_model::content::ContentStream>,
             std::sync::Arc<crate::vector::PageObjects>,
         ),
-        crate::content::ContentError,
+        pdfcer_model::content::ContentError,
     > {
         self.page_memo.content_and_objects(&self.core, page)
     }

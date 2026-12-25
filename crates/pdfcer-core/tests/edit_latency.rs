@@ -33,10 +33,10 @@
 use std::path::Path;
 use std::time::Instant;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::{Matrix, decompose_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 
 /// Decompose page 0 of `session`'s CURRENT (edited) view.
 ///

@@ -13,7 +13,7 @@
 //! burned into their pages first.
 
 use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
-use pdfcer_core::page_tree::Rect as PdfRect;
+use pdfcer_model::page_tree::Rect as PdfRect;
 
 use crate::imposition::{
     self, Binding, BookletBands, BookletSpec, BookletSubset, ImpositionError, NUpGrid, NUpSpec,
@@ -292,7 +292,7 @@ impl Src {
 ///
 /// ```
 /// use pdfcer_core::edit::EditSession;
-/// use pdfcer_core::page_tree::Rect;
+/// use pdfcer_model::page_tree::Rect;
 /// use pdfcer_core::text_edit::blank_document;
 /// use pdfcer_print::compose::{compose, Paper, Request, Shape};
 /// use pdfcer_print::{Orientation, ScaleMode};
@@ -344,7 +344,7 @@ pub fn compose(
 /// Burn the printable annotations of `sequence` into their pages, and the
 /// form fields when every widget prints. Returns what was left out.
 fn burn_annotations(source: &mut EditSession, sequence: &[usize]) -> Vec<String> {
-    use pdfcer_core::annot::AnnotFlags;
+    use pdfcer_annot::annot::AnnotFlags;
     let Ok(pages) = source.pages() else {
         return Vec::new();
     };
@@ -352,7 +352,7 @@ fn burn_annotations(source: &mut EditSession, sequence: &[usize]) -> Vec<String>
     let (mut kept, mut widgets_print, mut has_widgets) = (0usize, true, false);
     for &i in sequence {
         let Some(page) = pages.get(i) else { continue };
-        let annots = pdfcer_core::annot::page_annotations(&source.graph(), page.id);
+        let annots = pdfcer_annot::annot::page_annotations(&source.graph(), page.id);
         let mut burn = Vec::new();
         for a in &annots {
             if a.is_widget() {
@@ -647,7 +647,7 @@ fn build(
         )?;
     }
     target
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .map(|(bytes, _)| bytes)
         .map_err(engine)
 }
@@ -703,7 +703,7 @@ fn place_strokes(
     svg: &str,
     media: (f64, f64),
 ) -> Result<(), ComposeError> {
-    let imported = pdfcer_core::svg_import::import(svg.as_bytes()).map_err(engine)?;
+    let imported = pdfcer_import::svg_import::import(svg.as_bytes()).map_err(engine)?;
     let whole = PdfRect::from_corners(0.0, 0.0, media.0, media.1);
     target
         .add_svg(index, whole, &imported)

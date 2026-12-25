@@ -53,10 +53,10 @@
 
 use std::io::Write as _;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession, InfoField};
-use pdfcer_core::object::{ObjId, Object, Provenance};
-use pdfcer_core::writer::{DirtySet, ProducerPolicy, SaveOptions, save_full, save_incremental};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object, Provenance};
+use pdfcer_model::writer::{DirtySet, ProducerPolicy, SaveOptions, save_full, save_incremental};
 
 // ---------------------------------------------------------------------------
 // Fixture builders
@@ -289,7 +289,7 @@ fn file_id(doc: &Document) -> Option<(Vec<u8>, Vec<u8>)> {
 }
 
 fn page_rotation(doc: &Document, index: usize) -> u16 {
-    pdfcer_core::page_tree::pages(doc).unwrap()[index].rotate
+    pdfcer_model::page_tree::pages(doc).unwrap()[index].rotate
 }
 
 fn title(doc: &Document) -> Option<String> {

@@ -21,9 +21,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::content::ContentStream;
 use pdfcer_core::export::dxf::{DxfOptions, DxfText, DxfUnits, DxfVersion, write_dxf};
 use pdfcer_core::vector::{Matrix, NoXObjects, PageObjects, decompose};
+use pdfcer_model::content::ContentStream;
 
 /// Decompose an inline content stream — no fonts needed, this is geometry.
 fn model(src: &[u8]) -> PageObjects {
@@ -641,7 +641,9 @@ fn the_declared_version_matches_the_entities_actually_emitted() {
 /// content streams above — has a resource dictionary and therefore a font,
 /// which is what makes runs exist at all.
 fn export_fixture(name: &str, opts: &DxfOptions) -> (String, pdfcer_core::export::dxf::DxfOutcome) {
-    use pdfcer_core::{document::Document, page_tree, vector};
+    use pdfcer_core::vector;
+    use pdfcer_model::document::Document;
+    use pdfcer_model::page_tree;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/text")
         .join(name);

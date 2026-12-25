@@ -4,14 +4,14 @@
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)] // a panic here is the test failing
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession, XfaSignatures};
-use pdfcer_core::filters::decode_stream;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::pages;
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::xfa::{
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::pages;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_xfa::{
     LayoutOptions, MergeOptions, MergedForm, PaintOptions, XfaFormKind, XfaLayout, form_kind,
     layout_template, merge_data, read_template, read_xdp,
 };
@@ -78,7 +78,7 @@ fn materialize(s: &mut EditSession, doc: &Document) -> Result<usize, EditError> 
             &merged.template,
             &layout.pages,
             &PaintOptions::new(),
-            &pdfcer_core::xfa::XfaFonts::new(),
+            &pdfcer_xfa::XfaFonts::new(),
             XfaSignatures::Refuse,
         )
         .map(|o| o.pages_written)
@@ -119,7 +119,7 @@ fn the_computed_pages_replace_the_placeholder_and_survive_save() {
             &merged.template,
             &layout.pages,
             &PaintOptions::new(),
-            &pdfcer_core::xfa::XfaFonts::new(),
+            &pdfcer_xfa::XfaFonts::new(),
             XfaSignatures::Refuse,
         )
         .unwrap();
@@ -217,7 +217,7 @@ fn signatures_are_removed_when_asked() {
             &merged.template,
             &layout.pages,
             &PaintOptions::new(),
-            &pdfcer_core::xfa::XfaFonts::new(),
+            &pdfcer_xfa::XfaFonts::new(),
             XfaSignatures::Remove,
         )
         .unwrap();

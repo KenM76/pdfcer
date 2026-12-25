@@ -3,12 +3,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::decoration::{DecorationMetrics, DecorationSet, StrikeSource};
 use pdfcer_core::text_edit::{FormatOptions, FormatReport, FormatRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 const CONTENT: &str = "BT /F1 12 Tf 1 0 0 1 72 700 Tm (Hello) Tj ET";
 
@@ -128,7 +128,7 @@ fn decorated(set: DecorationSet, metrics: Option<DecorationMetrics>) -> String {
         .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let cs = ContentStream::from_page(&doc.view(), &pages[0]).unwrap();
     String::from_utf8(cs.buf).unwrap()
 }

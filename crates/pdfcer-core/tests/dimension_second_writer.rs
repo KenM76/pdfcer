@@ -9,11 +9,11 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionId, DimensionKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::Object;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionId, DimensionKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 const GROUP_PLAN: &str =
     "<< /Id 0 /Name (Plan) /Unit (mm) /Scale /never /Frac /decimal /Places 2 >>";
@@ -130,8 +130,8 @@ fn a_text_string_group_name_decodes_and_writes_back_as_one() {
             .name,
         "\u{c9}bauche"
     );
-    let written = pdfcer_core::dimension::serialize_model(&s.dimensions().dimension_model());
-    let back = pdfcer_core::dimension::deserialize_model(&written).unwrap();
+    let written = pdfcer_dimension::serialize_model(&s.dimensions().dimension_model());
+    let back = pdfcer_dimension::deserialize_model(&written).unwrap();
     assert_eq!(back.group(DEFAULT_GROUP_ID).unwrap().name, "\u{c9}bauche");
     let Object::Dict(d) = &written else { panic!() };
     let Some(Object::Array(groups)) = d.get(b"Groups") else {

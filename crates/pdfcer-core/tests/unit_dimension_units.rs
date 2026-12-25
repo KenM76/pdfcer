@@ -1,4 +1,4 @@
-//! Tests for `pdfcer_core::dimension::units`, run against its public API.
+//! Tests for `pdfcer_dimension::units`, run against its public API.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -7,7 +7,7 @@
     clippy::float_cmp
 )]
 
-use pdfcer_core::dimension::units::*;
+use pdfcer_dimension::units::*;
 
 // ---- decimal formatting across the metric/decimal units ----
 

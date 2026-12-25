@@ -12,13 +12,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::settings::StylePolicy;
 use pdfcer_core::text_edit::{
     FontSelector, FormatError, FormatOptions, FormatRequest, StyleRung, StyleSynthesis,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_settings::StylePolicy;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

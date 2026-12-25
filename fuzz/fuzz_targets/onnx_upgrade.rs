@@ -1,4 +1,4 @@
-//! Fuzz target: the ONNX opset upgrader (`pdfcer_core::ocr::onnx_upgrade`).
+//! Fuzz target: the ONNX opset upgrader (`pdfcer_ocr::onnx_upgrade`).
 //!
 //! Model files are operator-supplied, so their bytes are untrusted.
 //! Invariant: `upgrade` returns `Ok` or `UpgradeError` and never panics; a
@@ -8,7 +8,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::ocr::onnx_upgrade::{UpgradeError, upgrade};
+use pdfcer_ocr::onnx_upgrade::{UpgradeError, upgrade};
 
 fuzz_target!(|data: &[u8]| {
     let Ok(up) = upgrade(data.to_vec()) else {

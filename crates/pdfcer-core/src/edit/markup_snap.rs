@@ -4,9 +4,9 @@
 use std::collections::BTreeSet;
 
 use super::{EditError, EditSession};
-use crate::object::ObjId;
-use crate::page_tree::Page;
 use crate::vector::{PageObjects, SnapGeometry};
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Page;
 
 impl EditSession {
     /// The snap targets of **every** object on `page_index`, for

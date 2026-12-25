@@ -61,10 +61,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::edit::{
     LineSplitOptions, plan_split_text_object, text_object_line_split_points,
     text_object_split_points, text_runs_share_a_line, text_split_refusal,
@@ -73,7 +70,10 @@ use pdfcer_core::vector::{
     Matrix, SplitGranularity, TextBoundsBasis, TextObject, VectorEditError, VectorObject,
     decompose_page,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 
 /// How many whitespace-separated tokens of `out` are exactly `op`.
 ///

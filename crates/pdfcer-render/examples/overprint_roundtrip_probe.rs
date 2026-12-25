@@ -28,7 +28,7 @@
 //! Run: `cargo run -p pdfcer-render --example overprint_roundtrip_probe`
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::color::cmyk_to_srgb_with;
+use pdfcer_color::color::cmyk_to_srgb_with;
 use pdfcer_render::overprint::rgb_to_cmyk;
 
 /// The zero/nonzero pattern Table 149 branches on, as four bits.

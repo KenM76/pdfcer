@@ -47,12 +47,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::content::ContentStream;
 use pdfcer_core::vector::{
     Handle, Matrix, NoXObjects, Point, VectorObject, anchor_count, decompose, plan_delete,
     plan_delete_node, plan_delete_subpath, plan_move, plan_move_handle, plan_move_node,
     plan_move_subpath,
 };
+use pdfcer_model::content::ContentStream;
 
 /// A spread of page-space deltas, from tame to hostile.
 const DELTAS: [(f64, f64); 5] = [

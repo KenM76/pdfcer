@@ -8,13 +8,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::font_embed::FontEmbedPlan;
-use pdfcer_core::settings::StylePolicy;
 use pdfcer_core::text_edit::{FormatOptions, FormatRequest, StyleRung, StyleSynthesis};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::font_embed::FontEmbedPlan;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::subset::plan_subset;
+use pdfcer_settings::StylePolicy;
 
 /// The synthetic donor carrying outlines for exactly `A`, `B`, `C`.
 fn donor_bytes() -> Vec<u8> {
@@ -93,8 +93,8 @@ fn saved(s: &EditSession) -> Vec<u8> {
 
 fn page0_text(bytes: &[u8]) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    pdfcer_core::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
         .unwrap()
         .sourced_text()
 }
@@ -290,7 +290,7 @@ fn a_donor_embeds_into_a_form_xobjects_own_resources() {
 
     let out = saved(&s);
     let doc = Document::from_bytes(out.clone()).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     assert!(
         pages[0].resources.get(b"Font").is_none(),
         "the page gained no /Font: the run is the form's"

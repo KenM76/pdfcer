@@ -19,10 +19,10 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{BlockRecognitionOptions, EditableTextModel, TextPosition};
-use pdfcer_core::text_extract::{self, ContentStreamRef, ExtractOptions, PageText, TextColor};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ContentStreamRef, ExtractOptions, PageText, TextColor};
 
 /// The multi-column fixture path.
 fn fixture() -> PathBuf {

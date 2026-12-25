@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::richtext::{self, Align, FlatText, Run, Stretch, Style};
+use pdfcer_forms::richtext::{self, Align, FlatText, Run, Stretch, Style};
 
 #[test]
 fn consumer_built_runs_round_trip_through_the_writer() {

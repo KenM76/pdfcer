@@ -40,3 +40,5 @@ publish = false
 # compile (rather than silently drifting) if their APIs change under it.
 pdfcer-core = { path = "../../crates/pdfcer-core" }
 pdfcer-render = { path = "../../crates/pdfcer-render" }
+pdfcer-annot = { path = "../../crates/pdfcer-annot" }
+pdfcer-model = { path = "../../crates/pdfcer-model" }

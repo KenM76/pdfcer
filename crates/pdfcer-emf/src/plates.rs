@@ -16,9 +16,9 @@
 //! per plate. A patch whose pixels are bare paper is written as a clip
 //! exclusion only and not counted.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::Page;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{BlendMode, Pixmap};
 
 use super::patch::{Plan, PxRect, contains, merge, px_rect};
@@ -170,7 +170,7 @@ pub enum PlateMetafileError {
 /// # Examples
 ///
 /// ```no_run
-/// # fn f(doc: &pdfcer_core::document::Document, page: &pdfcer_core::page_tree::Page)
+/// # fn f(doc: &pdfcer_model::document::Document, page: &pdfcer_model::page_tree::Page)
 /// # -> Result<(), pdfcer_render::RenderError> {
 /// use pdfcer_render::RenderOptions;
 /// use pdfcer_emf::{EmfOptions, EmfPlates, export_emf_plates};

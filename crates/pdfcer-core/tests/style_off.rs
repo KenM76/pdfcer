@@ -3,14 +3,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::synth::{detect, detect_at, shear_into, shear_of};
 use pdfcer_core::text_edit::{
     FormatError, FormatOptions, FormatRequest, StyleRung, StyleSynthesis, StyleTarget,
 };
-use pdfcer_core::text_extract::{ExtractOptions, GlyphProvenance, extract_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, GlyphProvenance, extract_page};
 
 fn pdf(objects: &[(u32, String)]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
@@ -92,7 +92,7 @@ fn saved(s: &EditSession) -> Vec<u8> {
 /// The provenance of the first glyph of "hello" on page 0 of `bytes`.
 fn first_glyph(bytes: Vec<u8>) -> GlyphProvenance {
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(&doc, &pages[0], 0, &opts).unwrap();
     let run = page.runs.iter().find(|r| r.text.contains('h')).unwrap();

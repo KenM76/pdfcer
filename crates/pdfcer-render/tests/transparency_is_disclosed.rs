@@ -48,8 +48,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 /// Assemble a classic single-page PDF with a correct xref table.
@@ -867,7 +867,7 @@ stream
     // RGB triple, so that a future re-calibration of the CMYK table moves
     // the fixture and the renderer together instead of breaking this test
     // for a reason that has nothing to do with compositing.
-    let want = pdfcer_core::color::cmyk_to_srgb_with(
+    let want = pdfcer_color::color::cmyk_to_srgb_with(
         pdfcer_color::color::CmykIntent::default(),
         1.0,
         0.0,

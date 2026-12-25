@@ -8,14 +8,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
-    CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle,
-};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CentreMarkHost, CentreMarkOutcome, EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 fn hello() -> EditSession {
@@ -51,7 +49,7 @@ fn save(s: &EditSession) -> Vec<u8> {
     s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0
 }
 
-fn annot_of(bytes: Vec<u8>, id: ObjId) -> (pdfcer_core::object::Dict, String) {
+fn annot_of(bytes: Vec<u8>, id: ObjId) -> (pdfcer_model::object::Dict, String) {
     let doc = Document::from_bytes(bytes).unwrap();
     let Object::Dict(annot) = doc.get(id).unwrap().value.clone() else {
         panic!("not a dict");
@@ -64,7 +62,7 @@ fn annot_of(bytes: Vec<u8>, id: ObjId) -> (pdfcer_core::object::Dict, String) {
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
     let text =
-        String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+        String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
             .into_owned();
     (annot, text)
 }

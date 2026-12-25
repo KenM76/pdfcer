@@ -1,4 +1,4 @@
-//! Fuzz target: **GIF import** (`pdfcer_core::image_import::import` on GIF
+//! Fuzz target: **GIF import** (`pdfcer_import::image_import::import` on GIF
 //! input, which routes to `image_import::gif`).
 //!
 //! The LZW codec is weezl's; what is aimed at here is pdfcer's own glue: the
@@ -19,8 +19,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::filters::flate;
-use pdfcer_core::image_import::{self, ImageFormat, ImportColorSpace};
+use pdfcer_import::image_import::{self, ImageFormat, ImportColorSpace};
+use pdfcer_model::filters::flate;
 
 /// Above this many pixels the streams are not re-inflated, for throughput;
 /// the dimension ceiling is enforced before any of this either way.

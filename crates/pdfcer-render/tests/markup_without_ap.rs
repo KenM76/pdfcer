@@ -3,7 +3,7 @@
 //! when that would need guessing. Nothing is written to the file.
 
 use crate::named_icon_without_ap::{ink, no_ap_pdf, no_ap_pdf_with_catalog, render};
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{FreeTextC, MarkupWithoutAp, RenderOptions, RenderedPage};
 
 fn one(annot: &str) -> RenderedPage {
@@ -139,7 +139,7 @@ fn the_blank_setting_leaves_it_out() {
         1,
     );
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let options = RenderOptions::default().with_markup_without_ap(MarkupWithoutAp::Blank);
     let out = pdfcer_render::render_page_with(&doc, &pages[0], 1.0, &options).unwrap();
     assert_eq!(ink(&out), 0);
@@ -195,7 +195,7 @@ fn notes(out: &RenderedPage) -> String {
 
 fn render_with(bytes: Vec<u8>, options: &RenderOptions) -> RenderedPage {
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     pdfcer_render::render_page_with(&doc, &pages[0], 1.0, options).unwrap()
 }
 

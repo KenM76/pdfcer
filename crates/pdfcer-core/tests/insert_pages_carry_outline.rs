@@ -2,11 +2,11 @@
 //! the inserted pages (ISO 32000-1 §12.3.3) and its named destinations
 //! naming them (§12.3.2.3) arrive in the same command as the pages.
 
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::read_outline;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::outline::read_outline;
 use pdfcer_core::pageops::{DestinationResolver, InsertOptions, InsertPosition, InsertedOutline};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 const BASIC: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

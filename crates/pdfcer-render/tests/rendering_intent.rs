@@ -37,8 +37,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::render_page;
 
 /// Build a one-page document whose content stream is `content`, with two
@@ -174,7 +174,7 @@ fn a_page_that_names_no_intent_counts_none() {
 /// silently.
 #[test]
 fn the_four_names_resolve_and_an_unknown_one_falls_back() {
-    use pdfcer_core::color::RenderingIntent as R;
+    use pdfcer_color::color::RenderingIntent as R;
     assert_eq!(
         R::from_name(b"AbsoluteColorimetric"),
         R::AbsoluteColorimetric
@@ -214,7 +214,7 @@ fn the_four_names_resolve_and_an_unknown_one_falls_back() {
 /// what turns it back into a fact.
 #[test]
 fn an_image_intent_overrides_the_graphics_state() {
-    use pdfcer_core::color::{RenderingIntent as R, image_intent};
+    use pdfcer_color::color::{RenderingIntent as R, image_intent};
 
     let gs = R::Saturation;
     // Absent: the graphics state survives. NOT the type default.

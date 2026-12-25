@@ -2,10 +2,10 @@
 //! optionally with each element's painted bounds (`--painted-bounds`).
 
 use super::*;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::structure_bounds::{NoBoundsReason, PaintedBounds, UnboundedElement};
-use pdfcer_core::structure_tree::{StructKid, StructTreatment, StructureTree};
-use pdfcer_core::text_extract::ContentStreamRef;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_text::structure_bounds::{NoBoundsReason, PaintedBounds, UnboundedElement};
+use pdfcer_text::structure_tree::{StructKid, StructTreatment, StructureTree};
+use pdfcer_text::text_extract::ContentStreamRef;
 
 /// The painted-bounds pass, when `--painted-bounds` asked for it.
 struct Painted {
@@ -27,7 +27,7 @@ impl Painted {
 ///
 /// Text output is one element per line, indented by depth:
 /// `<type>[ (<raw>)] p<page> "<text>"`. `--json` carries every field of
-/// `pdfcer_core::structure_tree::StructElement` plus the element's text and
+/// `pdfcer_text::structure_tree::StructElement` plus the element's text and
 /// per-page boxes. Diagnostic notes go to stderr; the result line is on
 /// stdout after the payload (or alone with `-o`).
 ///
@@ -44,9 +44,9 @@ pub(crate) fn cmd_extract_tags(
     json: bool,
     painted_bounds: bool,
 ) -> u8 {
-    use pdfcer_core::structure_bounds::read_painted_bounds;
-    use pdfcer_core::structure_tree::read_structure_tree;
-    use pdfcer_core::text_extract::ExtractOptions;
+    use pdfcer_text::structure_bounds::read_painted_bounds;
+    use pdfcer_text::structure_tree::read_structure_tree;
+    use pdfcer_text::text_extract::ExtractOptions;
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -374,8 +374,8 @@ fn element_json(tree: &StructureTree, i: usize, painted: Option<&Painted>) -> St
 /// one result line, see the subcommand's help. A page out of range or a
 /// non-finite coordinate is a usage error.
 pub(crate) fn cmd_tag_at(input: &Path, page: usize, x: f64, y: f64, tolerance: f64) -> u8 {
-    use pdfcer_core::structure_tree::read_structure_tree;
-    use pdfcer_core::text_extract::ExtractOptions;
+    use pdfcer_text::structure_tree::read_structure_tree;
+    use pdfcer_text::text_extract::ExtractOptions;
 
     if !(x.is_finite() && y.is_finite() && tolerance.is_finite() && tolerance >= 0.0) {
         eprintln!("pdfcer: tag-at: --x, --y and --tolerance must be finite, --tolerance >= 0");
@@ -389,7 +389,7 @@ pub(crate) fn cmd_tag_at(input: &Path, page: usize, x: f64, y: f64, tolerance: f
         }
     };
     let view = doc.view();
-    let count = pdfcer_core::page_tree::pages_in(&view).map_or(0, |p| p.len());
+    let count = pdfcer_model::page_tree::pages_in(&view).map_or(0, |p| p.len());
     if page == 0 || page > count {
         eprintln!("pdfcer: tag-at: --page {page} is outside 1..={count}");
         return crate::print_output::USAGE;

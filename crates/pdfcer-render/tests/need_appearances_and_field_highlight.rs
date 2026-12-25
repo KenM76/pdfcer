@@ -4,9 +4,9 @@
 //! fillable widgets (Table 221 bits 1 and 2), off by default and never on a
 //! print render.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::{
     FieldHighlight, NeedAppearances, RenderOptions, RenderedPage, render_page_with_view,
 };
@@ -80,7 +80,7 @@ fn stale_form_pdf(need_appearances: bool) -> Vec<u8> {
 
 fn render_with(bytes: Vec<u8>, options: &RenderOptions) -> RenderedPage {
     let doc = Document::from_bytes(bytes).expect("the fixture loads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     render_page_with_view(&doc.view(), &pages[0], 1.0, options).expect("the page renders")
 }
 

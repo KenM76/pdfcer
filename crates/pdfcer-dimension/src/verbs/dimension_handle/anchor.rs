@@ -63,7 +63,7 @@ impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// # use pdfcer_core::dimension::{Anchor, AnchorRole, DimensionId};
+    /// # use crate::{Anchor, AnchorRole, DimensionId};
     /// # use pdfcer_core::edit::EditSession;
     /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
     /// // Point 0 of ce dimension 3 follows the centre of mark 1.

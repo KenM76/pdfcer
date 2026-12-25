@@ -14,10 +14,10 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{EditError, EditOptions, EditRequest, RInvTrigger};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -34,12 +34,12 @@ fn session() -> EditSession {
 fn page_text(s: &EditSession) -> String {
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    let text = pdfcer_core::text_extract::extract_page(
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    let text = pdfcer_text::text_extract::extract_page(
         &doc,
         &pages[0],
         0,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .unwrap();
     text.runs
@@ -134,9 +134,9 @@ fn a_map_with_nothing_invertible_still_refuses_the_whole_font() {
 fn page_codes(s: &EditSession) -> Vec<u32> {
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    let opts = pdfcer_core::text_extract::ExtractOptions::default();
-    let page = pdfcer_core::text_extract::extract_page(&doc, &pages[0], 0, &opts).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    let opts = pdfcer_text::text_extract::ExtractOptions::default();
+    let page = pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &opts).unwrap();
     page.runs
         .iter()
         .flat_map(|r| r.glyphs.iter().map(|g| g.code))
@@ -144,12 +144,12 @@ fn page_codes(s: &EditSession) -> Vec<u32> {
 }
 
 /// The operator span of the glyph drawn with `code`, the way a shell gets one.
-fn operator_span_of(s: &EditSession, code: u32) -> pdfcer_core::span::ByteSpan {
+fn operator_span_of(s: &EditSession, code: u32) -> pdfcer_model::span::ByteSpan {
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    let opts = pdfcer_core::text_extract::ExtractOptions::default().with_provenance(true);
-    let page = pdfcer_core::text_extract::extract_page(&doc, &pages[0], 0, &opts).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    let opts = pdfcer_text::text_extract::ExtractOptions::default().with_provenance(true);
+    let page = pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &opts).unwrap();
     page.runs
         .iter()
         .flat_map(|r| r.glyphs.iter())

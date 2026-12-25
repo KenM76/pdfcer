@@ -5,12 +5,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use crate::export_emf::{DPI, assert_well_formed, count, page, record_offsets};
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_emf::{
     EmfOptions, EmfPlate, EmfPlates, PlateMetafileError, PlateRaster, export_emf_plates,
     export_emf_plates_strict, walk_records,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderOptions;
 
 /// Separation SpotA: alternate M = 1.

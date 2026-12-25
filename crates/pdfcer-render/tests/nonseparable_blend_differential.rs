@@ -362,8 +362,8 @@ fn page_with_blend(mode: &str) -> Vec<u8> {
 }
 
 fn centre_pixel(bytes: Vec<u8>) -> (u8, u8, u8) {
-    let doc = pdfcer_core::document::Document::from_bytes(bytes).expect("fixture parses");
-    let page = pdfcer_core::page_tree::pages(&doc)
+    let doc = pdfcer_model::document::Document::from_bytes(bytes).expect("fixture parses");
+    let page = pdfcer_model::page_tree::pages(&doc)
         .expect("page tree")
         .remove(0);
     let r = pdfcer_render::render_page(&doc, &page, 1.0).expect("renders");
@@ -464,8 +464,8 @@ stream
 }
 
 fn diagnostics(bytes: Vec<u8>) -> pdfcer_render::Diagnostics {
-    let doc = pdfcer_core::document::Document::from_bytes(bytes).expect("fixture parses");
-    let page = pdfcer_core::page_tree::pages(&doc)
+    let doc = pdfcer_model::document::Document::from_bytes(bytes).expect("fixture parses");
+    let page = pdfcer_model::page_tree::pages(&doc)
         .expect("page tree")
         .remove(0);
     pdfcer_render::render_page(&doc, &page, 1.0)

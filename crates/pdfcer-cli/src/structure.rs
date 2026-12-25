@@ -1,4 +1,5 @@
 use super::*;
+use pdfcer_structure::structure::Storage;
 
 /// **Print one object's internal structure** (`Pass 193.0`).
 ///
@@ -8,7 +9,7 @@ use super::*;
 /// meant hand-decompressing the file in a throwaway script.
 ///
 /// Read-only. Every bound is disclosed in the output rather than applied
-/// silently — see `pdfcer_core::structure` for why each exists.
+/// silently — see `pdfcer_structure::structure` for why each exists.
 pub(crate) fn cmd_dump_object(
     input: &Path,
     id: u32,
@@ -24,14 +25,14 @@ pub(crate) fn cmd_dump_object(
             return exit_code_for_doc(&err);
         }
     };
-    let target = pdfcer_core::object::ObjId::new(id, generation);
-    let options = pdfcer_core::structure::DumpOptions::default()
+    let target = pdfcer_model::object::ObjId::new(id, generation);
+    let options = pdfcer_structure::structure::DumpOptions::default()
         .with_depth(depth)
         .with_streams(streams.into())
         .with_max_stream_bytes(max_stream_bytes);
     // The physical fact first, because it is the one the logical dump hides
     // and the one that explains why an object was invisible to a text search.
-    let inv = pdfcer_core::structure::inventory(&doc);
+    let inv = pdfcer_structure::structure::inventory(&doc);
     if let Some(row) = inv.objects.iter().find(|r| r.id == target) {
         println!("% {} — {}", row.id, describe_storage(row.storage));
         if !row.referenced_by.is_empty() {
@@ -45,7 +46,7 @@ pub(crate) fn cmd_dump_object(
     }
     print!(
         "{}",
-        pdfcer_core::structure::render_object(&doc, doc.bytes(), target, &options)
+        pdfcer_structure::structure::render_object(&doc, doc.bytes(), target, &options)
     );
     exit::SUCCESS
 }
@@ -72,14 +73,14 @@ pub(crate) fn cmd_dump_structure(
             return exit::RUNTIME_ERROR;
         }
     };
-    let options = pdfcer_core::structure::DumpOptions::default()
+    let options = pdfcer_structure::structure::DumpOptions::default()
         .with_max_objects(max_objects)
         .with_streams(streams.into())
         .with_max_stream_bytes(max_stream_bytes);
     println!("% walk from {start}");
     print!(
         "{}",
-        pdfcer_core::structure::walk(&doc, doc.bytes(), start, &options)
+        pdfcer_structure::structure::walk(&doc, doc.bytes(), start, &options)
     );
     exit::SUCCESS
 }
@@ -91,10 +92,10 @@ pub(crate) fn cmd_dump_structure(
 /// only what was rejected, because a rejected spec is usually a guess at the
 /// syntax.
 pub(crate) fn resolve_dump_root(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     spec: &str,
-) -> Result<pdfcer_core::object::ObjId, String> {
-    use pdfcer_core::object::ObjId;
+) -> Result<pdfcer_model::object::ObjId, String> {
+    use pdfcer_model::object::ObjId;
     let spec = spec.trim();
     if spec.eq_ignore_ascii_case("catalog") {
         return doc
@@ -107,7 +108,7 @@ pub(crate) fn resolve_dump_root(
         let n: usize = rest
             .parse()
             .map_err(|_| format!("`page:{rest}` — expected a 1-based page number"))?;
-        let pages = pdfcer_core::page_tree::pages(doc).map_err(|e| format!("page tree: {e}"))?;
+        let pages = pdfcer_model::page_tree::pages(doc).map_err(|e| format!("page tree: {e}"))?;
         let idx = n
             .checked_sub(1)
             .ok_or_else(|| "page numbers are 1-based; `page:0` does not exist".to_owned())?;
@@ -130,8 +131,7 @@ pub(crate) fn resolve_dump_root(
 }
 
 /// One object's storage, in the operator's terms.
-pub(crate) fn describe_storage(s: pdfcer_core::structure::Storage) -> String {
-    use pdfcer_core::structure::Storage;
+pub(crate) fn describe_storage(s: Storage) -> String {
     match s {
         Storage::AtOffset { offset, generation } => {
             format!("at byte offset {offset} (generation {generation})")
@@ -163,7 +163,7 @@ pub(crate) fn cmd_list_objects(
             return exit_code_for_doc(&err);
         }
     };
-    let layout = pdfcer_core::structure::layout(&doc);
+    let layout = pdfcer_structure::structure::layout(&doc);
     println!("version={}", layout.version);
     println!("xref_style={}", layout.xref_style);
     println!("startxref={}", layout.startxref);
@@ -197,7 +197,7 @@ pub(crate) fn cmd_list_objects(
         return exit::SUCCESS;
     }
 
-    let inv = pdfcer_core::structure::inventory(&doc);
+    let inv = pdfcer_structure::structure::inventory(&doc);
     println!();
     for row in &inv.objects {
         if let Some(want) = filter_type
@@ -208,12 +208,12 @@ pub(crate) fn cmd_list_objects(
         let ty = row.type_name.as_deref().unwrap_or("-");
         let sub = row.subtype.as_deref().unwrap_or("-");
         let storage = match row.storage {
-            pdfcer_core::structure::Storage::AtOffset { offset, .. } => format!("offset:{offset}"),
-            pdfcer_core::structure::Storage::InObjectStream { container, index } => {
+            Storage::AtOffset { offset, .. } => format!("offset:{offset}"),
+            Storage::InObjectStream { container, index } => {
                 format!("objstm:{container}[{index}]")
             }
-            pdfcer_core::structure::Storage::Free { .. } => "free".to_owned(),
-            pdfcer_core::structure::Storage::Unindexed => "unindexed".to_owned(),
+            Storage::Free { .. } => "free".to_owned(),
+            Storage::Unindexed => "unindexed".to_owned(),
         };
         let bytes = row
             .stream_bytes
@@ -255,7 +255,7 @@ pub(crate) fn cmd_export_structure(input: &Path, output: &Path) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let bytes = match pdfcer_core::editable::export(&doc) {
+    let bytes = match pdfcer_model::editable::export(&doc) {
         Ok(b) => b,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -266,7 +266,7 @@ pub(crate) fn cmd_export_structure(input: &Path, output: &Path) -> u8 {
         eprintln!("pdfcer: {}: {err}", output.display());
         return exit::IO_ERROR;
     }
-    let layout = pdfcer_core::structure::layout(&doc);
+    let layout = pdfcer_structure::structure::layout(&doc);
     println!(
         "exported {} -> {} objects={} bytes={} objstm_expanded={}",
         input.display(),
@@ -281,8 +281,8 @@ pub(crate) fn cmd_export_structure(input: &Path, output: &Path) -> u8 {
     exit::SUCCESS
 }
 
-fn print_import_report(report: &pdfcer_core::editable::ImportReport) {
-    use pdfcer_core::editable::ExportBase;
+fn print_import_report(report: &pdfcer_model::editable::ImportReport) {
+    use pdfcer_model::editable::ExportBase;
     let base = match report.base {
         ExportBase::Matches => "matches",
         ExportBase::Differs => "differs",
@@ -316,11 +316,11 @@ fn print_import_report(report: &pdfcer_core::editable::ImportReport) {
 /// 258): an arbitrary object import is at least as broad as any session edit.
 fn refuse_import(
     input: &Path,
-    original: &pdfcer_core::document::Document,
-    report: &pdfcer_core::editable::ImportReport,
+    original: &pdfcer_model::document::Document,
+    report: &pdfcer_model::editable::ImportReport,
     allow_stale_base: bool,
 ) -> Option<u8> {
-    use pdfcer_core::editable::ExportBase;
+    use pdfcer_model::editable::ExportBase;
     match report.base {
         ExportBase::Differs if !allow_stale_base => {
             eprintln!(
@@ -338,7 +338,7 @@ fn refuse_import(
             "pdfcer: note: the edited export records no base (made before pdfcer recorded one, or its PdfcerExportBase line was removed), so it cannot be checked for staleness"
         ),
     }
-    let census = pdfcer_core::signature::census(original);
+    let census = pdfcer_sign::signature::census(original);
     if census.forbids_structural_change() && !report.is_empty() {
         eprintln!(
             "pdfcer: {}: refused: the document carries an enforced certification signature (DocMDP P={}) that forbids changes (ISO 32000-1 section 12.8.4)",
@@ -378,7 +378,7 @@ pub(crate) fn cmd_import_structure(
             return exit_code_for_doc(&err);
         }
     };
-    let (dirty, report) = pdfcer_core::editable::import(&original, &edited);
+    let (dirty, report) = pdfcer_model::editable::import(&original, &edited);
     print_import_report(&report);
     if let Some(code) = refuse_import(input, &original, &report, allow_stale_base) {
         return code;
@@ -399,11 +399,11 @@ pub(crate) fn cmd_import_structure(
     // QDF parity). One-shot, so there is no undo to record; every changed
     // object id is printed above (rule 4), and the certification refusal
     // above is the one EditSession would apply.
-    let opts = pdfcer_core::writer::SaveOptions::identity();
+    let opts = pdfcer_model::writer::SaveOptions::identity();
     let saved = if full {
-        pdfcer_core::writer::save_full(&original, &dirty, &opts)
+        pdfcer_model::writer::save_full(&original, &dirty, &opts)
     } else {
-        pdfcer_core::writer::save_incremental(&original, &dirty, &opts)
+        pdfcer_model::writer::save_incremental(&original, &dirty, &opts)
     };
     let (bytes, _) = match saved {
         Ok(v) => v,

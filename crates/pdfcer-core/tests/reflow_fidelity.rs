@@ -11,14 +11,14 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{
     BlockKind, EditableTextModel, ReflowApplyError, ReflowEngine, ReflowRequest, UnsupportedCause,
     apply_reflow, reflow_recognition_options,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions, PageText, TextColor};
-use pdfcer_core::text_state::TextStateParam;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ExtractOptions, PageText, TextColor};
+use pdfcer_text::text_state::TextStateParam;
 
 /// Page indices of the fixture.
 const COMPOSITE: usize = 0;

@@ -14,9 +14,9 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::color::{CmykIntent, srgb_to_cmyk_fast};
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_color::color::{CmykIntent, srgb_to_cmyk_fast};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{InkProbeSource, RenderOptions, RenderedPage, render_page_with};
 
 pub(crate) fn build(objects: &[(u32, &str)]) -> Vec<u8> {

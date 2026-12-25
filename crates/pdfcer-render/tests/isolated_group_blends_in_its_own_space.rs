@@ -10,8 +10,8 @@
 )]
 
 use crate::rgb_into_a_cmyk_group::build;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 /// Magenta under `Difference` black: green when blended in ink.

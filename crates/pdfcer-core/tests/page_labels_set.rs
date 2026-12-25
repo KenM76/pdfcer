@@ -4,10 +4,10 @@
 
 use std::num::NonZeroU32;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::page_labels::{LabelFormat, LabelStyle, label_ranges, page_labels};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_pagemarks::page_labels::{LabelFormat, LabelStyle, label_ranges, page_labels};
 
 fn build(objects: &[(u32, String)]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -258,7 +258,7 @@ fn labels_of(bytes: Vec<u8>) -> Vec<String> {
 /// source's page indices, or reporting a kept tree as dropped.
 #[test]
 fn an_extract_keeps_each_page_label_by_default() {
-    use pdfcer_core::view::DocumentView;
+    use pdfcer_model::view::DocumentView;
     let source = doc(5, ROMAN_THEN_DECIMAL);
     let view = DocumentView::new(&source, source.bytes(), source.version());
     let (bytes, report) = pdfcer_core::pageops::extract(&view, &[3, 1, 2]).expect("extract");
@@ -271,7 +271,7 @@ fn an_extract_keeps_each_page_label_by_default() {
 #[test]
 fn an_extract_can_drop_the_labels() {
     use pdfcer_core::pageops::{ExtractedPageLabels, SeparationPolicy};
-    use pdfcer_core::view::DocumentView;
+    use pdfcer_model::view::DocumentView;
     let source = doc(5, ROMAN_THEN_DECIMAL);
     let view = DocumentView::new(&source, source.bytes(), source.version());
     let (bytes, report) = pdfcer_core::pageops::extract_with_labels(
@@ -291,7 +291,7 @@ fn an_extract_can_drop_the_labels() {
 #[test]
 fn a_split_part_keeps_its_folios_and_no_tree_stays_none() {
     use pdfcer_core::pageops::SplitCriterion;
-    use pdfcer_core::view::DocumentView;
+    use pdfcer_model::view::DocumentView;
     let source = doc(5, ROMAN_THEN_DECIMAL);
     let view = DocumentView::new(&source, source.bytes(), source.version());
     let parts =

@@ -54,13 +54,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession, OcrPageLayer};
-use pdfcer_core::ocr::layer::{OcrLayerError, OcrLayerOptions};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::{OcrLayerError, OcrLayerOptions};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn fixture(dir: &str, name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

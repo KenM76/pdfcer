@@ -6,11 +6,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{self, EditOptions, EditRequest, SubsetAugment};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::InstalledFaceAugmenter;
 use pdfcer_render::font::embedded_glyphs::EmbeddedProgramGlyphs;
 use pdfcer_render::{FontData, RenderOptions, render_page_with};

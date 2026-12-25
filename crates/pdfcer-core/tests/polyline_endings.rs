@@ -12,11 +12,11 @@
 
 use std::path::Path;
 
-use pdfcer_core::annot_author::{BorderDash, Color, LineEnding, MarkupSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, MarkupOptions, MarkupStyle, StyleEdit};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{BorderDash, Color, LineEnding, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 const VERTS: [(f64, f64); 3] = [(100.0, 100.0), (200.0, 100.0), (200.0, 200.0)];
 

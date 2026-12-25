@@ -44,11 +44,11 @@
 //! the risk is that it is written *before* the `h` instead — which would
 //! leave the earlier subpath unclosed and move its end.
 
-use pdfcer_core::content::ContentStream;
 use pdfcer_core::vector::edit::{anchor_count, plan_move_node, plan_move_subpath};
 use pdfcer_core::vector::{
     Matrix, NoXObjects, PathObject, Point, Segment, VectorObject, decompose,
 };
+use pdfcer_model::content::ContentStream;
 
 /// Decompose a content stream and hand back its single path object.
 fn only_path(cs: &ContentStream) -> PathObject {

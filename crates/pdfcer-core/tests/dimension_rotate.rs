@@ -33,8 +33,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_model::document::Document;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -48,7 +48,7 @@ fn session(rel: &str) -> EditSession {
 
 /// The first ce dimension's id and the value it currently displays, read from
 /// the model the way `dimension-list` reads it.
-fn first_dimension(s: &EditSession) -> (pdfcer_core::dimension::DimensionId, String) {
+fn first_dimension(s: &EditSession) -> (pdfcer_dimension::DimensionId, String) {
     let model = s.dimensions().dimension_model();
     let d = model
         .dimensions()
@@ -63,7 +63,7 @@ fn first_dimension(s: &EditSession) -> (pdfcer_core::dimension::DimensionId, Str
     (d.id, v)
 }
 
-fn value_of(s: &EditSession, id: pdfcer_core::dimension::DimensionId) -> String {
+fn value_of(s: &EditSession, id: pdfcer_dimension::DimensionId) -> String {
     s.dimensions()
         .dimension_model()
         .display(id)
@@ -203,9 +203,9 @@ fn undo_restores_the_previous_orientation() {
 /// redo: 90° anticlockwise about `(0, 0)` sends `(x, y)` to `(−y, x)`.
 #[test]
 fn a_quarter_turn_puts_the_points_where_the_arithmetic_says() {
-    use pdfcer_core::dimension::DimensionKind;
     use pdfcer_core::vector::geometry::Point;
     use pdfcer_core::vector::snap::AxisConstraint;
+    use pdfcer_dimension::DimensionKind;
 
     let kind = DimensionKind::Linear {
         a: Point::new(10.0, 5.0),
@@ -248,8 +248,8 @@ fn a_quarter_turn_puts_the_points_where_the_arithmetic_says() {
 /// cheapest way to discriminate a case no fixture covers.
 #[test]
 fn angular_arms_turn_about_the_origin_not_the_pivot() {
-    use pdfcer_core::dimension::DimensionKind;
     use pdfcer_core::vector::geometry::Point;
+    use pdfcer_dimension::DimensionKind;
 
     let kind = DimensionKind::Angular {
         apex: Point::new(500.0, 500.0),

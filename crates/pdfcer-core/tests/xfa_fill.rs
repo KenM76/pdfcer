@@ -6,10 +6,10 @@
 
 use std::io::Write as _;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::xfa::{
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_xfa::{
     DataCreation, MergeOptions, MergedForm, XfaFillError, merge_data, read_template, read_xdp,
 };
 

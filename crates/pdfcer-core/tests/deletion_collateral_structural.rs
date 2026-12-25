@@ -74,12 +74,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::font_unembed::UnembedRequest;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fontsub::font_unembed::UnembedRequest;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 use std::path::PathBuf;
 
 fn fixture(name: &str) -> PathBuf {
@@ -137,7 +137,7 @@ fn assert_document_survived(s: &EditSession, case: &str) {
 /// case refuse with `DimensionNotFound` — a green test produced by the
 /// fixture's own defect rather than by a guard, which is the worst outcome
 /// this file could have.
-fn first_dimension(s: &EditSession) -> pdfcer_core::dimension::DimensionId {
+fn first_dimension(s: &EditSession) -> pdfcer_dimension::DimensionId {
     s.dimensions()
         .dimension_model()
         .dimensions()

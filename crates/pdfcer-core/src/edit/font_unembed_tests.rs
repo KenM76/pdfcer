@@ -8,11 +8,11 @@
     clippy::indexing_slicing
 )] // tests
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::font_unembed::*;
-use crate::fontinfo::{ProgramKey, Removability, RemovabilityUnknown};
-use crate::object::{Name, Object};
+use pdfcer_fonts::fontinfo::{ProgramKey, Removability, RemovabilityUnknown};
+use pdfcer_fontsub::font_unembed::*;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, Object};
 
 use super::font_embed_missing_tests::session;
 
@@ -472,7 +472,7 @@ fn undo_restores_the_document_byte_for_byte() {
     assert!(s.undo().is_some());
     assert!(!s.is_modified(), "undo puts the document back");
     let (bytes, _) = s
-        .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("saves");
     assert_eq!(bytes, source, "edit -> undo -> save is byte-identical");
 }
@@ -495,7 +495,7 @@ fn only_the_touched_objects_are_written() {
         "font dict + descriptor + freed program"
     );
     let (bytes, report) = s
-        .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("saves");
     assert!(
         bytes.starts_with(source),
@@ -517,7 +517,7 @@ fn a_full_rewrite_is_smaller_by_roughly_the_program() {
         .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     let (bytes, _) = s
-        .to_full_bytes(&crate::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .expect("saves");
     assert!(
         bytes.len() < source.len(),
@@ -544,13 +544,13 @@ fn an_encrypted_document_is_refused_before_anything_changes() {
     let owner = Document::from_bytes_with_password(source.to_vec(), Some(b"ownerpw"))
         .expect("fixture opens with the corpus owner password");
     let (plain, _) = EditSession::new(owner)
-        .remove_encryption(&crate::writer::SaveOptions::default())
+        .remove_encryption(&pdfcer_model::writer::SaveOptions::default())
         .expect("decrypts");
     let mut settings =
         crate::edit::EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec());
-    settings.permissions = vec![crate::crypto::PermissionBit::Print];
+    settings.permissions = vec![pdfcer_model::crypto::PermissionBit::Print];
     let (restricted, _) = EditSession::new(Document::from_bytes(plain).expect("plain"))
-        .set_encryption(&settings, &crate::writer::SaveOptions::default())
+        .set_encryption(&settings, &pdfcer_model::writer::SaveOptions::default())
         .expect("re-encrypts print-only");
     let doc = Document::from_bytes_with_password(restricted, Some(b"userpw")).expect("opens");
     let mut s = EditSession::new(doc);

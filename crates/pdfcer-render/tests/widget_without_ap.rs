@@ -2,9 +2,9 @@
 //! time (§12.7.3.3: the reader "shall construct an appearance stream
 //! dynamically at viewing time"), and nothing is written to the file.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::{RenderOptions, RenderedPage, WidgetsWithoutAp, render_page_with_view};
 
 /// The text field's `/Rect` (page space, 300 pt page).
@@ -60,7 +60,7 @@ fn form_pdf(check_state: &str, radio_state: &str) -> Vec<u8> {
 
 fn render(bytes: Vec<u8>, mode: WidgetsWithoutAp) -> RenderedPage {
     let doc = Document::from_bytes(bytes).expect("the fixture loads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     let options = RenderOptions::default().with_widgets_without_ap(mode);
     render_page_with_view(&doc.view(), &pages[0], 1.0, &options).expect("the page renders")
 }
@@ -163,7 +163,7 @@ fn rendering_an_open_session_writes_nothing() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("saves");
     assert_eq!(saved, original);
-    let form = pdfcer_core::forms::parse_acroform(&session.view()).expect("form");
+    let form = pdfcer_forms::forms::parse_acroform(&session.view()).expect("form");
     assert!(
         form.fields
             .iter()

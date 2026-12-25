@@ -10,8 +10,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::preflight::{PdfaLevel, PdfaVerdict, Profile, validate_pdfa};
+use pdfcer_model::document::Document;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(doc) = Document::from_bytes(data.to_vec()) else {

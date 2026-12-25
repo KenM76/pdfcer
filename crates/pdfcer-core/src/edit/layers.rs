@@ -44,7 +44,7 @@ impl EditSession {
     ///
     /// ```no_run
     /// use pdfcer_core::edit::{EditSession, LayerEdit, LayerOutputState};
-    /// # fn run(session: &mut EditSession, layer: pdfcer_core::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn run(session: &mut EditSession, layer: pdfcer_model::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let edit = LayerEdit::new()
     ///     .name("Dimensions")
     ///     .locked(true)
@@ -136,7 +136,7 @@ impl EditSession {
     ///
     /// ```no_run
     /// use pdfcer_core::edit::{EditSession, LayerContentPolicy};
-    /// # fn run(session: &mut EditSession, layer: pdfcer_core::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn run(session: &mut EditSession, layer: pdfcer_model::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let outcome = session.delete_layer(layer, LayerContentPolicy::KeepUnlayered)?;
     /// println!("{} sections unwrapped", outcome.sections);
     /// # Ok(()) }
@@ -234,7 +234,7 @@ impl EditSession {
     ///
     /// ```no_run
     /// use pdfcer_core::edit::EditSession;
-    /// # fn run(session: &mut EditSession, target: pdfcer_core::object::ObjId, other: pdfcer_core::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn run(session: &mut EditSession, target: pdfcer_model::object::ObjId, other: pdfcer_model::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let outcome = session.merge_layers(target, &[other])?;
     /// for line in &outcome.disclosures {
     ///     println!("{line}");
@@ -433,7 +433,8 @@ impl EditSession {
     /// # Examples
     ///
     /// ```no_run
-    /// # use pdfcer_core::{edit::EditSession, object::ObjId};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::object::ObjId;
     /// # fn f(session: &mut EditSession, welds: ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let change = session.set_objects_layer(0, &[3, 4], Some(welds))?;
     /// assert_eq!(change.moved + change.unchanged, 2);

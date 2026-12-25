@@ -3,12 +3,12 @@
 //! one undo entry. Definitions are in [`crate::optimize::cleanup`].
 
 use super::{EditError, EditSession};
-use crate::graph::ObjectGraph;
-use crate::object::ObjId;
 use crate::optimize::OptimizeError;
 use crate::optimize::cleanup::CleanupPlan;
 use crate::optimize::verbs::cleanup_session::{self, NamedDestError};
 pub(super) use crate::optimize::verbs::fold::Fold;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::ObjId;
 
 impl EditSession {
     /// Commit `plan`'s removals, folding each verb's entry into one undo

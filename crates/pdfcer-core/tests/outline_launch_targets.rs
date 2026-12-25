@@ -46,9 +46,9 @@
 //! and pdfcer resolves it precisely so an operator can see what a document
 //! would do without a viewer doing it.
 
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::{Destination, read_outline};
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::outline::{Destination, read_outline};
+use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
 fn fixture() -> PathBuf {
@@ -56,14 +56,14 @@ fn fixture() -> PathBuf {
         .join("../../fixtures/synthetic/outline/toc-launch-targets.pdf")
 }
 
-fn items() -> Vec<pdfcer_core::outline::OutlineItem> {
+fn items() -> Vec<pdfcer_annot::outline::OutlineItem> {
     let doc = Document::load(&fixture()).expect("load the ToC fixture");
     let session = EditSession::new(doc);
     read_outline(&session.graph()).items
 }
 
 /// The file a bookmark names, whichever action names it.
-fn target_file(item: &pdfcer_core::outline::OutlineItem) -> Option<String> {
+fn target_file(item: &pdfcer_annot::outline::OutlineItem) -> Option<String> {
     match item.destination.as_ref()? {
         Destination::NonNavigation { file, .. } | Destination::Remote { file, .. } => file
             .as_ref()

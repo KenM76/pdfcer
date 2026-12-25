@@ -9,16 +9,16 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimDash, DimStandard, DimensionId, DimensionKind, DimensionStyle, GroupStyle,
     LineType, LineTypeRef, PartStroke, ResolvedStroke, StyleOverrides, StyleSource, resolve_style,
     serialize_model, sidecar_version, style_provenance,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 fn hello() -> EditSession {
@@ -59,7 +59,7 @@ fn ap(s: &EditSession, id: ObjId) -> String {
         panic!("no /N");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 
@@ -232,7 +232,7 @@ fn line_types_are_used_outside_the_crate() {
     let main = ResolvedStroke::new(
         DimDash::SOLID,
         2.0,
-        pdfcer_core::annot_author::Color::Gray(0.0),
+        pdfcer_forms::annot_author::Color::Gray(0.0),
     );
     assert_eq!(
         part.resolve(main, DimStandard::Iso, 1.0).dash.pattern(),

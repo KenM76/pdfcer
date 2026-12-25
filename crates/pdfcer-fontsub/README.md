@@ -6,7 +6,7 @@ references but does not carry and plan embedding a supplied program for each
 substitute (`font_unembed`). Every plan names each font it refuses and why,
 and nothing here changes a document; `pdfcer-core`'s edit session executes a
 plan through its command log. `pdfcer-core` re-exports both modules at
-`pdfcer_core::font_embed_missing` and `pdfcer_core::font_unembed`.
+`pdfcer_fontsub::font_embed_missing` and `pdfcer_fontsub::font_unembed`.
 
 Part of [pdfcer](https://github.com/KenM76/pdfcer), an MIT-licensed PDF engine
 and command-line tool. The version follows the pdfcer workspace and the API is

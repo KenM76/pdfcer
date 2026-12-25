@@ -5,14 +5,14 @@ use std::io::Write as _;
 
 use super::fixture::{self, SENTINEL, SENTINEL_DATA, SENTINEL_KEY};
 use super::runner::{copy, dump, paste};
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::object::{Dict, Name, Object};
 use crate::vector::ClipAnnotation;
-use crate::writer::SaveOptions;
 use crate::xcut::CLIPBOARD_RAW as RAW;
 use crate::xcut::ObjectKind;
 use crate::xcut::dump::compare;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// Where each needle survives in a saved file: its raw bytes, any string in
 /// any object (object-stream members included, as the parser expands them)
@@ -30,8 +30,8 @@ fn survivors(bytes: &[u8], needles: &[&str]) -> Vec<String> {
         }
         for object in doc.objects() {
             if let Object::Stream(stream) = &object.value {
-                let data = crate::graph::ObjectGraph::stream_raw(&view, stream)
-                    .and_then(|raw| crate::filters::decode_stream(&stream.dict, raw).ok());
+                let data = pdfcer_model::graph::ObjectGraph::stream_raw(&view, stream)
+                    .and_then(|raw| pdfcer_model::filters::decode_stream(&stream.dict, raw).ok());
                 if data.is_some_and(|d| d.windows(needle.len()).any(|w| w == needle.as_bytes())) {
                     found.push(format!("{needle}: stream {}", object.id.num));
                 }

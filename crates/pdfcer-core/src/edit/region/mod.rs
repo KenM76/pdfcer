@@ -34,14 +34,14 @@
 
 pub use pdfcer_region::{RegionError, RegionExport, RegionHost, RegionReport};
 
-use crate::document::Document;
 use crate::edit::{EditError, EditSession, LayerContentPolicy};
 use crate::layers::{Layer, LayerScan, read_layers_with};
-use crate::object::ObjId;
-use crate::page_tree::Rect;
 use crate::pageops::PageOpError;
-use crate::view::DocumentView;
-use crate::writer::{SaveOptions, WriteError};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::{SaveOptions, WriteError};
 
 impl RegionHost for EditSession {
     fn open(doc: Document) -> Self {
@@ -87,7 +87,7 @@ impl RegionHost for EditSession {
 
     fn add_first_page_redaction(
         &mut self,
-        spec: &crate::annot_author::RedactSpec,
+        spec: &pdfcer_forms::annot_author::RedactSpec,
     ) -> Result<(), EditError> {
         self.redaction_mut().add_redaction(0, spec).map(drop)
     }
@@ -116,8 +116,8 @@ impl RegionHost for EditSession {
 /// # Examples
 ///
 /// ```no_run
-/// use pdfcer_core::document::Document;
-/// use pdfcer_core::page_tree::Rect;
+/// use pdfcer_model::document::Document;
+/// use pdfcer_model::page_tree::Rect;
 /// use pdfcer_core::pageops::region::{RegionExport, extract_region};
 /// # fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// let doc = Document::load(std::path::Path::new("drawing.pdf"))?;

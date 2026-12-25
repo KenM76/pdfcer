@@ -1,10 +1,10 @@
 //! Grouping markup annotations with `/IRT` + `/RT /Group` and dissolving the
 //! group (pdfcer-gui request G280).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{AnnotationGroupError, CommandKind, EditError, EditSession, GroupNesting};
-use pdfcer_core::object::ObjId;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::SaveOptions;
 
 /// Page 1: 6 square, 7 circle, 8 link, 9 a text reply to 6, 10 line, 12 ink,
 /// 13 stamp, 14 caret.
@@ -63,8 +63,8 @@ fn session() -> EditSession {
 fn link(s: &EditSession, n: u32) -> (Option<ObjId>, bool) {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    let a = pdfcer_core::annot::page_annotations(&doc.view(), pages[0].id)
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    let a = pdfcer_annot::annot::page_annotations(&doc.view(), pages[0].id)
         .into_iter()
         .find(|a| a.id == Some(id(n)))
         .unwrap();

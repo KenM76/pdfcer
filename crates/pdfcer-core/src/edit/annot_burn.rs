@@ -6,8 +6,8 @@ use super::{
     AnnotBurn, AnnotFlattenOutcome, AnnotFlattenRefusalReason, EditError, EditSession, ObjectWrite,
     PageSlot,
 };
-use crate::object::ObjId;
 use pdfcer_forms::verbs::annot_burn as burn;
+use pdfcer_model::object::ObjId;
 
 /// `/XObject` resource names and what each resolves to.
 type XObjectNames = Vec<(Vec<u8>, ObjId)>;
@@ -17,7 +17,7 @@ impl EditSession {
     /// a page with effective `/Rotate` `rotate`, or why it has none to burn.
     pub(super) fn annot_burn_placement(
         &self,
-        a: &crate::annot::Annotation,
+        a: &pdfcer_annot::annot::Annotation,
         rotate: u16,
     ) -> Result<(ObjId, [f64; 6]), AnnotFlattenRefusalReason> {
         burn::annot_burn_placement(&self.core, a, rotate)
@@ -26,7 +26,7 @@ impl EditSession {
     /// The burn of `a`, whose appearance `ap` goes on the page at `cm`.
     pub(super) fn annot_burn_of(
         &self,
-        a: &crate::annot::Annotation,
+        a: &pdfcer_annot::annot::Annotation,
         ap: ObjId,
         cm: [f64; 6],
     ) -> AnnotBurn {

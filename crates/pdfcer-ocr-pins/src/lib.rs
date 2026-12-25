@@ -8,7 +8,7 @@
 //! pdfcer-core's `assets/models/ocrs/PROVENANCE.md`. Hugging Face URLs
 //! name a commit, not a branch, so a pin cannot move.
 //!
-//! Re-exported as `pdfcer_core::ocr::models`; no dependencies, so the list
+//! Re-exported as `pdfcer_ocr::models`; no dependencies, so the list
 //! is readable without the engine.
 //!
 //! Every set is a flat folder. Engines absent from the list, and why, are in

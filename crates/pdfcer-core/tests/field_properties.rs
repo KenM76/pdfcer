@@ -37,12 +37,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, FieldEdit, NewTextField};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -95,7 +95,7 @@ fn raw(s: &EditSession, key: &[u8]) -> Option<Object> {
 /// Each of Table 233's three values is written and reads back.
 #[test]
 fn quadding_round_trips_for_all_three_table_233_values() {
-    use pdfcer_core::vartext::Quadding;
+    use pdfcer_fonts::vartext::Quadding;
     for (q, want) in [
         (0, Quadding::Left),
         (1, Quadding::Center),
@@ -163,7 +163,7 @@ fn an_out_of_range_quadding_is_refused_and_changes_nothing() {
     }
     assert_eq!(
         field(&s).quadding,
-        pdfcer_core::vartext::Quadding::Center,
+        pdfcer_fonts::vartext::Quadding::Center,
         "a refused edit must leave the previous value intact"
     );
 }

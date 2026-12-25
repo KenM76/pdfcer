@@ -1,6 +1,6 @@
 //! Fuzz target: a **sequence** of form-field edits, and the object-wide
 //! action-target sweep underneath them (`pdfcer_core::edit` +
-//! `pdfcer_core::forms`).
+//! `pdfcer_forms::forms`).
 //!
 //! `form_model` fuzzes the READ side — `parse_acroform` over untrusted
 //! bytes. Nothing fuzzed the WRITE side, and `Pass 184.0` added a
@@ -72,9 +72,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{ButtonAction, EditSession, ResetScope, SubmitScope, SubmitSpec};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// How many bytes at the front drive the operation sequence; the rest is
 /// the candidate PDF.
@@ -110,7 +110,7 @@ fuzz_target!(|data: &[u8]| {
         // iteration because a delete removes names and a rename changes
         // them, and driving the second verb with the first verb's stale
         // list would only ever exercise the not-found refusal.
-        let names: Vec<String> = pdfcer_core::forms::parse_acroform(&session.graph())
+        let names: Vec<String> = pdfcer_forms::forms::parse_acroform(&session.graph())
             .map(|form| {
                 form.fields
                     .iter()

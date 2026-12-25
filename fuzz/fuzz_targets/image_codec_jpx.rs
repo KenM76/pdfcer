@@ -1,5 +1,5 @@
 //! Fuzz target: the **JPXDecode adapter**
-//! (`pdfcer_core::image_codec::decode_image` over a `/JPXDecode` dict).
+//! (`pdfcer_image_codec::decode_image` over a `/JPXDecode` dict).
 //!
 //! ## Fuzz the adapter, not the vendor's core
 //!
@@ -96,12 +96,12 @@
 mod evidence_oracle;
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 #[path = "../decode_limits.rs"]
 mod decode_limits;
 
 use decode_limits::decode_image;
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// The smallest well-formed document `decode_image` will take a
 /// `&Document` from.

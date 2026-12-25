@@ -19,7 +19,7 @@ impl AnnotHost for EditSession {
     fn delegated_route_for(
         &self,
         annot_id: ObjId,
-        target: &crate::annot::Annotation,
+        target: &pdfcer_annot::annot::Annotation,
     ) -> Option<AnnotationDeletionRoute> {
         EditSession::delegated_route_for(self, annot_id, target)
     }

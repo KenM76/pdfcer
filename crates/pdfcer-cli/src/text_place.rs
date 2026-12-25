@@ -123,7 +123,7 @@ fn place_text_template(
 ) -> Result<
     (
         pdfcer_core::text_edit::PageTemplate,
-        pdfcer_core::page_tree::Rect,
+        pdfcer_model::page_tree::Rect,
         pdfcer_core::text_edit::BlockAlignment,
     ),
     u8,
@@ -156,9 +156,9 @@ fn place_text_template(
 }
 
 /// The sheet: an explicit `--page-size "W,H"`, else the named `--paper`.
-fn place_text_media(args: &PlaceTextArgs<'_>) -> Result<pdfcer_core::page_tree::Rect, u8> {
-    use pdfcer_core::page_tree::Rect;
-    use pdfcer_core::paper::{Orientation, PaperSize};
+fn place_text_media(args: &PlaceTextArgs<'_>) -> Result<pdfcer_model::page_tree::Rect, u8> {
+    use pdfcer_model::page_tree::Rect;
+    use pdfcer_model::paper::{Orientation, PaperSize};
     if let Some(s) = args.page_size {
         return match parse_at_pair(s) {
             Some((w, h)) if w > 0.0 && h > 0.0 => Ok(Rect::from_corners(0.0, 0.0, w, h)),
@@ -190,8 +190,8 @@ fn place_text_media(args: &PlaceTextArgs<'_>) -> Result<pdfcer_core::page_tree::
 
 /// `--font` for `place-text`: `auto` is Helvetica, otherwise a Standard-14
 /// spelling.
-fn place_text_font(name: &str) -> Result<pdfcer_core::fontdata::Std14, u8> {
-    use pdfcer_core::fontdata::{Std14, std14_by_base_font};
+fn place_text_font(name: &str) -> Result<pdfcer_fonts::fontdata::Std14, u8> {
+    use pdfcer_fonts::fontdata::{Std14, std14_by_base_font};
     if name.eq_ignore_ascii_case("auto") {
         return Ok(Std14::Helvetica);
     }
@@ -222,7 +222,7 @@ pub(crate) fn parse_block_align(
 /// beside (see [`cmd_place_text`] for why the engine verb does not do this).
 fn place_text_session(
     input: Option<&Path>,
-    media: pdfcer_core::page_tree::Rect,
+    media: pdfcer_model::page_tree::Rect,
 ) -> Result<(Vec<u8>, pdfcer_core::edit::EditSession), u8> {
     if let Some(input) = input {
         return open_for_edit(input);

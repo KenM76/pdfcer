@@ -1,5 +1,5 @@
 //! `X086` — a mesh shading decoded and rewritten by
-//! `pdfcer_core::mesh_shading` paints, through this renderer, within one
+//! `pdfcer_function::mesh_shading` paints, through this renderer, within one
 //! 8-bit level of the source on every pixel.
 //!
 //! The oracle is the source shading itself, rendered by the same renderer:
@@ -12,16 +12,16 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::mesh_shading::{
+use pdfcer_function::mesh_shading::MeshPatchPadding;
+use pdfcer_function::mesh_shading::{
     MeshGeometry, MeshStreamFormat, MeshWriteOptions, Tessellation, decode_mesh,
     tessellate_patches, write_free_form_mesh,
 };
-use pdfcer_core::object::{Dict, Name, ObjId, Object};
-use pdfcer_core::page_tree;
-use pdfcer_core::writer::IdentityEncoder;
-use pdfcer_core::writer::serialize::write_object;
-use pdfcer_function::mesh_shading::MeshPatchPadding;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::IdentityEncoder;
+use pdfcer_model::writer::serialize::write_object;
 use pdfcer_render::RenderedPage;
 
 const SCALE: f32 = 2.0;
@@ -191,8 +191,8 @@ fn fixture_shading(name: &str) -> (Vec<u8>, Dict, Vec<u8>) {
     let Object::Stream(st) = &obj.value else {
         panic!("{name}: object 5 is the shading stream");
     };
-    let raw = pdfcer_core::writer::serialize::stream_data(st, doc.bytes()).unwrap();
-    let data = pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap();
+    let raw = pdfcer_model::writer::serialize::stream_data(st, doc.bytes()).unwrap();
+    let data = pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap();
     (bytes, st.dict.clone(), data)
 }
 

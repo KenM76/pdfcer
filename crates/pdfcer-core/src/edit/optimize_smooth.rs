@@ -3,8 +3,8 @@
 //! the content as the run now holds it.
 
 use super::{CommandKind, EditError, EditSession};
-use crate::object::ObjId;
 use crate::optimize::smooth;
+use pdfcer_model::object::ObjId;
 
 impl EditSession {
     /// Smooth `page`'s line runs at `tol` points as one command, or do

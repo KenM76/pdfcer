@@ -3,13 +3,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{
     Matrix, NoXObjects, TransformOptions, VectorObject, decompose, plan_transform_many,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// A one-page PDF drawing `content`, with a form XObject `/Fm1` that strokes
 /// a square.

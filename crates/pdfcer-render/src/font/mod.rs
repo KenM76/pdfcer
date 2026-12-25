@@ -395,7 +395,7 @@ impl FontEnvironment {
 
 /// How [`FontEnvironment::resolve_for_embedding`] reached a donor.
 ///
-/// The provenance `pdfcer_core::font_embed_missing::FontMatch` mirrors. Two
+/// The provenance `pdfcer_fontsub::font_embed_missing::FontMatch` mirrors. Two
 /// enums rather than one because the crate boundary is load-bearing:
 /// `pdfcer-core` must not depend on `pdfcer-render`, so neither can name the
 /// other's type, and a shell converts between them in one line.

@@ -1,7 +1,7 @@
 //! `add-image-stamp`, and the push-button icon flags of `edit-widget`.
 
 use super::*;
-use pdfcer_core::annot_author::CaptionPosition;
+use pdfcer_forms::annot_author::CaptionPosition;
 
 /// `--caption-position`: `/MK /TP`, ISO 32000-1 Table 189.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -64,12 +64,12 @@ impl CaptionPositionArg {
 pub(crate) fn read_image(
     flag: &str,
     path: &Path,
-) -> Result<pdfcer_core::image_import::ImportedImage, u8> {
+) -> Result<pdfcer_import::image_import::ImportedImage, u8> {
     let bytes = std::fs::read(path).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", path.display());
         exit::IO_ERROR
     })?;
-    pdfcer_core::image_import::import(&bytes).map_err(|err| {
+    pdfcer_import::image_import::import(&bytes).map_err(|err| {
         eprintln!("pdfcer: {flag} {}: {err}", path.display());
         exit::EDIT_REFUSED
     })
@@ -112,7 +112,7 @@ impl StampMarkup<'_> {
         &self,
         input: &Path,
         session: &pdfcer_core::edit::EditSession,
-    ) -> Result<Option<pdfcer_core::object::ObjId>, u8> {
+    ) -> Result<Option<pdfcer_model::object::ObjId>, u8> {
         resolve_add_layer(input, session, self.layer.as_ref())
     }
 

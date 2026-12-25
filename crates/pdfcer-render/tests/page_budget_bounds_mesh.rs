@@ -8,8 +8,8 @@
 //! The ceiling is spent first with `Separation /None` fills, which charge
 //! their reach but draw nothing (§8.6.6.4), leaving one canvas of headroom.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 use pdfcer_render::page_budget::{COVERAGE_PER_CANVAS, MESH_PIXEL_WEIGHT, MIN_COVERAGE};
 

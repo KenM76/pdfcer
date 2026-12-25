@@ -4,11 +4,11 @@
 //! importer reads, so a mismatch is the importer's translation, not a
 //! parsing disagreement.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::svg_import;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_import::svg_import;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::{PageBackdrop, RenderOptions, render_page_with};
 use tiny_skia::Pixmap;
 

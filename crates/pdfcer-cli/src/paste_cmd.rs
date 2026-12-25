@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::clipboard_read::{self, PasteFormat, Snapshot, Source};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::page_tree::Rect;
 
 /// How the pasted content is sized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,7 +168,7 @@ fn payload(source: &Source, mut bytes: Vec<u8>) -> Result<Payload, String> {
             }
             svg_size(&bytes)
         }
-        PasteFormat::Emf => pdfcer_core::emf_import::import(&bytes)
+        PasteFormat::Emf => pdfcer_import::emf_import::import(&bytes)
             .ok()
             .map(|emf| emf.natural_size_pt()),
         PasteFormat::Png => image_size(&bytes),
@@ -194,14 +194,14 @@ fn payload(source: &Source, mut bytes: Vec<u8>) -> Result<Payload, String> {
 
 fn pdf_size(bytes: &[u8]) -> Option<(f64, f64)> {
     let doc = Document::from_bytes(bytes.to_vec()).ok()?;
-    let pages = pdfcer_core::page_tree::pages(&doc).ok()?;
+    let pages = pdfcer_model::page_tree::pages(&doc).ok()?;
     let page = pages.first()?;
     Some((page.crop_box.width(), page.crop_box.height()))
 }
 
 #[cfg(feature = "svg-import")]
 fn svg_size(bytes: &[u8]) -> Option<(f64, f64)> {
-    pdfcer_core::svg_import::import(bytes)
+    pdfcer_import::svg_import::import(bytes)
         .ok()
         .map(|svg| svg.natural_size_pt())
 }
@@ -212,7 +212,7 @@ fn svg_size(_bytes: &[u8]) -> Option<(f64, f64)> {
 }
 
 fn image_size(bytes: &[u8]) -> Option<(f64, f64)> {
-    pdfcer_core::image_import::import(bytes)
+    pdfcer_import::image_import::import(bytes)
         .ok()
         .map(|img| img.natural_size_pt())
 }
@@ -226,7 +226,7 @@ fn requested_rect(args: &PasteClipboardArgs<'_>) -> Result<Rect, u8> {
         });
     }
     let doc = open_for_read(args.input)?;
-    let pages = pdfcer_core::page_tree::pages(&doc).map_err(|err| {
+    let pages = pdfcer_model::page_tree::pages(&doc).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", args.input.display());
         exit::RUNTIME_ERROR
     })?;
@@ -326,7 +326,7 @@ fn place(args: &PasteClipboardArgs<'_>, format: PasteFormat, file: &Path, rect: 
             rect: &spec,
             stretch: args.fit == PasteFit::Stretch,
             natural: false,
-            compression: pdfcer_core::image_import::ImageCompression::default(),
+            compression: pdfcer_import::image_import::ImageCompression::default(),
             max_image_memory: None,
             output: args.output,
             mode: args.mode,

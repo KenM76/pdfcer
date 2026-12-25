@@ -1,6 +1,6 @@
 use super::*;
 
-use pdfcer_core::bates::{BatesNumbering, BatesOutcome, BatesPosition, BatesStamp};
+use pdfcer_pagemarks::bates::{BatesNumbering, BatesOutcome, BatesPosition, BatesStamp};
 
 /// `bates-stamp`'s arguments.
 pub(crate) struct BatesArgs<'a> {
@@ -54,7 +54,7 @@ fn output_name(input: &Path, name: BatesNameArg, outcome: &BatesOutcome) -> std:
 /// number across files, then write them all. Nothing is written unless every
 /// file stamps and every output path is free of the inputs and of each other.
 pub(crate) fn cmd_bates_stamp(args: &BatesArgs<'_>) -> u8 {
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_model::writer::SaveOptions;
     let numbering = BatesNumbering::new(args.prefix.clone(), args.digits, args.suffix.clone());
     let mut stamp = BatesStamp::new(numbering);
     stamp.position = position(args.position);
@@ -163,7 +163,7 @@ pub(crate) fn cmd_bates_stamp(args: &BatesArgs<'_>) -> u8 {
 /// Implement `pdfcer bates-remove`: take pdfcer's Bates labels off every
 /// input, then write them all, under their own names, to `out_dir`.
 pub(crate) fn cmd_bates_remove(inputs: &[PathBuf], out_dir: &Path, pages: &str) -> u8 {
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_model::writer::SaveOptions;
     let mut done = Vec::new();
     for input in inputs {
         let (_source, mut session) = match open_for_edit(input) {

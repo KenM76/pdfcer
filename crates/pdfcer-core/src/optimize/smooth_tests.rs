@@ -7,9 +7,9 @@
 
 use super::tests::{build, only, session};
 use super::*;
-use crate::content::{ContentStream, ContentTokenKind};
 use crate::edit::EditSession;
 use crate::vector::geometry::{Matrix, Point};
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
 
 /// A page drawing `path` (content operators) with `pre` before it; object
 /// 5 is an ExtGState that dashes.
@@ -55,7 +55,7 @@ fn smooth(tol: f64) -> OptimizeSettings {
 
 fn content(s: &EditSession) -> ContentStream {
     let view = s.view();
-    let page = crate::page_tree::pages_in(&view).unwrap().remove(0);
+    let page = pdfcer_model::page_tree::pages_in(&view).unwrap().remove(0);
     ContentStream::from_page(&view, &page).unwrap()
 }
 

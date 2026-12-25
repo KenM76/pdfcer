@@ -36,12 +36,12 @@
 //! measured output on both was poor. A real quality claim needs a genuine
 //! scanned page, and this project has no rights-cleared one — see
 //! `docs/LEGAL.md` §5 before adding any.
-use pdfcer_core::document::Document;
-use pdfcer_core::ocr::engine_ocrs::OcrsEngine;
-use pdfcer_core::ocr::{OcrEngine, OcrPage, layer, words_to_page_space};
-use pdfcer_core::page_tree;
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_ocr::engine_ocrs::OcrsEngine;
+use pdfcer_ocr::{OcrEngine, OcrPage, layer, words_to_page_space};
 use pdfcer_render::render_page_view;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn main() {
     let mut a = std::env::args().skip(1);

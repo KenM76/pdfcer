@@ -55,7 +55,7 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::{DocTitleSource, EditError, EditSession};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {

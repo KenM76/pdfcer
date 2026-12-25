@@ -6,14 +6,14 @@
 
 use std::path::Path;
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_core::vector::{
     Matrix, NoXObjects, PathObject, PlannedEdit, Point, Segment, VectorEditError, VectorObject,
     decompose, plan_extend_path, plan_open_subpath,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn path_of(content: &[u8]) -> (ContentStream, PathObject) {
     let cs = ContentStream::parse(content.to_vec()).unwrap();

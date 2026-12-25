@@ -21,8 +21,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::signature::{self, Integrity, Trust};
+use pdfcer_model::document::Document;
+use pdfcer_sign::signature::{self, Integrity, Trust};
 
 fn load(name: &str) -> (Document, Vec<u8>) {
     let path = format!(
@@ -188,7 +188,7 @@ fn verify_by_index_matches_verify_all() {
 /// root→leaf chain.)
 #[test]
 fn trust_anchors_flip_the_verdict_and_an_empty_store_is_never_trusted() {
-    use pdfcer_core::trust_store::TrustAnchorSet;
+    use pdfcer_pkix::trust_store::TrustAnchorSet;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/signature-verify/sig-ecdsa-p256-cades.pdf");
     let bytes = std::fs::read(&path).expect("read signed fixture");

@@ -17,9 +17,9 @@
 mod render_cmyk_page;
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::settings::{OverprintZeroTintScope, SpotColorantDeviceModel};
+use pdfcer_model::document::Document;
 use pdfcer_render::RenderOptions;
+use pdfcer_settings::{OverprintZeroTintScope, SpotColorantDeviceModel};
 
 fuzz_target!(|data: &[u8]| {
     let Some((&mode, content)) = data.split_first() else {
@@ -28,7 +28,7 @@ fuzz_target!(|data: &[u8]| {
     let Ok(doc) = Document::from_bytes(render_cmyk_page::page_pdf(content)) else {
         return;
     };
-    let Ok(pages) = pdfcer_core::page_tree::pages(&doc) else {
+    let Ok(pages) = pdfcer_model::page_tree::pages(&doc) else {
         return;
     };
     let Some(page) = pages.first() else {

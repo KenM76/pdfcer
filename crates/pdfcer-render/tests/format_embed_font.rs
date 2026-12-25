@@ -8,11 +8,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::addtext::{self, AddTextRequest};
 use pdfcer_core::text_edit::{self, FormatError, FormatOptions, FormatRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::subset::plan_subset;
 
 /// The synthetic donor carrying outlines for exactly `A`, `B`, `C`.
@@ -36,14 +36,14 @@ fn base_with_run() -> Document {
     Document::from_bytes(out.bytes).unwrap()
 }
 
-fn plan_for(chars: &[char]) -> pdfcer_core::font_embed::FontEmbedPlan {
+fn plan_for(chars: &[char]) -> pdfcer_fonts::font_embed::FontEmbedPlan {
     plan_subset(&donor(), 0, chars, "pdfceSubsetDemo", "ABCDEF").expect("donor covers A-C")
 }
 
 fn page0_text(bytes: &[u8]) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    pdfcer_core::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
         .unwrap()
         .sourced_text()
 }

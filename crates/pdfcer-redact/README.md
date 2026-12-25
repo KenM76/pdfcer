@@ -6,7 +6,7 @@ paths and form XObjects under a mark are cut; object streams holding an edited
 object are decomposed so no earlier value survives; strings elsewhere in the
 file are swept; and the output is searched again for the redacted text. Every
 carrier that cannot be scrubbed is reported, never left silently.
-`pdfcer-core` re-exports the crate as `pdfcer_core::redact`, and its edit
+`pdfcer-core` re-exports the crate as `pdfcer_redact`, and its edit
 session marks, previews and applies redactions through it.
 
 Part of [pdfcer](https://github.com/KenM76/pdfcer), an MIT-licensed PDF engine

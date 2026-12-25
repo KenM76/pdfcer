@@ -38,7 +38,7 @@ pub(crate) fn cmd_flatten_transparency(
     mode: SaveMode,
     verify_undo: bool,
 ) -> u8 {
-    use pdfcer_core::transparency::FlattenOptions;
+    use pdfcer_preflight::transparency::FlattenOptions;
     let (source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
         Err(code) => return code,
@@ -96,8 +96,8 @@ out_bytes={} undo_verified={} undo_identical={}",
     finish_edit(input, &outcome)
 }
 
-fn print_report(report: &pdfcer_core::transparency::FlattenTransparencyReport) {
-    use pdfcer_core::transparency::FlattenMode;
+fn print_report(report: &pdfcer_preflight::transparency::FlattenTransparencyReport) {
+    use pdfcer_preflight::transparency::FlattenMode;
     for p in &report.pages {
         let how = match p.mode {
             Some(FlattenMode::Rebuilt) => "rebuilt",

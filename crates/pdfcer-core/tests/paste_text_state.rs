@@ -5,10 +5,10 @@
 //! object's bytes are its `BT`…`ET`, so a copy must carry that state beside
 //! them or the paste paints in whatever its destination left in force.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{DevicePaintSpace, Matrix, PathPaint, TextObject, VectorObject};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 const SPOT: &str = "/ColorSpace << /CS0 [/Separation /Spot /DeviceRGB << /FunctionType 2 \
                     /Domain [0 1] /C0 [1 1 1] /C1 [1 0 0] /N 1 >>] >>";

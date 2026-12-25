@@ -1,5 +1,5 @@
 use super::*;
-use pdfcer_core::print_presets::{PresetBoundary, PresetScaling};
+use pdfcer_pagemarks::print_presets::{PresetBoundary, PresetScaling};
 
 fn presets(f: impl FnOnce(&mut PrintPresets)) -> PrintPresets {
     let mut p = PrintPresets::default();

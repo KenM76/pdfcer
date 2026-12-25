@@ -2,12 +2,12 @@
 //! with an unscaled one: the unscaled page keeps its own, the scaled page
 //! gets a copy (or the scale is refused when a copy would dangle).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::pageops::{ScaleRefusal, ScaleRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn build_pdf(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();

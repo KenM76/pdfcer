@@ -46,8 +46,8 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 
 /// The fixtures are 612×720 pt; everything is measured in those units.

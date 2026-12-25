@@ -4,7 +4,7 @@
 
 use super::*;
 
-use pdfcer_core::color::RenderingIntent;
+use pdfcer_color::color::RenderingIntent;
 use pdfcer_core::prepress::{
     ColourConversion, ColourDestination, ConvertColoursReport, ConvertScope, IntentChoice,
     OutputIntentChange,

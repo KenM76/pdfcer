@@ -131,3 +131,8 @@ getrandom = "0.2"
 [[test]]
 name = "all"
 path = "tests/all.rs"
+
+[dev-dependencies]
+pdfcer-fonts.workspace = true
+pdfcer-forms.workspace = true
+pdfcer-image-codec.workspace = true

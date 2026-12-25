@@ -3,7 +3,7 @@
 
 use super::views::{stream_annotation, with_measures};
 use super::*;
-use pdfcer_core::threed::{ThreeDMeasurement, ThreeDViewMeasuresOutcome, saved_3d_views};
+use pdfcer_threed::{ThreeDMeasurement, ThreeDViewMeasuresOutcome, saved_3d_views};
 
 /// The arguments of `3d-view-measures`, borrowed from the parsed command.
 pub(crate) struct ViewMeasuresArgs<'a> {
@@ -28,7 +28,7 @@ pub(crate) fn cmd_view_measures_3d(a: &ViewMeasuresArgs<'_>) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let found = pdfcer_core::threed::list_3d(&doc);
+    let found = pdfcer_threed::list_3d(&doc);
     let (art, annot_id) = match stream_annotation(a.input, a.index, &found) {
         Ok(hit) => hit,
         Err(code) => return code,
@@ -68,7 +68,7 @@ pub(crate) fn cmd_view_measures_3d(a: &ViewMeasuresArgs<'_>) -> u8 {
 /// The view's measurements after `--remove`/`--clear` and the additions.
 fn wanted_list(
     a: &ViewMeasuresArgs<'_>,
-    view: &pdfcer_core::threed::ThreeDSavedView,
+    view: &pdfcer_threed::ThreeDSavedView,
 ) -> Result<Vec<ThreeDMeasurement>, String> {
     let held = view.measurements.len();
     if let Some(bad) = a.remove.iter().find(|i| **i >= held) {

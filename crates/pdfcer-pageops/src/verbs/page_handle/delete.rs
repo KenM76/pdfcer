@@ -176,7 +176,8 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
     /// use pdfcer_core::pageops::{InsertOptions, InsertPosition, InsertedOutline};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {

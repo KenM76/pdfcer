@@ -10,15 +10,15 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_emf::{EmfOptions, export_emf, walk_records};
+use pdfcer_model::document::Document;
 use pdfcer_render::RenderOptions;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(doc) = Document::from_bytes(data.to_vec()) else {
         return;
     };
-    let Ok(pages) = pdfcer_core::page_tree::pages(&doc) else {
+    let Ok(pages) = pdfcer_model::page_tree::pages(&doc) else {
         return;
     };
     let Some(page) = pages.first() else {

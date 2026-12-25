@@ -2,7 +2,7 @@
 //! (ISO 32000-1 §12.7.8, Table 28), and the XDP packets, template, data merge,
 //! layout and page painting behind a dynamic form.
 //!
-//! `pdfcer-core` re-exports this crate as `pdfcer_core::xfa` and fills and
+//! `pdfcer-core` re-exports this crate as `crate` and fills and
 //! materialises fields through it; `pdfcer-render` paints XFA pages with it.
 //! No GUI or network dependency; builds for wasm32.
 //!

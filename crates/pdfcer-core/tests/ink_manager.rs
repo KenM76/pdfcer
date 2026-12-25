@@ -3,12 +3,12 @@
 //! §8.6.6.4, §8.6.6.5, §8.6.7). Every edit assertion reads the session's
 //! view or its saved bytes.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::preflight::{self, Check, Profile, ProfileRule, Severity};
 use pdfcer_core::prepress::{InkKind, InkSelection, ink_name_bytes, inks};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// An offset-consistent classic PDF from `(number, body)` pairs.
 fn build(objects: &[(u32, String)]) -> Vec<u8> {
@@ -108,7 +108,7 @@ fn decoded(session: &EditSession, num: u32) -> Vec<u8> {
         panic!("object {num} is not a stream");
     };
     let raw = view.slice(s.data_span).expect("stream data");
-    pdfcer_core::filters::decode_stream(&s.dict, raw).expect("decodes")
+    pdfcer_model::filters::decode_stream(&s.dict, raw).expect("decodes")
 }
 
 fn value(session: &EditSession, num: u32) -> Object {

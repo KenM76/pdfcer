@@ -38,7 +38,7 @@ use super::*;
 ///
 /// `author`, `note` and `modified` are `/T`, `/Contents` and `/M`
 /// (§12.5.2 Table 164, §12.5.6.2 Table 170), decoded by
-/// [`pdfcer_core::annot`]'s §7.9.2 text-string reader so a UTF-16BE
+/// [`pdfcer_annot::annot`]'s §7.9.2 text-string reader so a UTF-16BE
 /// `/Contents` prints as text and not as mojibake. They are appended
 /// **last**, after `ap=`, so a parser that reads through the pre-existing
 /// columns is unaffected.
@@ -54,7 +54,7 @@ use super::*;
 /// markup-only** key: a `/Link` or a `/Widget` has no author concept at
 /// all, so its absence there is a statement about the subtype, not about
 /// the person. The same distinction the core model draws
-/// ([`pdfcer_core::annot::Annotation::title`]) is preserved here rather
+/// ([`pdfcer_annot::annot::Annotation::title`]) is preserved here rather
 /// than flattened into an empty string.
 ///
 /// **`modified` is emitted RAW**, exactly as the file stores it, because
@@ -79,7 +79,7 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -94,7 +94,7 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
         }
     };
 
-    let need_appearances = usize::from(pdfcer_core::annot::need_appearances(&doc));
+    let need_appearances = usize::from(pdfcer_annot::annot::need_appearances(&doc));
     let (mut total, mut paint_ready, mut no_ap) = (0usize, 0usize, 0usize);
     let (mut state_missing, mut suppressed, mut popup, mut widget) =
         (0usize, 0usize, 0usize, 0usize);
@@ -104,7 +104,7 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
         let Some(page) = pages.get(page_index) else {
             continue;
         };
-        let annots = pdfcer_core::annot::page_annotations(&doc, page.id);
+        let annots = pdfcer_annot::annot::page_annotations(&doc, page.id);
         for (array_index, annot) in annots.iter().enumerate() {
             total += 1;
             if annot.is_widget() {
@@ -178,12 +178,12 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
             // "the author stated something unreadable" is a third.
             let stamp_params = annot
                 .id
-                .and_then(|id| pdfcer_core::graph::ObjectGraph::value(&doc, id))
-                .and_then(pdfcer_core::object::Object::as_dict)
+                .and_then(|id| pdfcer_model::graph::ObjectGraph::value(&doc, id))
+                .and_then(pdfcer_model::object::Object::as_dict)
                 .and_then(|d| {
-                    pdfcer_core::annot::stamp_label_parameters_in(
+                    pdfcer_annot::annot::stamp_label_parameters_in(
                         &doc,
-                        pdfcer_core::view::StreamSource::Contiguous(doc.bytes()),
+                        pdfcer_model::view::StreamSource::Contiguous(doc.bytes()),
                         d,
                     )
                 });
@@ -192,11 +192,11 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
                     quoted_token(&p.label),
                     format!("{:.2}", p.size),
                     match p.size_source {
-                        pdfcer_core::annot::StampSizeSource::DeclaredInDa => "da",
-                        pdfcer_core::annot::StampSizeSource::RecoveredFromAppearance => {
+                        pdfcer_annot::annot::StampSizeSource::DeclaredInDa => "da",
+                        pdfcer_annot::annot::StampSizeSource::RecoveredFromAppearance => {
                             "appearance"
                         }
-                        pdfcer_core::annot::StampSizeSource::DaUnreadable => "da-unreadable",
+                        pdfcer_annot::annot::StampSizeSource::DaUnreadable => "da-unreadable",
                         // `#[non_exhaustive]`: a new source must print
                         // SOMETHING rather than fail to compile a shell.
                         _ => "other",
@@ -228,9 +228,9 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
                 .rich_contents
                 .as_ref()
                 .and_then(|r| {
-                    pdfcer_core::annot::rich_text_in(
+                    pdfcer_annot::annot::rich_text_in(
                         &doc,
-                        pdfcer_core::view::StreamSource::Contiguous(doc.bytes()),
+                        pdfcer_model::view::StreamSource::Contiguous(doc.bytes()),
                         r,
                     )
                 })
@@ -355,7 +355,7 @@ pub(crate) fn cmd_tab_order(input: &Path, pages_spec: &str, row_tolerance: Optio
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -376,7 +376,7 @@ pub(crate) fn cmd_tab_order(input: &Path, pages_spec: &str, row_tolerance: Optio
     // and the same convention `--unmappable-code` and `quad_point_order`
     // follow). `--row-tolerance` overrides the store for this run only.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     session.set_widget_tab_tail(settings.widget_tab_tail);
     session.set_tab_row_tolerance(row_tolerance.unwrap_or(settings.tab_row_tolerance));
@@ -438,23 +438,23 @@ direction={} visited={} skipped={} pinned={}",
             seq.pinned,
         );
 
-        let describe = |id: pdfcer_core::object::ObjId| {
+        let describe = |id: pdfcer_model::object::ObjId| {
             let dict = session
                 .value(id)
-                .and_then(pdfcer_core::object::Object::as_dict);
+                .and_then(pdfcer_model::object::Object::as_dict);
             let subtype = dict
                 .and_then(|d| d.get(b"Subtype"))
-                .and_then(pdfcer_core::object::Object::as_name)
+                .and_then(pdfcer_model::object::Object::as_name)
                 .map_or_else(
                     || "none".to_owned(),
                     |n| sanitize_token(&String::from_utf8_lossy(n.as_bytes())),
                 );
             let rect = dict
                 .and_then(|d| d.get(b"Rect"))
-                .and_then(pdfcer_core::object::Object::as_array)
+                .and_then(pdfcer_model::object::Object::as_array)
                 .map(|a| {
                     a.iter()
-                        .filter_map(pdfcer_core::object::Object::as_number)
+                        .filter_map(pdfcer_model::object::Object::as_number)
                         .map(|v| format!("{v}"))
                         .collect::<Vec<_>>()
                         .join(",")
@@ -548,7 +548,7 @@ pub(crate) fn cmd_list_links(input: &Path, pages_spec: &str) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -584,7 +584,7 @@ will report unmapped",
         let Some(page) = pages.get(page_index) else {
             continue;
         };
-        let found = pdfcer_core::annot::page_link_destinations(&doc, page.id, &reader);
+        let found = pdfcer_annot::annot::page_link_destinations(&doc, page.id, &reader);
         broken += found.links_without_destination;
         for link in &found.links {
             resolved += 1;
@@ -771,7 +771,7 @@ pub(crate) fn cmd_add_bookmark(
         // impossible; a named destination therefore only competes with the
         // no-destination case.
         None if dest_name.is_some() => {
-            dest_name.map(|n| pdfcer_core::outline::Destination::Named {
+            dest_name.map(|n| pdfcer_annot::outline::Destination::Named {
                 name: n.as_bytes().to_vec(),
             })
         }
@@ -785,14 +785,14 @@ pub(crate) fn cmd_add_bookmark(
                 return exit::EDIT_REFUSED;
             };
             let view = match top {
-                Some(y) => pdfcer_core::outline::DestView::Xyz {
+                Some(y) => pdfcer_annot::outline::DestView::Xyz {
                     left: None,
                     top: Some(y),
                     zoom: None,
                 },
-                None => pdfcer_core::outline::DestView::Fit,
+                None => pdfcer_annot::outline::DestView::Fit,
             };
-            Some(pdfcer_core::outline::Destination::Page {
+            Some(pdfcer_annot::outline::Destination::Page {
                 page_index: index,
                 view,
             })
@@ -801,7 +801,7 @@ pub(crate) fn cmd_add_bookmark(
 
     // The parent, resolved through the reader in the same depth-first order
     // `list-outline` prints.
-    let before = pdfcer_core::outline::read_outline(&session.graph());
+    let before = pdfcer_annot::outline::read_outline(&session.graph());
     let parent = match under {
         None => None,
         Some(n) => {
@@ -823,7 +823,7 @@ run list-outline to see their n= numbers",
     if let Err(err) = outline.add_outline_item(parent, title, destination) {
         return report_edit_error(input, &err);
     }
-    let after = pdfcer_core::outline::read_outline(&session.graph());
+    let after = pdfcer_annot::outline::read_outline(&session.graph());
     let after_root = after.diagnostics.declared_root_count.unwrap_or(0);
 
     let outcome = match save_edited(
@@ -898,7 +898,7 @@ pub(crate) fn cmd_edit_bookmark(
     // Resolve `n` the same way `list-outline` numbers: document order, every
     // level, which is exactly what `Outline::flatten` yields.
     let (item_id, item_title) = {
-        let outline = pdfcer_core::outline::read_outline(&session.graph());
+        let outline = pdfcer_annot::outline::read_outline(&session.graph());
         let flat = outline.flatten();
         let Some(item) = flat.get(n - 1) else {
             eprintln!(
@@ -976,11 +976,11 @@ pub(crate) fn cmd_edit_bookmark(
 /// on nested trees. The reader has already applied its own depth cap, so the
 /// tree handed here is finite.
 pub(crate) fn nth_outline_item(
-    items: &[pdfcer_core::outline::OutlineItem],
+    items: &[pdfcer_annot::outline::OutlineItem],
     n: usize,
-) -> Option<pdfcer_core::object::ObjId> {
+) -> Option<pdfcer_model::object::ObjId> {
     let mut seen = 0usize;
-    let mut stack: Vec<&pdfcer_core::outline::OutlineItem> = items.iter().rev().collect();
+    let mut stack: Vec<&pdfcer_annot::outline::OutlineItem> = items.iter().rev().collect();
     while let Some(item) = stack.pop() {
         seen += 1;
         if seen == n {
@@ -995,9 +995,9 @@ pub(crate) fn nth_outline_item(
 /// success line. Shares [`nth_outline_item`]'s traversal shape deliberately:
 /// a count that disagreed with the indexing would make the refusal message
 /// name a range that does not work.
-pub(crate) fn count_outline_items(items: &[pdfcer_core::outline::OutlineItem]) -> usize {
+pub(crate) fn count_outline_items(items: &[pdfcer_annot::outline::OutlineItem]) -> usize {
     let mut n = 0usize;
-    let mut stack: Vec<&pdfcer_core::outline::OutlineItem> = items.iter().collect();
+    let mut stack: Vec<&pdfcer_annot::outline::OutlineItem> = items.iter().collect();
     while let Some(item) = stack.pop() {
         n += 1;
         stack.extend(item.children.iter());
@@ -1090,7 +1090,7 @@ pub(crate) fn cmd_move_bookmark(
     // is edited. Resolving the anchor after the move would index a tree that
     // has already changed shape under it.
     let (item_id, item_title, anchor_id) = {
-        let outline = pdfcer_core::outline::read_outline(&session.graph());
+        let outline = pdfcer_annot::outline::read_outline(&session.graph());
         let total = count_outline_items(&outline.items);
         let resolve = |which: usize| nth_outline_item(&outline.items, which);
         let Some(item_id) = resolve(n) else {
@@ -1229,7 +1229,7 @@ pub(crate) fn cmd_set_bookmark_open(
         Err(code) => return code,
     };
     let (item_id, item_title) = {
-        let outline = pdfcer_core::outline::read_outline(&session.graph());
+        let outline = pdfcer_annot::outline::read_outline(&session.graph());
         let flat = outline.flatten();
         let Some(item) = flat.get(n - 1) else {
             eprintln!(
@@ -1328,7 +1328,7 @@ pub(crate) fn cmd_adopt_widget(
             );
             return exit::RUNTIME_ERROR;
         };
-        let annots = pdfcer_core::annot::page_annotations(&session.graph(), slot.id);
+        let annots = pdfcer_annot::annot::page_annotations(&session.graph(), slot.id);
         let Some(annot) = annots.get(index) else {
             eprintln!(
                 "pdfcer: {}: page {page} has no annotation at index {index} — it has {}",
@@ -1480,16 +1480,16 @@ pub(crate) fn cmd_add_named_dest(
     // viewer is showing", which makes a scripted destination depend on where
     // the reader happened to be.
     let view = match top {
-        Some(y) => pdfcer_core::outline::DestView::Xyz {
+        Some(y) => pdfcer_annot::outline::DestView::Xyz {
             left: None,
             top: Some(y),
             zoom: None,
         },
-        None => pdfcer_core::outline::DestView::Fit,
+        None => pdfcer_annot::outline::DestView::Fit,
     };
     if let Err(err) = session.links_mut().add_named_destination(
         name.as_bytes(),
-        pdfcer_core::outline::Destination::Page {
+        pdfcer_annot::outline::Destination::Page {
             page_index: index,
             view,
         },
@@ -1568,7 +1568,7 @@ pub(crate) fn cmd_merge_document(
             return exit::IO_ERROR;
         }
     };
-    let merged = match pdfcer_core::document::Document::from_bytes(merged) {
+    let merged = match pdfcer_model::document::Document::from_bytes(merged) {
         Ok(doc) => doc,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", source_path.display());
@@ -1733,7 +1733,7 @@ pub(crate) fn cmd_list_outline(input: &Path, flat: bool, json: bool) -> u8 {
         }
     };
     let session = pdfcer_core::edit::EditSession::new(doc);
-    let outline = pdfcer_core::outline::read_outline(&session.graph());
+    let outline = pdfcer_annot::outline::read_outline(&session.graph());
 
     // ---- JSON: the machine-readable shape, for a folder of files ----
     //
@@ -1743,7 +1743,7 @@ pub(crate) fn cmd_list_outline(input: &Path, flat: bool, json: bool) -> u8 {
     // command with a second reader.
     if json {
         fn emit_json(
-            items: &[pdfcer_core::outline::OutlineItem],
+            items: &[pdfcer_annot::outline::OutlineItem],
             n: &mut usize,
             out: &mut Vec<String>,
         ) {
@@ -1812,7 +1812,7 @@ pub(crate) fn cmd_list_outline(input: &Path, flat: bool, json: bool) -> u8 {
     // DOCUMENT-order index, which is what `add-bookmark --under` takes. A
     // per-level counter would print 1,2,1,2 and silently mean something
     // else on a nested tree.
-    fn emit(items: &[pdfcer_core::outline::OutlineItem], flat: bool, n: &mut usize) -> usize {
+    fn emit(items: &[pdfcer_annot::outline::OutlineItem], flat: bool, n: &mut usize) -> usize {
         let mut shown = 0;
         for it in items {
             *n += 1;
@@ -1923,7 +1923,7 @@ pub(crate) fn cmd_bookmark_copy(args: &BookmarkCopyArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let id = pdfcer_core::object::ObjId::new(args.item, 0);
+    let id = pdfcer_model::object::ObjId::new(args.item, 0);
     let clip = if args.cut.is_some() {
         match session.outline_mut().cut_outline_item(id) {
             Ok(clip) => clip,
@@ -1998,7 +1998,7 @@ pub(crate) fn cmd_bookmark_paste(args: &BookmarkPasteArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let clip = match pdfcer_core::outline::OutlineClip::from_bytes_with_loss(&bytes) {
+    let clip = match pdfcer_annot::outline::OutlineClip::from_bytes_with_loss(&bytes) {
         Ok((clip, loss)) => {
             report_clip_loss(args.clip, "read", loss);
             clip
@@ -2013,7 +2013,7 @@ pub(crate) fn cmd_bookmark_paste(args: &BookmarkPasteArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     let placement = pdfcer_core::edit::OutlinePlacement::LastChild {
-        parent: args.under.map(|n| pdfcer_core::object::ObjId::new(n, 0)),
+        parent: args.under.map(|n| pdfcer_model::object::ObjId::new(n, 0)),
     };
     let pasted = match session.outline_mut().paste_outline_item(&clip, placement) {
         Ok(outcome) => outcome,
@@ -2053,13 +2053,13 @@ pub(crate) fn cmd_bookmark_paste(args: &BookmarkPasteArgs<'_>) -> u8 {
 }
 
 /// Disclose what a bookmark clip round-trip left out (silent otherwise).
-fn report_clip_loss(clip: &Path, verb: &str, loss: pdfcer_core::outline::OutlineClipLoss) {
+fn report_clip_loss(clip: &Path, verb: &str, loss: pdfcer_annot::outline::OutlineClipLoss) {
     if loss.cut_at_depth > 0 {
         eprintln!(
             "pdfcer: {}: {} bookmark subtree(s) {verb} without their children -- nested deeper than {} levels.",
             clip.display(),
             loss.cut_at_depth,
-            pdfcer_core::outline::MAX_OUTLINE_DEPTH
+            pdfcer_annot::outline::MAX_OUTLINE_DEPTH
         );
     }
     if loss.skipped_malformed > 0 {

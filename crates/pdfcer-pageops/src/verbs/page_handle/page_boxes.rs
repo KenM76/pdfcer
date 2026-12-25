@@ -33,7 +33,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// # Example
     ///
     /// ```ignore
-    /// # use pdfcer_core::document::Document;
+    /// # use pdfcer_model::document::Document;
     /// # use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
     /// # use pdfcer_core::pdfcer_model::page_tree::Rect;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {

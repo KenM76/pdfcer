@@ -2,12 +2,12 @@
 //! grow by the factor, the colour space, `/Decode` and bit depth stay, and
 //! the placement keeps its size on the page.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::ocr::upscale::{Upscale, UpscaleFilter};
 use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::upscale::{Upscale, UpscaleFilter};
 
 const SCAN: ObjId = ObjId {
     num: 5,
@@ -73,7 +73,7 @@ fn twice() -> Upscale {
 fn saved_scan(s: &EditSession) -> (Matrix, Dict, Vec<u8>) {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let objects = decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects;
@@ -85,7 +85,7 @@ fn saved_scan(s: &EditSession) -> (Matrix, Dict, Vec<u8>) {
         panic!("no image stream");
     };
     let raw = image.data_span.slice(doc.bytes()).unwrap();
-    let samples = pdfcer_core::filters::decode_stream(&image.dict, raw).unwrap();
+    let samples = pdfcer_model::filters::decode_stream(&image.dict, raw).unwrap();
     (img.ctm, image.dict.clone(), samples)
 }
 

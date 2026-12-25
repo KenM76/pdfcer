@@ -1,4 +1,4 @@
-//! Fuzz target: signature verification (`pdfcer_core::signature::verify_all`,
+//! Fuzz target: signature verification (`pdfcer_sign::signature::verify_all`,
 //! Pass 10.1) over arbitrary bytes.
 //!
 //! The document is loaded from the fuzz input and every signature field it
@@ -28,8 +28,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::signature::{self, Integrity};
+use pdfcer_model::document::Document;
+use pdfcer_sign::signature::{self, Integrity};
 
 /// `pdfcer_pkix::cms::MAX_REVOCATION_URIS`, the documented per-list cap on
 /// `RevocationSources` (the fuzz crate does not depend on pdfcer-pkix).

@@ -2539,7 +2539,7 @@ pub(crate) fn run() -> ExitCode {
             mode,
         } => {
             // Table 165's bit values live on `AnnotFlags`, not restated here.
-            use pdfcer_core::annot::AnnotFlags as F;
+            use pdfcer_annot::annot::AnnotFlags as F;
             let mut w = 0u32;
             for (on, bit) in [
                 (invisible, F::INVISIBLE),
@@ -3069,9 +3069,9 @@ pub(crate) fn run() -> ExitCode {
             TextFillPolicy {
                 downgrade_rich_text,
                 rich_text: rich_text.then_some(if rich_plain_concatenated {
-                    pdfcer_core::richtext::FlatText::Concatenated
+                    pdfcer_forms::richtext::FlatText::Concatenated
                 } else {
-                    pdfcer_core::richtext::FlatText::ParagraphLines
+                    pdfcer_forms::richtext::FlatText::ParagraphLines
                 }),
                 rich_style_precedence,
                 store_password_values,
@@ -3467,10 +3467,7 @@ pub(crate) fn run() -> ExitCode {
             dimension,
             point,
             anchor: target.zip(role).map(|(t, r)| {
-                pdfcer_core::dimension::Anchor::new(
-                    pdfcer_core::dimension::DimensionId(t),
-                    r.role(),
-                )
+                pdfcer_dimension::Anchor::new(pdfcer_dimension::DimensionId(t), r.role())
             }),
             output: &output,
             mode,
@@ -3898,7 +3895,7 @@ pub(crate) fn run() -> ExitCode {
         } => cmd_dimension_centre_mark(&CentreMarkEdit {
             input: &input,
             dimension,
-            mark: (!clear).then_some(pdfcer_core::dimension::CentreMarkSpec {
+            mark: (!clear).then_some(pdfcer_dimension::CentreMarkSpec {
                 extension_lines,
                 angle,
             }),

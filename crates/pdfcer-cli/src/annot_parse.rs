@@ -1,12 +1,12 @@
 use super::*;
 
-/// Build a [`MarkupSpec`](pdfcer_core::annot_author::MarkupSpec) from the
+/// Build a [`MarkupSpec`](pdfcer_forms::annot_author::MarkupSpec) from the
 /// parsed `annotate` flags, or a human-readable error naming the missing
 /// or malformed geometry.
 pub(crate) fn build_markup_spec(
     args: &AnnotateArgs<'_>,
-) -> Result<pdfcer_core::annot_author::MarkupSpec, String> {
-    use pdfcer_core::annot_author::MarkupSpec;
+) -> Result<pdfcer_forms::annot_author::MarkupSpec, String> {
+    use pdfcer_forms::annot_author::MarkupSpec;
     let spec = build_plain_markup_spec(args)?;
     if !args.highlighter {
         return Ok(spec);
@@ -74,8 +74,8 @@ pub(crate) fn build_markup_spec(
 
 fn build_plain_markup_spec(
     args: &AnnotateArgs<'_>,
-) -> Result<pdfcer_core::annot_author::MarkupSpec, String> {
-    use pdfcer_core::annot_author::{Color, LineEnding, MarkupSpec};
+) -> Result<pdfcer_forms::annot_author::MarkupSpec, String> {
+    use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec};
 
     // Per-subtype default mark colour (pdfcer's own defaults; the Acrobat
     // RAG marks most of these a GAP — highlight yellow is the sourced one).
@@ -142,9 +142,9 @@ fn build_plain_markup_spec(
 
 fn text_markup(
     args: &AnnotateArgs<'_>,
-    color: pdfcer_core::annot_author::Color,
-) -> Result<pdfcer_core::annot_author::MarkupSpec, String> {
-    use pdfcer_core::annot_author::{MarkupSpec, Quad, TextMarkupKind};
+    color: pdfcer_forms::annot_author::Color,
+) -> Result<pdfcer_forms::annot_author::MarkupSpec, String> {
+    use pdfcer_forms::annot_author::{MarkupSpec, Quad, TextMarkupKind};
     let quads = match (args.quads, args.rect) {
         (Some(q), _) => parse_quads(q)?,
         (None, Some(r)) => vec![Quad::from_rect(rect_from(r)?)],
@@ -161,10 +161,10 @@ fn text_markup(
 
 fn square_or_circle(
     args: &AnnotateArgs<'_>,
-    color: pdfcer_core::annot_author::Color,
-    interior: Option<pdfcer_core::annot_author::Color>,
-) -> Result<pdfcer_core::annot_author::MarkupSpec, String> {
-    use pdfcer_core::annot_author::MarkupSpec;
+    color: pdfcer_forms::annot_author::Color,
+    interior: Option<pdfcer_forms::annot_author::Color>,
+) -> Result<pdfcer_forms::annot_author::MarkupSpec, String> {
+    use pdfcer_forms::annot_author::MarkupSpec;
     let r = rect_from(args.rect.ok_or("this subtype needs --rect x0,y0,x1,y1")?)?;
     if matches!(args.kind, AnnotKindArg::Square) {
         return Ok(MarkupSpec::Square {
@@ -192,14 +192,14 @@ fn square_or_circle(
 
 fn polygon_or_polyline(
     args: &AnnotateArgs<'_>,
-    color: pdfcer_core::annot_author::Color,
-    interior: Option<pdfcer_core::annot_author::Color>,
+    color: pdfcer_forms::annot_author::Color,
+    interior: Option<pdfcer_forms::annot_author::Color>,
     endings: Option<(
-        pdfcer_core::annot_author::LineEnding,
-        pdfcer_core::annot_author::LineEnding,
+        pdfcer_forms::annot_author::LineEnding,
+        pdfcer_forms::annot_author::LineEnding,
     )>,
-) -> Result<pdfcer_core::annot_author::MarkupSpec, String> {
-    use pdfcer_core::annot_author::{LineEnding, MarkupSpec};
+) -> Result<pdfcer_forms::annot_author::MarkupSpec, String> {
+    use pdfcer_forms::annot_author::{LineEnding, MarkupSpec};
     let verts = parse_points(args.points.ok_or("this subtype needs --points")?)?;
     if matches!(args.kind, AnnotKindArg::Polygon) {
         // `--cloud` turns the polygon into a revision cloud. Same `/Subtype
@@ -236,11 +236,11 @@ fn polygon_or_polyline(
     })
 }
 
-/// `--background` as a [`FreeTextFrame`](pdfcer_core::annot_author::FreeTextFrame).
+/// `--background` as a [`FreeTextFrame`](pdfcer_forms::annot_author::FreeTextFrame).
 fn free_text_frame(
     background: Option<&str>,
-) -> Result<pdfcer_core::annot_author::FreeTextFrame, String> {
-    let mut frame = pdfcer_core::annot_author::FreeTextFrame::default();
+) -> Result<pdfcer_forms::annot_author::FreeTextFrame, String> {
+    let mut frame = pdfcer_forms::annot_author::FreeTextFrame::default();
     frame.fill = background
         .map(parse_color)
         .transpose()
@@ -248,14 +248,14 @@ fn free_text_frame(
     Ok(frame)
 }
 
-/// Build a [`TextAnnotSpec`](pdfcer_core::annot_author::TextAnnotSpec) from
+/// Build a [`TextAnnotSpec`](pdfcer_forms::annot_author::TextAnnotSpec) from
 /// the parsed `annotate` flags for a Pass-6.2 text-bearing subtype.
 pub(crate) fn build_text_annot_spec(
     args: &AnnotateArgs<'_>,
-) -> Result<pdfcer_core::annot_author::TextAnnotSpec, String> {
-    use pdfcer_core::annot_author::{Color, TextAnnotSpec};
-    use pdfcer_core::page_tree::Rect;
-    use pdfcer_core::vartext::TextColor;
+) -> Result<pdfcer_forms::annot_author::TextAnnotSpec, String> {
+    use pdfcer_fonts::vartext::TextColor;
+    use pdfcer_forms::annot_author::{Color, TextAnnotSpec};
+    use pdfcer_model::page_tree::Rect;
 
     let font = resolve_latin_std14(args.font)?;
     match args.kind {
@@ -315,9 +315,9 @@ pub(crate) fn build_text_annot_spec(
                 // `--rect` is a POSITION AND A MINIMUM under the default
                 // `grow` fit, not a cage: a label too long for it widens the
                 // stamp instead of being silently cut off.
-                style: pdfcer_core::annot_author::StampStyle::points(
+                style: pdfcer_forms::annot_author::StampStyle::points(
                     args.stamp_font_size
-                        .unwrap_or(pdfcer_core::annot_author::DEFAULT_STAMP_FONT_SIZE),
+                        .unwrap_or(pdfcer_forms::annot_author::DEFAULT_STAMP_FONT_SIZE),
                 )
                 .with_fit(args.stamp_fit.to_fit()),
             })
@@ -332,8 +332,8 @@ pub(crate) fn build_text_annot_spec(
 /// variable-text generator cannot lay text out in them) and any
 /// non-standard-14 name (pdfcer authors only program-free standard-14 text
 /// appearances — §9.6.2.1).
-pub(crate) fn resolve_latin_std14(name: &str) -> Result<pdfcer_core::fontdata::Std14, String> {
-    use pdfcer_core::fontdata::{Std14, std14_by_base_font};
+pub(crate) fn resolve_latin_std14(name: &str) -> Result<pdfcer_fonts::fontdata::Std14, String> {
+    use pdfcer_fonts::fontdata::{Std14, std14_by_base_font};
     match std14_by_base_font(name) {
         Some(Std14::Symbol | Std14::ZapfDingbats) => Err(format!(
             "{name} is a symbolic font; text annotations need a Latin standard-14 font \
@@ -355,12 +355,12 @@ pub(crate) fn parse_floats(s: &str) -> Result<Vec<f64>, String> {
         .collect()
 }
 
-/// Parse `x0,y0,x1,y1` into a normalized [`Rect`](pdfcer_core::page_tree::Rect).
-pub(crate) fn rect_from(s: &str) -> Result<pdfcer_core::page_tree::Rect, String> {
+/// Parse `x0,y0,x1,y1` into a normalized [`Rect`](pdfcer_model::page_tree::Rect).
+pub(crate) fn rect_from(s: &str) -> Result<pdfcer_model::page_tree::Rect, String> {
     let f = parse_floats(s)?;
     let [x0, y0, x1, y1] =
         <[f64; 4]>::try_from(f).map_err(|_| "a rectangle needs exactly four numbers".to_owned())?;
-    Ok(pdfcer_core::page_tree::Rect::from_corners(x0, y0, x1, y1))
+    Ok(pdfcer_model::page_tree::Rect::from_corners(x0, y0, x1, y1))
 }
 
 /// Parse `x,y x,y …` into a point list.
@@ -382,8 +382,8 @@ pub(crate) fn parse_strokes(s: &str) -> Result<Vec<Vec<(f64, f64)>>, String> {
 }
 
 /// Parse `x1,y1,…,x8,y8 ; …` into text-markup quads (Z-order UL,UR,LL,LR).
-pub(crate) fn parse_quads(s: &str) -> Result<Vec<pdfcer_core::annot_author::Quad>, String> {
-    use pdfcer_core::annot_author::Quad;
+pub(crate) fn parse_quads(s: &str) -> Result<Vec<pdfcer_forms::annot_author::Quad>, String> {
+    use pdfcer_forms::annot_author::Quad;
     s.split(';')
         .map(str::trim)
         .filter(|g| !g.is_empty())
@@ -402,8 +402,8 @@ pub(crate) fn parse_quads(s: &str) -> Result<Vec<pdfcer_core::annot_author::Quad
 }
 
 /// Parse an `RRGGBB` (optionally `#`-prefixed) hex colour into a device
-/// RGB [`Color`](pdfcer_core::annot_author::Color).
-pub(crate) fn parse_color(hex: &str) -> Result<pdfcer_core::annot_author::Color, String> {
+/// RGB [`Color`](pdfcer_forms::annot_author::Color).
+pub(crate) fn parse_color(hex: &str) -> Result<pdfcer_forms::annot_author::Color, String> {
     let h = hex.trim().trim_start_matches('#');
     if h.len() != 6 {
         return Err(format!("colour must be RRGGBB hex, got {hex:?}"));
@@ -413,7 +413,7 @@ pub(crate) fn parse_color(hex: &str) -> Result<pdfcer_core::annot_author::Color,
             .map(|v| f64::from(v) / 255.0)
             .map_err(|_| format!("colour must be RRGGBB hex, got {hex:?}"))
     };
-    Ok(pdfcer_core::annot_author::Color::Rgb(
+    Ok(pdfcer_forms::annot_author::Color::Rgb(
         component(0)?,
         component(2)?,
         component(4)?,

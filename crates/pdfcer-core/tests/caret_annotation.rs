@@ -9,12 +9,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::annot_author::{CaretSpec, CaretSymbol, Quad};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::object::{Name, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{CaretSpec, CaretSymbol, Quad};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn one_page_pdf() -> Vec<u8> {
     let bodies = [
@@ -54,14 +54,14 @@ fn saved(s: &EditSession) -> Document {
     Document::from_bytes(s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0).unwrap()
 }
 
-fn dict(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
+fn dict(doc: &Document, id: ObjId) -> pdfcer_model::object::Dict {
     match &doc.get(id).unwrap().value {
         Object::Dict(d) => d.clone(),
         other => panic!("{id:?} is not a dictionary: {other:?}"),
     }
 }
 
-fn name(d: &pdfcer_core::object::Dict, key: &[u8]) -> Option<Name> {
+fn name(d: &pdfcer_model::object::Dict, key: &[u8]) -> Option<Name> {
     d.get(key).and_then(Object::as_name).cloned()
 }
 

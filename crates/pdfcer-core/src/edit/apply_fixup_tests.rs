@@ -5,9 +5,7 @@
     clippy::panic
 )] // tests
 
-use crate::document::Document;
 use crate::edit::{CommandKind, EditSession, FixPdfuaOptions, PdfuaFixup};
-use crate::filters::flate;
 use crate::optimize::ResampleMethod;
 use crate::optimize::tests::build;
 use crate::pageops::tests_support::build_pdf_bytes;
@@ -16,7 +14,9 @@ use crate::preflight::{
     Severity, hairlines_in,
 };
 use crate::test_pdf::stream;
-use crate::transparency::FlattenOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
+use pdfcer_preflight::transparency::FlattenOptions;
 
 /// Two pages, each with one 0.1 pt stroke and one 1 pt stroke.
 fn two_pages() -> Vec<u8> {
@@ -338,7 +338,7 @@ fn report_text_groups_findings_by_rule_with_the_fixup() {
 
 #[test]
 fn report_json_carries_the_text_reports_verdict_and_findings() {
-    use crate::ocr::json_lite::{Json, parse};
+    use pdfcer_ocr::json_lite::{Json, parse};
     let s = session(two_pages());
     let p = profile(vec![
         hairline_rule(),

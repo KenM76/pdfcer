@@ -63,13 +63,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::{page_annotations, rotation_degrees};
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::{page_annotations, rotation_degrees};
 use pdfcer_core::edit::{EditError, EditSession, RectDerivation};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

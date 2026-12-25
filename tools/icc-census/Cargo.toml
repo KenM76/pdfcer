@@ -57,6 +57,7 @@ publish = false
 
 [dependencies]
 pdfcer-core = { path = "../../crates/pdfcer-core" }
+pdfcer-model = { path = "../../crates/pdfcer-model" }
 
 [profile.release]
 # Every stream in every one of ~4,000 files is decoded to test for an ICC

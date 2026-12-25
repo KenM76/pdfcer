@@ -17,8 +17,8 @@
 //! The numbers behind `MAX_GUARANTEED_REGION_SCALE` come from
 //! `--bisect --strict --far`.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{RenderOptions, render_page_region};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -61,7 +61,7 @@ fn doc_covering(page_w: f64, page_h: f64) -> Vec<u8> {
 }
 
 /// `true` when the region centred on the bar edge comes back black | grey.
-fn correct(doc: &Document, page: &pdfcer_core::page_tree::Page, scale: f64) -> Option<bool> {
+fn correct(doc: &Document, page: &pdfcer_model::page_tree::Page, scale: f64) -> Option<bool> {
     let span = 1100.0 / scale;
     let region = Rect::from_corners(
         bar_x() - span / 2.0,

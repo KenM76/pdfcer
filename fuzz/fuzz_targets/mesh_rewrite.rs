@@ -1,5 +1,5 @@
 //! Fuzz target: mesh-shading stream decoding and rewriting
-//! (`pdfcer_core::mesh_shading`).
+//! (`pdfcer_function::mesh_shading`).
 //!
 //! The first bytes choose the stream layout (type, field widths, colour
 //! component count, padding); the rest is the stream. Decoding, patch
@@ -9,12 +9,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::mesh_shading::{
+use pdfcer_function::mesh_shading::{
     MeshGeometry, MeshStreamFormat, MeshWriteOptions, Reexpress, Tessellation, decode_mesh,
     reexpress_mesh, tessellate_patches, write_free_form_mesh,
 };
-use pdfcer_core::object::{Dict, Name, Object};
-use pdfcer_core::settings::MeshPatchPadding;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_settings::MeshPatchPadding;
 
 const SPACES: [&[u8]; 3] = [b"DeviceGray", b"DeviceRGB", b"DeviceCMYK"];
 const COMPONENTS: [usize; 3] = [1, 3, 4];
@@ -90,7 +90,7 @@ fuzz_target!(|data: &[u8]| {
     let opts = MeshWriteOptions::new(dict.get(b"ColorSpace").cloned().unwrap_or(Object::Null), n)
         .with_triangle_cap(CAP);
     if let Ok(w) = write_free_form_mesh(&tris, &opts) {
-        let plain = pdfcer_core::filters::decode_stream(&w.dict, &w.data).expect("own Flate");
+        let plain = pdfcer_model::filters::decode_stream(&w.dict, &w.data).expect("own Flate");
         let f =
             MeshStreamFormat::from_dict(&w.dict, n, MeshPatchPadding::PerRecord).expect("own dict");
         let back = decode_mesh(&plain, &f).expect("own stream");

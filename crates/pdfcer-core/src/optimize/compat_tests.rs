@@ -2,10 +2,10 @@
 
 use super::tests::{build, content, session};
 use super::*;
-use crate::PdfVersion;
-use crate::document::Document;
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::PdfVersion;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 const PDF_1_4: PdfVersion = PdfVersion { major: 1, minor: 4 };
 const PDF_1_7: PdfVersion = PdfVersion { major: 1, minor: 7 };
@@ -89,7 +89,7 @@ fn filters_and_layers_are_found_with_their_versions() {
             VersionFeature::OptionalContent
         ]
     );
-    assert_eq!(all[0].example, Some(crate::object::ObjId::new(6, 0)));
+    assert_eq!(all[0].example, Some(pdfcer_model::object::ObjId::new(6, 0)));
     assert!(!all[0].above(PDF_1_4));
     assert!(all[1].above(PDF_1_4));
     assert_eq!(

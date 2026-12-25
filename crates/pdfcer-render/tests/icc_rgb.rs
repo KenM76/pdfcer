@@ -52,9 +52,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::page_tree;
 use pdfcer_render::{InkProbeSource, RenderOptions, RenderedPage};
 
 const SCALE: f32 = 2.0;
@@ -282,10 +282,10 @@ fn a_decoder_call_without_a_context_still_falls_back_to_the_device_space() {
     let xobjects = resources
         .get(b"XObject")
         .map(|o| view.resolve(o))
-        .and_then(pdfcer_core::object::Object::as_dict)
+        .and_then(pdfcer_model::object::Object::as_dict)
         .expect("XObject dict");
     let im0 = xobjects.get(b"Im0").map(|o| view.resolve(o)).expect("Im0");
-    let pdfcer_core::object::Object::Stream(stream) = im0 else {
+    let pdfcer_model::object::Object::Stream(stream) = im0 else {
         panic!("Im0 is a stream")
     };
     let raw = view.slice(stream.data_span).expect("stream bytes");

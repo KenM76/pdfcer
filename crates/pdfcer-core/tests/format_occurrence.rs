@@ -3,11 +3,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{FormatError, FormatOptions, FormatRequest, StyleTarget};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 const CONTENT: &str = "BT /F1 12 Tf 72 700 Td (the cat and the dog) Tj ET";
 
@@ -54,7 +54,7 @@ fn pdf() -> Vec<u8> {
 /// Every glyph on page 0 as `(character, font resource name)`, in show order.
 fn glyph_fonts(bytes: Vec<u8>) -> Vec<(char, Vec<u8>)> {
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(&doc, &pages[0], 0, &opts).unwrap();
     let mut out = Vec::new();

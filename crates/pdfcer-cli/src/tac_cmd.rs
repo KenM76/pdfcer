@@ -9,7 +9,7 @@ use pdfcer_core::preflight::{
     Check, CoverageMeter, FindingKind, Profile, ProfileRule, RunOptions, Severity, TacFailure,
     TacMeasurement, TacRequest,
 };
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::view::DocumentView;
 
 use super::*;
 
@@ -27,7 +27,7 @@ impl CoverageMeter for Recording<'_> {
     fn measure_tac(
         &self,
         view: &DocumentView<'_>,
-        page: &pdfcer_core::page_tree::Page,
+        page: &pdfcer_model::page_tree::Page,
         request: &TacRequest,
     ) -> Result<TacMeasurement, TacFailure> {
         let index = self.next.replace(self.next.get() + 1);

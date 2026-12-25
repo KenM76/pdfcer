@@ -34,8 +34,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::text_edit::{EditError, EditOptions, EditRequest, RInvTrigger, edit_text};
+use pdfcer_model::document::Document;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -67,13 +67,13 @@ fn an_invertible_composite_run_is_editable_end_to_end() {
     .expect("an invertible composite font must be editable");
 
     let edited = Document::from_bytes(out.bytes).expect("the edited document re-parses");
-    let pages = pdfcer_core::page_tree::pages(&edited).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(&edited).expect("pages");
     let page = pages.first().expect("one page");
-    let text = pdfcer_core::text_extract::extract_page(
+    let text = pdfcer_text::text_extract::extract_page(
         &edited,
         page,
         0,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("the edited page still yields text")
     .runs
@@ -249,12 +249,12 @@ fn a_size_change_on_a_composite_run_keeps_its_text_and_embedding() {
     .expect("a composite run can be resized");
     assert_eq!(out.report.glyph_source, EditGlyphSource::Embedded);
     let edited = Document::from_bytes(out.bytes).expect("re-parses");
-    let pages = pdfcer_core::page_tree::pages(&edited).expect("pages");
-    let runs = pdfcer_core::text_extract::extract_page(
+    let pages = pdfcer_model::page_tree::pages(&edited).expect("pages");
+    let runs = pdfcer_text::text_extract::extract_page(
         &edited,
         &pages[0],
         0,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("text")
     .runs;

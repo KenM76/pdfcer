@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 
 use super::content_mark::{AddedContentSnapshot, ContentMarks};
 use super::{EditError, EditSession, ObjectWrite};
-use crate::crypto::PermissionBit;
-use crate::image_import::ImportedImage;
-use crate::object::{ObjId, Object};
-use crate::page_tree::PageSlot;
-use crate::view::DocumentView;
+use pdfcer_import::image_import::ImportedImage;
 use pdfcer_import::verbs::image_add::ImageAddHost;
 use pdfcer_import::verbs::place::{PlaceGate, PlaceHost};
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::PageSlot;
+use pdfcer_model::view::DocumentView;
 
 impl PlaceHost for EditSession {
     type Error = EditError;
@@ -74,7 +74,7 @@ impl PlaceHost for EditSession {
     }
 
     fn source_annotations(source: &DocumentView<'_>, page: ObjId) -> (usize, usize) {
-        let annots = crate::annot::page_annotations(source.graph(), page);
+        let annots = pdfcer_annot::annot::page_annotations(source.graph(), page);
         let widgets = annots.iter().filter(|a| a.is_widget()).count();
         (annots.len(), widgets)
     }

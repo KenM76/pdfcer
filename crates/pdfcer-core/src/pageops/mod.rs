@@ -22,7 +22,7 @@ pub(crate) mod tests_support {
     //! the engine's API, and exposing it would invite production code to
     //! construct documents outside the one object model.
 
-    use crate::document::Document;
+    use pdfcer_model::document::Document;
 
     /// Build an offset-consistent classic PDF from `(number, body)`
     /// pairs, all at generation 0.

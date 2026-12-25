@@ -21,12 +21,12 @@
 //!
 //! Spec context lives in the module's own docs; it is not repeated here.
 
-use pdfcer_core::attachments::{
+use pdfcer_attach::{
     Attachment, AttachmentError, AttachmentKind, AttachmentNotes, DeclaredSizeCheck, NameHazard,
     SafeName, attachment_bytes, extract_attachment, list_attachments, list_attachments_with_notes,
     sanitize_attachment_name,
 };
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 
 /// Every fixture in `fixtures/synthetic/attachments/`, by name.
 const FIXTURES: [&str; 11] = [
@@ -159,7 +159,7 @@ fn every_fixture_yields_a_self_consistent_listing() {
             if matches!(a.kind, AttachmentKind::PageAnnotation { .. }) {
                 assert_ne!(
                     a.name_source,
-                    pdfcer_core::attachments::NameSource::TreeKey,
+                    pdfcer_attach::NameSource::TreeKey,
                     "{name}: an annotation has no tree key to fall back on"
                 );
             }
@@ -247,7 +247,7 @@ fn byte_level_corruption_never_panics() {
             let view = doc.view();
             let (found, _notes) = list_attachments_with_notes(&doc);
             // The cap is a real cap even on damaged input.
-            assert!(found.len() <= pdfcer_core::attachments::MAX_ATTACHMENTS);
+            assert!(found.len() <= pdfcer_attach::MAX_ATTACHMENTS);
             for a in &found {
                 // Both of these must be total functions on any input.
                 let _ = a.safe_name();
@@ -348,7 +348,7 @@ fn the_sanitiser_never_breaks_its_own_contract() {
         assert_ne!(v, "..", "{raw:?} stayed a traversal");
         assert_ne!(v, ".", "{raw:?} stayed a dot component");
         assert!(
-            v.chars().count() <= pdfcer_core::attachments::MAX_SAFE_NAME_CHARS,
+            v.chars().count() <= pdfcer_attach::MAX_SAFE_NAME_CHARS,
             "{raw:?} -> {} chars",
             v.chars().count()
         );
@@ -420,7 +420,7 @@ fn a_caller_can_answer_which_attachments_a_page_delete_would_destroy() {
 #[test]
 fn an_attached_file_survives_a_save_and_reads_back() {
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::writer::{SaveOptions, save_full};
+    use pdfcer_model::writer::{SaveOptions, save_full};
 
     // A document with NO existing name tree — the create-from-nothing path.
     let doc = Document::from_bytes(
@@ -483,7 +483,7 @@ fn an_attached_file_survives_a_save_and_reads_back() {
 #[test]
 fn attaching_preserves_the_attachments_already_present() {
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::writer::{SaveOptions, save_full};
+    use pdfcer_model::writer::{SaveOptions, save_full};
 
     let doc = load("both-kinds.pdf");
     let before: Vec<String> = list_attachments(&doc).into_iter().map(|a| a.name).collect();
@@ -567,7 +567,7 @@ fn a_multi_node_name_tree_is_refused_rather_than_damaged() {
 #[test]
 fn detaching_frees_the_stream_and_not_only_the_name_tree_entry() {
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::writer::{SaveOptions, save_full};
+    use pdfcer_model::writer::{SaveOptions, save_full};
 
     let doc = load("doc-level-simple.pdf");
     let listed = list_attachments(&doc);
@@ -634,9 +634,9 @@ fn detaching_an_unknown_name_is_refused() {
 #[test]
 fn attachments_inserted_out_of_order_are_written_in_sorted_key_order() {
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::graph::ObjectGraph;
-    use pdfcer_core::object::Object;
-    use pdfcer_core::writer::{SaveOptions, save_full};
+    use pdfcer_model::graph::ObjectGraph;
+    use pdfcer_model::object::Object;
+    use pdfcer_model::writer::{SaveOptions, save_full};
 
     let doc = Document::from_bytes(
         std::fs::read(

@@ -7,9 +7,9 @@
 
 use super::tests::{build, dict, id, only, session};
 use super::*;
-use crate::graph::ObjectGraph;
-use crate::object::Object;
-use crate::writer::SaveOptions;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 /// A page (3) with a web link (11); a structure tree (5) whose class map
 /// holds a user-properties-only class and a mixed one; a figure (7) whose

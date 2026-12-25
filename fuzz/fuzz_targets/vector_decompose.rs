@@ -31,12 +31,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::object::ObjId;
 use pdfcer_core::vector::{
     Bounds, MarqueeMode, Matrix, Point, VectorObject, XObjectResolver, XObjectShape, decompose,
     hit_test_point, hit_test_rect, page_candidates,
 };
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::object::ObjId;
 
 /// A resolver that reaches BOTH `Do` branches without a `Document`: a name
 /// whose first byte is odd is a form (with a bbox/matrix derived from the

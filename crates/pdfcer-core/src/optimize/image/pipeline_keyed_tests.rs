@@ -1,12 +1,12 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use crate::filters::{decode_stream, flate};
-use crate::object::{ObjId, Object};
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan, skip};
 use crate::optimize::{
     ImagePatch, ImageSkip, ImageStep, KeyedResample, ResampleMethod, SettingSource, SkipReason,
 };
 use crate::test_pdf::stream;
+use pdfcer_model::filters::{decode_stream, flate};
+use pdfcer_model::object::{ObjId, Object};
 
 /// A 4-bit grey image of stripes valued 0, 4 and 15, keyed on 3 to 5.
 fn keyed() -> Vec<u8> {

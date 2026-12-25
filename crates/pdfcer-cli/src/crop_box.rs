@@ -5,7 +5,7 @@ use super::*;
 use pdfcer_core::edit::{
     CropBoxEdit, CropBoxEntry, EditSession, PageBox, PageBoxChange, PageBoxEdit,
 };
-use pdfcer_core::page_tree::{Page, Rect};
+use pdfcer_model::page_tree::{Page, Rect};
 
 /// Which page boundary `set-crop-box --box` changes (ISO 32000-2 §14.11.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]

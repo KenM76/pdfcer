@@ -12,11 +12,11 @@
 
 use std::io::Read;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{self, EditOptions, EditRequest, SubsetAugment};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::InstalledFaceAugmenter;
 use pdfcer_render::font::embedded_glyphs::EmbeddedProgramGlyphs;
 use pdfcer_render::{FontData, RenderOptions, render_page_with};
@@ -227,7 +227,7 @@ fn notdefs(bytes: &[u8]) -> usize {
 fn page_text(bytes: &[u8]) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
     let page = page_tree::pages(&doc).unwrap().remove(0);
-    pdfcer_core::text_extract::extract_page(&doc, &page, 0, &Default::default())
+    pdfcer_text::text_extract::extract_page(&doc, &page, 0, &Default::default())
         .unwrap()
         .sourced_text()
 }

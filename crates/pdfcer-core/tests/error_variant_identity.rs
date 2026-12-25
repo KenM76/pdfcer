@@ -1,12 +1,12 @@
 //! The verbs that moved onto the generic annotation and text handles
 //! (Pass 945.3) refuse with the same `EditError` variants as before the move.
 
-use pdfcer_core::annot_author::Color;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     AnnotationGroupError, EditError, EditSession, GroupNesting, MarkerStyle, StyleEdit,
 };
-use pdfcer_core::object::ObjId;
+use pdfcer_forms::annot_author::Color;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -103,7 +103,7 @@ fn snap_geometry_refuses_a_missing_page_with_page_out_of_range() {
 
 #[test]
 fn text_queries_refuse_with_the_text_edit_variants() {
-    use pdfcer_core::span::ByteSpan;
+    use pdfcer_model::span::ByteSpan;
     let s = session();
     let span = ByteSpan { start: 0, len: 1 };
     let r = s.text().edit_capability(99, span);
@@ -171,8 +171,8 @@ fn reshape_refusals_keep_their_variants() {
 
 #[test]
 fn form_target_capability_reaches_the_host_form_check() {
-    use pdfcer_core::span::ByteSpan;
     use pdfcer_core::text_edit::{EditError as TextError, EditTarget};
+    use pdfcer_model::span::ByteSpan;
     let s = session_of("blend-mode-highlight.pdf");
     let span = ByteSpan { start: 0, len: 1 };
     let r = s

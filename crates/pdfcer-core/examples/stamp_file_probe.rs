@@ -8,8 +8,8 @@
 //! cargo run -p pdfcer-core --example stamp_file_probe -- <stamp.pdf> [more...]
 //! ```
 
-use pdfcer_core::document::Document;
 use pdfcer_core::stamp_file;
+use pdfcer_model::document::Document;
 use std::path::Path;
 
 fn main() {

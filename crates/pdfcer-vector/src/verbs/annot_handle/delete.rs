@@ -138,7 +138,9 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// before any mutation.
     ///
     /// ```ignore
-    /// # use pdfcer_core::{document::Document, edit::EditSession, object::ObjId};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_model::object::ObjId;
     /// # fn demo(doc: Document, id: ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
     /// let gone = session.annotations_mut().delete_annotation(id)?;

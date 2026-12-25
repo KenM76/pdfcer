@@ -4,11 +4,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::Matrix;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
 
 const QUADS: &str = "124 152.5 316 152.5 124 107.5 316 107.5";
 
@@ -82,7 +82,7 @@ fn paste_link(by_reference: bool, dx: f64, dy: f64) -> (EditSession, Vec<f64>, O
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1);
     let page = s.page_slots().expect("slots")[0].id;
-    let placed = pdfcer_core::annot::page_annotations(&s.graph(), page);
+    let placed = pdfcer_annot::annot::page_annotations(&s.graph(), page);
     assert_eq!(placed.len(), 2, "the source and the paste");
     let id: ObjId = placed.last().and_then(|a| a.id).expect("an id");
     let graph = s.graph();
@@ -137,7 +137,7 @@ fn undoing_the_paste_leaves_the_source_link_alone() {
     assert!(s.undo().is_some());
     let page = s.page_slots().expect("slots")[0].id;
     let graph = s.graph();
-    let placed = pdfcer_core::annot::page_annotations(&graph, page);
+    let placed = pdfcer_annot::annot::page_annotations(&graph, page);
     assert_eq!(placed.len(), 1);
     let dict = graph
         .resolved(placed[0].id.expect("id"))

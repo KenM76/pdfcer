@@ -18,7 +18,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::sign::timestamp::fuzz_accept_and_embed;
+use pdfcer_sign::sign::timestamp::fuzz_accept_and_embed;
 
 fuzz_target!(|data: &[u8]| {
     let [hi, lo, rest @ ..] = data else {

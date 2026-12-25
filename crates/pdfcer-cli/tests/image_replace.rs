@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
+use pdfcer_model::document::Document;
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 
@@ -67,7 +67,7 @@ fn replace(input: &Path, output: &Path, object: &str, image: &Path, extra: &[&st
 
 fn objects(path: &Path) -> Vec<VectorObject> {
     let doc = Document::from_bytes(std::fs::read(path).unwrap()).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects

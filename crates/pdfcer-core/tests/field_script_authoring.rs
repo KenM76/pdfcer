@@ -39,15 +39,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewCheckBox, NewChoiceField, NewTextField};
-use pdfcer_core::form_script::{
+use pdfcer_forms::form_script::{
     self, AdvisoryHelper, CalcHelper, FormatHelper, ScriptClass, SimpleOp, Trigger,
 };
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -193,7 +193,7 @@ fn every_format_variant_survives_the_document_round_trip() {
             .set_field_format("Total", Some(helper.clone()))
             .unwrap();
         let (bytes, _) = s
-            .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+            .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
             .unwrap();
         let reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
         let written = js(&reopened, "Total", Trigger::Format).expect("a /F script");
@@ -220,7 +220,7 @@ fn inventory_reports_the_script_that_was_written() {
         )
         .unwrap();
     let (bytes, _) = s
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
     let inv = form_script::inventory::inventory(&doc.view());

@@ -6,12 +6,12 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use pdfcer_core::annot::page_link_destinations;
-use pdfcer_core::document::Document;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::outline::{DestView, Destination, DestinationReader};
-use pdfcer_core::page_tree::pages;
+use pdfcer_annot::annot::page_link_destinations;
+use pdfcer_annot::outline::{DestView, Destination, DestinationReader};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::pages;
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 
@@ -61,7 +61,7 @@ fn stdout(out: &Output) -> String {
 }
 
 /// Page 1's link destinations, and its first annotation dictionary.
-fn first_link(path: &Path) -> (Vec<Destination>, pdfcer_core::object::Dict) {
+fn first_link(path: &Path) -> (Vec<Destination>, pdfcer_model::object::Dict) {
     let doc = Document::from_bytes(std::fs::read(path).unwrap()).unwrap();
     let page = pages(&doc).unwrap()[0].id;
     let dests = page_link_destinations(&doc, page, &DestinationReader::new(&doc))

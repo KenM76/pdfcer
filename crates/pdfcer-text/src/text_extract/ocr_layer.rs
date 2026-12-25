@@ -3,7 +3,7 @@
 //!
 //! A pdfcer OCR layer is a content stream wrapped in
 //! `/pdfc_OCR << /Producer (pdfcer) … >> BDC … EMC` (the writer is
-//! `pdfcer_core::ocr`). The tag alone is not enough: the `/Producer` check
+//! `pdfcer_ocr`). The tag alone is not enough: the `/Producer` check
 //! is what tells pdfcer's layer from another tool's use of the same name.
 //! Invisible text (render mode 3 or 7) is a different, wider question: every
 //! OCR producer writes it, and so do some forms and accessibility tools.

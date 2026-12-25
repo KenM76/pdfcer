@@ -1,20 +1,20 @@
 //! Hand signatures: content added by `add_markup_as_content`, `add_text` and
 //! `add_image` marked for a signature field, and found again by
-//! `hand_signatures` (`pdfcer_core::hand_sig`, ISO 32000-1 §14.6).
+//! `hand_signatures` (`pdfcer_vector::hand_sig`, ISO 32000-1 §14.6).
 //!
 //! Every fixture is built inline from bytes this file authors (`LEGAL.md` §5).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, MarkupOptions, NewImage};
-use pdfcer_core::hand_sig::{HandSignatureError, HandSignatureMark, hand_signatures};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::{Rect, pages};
 use pdfcer_core::text_edit::{AddTextError, AddTextRequest};
 use pdfcer_core::vector::{Matrix, TransformOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::{Rect, pages};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::hand_sig::{HandSignatureError, HandSignatureMark, hand_signatures};
 
 const FIELD: &str = "Approver.Signature";
 
@@ -85,10 +85,10 @@ fn signed(field: &str) -> MarkupOptions {
     }
 }
 
-fn image() -> pdfcer_core::image_import::ImportedImage {
+fn image() -> pdfcer_import::image_import::ImportedImage {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/images/rgb8.png");
-    pdfcer_core::image_import::import(&std::fs::read(path).unwrap()).unwrap()
+    pdfcer_import::image_import::import(&std::fs::read(path).unwrap()).unwrap()
 }
 
 const IMAGE_RECT: Rect = Rect {

@@ -36,8 +36,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_model::document::Document;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -204,7 +204,7 @@ fn deletion_refusal_matches_deletion_and_must_not_gain_the_flatten_guard() {
 #[test]
 fn has_off_appearance_is_reported_and_is_not_an_on_state() {
     let doc = Document::load(&fixture("forms/demo-form.pdf")).expect("fixture loads");
-    let form = pdfcer_core::forms::parse_acroform(&doc).expect("the fixture has a form");
+    let form = pdfcer_forms::forms::parse_acroform(&doc).expect("the fixture has a form");
 
     let mut checked_any = false;
     for field in &form.fields {
@@ -361,7 +361,7 @@ fn widget_rects_finds_widgets_on_a_real_form() {
 #[test]
 fn widget_rects_agrees_with_the_acroform_parse_it_replaces() {
     let doc = Document::load(&fixture("forms/demo-form.pdf")).expect("fixture loads");
-    let form = pdfcer_core::forms::parse_acroform(&doc).expect("has a form");
+    let form = pdfcer_forms::forms::parse_acroform(&doc).expect("has a form");
     let session = EditSession::new(doc);
 
     let known: std::collections::BTreeSet<_> = form

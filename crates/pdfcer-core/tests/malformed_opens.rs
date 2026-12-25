@@ -40,9 +40,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::{Document, LoadAnomaly, LoadOptions};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::parser::DuplicateKeyPolicy;
+use pdfcer_model::document::{Document, LoadAnomaly, LoadOptions};
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::parser::DuplicateKeyPolicy;
 
 /// A one-page PDF whose catalog names `/PageMode` twice, with different
 /// values — the operator's file in miniature.

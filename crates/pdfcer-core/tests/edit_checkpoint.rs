@@ -3,7 +3,7 @@
 
 use pdfcer_core::edit::{CheckpointError, EditSession, MAX_UNDO_DEPTH};
 use pdfcer_core::text_edit::{EditOptions, EditRequest, FormatOptions, FormatRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::writer::SaveOptions;
 
 use crate::text_render_mode::page;
 

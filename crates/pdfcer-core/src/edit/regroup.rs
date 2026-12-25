@@ -8,7 +8,7 @@ impl FormsMut<'_> {
     /// command.
     ///
     /// Widget `index` of radio field `fqn` (numbered as
-    /// [`crate::forms::Field::widgets`] lists them) becomes a member of radio field
+    /// [`pdfcer_forms::forms::Field::widgets`] lists them) becomes a member of radio field
     /// `target_fqn`. The widget keeps its object number and its place in its
     /// page's `/Annots`; only its `/Parent` and the two fields' member lists
     /// change.
@@ -34,7 +34,7 @@ impl FormsMut<'_> {
     ///
     /// - [`EditError::FieldNotFound`] when `fqn` is not a field.
     /// - `NameIsGroupingNode` or `FieldPathCrossesTerminal` (as a
-    ///   [`crate::forms_author::FormAuthorError`]) when `target_fqn` names no field
+    ///   [`pdfcer_forms::forms_author::FormAuthorError`]) when `target_fqn` names no field
     ///   and cannot become one.
     /// - [`EditError::NotARadioGroup`] when either is not a radio group.
     /// - [`EditError::WidgetAlreadyInField`] when they are the same field.

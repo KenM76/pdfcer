@@ -5,18 +5,18 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::annot::{
+use pdfcer_annot::annot::{
     apply_print_usage, apply_view_usage, optional_content_default_off, page_annotations,
 };
-use pdfcer_core::annot_author::FreeTextC;
-use pdfcer_core::crypto::PermissionBit;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::MarkupOptions;
 use pdfcer_core::edit::{EditSession, EncryptionSettings, PrintReadyCopy, PrintReadyError};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::threed::ThreeDSpec;
-use pdfcer_core::writer::{SaveOptions, WriteError};
+use pdfcer_forms::annot_author::FreeTextC;
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::{SaveOptions, WriteError};
+use pdfcer_threed::ThreeDSpec;
 
 use super::flatten_annotations::assemble;
 
@@ -150,7 +150,7 @@ fn a_3d_annotation_added_in_the_session_prints_its_poster() {
         ]))
         .unwrap(),
     );
-    let rect = pdfcer_core::page_tree::Rect {
+    let rect = pdfcer_model::page_tree::Rect {
         llx: 10.0,
         lly: 10.0,
         urx: 90.0,

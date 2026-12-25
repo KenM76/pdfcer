@@ -134,7 +134,7 @@ fn every_named_face_is_spelled_the_way_set_font_expects() {
     assert!(!all.is_empty());
     for name in all {
         assert!(
-            pdfcer_core::fontdata::std14_by_base_font(name).is_some(),
+            pdfcer_fonts::fontdata::std14_by_base_font(name).is_some(),
             "{name:?} must round-trip through the standard-14 name table that \
              set_font matches on"
         );

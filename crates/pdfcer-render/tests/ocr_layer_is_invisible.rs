@@ -52,10 +52,10 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::ocr::layer::{OcrLayerOptions, add_ocr_layer};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_ocr::layer::{OcrLayerOptions, add_ocr_layer};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
 use pdfcer_render::render_page_view;
 
 fn fixture(name: &str) -> PathBuf {

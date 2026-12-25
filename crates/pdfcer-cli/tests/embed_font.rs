@@ -3,7 +3,7 @@
 //! Black-box tests over the **real binary** for Pass 67.0 phase E — the fix
 //! for the problem that started the Pass: a print-on-demand service rejecting
 //! a book because a font the PDF names is not carried inside it.
-//! `pdfcer_core::font_embed_missing`'s own unit tests pin the planning and the
+//! `pdfcer_fontsub::font_embed_missing`'s own unit tests pin the planning and the
 //! object surgery; these pin the *contract the CLI publishes* — the stdout
 //! shape a batch sweep parses, the exit codes a script branches on, and the
 //! disclosures that make an inference something an operator can consent to.

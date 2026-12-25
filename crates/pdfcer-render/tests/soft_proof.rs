@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{RenderOptions, SeparationPreview, SoftProof, render_page_with_view};
 
 fn icc(name: &str) -> Vec<u8> {
@@ -46,7 +46,7 @@ fn black_and_blank() -> Document {
 /// The `(black, blank)` pixels of [`black_and_blank`] under `proof`.
 fn proofed(proof: Option<SoftProof>) -> ([u8; 3], [u8; 3]) {
     let doc = black_and_blank();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let options = RenderOptions::default()
         .with_separation_preview(Some(SeparationPreview::new().with_soft_proof(proof)));
     let out = render_page_with_view(&doc.view(), &pages[0], 1.0, &options).unwrap();

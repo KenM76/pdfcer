@@ -8,13 +8,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage};
-use pdfcer_core::filters::flate;
-use pdfcer_core::image_import::{
+use pdfcer_import::image_import::{
     self, ImageFormat, ImageImportError, ImportColorSpace, ImportedImage, RecompressReason,
 };
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 const FOUR: [[u8; 3]; 4] = [[200, 30, 30], [30, 160, 60], [40, 60, 220], [250, 250, 250]];

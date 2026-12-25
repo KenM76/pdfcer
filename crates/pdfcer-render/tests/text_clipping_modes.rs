@@ -9,8 +9,8 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::render_page_view;
 
 /// A 200×200 page with a non-embedded Helvetica `/F1` and `content`.

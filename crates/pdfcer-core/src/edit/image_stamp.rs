@@ -2,10 +2,10 @@
 
 use super::AnnotationsMut;
 use super::{AnnotKind, Command, CommandKind, EditError, MarkupOptions, ObjectWrite};
-use crate::annot_author;
-use crate::image_import::ImportedImage;
-use crate::object::{ObjId, Object};
-use crate::page_tree::Rect;
+use pdfcer_forms::annot_author;
+use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 impl AnnotationsMut<'_> {
     /// Place `image` on page `page_index` as a **rubber stamp annotation**
@@ -35,7 +35,9 @@ impl AnnotationsMut<'_> {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{edit::{EditSession, MarkupOptions}, image_import, page_tree::Rect};
+    /// # use pdfcer_core::{edit::{EditSession, MarkupOptions}};
+    /// # use pdfcer_import::image_import;
+    /// # use pdfcer_model::page_tree::Rect;
     /// # fn demo(session: &mut EditSession, png: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
     /// let image = image_import::import(png)?;
     /// let rect = Rect { llx: 72.0, lly: 700.0, urx: 120.0, ury: 724.0 };

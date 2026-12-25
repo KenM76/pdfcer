@@ -1,5 +1,5 @@
 //! Fuzz target: the **image peak-memory predictors**
-//! (`pdfcer_core::image_codec::peak`, decision 227).
+//! (`pdfcer_image_codec::peak`, decision 227).
 //!
 //! The predictors are pdfcer's own hand-written header walkers over
 //! attacker-controlled bytes: JPEG marker segments (T.81 B.1), the JPX
@@ -16,10 +16,10 @@
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::image_codec::Codec;
-use pdfcer_core::image_codec::peak::{codec_working_bytes, predict_peak};
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_image_codec::Codec;
+use pdfcer_image_codec::peak::{codec_working_bytes, predict_peak};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Name, Object};
 
 #[derive(Debug, Arbitrary)]
 struct Input<'a> {

@@ -21,7 +21,7 @@
 //! 1. **The predicate is about CODE WIDTH, not about font type.** A Type 0
 //!    composite font whose CMap defines one-byte codespace ranges *is*
 //!    reachable by `Tw`. pdfcer's published
-//!    [`GlyphProvenance::composite`](pdfcer_core::text_extract::GlyphProvenance::composite)
+//!    [`GlyphProvenance::composite`](pdfcer_text::text_extract::GlyphProvenance::composite)
 //!    flag is derived from `ExtractFont::is_simple()`, which is exactly a
 //!    code-width test (`CodeWidth::One` vs `CodeWidth::Two`) rather than a
 //!    `/Subtype` test. So `!composite` is precisely the §9.3.3 predicate,
@@ -85,9 +85,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use pdfcer_core::span::ByteSpan;
-use pdfcer_core::text_extract::{ContentStreamRef, PageText};
-use pdfcer_core::text_state::{AmbientOrigin, AmbientTextState};
+use pdfcer_model::span::ByteSpan;
+use pdfcer_text::text_extract::{ContentStreamRef, PageText};
+use pdfcer_text::text_state::{AmbientOrigin, AmbientTextState};
 
 /// The single-byte character code word spacing applies to (§9.3.3).
 const SPACE_CODE: u32 = 32;
@@ -629,7 +629,7 @@ mod tests {
 
         let mut st = AmbientTextState::initial();
         st.set(
-            pdfcer_core::text_state::TextStateParam::HorizScale,
+            pdfcer_text::text_state::TextStateParam::HorizScale,
             90.0,
             b"90 Tz",
         );
@@ -645,7 +645,7 @@ mod tests {
         // to keep those apart.
         let mut st = AmbientTextState::initial();
         st.set(
-            pdfcer_core::text_state::TextStateParam::WordSpacing,
+            pdfcer_text::text_state::TextStateParam::WordSpacing,
             0.0,
             b"0 Tw",
         );

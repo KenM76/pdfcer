@@ -1,12 +1,12 @@
-//! Placing an imported SVG ([`crate::svg_import`]) as vector content:
+//! Placing an imported SVG ([`pdfcer_import::svg_import`]) as vector content:
 //! [`EditSession::add_svg`] into the page content, [`EditSession::add_svg_stamp`]
 //! as a `/Stamp` annotation's appearance.
 
 use super::AnnotationsMut;
 use super::{EditError, EditSession, MarkupOptions};
-use crate::object::ObjId;
-use crate::page_tree::Rect;
-use crate::svg_import::ImportedSvg;
+use pdfcer_import::svg_import::ImportedSvg;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 pub use pdfcer_import::verbs::place_svg::PlacedSvg;
 
@@ -32,9 +32,11 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession, page_tree::Rect};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_model::page_tree::Rect;
     /// # fn demo(doc: Document) -> Result<(), Box<dyn std::error::Error>> {
-    /// let svg = pdfcer_core::svg_import::import(
+    /// let svg = pdfcer_import::svg_import::import(
     ///     br#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">
     ///         <rect width="20" height="10" fill="red"/></svg>"#,
     /// )?;

@@ -36,12 +36,12 @@ pub(crate) fn parse_line_endings(
     raw: &str,
 ) -> Result<
     (
-        pdfcer_core::annot_author::LineEnding,
-        pdfcer_core::annot_author::LineEnding,
+        pdfcer_forms::annot_author::LineEnding,
+        pdfcer_forms::annot_author::LineEnding,
     ),
     String,
 > {
-    use pdfcer_core::annot_author::LineEnding;
+    use pdfcer_forms::annot_author::LineEnding;
     let one = |s: &str| {
         let s = s.trim();
         match s.to_ascii_lowercase().as_str() {
@@ -78,8 +78,8 @@ fn parse_endings_edit(
 ) -> Result<
     Option<
         pdfcer_core::edit::StyleEdit<(
-            pdfcer_core::annot_author::LineEnding,
-            pdfcer_core::annot_author::LineEnding,
+            pdfcer_forms::annot_author::LineEnding,
+            pdfcer_forms::annot_author::LineEnding,
         )>,
     >,
     String,
@@ -117,7 +117,7 @@ pub(crate) fn parse_cloud_edit(
 
 /// Parse a `--dash ON,OFF,...|solid` flag into a
 /// [`StyleEdit`](pdfcer_core::edit::StyleEdit) over a
-/// [`BorderDash`](pdfcer_core::annot_author::BorderDash).
+/// [`BorderDash`](pdfcer_forms::annot_author::BorderDash).
 ///
 /// Three outcomes, and the three-way split is the point of the flag:
 ///
@@ -133,9 +133,9 @@ pub(crate) fn parse_cloud_edit(
 /// told which value was wrong while the number they typed is still in view.
 pub(crate) fn parse_dash_edit(
     value: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::StyleEdit<pdfcer_core::annot_author::BorderDash>>, String> {
-    use pdfcer_core::annot_author::BorderDash;
+) -> Result<Option<pdfcer_core::edit::StyleEdit<pdfcer_forms::annot_author::BorderDash>>, String> {
     use pdfcer_core::edit::StyleEdit;
+    use pdfcer_forms::annot_author::BorderDash;
 
     let Some(raw) = value else {
         return Ok(None);
@@ -203,7 +203,7 @@ pub(crate) fn parse_opacity_edit(
 pub(crate) fn parse_color_edit(
     flag: &str,
     value: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::StyleEdit<pdfcer_core::annot_author::Color>>, String> {
+) -> Result<Option<pdfcer_core::edit::StyleEdit<pdfcer_forms::annot_author::Color>>, String> {
     use pdfcer_core::edit::StyleEdit;
     match value {
         None => Ok(None),
@@ -411,8 +411,8 @@ pub(crate) enum StickyIconArg {
 
 impl StickyIconArg {
     /// The core sticky-note icon this word names.
-    pub(crate) fn to_core(self) -> pdfcer_core::annot_author::StickyIcon {
-        use pdfcer_core::annot_author::StickyIcon as I;
+    pub(crate) fn to_core(self) -> pdfcer_forms::annot_author::StickyIcon {
+        use pdfcer_forms::annot_author::StickyIcon as I;
         match self {
             Self::Comment => I::Comment,
             Self::Key => I::Key,
@@ -434,7 +434,7 @@ pub(crate) fn resolve_annotation(
     input: &Path,
     page: usize,
     index: usize,
-) -> Result<pdfcer_core::object::ObjId, u8> {
+) -> Result<pdfcer_model::object::ObjId, u8> {
     locate_annotation(session, input, (page, index), "address").map(|(id, _)| id)
 }
 
@@ -449,9 +449,9 @@ pub(crate) fn locate_annotation(
     input: &Path,
     (page, index): (usize, usize),
     what: &str,
-) -> Result<(pdfcer_core::object::ObjId, pdfcer_core::annot::Annotation), u8> {
+) -> Result<(pdfcer_model::object::ObjId, pdfcer_annot::annot::Annotation), u8> {
     let page_id = locate_page(session, input, page)?;
-    let annots = pdfcer_core::annot::page_annotations(&session.graph(), page_id);
+    let annots = pdfcer_annot::annot::page_annotations(&session.graph(), page_id);
     let count = annots.len();
     let Some(annot) = annots.into_iter().nth(index) else {
         eprintln!(
@@ -481,7 +481,7 @@ pub(crate) fn locate_page(
     session: &pdfcer_core::edit::EditSession,
     input: &Path,
     page: usize,
-) -> Result<pdfcer_core::object::ObjId, u8> {
+) -> Result<pdfcer_model::object::ObjId, u8> {
     if page == 0 {
         eprintln!(
             "pdfcer: {}: --page is 1-based; 0 is not a page",
@@ -739,7 +739,7 @@ state, and no undo entry was pushed.",
 pub(crate) fn cmd_set_annotation_flags(
     input: &Path,
     at: (usize, usize),
-    flags: pdfcer_core::annot::AnnotFlags,
+    flags: pdfcer_annot::annot::AnnotFlags,
     output: &Path,
     mode: SaveMode,
 ) -> u8 {
@@ -782,7 +782,7 @@ pub(crate) fn cmd_set_annotation_flags(
         out.subtype, out.before.0, out.after.0
     );
     // Rule 4: `/F` is invisible on the page, so what pdfcer did is stated.
-    let named = |f: pdfcer_core::annot::AnnotFlags| {
+    let named = |f: pdfcer_annot::annot::AnnotFlags| {
         let mut v: Vec<&str> = Vec::new();
         if f.invisible() {
             v.push("invisible");
@@ -1001,7 +1001,7 @@ delinearized={}",
 ///
 /// ## Resolving `--page`/`--index` to an object, and why NOT an object number
 ///
-/// The core verb takes an [`ObjId`](pdfcer_core::object::ObjId), because
+/// The core verb takes an [`ObjId`](pdfcer_model::object::ObjId), because
 /// object identity is the only handle that stays correct while a session
 /// mutates. A CLI cannot use that: the operator's source of truth is
 /// `list-annotations`' own output, which prints `page=` and `index=` and
@@ -1145,7 +1145,7 @@ pub(crate) fn cmd_delete_annotation(
 
 /// Implement `pdfcer reorder-annotations`.
 ///
-/// The index space is `list-annotations`' — [`pdfcer_core::annot::page_annotations`]
+/// The index space is `list-annotations`' — [`pdfcer_annot::annot::page_annotations`]
 /// order, which skips null and non-dictionary `/Annots` entries — because
 /// that is the only numbering the operator has ever been shown. Indices are
 /// mapped to object ids here and the core verb is given ids, which it checks
@@ -1171,7 +1171,7 @@ pub(crate) fn cmd_reorder_annotations(
             Ok(id) => id,
             Err(code) => return code,
         };
-        let annots = pdfcer_core::annot::page_annotations(&session.graph(), page_id);
+        let annots = pdfcer_annot::annot::page_annotations(&session.graph(), page_id);
         let count = annots.len();
 
         let mut indices: Vec<usize> = Vec::new();
@@ -1233,7 +1233,7 @@ pub(crate) fn cmd_reorder_annotations(
             return exit::EDIT_REFUSED;
         }
 
-        let mut ids: Vec<pdfcer_core::object::ObjId> = Vec::with_capacity(count);
+        let mut ids: Vec<pdfcer_model::object::ObjId> = Vec::with_capacity(count);
         let mut pinned_indices: Vec<usize> = Vec::new();
         for &i in &indices {
             match annots[i].id {

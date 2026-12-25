@@ -5,11 +5,11 @@
 use std::collections::BTreeSet;
 
 use super::{AnnotBurn, AnnotFlattenOutcome, EditError, EditSession, ObjectWrite, PageSlot};
-use crate::annot::Annotation;
-use crate::annot_author::FreeTextC;
-use crate::document::Document;
 use crate::edit::LayerOutputState;
-use crate::object::ObjId;
+use pdfcer_annot::annot::Annotation;
+use pdfcer_forms::annot_author::FreeTextC;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 use pdfcer_print_ready::PrintReadyHost;
 
 pub use pdfcer_print_ready::{PrintReadyCopy, PrintReadyLoss, PrintReadyReport};
@@ -46,7 +46,7 @@ impl PrintReadyHost for EditSession {
     }
 
     fn regenerate_form_appearances(&mut self) -> Option<usize> {
-        crate::forms::parse_acroform(&self.graph())?;
+        pdfcer_forms::forms::parse_acroform(&self.graph())?;
         self.regenerate_appearances().ok().map(|r| r.regenerated)
     }
 
@@ -103,8 +103,8 @@ impl EditSession {
     /// [`PrintReadyError::LowQualityPrintingOnly`];
     /// [`PrintReadyError::Edit`] from a step, such as
     /// [`EditError::ObjectCreationWouldExposeHiddenObjects`];
-    /// [`PrintReadyError::Write`], including [`WriteError::RedactionPending`](crate::writer::WriteError::RedactionPending),
-    /// and [`WriteError::HybridFullRewrite`](crate::writer::WriteError::HybridFullRewrite) for an encrypted hybrid-reference
+    /// [`PrintReadyError::Write`], including [`WriteError::RedactionPending`](pdfcer_model::writer::WriteError::RedactionPending),
+    /// and [`WriteError::HybridFullRewrite`](pdfcer_model::writer::WriteError::HybridFullRewrite) for an encrypted hybrid-reference
     /// file.
     pub fn to_print_ready_bytes(
         &self,

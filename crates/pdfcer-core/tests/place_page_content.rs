@@ -3,10 +3,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree::Rect;
 
 /// A one-page document whose `/F1` is `base_font`, with `media` as its
 /// `/MediaBox` and `body` as its content.

@@ -61,13 +61,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::CheckStyle;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewCheckBox, NewPushButton, NewRadioButton};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::CheckStyle;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -138,7 +138,7 @@ fn ap_states(s: &EditSession, name: &str) -> Vec<(String, Vec<u8>)> {
 
 /// The `/AP` `/N` dictionaries of widget 0's states, for `/Matrix` and
 /// `/BBox`.
-fn ap_dicts(s: &EditSession, name: &str) -> Vec<pdfcer_core::object::Dict> {
+fn ap_dicts(s: &EditSession, name: &str) -> Vec<pdfcer_model::object::Dict> {
     let g = s.graph();
     let field = field_named(s, name);
     let dict = g
@@ -167,7 +167,7 @@ fn ap_dicts(s: &EditSession, name: &str) -> Vec<pdfcer_core::object::Dict> {
     out
 }
 
-fn numbers(d: &pdfcer_core::object::Dict, key: &[u8]) -> Option<Vec<f64>> {
+fn numbers(d: &pdfcer_model::object::Dict, key: &[u8]) -> Option<Vec<f64>> {
     d.get(key)?
         .as_array()?
         .iter()

@@ -39,9 +39,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_annot::annot::page_annotations;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::annot::appearance_placement;
 
 fn fixture(rel: &str) -> PathBuf {
@@ -51,7 +51,7 @@ fn fixture(rel: &str) -> PathBuf {
 }
 
 /// The first annotation of a single-page fixture, with its placement.
-fn placed(rel: &str) -> (pdfcer_core::annot::Annotation, Option<[(f64, f64); 4]>) {
+fn placed(rel: &str) -> (pdfcer_annot::annot::Annotation, Option<[(f64, f64); 4]>) {
     let doc = Document::load(&fixture(rel)).expect("load fixture");
     let page = page_tree::pages(&doc).expect("pages").remove(0);
     let view = doc.view();

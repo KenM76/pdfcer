@@ -50,8 +50,8 @@
 //! Whether the pixels are RIGHT is a separate question, answered by
 //! `examples/deep_zoom_pixels.rs`.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{RenderOptions, render_page_region};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

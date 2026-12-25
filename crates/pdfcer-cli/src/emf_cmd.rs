@@ -40,7 +40,7 @@ pub(crate) fn cmd_add_emf(args: &AddEmfArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let emf = match pdfcer_core::emf_import::import(&bytes) {
+    let emf = match pdfcer_import::emf_import::import(&bytes) {
         Ok(emf) => emf,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.emf.display());
@@ -104,7 +104,7 @@ fn tally(m: &std::collections::BTreeMap<String, usize>) -> String {
 
 fn print_outcome(
     args: &AddEmfArgs<'_>,
-    emf: &pdfcer_core::emf_import::ImportedEmf,
+    emf: &pdfcer_import::emf_import::ImportedEmf,
     placed: &pdfcer_core::edit::PlacedEmf,
     outcome: &EditOutcome,
 ) {
@@ -121,7 +121,7 @@ fn print_outcome(
     let (w, h) = emf.natural_size_pt();
     let p = placed.rect;
     let r = &outcome.report;
-    let id = |o: Option<pdfcer_core::object::ObjId>| {
+    let id = |o: Option<pdfcer_model::object::ObjId>| {
         o.map_or_else(
             || "-".to_owned(),
             |id| format!("{} {}", id.num, id.generation),

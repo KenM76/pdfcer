@@ -773,7 +773,7 @@ pub(crate) fn cmd_unshare_form(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let report = match session.unshare_form(page_index, pdfcer_core::object::ObjId::new(form, 0)) {
+    let report = match session.unshare_form(page_index, pdfcer_model::object::ObjId::new(form, 0)) {
         Ok(report) => report,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -941,7 +941,7 @@ undo_verified={} undo_identical={}",
 /// leaves, and the rule's output name.
 fn region_picks(
     model: &pdfcer_core::vector::PageObjects,
-    region: pdfcer_core::page_tree::Rect,
+    region: pdfcer_model::page_tree::Rect,
     select: crate::cli::RegionSelect,
 ) -> (Vec<usize>, usize, &'static str) {
     use pdfcer_core::vector::{Bounds, MarqueeMode, Point, hit_test_rect};

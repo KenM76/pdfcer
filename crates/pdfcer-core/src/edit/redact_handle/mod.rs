@@ -62,7 +62,7 @@ impl handle::RedactHost for EditSession {
     fn redact_current_state(
         &self,
         options: &SaveOptions,
-    ) -> Result<(Vec<u8>, crate::redact::RedactionReport), crate::redact::RedactError> {
+    ) -> Result<(Vec<u8>, pdfcer_redact::RedactionReport), pdfcer_redact::RedactError> {
         Self::redact_current_state(self, options)
     }
 
@@ -79,11 +79,11 @@ impl handle::RedactHost for EditSession {
         self.redaction_pending = true;
     }
 
-    fn residual_scope(&self) -> crate::redact::ResidualScope {
+    fn residual_scope(&self) -> pdfcer_redact::ResidualScope {
         self.redact_options.residual_scope
     }
 
-    fn set_residual_scope(&mut self, scope: crate::redact::ResidualScope) {
+    fn set_residual_scope(&mut self, scope: pdfcer_redact::ResidualScope) {
         self.redact_options.residual_scope = scope;
     }
 

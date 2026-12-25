@@ -2,14 +2,14 @@
 //! `/DV`, Table 298 `/3DV`, Table 304 view and Table 305 projection
 //! dictionaries). Synthetic documents only.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::threed::{
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::{SaveOptions, save_full};
+use pdfcer_threed::{
     MAX_3D_VIEWS, OrthoBinding, ThreeDEmbedError, ThreeDMeasureKind, ThreeDMeasurement,
     ThreeDSavedView, default_3d_view, extract_3d, list_3d, saved_3d_views,
 };
-use pdfcer_core::writer::{SaveOptions, save_full};
 
 const ANNOT: ObjId = ObjId::new(4, 0);
 const STREAM: ObjId = ObjId::new(5, 0);
@@ -369,7 +369,7 @@ fn bad_views_and_bad_targets_are_refused_before_anything_is_written() {
 
 #[test]
 fn a_perspective_view_names_its_scaling_and_its_lighting() {
-    use pdfcer_core::threed::ThreeDLighting;
+    use pdfcer_threed::ThreeDLighting;
     let view = ThreeDSavedView::new("Lit", BACK)
         .with_orbit_distance(5.0)
         .with_perspective(45.0)
@@ -408,7 +408,7 @@ fn a_perspective_view_names_its_scaling_and_its_lighting() {
 
 #[test]
 fn a_view_render_mode_is_written_and_reads_back() {
-    use pdfcer_core::threed::{ThreeDRenderMode, ThreeDRenderModeKind};
+    use pdfcer_threed::{ThreeDRenderMode, ThreeDRenderModeKind};
     let mut mode = ThreeDRenderMode::new(ThreeDRenderModeKind::HiddenWireframe);
     mode.aux_colour = [1.0, 0.0, 0.0];
     let view = ThreeDSavedView::new("Lines", BACK).with_render_mode(mode);
@@ -428,7 +428,7 @@ fn a_view_render_mode_is_written_and_reads_back() {
 
 #[test]
 fn the_activation_condition_reads_back_and_defaults_to_a_click() {
-    use pdfcer_core::threed::ThreeDActivation;
+    use pdfcer_threed::ThreeDActivation;
     let of = |extra: &str| {
         let doc = doc_with(&format!("5 0 R {extra}"));
         list_3d(&doc)

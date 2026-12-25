@@ -40,7 +40,7 @@ impl EditSession {
     /// Pass `&session.view()`, not `&session.document()` (the BASE revision), to
     /// anything that renders or reads stream bytes (`docs/decisions/018-edited-state-is-what-the-canvas-renders.md`).
     ///
-    /// Two halves, matching [`crate::view`]'s two:
+    /// Two halves, matching [`pdfcer_model::view`]'s two:
     ///
     /// - **Graph:** `self`, via this type's [`ObjectGraph`] impl — the base
     ///   with the overlay applied and deletions honoured, identical to
@@ -185,7 +185,7 @@ impl EditSession {
 /// Behaviour is identical to [`SessionGraph`]'s by construction:
 /// `SessionGraph` now delegates here rather than reimplementing, so the two
 /// views of a session can never drift apart the way two hand-written copies
-/// of a walk would (the reason [`crate::graph`] is a trait in the first
+/// of a walk would (the reason [`pdfcer_model::graph`] is a trait in the first
 /// place).
 impl ObjectGraph for EditSession {
     fn value(&self, id: ObjId) -> Option<&Object> {

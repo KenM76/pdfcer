@@ -7,8 +7,8 @@
 
 use super::tests::{build, only, session};
 use super::*;
-use crate::doc_metadata::MetadataKind;
-use crate::writer::SaveOptions;
+use pdfcer_attach::doc_metadata::MetadataKind;
+use pdfcer_model::writer::SaveOptions;
 
 /// One page (3) with a thumbnail (5); private application data (6) on the
 /// catalog; an information dictionary (7).

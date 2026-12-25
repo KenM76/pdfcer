@@ -4,8 +4,8 @@
 /// Which dictionary PaddleOCR's recogniser decoded with.
 #[cfg(feature = "paddle")]
 #[must_use]
-pub fn paddle_disclosure(engine: &pdfcer_core::ocr::engine_paddle::PaddleEngine) -> String {
-    use pdfcer_core::ocr::engine_paddle::{DICTIONARY, DictionarySource};
+pub fn paddle_disclosure(engine: &pdfcer_ocr::engine_paddle::PaddleEngine) -> String {
+    use pdfcer_ocr::engine_paddle::{DICTIONARY, DictionarySource};
     match engine.dictionary_source() {
         DictionarySource::File(p) => format!(
             "PaddleOCR dictionary: {} ({} entries)",
@@ -31,10 +31,10 @@ pub fn paddle_disclosure(engine: &pdfcer_core::ocr::engine_paddle::PaddleEngine)
 #[cfg(feature = "ocr-vl")]
 #[must_use]
 pub fn paddle_vl_disclosure(
-    reading: Option<&pdfcer_core::ocr::engine_paddle_vl::RegionReading>,
+    reading: Option<&pdfcer_ocr::engine_paddle_vl::RegionReading>,
 ) -> String {
-    use pdfcer_core::ocr::vl_decode::StopReason;
-    use pdfcer_core::ocr::vl_pre::LinePlacement;
+    use pdfcer_ocr::vl_decode::StopReason;
+    use pdfcer_ocr::vl_pre::LinePlacement;
     let lead = "PaddleOCR-VL reads the page's ink as ONE region: the text layer is \
                 region-aligned, one box per LINE and never per word, and those boxes are \
                 INFERRED from the ink, not reported by the model";
@@ -57,8 +57,8 @@ pub fn paddle_vl_disclosure(
         Some(StopReason::Repetition) => format!(
             "; WARNING: the model repeated one line (or one numbered line) {} times, or one short run of \
              text {} times, and was stopped as looping; one copy is kept and anything after the repeats is lost",
-            pdfcer_core::ocr::vl_decode::MAX_REPEATED_LINES,
-            pdfcer_core::ocr::vl_decode::MIN_PERIOD_REPEATS
+            pdfcer_ocr::vl_decode::MAX_REPEATED_LINES,
+            pdfcer_ocr::vl_decode::MIN_PERIOD_REPEATS
         ),
         Some(_) => format!(
             "; {} token(s) from {} image token(s)",
@@ -73,15 +73,15 @@ pub fn paddle_vl_disclosure(
 #[cfg(feature = "ocr-vl")]
 #[derive(Debug, Default)]
 pub(crate) struct VlLast {
-    region: Option<pdfcer_core::ocr::engine_paddle_vl::RegionReading>,
+    region: Option<pdfcer_ocr::engine_paddle_vl::RegionReading>,
     /// The page's layout reading, when it was read by layout.
-    pub(crate) layout: Option<pdfcer_core::ocr::vl_page::LayoutReading>,
+    pub(crate) layout: Option<pdfcer_ocr::vl_page::LayoutReading>,
 }
 
 #[cfg(feature = "ocr-vl")]
 impl VlLast {
     /// A page read as one region.
-    pub(crate) fn from_region(r: pdfcer_core::ocr::engine_paddle_vl::RegionReading) -> Self {
+    pub(crate) fn from_region(r: pdfcer_ocr::engine_paddle_vl::RegionReading) -> Self {
         Self {
             region: Some(r),
             layout: None,
@@ -89,7 +89,7 @@ impl VlLast {
     }
 
     /// A page read by layout.
-    pub(crate) fn from_layout(r: pdfcer_core::ocr::vl_page::LayoutReading) -> Self {
+    pub(crate) fn from_layout(r: pdfcer_ocr::vl_page::LayoutReading) -> Self {
         Self {
             region: None,
             layout: Some(r),
@@ -110,8 +110,8 @@ impl VlLast {
 /// placed, and any region whose decoding was cut short.
 #[cfg(feature = "ocr-vl")]
 #[must_use]
-pub fn paddle_vl_layout_disclosure(l: &pdfcer_core::ocr::vl_page::LayoutReading) -> String {
-    use pdfcer_core::ocr::vl_decode::StopReason;
+pub fn paddle_vl_layout_disclosure(l: &pdfcer_ocr::vl_page::LayoutReading) -> String {
+    use pdfcer_ocr::vl_decode::StopReason;
     let lead = "PaddleOCR-VL read the page by layout (PP-DocLayoutV3): one box per LINE, \
                 INFERRED from each region's ink";
     if l.whole_page {

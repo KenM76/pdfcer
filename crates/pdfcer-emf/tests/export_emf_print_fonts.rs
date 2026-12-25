@@ -9,9 +9,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_emf::{EmfExport, EmfOptions, EmfText, export_emf};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderOptions;
 use skrifa::MetadataProvider;
 

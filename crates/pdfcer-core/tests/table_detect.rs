@@ -3,12 +3,12 @@
 //! the three header-row evidences; frames and white rules that are not
 //! tables; and a rotated page.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::table_detect::{
+use pdfcer_model::document::Document;
+use pdfcer_structure::table_detect::{
     BoundarySource, DocumentTables, HeaderEvidence, TableError, TableOptions, detect_tables,
     detect_tables_in_pages,
 };
-use pdfcer_core::text_extract::{ExtractError, ExtractOptions};
+use pdfcer_text::text_extract::{ExtractError, ExtractOptions};
 
 pub(crate) fn build_pdf(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();

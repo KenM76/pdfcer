@@ -8,8 +8,8 @@
 //! filling billions of pixels. A red fill after them shows whether the page
 //! was still being drawn.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 use pdfcer_render::page_budget::{BLENDED_PAINT_WEIGHT, COVERAGE_PER_CANVAS, MIN_COVERAGE};
 

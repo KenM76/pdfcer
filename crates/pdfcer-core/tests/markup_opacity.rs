@@ -41,12 +41,12 @@
 //! makes the others look broken, and the shell discovers the asymmetry by
 //! pressing a control that works on a rectangle and not on a sticky note.
 
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -76,7 +76,7 @@ fn square() -> MarkupSpec {
 
 /// The `/CA` value on the annotation `id` names, read back off the session's
 /// own graph — the same view a viewer would resolve.
-fn constant_alpha(s: &EditSession, id: pdfcer_core::object::ObjId) -> Option<f64> {
+fn constant_alpha(s: &EditSession, id: pdfcer_model::object::ObjId) -> Option<f64> {
     let graph = s.graph();
     match graph.value(id)? {
         Object::Dict(d) => d.get(b"CA").and_then(Object::as_number),
@@ -265,7 +265,7 @@ fn an_out_of_range_opacity_is_refused_with_nothing_authored() {
 /// could have shipped covering geometric markup alone and looked complete.
 #[test]
 fn a_sticky_note_is_a_markup_annotation_and_takes_an_opacity() {
-    use pdfcer_core::annot_author::{StickyIcon, TextAnnotSpec};
+    use pdfcer_forms::annot_author::{StickyIcon, TextAnnotSpec};
 
     let mut s = session("annot/no-ap-circle.pdf");
     let spec = TextAnnotSpec::Sticky {
@@ -307,7 +307,7 @@ fn a_sticky_note_is_a_markup_annotation_and_takes_an_opacity() {
 /// second route ends up not checking at all.
 #[test]
 fn the_text_route_refuses_out_of_range_identically() {
-    use pdfcer_core::annot_author::{StickyIcon, TextAnnotSpec};
+    use pdfcer_forms::annot_author::{StickyIcon, TextAnnotSpec};
 
     let mut s = session("annot/no-ap-circle.pdf");
     let spec = TextAnnotSpec::Sticky {

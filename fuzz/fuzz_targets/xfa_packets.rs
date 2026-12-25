@@ -1,5 +1,5 @@
 //! Fuzz target: the XDP reader behind `/AcroForm /XFA`
-//! template DOM and layout (`pdfcer_core::xfa::read_xdp`, `read_template`,
+//! template DOM and layout (`pdfcer_xfa::read_xdp`, `read_template`,
 //! `merge_data`, `layout_template`, `paint_page_with_images`; decision 204,
 //! Passes 647.0-647.4, 647.3a).
 //!
@@ -12,7 +12,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 
 fn wrap(data: &[u8]) -> Vec<u8> {
     let split = data.first().map_or(0, |b| usize::from(*b)) % (data.len() + 1);
@@ -59,7 +59,7 @@ fn wrap(data: &[u8]) -> Vec<u8> {
     buf
 }
 
-fn walk(n: &pdfcer_core::xfa::XfaNode) {
+fn walk(n: &pdfcer_xfa::XfaNode) {
     for k in ["x", "y", "w", "h", "minW", "maxW", "minH", "maxH"] {
         let _ = n.measurement(k);
     }
@@ -77,23 +77,23 @@ fn walk(n: &pdfcer_core::xfa::XfaNode) {
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(doc) = Document::from_bytes(wrap(data)) {
-        if let Ok(Some(xdp)) = pdfcer_core::xfa::read_xdp(&doc.view()) {
+        if let Ok(Some(xdp)) = pdfcer_xfa::read_xdp(&doc.view()) {
             for p in xdp.packets() {
                 let _ = xdp.packet_text(&p.name);
             }
-            if let Ok(Some(t)) = pdfcer_core::xfa::read_template(&xdp) {
+            if let Ok(Some(t)) = pdfcer_xfa::read_template(&xdp) {
                 walk(t.element());
-                let merge = pdfcer_core::xfa::MergeOptions::new();
-                let Ok(merged) = pdfcer_core::xfa::merge_data(&t, &xdp, &merge) else {
+                let merge = pdfcer_xfa::MergeOptions::new();
+                let Ok(merged) = pdfcer_xfa::merge_data(&t, &xdp, &merge) else {
                     return;
                 };
                 let t = merged.template;
-                let opts = pdfcer_core::xfa::LayoutOptions::new();
-                if let Ok(l) = pdfcer_core::xfa::layout_template(&t, &opts) {
-                    let paint = pdfcer_core::xfa::PaintOptions::new();
-                    let images = pdfcer_core::xfa::XfaImages::from_view(&doc.view());
+                let opts = pdfcer_xfa::LayoutOptions::new();
+                if let Ok(l) = pdfcer_xfa::layout_template(&t, &opts) {
+                    let paint = pdfcer_xfa::PaintOptions::new();
+                    let images = pdfcer_xfa::XfaImages::from_view(&doc.view());
                     for page in &l.pages {
-                        let _ = pdfcer_core::xfa::paint_page_with_images(&t, page, &paint, &images);
+                        let _ = pdfcer_xfa::paint_page_with_images(&t, page, &paint, &images);
                     }
                 }
             }

@@ -8,7 +8,7 @@ impl EditSession {
     ///
     /// # WHY THIS EXISTS BESIDE THE ONE-SHOT, WHICH IS THE WHOLE POINT
     ///
-    /// [`crate::ocr::layer::add_ocr_layer`] takes an immutable [`Document`]
+    /// [`pdfcer_ocr::layer::add_ocr_layer`] takes an immutable [`Document`]
     /// and returns **a whole new PDF**. That makes recognition the one
     /// capability in pdfcer that is not an edit, and the consequence reaches
     /// the operator: a shell holding an open session can only offer him *"here
@@ -60,7 +60,7 @@ impl EditSession {
     ///
     /// The words in each [`OcrPageLayer::recognised`] must already be in **PDF
     /// default user space, y-up** — run
-    /// [`words_to_page_space`](crate::ocr::words_to_page_space) on raw engine
+    /// [`words_to_page_space`](pdfcer_ocr::words_to_page_space) on raw engine
     /// output first. Nothing here flips anything, deliberately: a second place
     /// that could flip is a second place that could flip twice.
     ///
@@ -75,7 +75,7 @@ impl EditSession {
     ///
     /// # Returns
     ///
-    /// One [`OcrLayerReport`](crate::ocr::layer::OcrLayerReport) per requested
+    /// One [`OcrLayerReport`](pdfcer_ocr::layer::OcrLayerReport) per requested
     /// page, in request order, each carrying what was written and what was
     /// inferred. An empty `pages` slice is a no-op: it returns an empty vector
     /// and **commits nothing**, so it does not leave an undo entry that would
@@ -83,24 +83,24 @@ impl EditSession {
     pub fn add_ocr_layer(
         &mut self,
         pages: &[OcrPageLayer<'_>],
-        opts: &crate::ocr::layer::OcrLayerOptions,
-    ) -> Result<Vec<crate::ocr::layer::OcrLayerReport>, crate::ocr::layer::OcrLayerError> {
+        opts: &pdfcer_ocr::layer::OcrLayerOptions,
+    ) -> Result<Vec<pdfcer_ocr::layer::OcrLayerReport>, pdfcer_ocr::layer::OcrLayerError> {
         let words: Vec<_> = pages.iter().map(|l| (l.page_index, l.recognised)).collect();
         pdfcer_ocr::verbs::add_ocr_layer(self, &words, opts)
     }
 
     /// Every OCR layer pdfcer wrote in the session's current state, page by
-    /// page ([`crate::ocr::marker`]). Layers other software wrote carry no
+    /// page ([`pdfcer_ocr::marker`]). Layers other software wrote carry no
     /// marker and are not listed.
     ///
     /// # Errors
     ///
-    /// [`PageTreeError`](crate::page_tree::PageTreeError) if the page tree
+    /// [`PageTreeError`](pdfcer_model::page_tree::PageTreeError) if the page tree
     /// cannot be walked.
     pub fn find_ocr_layers(
         &self,
-    ) -> Result<Vec<crate::ocr::marker::OcrLayerRef>, crate::page_tree::PageTreeError> {
-        crate::ocr::marker::find_ocr_layers(&self.view())
+    ) -> Result<Vec<pdfcer_ocr::marker::OcrLayerRef>, pdfcer_model::page_tree::PageTreeError> {
+        pdfcer_ocr::marker::find_ocr_layers(&self.view())
     }
 
     /// **Remove one OCR layer pdfcer wrote**, as one undoable edit.
@@ -116,7 +116,7 @@ impl EditSession {
     ///
     /// # Errors
     ///
-    /// [`OcrLayerError::LayerNotFound`](crate::ocr::layer::OcrLayerError::LayerNotFound)
+    /// [`OcrLayerError::LayerNotFound`](pdfcer_ocr::layer::OcrLayerError::LayerNotFound)
     /// if the page no longer carries that layer; otherwise the same guards as
     /// [`Self::add_ocr_layer`] (encryption, certification, hidden objects).
     /// Every refusal happens before anything is committed.
@@ -126,8 +126,8 @@ impl EditSession {
     /// content.
     pub fn remove_ocr_layer(
         &mut self,
-        layer: &crate::ocr::marker::OcrLayerRef,
-    ) -> Result<crate::ocr::layer::OcrLayerRemoval, crate::ocr::layer::OcrLayerError> {
+        layer: &pdfcer_ocr::marker::OcrLayerRef,
+    ) -> Result<pdfcer_ocr::layer::OcrLayerRemoval, pdfcer_ocr::layer::OcrLayerError> {
         pdfcer_ocr::verbs::remove_ocr_layer(self, layer)
     }
 
@@ -135,7 +135,7 @@ impl EditSession {
     /// pages in document order, as page content.
     ///
     /// Each label is Helvetica (standard 14, not embedded) in black, placed by
-    /// [`crate::bates::label_matrix`] so it reads upright at `stamp.position`
+    /// [`pdfcer_pagemarks::bates::label_matrix`] so it reads upright at `stamp.position`
     /// on the displayed page whatever its `/Rotate`. It is marked
     /// `/Artifact << /Type /Pagination /Subtype /Bates >>` (ISO 32000-2
     /// §14.8.2.2.2 Table 363), so text extraction and accessibility tools
@@ -166,9 +166,9 @@ impl EditSession {
     /// - [`EditError::PageOutOfRange`] for a page past the end.
     pub fn stamp_bates(
         &mut self,
-        stamp: &crate::bates::BatesStamp,
+        stamp: &pdfcer_pagemarks::bates::BatesStamp,
         first: u64,
-    ) -> Result<crate::bates::BatesOutcome, EditError> {
+    ) -> Result<pdfcer_pagemarks::bates::BatesOutcome, EditError> {
         Ok(pdfcer_pageops::verbs::stamp_bates(self, stamp, first)?)
     }
 
@@ -195,7 +195,7 @@ impl EditSession {
     pub fn remove_bates(
         &mut self,
         pages: Option<&[usize]>,
-    ) -> Result<crate::bates::BatesRemoval, EditError> {
+    ) -> Result<pdfcer_pagemarks::bates::BatesRemoval, EditError> {
         Ok(pdfcer_pageops::verbs::remove_bates(self, pages)?)
     }
 }

@@ -3,7 +3,7 @@
 
 use super::*;
 
-use pdfcer_core::dimension::{CentreMarkSize, CentreStyle, DimensionStyle, PartStroke};
+use pdfcer_dimension::{CentreMarkSize, CentreStyle, DimensionStyle, PartStroke};
 
 /// The centre-stroke and centre-mark reach flags, flattened into both
 /// style commands.
@@ -144,13 +144,13 @@ pub(crate) fn centre_style_values(s: &DimensionStyle) -> [(&'static str, String)
 /// ` extension_lines_drawn=BOOL` for a ce dimension whose centre mark asks
 /// for extension lines; empty otherwise or for an unknown group.
 pub(crate) fn extension_lines_suffix(
-    model: &pdfcer_core::dimension::DimensionModel,
-    d: &pdfcer_core::dimension::DimensionRecord,
+    model: &pdfcer_dimension::DimensionModel,
+    d: &pdfcer_dimension::DimensionRecord,
 ) -> String {
     let Some(group) = model.group(d.group) else {
         return String::new();
     };
-    let style = pdfcer_core::dimension::resolve_style(group, &d.style);
+    let style = pdfcer_dimension::resolve_style(group, &d.style);
     d.kind
         .centre_mark_extension_lines_drawn(style)
         .map_or_else(String::new, |on| format!(" extension_lines_drawn={on}"))
@@ -159,13 +159,13 @@ pub(crate) fn extension_lines_suffix(
 /// ` dash_fit=TOKEN` for a centre line, how its pattern was laid along it;
 /// empty for any other kind or an unknown group.
 pub(crate) fn dash_fit_suffix(
-    model: &pdfcer_core::dimension::DimensionModel,
-    d: &pdfcer_core::dimension::DimensionRecord,
+    model: &pdfcer_dimension::DimensionModel,
+    d: &pdfcer_dimension::DimensionRecord,
 ) -> String {
     let Some(group) = model.group(d.group) else {
         return String::new();
     };
-    let style = pdfcer_core::dimension::resolve_style(group, &d.style);
+    let style = pdfcer_dimension::resolve_style(group, &d.style);
     d.kind
         .centre_line_dash_fit(style)
         .map_or_else(String::new, |f| format!(" dash_fit={}", f.token()))

@@ -119,7 +119,7 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     ///
     /// This is NOT a redaction verb and must not be described as one. If the
     /// attachment was sensitive, the operator needs a full rewrite (and, for
-    /// page content, `pdfcer_core::redact`). Shells are expected to say so rather
+    /// page content, `pdfcer_redact`). Shells are expected to say so rather
     /// than let "delete" imply erasure — the same disclosure obligation every
     /// other deletion in this type carries.
     ///

@@ -11,8 +11,8 @@
 //!
 //! It only reads.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::optimize::{FloorOptions, IccVersionGate, version_floor, version_floor_with};
+use pdfcer_model::document::Document;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

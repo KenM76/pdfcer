@@ -4,10 +4,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_core::vector::{Bounds, Matrix, Point, TransformOptions, VectorObject};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// Leaves 0 and 1: a 10x4 and a 6x6 rectangle in `Fm0`, placed at
 /// `2 0 0 2 10 10 cm`, so a matrix applied in form space lands visibly wrong.

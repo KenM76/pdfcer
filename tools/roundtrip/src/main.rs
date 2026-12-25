@@ -129,11 +129,11 @@ use std::process::ExitCode;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, InfoField};
-use pdfcer_core::object::{ObjId, Provenance, equivalent_across_buffers};
-use pdfcer_core::writer::{DirtySet, SaveOptions, save_full, save_incremental};
-use pdfcer_core::xref::SectionShape;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Provenance, equivalent_across_buffers};
+use pdfcer_model::writer::{DirtySet, SaveOptions, save_full, save_incremental};
+use pdfcer_model::xref::SectionShape;
 
 /// Per-file wall-clock budget.
 ///
@@ -717,7 +717,7 @@ fn check_mutation(doc: &Document, source: &[u8], stats: &mut Stats) -> Option<Ou
         });
     };
     if let Some(expected) = expected_rotation {
-        let got = pdfcer_core::page_tree::pages(&back)
+        let got = pdfcer_model::page_tree::pages(&back)
             .ok()
             .and_then(|p| p.first().map(|page| page.rotate));
         if got != Some(expected) {
@@ -795,7 +795,7 @@ fn title_of(doc: &Document) -> Option<String> {
     let id = doc.trailer().get(b"Info")?.as_reference()?;
     let dict = doc.get(id)?.value.as_dict()?;
     match dict.get(b"Title")? {
-        pdfcer_core::object::Object::String(bytes) => {
+        pdfcer_model::object::Object::String(bytes) => {
             Some(pdfcer_core::edit::decode_text_string(bytes).text)
         }
         _ => None,
@@ -975,7 +975,7 @@ fn is_section_object(doc: &Document, id: ObjId) -> bool {
             xref_stm: Some(off),
         } => doc.xref().iter().any(|(num, entry)| {
             num == id.num
-                && matches!(entry, pdfcer_core::xref::XrefEntry::InUse { offset, .. } if offset == off)
+                && matches!(entry, pdfcer_model::xref::XrefEntry::InUse { offset, .. } if offset == off)
         }),
         SectionShape::Classic { xref_stm: None } => false,
         // `SectionShape` is `#[non_exhaustive]` to this out-of-tree tool. A
@@ -989,7 +989,7 @@ fn is_section_object(doc: &Document, id: ObjId) -> bool {
 /// Rasterize page 1 at [`RASTER_SCALE`], or `None` if it does not
 /// render.
 fn render_first_page(doc: &Document) -> Option<Vec<u8>> {
-    let pages = pdfcer_core::page_tree::pages(doc).ok()?;
+    let pages = pdfcer_model::page_tree::pages(doc).ok()?;
     let page = pages.first()?;
     let rendered = pdfcer_render::render_page(doc, page, RASTER_SCALE).ok()?;
     Some(rendered.pixmap.data().to_vec())

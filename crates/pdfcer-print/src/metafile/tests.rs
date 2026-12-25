@@ -77,9 +77,9 @@ fn play_into_memory(emf: &[u8], page: &PageBitmap, dpi: i32, w: i32, h: i32) -> 
 
 #[test]
 fn a_played_metafile_matches_the_raster_and_lands_at_the_placement() {
-    let doc = pdfcer_core::document::Document::from_bytes(page_pdf()).unwrap();
-    let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);
-    let view = pdfcer_core::view::DocumentView::new(&doc, doc.bytes(), doc.version());
+    let doc = pdfcer_model::document::Document::from_bytes(page_pdf()).unwrap();
+    let page = pdfcer_model::page_tree::pages(&doc).unwrap().remove(0);
+    let view = pdfcer_model::view::DocumentView::new(&doc, doc.bytes(), doc.version());
     let options = pdfcer_render::RenderOptions::default();
     let emf = pdfcer_emf::export_emf_view(
         &view,

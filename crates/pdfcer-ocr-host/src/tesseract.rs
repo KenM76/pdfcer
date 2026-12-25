@@ -1,5 +1,5 @@
 //! The Tesseract program protocol: the page goes in on stdin as a PGM, TSV
-//! comes back on stdout and `pdfcer_core::ocr::tesseract_tsv` parses it.
+//! comes back on stdout and `pdfcer_ocr::tesseract_tsv` parses it.
 //!
 //! The folder layout is the executable plus a `tessdata/` directory of
 //! `.traineddata` files, which is also a stock Tesseract install's layout.
@@ -8,10 +8,10 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use pdfcer_core::ocr::OcrPage;
+use pdfcer_ocr::OcrPage;
 
 use crate::dictionaries::{Dictionaries, MergedWords};
-use pdfcer_core::ocr::tesseract_tsv;
+use pdfcer_ocr::tesseract_tsv;
 
 /// The engine token, and the `models/` folder name of a stock layout.
 pub const ENGINE: &str = "tesseract";

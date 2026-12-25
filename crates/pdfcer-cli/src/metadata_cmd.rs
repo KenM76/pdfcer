@@ -1,7 +1,7 @@
 //! `list-metadata` and `remove-metadata`.
 
 use super::*;
-use pdfcer_core::doc_metadata::{
+use pdfcer_attach::doc_metadata::{
     DocumentIdAction, MetadataInventory, MetadataItemId, MetadataKind, MetadataRemoval,
     MetadataRemoveOptions,
 };
@@ -166,14 +166,14 @@ fn print_removal(args: &RemoveMetadataArgs<'_>, report: &MetadataRemoval) {
     }
     // A full save is that rewrite, so the note is for incremental saves only.
     if report.needs_full_rewrite && !matches!(args.mode, SaveMode::Full) {
-        eprintln!("pdfcer: {}", pdfcer_core::doc_metadata::FULL_REWRITE_NOTE);
+        eprintln!("pdfcer: {}", pdfcer_attach::doc_metadata::FULL_REWRITE_NOTE);
     }
 }
 
 /// A full save unpacks the object streams holding a changed object, so an
 /// old value cannot survive inside one; `/Producer` is never stamped.
 fn save_removal(session: &EditSession, args: &RemoveMetadataArgs<'_>) -> u8 {
-    use pdfcer_core::writer::{ProducerPolicy, SaveOptions};
+    use pdfcer_model::writer::{ProducerPolicy, SaveOptions};
     let Some(out) = args.output else {
         eprintln!("pdfcer: --apply needs --output <PATH>");
         return exit::RUNTIME_ERROR;

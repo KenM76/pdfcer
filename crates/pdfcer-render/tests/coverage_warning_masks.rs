@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{
     CoverageWarning, RenderOptions, coverage_warning_mask, coverage_warning_masks,
 };
@@ -41,7 +41,7 @@ fn halves() -> Document {
 fn each_rule_matches_its_single_rule_mask_across_chunks() {
     let doc = halves();
     let view = doc.view();
-    let page = &pdfcer_core::page_tree::pages(&doc).unwrap()[0];
+    let page = &pdfcer_model::page_tree::pages(&doc).unwrap()[0];
     let opts = RenderOptions::default();
     // Four rules: the fourth lands in a second render.
     let rules = [
@@ -69,7 +69,7 @@ fn each_rule_matches_its_single_rule_mask_across_chunks() {
 #[test]
 fn no_rules_render_nothing() {
     let doc = halves();
-    let page = &pdfcer_core::page_tree::pages(&doc).unwrap()[0];
+    let page = &pdfcer_model::page_tree::pages(&doc).unwrap()[0];
     let masks =
         coverage_warning_masks(&doc.view(), page, 1.0, None, &RenderOptions::default(), &[])
             .unwrap();

@@ -2,12 +2,12 @@
 //! back into it ([`EditSession::import_editable`]).
 
 use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, Removal};
-use crate::PdfVersion;
-use crate::document::Document;
-use crate::editable::sealed::Sealed;
-use crate::editable::{EditableSource, ImportReport, diff};
-use crate::object::{Name, ObjId, Object, Stream};
-use crate::view::StreamSource;
+use pdfcer_model::PdfVersion;
+use pdfcer_model::document::Document;
+use pdfcer_model::editable::sealed::Sealed;
+use pdfcer_model::editable::{EditableSource, ImportReport, diff};
+use pdfcer_model::object::{Name, ObjId, Object, Stream};
+use pdfcer_model::view::StreamSource;
 use std::collections::BTreeSet;
 
 impl Sealed for EditSession {}
@@ -52,10 +52,10 @@ impl EditableSource for EditSession {
 }
 
 impl EditSession {
-    /// Compile a hand-edited [`crate::editable::export`] of this session back
+    /// Compile a hand-edited [`pdfcer_model::editable::export`] of this session back
     /// into it, as one undo entry ([`CommandKind::ImportEditable`]).
     ///
-    /// The diff is [`crate::editable::import`]'s, taken against the session's
+    /// The diff is [`pdfcer_model::editable::import`]'s, taken against the session's
     /// current state rather than its base: objects that changed are replaced,
     /// objects the export added are created under their exported numbers, and
     /// objects it dropped are deleted. Nothing is written to disk; Save
@@ -63,7 +63,7 @@ impl EditSession {
     ///
     /// [`ImportReport::base`] says whether `edited` was exported from the
     /// session's current state. The edit is applied either way; refusing a
-    /// [`crate::editable::ExportBase::Differs`] import is the caller's choice
+    /// [`pdfcer_model::editable::ExportBase::Differs`] import is the caller's choice
     /// to make before calling.
     ///
     /// # Errors
@@ -74,7 +74,9 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession, editable};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_model::editable;
     /// # fn demo(doc: Document) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
     /// let exported = editable::export(&session)?;

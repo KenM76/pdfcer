@@ -1,12 +1,12 @@
 //! The built-in presets' image settings, end to end.
 #![allow(clippy::unwrap_used)]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::filters::flate;
 use crate::optimize::image_pipeline_tests::{doc, grey};
 use crate::optimize::{ImageEncode, OptimizePlan, Preset};
 use crate::test_pdf::stream;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
 
 /// A 600 x 600 1-bit checkerboard, Flate-compressed.
 fn mono() -> Vec<u8> {

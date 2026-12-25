@@ -1,15 +1,15 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use crate::annot_author::{Quad, RedactSpec};
-use crate::document::Document;
 use crate::edit::EditSession;
 use crate::optimize::tests::build;
-use crate::page_tree::Rect;
-use crate::redact::apply_redactions;
-use crate::redact::*;
 use crate::test_pdf::stream;
-use crate::vartext::Quadding;
-use crate::writer::SaveOptions;
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_forms::annot_author::{Quad, RedactSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::apply_redactions;
+use pdfcer_redact::*;
 
 const PAGE: &str = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] \
                     /Resources << /Font << /F1 5 0 R >> /XObject << /X 6 0 R >> >> /Contents 4 0 R >>";

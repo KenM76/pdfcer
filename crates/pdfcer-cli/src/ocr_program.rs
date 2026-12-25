@@ -3,8 +3,8 @@
 //! folder, and the stderr lines that say which program runs.
 
 use super::*;
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::{OcrModel, discover_ocr_models};
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::{OcrModel, discover_ocr_models};
 use pdfcer_ocr_host::{ProgramEngine, ProgramPolicy, ProgramSource, RunOptions};
 use std::sync::OnceLock;
 

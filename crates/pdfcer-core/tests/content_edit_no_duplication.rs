@@ -8,13 +8,13 @@
 //! `contents[0]`, so any run appended after that first rewrite was folded in and
 //! left in place. These tests drive the session the way the operator did.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::EditableTextModel;
 use pdfcer_core::text_edit::{AddTextRequest, BlockRecognitionOptions, EditOptions, EditRequest};
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 use std::path::Path;
 
 fn plain() -> Document {

@@ -10,9 +10,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{EditError, EditOptions, EditRequest, EditTarget, TextEditPreview};
+use pdfcer_model::document::Document;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -193,7 +193,7 @@ fn a_font_object_change_reaches_the_next_preview() {
     let mut s = session("textedit/subset_missing.pdf");
     assert!(preview(&mut s, "cat", "caz").is_err(), "the subset lacks z");
     let plan = s
-        .unembed_fonts(&pdfcer_core::font_unembed::UnembedRequest::all_removable())
+        .unembed_fonts(&pdfcer_fontsub::font_unembed::UnembedRequest::all_removable())
         .expect("unembed");
     assert!(s.is_modified(), "{plan:?}");
     let after_preview = preview(&mut s, "cat", "caz").map(|p| p.glyphs.len());

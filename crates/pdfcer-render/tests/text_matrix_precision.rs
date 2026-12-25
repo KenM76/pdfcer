@@ -10,8 +10,8 @@
 
 use std::fmt::Write as _;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, render_page_with};
 
 const STEPS: usize = 240;

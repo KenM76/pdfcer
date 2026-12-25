@@ -55,12 +55,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     ButtonAction, EditError, EditSession, FdfOptions, NamedAction, PageView, SubmitFormat,
     SubmitScope, SubmitSpec,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// A two-page form carrying one of every field shape the disclosure has to
 /// notice.
@@ -1014,7 +1014,7 @@ fn authoring_a_hide_reaches_nothing() {
         .expect("authors");
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let js = pdfcer_core::forms::scan_javascript(&doc);
+    let js = pdfcer_forms::forms::scan_javascript(&doc);
     assert_eq!(js.network_action_count, 0);
     assert_eq!(js.launch_action_count, 0);
     assert_eq!(js.javascript_actions, 0);

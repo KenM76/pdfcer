@@ -1,4 +1,4 @@
-//! **Internal-structure inspection** — the contract `pdfcer_core::structure`
+//! **Internal-structure inspection** — the contract `pdfcer_structure::structure`
 //! owes (`Pass 193.0`).
 //!
 //! # What is asserted, and why each one
@@ -26,9 +26,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::structure::{self, DumpOptions, Storage, StreamMode};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_structure::structure::{self, DumpOptions, Storage, StreamMode};
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {

@@ -8,7 +8,7 @@ pub(crate) fn cmd_verify_signatures(
     crls: &[PathBuf],
     ocsps: &[PathBuf],
 ) -> u8 {
-    use pdfcer_core::signature::{self, Integrity, SuppliedRevocation, Trust};
+    use pdfcer_sign::signature::{self, Integrity, SuppliedRevocation, Trust};
     let mut supplied = SuppliedRevocation::new();
     let files = crls
         .iter()
@@ -41,15 +41,14 @@ pub(crate) fn cmd_verify_signatures(
     // Trust is opt-in and at the operator's risk: the installed Acrobat store
     // is read for --trust-from-acrobat or `acrobat_trust_store = at_own_risk`.
     let (settings, _settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
-    let setting_on =
-        settings.acrobat_trust_store == pdfcer_core::settings::AcrobatTrustStore::AtOwnRisk;
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
+    let setting_on = settings.acrobat_trust_store == pdfcer_settings::AcrobatTrustStore::AtOwnRisk;
     if setting_on && !trust_from_acrobat {
         println!("trust: acrobat_trust_store = at_own_risk (persistent setting); evaluating trust");
     }
     let anchors = if trust_from_acrobat || setting_on {
         match acrobat_trust_store_paths().into_iter().find(|p| p.exists()) {
-            Some(store) => match pdfcer_core::trust_store::load_from_path(&store) {
+            Some(store) => match pdfcer_pkix::trust_store::load_from_path(&store) {
                 Ok(set) => {
                     let c = set.counts();
                     println!(
@@ -280,8 +279,8 @@ pub(crate) fn cmd_list_signatures(input: &Path) -> u8 {
     let session = pdfcer_core::edit::EditSession::new(doc);
     let graph = session.graph();
 
-    let census = pdfcer_core::signature::census(&graph);
-    let coverage = pdfcer_core::signature::byte_range_coverage(&graph, file_len);
+    let census = pdfcer_sign::signature::census(&graph);
+    let coverage = pdfcer_sign::signature::byte_range_coverage(&graph, file_len);
 
     for c in &coverage {
         let ranges: Vec<String> = c.ranges.iter().map(|(o, l)| format!("{o}+{l}")).collect();
@@ -597,7 +596,7 @@ fn print_order_tree(read: &pdfcer_core::layers::Layers) {
 /// The DocMDP `/P` level in words (ISO 32000-2 Table 257).
 #[cfg(feature = "signing")]
 fn mdp_meaning(p: u8) -> &'static str {
-    pdfcer_core::sign::apply::MdpPermission::from_p(p).map_or("unknown level", |m| m.meaning())
+    pdfcer_sign::sign::apply::MdpPermission::from_p(p).map_or("unknown level", |m| m.meaning())
 }
 
 /// The DocMDP `/P` level in words (ISO 32000-2 Table 257). Mirrors
@@ -770,8 +769,8 @@ pub(crate) fn cmd_layer_order(
 ///
 /// The raw value is printed alongside the word so the reading can be checked
 /// against the specification's own table without re-deriving it.
-pub(crate) fn format_fs_type(fs: &pdfcer_core::fontinfo::FsType) -> String {
-    use pdfcer_core::fontinfo::{FsType, FsTypeError};
+pub(crate) fn format_fs_type(fs: &pdfcer_fonts::fontinfo::FsType) -> String {
+    use pdfcer_fonts::fontinfo::{FsType, FsTypeError};
     match fs {
         FsType::NotApplicable => "n/a-no-field".to_owned(),
         FsType::ProgramNotDecoded => "unknown-not-decoded".to_owned(),
@@ -862,7 +861,7 @@ pub(crate) fn format_fs_type(fs: &pdfcer_core::fontinfo::FsType) -> String {
 /// so pdfcer states its own scope rather than assuming parity with a behaviour
 /// nobody has measured.
 pub(crate) fn cmd_list_fonts(input: &Path, reasons: bool, by_size: bool) -> u8 {
-    use pdfcer_core::fontinfo::{self, Program, Removability};
+    use pdfcer_fonts::fontinfo::{self, Program, Removability};
 
     let doc = match open_document(input) {
         Ok(doc) => doc,
@@ -957,7 +956,7 @@ pages={} surfaces={surfaces} resources={names} obj={obj}",
             u32::from(f.has_to_unicode),
             u32::from(f.standard_14),
             f.removability.token(),
-            pdfcer_core::fontinfo::format_page_ranges(&f.pages),
+            pdfcer_fonts::fontinfo::format_page_ranges(&f.pages),
         );
         if reasons {
             println!("  reason: {}", f.removability.reason());
@@ -1078,7 +1077,7 @@ listing. An empty or short list here is not a statement about the document's fon
 /// `extract-attachment` — get an embedded file OUT of a PDF.
 ///
 /// Closes a gap that had existed since attachments first became readable:
-/// `pdfcer_core::attachments::extract_attachment` could always do this and no
+/// `pdfcer_attach::extract_attachment` could always do this and no
 /// shell could ask for it — standing rule R151's exact shape, a core API with
 /// no caller.
 ///
@@ -1103,7 +1102,7 @@ pub(crate) fn cmd_extract_attachment(
         }
     };
     let view = doc.view();
-    let items = pdfcer_core::attachments::list_attachments(&doc);
+    let items = pdfcer_attach::list_attachments(&doc);
     let Some(found) = items.iter().find(|a| a.name == name) else {
         eprintln!(
             "pdfcer: {}: no attachment named {name:?}. Run `pdfcer list-attachments` to \
@@ -1112,7 +1111,7 @@ pub(crate) fn cmd_extract_attachment(
         );
         return exit::EDIT_REFUSED;
     };
-    match pdfcer_core::attachments::extract_attachment(&view, found) {
+    match pdfcer_attach::extract_attachment(&view, found) {
         Ok(extracted) => {
             if let Err(err) = write_output(output, &extracted.data) {
                 eprintln!("pdfcer: {}: {err}", output.display());
@@ -1272,8 +1271,8 @@ pub(crate) struct AttachFileAnnotationArgs<'a> {
 
 /// `attach-file-annotation` — embed a file behind an icon on a page.
 pub(crate) fn cmd_attach_file_annotation(a: &AttachFileAnnotationArgs<'_>) -> u8 {
-    use pdfcer_core::annot_author::FileAttachmentSpec;
     use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+    use pdfcer_forms::annot_author::FileAttachmentSpec;
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
         Ok(r) => r,
@@ -1388,7 +1387,7 @@ pub(crate) fn cmd_detach_file(
     // filespec's `/F`/`/UF` are independently-authored strings a real document
     // is free to disagree on, so deleting by the DISPLAYED name would miss
     // exactly the documents where they differ.
-    let items = pdfcer_core::attachments::list_attachments(&doc);
+    let items = pdfcer_attach::list_attachments(&doc);
     let Some(found) = items.iter().find(|a| a.name == name) else {
         eprintln!(
             "pdfcer: {}: no attachment named {name:?}. Run `pdfcer list-attachments` to \
@@ -1398,7 +1397,7 @@ pub(crate) fn cmd_detach_file(
         return exit::EDIT_REFUSED;
     };
     let key = match &found.kind {
-        pdfcer_core::attachments::AttachmentKind::DocumentLevel { tree_key } => tree_key.clone(),
+        pdfcer_attach::AttachmentKind::DocumentLevel { tree_key } => tree_key.clone(),
         other => {
             eprintln!(
                 "pdfcer: {}: {name:?} is {other:?} — it lives on a page as an annotation, \
@@ -1459,8 +1458,8 @@ pub(crate) struct AddCaretArgs<'a> {
 
 /// `add-caret` — a caret, or with `--strike` a grouped Replace Text edit.
 pub(crate) fn cmd_add_caret(a: &AddCaretArgs<'_>) -> u8 {
-    use pdfcer_core::annot_author::{CaretSpec, CaretSymbol, Quad};
     use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+    use pdfcer_forms::annot_author::{CaretSpec, CaretSymbol, Quad};
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
         Ok(r) => r,
@@ -1588,8 +1587,8 @@ pub(crate) fn media_type_for(path: &Path) -> Option<&'static str> {
 
 /// `add-screen` — embed a media clip that plays in a page region.
 pub(crate) fn cmd_add_screen(a: &AddScreenArgs<'_>) -> u8 {
-    use pdfcer_core::annot_author::{MediaTempAccess, ScreenSpec, ScreenTrigger};
     use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+    use pdfcer_forms::annot_author::{MediaTempAccess, ScreenSpec, ScreenTrigger};
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
         Ok(r) => r,
@@ -1718,9 +1717,9 @@ pub(crate) struct AddSoundArgs<'a> {
 
 /// `add-sound` — embed a WAV recording behind a speaker or mic icon.
 pub(crate) fn cmd_add_sound(a: &AddSoundArgs<'_>) -> u8 {
-    use pdfcer_core::annot_author::SoundSpec;
+    use pdfcer_3d_annot::sound::{SoundConversion, SoundData, SoundRatePolicy, WavImportOptions};
     use pdfcer_core::edit::{MarkupNote, MarkupOptions};
-    use pdfcer_core::sound::{SoundConversion, SoundData, SoundRatePolicy, WavImportOptions};
+    use pdfcer_forms::annot_author::SoundSpec;
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
         Ok(r) => r,
@@ -1849,9 +1848,9 @@ pub(crate) fn finish_attachment_save(
     };
     let saved = match mode {
         SaveMode::Incremental => {
-            session.to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+            session.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         }
-        SaveMode::Full => session.to_full_bytes(&pdfcer_core::writer::SaveOptions::default()),
+        SaveMode::Full => session.to_full_bytes(&pdfcer_model::writer::SaveOptions::default()),
     };
     let (bytes, report) = match saved {
         Ok(pair) => pair,
@@ -1907,7 +1906,7 @@ pub(crate) fn cmd_list_attachments(input: &Path) -> u8 {
         }
     };
     let session = pdfcer_core::edit::EditSession::new(doc);
-    let (items, notes) = pdfcer_core::attachments::list_attachments_with_notes(&session.graph());
+    let (items, notes) = pdfcer_attach::list_attachments_with_notes(&session.graph());
 
     for a in &items {
         // The RAW name, deliberately — it is what the document says, and
@@ -1930,8 +1929,8 @@ pub(crate) fn cmd_list_attachments(input: &Path) -> u8 {
         // page number is the part that matters for a page-level
         // attachment; the tree key IS the name, already printed.
         let kind = match &a.kind {
-            pdfcer_core::attachments::AttachmentKind::DocumentLevel { .. } => "document".to_owned(),
-            pdfcer_core::attachments::AttachmentKind::PageAnnotation { page_index, .. } => {
+            pdfcer_attach::AttachmentKind::DocumentLevel { .. } => "document".to_owned(),
+            pdfcer_attach::AttachmentKind::PageAnnotation { page_index, .. } => {
                 format!("page:{}", page_index + 1)
             }
             // `AttachmentKind` is `#[non_exhaustive]`, so a kind added
@@ -2011,7 +2010,7 @@ pub(crate) fn resolve_add_layer(
     input: &Path,
     session: &pdfcer_core::edit::EditSession,
     pick: Option<&LayerPick>,
-) -> Result<Option<pdfcer_core::object::ObjId>, u8> {
+) -> Result<Option<pdfcer_model::object::ObjId>, u8> {
     pick.map(|p| pick_layer(input, session, p)).transpose()
 }
 
@@ -2115,7 +2114,7 @@ pub(crate) fn cmd_set_annotation_layer(
         Ok(outcome) => outcome,
         Err(code) => return code,
     };
-    let oc = |id: Option<pdfcer_core::object::ObjId>| {
+    let oc = |id: Option<pdfcer_model::object::ObjId>| {
         id.map_or_else(|| "none".to_owned(), |id| id.num.to_string())
     };
     let r = &outcome.report;
@@ -2475,9 +2474,9 @@ fn pick_layer(
     input: &Path,
     session: &pdfcer_core::edit::EditSession,
     pick: &LayerPick,
-) -> Result<pdfcer_core::object::ObjId, u8> {
+) -> Result<pdfcer_model::object::ObjId, u8> {
     let read = pdfcer_core::layers::read_layers(&session.graph());
-    let matches: Vec<pdfcer_core::object::ObjId> = read
+    let matches: Vec<pdfcer_model::object::ObjId> = read
         .layers
         .iter()
         .filter(|l| match (&pick.name, pick.id) {
@@ -2601,7 +2600,7 @@ pub(crate) fn cmd_layer_toggle(
     };
     let visible = match session
         .dimensions_mut()
-        .toggle_dimension_layer(pdfcer_core::dimension::GroupId(group), !hide)
+        .toggle_dimension_layer(pdfcer_dimension::GroupId(group), !hide)
     {
         Ok(v) => v,
         Err(err) => return report_edit_error(input, &err),
@@ -2633,8 +2632,8 @@ objects={} appended={} out_bytes={}",
 }
 
 /// The `verify-signatures` `revocation:` line.
-pub(crate) fn revocation_line(r: &pdfcer_core::signature::Revocation) -> String {
-    use pdfcer_core::signature::Revocation;
+pub(crate) fn revocation_line(r: &pdfcer_sign::signature::Revocation) -> String {
+    use pdfcer_sign::signature::Revocation;
     match r {
         Revocation::NotChecked => {
             "not checked (no CRL or OCSP response in the document or given with --crl/--ocsp)"

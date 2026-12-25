@@ -6,17 +6,17 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, OcrPageLayer};
-use pdfcer_core::ocr::layer::OcrLayerOptions;
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
 use pdfcer_core::text_edit::{
     AddTextError, AddTextRequest, EditOptions, EditRequest, FormatError, FormatOptions,
     FormatRequest, StyleSynthesis, TextRenderMode, add_text,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::OcrLayerOptions;
+use pdfcer_ocr::{OcrPage, RecognizedWord};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 /// A one-page PDF from numbered objects, with a correct xref.
 fn pdf(objects: &[(u32, String)]) -> Vec<u8> {

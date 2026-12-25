@@ -30,10 +30,10 @@
 //! *structure Adobe writes*, not merely that pdfcer can re-read itself — a
 //! reader that only ever sees its own writer's output proves nothing.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, InfoField};
 use pdfcer_core::stamp_file;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// A three-page document to name as three stamps.
 fn three_pages() -> Vec<u8> {

@@ -1,10 +1,10 @@
 //! OCR engine loading and model add-on resolution for `ocr` and
-//! `ocr-models` (decision 182). Discovery is `pdfcer_core::ocr::addons`;
+//! `ocr-models` (decision 182). Discovery is `pdfcer_ocr::addons`;
 //! this file supplies the search roots and prints every choice made.
 
 use super::*;
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::{OcrModel, OcrModelDiscovery, discover_ocr_models};
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::{OcrModel, OcrModelDiscovery, discover_ocr_models};
 
 /// What `ocr` was asked to use.
 pub(crate) struct OcrModelChoice<'a> {
@@ -135,18 +135,18 @@ fn required_files(engine: OcrEngineArg) -> Vec<&'static str> {
     match engine {
         #[cfg(feature = "ocrs")]
         OcrEngineArg::Ocrs => {
-            use pdfcer_core::ocr::engine_ocrs::{DETECTION_MODEL, RECOGNITION_MODEL};
+            use pdfcer_ocr::engine_ocrs::{DETECTION_MODEL, RECOGNITION_MODEL};
             vec![DETECTION_MODEL, RECOGNITION_MODEL]
         }
         #[cfg(feature = "ocrcer")]
-        OcrEngineArg::Ocrcer => vec![pdfcer_core::ocr::engine_ocrcer::MODEL_FILE],
+        OcrEngineArg::Ocrcer => vec![pdfcer_ocr::engine_ocrcer::MODEL_FILE],
         #[cfg(feature = "paddle")]
         OcrEngineArg::Paddle => {
-            use pdfcer_core::ocr::engine_paddle::{DETECTION_MODEL, RECOGNITION_MODEL};
+            use pdfcer_ocr::engine_paddle::{DETECTION_MODEL, RECOGNITION_MODEL};
             vec![DETECTION_MODEL, RECOGNITION_MODEL]
         }
         #[cfg(feature = "ocr-vl")]
-        OcrEngineArg::PaddleVl => pdfcer_core::ocr::engine_paddle_vl::REQUIRED_FILES.to_vec(),
+        OcrEngineArg::PaddleVl => pdfcer_ocr::engine_paddle_vl::REQUIRED_FILES.to_vec(),
         // A program add-on's files are its manifest's to name (decision 184).
         OcrEngineArg::Tesseract => Vec::new(),
         // Only an engine compiled out of this build lands here; `resolve`
@@ -314,13 +314,8 @@ fn resolve_named(
 /// the same engine and its hashes must match.
 fn resolve_explicit(engine: OcrEngineArg, dir: &Path) -> Result<(OcrEngineArg, ResolvedModel), u8> {
     let required = required_files(engine);
-    let found = pdfcer_core::ocr::models::resolve_model_dir_with(
-        engine.name(),
-        Some(dir),
-        None,
-        None,
-        &required,
-    );
+    let found =
+        pdfcer_ocr::models::resolve_model_dir_with(engine.name(), Some(dir), None, None, &required);
     if let Err(err) = found {
         eprintln!("pdfcer: ocr: {err}");
         eprintln!("pdfcer: ocr: {}", missing_hint(engine));
@@ -501,7 +496,7 @@ pub(crate) fn cmd_ocr_models(extra: &[PathBuf], verify: bool) -> u8 {
 
 /// Whether `model` can run in this build under the program policy.
 fn runnable(model: &OcrModel) -> Result<(), String> {
-    use pdfcer_core::ocr::addon_manifest::AddonKind;
+    use pdfcer_ocr::addon_manifest::AddonKind;
     if model.kind() == AddonKind::Program {
         return ocr_program::status(model);
     }

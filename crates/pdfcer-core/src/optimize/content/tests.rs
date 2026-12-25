@@ -5,14 +5,14 @@
     clippy::indexing_slicing
 )]
 
-use crate::content::ContentStream;
 use crate::optimize::StreamAction;
 use crate::optimize::content::rewrite::compact;
 use crate::optimize::content::*;
 use crate::optimize::tests::{build, id, session};
 use crate::optimize::{OptimizePlan, OptimizeSettings, OptimizedFile, RebuildOptions};
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::writer::SaveOptions;
 
 fn settings(whitespace: Whitespace, numbers: Numbers, redundant: bool) -> ResolvedContent {
     ResolvedContent {
@@ -265,12 +265,13 @@ fn decoded_after(s: &crate::edit::EditSession, plan: &OptimizePlan, n: u32) -> V
     let (OptimizedFile::Smaller(bytes) | OptimizedFile::NotSmaller { bytes, .. }) = file else {
         panic!("expected a written file");
     };
-    let doc = crate::document::Document::from_bytes(bytes).unwrap();
-    let Some(crate::object::Object::Stream(st)) = doc.get(id(n)).map(|o| o.value.clone()) else {
+    let doc = pdfcer_model::document::Document::from_bytes(bytes).unwrap();
+    let Some(pdfcer_model::object::Object::Stream(st)) = doc.get(id(n)).map(|o| o.value.clone())
+    else {
         panic!("object {n} is not a stream");
     };
     let raw = doc.bytes().get(st.data_span.range()).unwrap().to_vec();
-    crate::filters::decode_stream(&st.dict, &raw).unwrap()
+    pdfcer_model::filters::decode_stream(&st.dict, &raw).unwrap()
 }
 
 #[test]

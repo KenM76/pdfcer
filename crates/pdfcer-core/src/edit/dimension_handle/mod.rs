@@ -4,8 +4,8 @@
 //! The verbs live on the generic handles in
 //! `pdfcer_dimension::verbs::dimension_handle`, over [`EditSession`].
 
-use crate::dimension::Resolved;
 use crate::edit::*;
+use pdfcer_dimension::Resolved;
 use pdfcer_dimension::verbs::dimension_handle as handle;
 
 /// Read-only ce dimension queries on an [`EditSession`].

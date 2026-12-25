@@ -28,10 +28,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::editable::{self, EditableError};
-use pdfcer_core::object::{Name, ObjId, Object};
-use pdfcer_core::writer::{SaveOptions, save_incremental};
+use pdfcer_model::document::Document;
+use pdfcer_model::editable::{self, EditableError};
+use pdfcer_model::object::{Name, ObjId, Object};
+use pdfcer_model::writer::{SaveOptions, save_incremental};
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -64,7 +64,7 @@ fn an_export_is_a_valid_pdf_with_the_same_objects() {
         "every object must survive the export"
     );
     assert!(
-        pdfcer_core::page_tree::pages_in(back.view().graph()).is_ok(),
+        pdfcer_model::page_tree::pages_in(back.view().graph()).is_ok(),
         "the exported document's page tree must walk"
     );
 }
@@ -86,7 +86,7 @@ fn an_export_expands_object_streams() {
     // DEcompresses object streams, so it cannot produce the fixture.
     let path = fixture("verapdf/object-streams.pdf");
     let doc = Document::load(&path).expect("the object-stream fixture is in-repo");
-    let before = pdfcer_core::structure::layout(&doc);
+    let before = pdfcer_structure::structure::layout(&doc);
     assert!(
         !before.object_streams.is_empty(),
         "this fixture is chosen because it USES object streams"
@@ -94,7 +94,7 @@ fn an_export_expands_object_streams() {
 
     let bytes = editable::export(&doc).expect("export");
     let back = Document::from_bytes(bytes).expect("loadable");
-    let after = pdfcer_core::structure::layout(&back);
+    let after = pdfcer_structure::structure::layout(&back);
     assert!(
         after.object_streams.is_empty(),
         "the export must contain no object streams; it still has {:?}",
@@ -202,10 +202,10 @@ fn a_one_object_edit_appends_only_that_object() {
         other => panic!("expected a dictionary, got {other:?}"),
     };
     patched.insert(Name::from(b"Contents"), Object::String(b"edited".to_vec()));
-    let mut dirty_for_rebuild = pdfcer_core::writer::DirtySet::empty();
+    let mut dirty_for_rebuild = pdfcer_model::writer::DirtySet::empty();
     dirty_for_rebuild.replace(target, Object::Dict(patched));
     let (rebuilt, _) =
-        pdfcer_core::writer::save_full(&edited, &dirty_for_rebuild, &SaveOptions::identity())
+        pdfcer_model::writer::save_full(&edited, &dirty_for_rebuild, &SaveOptions::identity())
             .expect("rebuild the edited export");
     edited = Document::from_bytes(rebuilt).expect("edited export must reload");
 

@@ -7,14 +7,14 @@
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::pageops::{
     DocumentView, InsertOptions, InsertPosition, SeparationPolicy, extract, merge,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// An offset-consistent classic PDF from `(number, body)` pairs.
 fn build(objects: &[(u32, &str)]) -> Vec<u8> {
@@ -110,7 +110,7 @@ fn saved(session: &EditSession) -> Document {
 }
 
 fn pages_of(doc: &Document) -> Vec<ObjId> {
-    pdfcer_core::page_tree::pages(doc)
+    pdfcer_model::page_tree::pages(doc)
         .expect("page tree must walk")
         .into_iter()
         .map(|slot| slot.id)

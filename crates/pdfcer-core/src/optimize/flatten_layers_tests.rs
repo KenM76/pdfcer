@@ -7,7 +7,7 @@
 
 use super::tests::{build, dict, only, saved_text, session};
 use super::*;
-use crate::doc_metadata::MetadataKind;
+use pdfcer_attach::doc_metadata::MetadataKind;
 
 /// One page whose content (4) draws on a visible layer (5, `Notes`) and a
 /// hidden one (6, `Draft`), `repeat` times; `extra` goes in the page's
@@ -128,7 +128,7 @@ fn a_recompression_planned_for_the_flattened_content_does_not_undo_it() {
     let (file, _) = s
         .save_optimized(
             &plan,
-            &crate::writer::SaveOptions::default(),
+            &pdfcer_model::writer::SaveOptions::default(),
             &RebuildOptions::none(),
         )
         .unwrap();
@@ -137,7 +137,7 @@ fn a_recompression_planned_for_the_flattened_content_does_not_undo_it() {
     };
     let s = session(bytes);
     let page = s.pages().unwrap().remove(0);
-    let content = crate::content::ContentStream::from_page(&s.view(), &page).unwrap();
+    let content = pdfcer_model::content::ContentStream::from_page(&s.view(), &page).unwrap();
     let content = String::from_utf8_lossy(&content.buf);
     assert!(!content.contains("/L1"), "the flattened layer came back");
     assert_eq!(content.matches("/L2").count(), 50, "the hidden layer stays");

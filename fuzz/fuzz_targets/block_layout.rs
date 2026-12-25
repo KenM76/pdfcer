@@ -1,4 +1,4 @@
-//! Fuzz target: untagged block layout (`pdfcer_core::block_layout`, G054).
+//! Fuzz target: untagged block layout (`pdfcer_text::block_layout`, G054).
 //! Untrusted input: run geometry from any content stream (degenerate,
 //! inverted, huge or NaN-adjacent boxes, rotated pages, odd /CropBox),
 //! plus the numeric thresholds in `LayoutOptions`.
@@ -10,9 +10,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::block_layout::{BlockKind, LayoutOptions, analyze_layout};
-use pdfcer_core::document::Document;
-use pdfcer_core::text_extract::ExtractOptions;
+use pdfcer_model::document::Document;
+use pdfcer_text::block_layout::{BlockKind, LayoutOptions, analyze_layout};
+use pdfcer_text::text_extract::ExtractOptions;
 
 fuzz_target!(|data: &[u8]| {
     let (knobs, pdf) = data.split_at(data.len().min(2));

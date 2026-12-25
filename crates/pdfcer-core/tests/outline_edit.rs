@@ -35,12 +35,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::read_outline;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::outline::read_outline;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -62,7 +62,7 @@ fn reload(s: &EditSession) -> Document {
 /// Every title in the outline, in reading order, from the SAVED bytes through
 /// the ordinary reader — never from the edit session.
 fn titles(doc: &Document) -> Vec<String> {
-    fn walk(items: &[pdfcer_core::outline::OutlineItem], out: &mut Vec<String>) {
+    fn walk(items: &[pdfcer_annot::outline::OutlineItem], out: &mut Vec<String>) {
         for it in items {
             out.push(it.title.clone());
             walk(&it.children, out);

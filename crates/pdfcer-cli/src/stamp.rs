@@ -85,9 +85,9 @@ pub(crate) fn cmd_place_stamp(
 /// What either placement verb reported, for one disclosure and one output
 /// line. `obj` is the annotation, or with `--as-content` the content stream.
 struct Placed {
-    obj: pdfcer_core::object::ObjId,
-    form: pdfcer_core::object::ObjId,
-    rect: pdfcer_core::page_tree::Rect,
+    obj: pdfcer_model::object::ObjId,
+    form: pdfcer_model::object::ObjId,
+    rect: pdfcer_model::page_tree::Rect,
     scale_x: f64,
     scale_y: f64,
     distorted: bool,
@@ -166,7 +166,7 @@ impl From<pdfcer_core::edit::PlacedPageContent> for Placed {
 /// is dynamic.
 fn resolve_stamp(
     from: &Path,
-    source_doc: &pdfcer_core::document::Document,
+    source_doc: &pdfcer_model::document::Document,
     stamp_page: Option<usize>,
     stamp: Option<&str>,
 ) -> Result<(usize, bool), u8> {
@@ -216,11 +216,11 @@ fn resolve_stamp(
 /// `distorted=0` by construction.
 fn placement_rect(
     from: &Path,
-    source_doc: &pdfcer_core::document::Document,
+    source_doc: &pdfcer_model::document::Document,
     source_index: usize,
     rect: Option<&str>,
     at: Option<&str>,
-) -> Result<pdfcer_core::page_tree::Rect, u8> {
+) -> Result<pdfcer_model::page_tree::Rect, u8> {
     if let Some(spec) = rect {
         return rect_from(spec).map_err(|msg| {
             eprintln!("pdfcer: --rect: {msg}");
@@ -236,7 +236,7 @@ fn placement_rect(
         eprintln!("pdfcer: --at: expected two numbers, got {spec:?}");
         return Err(exit::EDIT_REFUSED);
     };
-    let pages = pdfcer_core::page_tree::pages(source_doc).map_err(|err| {
+    let pages = pdfcer_model::page_tree::pages(source_doc).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", from.display());
         exit::RUNTIME_ERROR
     })?;
@@ -250,7 +250,7 @@ fn placement_rect(
         return Err(exit::EDIT_REFUSED);
     };
     let (w, h) = (page.crop_box.width(), page.crop_box.height());
-    Ok(pdfcer_core::page_tree::Rect::from_corners(
+    Ok(pdfcer_model::page_tree::Rect::from_corners(
         x,
         y,
         x + w,
@@ -262,7 +262,7 @@ fn placement_rect(
 fn disclose_placement(
     input: &Path,
     placed: &Placed,
-    rect: pdfcer_core::page_tree::Rect,
+    rect: pdfcer_model::page_tree::Rect,
     dynamic: bool,
 ) {
     if placed.distorted {
@@ -393,7 +393,7 @@ pub(crate) fn cmd_stamp_list(input: &Path) -> u8 {
 ///
 /// # What is deliberately NOT printed
 ///
-/// [`pdfcer_core::annot_author::StampLabelFit::AsRequested`] -- the label fit
+/// [`pdfcer_forms::annot_author::StampLabelFit::AsRequested`] -- the label fit
 /// at the size that was asked for, so nobody decided anything and there is
 /// nothing to report. Printing it would be telling the operator their own
 /// instruction back, which is the nagging rule 4 exists to prevent.
@@ -431,8 +431,8 @@ pub(crate) fn report_text_annot_inferences(input: &Path, o: &pdfcer_core::edit::
 ///
 /// The caller checks `is_inference()`; this function says nothing for
 /// `AsRequested` even if called.
-pub(crate) fn report_stamp_label_fit(input: &Path, fit: pdfcer_core::annot_author::StampLabelFit) {
-    use pdfcer_core::annot_author::StampLabelFit;
+pub(crate) fn report_stamp_label_fit(input: &Path, fit: pdfcer_forms::annot_author::StampLabelFit) {
+    use pdfcer_forms::annot_author::StampLabelFit;
     match fit {
         StampLabelFit::BoxGrown { width, .. } => eprintln!(
             "pdfcer: {}: the stamp box was WIDENED to {width:.1}pt to hold the label \
@@ -536,7 +536,7 @@ pub(crate) fn cmd_stamp_pack(
         return exit::RUNTIME_ERROR;
     }
 
-    let bytes = match session.to_full_bytes(&pdfcer_core::writer::SaveOptions::default()) {
+    let bytes = match session.to_full_bytes(&pdfcer_model::writer::SaveOptions::default()) {
         Ok((bytes, _)) => bytes,
         Err(err) => {
             eprintln!("pdfcer: stamp-pack: saving the collection: {err}");

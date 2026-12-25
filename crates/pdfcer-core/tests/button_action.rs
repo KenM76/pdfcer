@@ -22,9 +22,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{ButtonAction, ButtonActionState, EditError, EditSession, ResetScope};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// A form with a text field carrying `/V` and `/DV`, and a push button with
 /// **no** action — the state `add_push_button` produces.
@@ -279,14 +279,16 @@ fn a_written_reset_button_reads_back_as_an_action() {
 
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let reopened = Document::from_bytes(bytes).expect("reopens");
-    let form = pdfcer_core::forms::parse_acroform(&reopened.view()).expect("has a form");
+    let form = pdfcer_forms::forms::parse_acroform(&reopened.view()).expect("has a form");
     let button = form
         .fields
         .iter()
         .find(|f| f.fully_qualified_name == "DoReset")
         .expect("the button survives the round trip");
     assert!(
-        button.flags.has(pdfcer_core::forms::FieldFlags::PUSHBUTTON),
+        button
+            .flags
+            .has(pdfcer_forms::forms::FieldFlags::PUSHBUTTON),
         "and is still a push button"
     );
 

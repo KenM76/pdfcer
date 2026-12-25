@@ -5,10 +5,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, PageTabs};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// One page, optionally with an annotation and an XMP packet declaring
 /// `pdfuaid:part`. `tabs` is the page's starting `/Tabs` entry.

@@ -5,11 +5,7 @@
     clippy::indexing_slicing
 )]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::font_unembed::UnembedRequest;
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
 use crate::optimize::resubset::{
     FontResubsetter, PresentGlyphs, ResubsetFonts, ResubsetProgram, ResubsetRefusal,
     ResubsetRequest,
@@ -17,7 +13,11 @@ use crate::optimize::resubset::{
 use crate::optimize::tests::{build, id, noise};
 use crate::optimize::{OptimizeError, OptimizeSettings, OptimizedFile, StreamAction};
 use crate::test_pdf::stream;
-use crate::writer::{RebuildOptions, SaveOptions};
+use pdfcer_fontsub::font_unembed::UnembedRequest;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::{RebuildOptions, SaveOptions};
 
 /// Cuts every program to 50 zero bytes.
 #[derive(Debug)]
@@ -122,7 +122,8 @@ fn the_cut_program_and_new_tag_are_saved_in_one_undo_entry() {
     let Some(Object::Stream(p)) = view.value(id(7)) else {
         panic!("program gone");
     };
-    let data = crate::filters::decode_stream(&p.dict, view.slice(p.data_span).unwrap()).unwrap();
+    let data =
+        pdfcer_model::filters::decode_stream(&p.dict, view.slice(p.data_span).unwrap()).unwrap();
     assert_eq!(data, vec![0; 50]);
     assert_eq!(p.dict.get(b"Length1").and_then(Object::as_int), Some(50));
     s.undo();
@@ -166,7 +167,7 @@ fn text_drawn_after_planning_makes_the_plan_stale() {
     };
     let mut dict = old.dict.clone();
     dict.insert(
-        crate::object::Name::from(b"Length"),
+        pdfcer_model::object::Name::from(b"Length"),
         Object::Integer(data.len() as i64),
     );
     s.commit(crate::edit::Command {
@@ -174,7 +175,10 @@ fn text_drawn_after_planning_makes_the_plan_stale() {
         objects: vec![crate::edit::ObjectWrite {
             id: id(4),
             before: None,
-            after: Some(Object::Stream(crate::object::Stream { dict, data_span })),
+            after: Some(Object::Stream(pdfcer_model::object::Stream {
+                dict,
+                data_span,
+            })),
         }],
         removals: Vec::new(),
         trailer: None,
@@ -323,7 +327,8 @@ fn a_pdfa1_cidfont_subset_is_saved_with_a_new_cidset_stream() {
     let Some(Object::Stream(p)) = view.value(set) else {
         panic!("/CIDSet is not a stream");
     };
-    let bits = crate::filters::decode_stream(&p.dict, view.slice(p.data_span).unwrap()).unwrap();
+    let bits =
+        pdfcer_model::filters::decode_stream(&p.dict, view.slice(p.data_span).unwrap()).unwrap();
     assert_eq!(bits, [0xFF, 0xC0]);
     s.undo();
     assert_eq!(s.value(id(6)).cloned(), before);

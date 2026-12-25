@@ -51,13 +51,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot_author::{Color, MarkupSpec, TextAnnotSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, ResizeOptions};
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_forms::annot_author::{Color, MarkupSpec, TextAnnotSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/annot/demo-annotated.pdf")
@@ -86,8 +86,8 @@ fn author_free_text(s: &mut EditSession) -> ObjId {
                 text: "RESIZE ME".to_owned(),
                 font: Std14::Helvetica,
                 font_size: 12.0,
-                color: pdfcer_core::vartext::TextColor::Gray(0.0),
-                quadding: pdfcer_core::vartext::Quadding::Left,
+                color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+                quadding: pdfcer_fonts::vartext::Quadding::Left,
                 multiline: false,
                 border: None,
                 border_width: 0.0,
@@ -174,7 +174,7 @@ fn a_genuinely_foreign_appearance_is_still_refused() {
         .expect("fixture parses"),
     );
     let id = {
-        pdfcer_core::annot::page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+        pdfcer_annot::annot::page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
             .first()
             .and_then(|a| a.id)
             .expect("the fixture's annotation")
@@ -192,7 +192,7 @@ fn a_genuinely_foreign_appearance_is_still_refused() {
 
 /// The appearance stream of an annotation, from the SAVED bytes.
 fn appearance(s: &EditSession, id: ObjId) -> String {
-    use pdfcer_core::object::Object;
+    use pdfcer_model::object::Object;
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("incremental save");
@@ -234,8 +234,8 @@ SECOND LINE"
                     .to_owned(),
                 font: Std14::Helvetica,
                 font_size: 12.0,
-                color: pdfcer_core::vartext::TextColor::Gray(0.0),
-                quadding: pdfcer_core::vartext::Quadding::Left,
+                color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+                quadding: pdfcer_fonts::vartext::Quadding::Left,
                 multiline: true,
                 border: None,
                 border_width: 0.0,

@@ -42,7 +42,7 @@
 //!
 //! So [`decode_stream`] never decodes an image codec. Reaching one
 //! returns [`FilterError::ImageCodec`], which says "this is a codec,
-//! decode it through `pdfcer_core::image_codec`" — deliberately distinct
+//! decode it through `pdfcer_image_codec`" — deliberately distinct
 //! from [`FilterError::UnsupportedFilter`], which says "pdfcer does not
 //! implement this filter at all." The full rationale is in
 //! `docs/decisions/005-image-codecs.md` §1.2, §4.6 and §5.2.
@@ -250,7 +250,7 @@ pub enum FilterError {
     UnsupportedFilter(String),
     /// The chain reaches an image codec, which [`decode_stream`] does
     /// not handle **by design** (decision 005 R23). Decode it through
-    /// `pdfcer_core::image_codec::decode_image`, which has the `&Document`
+    /// `pdfcer_image_codec::decode_image`, which has the `&Document`
     /// and the image dictionary that these codecs require, and which
     /// returns the codec-declared geometry and colour model that a
     /// `Vec<u8>` cannot carry.
@@ -372,7 +372,7 @@ pub fn decode_stream_cancellable(
 
 /// Apply the first `take` filters of `dict`'s chain to `raw`.
 ///
-/// Exists so `pdfcer_core::image_codec` can run the **byte-stream prefix**
+/// Exists so `pdfcer_image_codec` can run the **byte-stream prefix**
 /// of a chain that ends in an image codec (e.g.
 /// `/Filter [/ASCII85Decode /DCTDecode]`, which is a real and legal
 /// shape) and then dispatch the terminal codec itself. `take` equal to

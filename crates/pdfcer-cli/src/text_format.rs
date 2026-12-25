@@ -147,7 +147,7 @@ pub(crate) fn parse_set_color(spec: &str) -> Result<pdfcer_core::text_edit::NewF
 ///
 /// A message naming what was wrong with the value. Both numbers must parse
 /// and `LEN` must be non-zero — a zero-length span names no operator.
-pub(crate) fn parse_pin_span(spec: &str) -> Result<pdfcer_core::span::ByteSpan, String> {
+pub(crate) fn parse_pin_span(spec: &str) -> Result<pdfcer_model::span::ByteSpan, String> {
     let (a, b) = spec.split_once(':').ok_or_else(|| {
         format!("--pin-span {spec:?} is not START:LEN (get the numbers from `extract-text --json --spans`)")
     })?;
@@ -162,7 +162,7 @@ pub(crate) fn parse_pin_span(spec: &str) -> Result<pdfcer_core::span::ByteSpan, 
     if len == 0 {
         return Err("--pin-span length is 0, which names no operator".to_owned());
     }
-    Ok(pdfcer_core::span::ByteSpan { start, len })
+    Ok(pdfcer_model::span::ByteSpan { start, len })
 }
 
 /// `format-text`: in-place formatting of `--find` on `--page`.
@@ -225,7 +225,7 @@ pub(crate) fn cmd_format_text(args: &FormatTextArgs<'_>) -> u8 {
 
 /// The flags parsed before any file is opened, so a malformed one fails first.
 struct FormatFlags {
-    pin_span: Option<pdfcer_core::span::ByteSpan>,
+    pin_span: Option<pdfcer_model::span::ByteSpan>,
     fill: Option<pdfcer_core::text_edit::NewFill>,
     char_spacing: Option<pdfcer_core::text_edit::MetricSpec>,
     word_spacing: Option<pdfcer_core::text_edit::MetricSpec>,
@@ -368,12 +368,12 @@ fn with_style_requests(
 fn format_options(
     args: &FormatTextArgs<'_>,
 ) -> (
-    pdfcer_core::settings::StylePolicy,
+    pdfcer_settings::StylePolicy,
     pdfcer_core::text_edit::FormatOptions,
 ) {
     use pdfcer_core::text_edit::{FollowerDisposition, FormatOptions};
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let policy = args
         .style_policy
@@ -425,7 +425,7 @@ fn change_str<T: std::fmt::Display>(change: Option<(T, T)>) -> String {
 fn report_format_outcome(
     args: &FormatTextArgs<'_>,
     outcome: &FormatOutcome,
-    policy: pdfcer_core::settings::StylePolicy,
+    policy: pdfcer_settings::StylePolicy,
     font_env: &pdfcer_render::FontEnvironment,
     supplied_registered: usize,
 ) {
@@ -511,7 +511,7 @@ fn print_format_controls(report: &FormatReport) {
 /// owes when it synthesised a style while a real face was available
 /// (decision 106): `auto` notes it on stdout, `warn` warns on stderr. The
 /// engine's sentence is printed verbatim.
-fn print_style_disclosures(report: &FormatReport, policy: pdfcer_core::settings::StylePolicy) {
+fn print_style_disclosures(report: &FormatReport, policy: pdfcer_settings::StylePolicy) {
     if let Some(l) = &report.style_ladder {
         println!(
             "  style_ladder: requested={} rung={:?} bound={} synthesised={} passed_over={} \
@@ -529,7 +529,7 @@ fn print_style_disclosures(report: &FormatReport, policy: pdfcer_core::settings:
     }
     if let Some(passed_over) = &report.real_face_passed_over {
         match policy {
-            pdfcer_core::settings::StylePolicy::Warn => {
+            pdfcer_settings::StylePolicy::Warn => {
                 eprintln!("pdfcer: warning: {passed_over}");
             }
             // `Refuse` cannot reach here -- the call returned `Err`.

@@ -5,11 +5,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::fontinfo::EmbeddingPermission;
 use pdfcer_core::text_edit::{
     self, EditOptions, EditRequest, FaceRung, FallbackSource, ReplacementFaces,
 };
+use pdfcer_fonts::fontinfo::EmbeddingPermission;
+use pdfcer_model::document::Document;
 use pdfcer_render::FontData;
 use pdfcer_render::font::{FaceCatalog, InstalledFaces};
 use std::sync::Arc;

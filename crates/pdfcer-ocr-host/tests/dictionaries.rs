@@ -5,8 +5,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::{OcrModel, discover_ocr_models};
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::{OcrModel, discover_ocr_models};
 use pdfcer_ocr_host::{
     Dictionaries, MAX_USER_WORDS_BYTES, OcrRunner, ProgramEngine, ProgramError, RunOptions,
     RunnerError,

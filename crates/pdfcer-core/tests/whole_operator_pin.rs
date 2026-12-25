@@ -41,13 +41,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{
     EditError, EditOptions, EditRequest, FontSelector, FormatError, FormatOptions, FormatRequest,
     set_format,
 };
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -68,7 +68,7 @@ fn doc(name: &str) -> Document {
 /// span" differ (`pin_names_operator` documents why), and this is the one a
 /// consumer actually has.
 fn first_operator_span(doc: &Document) -> ByteSpan {
-    let pages = pdfcer_core::page_tree::pages(doc).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(doc).expect("pages");
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(doc, &pages[0], 0, &opts).expect("extract");
     page.runs
@@ -137,7 +137,7 @@ fn edit_text_gets_the_same_affordance() {
     // the claim being made is that the whole operator's text was replaced,
     // and the only witness to that is the saved bytes.
     let after = Document::from_bytes(outcome.bytes.clone()).expect("the output parses");
-    let pages = pdfcer_core::page_tree::pages(&after).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(&after).expect("pages");
     let text = extract_page(&after, &pages[0], 0, &ExtractOptions::default())
         .expect("extract")
         .plain_text();

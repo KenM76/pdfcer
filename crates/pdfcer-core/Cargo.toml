@@ -173,11 +173,6 @@ pdfcer-image-codec.workspace = true
 # pdfcer-fonts: font data, inventory, embedding, text strings and variable
 # text, split out and re-exported at the old paths (Pass 325.0 step 3).
 pdfcer-fonts.workspace = true
-# pdfcer-pkix: DER, CMS/X.509 parsing, chain validation and the trust store,
-# split out and re-exported at the old paths (Pass 325.0 step 3).
-pdfcer-pkix.workspace = true
-# pdfcer-color: split out and re-exported at the old paths (Pass 325.0 step 3).
-pdfcer-color.workspace = true
 # pdfcer-text: split out and re-exported at the old paths (Pass 325.0 step 3).
 pdfcer-text.workspace = true
 # pdfcer-json: the JSON reader, shared with pdfcer-3d (Pass 648.0); re-exported
@@ -188,8 +183,6 @@ pdfcer-ocr-pins.workspace = true
 # OCR add-on manifest, discovery and verification, re-exported as
 # ocr::addon_manifest and ocr::addons (decision 230).
 pdfcer-ocr-addons.workspace = true
-# pdfcer-function: split out and re-exported at the old path (Pass 325.0 step 3).
-pdfcer-function.workspace = true
 
 # thiserror: the ecosystem-standard derive for well-behaved error types
 # (Rust API Guidelines C-GOOD-ERR — errors implement std::error::Error and
@@ -239,8 +232,6 @@ pdfcer-forms.workspace = true
 pdfcer-sign.workspace = true
 # pdfcer-structure: the structure inspector and struct_page.
 pdfcer-structure.workspace = true
-# pdfcer-3d-annot: sound objects and the WAV importer.
-pdfcer-3d-annot.workspace = true
 # pdfcer-optimize: the space audit.
 pdfcer-optimize.workspace = true
 # pdfcer-pageops: extract, merge, insert, split and the page copier (pageops).
@@ -337,6 +328,11 @@ pdfcer-encrypt.workspace = true
 sha2 = { version = "0.11.0", default-features = false }
 
 [dev-dependencies]
+# The integration tests name these crates directly; no production code does.
+pdfcer-pkix.workspace = true
+pdfcer-color.workspace = true
+pdfcer-function.workspace = true
+pdfcer-3d-annot.workspace = true
 # The opening-view test recomputes the camera pdfcer-threed derives.
 pdfcer-3d.workspace = true
 # The classic-xref fixture builder the span-edit tests share.

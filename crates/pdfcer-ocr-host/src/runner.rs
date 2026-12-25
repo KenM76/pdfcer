@@ -1,10 +1,10 @@
 //! One entry point for every model kind: [`OcrRunner::load`] takes a
 //! discovered model and returns a recogniser, in-process or program.
 
-use pdfcer_core::ocr::addon_manifest::AddonKind;
-use pdfcer_core::ocr::addons::{HeldFiles, MAX_VERIFY_BYTES, OcrModel, VerifyError};
-use pdfcer_core::ocr::upscale::{Upscale, upscale_grey};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
+use pdfcer_ocr::addon_manifest::AddonKind;
+use pdfcer_ocr::addons::{HeldFiles, MAX_VERIFY_BYTES, OcrModel, VerifyError};
+use pdfcer_ocr::upscale::{Upscale, upscale_grey};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
 
 use crate::dictionaries::Dictionaries;
 use crate::program::{ProgramEngine, ProgramError, ProgramPolicy, program_status};
@@ -151,7 +151,7 @@ pub enum RunnerError {
     },
     /// The page raster could not be enlarged.
     #[error("cannot upscale the page: {0}")]
-    Upscale(#[from] pdfcer_core::ocr::upscale::UpscaleError),
+    Upscale(#[from] pdfcer_ocr::upscale::UpscaleError),
     /// A program add-on refused or failed.
     #[error(transparent)]
     Program(#[from] ProgramError),
@@ -218,11 +218,11 @@ fn optional_files(engine: &str, layout: bool) -> Vec<&'static str> {
     match engine {
         #[cfg(feature = "paddle")]
         "paddle" => {
-            use pdfcer_core::ocr::engine_paddle::{DETECTION_CONFIG, DICTIONARY, INFERENCE_CONFIG};
+            use pdfcer_ocr::engine_paddle::{DETECTION_CONFIG, DICTIONARY, INFERENCE_CONFIG};
             vec![DICTIONARY, INFERENCE_CONFIG, DETECTION_CONFIG]
         }
         #[cfg(feature = "ocr-vl")]
-        "paddle-vl" if layout => vec![pdfcer_core::ocr::engine_layout::LAYOUT_MODEL],
+        "paddle-vl" if layout => vec![pdfcer_ocr::engine_layout::LAYOUT_MODEL],
         _ => {
             let _ = layout;
             Vec::new()
@@ -272,7 +272,7 @@ pub fn check_options(model: &OcrModel, options: &RunOptions) -> Result<(), Runne
     // Without `ocr-vl` the engine itself is absent: `check_runnable` says so.
     #[cfg(feature = "ocr-vl")]
     {
-        use pdfcer_core::ocr::engine_layout::LAYOUT_MODEL;
+        use pdfcer_ocr::engine_layout::LAYOUT_MODEL;
         if !model.has_files(&[LAYOUT_MODEL]) {
             return Err(RunnerError::MissingFile {
                 name: model.name.clone(),
@@ -310,18 +310,18 @@ fn data_files(engine: &str) -> Option<Vec<&'static str>> {
     match engine {
         #[cfg(feature = "ocrs")]
         "ocrs" => {
-            use pdfcer_core::ocr::engine_ocrs::{DETECTION_MODEL, RECOGNITION_MODEL};
+            use pdfcer_ocr::engine_ocrs::{DETECTION_MODEL, RECOGNITION_MODEL};
             Some(vec![DETECTION_MODEL, RECOGNITION_MODEL])
         }
         #[cfg(feature = "ocrcer")]
-        "ocrcer" => Some(vec![pdfcer_core::ocr::engine_ocrcer::MODEL_FILE]),
+        "ocrcer" => Some(vec![pdfcer_ocr::engine_ocrcer::MODEL_FILE]),
         #[cfg(feature = "paddle")]
         "paddle" => {
-            use pdfcer_core::ocr::engine_paddle::{DETECTION_MODEL, RECOGNITION_MODEL};
+            use pdfcer_ocr::engine_paddle::{DETECTION_MODEL, RECOGNITION_MODEL};
             Some(vec![DETECTION_MODEL, RECOGNITION_MODEL])
         }
         #[cfg(feature = "ocr-vl")]
-        "paddle-vl" => Some(pdfcer_core::ocr::engine_paddle_vl::REQUIRED_FILES.to_vec()),
+        "paddle-vl" => Some(pdfcer_ocr::engine_paddle_vl::REQUIRED_FILES.to_vec()),
         _ => None,
     }
 }
@@ -339,17 +339,17 @@ pub struct OcrRunner {
 enum Inner {
     Program(ProgramEngine),
     #[cfg(feature = "ocrs")]
-    Ocrs(pdfcer_core::ocr::engine_ocrs::OcrsEngine),
+    Ocrs(pdfcer_ocr::engine_ocrs::OcrsEngine),
     #[cfg(feature = "ocrcer")]
-    Ocrcer(Box<pdfcer_core::ocr::engine_ocrcer::OcrcerEngine>),
+    Ocrcer(Box<pdfcer_ocr::engine_ocrcer::OcrcerEngine>),
     #[cfg(feature = "paddle")]
-    Paddle(Box<pdfcer_core::ocr::engine_paddle::PaddleEngine>),
+    Paddle(Box<pdfcer_ocr::engine_paddle::PaddleEngine>),
     /// The engine, its layout model when reading by layout, and the last
     /// page's reading, kept for the disclosure.
     #[cfg(feature = "ocr-vl")]
     PaddleVl(
-        Box<pdfcer_core::ocr::engine_paddle_vl::PaddleVlEngine>,
-        Option<Box<pdfcer_core::ocr::engine_layout::LayoutEngine>>,
+        Box<pdfcer_ocr::engine_paddle_vl::PaddleVlEngine>,
+        Option<Box<pdfcer_ocr::engine_layout::LayoutEngine>>,
         std::sync::Mutex<crate::disclosure::VlLast>,
     ),
 }
@@ -373,7 +373,7 @@ impl std::fmt::Debug for OcrRunner {
 impl OcrRunner {
     /// Load `model`: hash its listed files through handles held open, load
     /// its engine in-process from those files, then check that none moved
-    /// (see `pdfcer_core::ocr::addons::HeldFiles`); or prepare its program.
+    /// (see `pdfcer_ocr::addons::HeldFiles`); or prepare its program.
     ///
     /// # Errors
     ///
@@ -467,7 +467,7 @@ impl OcrRunner {
     }
 
     /// Recognise an 8-bit greyscale image (row-major, top-down). Words are
-    /// in image pixels, y-down; `pdfcer_core::ocr::words_to_page_space_on`
+    /// in image pixels, y-down; `pdfcer_ocr::words_to_page_space_on`
     /// maps them onto the page.
     ///
     /// # Errors
@@ -508,7 +508,7 @@ impl OcrRunner {
     /// [`OcrPage`]: a program engine (Tesseract) fills `lines` and `blocks`
     /// with its own lines and paragraphs; every other engine leaves them
     /// empty, so the layer writer infers them. Words are image pixels,
-    /// y-down; `pdfcer_core::ocr::words_to_page_space_on` keeps their order,
+    /// y-down; `pdfcer_ocr::words_to_page_space_on` keeps their order,
     /// so the indices stay valid after mapping.
     ///
     /// With an upscale set, the engine reads the enlarged raster (a program
@@ -577,7 +577,7 @@ impl OcrRunner {
         pixels: &[u8],
     ) -> Result<Vec<RecognizedWord>, RunnerError> {
         #[cfg(any(feature = "ocrs", feature = "ocrcer", feature = "paddle"))]
-        use pdfcer_core::ocr::OcrEngine as _;
+        use pdfcer_ocr::OcrEngine as _;
         match &self.inner {
             #[cfg(feature = "ocrs")]
             Inner::Ocrs(e) => e
@@ -617,7 +617,7 @@ impl OcrRunner {
     #[must_use]
     pub fn reports_confidence(&self) -> bool {
         #[cfg(any(feature = "ocrs", feature = "ocrcer", feature = "paddle"))]
-        use pdfcer_core::ocr::OcrEngine as _;
+        use pdfcer_ocr::OcrEngine as _;
         match &self.inner {
             // Tesseract's TSV has a `conf` column on every word row.
             Inner::Program(_) => true,
@@ -658,7 +658,7 @@ impl OcrRunner {
     /// has read a page: every region found, its class, box and reading.
     #[cfg(feature = "ocr-vl")]
     #[must_use]
-    pub fn last_layout(&self) -> Option<pdfcer_core::ocr::vl_page::LayoutReading> {
+    pub fn last_layout(&self) -> Option<pdfcer_ocr::vl_page::LayoutReading> {
         match &self.inner {
             Inner::PaddleVl(_, _, last) => last
                 .lock()
@@ -675,8 +675,8 @@ impl OcrRunner {
 /// the page's ink as one region. Keeps the reading for the disclosure.
 #[cfg(feature = "ocr-vl")]
 fn read_vl(
-    e: &pdfcer_core::ocr::engine_paddle_vl::PaddleVlEngine,
-    layout: Option<&pdfcer_core::ocr::engine_layout::LayoutEngine>,
+    e: &pdfcer_ocr::engine_paddle_vl::PaddleVlEngine,
+    layout: Option<&pdfcer_ocr::engine_layout::LayoutEngine>,
     last: &std::sync::Mutex<crate::disclosure::VlLast>,
     width: u32,
     height: u32,
@@ -685,10 +685,10 @@ fn read_vl(
 ) -> Result<OcrPage, RunnerError> {
     use crate::disclosure::VlLast;
     let failed =
-        |e: pdfcer_core::ocr::engine_paddle_vl::PaddleVlError| RunnerError::Engine(e.to_string());
+        |e: pdfcer_ocr::engine_paddle_vl::PaddleVlError| RunnerError::Engine(e.to_string());
     let (page, kept) = if let Some(layout) = layout {
         let read =
-            pdfcer_core::ocr::vl_page::read_page_with_layout(e, layout, width, height, pixels, dpi)
+            pdfcer_ocr::vl_page::read_page_with_layout(e, layout, width, height, pixels, dpi)
                 .map_err(failed)?;
         (read.page.clone(), VlLast::from_layout(read))
     } else {
@@ -712,12 +712,12 @@ fn load_data(model: &OcrModel, layout: bool, held: &mut HeldFiles) -> Result<Inn
     let dir = &model.folder;
     match model.engine.as_str() {
         #[cfg(feature = "ocrs")]
-        "ocrs" => pdfcer_core::ocr::engine_ocrs::OcrsEngine::from_model_dir(dir)
+        "ocrs" => pdfcer_ocr::engine_ocrs::OcrsEngine::from_model_dir(dir)
             .map(Inner::Ocrs)
             .map_err(|e| failed(&e)),
         #[cfg(feature = "ocrcer")]
         "ocrcer" => {
-            use pdfcer_core::ocr::engine_ocrcer::{MODEL_FILE, OcrcerEngine};
+            use pdfcer_ocr::engine_ocrcer::{MODEL_FILE, OcrcerEngine};
             let path = dir.join(MODEL_FILE);
             let bytes = if held.is_empty() {
                 std::fs::read(&path).map_err(|e| failed(&format!("{}: {e}", path.display())))?
@@ -738,12 +738,12 @@ fn load_data(model: &OcrModel, layout: bool, held: &mut HeldFiles) -> Result<Inn
                 })
         }
         #[cfg(feature = "paddle")]
-        "paddle" => pdfcer_core::ocr::engine_paddle::PaddleEngine::from_model_dir(dir)
+        "paddle" => pdfcer_ocr::engine_paddle::PaddleEngine::from_model_dir(dir)
             .map(|e| Inner::Paddle(Box::new(e)))
             .map_err(|e| failed(&e)),
         #[cfg(feature = "ocr-vl")]
         "paddle-vl" => {
-            use pdfcer_core::ocr::{engine_layout::LayoutEngine, engine_paddle_vl::PaddleVlEngine};
+            use pdfcer_ocr::{engine_layout::LayoutEngine, engine_paddle_vl::PaddleVlEngine};
             // The small layout model first, so its absence costs no VL load.
             let layout = layout
                 .then(|| LayoutEngine::from_model_dir(dir).map(Box::new))

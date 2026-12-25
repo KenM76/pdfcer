@@ -45,11 +45,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage};
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
 
 /// Build a one-page PDF whose page dictionary is `page_body`, with two content
 /// streams (objects 4 and 5) and an array object (6) holding both.
@@ -196,11 +196,11 @@ fn assert_all_elements_are_streams(doc: &Document, what: &str) {
     }
 }
 
-fn tiny_image() -> pdfcer_core::image_import::ImportedImage {
+fn tiny_image() -> pdfcer_import::image_import::ImportedImage {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/images/rgb8.png");
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    pdfcer_core::image_import::import(&bytes).expect("import")
+    pdfcer_import::image_import::import(&bytes).expect("import")
 }
 
 // ---------------------------------------------------------------------------

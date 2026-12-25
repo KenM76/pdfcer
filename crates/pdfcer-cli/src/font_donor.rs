@@ -7,7 +7,7 @@ use super::*;
 pub(crate) fn donor_plan(
     path: &std::path::Path,
     find: &str,
-) -> Result<pdfcer_core::font_embed::FontEmbedPlan, u8> {
+) -> Result<pdfcer_fonts::font_embed::FontEmbedPlan, u8> {
     if find.is_empty() {
         eprintln!(
             "pdfcer: format-text refused: --embed-font needs --find, because the subset is built for exactly the characters of the run"
@@ -25,7 +25,7 @@ pub(crate) fn subset_donor(
     path: &Path,
     text: &str,
     verb: &str,
-) -> Result<pdfcer_core::font_embed::FontEmbedPlan, u8> {
+) -> Result<pdfcer_fonts::font_embed::FontEmbedPlan, u8> {
     let donor = std::fs::read(path).map_err(|e| {
         eprintln!("pdfcer: cannot read the font file {}: {e}", path.display());
         exit::IO_ERROR
@@ -79,7 +79,7 @@ pub(crate) fn style_donor_plans(
     font_dirs: &[PathBuf],
     find: &str,
     style: pdfcer_core::text_edit::StyleTarget,
-) -> Result<Vec<pdfcer_core::font_embed::FontEmbedPlan>, u8> {
+) -> Result<Vec<pdfcer_fonts::font_embed::FontEmbedPlan>, u8> {
     use pdfcer_core::text_edit::synth::{name_claims_bold, name_claims_italic};
     use pdfcer_render::font::program::FontProgram;
 

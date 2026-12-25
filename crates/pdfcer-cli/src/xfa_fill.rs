@@ -2,7 +2,7 @@
 
 use super::*;
 
-use pdfcer_core::xfa::XfaFieldRef;
+use pdfcer_xfa::XfaFieldRef;
 
 /// `xfa-fill`: apply each `PATH=VALUE` (or `PATH@N=VALUE`, page instance
 /// `N` of a page-background field) through `EditSession::fill_xfa_field_at`
@@ -14,7 +14,7 @@ pub(crate) fn cmd_xfa_fill(
     output: &Path,
     mode: SaveMode,
     verify_undo: bool,
-    opts: &pdfcer_core::xfa::MergeOptions,
+    opts: &pdfcer_xfa::MergeOptions,
 ) -> u8 {
     let (source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
@@ -78,7 +78,7 @@ pub(crate) enum DataCreationArg {
     Refuse,
 }
 
-impl From<DataCreationArg> for pdfcer_core::xfa::DataCreation {
+impl From<DataCreationArg> for pdfcer_xfa::DataCreation {
     fn from(v: DataCreationArg) -> Self {
         match v {
             DataCreationArg::Create => Self::Create,
@@ -104,7 +104,7 @@ fn parse_field(text: &str) -> Option<XfaFieldRef> {
     })
 }
 
-fn print_set(field: &XfaFieldRef, out: &pdfcer_core::xfa::XfaFillOutcome) {
+fn print_set(field: &XfaFieldRef, out: &pdfcer_xfa::XfaFillOutcome) {
     let shared = if out.shared_with.is_empty() {
         "-".to_owned()
     } else {

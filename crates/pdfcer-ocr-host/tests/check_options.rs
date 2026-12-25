@@ -5,8 +5,8 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::{OcrModel, discover_ocr_models};
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::{OcrModel, discover_ocr_models};
 use pdfcer_ocr_host::{
     Dictionaries, OcrRunner, ProgramError, ProgramPolicy, RunOptions, RunnerError, check_options,
     check_runnable,
@@ -76,7 +76,7 @@ fn only_paddle_vl_reads_by_layout() {
 #[cfg(feature = "ocr-vl")]
 #[test]
 fn layout_reading_needs_the_layout_model_in_the_folder() {
-    use pdfcer_core::ocr::engine_layout::LAYOUT_MODEL;
+    use pdfcer_ocr::engine_layout::LAYOUT_MODEL;
     let without = data_model("vl-nolayout", "paddle-vl", &[]);
     let options = opts().with_layout(true);
     let err = check_options(&without, &options).unwrap_err();
@@ -120,7 +120,7 @@ fn a_program_refuses_an_unreadable_word_file() {
 
 #[test]
 fn paddle_vl_refuses_upscaling_and_the_others_take_it() {
-    use pdfcer_core::ocr::upscale::{Upscale, UpscaleFilter};
+    use pdfcer_ocr::upscale::{Upscale, UpscaleFilter};
     let twice = Some(Upscale::new(2.0, UpscaleFilter::Bicubic).unwrap());
     let vl = data_model("vl-up", "paddle-vl", &[]);
     let err = check_options(&vl, &opts().with_upscale(twice)).unwrap_err();

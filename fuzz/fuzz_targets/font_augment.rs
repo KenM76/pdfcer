@@ -16,8 +16,8 @@
 use std::sync::OnceLock;
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::text_edit::{EditOptions, EditRequest, SubsetAugment, edit_text};
+use pdfcer_model::document::Document;
 use pdfcer_render::FontData;
 use pdfcer_render::font::InstalledFaceAugmenter;
 use pdfcer_render::font::embedded_glyphs::EmbeddedProgramGlyphs;

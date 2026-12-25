@@ -3,12 +3,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::Page;
 use pdfcer_emf::{
     EmfOptions, EmfPlate, EmfPlates, PlateMetafileError, export_emf_plates,
     export_emf_plates_strict,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Page;
 use pdfcer_render::RenderOptions;
 
 use crate::edit_common::write_output;

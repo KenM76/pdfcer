@@ -7,12 +7,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_core::vector::{
     Bounds, Matrix, NoXObjects, VectorEditError, decompose, plan_move_objects_each,
 };
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
 
 const IMAGE: &str = "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 \
      /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n\u{0}\nendstream";

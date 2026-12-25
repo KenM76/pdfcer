@@ -19,3 +19,6 @@ thiserror = "2"
 [[test]]
 name = "all"
 path = "tests/all.rs"
+
+[dev-dependencies]
+pdfcer-ocr.workspace = true

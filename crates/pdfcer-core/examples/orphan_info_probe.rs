@@ -4,9 +4,9 @@
 //! SECOND document-information-shaped dictionary the trailer does not name but
 //! the cross-reference table does. Both carry the word being redacted.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)

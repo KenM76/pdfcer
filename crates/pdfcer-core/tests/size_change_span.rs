@@ -6,13 +6,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{
     EditError, EditOptions, EditRequest, FormatOptions, FormatRequest, NotFoundReason,
 };
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 use crate::helvetica_page::build_pdf;
 
@@ -45,7 +45,7 @@ fn preview(s: &EditSession, find: &str, replace: &str) -> Result<usize, EditErro
 fn drawn(s: &EditSession) -> Vec<(char, f64)> {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let page = extract_page(&doc, &pages[0], 0, &ExtractOptions::default()).unwrap();
     let mut out = Vec::new();
     for r in &page.runs {

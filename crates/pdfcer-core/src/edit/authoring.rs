@@ -326,10 +326,10 @@ impl EditSession {
     pub(super) fn delegated_route_for(
         &self,
         annot_id: ObjId,
-        target: &crate::annot::Annotation,
+        target: &pdfcer_annot::annot::Annotation,
     ) -> Option<AnnotationDeletionRoute> {
         if target.subtype == b"Redact"
-            && crate::redact::redaction_marks(&self.graph())
+            && pdfcer_redact::redaction_marks(&self.graph())
                 .iter()
                 .any(|m| m.annot_id == annot_id)
         {
@@ -385,7 +385,7 @@ impl EditSession {
     /// revision (§7.5.6), and an ordinary full rewrite copies object streams
     /// verbatim with any stale copy inside them, so save with
     /// [`Self::to_full_bytes_decomposing_containers`] and re-check the bytes
-    /// with [`crate::password_history::scan_stored_password_values`].
+    /// with [`pdfcer_attach::password_history::scan_stored_password_values`].
     ///
     /// # Errors
     ///
@@ -434,7 +434,7 @@ impl EditSession {
 
     /// Append `content` to the session staging buffer (R45) and return its
     /// span in the combined `base.len() + local` coordinate system, so a
-    /// created appearance [`Stream`](crate::object::Stream) keeps the span
+    /// created appearance [`Stream`](pdfcer_model::object::Stream) keeps the span
     /// model rather than owning bytes.
     pub(super) fn stage_bytes(&mut self, content: &[u8]) -> ByteSpan {
         self.core.stage_bytes(content)
@@ -629,7 +629,7 @@ impl EditSession {
     /// ```
     ///
     /// where `O` is the EXIF orientation
-    /// ([`Orientation::unit_square_matrix`](crate::image_import::Orientation::unit_square_matrix)),
+    /// ([`Orientation::unit_square_matrix`](pdfcer_import::image_import::Orientation::unit_square_matrix)),
     /// `S` scales to the placed width and height, and `T` translates to the
     /// placed lower-left corner. In PDF's row-vector convention
     /// (§8.3 Table 57, `x' = a*x + c*y + e`) the composite `O × S × T` is:

@@ -93,7 +93,7 @@ appended={} out_bytes={} undo_verified={} undo_identical={} delinearized={}",
 /// type.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SheetArg<'a> {
-    /// `--size NAME`, a [`pdfcer_core::paper::PaperSize`] identifier.
+    /// `--size NAME`, a [`pdfcer_model::paper::PaperSize`] identifier.
     pub(crate) size: Option<&'a str>,
     /// `--landscape`; meaningful only alongside `size`.
     pub(crate) landscape: bool,
@@ -109,7 +109,7 @@ pub(crate) struct SheetArg<'a> {
 ///
 /// Exactly one of two routes, enforced by clap rather than here:
 ///
-/// * `--size NAME [--landscape]` → [`pdfcer_core::paper::PaperSize`],
+/// * `--size NAME [--landscape]` → [`pdfcer_model::paper::PaperSize`],
 ///   which is in `pdfcer-core` precisely so this shell does not carry its
 ///   own copy of the numbers. An unknown name is a **named refusal**, not
 ///   a nearest match — resolving a typo to a plausible sheet size would
@@ -146,7 +146,7 @@ pub(crate) fn cmd_set_page_size(
     verify_undo: bool,
 ) -> u8 {
     use pdfcer_core::edit::CropFollow;
-    use pdfcer_core::paper::{Orientation, PaperSize};
+    use pdfcer_model::paper::{Orientation, PaperSize};
 
     let &SheetArg {
         size,
@@ -177,7 +177,7 @@ pub(crate) fn cmd_set_page_size(
                 Orientation::Portrait
             })
         }
-        (None, Some(w), Some(h)) => pdfcer_core::page_tree::Rect::from_corners(0.0, 0.0, w, h),
+        (None, Some(w), Some(h)) => pdfcer_model::page_tree::Rect::from_corners(0.0, 0.0, w, h),
         // clap's `required_unless_present` + `requires` make this
         // unreachable; it is spelled out rather than `unreachable!()`
         // because a panic-free binary must not depend on an argument
@@ -325,7 +325,7 @@ crop_followed={crop_followed} boxes_outside={boxes_outside}",
 
 /// Parse `scale-pages --size`: a sheet name, or `WIDTHxHEIGHT` in points.
 pub(crate) fn parse_scale_size(spec: &str) -> Result<(f64, f64), String> {
-    use pdfcer_core::paper::{Orientation, PaperSize};
+    use pdfcer_model::paper::{Orientation, PaperSize};
     if let Some(paper) = PaperSize::from_id(spec) {
         let r = paper.rect_with(Orientation::Portrait);
         return Ok((r.width(), r.height()));
@@ -535,7 +535,7 @@ pub(crate) fn is_text_bearing(kind: AnnotKindArg) -> bool {
 }
 
 /// Implement `pdfcer annotate` (Pass 6.1). Parses the per-subtype
-/// geometry flags into a [`MarkupSpec`](pdfcer_core::annot_author::MarkupSpec)
+/// geometry flags into a [`MarkupSpec`](pdfcer_forms::annot_author::MarkupSpec)
 /// and authors it through the same `EditSession` path the GUI uses.
 pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     let input = args.input;
@@ -555,7 +555,7 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     // The operator's `/QuadPoints` corner order (ambiguity `QP-A1`, §12.5.6.10),
     // read here in the shell: `pdfcer-core` never opens a settings file itself.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     session.set_quad_point_order(settings.quad_point_order);
 
@@ -739,8 +739,8 @@ pub(crate) struct RedactMarkArgs<'a> {
 /// `redact-mark`: author reviewable `/Redact` marks (the non-destructive
 /// MARK phase). Removal is a separate `redact-apply`.
 pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
-    use pdfcer_core::annot_author::{Quad, RedactAppearance};
-    use pdfcer_core::vartext::Quadding;
+    use pdfcer_fonts::vartext::Quadding;
+    use pdfcer_forms::annot_author::{Quad, RedactAppearance};
 
     let (source, mut session) = match open_for_edit(args.input) {
         Ok(pair) => pair,
@@ -767,7 +767,7 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
 
     // The scan's diagnostics, printed on the summary line. `--rect` scans no
     // text, so it reports the default (all zero) and the line keeps one shape.
-    let mut diagnostics = pdfcer_core::text_extract::TextDiagnostics::default();
+    let mut diagnostics = pdfcer_text::text_extract::TextDiagnostics::default();
     let created = if let Some(rectspec) = args.rect {
         let Some(index) = args.page.checked_sub(1).map(|i| i as usize) else {
             eprintln!(

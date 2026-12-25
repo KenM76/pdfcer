@@ -9,15 +9,15 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::annot_author::{SoundIcon, SoundSpec};
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::object::{Name, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::sound::{
+use pdfcer_3d_annot::sound::{
     SoundConversion, SoundData, SoundEncoding, SoundRatePolicy, WavError, WavImportOptions,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
+use pdfcer_forms::annot_author::{SoundIcon, SoundSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 /// A WAV file: `fmt ` (16-byte, or 40-byte extensible when `sub` is set),
 /// an optional odd-sized `LIST` chunk before `data`, then `data`.
@@ -63,7 +63,7 @@ fn extensible(sub_tag: u16, channels: u16, rate: u32, bits: u16, data: &[u8]) ->
     w
 }
 
-fn import(bytes: &[u8]) -> pdfcer_core::sound::WavImport {
+fn import(bytes: &[u8]) -> pdfcer_3d_annot::sound::WavImport {
     SoundData::from_wav(bytes, &WavImportOptions::default()).unwrap()
 }
 
@@ -243,7 +243,7 @@ const RECT: Rect = Rect {
     ury: 320.0,
 };
 
-fn int(d: &pdfcer_core::object::Dict, key: &[u8]) -> Option<i64> {
+fn int(d: &pdfcer_model::object::Dict, key: &[u8]) -> Option<i64> {
     match d.get(key) {
         Some(Object::Integer(i)) => Some(*i),
         _ => None,
@@ -301,7 +301,7 @@ fn a_sound_annotation_embeds_its_samples_as_a_sound_object() {
     );
     assert!(!st.dict.contains_key(b"CO") && !st.dict.contains_key(b"CP"));
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    let decoded = pdfcer_core::filters::flate::decode(raw, None).unwrap();
+    let decoded = pdfcer_model::filters::flate::decode(raw, None).unwrap();
     assert_eq!(decoded, sound.samples);
 }
 

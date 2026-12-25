@@ -14,7 +14,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use pdfcer_core::ocr::upscale::{MAX_OUTPUT_PIXELS, Upscale, UpscaleFilter, upscale_grey};
+use pdfcer_ocr::upscale::{MAX_OUTPUT_PIXELS, Upscale, UpscaleFilter, upscale_grey};
 
 struct Counting;
 

@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use pdfcer_core::annot::AppearanceKind;
+use pdfcer_annot::annot::AppearanceKind;
 use pdfcer_render::{
     Diagnostics, EdgeAntialiasing, FreeTextC, MarkupWithoutAp, NeedAppearances, OverprintPreview,
     RenderOptions, SeparationPreview, SoftProof, WidgetsWithoutAp,

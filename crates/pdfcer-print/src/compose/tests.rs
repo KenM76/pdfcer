@@ -1,9 +1,9 @@
 // Test code: a panic is the failure report.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::Object;
 use pdfcer_core::text_edit::blank_document;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
 
 use super::*;
 

@@ -2,8 +2,8 @@
 //! §13.6.3 Table 300 `/VA`, Table 298 `/3DV`).
 
 use super::*;
-use pdfcer_core::document::Document;
-use pdfcer_core::threed::{ThreeDArtwork, ThreeDMeasurement, ThreeDSavedView, ThreeDViewsOutcome};
+use pdfcer_model::document::Document;
+use pdfcer_threed::{ThreeDArtwork, ThreeDMeasurement, ThreeDSavedView, ThreeDViewsOutcome};
 
 /// The arguments of `3d-views`, borrowed from the parsed command.
 #[cfg_attr(not(feature = "3d"), allow(dead_code))]
@@ -31,7 +31,7 @@ pub(crate) fn cmd_views_3d(a: &ViewsThreeDArgs<'_>) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let found = pdfcer_core::threed::list_3d(&doc);
+    let found = pdfcer_threed::list_3d(&doc);
     let (art, annot_id) = match stream_annotation(a.input, a.index, &found) {
         Ok(hit) => hit,
         Err(code) => return code,
@@ -66,7 +66,7 @@ pub(super) fn stream_annotation<'f>(
     input: &Path,
     index: usize,
     found: &'f [ThreeDArtwork],
-) -> Result<(&'f ThreeDArtwork, pdfcer_core::object::ObjId), u8> {
+) -> Result<(&'f ThreeDArtwork, pdfcer_model::object::ObjId), u8> {
     found
         .get(index)
         .and_then(|art| match art.source {
@@ -127,8 +127,8 @@ fn print_summary(
 
 /// The annotation's width over height, from its `/Rect`.
 #[cfg(feature = "3d")]
-fn annot_aspect(doc: &Document, annot_id: pdfcer_core::object::ObjId) -> Option<f64> {
-    use pdfcer_core::graph::ObjectGraph;
+fn annot_aspect(doc: &Document, annot_id: pdfcer_model::object::ObjId) -> Option<f64> {
+    use pdfcer_model::graph::ObjectGraph;
     let annot = doc.resolved(annot_id).as_dict()?;
     let rect = doc.resolve(annot.get(b"Rect")?).as_array()?;
     let n: Vec<f64> = rect.iter().filter_map(|o| o.as_number()).collect();
@@ -146,7 +146,7 @@ fn fitted_views(
     a: &ViewsThreeDArgs<'_>,
     doc: &Document,
     art: &ThreeDArtwork,
-    annot_id: pdfcer_core::object::ObjId,
+    annot_id: pdfcer_model::object::ObjId,
 ) -> Result<Vec<ThreeDSavedView>, u8> {
     let refuse = |why: String| {
         eprintln!(
@@ -259,7 +259,7 @@ fn fitted_views(
     a: &ViewsThreeDArgs<'_>,
     _doc: &Document,
     _art: &ThreeDArtwork,
-    _annot_id: pdfcer_core::object::ObjId,
+    _annot_id: pdfcer_model::object::ObjId,
 ) -> Result<Vec<ThreeDSavedView>, u8> {
     Err(no_3d_feature(a.input, a.index, "3d-views"))
 }

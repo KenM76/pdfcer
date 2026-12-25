@@ -1,17 +1,17 @@
 //! Snap targets from markup annotations (pdfcer-gui request G281).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot::AnnotFlags;
-use pdfcer_core::annot_author::{Color, LineEnding, MarkupSpec};
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::AnnotFlags;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::vector::{
     AxisConstraint, Point, SnapCandidate, SnapConfig, SnapKind, snap_candidates,
     snap_candidates_with_markups,
 };
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 use std::collections::BTreeSet;
 use std::path::Path;
 

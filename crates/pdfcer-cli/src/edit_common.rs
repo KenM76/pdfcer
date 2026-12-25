@@ -36,8 +36,8 @@ pub(crate) fn cmd_round_trip(
     scale: f32,
     compare_raster: bool,
 ) -> u8 {
-    use pdfcer_core::document::Document;
-    use pdfcer_core::writer::{DirtySet, ProducerPolicy, SaveOptions};
+    use pdfcer_model::document::Document;
+    use pdfcer_model::writer::{DirtySet, ProducerPolicy, SaveOptions};
 
     let source = match std::fs::read(input) {
         Ok(bytes) => bytes,
@@ -76,9 +76,9 @@ pub(crate) fn cmd_round_trip(
     // bypass-exempt: identity re-emission only, mutates nothing (see above)
     let saved = match mode {
         RoundTripMode::Incremental => {
-            pdfcer_core::writer::save_incremental(&doc, &DirtySet::empty(), &options)
+            pdfcer_model::writer::save_incremental(&doc, &DirtySet::empty(), &options)
         }
-        RoundTripMode::Full => pdfcer_core::writer::save_full(&doc, &DirtySet::empty(), &options),
+        RoundTripMode::Full => pdfcer_model::writer::save_full(&doc, &DirtySet::empty(), &options),
         RoundTripMode::AppendIdentity => {
             // Every object of the base revision, re-emitted unchanged.
             let ids: Vec<_> = doc.objects().map(|io| io.id).collect();
@@ -86,7 +86,7 @@ pub(crate) fn cmd_round_trip(
             // `identity_reemission`, which re-emits every base object
             // unchanged and mutates nothing. This proves the writer reproduces
             // a file byte-for-byte; it is an instrument, not an edit.
-            pdfcer_core::writer::save_incremental(
+            pdfcer_model::writer::save_incremental(
                 // bypass-exempt: round-trip instrument, identity re-emission
                 &doc,
                 &DirtySet::identity_reemission(ids),
@@ -135,7 +135,7 @@ pub(crate) fn cmd_round_trip(
         ProducerArg::Set => doc
             .trailer()
             .get(b"Info")
-            .and_then(pdfcer_core::object::Object::as_reference),
+            .and_then(pdfcer_model::object::Object::as_reference),
         ProducerArg::Preserve => None,
     };
     let reloaded = open_document_bytes(bytes.clone());
@@ -144,7 +144,7 @@ pub(crate) fn cmd_round_trip(
             is_section_object(&doc, io.id)
                 || Some(io.id) == deliberately_rewritten
                 || back.get(io.id).is_some_and(|b| {
-                    pdfcer_core::object::equivalent_across_buffers(
+                    pdfcer_model::object::equivalent_across_buffers(
                         &b.value,
                         back.bytes(),
                         &io.value,
@@ -364,11 +364,11 @@ pub(crate) const fn mode_name(mode: RoundTripMode) -> &'static str {
 /// `--producer set` policy deliberately changed. Counting an intentional
 /// metadata edit as a round-trip violation would be a false red.
 pub(crate) fn full_rewrite_is_per_object_verbatim(
-    before: &pdfcer_core::document::Document,
-    after: &pdfcer_core::document::Document,
-    rewritten: Option<pdfcer_core::object::ObjId>,
+    before: &pdfcer_model::document::Document,
+    after: &pdfcer_model::document::Document,
+    rewritten: Option<pdfcer_model::object::ObjId>,
 ) -> bool {
-    use pdfcer_core::object::Provenance;
+    use pdfcer_model::object::Provenance;
 
     for io in before.objects() {
         // Only `Provenance::File` promises verbatim re-emission. A
@@ -406,10 +406,10 @@ pub(crate) fn full_rewrite_is_per_object_verbatim(
 /// dictionary legitimately differs (fresh `/Prev`, delta `/Index`, new
 /// `/Length`) and its old bytes are supposed to be absent.
 pub(crate) fn is_section_object(
-    doc: &pdfcer_core::document::Document,
-    id: pdfcer_core::object::ObjId,
+    doc: &pdfcer_model::document::Document,
+    id: pdfcer_model::object::ObjId,
 ) -> bool {
-    use pdfcer_core::xref::SectionShape;
+    use pdfcer_model::xref::SectionShape;
     matches!(doc.section_shape(), SectionShape::Stream { id: sid, .. } if sid == id)
 }
 
@@ -420,10 +420,10 @@ pub(crate) fn is_section_object(
 /// are deliberately non-conformant — so this yields `None` and the
 /// caller reports `raster_compared=0` rather than a false red.
 pub(crate) fn render_first_page(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     scale: f32,
 ) -> Option<Vec<u8>> {
-    let pages = pdfcer_core::page_tree::pages(doc).ok()?;
+    let pages = pdfcer_model::page_tree::pages(doc).ok()?;
     let page = pages.first()?;
     let rendered = pdfcer_render::render_page(doc, page, scale).ok()?;
     Some(rendered.pixmap.data().to_vec())
@@ -435,7 +435,7 @@ pub(crate) fn render_first_page(
 
 /// What an edit-and-save produced, for the stdout line.
 pub(crate) struct EditOutcome {
-    pub(crate) report: pdfcer_core::writer::SaveReport,
+    pub(crate) report: pdfcer_model::writer::SaveReport,
     /// Objects that currently differ from the base revision — the
     /// save-time diff, **not** a count of commands run.
     pub(crate) changed: usize,
@@ -499,7 +499,7 @@ pub(crate) fn save_edited(
     producer: ProducerArg,
     verify_undo: bool,
 ) -> Result<EditOutcome, u8> {
-    use pdfcer_core::writer::{ProducerPolicy, SaveOptions};
+    use pdfcer_model::writer::{ProducerPolicy, SaveOptions};
 
     // The two BYTES-radius R169 knobs: §7.5.4's cross-reference entry
     // terminator (`EOL-A1`) and §7.5.5's trailing end-of-line (`EOL-A2`).
@@ -515,7 +515,7 @@ pub(crate) fn save_edited(
     // `identity()` — it is a byte comparison against the source and must
     // not acquire a dependency on a settings file.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let eol = |options: SaveOptions| {
         options

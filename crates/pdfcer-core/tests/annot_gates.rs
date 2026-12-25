@@ -43,12 +43,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::AnnotFlags;
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::AnnotFlags;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{EditError, EditSession, MarkupNote};
-use pdfcer_core::object::ObjId;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

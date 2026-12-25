@@ -89,9 +89,9 @@ fuzz_target!(|data: &[u8]| {
     };
     let parametric = head[4] & 4 != 0;
     let patch_padding = if head[4] & 8 == 0 {
-        pdfcer_core::settings::MeshPatchPadding::PerRecord
+        pdfcer_settings::MeshPatchPadding::PerRecord
     } else {
-        pdfcer_core::settings::MeshPatchPadding::None
+        pdfcer_settings::MeshPatchPadding::None
     };
 
     // `/Decode` is REQUIRED and its length is checked against the component
@@ -121,7 +121,7 @@ fuzz_target!(|data: &[u8]| {
         bridges: &pdfcer_render::icc::ColorBridges::none(),
         parametric,
         patch_padding,
-        intent: pdfcer_core::settings::CmykIntent::default(),
+        intent: pdfcer_settings::CmykIntent::default(),
     };
 
     let mut diag = ColorDiagnostics::default();

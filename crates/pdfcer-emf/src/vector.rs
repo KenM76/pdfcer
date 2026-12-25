@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::color::{CmykIntent, cmyk_to_srgb_with, srgb_to_cmyk_fast};
+use pdfcer_color::color::{CmykIntent, cmyk_to_srgb_with, srgb_to_cmyk_fast};
 use pdfcer_flatten::{
     Blend, Element, FlattenError, Group, Inks, Limits, Overprint, Paint, Region, SPOT_PLANES,
     Space, Spots, flatten,

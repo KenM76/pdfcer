@@ -46,15 +46,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     AppearanceOutcome, EditSession, NewCheckBox, NewPushButton, NewRadioButton, NewTextField,
     WidgetEdit,
 };
-use pdfcer_core::forms::{self, MkColor};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, MkColor};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -445,7 +445,7 @@ fn a_coloured_widget_survives_save_and_reopen() {
         )
         .unwrap();
     let (bytes, _) = s
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .unwrap();
 
     let reopened = EditSession::new(Document::from_bytes(bytes).unwrap());

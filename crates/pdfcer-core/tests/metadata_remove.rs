@@ -3,12 +3,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::doc_metadata::{
+use pdfcer_attach::doc_metadata::{
     DocumentIdAction, FULL_REWRITE_NOTE, MetadataItemId, MetadataKind, MetadataRemoveOptions,
 };
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn stream(dict: &str, data: &str) -> String {
     format!(

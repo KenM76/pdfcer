@@ -1,15 +1,15 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::filters::{self, FilterNotes, lzw};
-use crate::object::{ObjId, Object};
 use crate::optimize::image::{ImageEncode, ImageSkip};
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan, skip};
 use crate::optimize::tests::build;
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason};
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::{self, FilterNotes, lzw};
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// 300 x 300 grey, a horizontal ramp repeated on every row, stored
 /// unfiltered: LZW and Flate both compress it well.

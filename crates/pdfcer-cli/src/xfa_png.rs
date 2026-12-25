@@ -2,7 +2,7 @@
 
 use super::*;
 
-use pdfcer_core::xfa::{
+use pdfcer_xfa::{
     ArcCircle, ArcFill, CaptionFont, CheckCaption, CheckEdge, DashCaps, DashLengths, EdgePlacement,
     FontWeight, ImageOverflow, ImagePlacement, Medium, MissingFill, PaintNoteKind, PaintOptions,
     PictureRounding, Stipple, Template, ThreeDStroke, XfaLayout,
@@ -288,7 +288,7 @@ pub(crate) fn write_xfa_pngs(
     options.fonts = font_env.clone();
     let mut notes = 0usize;
     let view = doc.view();
-    let images = pdfcer_core::xfa::XfaImages::from_view(&view);
+    let images = pdfcer_xfa::XfaImages::from_view(&view);
     for (i, page) in layout.pages.iter().enumerate() {
         let out = pdfcer_render::xfa::render_xfa_page_with_images(
             &view, template, page, &paint, &images, args.scale, &options,

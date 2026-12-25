@@ -598,7 +598,7 @@ fn flatten_blends_bakes_a_highlight_into_the_svg() {
 #[cfg(feature = "jxl-write")]
 #[test]
 fn jxl_is_lossless_by_default_and_lossy_on_request() {
-    use pdfcer_core::image_codec::jxl::decode_pixels;
+    use pdfcer_image_codec::jxl::decode_pixels;
     let dir = TempDir::new("export-image-jxl");
     let input = dir.write("one.pdf", &multipage_pdf(&[HALF_RED_SQUARE]));
     let (png, jxl) = (dir.join("p.png"), dir.join("p.jxl"));

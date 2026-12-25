@@ -25,12 +25,12 @@
 //! 4. rasterize the edited page ([`render_page`]) to prove it paints.
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree::{self, pages};
 use pdfcer_core::vector::{Matrix, Point, Segment, VectorObject, decompose_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, pages};
+use pdfcer_model::writer::SaveOptions;
 
 use pdfcer_render::RenderOptions;
 use pdfcer_render::gstate::GraphicsState;

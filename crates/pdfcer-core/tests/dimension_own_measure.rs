@@ -9,9 +9,9 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionId, ScaleState};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionId, ScaleState};
+use pdfcer_model::document::Document;
 
 const LINEAR: &str = "<< /Id 1 /Group 0 /Kind /linear /A [10 10] /B [10 100] /Constraint /aligned /Annot 4 0 R /Ap 5 0 R >>";
 const PERIMETER: &str = "<< /Id 2 /Group 0 /Kind /perimeter /Points [10 10 50 10 50 50] /Closed false /Annot 6 0 R /Ap 7 0 R >>";
@@ -160,8 +160,8 @@ fn a_set_scale_or_pdfcer_sidecar_is_unchanged() {
 /// `/NextGroup` carries the counter, and is written only when it must be.**
 #[test]
 fn a_deleted_group_id_stays_retired_across_a_reload() {
-    use pdfcer_core::dimension::{GroupId, Unit};
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_dimension::{GroupId, Unit};
+    use pdfcer_model::writer::SaveOptions;
 
     let two = "<< /pdfcer << /Private << /Version 5 /Groups [<< /Id 0 /Name (Plan) /Unit (mm) /Scale /never /Frac /decimal /Places 2 >> << /Id 1 /Name (Spare) /Unit (mm) /Scale /never /Frac /decimal /Places 2 >>] /Dimensions [] >> >> >>";
     let mut s = open(pdf(two, "", ""));

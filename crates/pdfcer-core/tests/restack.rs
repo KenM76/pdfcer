@@ -2,13 +2,13 @@
 //! object keeps the graphics state it was painted under, and everything else
 //! keeps its own.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::Object;
 use pdfcer_core::vector::{
     Matrix, RestackLimitReason, StackMove, VectorEditError, VectorObject, decompose_page,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 /// 0 blue square; 1 green/red stroked dashed square (2 w); 2 yellow square
 /// under a translating `cm`; 3 grey square under `/GS1` (`/ca 0.5`); 4 text
@@ -91,7 +91,7 @@ fn sig(o: &VectorObject) -> String {
 fn reopened(s: &EditSession) -> Vec<String> {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects
@@ -103,13 +103,13 @@ fn reopened(s: &EditSession) -> Vec<String> {
 fn page_content(s: &EditSession) -> String {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let content_ref = Object::Reference(pages[0].contents[0]);
     let Object::Stream(st) = doc.resolve(&content_ref) else {
         panic!("no content stream");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 

@@ -35,12 +35,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -72,7 +72,7 @@ fn square() -> MarkupSpec {
 ///
 /// Every assertion goes through the bytes rather than the session overlay, so
 /// what is checked is what another program would read.
-fn authored(opts: &MarkupOptions) -> pdfcer_core::annot::Annotation {
+fn authored(opts: &MarkupOptions) -> pdfcer_annot::annot::Annotation {
     let mut s = session();
     s.annotations_mut()
         .add_markup_with(0, &square(), opts)
@@ -81,7 +81,7 @@ fn authored(opts: &MarkupOptions) -> pdfcer_core::annot::Annotation {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let doc = Document::from_bytes(bytes).expect("re-parse");
-    let slots = pdfcer_core::page_tree::pages(&doc).expect("pages");
+    let slots = pdfcer_model::page_tree::pages(&doc).expect("pages");
     let annots = page_annotations(&doc.view(), slots[0].id);
     annots.last().cloned().expect("the authored annotation")
 }
@@ -254,7 +254,7 @@ fn the_sticky_note_route_refuses_the_same_bad_date() {
     // doc promised — "a future field's validation lands on both routes by
     // construction rather than by whoever remembers". This is that future
     // field, checking the promise held.
-    use pdfcer_core::annot_author::{StickyIcon, TextAnnotSpec};
+    use pdfcer_forms::annot_author::{StickyIcon, TextAnnotSpec};
     let mut s = session();
     let spec = TextAnnotSpec::Sticky {
         rect: Rect {

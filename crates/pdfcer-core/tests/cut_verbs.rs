@@ -37,13 +37,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{Color, MarkupSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::vector::Matrix;
+use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -59,7 +59,7 @@ fn session(rel: &str) -> EditSession {
 fn annot_count(s: &EditSession) -> usize {
     let slots = s.page_slots().expect("page slots");
     let page = slots.first().expect("a page").id;
-    pdfcer_core::annot::page_annotations(&s.graph(), page).len()
+    pdfcer_annot::annot::page_annotations(&s.graph(), page).len()
 }
 
 /// A square markup at a given offset, so a test can author two distinct ones.

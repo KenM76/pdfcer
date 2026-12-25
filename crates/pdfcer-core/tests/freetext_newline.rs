@@ -51,13 +51,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot_author::TextAnnotSpec;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_forms::annot_author::TextAnnotSpec;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/annot/demo-annotated.pdf")
@@ -78,8 +78,8 @@ fn free_text(text: &str, multiline: bool) -> TextAnnotSpec {
         text: text.to_owned(),
         font: Std14::Helvetica,
         font_size: 12.0,
-        color: pdfcer_core::vartext::TextColor::Gray(0.0),
-        quadding: pdfcer_core::vartext::Quadding::Left,
+        color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+        quadding: pdfcer_fonts::vartext::Quadding::Left,
         multiline,
         border: None,
         border_width: 0.0,

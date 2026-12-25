@@ -2,11 +2,11 @@
 //! and scales with the content whatever its `/F`, and one whose area cannot
 //! be mapped in full refuses the whole scale.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
 use pdfcer_core::pageops::{ScaleRefusal, ScaleRequest};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
 
 const GOOD_QUADS: &str = "[100 200 200 200 100 100 200 100]";
 
@@ -49,7 +49,7 @@ fn redact(extra: &str) -> String {
 
 fn numbers(s: &EditSession, key: &[u8]) -> Vec<f64> {
     let g = s.graph();
-    let page = g.resolved(pdfcer_core::object::ObjId::new(3, 0));
+    let page = g.resolved(pdfcer_model::object::ObjId::new(3, 0));
     let annots = page.as_dict().unwrap().get(b"Annots").unwrap();
     let first = g.resolve(annots).as_array().unwrap()[0].clone();
     let annot = g.resolve(&first);

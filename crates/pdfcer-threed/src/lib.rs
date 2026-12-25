@@ -175,7 +175,7 @@ pub enum ThreeDSource {
     RichMediaAsset {
         /// The asset's `/UF` (else `/F`) filename, decoded as a §7.9.2
         /// text string. Untrusted: pass it through
-        /// `pdfcer_core::attachments::sanitize_attachment_name` before using
+        /// `pdfcer_attach::sanitize_attachment_name` before using
         /// it as a path.
         name: Option<String>,
         /// The file specification's object id, when indirect.

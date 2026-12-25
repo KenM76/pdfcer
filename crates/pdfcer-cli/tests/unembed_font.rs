@@ -1,7 +1,7 @@
 //! # `pdfcer unembed-font` integration tests
 //!
 //! Black-box tests over the **real binary** for the first destructive font
-//! operation (Pass 67.0 phase B). `pdfcer_core::font_unembed`'s own unit
+//! operation (Pass 67.0 phase B). `pdfcer_fontsub::font_unembed`'s own unit
 //! tests pin the planning and the object surgery; these pin the *contract
 //! the CLI publishes* — the stable stdout shape a batch sweep parses, the
 //! exit codes a script branches on, and the disclosures that make an

@@ -2,7 +2,7 @@
 //!
 //! `ARCHITECTURE.md` §11 in executable form. [`EditSession`] is the **only**
 //! mutation path in pdfcer: the CLI and the GUI both edit through it, and
-//! nothing else builds a [`DirtySet`](crate::writer::DirtySet) with real
+//! nothing else builds a [`DirtySet`](pdfcer_model::writer::DirtySet) with real
 //! changes. The document-generic machinery lives in `pdfcer-session`
 //! (decision 230); this module adds the feature verbs and implements its
 //! `SessionHost` hooks:
@@ -249,28 +249,28 @@ pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
 use std::collections::BTreeMap;
 
-use crate::annot_author::{self, CaretSpec, FileAttachmentSpec, MarkupSpec};
-use crate::crypto::PermissionBit;
+use pdfcer_forms::annot_author::{self, CaretSpec, FileAttachmentSpec, MarkupSpec};
+use pdfcer_model::crypto::PermissionBit;
 // `Pass 292.0`: the stamp-parameter types live in `annot`, where the parse
 // they describe lives, and are re-exported here because `EditSession` is where
 // a caller meets them.
-pub use crate::annot::{StampLabelParameters, StampSizeSource};
-use crate::document::Document;
-use crate::font_embed_missing::{EmbedPlan, EmbedRequest};
-use crate::font_unembed::{UnembedPlan, UnembedRequest};
-use crate::graph::ObjectGraph;
-use crate::image_import::ImportedImage;
-use crate::object::{Dict, Name, ObjId, Object, Stream};
-use crate::page_tree::{self, Page, PageSlot, PageTreeError};
-use crate::settings::{
+pub use pdfcer_annot::annot::{StampLabelParameters, StampSizeSource};
+use pdfcer_fontsub::font_embed_missing::{EmbedPlan, EmbedRequest};
+use pdfcer_fontsub::font_unembed::{UnembedPlan, UnembedRequest};
+use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::page_tree::{self, Page, PageSlot, PageTreeError};
+use pdfcer_settings::{
     MAX_TAB_ROW_TOLERANCE, MIN_TAB_ROW_TOLERANCE, QuadPointOrder, RichStylePrecedence,
     WidgetTabTail,
 };
-use crate::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impact_of};
+use pdfcer_sign::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impact_of};
 
-use crate::span::ByteSpan;
-use crate::view::DocumentView;
-use crate::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
 
 /// How many commands the undo stack keeps before the oldest is dropped
@@ -286,7 +286,10 @@ use pdfcer_session::session::SessionCore;
 /// Standard-14 faces to add to `/AcroForm /DR /Font`, each with its new
 /// object's id, plus the writes creating those objects
 /// ([`EditSession::dr_font_objects`]).
-type DrFonts = (Vec<(crate::fontdata::Std14, ObjId)>, Vec<ObjectWrite>);
+type DrFonts = (
+    Vec<(pdfcer_fonts::fontdata::Std14, ObjId)>,
+    Vec<ObjectWrite>,
+);
 
 pub use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
 pub use pdfcer_forms::verbs::author_spec::{
@@ -354,7 +357,7 @@ pub struct OcrPageLayer<'a> {
     pub page_index: usize,
     /// The recognised words, already in **PDF default user space, y-up** —
     /// see [`EditSession::add_ocr_layer`]. Nothing downstream flips them.
-    pub recognised: &'a crate::ocr::OcrPage,
+    pub recognised: &'a pdfcer_ocr::OcrPage,
 }
 
 /// An open document plus the operator's unsaved edits.
@@ -369,9 +372,9 @@ pub struct OcrPageLayer<'a> {
 /// The Pass's headline contract — edit, undo, save, byte-identical:
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_core::edit::EditSession;
-/// use pdfcer_core::writer::{SaveOptions, save_incremental};
+/// use pdfcer_model::writer::{SaveOptions, save_incremental};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let bytes: Vec<u8> =
@@ -403,7 +406,7 @@ pub struct EditSession {
     structure_notes: Vec<String>,
     /// The ce dimensions the last command re-solved or detached through
     /// their anchors; see [`crate::edit::Dimensions::last_anchor_resolutions`].
-    anchor_report: Vec<crate::dimension::Resolved>,
+    anchor_report: Vec<pdfcer_dimension::Resolved>,
     /// Live inside `grouped`; see `undo_group`.
     undo_group: Option<undo_group::Group>,
     /// Live only inside `insert_pages_with` / `merge_document`; see
@@ -451,8 +454,8 @@ pub struct EditSession {
     /// A session setting rather than an argument so the eager, deferred and
     /// save-time redaction paths cannot disagree about it — three entry points
     /// taking the scope separately is three chances to pass a different one.
-    /// Defaults to [`crate::redact::ResidualScope::HiddenCarriers`].
-    redact_options: crate::redact::RedactOptions,
+    /// Defaults to [`pdfcer_redact::ResidualScope::HiddenCarriers`].
+    redact_options: pdfcer_redact::RedactOptions,
     /// Which reading of `/Tabs /W`'s contested second pass
     /// [`PageOps::page_tab_sequence`] applies — spec ambiguity `TAB-A1`.
     ///
@@ -505,7 +508,7 @@ pub struct EditSession {
     ///
     /// # One slot, and both halves
     ///
-    /// The decoded [`crate::content::ContentStream`] is cached alongside the
+    /// The decoded [`pdfcer_model::content::ContentStream`] is cached alongside the
     /// model because it is the expensive half; caching only the model would
     /// leave the decode to be repeated. One slot matches the access pattern
     /// (an operator edits one page repeatedly) and cannot grow unbounded.
@@ -546,7 +549,7 @@ pub struct EditSession {
 }
 
 /// §7.9.2 text-string encoder; one implementation, owned by `pdfcer-fonts`.
-pub use crate::textstring::encode_text_string;
+pub use pdfcer_fonts::textstring::encode_text_string;
 
 /// Decode a PDF text string (§7.9.2) for display, reporting whether the
 /// decode was exact.
@@ -554,7 +557,7 @@ pub use crate::textstring::encode_text_string;
 /// - A leading U+FEFF BOM selects UTF-16BE; unpaired surrogates become
 ///   U+FFFD and mark the result inexact.
 /// - Otherwise the bytes are **PDFDocEncoding** (Annex D.3), decoded through
-///   [`crate::textstring::decode_text_string`].
+///   [`pdfcer_fonts::textstring::decode_text_string`].
 ///
 /// The Annex D.3 table is used rather than guessing Latin-1, which is wrong in
 /// 0x80–0x9F where the two encodings disagree; `annot.rs` reads `/Contents`,
@@ -582,7 +585,7 @@ pub use crate::textstring::encode_text_string;
 /// ```
 #[must_use]
 pub fn decode_text_string(bytes: &[u8]) -> InfoText {
-    // ONE implementation of §7.9.2, not two. `crate::textstring` owns the
+    // ONE implementation of §7.9.2, not two. `pdfcer_fonts::textstring` owns the
     // Annex D.3 table in both directions; this is the `InfoText`-shaped view
     // of it, kept because `InfoText` is a published type with two fields and
     // `DecodedText` carries five that most callers here do not use.
@@ -597,7 +600,7 @@ pub fn decode_text_string(bytes: &[u8]) -> InfoText {
 ///
 /// Exists so that the **one** page-tree walk in pdfcer
 /// ([`page_tree::pages_in`]) can run over the edited document as easily
-/// as over a loaded file. See [`crate::graph`] for why that is a trait
+/// as over a loaded file. See [`pdfcer_model::graph`] for why that is a trait
 /// rather than a second walk.
 #[derive(Debug, Clone, Copy)]
 pub struct SessionGraph<'a> {
@@ -657,9 +660,9 @@ pub use pdfcer_import::image_author::{
 )]
 mod tests {
     use super::*;
-    use crate::annot::AnnotFlags;
-    use crate::annot_author::TextAnnotSpec;
-    use crate::forms;
+    use pdfcer_annot::annot::AnnotFlags;
+    use pdfcer_forms::annot_author::TextAnnotSpec;
+    use pdfcer_forms::forms;
 
     // -----------------------------------------------------------------
     // reset_form (§12.7.5.3)
@@ -2512,7 +2515,7 @@ mod tests {
 
         // Round trip: an incremental save appends and reopens scaled.
         let saved = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+            .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap()
             .0;
         assert!(
@@ -2613,9 +2616,9 @@ mod tests {
 
     #[test]
     fn scale_pages_refuses_a_degenerate_target_and_a_page_with_ce_dimensions() {
-        use crate::dimension::{DEFAULT_GROUP_ID, DimensionKind};
         use crate::pageops::ScaleRequest;
         use crate::vector::Point;
+        use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 
         let mut s = session(annotated_letter_page());
         let err = s
@@ -2927,8 +2930,8 @@ mod tests {
 
     // -- Pass 6.1 annotation authoring ---------------------------------
 
-    use crate::annot_author::{Color, MarkupSpec, TextMarkupKind};
-    use crate::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec, TextMarkupKind};
+    use pdfcer_model::page_tree::Rect;
 
     /// A square spec on a fixed rect, the simplest authoring case.
     fn square_spec() -> MarkupSpec {
@@ -3142,8 +3145,8 @@ mod tests {
                     color: Color::Rgb(0.0, 0.0, 0.0),
                     width: 1.0,
                     endings: (
-                        crate::annot_author::LineEnding::None,
-                        crate::annot_author::LineEnding::None,
+                        pdfcer_forms::annot_author::LineEnding::None,
+                        pdfcer_forms::annot_author::LineEnding::None,
                     ),
                     interior: None,
                 },
@@ -3202,8 +3205,8 @@ mod tests {
                         color: Color::Rgb(0.0, 0.0, 0.0),
                         width: 1.0,
                         endings: (
-                            crate::annot_author::LineEnding::None,
-                            crate::annot_author::LineEnding::None,
+                            pdfcer_forms::annot_author::LineEnding::None,
+                            pdfcer_forms::annot_author::LineEnding::None,
                         ),
                         interior: None,
                     },
@@ -3248,8 +3251,8 @@ mod tests {
     /// is the kind of half-verification this project has a rule about.
     #[test]
     fn a_ce_dimension_whose_intent_was_stripped_is_still_refused() {
-        use crate::dimension::{DEFAULT_GROUP_ID, DimensionKind};
         use crate::vector::Point;
+        use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 
         let mut s = session(pdf_without_info());
         let (annot_id, _dim) = s
@@ -3309,9 +3312,9 @@ mod tests {
     /// different and much worse feature than the one being offered.
     #[test]
     fn the_quad_point_order_setting_reaches_the_written_annotation() {
-        use crate::annot_author::{Color, MarkupSpec, Quad, TextMarkupKind};
-        use crate::page_tree::Rect;
-        use crate::settings::QuadPointOrder;
+        use pdfcer_forms::annot_author::{Color, MarkupSpec, Quad, TextMarkupKind};
+        use pdfcer_model::page_tree::Rect;
+        use pdfcer_settings::QuadPointOrder;
 
         let spec = MarkupSpec::TextMarkup {
             kind: TextMarkupKind::Highlight,
@@ -3401,7 +3404,7 @@ mod tests {
         assert!(
             matches!(
                 &err,
-                EditError::MarkupSpec(crate::annot_author::SpecReadError::UnsupportedSubtype {
+                EditError::MarkupSpec(pdfcer_forms::annot_author::SpecReadError::UnsupportedSubtype {
                     subtype
                 }) if subtype == "FreeText"
             ),
@@ -3432,7 +3435,7 @@ mod tests {
         assert!(
             matches!(
                 err,
-                EditError::MarkupSpec(crate::annot_author::SpecReadError::BadGeometry {
+                EditError::MarkupSpec(pdfcer_forms::annot_author::SpecReadError::BadGeometry {
                     key: "Vertices"
                 })
             ),
@@ -3924,8 +3927,8 @@ endstream",
                     color: Color::Rgb(0.0, 0.0, 0.0),
                     width: 1.0,
                     endings: (
-                        crate::annot_author::LineEnding::None,
-                        crate::annot_author::LineEnding::None,
+                        pdfcer_forms::annot_author::LineEnding::None,
+                        pdfcer_forms::annot_author::LineEnding::None,
                     ),
                     interior: None,
                 },
@@ -4002,8 +4005,8 @@ endstream",
                     color: Color::Rgb(1.0, 0.0, 0.0),
                     width: 1.0,
                     endings: (
-                        crate::annot_author::LineEnding::None,
-                        crate::annot_author::LineEnding::None,
+                        pdfcer_forms::annot_author::LineEnding::None,
+                        pdfcer_forms::annot_author::LineEnding::None,
                     ),
                     interior: None,
                 },
@@ -4101,8 +4104,8 @@ endstream",
                     color: Color::Rgb(0.0, 0.0, 0.0),
                     width: 1.0,
                     endings: (
-                        crate::annot_author::LineEnding::ClosedArrow,
-                        crate::annot_author::LineEnding::OpenArrow,
+                        pdfcer_forms::annot_author::LineEnding::ClosedArrow,
+                        pdfcer_forms::annot_author::LineEnding::OpenArrow,
                     ),
                     interior: None,
                 },
@@ -4335,21 +4338,21 @@ endstream",
         // decoded bytes equal what the generator emitted, and Pass 6.0
         // selects it as the normal appearance.
         let expected = {
-            let a = crate::annot_author::build_appearance(&square_spec());
+            let a = pdfcer_forms::annot_author::build_appearance(&square_spec());
             a.ap_content
         };
         let mut s = session(pdf_without_info());
         let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let (bytes, _report) = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+            .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap();
 
         let reloaded = Document::from_bytes(bytes).unwrap();
         // The reloaded annotation still resolves a usable normal appearance.
-        let annots = crate::annot::page_annotations(&reloaded, ObjId::new(3, 0));
+        let annots = pdfcer_annot::annot::page_annotations(&reloaded, ObjId::new(3, 0));
         assert_eq!(annots.len(), 1);
         let ap_id = match &annots[0].appearance {
-            crate::annot::Appearance::Normal { stream_id } => stream_id.unwrap(),
+            pdfcer_annot::annot::Appearance::Normal { stream_id } => stream_id.unwrap(),
             other => panic!("expected a normal appearance, got {other:?}"),
         };
         // Its content bytes survived the staging → save → reload path exact.
@@ -4360,7 +4363,7 @@ endstream",
             panic!("appearance is not a stream");
         };
         let raw = stream.data_span.slice(reloaded.bytes()).unwrap();
-        let decoded = crate::filters::decode_stream(&stream.dict, raw).unwrap();
+        let decoded = pdfcer_model::filters::decode_stream(&stream.dict, raw).unwrap();
         assert_eq!(decoded, expected, "authored appearance bytes must survive");
         // The annotation id we created is the one referenced (basic sanity).
         assert!(reloaded.get(annot_id).is_some());
@@ -4391,10 +4394,10 @@ endstream",
                 ury: 70.0,
             },
             text: "Reviewed".to_owned(),
-            font: crate::fontdata::Std14::Helvetica,
+            font: pdfcer_fonts::fontdata::Std14::Helvetica,
             font_size: 12.0,
-            color: crate::vartext::TextColor::Gray(0.0),
-            quadding: crate::vartext::Quadding::Center,
+            color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+            quadding: pdfcer_fonts::vartext::Quadding::Center,
             multiline: false,
             border: None,
             border_width: 0.0,
@@ -4443,9 +4446,9 @@ endstream",
                         urx: 100.0,
                         ury: 100.0,
                     },
-                    icon: crate::annot_author::StickyIcon::Note,
+                    icon: pdfcer_forms::annot_author::StickyIcon::Note,
                     contents: "note body".to_owned(),
-                    color: crate::annot_author::Color::Rgb(1.0, 0.9, 0.2),
+                    color: pdfcer_forms::annot_author::Color::Rgb(1.0, 0.9, 0.2),
                     open: false,
                 },
             )
@@ -4496,9 +4499,9 @@ endstream",
                         urx: 100.0,
                         ury: 100.0,
                     },
-                    icon: crate::annot_author::StickyIcon::Note,
+                    icon: pdfcer_forms::annot_author::StickyIcon::Note,
                     contents: "x".to_owned(),
-                    color: crate::annot_author::Color::Rgb(1.0, 0.9, 0.2),
+                    color: pdfcer_forms::annot_author::Color::Rgb(1.0, 0.9, 0.2),
                     open: false,
                 },
             )
@@ -4528,10 +4531,10 @@ endstream",
                         ury: 70.0,
                     },
                     text: "x".to_owned(),
-                    font: crate::fontdata::Std14::Symbol,
+                    font: pdfcer_fonts::fontdata::Std14::Symbol,
                     font_size: 12.0,
-                    color: crate::vartext::TextColor::Gray(0.0),
-                    quadding: crate::vartext::Quadding::Left,
+                    color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+                    quadding: pdfcer_fonts::vartext::Quadding::Left,
                     multiline: false,
                     border: None,
                     border_width: 0.0,
@@ -4562,7 +4565,7 @@ endstream",
                 0,
                 &MarkupSpec::TextMarkup {
                     kind: TextMarkupKind::Highlight,
-                    quads: vec![crate::annot_author::Quad::from_rect(Rect {
+                    quads: vec![pdfcer_forms::annot_author::Quad::from_rect(Rect {
                         llx: 10.0,
                         lly: 10.0,
                         urx: 90.0,
@@ -5737,7 +5740,7 @@ endstream",
             vec![Some(id(6)), Some(id(7)), Some(id(4)), Some(id(5))]
         );
         // And the reopened annotations are the originals, not copies.
-        let annots = crate::annot::page_annotations(&reopened.graph(), id(3));
+        let annots = pdfcer_annot::annot::page_annotations(&reopened.graph(), id(3));
         assert_eq!(annots.len(), 4);
         assert_eq!(annots[0].id, Some(id(6)));
     }
@@ -5948,7 +5951,7 @@ endstream",
     /// bumps sliced flat — a `/BBox` that clips its own content.
     #[test]
     fn a_cloud_rect_grows_to_contain_the_bulge() {
-        use crate::annot_author::build_appearance;
+        use pdfcer_forms::annot_author::build_appearance;
         let plain = build_appearance(&MarkupSpec::Polygon {
             vertices: vec![(20.0, 20.0), (120.0, 20.0), (120.0, 90.0)],
             border: Some(Color::Gray(0.0)),
@@ -5975,7 +5978,7 @@ endstream",
     /// stays `/Polygon` — there is no `/Cloud` subtype in ISO 32000.
     #[test]
     fn a_cloud_writes_be_on_a_polygon_subtype() {
-        use crate::annot_author::build_appearance;
+        use pdfcer_forms::annot_author::build_appearance;
         let a = build_appearance(&cloud_spec(2.0));
         let subtype = a.annot.get(b"Subtype").expect("subtype");
         assert!(
@@ -5993,7 +5996,7 @@ endstream",
     /// records `/RD` so the box the operator drew stays recoverable.
     #[test]
     fn a_cloudy_square_records_rd_so_the_drawn_box_is_recoverable() {
-        use crate::annot_author::build_appearance;
+        use pdfcer_forms::annot_author::build_appearance;
         let rect = Rect {
             llx: 30.0,
             lly: 40.0,
@@ -6092,7 +6095,7 @@ endstream",
         assert_eq!(out.unencodable_chars, 0);
 
         let (bytes, _r) = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+            .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap();
         let reloaded = Document::from_bytes(bytes).unwrap();
         let form = forms::parse_acroform(&reloaded).unwrap();
@@ -6100,14 +6103,14 @@ endstream",
         assert_eq!(f.value, forms::FieldValue::Text(b"Ada Lovelace".to_vec()));
         // A regenerated /AP now paints through the Pass 6.0 read path.
         assert!(f.has_appearance(), "the field got a baked /AP");
-        let annots = crate::annot::page_annotations(&reloaded, ObjId::new(3, 0));
+        let annots = pdfcer_annot::annot::page_annotations(&reloaded, ObjId::new(3, 0));
         let name_widget = annots
             .iter()
             .find(|a| a.id == Some(ObjId::new(4, 0)))
             .unwrap();
         assert!(matches!(
             name_widget.appearance,
-            crate::annot::Appearance::Normal { .. }
+            pdfcer_annot::annot::Appearance::Normal { .. }
         ));
     }
 
@@ -6557,7 +6560,7 @@ endstream",
         assert!(out.need_appearances_cleared);
 
         let (saved, _r) = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+            .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap();
         let reloaded = Document::from_bytes(saved).unwrap();
         let form = forms::parse_acroform(&reloaded).unwrap();
@@ -6579,7 +6582,7 @@ endstream",
         assert_eq!(out.pages_touched, 1);
 
         let (saved, _r) = s
-            .to_incremental_bytes(&crate::writer::SaveOptions::identity())
+            .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap();
         let reloaded = Document::from_bytes(saved.clone()).unwrap();
 
@@ -6590,7 +6593,7 @@ endstream",
             "the flattened field left /AcroForm /Fields"
         );
         // The widget is GONE from the page /Annots.
-        let annots = crate::annot::page_annotations(&reloaded, ObjId::new(3, 0));
+        let annots = pdfcer_annot::annot::page_annotations(&reloaded, ObjId::new(3, 0));
         assert!(
             !annots.iter().any(|a| a.id == Some(ObjId::new(4, 0))),
             "the flattened widget left /Annots"
@@ -6645,8 +6648,8 @@ endstream",
         assert_eq!(data.fields.len(), 2);
 
         for bytes in [data.to_fdf(None), data.to_xfdf(None)] {
-            let parsed = crate::fdf::FormData::parse_fdf(&bytes)
-                .or_else(|_| crate::fdf::FormData::parse_xfdf(&bytes))
+            let parsed = pdfcer_forms::fdf::FormData::parse_fdf(&bytes)
+                .or_else(|_| pdfcer_forms::fdf::FormData::parse_xfdf(&bytes))
                 .unwrap();
             let mut dst = session(input.clone());
             let out = dst.forms_mut().import_form_data(&parsed).unwrap();
@@ -6667,14 +6670,14 @@ endstream",
     #[test]
     fn import_skips_fields_the_document_lacks() {
         let mut s = session(pdf_with_form("", ""));
-        let data = crate::fdf::FormData {
+        let data = pdfcer_forms::fdf::FormData {
             fields: vec![
-                crate::fdf::FieldData {
+                pdfcer_forms::fdf::FieldData {
                     name: "Name".to_owned(),
                     values: vec!["Grace".to_owned()],
                     rich_value: None,
                 },
-                crate::fdf::FieldData {
+                pdfcer_forms::fdf::FieldData {
                     name: "Ghost".to_owned(),
                     values: vec!["x".to_owned()],
                     rich_value: None,
@@ -7049,7 +7052,7 @@ endstream",
     /// also not a whole word).
     #[test]
     fn a_run_edge_is_not_treated_as_a_word_boundary() {
-        use crate::text_extract::{self, ExtractOptions, TextOrigin};
+        use pdfcer_text::text_extract::{self, ExtractOptions, TextOrigin};
 
         let bytes =
             content_pdf("BT /F1 12 Tf 20 700 Td (Wa) Tj /Span << /MCID 0 >> BDC (ter) Tj EMC ET\n");
@@ -7437,9 +7440,9 @@ mod text_edit_session_tests {
     /// The sourced page-0 text of a saved PDF.
     fn page0_text(bytes: &[u8]) -> String {
         let doc = Document::from_bytes(bytes.to_vec()).unwrap();
-        let pages = crate::page_tree::pages(&doc).unwrap();
-        let page =
-            crate::text_extract::extract_page(&doc, &pages[0], 0, &Default::default()).unwrap();
+        let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+        let page = pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
+            .unwrap();
         page.sourced_text()
     }
 
@@ -7612,12 +7615,12 @@ mod text_edit_session_tests {
             .to_incremental_bytes(&SaveOptions::identity())
             .unwrap();
         let doc = Document::from_bytes(bytes).unwrap();
-        let pages = crate::page_tree::pages(&doc).unwrap();
-        let text = crate::text_extract::extract_page(
+        let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+        let text = pdfcer_text::text_extract::extract_page(
             &doc,
             &pages[0],
             0,
-            &crate::text_extract::ExtractOptions::default(),
+            &pdfcer_text::text_extract::ExtractOptions::default(),
         )
         .unwrap();
         let joined = text
@@ -7927,9 +7930,9 @@ mod session_host_wiring_tests {
         assert!(memo_state(s).contains("spoiled: false"), "memo primed");
     }
 
-    fn stale_anchor() -> Vec<crate::dimension::Resolved> {
-        vec![crate::dimension::Resolved::detached(
-            crate::dimension::DimensionId(1),
+    fn stale_anchor() -> Vec<pdfcer_dimension::Resolved> {
+        vec![pdfcer_dimension::Resolved::detached(
+            pdfcer_dimension::DimensionId(1),
             "stale".into(),
         )]
     }
@@ -8043,7 +8046,7 @@ mod session_host_wiring_tests {
 
     fn live_content(s: &EditSession) -> String {
         let page = page_tree::pages_in(&s.graph()).unwrap().remove(0);
-        let cs = crate::content::ContentStream::from_page(&s.core().view(), &page).unwrap();
+        let cs = pdfcer_model::content::ContentStream::from_page(&s.core().view(), &page).unwrap();
         String::from_utf8(cs.buf).unwrap()
     }
 

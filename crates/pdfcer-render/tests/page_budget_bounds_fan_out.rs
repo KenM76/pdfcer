@@ -14,8 +14,8 @@
 
 use std::time::{Duration, Instant};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 
 /// The acceptance bound from `X067`.

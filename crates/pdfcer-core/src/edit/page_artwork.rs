@@ -5,8 +5,8 @@
 //! content.
 
 use super::{EditError, EditSession, PlacedArtwork};
-use crate::page_tree::Rect;
-use crate::view::DocumentView;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::view::DocumentView;
 
 pub use pdfcer_import::verbs::place_artwork::PlacedPageContent;
 

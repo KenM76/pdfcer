@@ -244,3 +244,8 @@ usvg = { version = "=0.45.1", default-features = false }
 # `tests/svg_import.rs` places SVGs through core's importer and compares
 # the page raster against resvg's; a test-only feature request. `examples/ocr_smoke.rs` needs `ocrs`.
 pdfcer-core = { workspace = true, features = ["ocrs", "svg-import"] }
+pdfcer-fontsub.workspace = true
+pdfcer-import.workspace = true
+pdfcer-ocr.workspace = true
+pdfcer-redact.workspace = true
+pdfcer-settings.workspace = true

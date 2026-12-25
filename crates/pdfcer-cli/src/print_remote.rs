@@ -139,7 +139,7 @@ pub(crate) fn stage(input: &Path, job: &RemoteJob<'_>) -> Result<Staged, u8> {
     // The printer gets the file itself, so a low-quality-only permission
     // cannot be honoured by lowering a resolution here.
     pdfcer_core::edit::check_print_permission(&doc).map_err(|e| fail(&e, exit::EDIT_REFUSED))?;
-    let presets = pdfcer_core::print_presets::print_presets(&doc);
+    let presets = pdfcer_pagemarks::print_presets::print_presets(&doc);
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let name = input
         .file_name()
@@ -178,7 +178,7 @@ pub(crate) fn session_bytes(
     if !session.is_modified() {
         return std::fs::read(input).map_err(|e| fail(&e, exit::IO_ERROR));
     }
-    let options = pdfcer_core::writer::SaveOptions::default();
+    let options = pdfcer_model::writer::SaveOptions::default();
     session
         .to_incremental_bytes(&options)
         .map(|(bytes, _)| bytes)

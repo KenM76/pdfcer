@@ -2,7 +2,7 @@
 
 use super::*;
 
-use pdfcer_core::xfa::{
+use pdfcer_xfa::{
     ChoiceOpen, ContainerKind, FieldWidget, LayoutItem, LayoutOptions, LayoutPage, LayoutWarning,
     MergeOptions, MergedForm, XfaLayout, field_widget,
 };
@@ -267,7 +267,7 @@ pub(crate) struct XfaLayoutArgs {
 impl XfaMergeFlags {
     /// The core merge options these flags select.
     pub(crate) fn options(self) -> MergeOptions {
-        use pdfcer_core::xfa::{
+        use pdfcer_xfa::{
             BareRef, BindItemsMissing, BindItemsRepeat, BindItemsUnbound, ChoiceInstances,
             DataAttributes, GlobalExclGroup, GlobalScope, PageBackgroundData, ScopeSearch,
         };
@@ -322,7 +322,7 @@ impl XfaMergeFlags {
 impl XfaLayoutArgs {
     /// The core layout options these flags select.
     pub(crate) fn options(self) -> LayoutOptions {
-        use pdfcer_core::xfa::{
+        use pdfcer_xfa::{
             NegativeCoordinates, NestedOverflow, OddRotate, PageAreaKeep, TableCellHeight,
             TiledSplit,
         };
@@ -385,9 +385,8 @@ pub(crate) fn cmd_xfa_layout(
     for path in &excluded {
         println!("excluded path={}", dotted(path));
     }
-    let images = pdfcer_core::xfa::XfaImages::from_view(&doc.view());
-    let laid =
-        pdfcer_core::xfa::layout_template_with(&merged.template, &args.options(), &images, &fonts);
+    let images = pdfcer_xfa::XfaImages::from_view(&doc.view());
+    let laid = pdfcer_xfa::layout_template_with(&merged.template, &args.options(), &images, &fonts);
     let layout = match laid {
         Ok(l) => l,
         Err(e) => return fail(&e),
@@ -421,11 +420,11 @@ pub(crate) fn read_merged(
     args: XfaLayoutArgs,
     flags: &XfaViewFlags,
 ) -> Result<(MergedForm, Vec<Vec<usize>>), String> {
-    use pdfcer_core::xfa::{ViewMatch, Views};
-    let xdp = pdfcer_core::xfa::read_xdp(&doc.view())
+    use pdfcer_xfa::{ViewMatch, Views};
+    let xdp = pdfcer_xfa::read_xdp(&doc.view())
         .map_err(|e| e.to_string())?
         .ok_or("the file has no XFA form")?;
-    let mut template = pdfcer_core::xfa::read_template(&xdp)
+    let mut template = pdfcer_xfa::read_template(&xdp)
         .map_err(|e| e.to_string())?
         .ok_or("the XFA form has no template packet")?;
     let mut views = if flags.ignore_config_views {
@@ -441,7 +440,7 @@ pub(crate) fn read_merged(
         ViewMatchArg::Any => ViewMatch::Any,
     });
     let excluded = template.exclude_irrelevant(&views);
-    let merged = pdfcer_core::xfa::merge_data(&template, &xdp, &args.merge.options())
+    let merged = pdfcer_xfa::merge_data(&template, &xdp, &args.merge.options())
         .map_err(|e| e.to_string())?;
     Ok((merged, excluded))
 }
@@ -597,7 +596,7 @@ fn kind_label(k: ContainerKind) -> &'static str {
 }
 
 /// One `warning kind=data-...` line per merge warning.
-pub(crate) fn print_merge_warnings(merged: &pdfcer_core::xfa::MergedForm) {
+pub(crate) fn print_merge_warnings(merged: &pdfcer_xfa::MergedForm) {
     for w in &merged.warnings {
         let (how, key) = if w.by_name {
             ("name", "name")

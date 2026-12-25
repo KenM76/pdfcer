@@ -1,9 +1,9 @@
 //! `Page::with_boxes` (`G060`) builds, from outside the crate, the same
 //! page the page-tree walk resolves for a page stating no production boxes.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree::{BoxResolution, Page, Rect, pages_in};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::{BoxResolution, Page, Rect, pages_in};
 
 fn one_page(rotate: i32) -> Document {
     let bodies = [

@@ -1,8 +1,8 @@
 //! `print`'s use of the engine's preset merge
-//! ([`pdfcer_core::print_presets::merge_print_presets`]): the operator's
+//! ([`pdfcer_pagemarks::print_presets::merge_print_presets`]): the operator's
 //! options in, the job and its notes out, each note worded for the CLI.
 
-use pdfcer_core::print_presets::{
+use pdfcer_pagemarks::print_presets::{
     EffectivePrint, MAX_PRINT_COPIES, PresetDuplex, PresetNote, PrintPresets, PrintRequest,
     PrintScale,
 };
@@ -59,7 +59,7 @@ pub(crate) fn merge(
         pick_tray,
         notes,
         ..
-    } = pdfcer_core::print_presets::merge_print_presets(core, presets, page_count, ignore);
+    } = pdfcer_pagemarks::print_presets::merge_print_presets(core, presets, page_count, ignore);
     Effective {
         scale: scale_from_core(scale),
         scale_percent,

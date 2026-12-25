@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::forms;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 
@@ -146,7 +146,7 @@ fn edit_widget_sets_positions_and_clears_a_button_icon() {
     assert!(w.icon.is_some());
     assert_eq!(
         w.caption_position,
-        Some(pdfcer_core::annot_author::CaptionPosition::IconOnly)
+        Some(pdfcer_forms::annot_author::CaptionPosition::IconOnly)
     );
 
     let cleared = temp_path("cleared");

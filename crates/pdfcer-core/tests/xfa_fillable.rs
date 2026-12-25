@@ -4,13 +4,15 @@
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)] // a panic here is the test failing
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, XfaMaterializeOutcome, XfaSignatures};
-use pdfcer_core::filters::decode_stream;
-use pdfcer_core::forms::{AcroForm, ButtonKind, FieldFlags, FieldType, FieldValue, parse_acroform};
-use pdfcer_core::object::Object;
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::xfa::{
+use pdfcer_forms::forms::{
+    AcroForm, ButtonKind, FieldFlags, FieldType, FieldValue, parse_acroform,
+};
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_xfa::{
     FieldOutput, LayoutOptions, MergeOptions, PaintOptions, XfaFieldNoteKind, XfaFonts,
     layout_template, merge_data, read_template, read_xdp,
 };
@@ -141,7 +143,7 @@ fn an_invisible_field_is_a_hidden_widget_and_a_page_lists_its_widgets() {
     let id = Object::Reference(ghost.widgets[0].id);
     let w = doc.resolve(&id).as_dict().unwrap().clone();
     assert_eq!(w.get(b"F"), Some(&Object::Integer(2)));
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let page = Object::Reference(pages[0].id);
     let page = doc.resolve(&page).as_dict().unwrap().clone();
     assert!(page.get(b"Annots").is_some());
