@@ -9,7 +9,7 @@ mod preview;
 #[derive(Debug)]
 pub struct TextEdits<'a, H> {
     /// The borrowed host.
-    pub session: &'a H,
+    session: &'a H,
 }
 
 impl<H> Clone for TextEdits<'_, H> {

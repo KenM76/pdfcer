@@ -36,7 +36,7 @@ pub struct TextEditsMut<'a> {
 impl EditSession {
     /// The text queries and previews of this session.
     pub fn text(&self) -> TextEdits<'_> {
-        TextEdits { session: self }
+        TextEdits::new(self)
     }
 
     /// The text edits of this session.

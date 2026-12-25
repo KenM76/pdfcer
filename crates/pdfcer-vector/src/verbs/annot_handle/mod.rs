@@ -195,7 +195,7 @@ fn is_ce_dimension<H: AnnotHost>(session: &H, id: ObjId, target: &Annotation) ->
 #[derive(Debug)]
 pub struct Annotations<'a, H> {
     /// The borrowed host.
-    pub session: &'a H,
+    session: &'a H,
 }
 
 impl<H> Clone for Annotations<'_, H> {
