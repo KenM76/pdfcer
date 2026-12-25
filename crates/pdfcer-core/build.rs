@@ -141,16 +141,17 @@ fn main() {
     );
 }
 
-/// `git describe --tags --always`, plus `-dirty` only when a path that can
+/// `git describe --tags --match v* --always`, plus `-dirty` only when a path that can
 /// reach the compiler differs from the commit.
 ///
 /// `--dirty` alone flags any modified file, so docs or agent notes in the
 /// tree made a release binary claim it was not the commit it names. The
 /// path set matches `tools/package-portable.py`'s `BUILD_AFFECTING`; keep
 /// the two in step. `:/` makes each pathspec relative to the repository
-/// root rather than to this crate.
+/// root rather than to this crate. `--match v*` keeps local working tags
+/// (not release tags) out of a shipped binary's revision line.
 fn build_revision() -> String {
-    let described = git(&["describe", "--tags", "--always"]);
+    let described = git(&["describe", "--tags", "--match", "v*", "--always"]);
     if described == "unknown" {
         return described;
     }
