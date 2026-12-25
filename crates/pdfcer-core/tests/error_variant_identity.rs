@@ -367,3 +367,26 @@ fn paste_refuses_through_the_session_host_with_its_variants() {
     );
     assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
 }
+
+#[test]
+fn signing_queries_see_the_signatures_of_the_session() {
+    use pdfcer_sign::signature::{SaveMode, SignatureImpact};
+    let unsigned = session();
+    assert_eq!(unsigned.signing().signature_census().signatures, 0);
+    assert_eq!(
+        unsigned
+            .signing()
+            .signature_impact_of_save(SaveMode::FullRewrite),
+        SignatureImpact::None
+    );
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/synthetic/signature/signed-full-coverage.pdf");
+    let signed = EditSession::new(Document::load(&path).expect("load fixture"));
+    assert!(signed.signing().signature_census().any());
+    assert_ne!(
+        signed
+            .signing()
+            .signature_impact_of_save(SaveMode::FullRewrite),
+        SignatureImpact::None
+    );
+}
