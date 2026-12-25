@@ -13,7 +13,7 @@
 //! | variable | meaning |
 //! |---|---|
 //! | `PDFCER_BUILD_TIMESTAMP` | when this binary was built, RFC 3339 UTC |
-//! | `PDFCER_BUILD_REVISION` | `git describe --tags --always`, `-dirty` when a build-affecting path changed (see `build_revision`), or `unknown` |
+//! | `PDFCER_BUILD_REVISION` | `git describe --tags --match v* --always`, `-dirty` when a build-affecting path changed (see `build_revision`), or `unknown` |
 //! | `PDFCER_BUILD_COMMIT_TIMESTAMP` | the committer date of that revision, RFC 3339 UTC, or `unknown` |
 //! | `PDFCER_ICCCER_PROVENANCE` | see "the second half" below |
 //!

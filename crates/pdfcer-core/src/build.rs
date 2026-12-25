@@ -89,7 +89,8 @@ pub struct BuildInfo {
     /// a reproducible-build system can pin it; otherwise the wall clock at
     /// compile time.
     pub built_at: &'static str,
-    /// `git describe --tags --always --dirty` at build time, e.g.
+    /// `git describe --tags --match v* --always` at build time, plus
+    /// `-dirty` when a build-affecting path changed, e.g.
     /// `v0.7.0-73-g6b797db` or `v0.7.0-73-g6b797db-dirty`.
     ///
     /// **The `-dirty` suffix is the load-bearing part.** A build made from
