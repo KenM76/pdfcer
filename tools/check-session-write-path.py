@@ -45,23 +45,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KERNEL = "crates/pdfcer-session/src/"
 FIELDS = r"(?:state|deleted|undo|redo)"
-MUTATORS = (
-    r"insert|remove|clear|push|pop|extend|retain|drain|truncate|entry|get_mut|"
-    r"iter_mut|values_mut|swap_remove|append|take|split_off|last_mut|first_mut|"
-    r"resize|push_back|push_front|pop_back|pop_front|sort\w*|dedup\w*|replace|"
-    r"as_mut|as_deref_mut|get_or_insert\w*|swap|reverse|rotate_\w+|fill|"
-    r"remove_entry|pop_first|pop_last|first_entry|last_entry|extract_if|"
-    r"split_at_mut|chunks_mut|iter_mut|splice|insert_\w+|set_len"
+# Deny by default: ANY method call on a protected field is a write unless the
+# method is listed here as read-only.
+READ_ONLY = frozenset(
+    "len is_empty iter get first last contains contains_key keys values clone cloned "
+    "to_vec to_owned range get_key_value first_key_value last_key_value binary_search "
+    "binary_search_by binary_search_by_key windows chunks chunks_exact starts_with "
+    "ends_with as_slice capacity eq ne cmp partial_cmp hash borrow as_ref iter_sorted "
+    "rchunks split_first split_last concat join".split()
 )
 ASSIGN = r"(?:=(?![=>])|[-+*/%^|&]=|<<=|>>=)"
-BASE_RECV = r"(?:\bcore\b|\bcore_mut\(\))"
+RECV_TOK = r"(?:\bcore\b(?!\s*\()|core_mut\(\))"
+ASSIGN_RE = re.compile(rf"\s*{ASSIGN}")
 
-# Fn-parameter and let bindings that alias the core.
+# Fn-parameter and closure-parameter bindings that alias the core.
 PARAM_ALIAS = re.compile(r"\b(\w+)\s*:\s*&\s*mut\s+(?:[\w]+::)*SessionCore\b")
-LET_ALIAS = re.compile(
-    r"\blet\s+(?:mut\s+)?(\w+)\s*(?::[^=;]+)?=\s*&?\s*(?:mut\s+)?"
-    r"(?:[\w.]*?\.)?(?:core_mut\(\)|core\b)\s*;"
+# `let PATTERN = RHS;` and `if let PATTERN = RHS {`.
+LET_ANY = re.compile(r"\blet\s+([^=;]+?)\s*=(?!=)\s*([^;{]*)")
+# RHS that is itself a core: `core`, `&mut *self.core`, `h.session_mut().core_mut()?`.
+ENDS_CORE = re.compile(
+    r"&?\s*(?:mut\s+)?\*?\s*(?:[\w.()]*?\.)?(?:core_mut\(\)|core\b(?!\())"
+    r"(?:\?|\.unwrap\(\)|\.expect\([^)]*\)|\.as_mut\(\)|\.borrow_mut\(\))*\s*"
 )
+# Untyped closure parameters of a call that hands out a core.
+CLOSURE_ALIAS = (
+    re.compile(r"\b\w*core\w*\(\s*(?:move\s*)?\|([^|]*)\|"),
+    re.compile(r"core_mut\(\)\.\w+\(\s*(?:move\s*)?\|([^|]*)\|"),
+)
+PAT_SKIP = {"mut", "ref", "let", "_"}
+MEM_CALL = re.compile(r"(?<![\w.])(?:(?:std::)?mem::)?(?:replace|swap|take)\(")
+WHOLE_ASSIGN = re.compile(r"(?<![\w])(?:[\w]+\.)+core\s*" + ASSIGN)
 # A pattern or literal, not a return type (`-> &SessionCore {`) or an impl header.
 DESTRUCTURE = re.compile(r"(?<!->)(?<!->&)(?<!-> &)(?<!&mut )(?<!-> &mut )(?<!for )(?<!impl )(?<!struct )\bSessionCore\s*\{")
 
@@ -186,33 +199,99 @@ def normalise(text: str) -> tuple[str, list[int]]:
     return "".join(squeezed), sq_lines
 
 
-def write_regex(aliases: set[str]) -> re.Pattern[str]:
-    recv = BASE_RECV
-    if aliases:
-        names = "|".join(sorted(re.escape(a) for a in aliases))
-        recv = rf"(?:{BASE_RECV}|\b(?:{names})\b)"
-    tail = (
-        rf"(?:\.(?:{MUTATORS})\(|\s*{ASSIGN}"
-        rf"|(?:\[[^\]]*\])+(?:\.\w+)*(?:\.(?:{MUTATORS})\(|\s*{ASSIGN}))"
-    )
-    return re.compile(
-        rf"{recv}\.{FIELDS}{tail}"
-        rf"|&\s*mut\s+(?:[\w.]*?\.)?{recv}\.{FIELDS}\b"
-        rf"|&\s*mut\s+(?:[\w.]*?\.)?{recv}\s*\.{FIELDS}\b"
-    )
+def balanced(norm: str, i: int, open_: str, close: str) -> int:
+    """Index just past the group opened at norm[i]."""
+    depth = 0
+    while i < len(norm):
+        depth += (norm[i] == open_) - (norm[i] == close)
+        i += 1
+        if depth == 0:
+            break
+    return i
+
+
+def tail_write(norm: str, pos: int) -> int:
+    """After `recv.FIELD` at `pos`: end of the write expression; -1 if the tail
+    is a read-only method call; -2 if it is a bare place (a write only under
+    `&mut`). Walks index and field steps, then a method call (a write unless
+    read-only) or an assignment operator."""
+    while pos < len(norm):
+        ch = norm[pos]
+        if ch == "[":
+            pos = balanced(norm, pos, "[", "]")
+            continue
+        m = re.compile(r"\.(\w+)").match(norm, pos)
+        if m:
+            after = m.end()
+            turbofish = re.compile(r"::<[^()]*>").match(norm, after)
+            if turbofish:
+                after = turbofish.end()
+            if after < len(norm) and norm[after] == "(":
+                return after + 1 if m.group(1) not in READ_ONLY else -1
+            pos = m.end()
+            continue
+        a = ASSIGN_RE.match(norm, pos)
+        return a.end() if a else -2
+    return -2
+
+
+def aliases_of(norm: str) -> set[str]:
+    names = {m.group(1) for m in PARAM_ALIAS.finditer(norm)}
+    for rx in CLOSURE_ALIAS:
+        for m in rx.finditer(norm):
+            for part in m.group(1).split(","):
+                names.add(part.split(":")[0].strip().lstrip("&").replace("mut ", "").strip())
+    for m in LET_ANY.finditer(norm):
+        pat, rhs = m.group(1), m.group(2)
+        simple = re.fullmatch(r"(?:mut\s+)?(\w+)\s*(?::.*)?", pat)
+        if simple:
+            if ENDS_CORE.fullmatch(rhs.strip()):
+                names.add(simple.group(1))
+        elif re.search(r"core_mut\(\)", rhs) or any(
+            ENDS_CORE.fullmatch(part.strip())
+            for part in re.sub(r"^(?:Some|Ok)?\(|\)$", "", rhs.strip()).split(",")
+        ):
+            names |= {w for w in re.findall(r"\b[a-z_]\w*\b", pat) if w not in PAT_SKIP}
+    return {n for n in names if re.fullmatch(r"\w+", n)} - {"self", "_", ""}
 
 
 def writes(text: str) -> list[tuple[int, str, str]]:
     """(line, enclosing fn, normalised matched text) for each write site."""
     norm, lines = normalise(text)
-    aliases = {m.group(1) for m in PARAM_ALIAS.finditer(norm)}
-    aliases |= {m.group(1) for m in LET_ALIAS.finditer(norm)}
-    aliases -= {"self", "_"}
-    hits = []
-    for m in list(write_regex(aliases).finditer(norm)) + list(DESTRUCTURE.finditer(norm)):
-        fns = re.findall(r"\bfn\s+(\w+)", norm[: m.start()])
-        hits.append((lines[m.start()], fns[-1] if fns else "-", m.group(0).strip()))
-    return sorted(set(hits))
+    aliases = aliases_of(norm)
+    recv = RECV_TOK
+    if aliases:
+        names = "|".join(sorted(re.escape(a) for a in aliases))
+        recv = rf"(?:{RECV_TOK}|\b(?:{names})\b)"
+    found: list[tuple[int, str]] = []  # (start, text)
+    for m in re.finditer(rf"{recv}\.{FIELDS}\b", norm):
+        end = tail_write(norm, m.end())
+        start = m.start()
+        borrow = re.search(r"&\s*mut\s+\*?\s*(?:[\w()]+\.)*$", norm[:start])
+        if borrow:
+            start = borrow.start()
+        if end >= 0:
+            found.append((start, norm[start:end]))
+        elif end == -2 and borrow:
+            found.append((start, norm[start: m.end()]))
+    names_rx = rf"(?:{RECV_TOK}|\b(?:{'|'.join(sorted(re.escape(a) for a in aliases))})\b)" if aliases else RECV_TOK
+    # whole-core replacement
+    for m in WHOLE_ASSIGN.finditer(norm):
+        if not re.search(r"\blet\s+(?:mut\s+)?$", norm[: m.start()]):
+            found.append((m.start(), m.group(0).strip()))
+    for m in re.finditer(rf"\*\s*(?:[\w.()]*?\.)?{names_rx}\s*{ASSIGN}", norm):
+        found.append((m.start(), m.group(0).strip()))
+    for m in MEM_CALL.finditer(norm):
+        close = balanced(norm, m.end() - 1, "(", ")")
+        arg = re.search(names_rx, norm[m.end(): close])
+        if arg:
+            found.append((m.start(), norm[m.start(): m.end() + arg.end()]))
+    found += [(m.start(), m.group(0).strip()) for m in DESTRUCTURE.finditer(norm)]
+    hits = set()
+    for start, txt in found:
+        fns = re.findall(r"\bfn\s+(\w+)", norm[:start])
+        hits.add((lines[start], fns[-1] if fns else "-", txt.strip()))
+    return sorted(hits)
 
 
 def scan(root: Path) -> dict[str, list[tuple[int, str, str]]]:
@@ -274,6 +353,52 @@ def self_test() -> None:
     assert n("#[cfg(test)]\nmod t { fn x() { core.state.clear(); } }\nfn y() { core.state.clear(); }") == 1
     assert n("#[cfg(test)]\nfn x() { core.state.clear(); }\nfn y() { core.undo.push(e); }") == 1
     assert n("#[cfg(test)]\nuse a::b;\nfn y() { core.undo.push(e); }") == 1
+    # deny-by-default mutators on any protected field
+    for m in ("extend_from_slice(&v)", "retain_mut(f)", "as_mut_slice()", "clone_from(&o)",
+              "range_mut(..)", "drain(..)", "sort_by_key(f)", "frobnicate()", "iter_mut()"):
+        assert n(f"core.redo.{m};") == 1, m
+        assert n(f"host.core_mut().state.{m};") == 1, m
+    for m in ("len()", "is_empty()", "iter()", "get(&k)", "last()", "first()", "contains_key(&k)",
+              "keys()", "values()", "clone()", "iter().map(f).count()"):
+        assert n(f"let _ = core.undo.{m};") == 0, m
+        assert n(f"let _ = self.core.state.{m};") == 0, m
+    assert n("core.undo.last().unwrap().clone();") == 0
+    assert n("core.undo::<T>.x;") == 0
+    # whole-core replacement
+    assert n("fn f(&mut self) { self.core = SessionCore::new(a); }") == 1
+    assert n("*host.core_mut() = fresh;") == 1
+    assert n("fn f(core: &mut SessionCore) { *core = fresh; }") == 1
+    assert n("fn f(c: &mut SessionCore) { *c = fresh; }") == 1
+    assert n("let old = std::mem::replace(&mut self.core, fresh);") == 1
+    assert n("std::mem::swap(host.core_mut(), &mut other);") == 1
+    assert n("let t = mem::take(core);") == 1
+    assert n("fn f(c: &mut SessionCore) { mem::swap(c, &mut o); }") == 1
+    assert n("let old = std::mem::replace(&mut self.other, fresh);") == 0
+    assert n("let core = make(); let mut core = make();") == 0
+    assert n("if self.core == other.core {}") == 0
+    # aliases the plain binding rule would miss
+    assert n("let c = host.session_mut().core_mut();\nc.undo.push(e);") == 1
+    assert n("let c = &mut *self.core;\nc.redo.clear();") == 1
+    assert n("let c: &mut SessionCore = host.core_mut();\nc.state.clear();") == 1
+    assert n("let (c, n) = (host.core_mut(), 3);\nc.undo.push(e);") == 1
+    assert n("if let Some(c) = host.core_mut() { c.undo.push(e); }") == 1
+    assert n("if let Some(c) = self.session.core_mut() { c.redo.clear(); }") == 1
+    assert n("host.with_core(|c| c.undo.push(e));") == 1
+    assert n("host.with_core(move |c, x| { c.state.clear(); });") == 1
+    assert n("host.core_mut().map(|c| c.redo.clear());") == 1
+    assert n("let f = |c: &mut SessionCore| c.undo.push(e);") == 1
+    assert n("let c = host.core();\nc.undo.len();") == 0
+    assert n("let x = other.value();\nx.undo.push(e);") == 0
+    assert n("let (t, d) = locate(core, id)?;\nd.state.insert(a, b);") == 0
+    # nested index
+    assert n("core.undo[v[0]].kind = k;") == 1
+    assert n("core.undo[i].kind.push(x);") == 1
+    assert n("core.state[&id].list[v[2]] += 1;") == 1
+    assert n("core.undo[i].kind.len();") == 0
+    # a bare `&mut` borrow is a write, a `&` borrow is not
+    assert n("let r = &mut core.deleted;") == 1
+    assert n("let r = &core.deleted;") == 0
+    assert n("let r = &mut core.undo.len();") == 0
     # the fn name and text identify a site
     assert writes("fn a() { core.undo.push(e); }")[0][1:] == ("a", "core.undo.push(")
 
