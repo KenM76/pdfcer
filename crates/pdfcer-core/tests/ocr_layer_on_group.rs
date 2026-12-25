@@ -6,12 +6,12 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, LayerEdit, OcrPageLayer};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::ocr::layer::{OcrLayerError, OcrLayerOptions};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_ocr::layer::{OcrLayerError, OcrLayerOptions};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
 
 fn session() -> EditSession {
     let path =
@@ -46,7 +46,7 @@ fn stream_text(s: &EditSession, id: ObjId) -> String {
     };
     let view = s.view();
     let raw = view.slice(st.data_span).unwrap();
-    let data = pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap();
+    let data = pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap();
     String::from_utf8_lossy(&data).into_owned()
 }
 
@@ -121,8 +121,8 @@ fn an_unregistered_group_is_refused() {
 
 /// Two words, one read from a table region and one from a title.
 fn table_and_title() -> OcrPage {
-    use pdfcer_core::ocr::layout::LayoutClass;
-    use pdfcer_core::ocr::{OcrBlock, OcrBlockKind, OcrLine};
+    use pdfcer_ocr::layout::LayoutClass;
+    use pdfcer_ocr::{OcrBlock, OcrBlockKind, OcrLine};
     let word = |text: &str, y: f64| RecognizedWord {
         text: text.to_owned(),
         rect: Rect::from_corners(72.0, y, 200.0, y + 12.0),
@@ -150,7 +150,7 @@ fn add_regions(s: &mut EditSession, opts: &OcrLayerOptions) {
 
 #[test]
 fn removal_names_each_region_group_and_whether_it_emptied() {
-    use pdfcer_core::ocr::layout::RegionGroup;
+    use pdfcer_ocr::layout::RegionGroup;
     let mut s = session();
     let whole = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
     let tables = s.add_layer("OCR tables", &LayerEdit::new()).unwrap();
@@ -183,7 +183,7 @@ fn removal_names_each_region_group_and_whether_it_emptied() {
 
 #[test]
 fn a_region_group_without_a_whole_layer_group_is_not_reported_as_the_layer_group() {
-    use pdfcer_core::ocr::layout::RegionGroup;
+    use pdfcer_ocr::layout::RegionGroup;
     let mut s = session();
     let tables = s.add_layer("OCR tables", &LayerEdit::new()).unwrap();
     add_regions(

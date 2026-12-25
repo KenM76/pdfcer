@@ -15,9 +15,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::settings::{ActualTextPrecedence, UnmappableCode};
-use pdfcer_core::text_extract::{
+use pdfcer_model::document::Document;
+use pdfcer_settings::{ActualTextPrecedence, UnmappableCode};
+use pdfcer_text::text_extract::{
     self, ArtifactKind, ArtifactSubtype, Editability, ExtractOptions, ExtractedText, FontWeight,
     LadderRung, TextOrigin, WeightSource,
 };
@@ -680,7 +680,7 @@ fn display_matches_plain_text() {
 
 #[test]
 fn page_and_document_extraction_agree() {
-    use pdfcer_core::page_tree;
+    use pdfcer_model::page_tree;
 
     let doc = Document::load(&fixture("simple-winansi.pdf")).expect("loads");
     let pages = page_tree::pages(&doc).expect("page tree");
@@ -940,7 +940,7 @@ fn without_provenance_the_answer_is_unknown_and_not_a_silent_no() {
 /// answers to one question that could otherwise drift.
 #[test]
 fn is_editable_agrees_with_the_provenance_it_summarises() {
-    use pdfcer_core::text_extract::ContentStreamRef;
+    use pdfcer_text::text_extract::ContentStreamRef;
 
     let doc = Document::from_bytes(page_and_form_text_pdf()).expect("fixture loads");
     let options = ExtractOptions::default().with_provenance(true);

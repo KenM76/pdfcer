@@ -301,7 +301,7 @@ pub(crate) fn cmd_print(
         Ok(name) => name,
         Err(code) => return code,
     };
-    let presets = pdfcer_core::print_presets::print_presets(&doc);
+    let presets = pdfcer_pagemarks::print_presets::print_presets(&doc);
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let label = input
         .file_name()
@@ -611,7 +611,7 @@ pub(crate) fn cmd_print(
             |n| n.to_string_lossy().into_owned(),
         );
         if poster_labels {
-            let (_, replaced) = pdfcer_core::vartext::encode_winansi(&label_name);
+            let (_, replaced) = pdfcer_fonts::vartext::encode_winansi(&label_name);
             if replaced > 0 {
                 eprintln!(
                     "pdfcer: {replaced} character(s) of the file name have no glyph in the label font and print as '?'."
@@ -1187,8 +1187,8 @@ pub(crate) enum PosterRoute {
 #[cfg(windows)]
 #[allow(clippy::too_many_arguments)] // each is an independent job setting
 pub(crate) fn poster_sheets_for_page(
-    view: &pdfcer_core::view::DocumentView<'_>,
-    page: &pdfcer_core::page_tree::Page,
+    view: &pdfcer_model::view::DocumentView<'_>,
+    page: &pdfcer_model::page_tree::Page,
     layout: &pdfcer_print::imposition::PosterLayout,
     tile_scale: f64,
     dpi: u32,
@@ -1256,7 +1256,7 @@ pub(crate) fn poster_sheets_for_page(
             lo_y = lo_y.min(f64::from(c.y));
             hi_y = hi_y.max(f64::from(c.y));
         }
-        let region = pdfcer_core::page_tree::Rect::from_corners(lo_x, lo_y, hi_x, hi_y);
+        let region = pdfcer_model::page_tree::Rect::from_corners(lo_x, lo_y, hi_x, hi_y);
 
         // Where the region's own pixel (0,0) sits in page-device space —
         // read from the SAME function the renderer uses to place it, never
@@ -1327,7 +1327,7 @@ const LOW_QUALITY_DPI: u32 = 150;
 #[cfg(windows)]
 fn printable_dpi_cap(
     input: &Path,
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     dpi_cap: u32,
 ) -> Result<u32, u8> {
     use pdfcer_core::edit::{PrintReadyError, check_print_permission};
@@ -1451,7 +1451,7 @@ pub(crate) fn render_poster_label(
     height_pt: f64,
     device_scale: f64,
 ) -> Result<pdfcer_render::tiny_skia::Pixmap, String> {
-    let (codes, _) = pdfcer_core::vartext::encode_winansi(text);
+    let (codes, _) = pdfcer_fonts::vartext::encode_winansi(text);
     let mut content =
         format!("BT /F1 {height_pt:.3} Tf 0 {:.3} Td (", height_pt * 0.22).into_bytes();
     for b in codes {
@@ -1501,9 +1501,9 @@ pub(crate) fn render_poster_label(
         .as_bytes(),
     );
 
-    let doc = pdfcer_core::document::Document::from_bytes(pdf)
+    let doc = pdfcer_model::document::Document::from_bytes(pdf)
         .map_err(|e| format!("poster label: {e}"))?;
-    let page = pdfcer_core::page_tree::pages(&doc)
+    let page = pdfcer_model::page_tree::pages(&doc)
         .map_err(|e| format!("poster label: {e}"))?
         .remove(0);
     let options = pdfcer_render::RenderOptions::default()
@@ -2356,8 +2356,8 @@ mod poster_tiling_tests {
     /// The PREVIOUS implementation, kept verbatim as the oracle: render the
     /// whole page once at tile scale, then copy each tile's window out of it.
     fn whole_page_reference(
-        view: &pdfcer_core::view::DocumentView<'_>,
-        page: &pdfcer_core::page_tree::Page,
+        view: &pdfcer_model::view::DocumentView<'_>,
+        page: &pdfcer_model::page_tree::Page,
         layout: &pdfcer_print::imposition::PosterLayout,
         tile_scale: f64,
         dpi: u32,
@@ -2403,9 +2403,9 @@ mod poster_tiling_tests {
     /// will not on a 3x3.
     #[test]
     fn tiles_rendered_as_regions_match_the_whole_page_crop() {
-        let doc = pdfcer_core::document::Document::load(&fixture("addtext/plain.pdf"))
+        let doc = pdfcer_model::document::Document::load(&fixture("addtext/plain.pdf"))
             .expect("fixture loads");
-        let page = pdfcer_core::page_tree::pages(&doc)
+        let page = pdfcer_model::page_tree::pages(&doc)
             .expect("page tree")
             .remove(0);
         let size = (
@@ -2490,9 +2490,9 @@ mod poster_tiling_tests {
     /// happened to stay small.
     #[test]
     fn a_magnification_too_large_to_raster_whole_still_tiles() {
-        let doc = pdfcer_core::document::Document::load(&fixture("addtext/plain.pdf"))
+        let doc = pdfcer_model::document::Document::load(&fixture("addtext/plain.pdf"))
             .expect("fixture loads");
-        let page = pdfcer_core::page_tree::pages(&doc)
+        let page = pdfcer_model::page_tree::pages(&doc)
             .expect("page tree")
             .remove(0);
         let size = (
@@ -2600,7 +2600,7 @@ mod poster_tiling_tests {
 /// `/UserUnit` (ISO 32000-1 §14.11.2 Table 30), which is the size the
 /// renderer rasterises at `dpi / 72`, so placement and pixels agree.
 #[cfg(windows)]
-fn media_size_pt(page: &pdfcer_core::page_tree::Page) -> (f64, f64) {
+fn media_size_pt(page: &pdfcer_model::page_tree::Page) -> (f64, f64) {
     let mb = page.media_box;
     (
         (mb.urx - mb.llx).abs() * page.user_unit,

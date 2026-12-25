@@ -9,13 +9,13 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewTextField};
-use pdfcer_core::form_script::{CalcHelper, SimpleOp};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::form_script::{CalcHelper, SimpleOp};
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 fn assemble(bodies: &[&str]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();

@@ -12,13 +12,13 @@
 )]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree::{self, Rect};
 use pdfcer_core::text_edit::{
     BlockKind, BlockRecognitionOptions, CellRegion, EditableTextModel, ReflowEngine, ReflowRequest,
     TextPosition, detect_cell_regions, reflow_recognition_options,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions, PageText, TextRun};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{self, ExtractOptions, PageText, TextRun};
 
 use crate::table_detect::{doc, grid_lines};
 use crate::unit_text_edit_model::{glyph_run, page};
@@ -381,7 +381,7 @@ fn a_paragraph_block_has_no_cell_overflow() {
 const GX: [f32; 3] = [72.0, 272.0, 472.0];
 const GY: [f32; 3] = [700.0, 660.0, 620.0];
 
-fn table_doc() -> pdfcer_core::document::Document {
+fn table_doc() -> pdfcer_model::document::Document {
     let text = [
         (76, 686, "alpha beta"),
         (76, 674, "gamma delta"),
@@ -395,7 +395,7 @@ fn table_doc() -> pdfcer_core::document::Document {
     doc(&(grid_lines(&GX, &GY) + &text), 0)
 }
 
-fn extract(d: &pdfcer_core::document::Document) -> PageText {
+fn extract(d: &pdfcer_model::document::Document) -> PageText {
     let pages = page_tree::pages(d).expect("page tree");
     text_extract::extract_page(d, &pages[0], 0, &ExtractOptions::default()).expect("extract")
 }
@@ -433,7 +433,7 @@ fn reflowing_a_cell_keeps_every_glyph_inside_it() {
         .expect("reflow the top-left cell");
     assert_eq!(report.cell_overflow, None);
     let (bytes, _) = s.to_full_bytes(&SaveOptions::default()).expect("save");
-    let out = pdfcer_core::document::Document::from_bytes(bytes).expect("reload");
+    let out = pdfcer_model::document::Document::from_bytes(bytes).expect("reload");
     let p = extract(&out);
     let words: Vec<_> = p
         .runs
@@ -466,7 +466,7 @@ fn a_reflow_past_the_cell_bottom_is_reported_and_the_grid_stays() {
     let co = report.cell_overflow.expect("disclosed");
     assert!(co.past_bottom_pt > 0.0, "{co:?}");
     let (bytes, _) = s.to_full_bytes(&SaveOptions::default()).expect("save");
-    let out = pdfcer_core::document::Document::from_bytes(bytes).expect("reload");
+    let out = pdfcer_model::document::Document::from_bytes(bytes).expect("reload");
     let before = detect_cell_regions(&table_doc().view(), 0).expect("cells");
     let after = detect_cell_regions(&out.view(), 0).expect("cells");
     let rects = |c: &[CellRegion]| c.iter().map(|c| c.rect).collect::<Vec<_>>();

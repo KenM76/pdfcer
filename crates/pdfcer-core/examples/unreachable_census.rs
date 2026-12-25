@@ -22,8 +22,8 @@
 //!
 //! It only reads. Nothing is written, and no file is modified.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::{Dict, ObjId, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -83,7 +83,7 @@ fn reachable(doc: &Document) -> BTreeSet<ObjId> {
     // Every container a type-2 entry names is live, however nothing points
     // at it. Without this the sweep reports every object stream in the file.
     for (_, entry) in doc.xref().iter() {
-        if let pdfcer_core::xref::XrefEntry::InStream { stream_num, .. } = entry {
+        if let pdfcer_model::xref::XrefEntry::InStream { stream_num, .. } = entry {
             roots.push(ObjId::new(stream_num, 0));
         }
     }
@@ -127,8 +127,8 @@ fn carries_drawn_text(doc: &Document, obj: &Object) -> bool {
             let Some(raw) = st.data_span.slice(doc.bytes()) else {
                 return false;
             };
-            let data =
-                pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap_or_else(|_| raw.to_vec());
+            let data = pdfcer_model::filters::decode_stream(&st.dict, raw)
+                .unwrap_or_else(|_| raw.to_vec());
             // A show operator is a token, so require a delimiter before it —
             // otherwise `BT` inside a name or a number matches.
             has_show_operator(&data)
@@ -191,8 +191,8 @@ fn text_sample(doc: &Document, obj: &Object) -> String {
         }
         Object::Stream(st) => {
             let raw = st.data_span.slice(doc.bytes()).unwrap_or(&[]);
-            let data =
-                pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap_or_else(|_| raw.to_vec());
+            let data = pdfcer_model::filters::decode_stream(&st.dict, raw)
+                .unwrap_or_else(|_| raw.to_vec());
             format!("stream({} B) {:?}", data.len(), clip(&data))
         }
         _ => "-".to_string(),

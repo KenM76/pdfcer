@@ -5,7 +5,7 @@ use super::EditSession;
 use crate::optimize::OptimizeSettings;
 use crate::optimize::budget::{BudgetError, BudgetFit};
 use crate::optimize::verbs::budget_run;
-use crate::writer::SaveOptions;
+use pdfcer_model::writer::SaveOptions;
 
 impl EditSession {
     /// Optimize with `settings`, made lossier step by step until the saved

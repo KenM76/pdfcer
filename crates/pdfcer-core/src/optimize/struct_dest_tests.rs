@@ -8,8 +8,8 @@
 use super::tests::{build, dict, id, only, session};
 use super::*;
 use crate::edit::EditSession;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
 
 /// Two pages (3, 4). Elements: 6 marks content on page 2 by MCID; 7 has no
 /// `/Pg` and reaches page 2 through its child 8's marked-content

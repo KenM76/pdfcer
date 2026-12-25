@@ -5,14 +5,14 @@
     clippy::indexing_slicing
 )]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::filters::flate;
 use crate::optimize::budget::{self, BudgetFit, LAST_STEP, step_settings};
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc};
 use crate::optimize::{ImagePatch, OptimizeSettings};
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
+use pdfcer_model::writer::SaveOptions;
 
 /// A 300 x 300 RGB picture with ramps and edges, stored uncompressed in
 /// Flate, so every ladder step shrinks it.

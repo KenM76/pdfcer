@@ -85,7 +85,7 @@ builds `--no-default-features`, so both configurations compile.
 
 | I want to… | Call this | Section |
 |---|---|---|
-| Check a file is a PDF without parsing it | `pdfcer_core::probe_file(&Path)` / `probe_header(&[u8])` — `lib.rs`, `lib.rs` | §3.1 |
+| Check a file is a PDF without parsing it | `pdfcer_model::probe_file(&Path)` / `probe_header(&[u8])` — `lib.rs`, `lib.rs` | §3.1 |
 | Load a PDF from disk | `Document::load(&Path)` — `document.rs` | §3.2 |
 | Load a PDF from memory | `Document::from_bytes(Vec<u8>)` — `document.rs` | §3.2 |
 | Open a password-protected PDF | `Document::load_with_password(&Path, Option<&[u8]>)` — `document.rs` | §3.5 |
@@ -122,7 +122,7 @@ builds `--no-default-features`, so both configurations compile.
 | Mark both kinds as one undo entry | `compare::mark_comparison(&mut EditSession, Option<&[RegionMark]>, &CompareReport, &ResultOptions)` — `edit/compare_marks/mark_all.rs` | §8.10 |
 | Search for text across the document | `EditSession::find_text_with(&needle, &TextSearchOptions)` — `edit.rs` **(read-only in effect, but needs a session)** | §8.5 |
 | Search for text **and learn what was unreadable** | `EditSession::search_text(&needle, &TextSearchOptions)` — `edit.rs` → `TextSearch { matches, diagnostics }` | §8.5 |
-| Render-setting preset for a subset standard (PDF/X, PDF/A, PDF/UA) | `pdfcer_core::settings::presets::RenderPreset::for_standard(RenderStandard)` | §8.5a |
+| Render-setting preset for a subset standard (PDF/X, PDF/A, PDF/UA) | `pdfcer_settings::presets::RenderPreset::for_standard(RenderStandard)` | §8.5a |
 | Decode a PDF text string (`/Title`, `/Author`, bookmark labels) | `textstring::decode_text_string(&[u8]) -> DecodedText` — `textstring.rs` | §8.6 |
 | Inventory every font the document uses | `fontinfo::inventory(&DocumentView) -> FontInventory` — `fontinfo.rs` | §9.1 |
 | Know if a font is embedded / subsetted / removable | `FontRecord::program`, `::removability` — `fontinfo.rs`; `split_subset_tag` — `fontinfo.rs` | §9.1 |
@@ -274,7 +274,7 @@ and then reads four accessors: `encryption()`, `recovery()`,
 ### 3.1 Cheap probe (no parse)
 
 ```rust
-use pdfcer_core::{probe_file, probe_header, PdfVersion, HEADER_SCAN_WINDOW};
+use pdfcer_model::{probe_file, probe_header, PdfVersion, HEADER_SCAN_WINDOW};
 
 let v: PdfVersion = probe_file(std::path::Path::new("in.pdf"))?;  // lib.rs
 println!("declares {v}");                                          // Display -> "1.7"
@@ -291,7 +291,7 @@ only *"looks like a PDF, declares M.N"* — nothing about whether it opens.
 ### 3.2 The real load
 
 ```rust
-use pdfcer_core::document::{Document, DocError};
+use pdfcer_model::document::{Document, DocError};
 
 let doc = Document::load(std::path::Path::new("in.pdf"))?;   // document.rs
 let version = doc.version();                                  // document.rs
@@ -365,8 +365,8 @@ operator — prefer printing them over re-wording them.
 ### 3.5 Encryption: driving a password prompt
 
 ```rust
-use pdfcer_core::document::{Document, DocError};
-use pdfcer_core::crypto::AuthKind;
+use pdfcer_model::document::{Document, DocError};
+use pdfcer_model::crypto::AuthKind;
 
 // ★ `None` is NOT the empty password. It means "no password known".
 //   §7.6.3.1 requires trying the empty user password first and silently
@@ -400,7 +400,7 @@ if let Some(enc) = doc.encryption() {                    // document.rs
         AuthKind::Owner     => { /* owner password: full access, /P advisory */ }
     }
     let perms = enc.config.permissions();                 // crypto/standard.rs
-    let can_print = perms.granted(pdfcer_core::crypto::PermissionBit::Print); // standard.rs
+    let can_print = perms.granted(pdfcer_model::crypto::PermissionBit::Print); // standard.rs
     // `granted` returns Option<bool>: None == "not applicable at this /R".
     let _ = enc.perms; // PermsCheck — Algorithm 3.13 verdict; see below.
 }
@@ -539,7 +539,7 @@ every decision.
 ### 3.7 Linearization
 
 ```rust
-use pdfcer_core::linearization::Linearization;
+use pdfcer_model::linearization::Linearization;
 match doc.linearization() {                                    // document.rs
     Linearization::None => {}
     l => if l.save_invalidates_fast_web_view() {               // linearization.rs
@@ -556,7 +556,7 @@ strips a stale `/Linearized` dictionary** (`document.rs`).
 ### 3.8 Encrypted-payload wrapper (§7.6.7)
 
 ```rust
-use pdfcer_core::wrapper;
+use pdfcer_attach::wrapper;
 let info = wrapper::detect(&doc);                    // wrapper.rs, takes any &G: ObjectGraph
 if let Some(msg) = info.message() {                   // wrapper.rs
     show_banner(&msg);   // "the visible page is a cover sheet"
@@ -702,8 +702,8 @@ degrades to a zero-length span rather than panicking (`span.rs`).
 ### 4.5 Worked sequence — read an arbitrary catalog key
 
 ```rust
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 let catalog = doc.catalog_dict().ok_or("no catalog")?;      // graph.rs
 // /PageLayout is a name; /OpenAction may be an array or a dict.
@@ -833,7 +833,7 @@ base-vs-session distinction is a decided design, not a transitional state.
 ### 6.1 Entry points
 
 ```rust
-use pdfcer_core::page_tree::{self, Page, Rect, PageTreeError};
+use pdfcer_model::page_tree::{self, Page, Rect, PageTreeError};
 
 let pages: Vec<Page> = page_tree::pages(&doc)?;        // page_tree.rs
 // Generic over any graph — use for an EditSession:
@@ -947,7 +947,7 @@ vec, not an error** (`page_tree.rs`).
 ### 6.5 Worked sequence — page list for a thumbnail rail
 
 ```rust
-use pdfcer_core::page_tree;
+use pdfcer_model::page_tree;
 
 let pages = page_tree::pages(&doc)?;
 for (i, p) in pages.iter().enumerate() {
@@ -988,7 +988,7 @@ operators; for selection and text, prefer §8 and §10.
 ### 7.1 Entry points
 
 ```rust
-use pdfcer_core::content::{ContentStream, ContentError, ContentTokenKind};
+use pdfcer_model::content::{ContentStream, ContentError, ContentTokenKind};
 
 // Decode + concatenate + tokenize a page's /Contents.
 let cs = ContentStream::from_page(&doc.view(), &page)?;   // content.rs
@@ -1106,7 +1106,7 @@ settings per the operator's standing directive (R169), not hard-coded.
 ### 8.3 Getting a string out
 
 ```rust
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 let opts = ExtractOptions::default();
 let all = text_extract::extract_document(&doc, &opts)?;   // mod.rs
@@ -1127,7 +1127,7 @@ separator. Use `plain_text()` for anything a human reads;
 ### 8.4 Positioned runs and glyphs — what a highlight needs
 
 ```rust
-use pdfcer_core::text_extract::{self, ExtractOptions, TextOrigin};
+use pdfcer_text::text_extract::{self, ExtractOptions, TextOrigin};
 
 let opts = ExtractOptions::default().with_provenance(true);   // mod.rs
 let all = text_extract::extract_document(&doc, &opts)?;
@@ -1348,7 +1348,7 @@ draw; use `tf_size` only to reason about the source operator.
 ### 8.4.2 The structure tree — reading order and element types (`Pass 372.0`)
 
 ```rust
-use pdfcer_core::structure_tree::{self, StructKid, StructTreatment};
+use pdfcer_text::structure_tree::{self, StructKid, StructTreatment};
 
 let tree = structure_tree::read_structure_tree(&doc, &opts)?;   // untagged: Ok, empty
 for (i, e) in tree.elements.iter().enumerate() {   // pre-order = logical reading order
@@ -1401,7 +1401,7 @@ content once more and records, per `(page, stream, MCID)`, the box of
 everything the sequence paints.
 
 ```rust
-use pdfcer_core::structure_bounds::{self, NoBoundsReason};
+use pdfcer_text::structure_bounds::{self, NoBoundsReason};
 
 let painted = structure_bounds::read_painted_bounds(&view, &tree)?; // walks tree.text.pages
 let rects = tree.element_painted_bounds(i, &painted); // Vec<(page_index, Rect)>, one per page
@@ -1485,7 +1485,7 @@ type, so every kind decision is counted in `diagnostics` and the shell must
 say so (CLAUDE.md rule 4).
 
 ```rust
-use pdfcer_core::block_layout::{self, BlockKind, BlockSource, LayoutOptions};
+use pdfcer_text::block_layout::{self, BlockKind, BlockSource, LayoutOptions};
 
 let layout = block_layout::analyze_layout(&doc, &opts, &LayoutOptions::default())?;
 for page in &layout.pages {
@@ -1541,7 +1541,7 @@ merged cell and header guess is an inference and is counted in
 `/Table` elements are §8.4.5 (`source` `Tagged`), not this.
 
 ```rust
-use pdfcer_core::table_detect::{self, HeaderEvidence, TableOptions};
+use pdfcer_structure::table_detect::{self, HeaderEvidence, TableOptions};
 
 let found = table_detect::detect_tables(&doc, &opts, &TableOptions::default())?;
 for t in &found.tables {                        // by page, then top to bottom
@@ -1763,8 +1763,8 @@ tables, taken from the file's own structure elements instead of inferred.
 Use it to drive an export by the author's structure.
 
 ```rust
-use pdfcer_core::tagged_layout::{self, LayoutSourceUsed, TaggedLayoutOptions, StructureUse};
-use pdfcer_core::table_detect::tables_from_structure;
+use pdfcer_text::tagged_layout::{self, LayoutSourceUsed, TaggedLayoutOptions, StructureUse};
+use pdfcer_structure::table_detect::tables_from_structure;
 
 let tree = structure_tree::read_structure_tree(&doc, &opts)?;
 // or, for a page selection: read_structure_tree_in_pages(&doc, &pages, &opts)
@@ -1923,14 +1923,14 @@ non-ASCII text and the offsets are what map a match back to its glyphs.
 
 ### 8.5a Render presets for the subset standards (PDF/X, PDF/A, PDF/UA)
 
-`pdfcer_core::settings::presets`, shipped `Pass 128.1` (`1f79cc1`).
+`pdfcer_settings::presets`, shipped `Pass 128.1` (`1f79cc1`).
 
 A preset is a **named bundle of values for settings that already exist**,
 applied in one act and individually editable afterwards. It adds no rendering
 mode, decides no conformance verdict, and validates nothing.
 
 ```rust
-use pdfcer_core::settings::presets::{RenderPreset, RenderStandard};
+use pdfcer_settings::presets::{RenderPreset, RenderStandard};
 
 let preset = RenderPreset::for_standard(RenderStandard::PdfX4);
 let changed: Vec<_> = preset.apply(&mut settings);   // the keys it MOVED
@@ -1995,7 +1995,7 @@ and that wildcard silently prints a future variant as the fallback.
 ### 8.6 Text strings (`/Title`, `/Author`, bookmark labels)
 
 ```rust
-use pdfcer_core::textstring::{decode_text_string, DecodedText, TextStringForm};
+use pdfcer_fonts::textstring::{decode_text_string, DecodedText, TextStringForm};
 
 let d: DecodedText = decode_text_string(bytes);   // textstring.rs, infallible
 // d.text: String, d.form: TextStringForm (PdfDocEncoding | Utf16Be | Utf8 | Utf16Le), plus flags
@@ -2212,7 +2212,7 @@ this font's character codes into text?"* — per-resource decoding.
 ### 9.1 Document font inventory
 
 ```rust
-use pdfcer_core::fontinfo::{self, Removability};
+use pdfcer_fonts::fontinfo::{self, Removability};
 
 let inv = fontinfo::inventory(&doc.view());     // fontinfo.rs — INFALLIBLE, no Result
 for f in &inv.fonts {                            // Vec<FontRecord>, first-discovery order
@@ -2252,7 +2252,7 @@ Guards: `MAX_RESOURCE_NODES`, `MAX_FONTS`,
 ### 9.2 Per-resource decoding font
 
 ```rust
-use pdfcer_core::text_extract::ExtractFont;
+use pdfcer_text::text_extract::ExtractFont;
 
 let font = ExtractFont::resolve(&doc.view(), &font_dict);  // font.rs — INFALLIBLE
 let composite = !font.is_simple();                          // font.rs
@@ -2270,7 +2270,7 @@ counted in `TextDiagnostics::via_hex_glyph_name`, not sourced) | `Failed`. `Rung
 ### 9.3 `/ToUnicode` CMaps
 
 ```rust
-use pdfcer_core::text_extract::cmap::ToUnicodeCMap;
+use pdfcer_text::text_extract::cmap::ToUnicodeCMap;
 
 let cmap = ToUnicodeCMap::parse(bytes);              // cmap.rs — INFALLIBLE
 let s: Option<String> = cmap.lookup(code);            // cmap.rs
@@ -2355,7 +2355,7 @@ CAD-style measurement.
 ### 10.1 Decomposing a page into selectable objects
 
 ```rust
-use pdfcer_core::page_tree;
+use pdfcer_model::page_tree;
 use pdfcer_core::vector::{decompose_page, Matrix, PageObjects, VectorObject};
 
 let page = &page_tree::pages(&doc)?[0];
@@ -3047,7 +3047,7 @@ render/GUI boundary."*
 ### 11.1 Stream decoding
 
 ```rust
-use pdfcer_core::filters::{decode_stream, decode_stream_with_notes, FilterError, FilterNotes};
+use pdfcer_model::filters::{decode_stream, decode_stream_with_notes, FilterError, FilterNotes};
 
 let bytes: Vec<u8> = decode_stream(&stream.dict, raw)?;                 // filters/mod.rs
 let (bytes, notes) = decode_stream_with_notes(&stream.dict, raw)?;      // filters/mod.rs
@@ -3076,10 +3076,10 @@ meaning *"you called the wrong entry point"*. Route images through
 ### 11.2 Image decoding
 
 Source: `crates/pdfcer-image-codec/src/lib.rs`, re-exported as
-`pdfcer_core::image_codec`.
+`pdfcer_image_codec`.
 
 ```rust
-use pdfcer_core::image_codec::{decode_image, decode_image_view, terminal_codec,
+use pdfcer_image_codec::{decode_image, decode_image_view, terminal_codec,
                               CodedImage, CodecColorModel, Codec};
 
 let which: Option<Codec> = terminal_codec(&image_dict)?;   // lib.rs — no decode
@@ -3242,7 +3242,7 @@ has exactly three device converters plus an intent variant (source:
 `crates/pdfcer-color/src/color/`, re-exported by `pdfcer-core` at the same path):
 
 ```rust
-use pdfcer_core::color::{gray_to_srgb, rgb_to_srgb, cmyk_to_srgb, cmyk_to_srgb_with};
+use pdfcer_color::color::{gray_to_srgb, rgb_to_srgb, cmyk_to_srgb, cmyk_to_srgb_with};
 let rgb = cmyk_to_srgb(0.0, 0.0, 0.0, 1.0);   // color/mod.rs
 ```
 
@@ -3299,7 +3299,7 @@ white is no ink, within 3 8-bit counts of the solver between them. No
 ### 11.4 PDF functions
 
 ```rust
-use pdfcer_core::function::{PdfFunction, FunctionType, FunctionError};
+use pdfcer_function::function::{PdfFunction, FunctionType, FunctionError};
 
 let f = PdfFunction::load(&doc.view(), &function_obj)?;   // function.rs — validates structure
 let outs: Vec<f64> = f.eval(&inputs)?;                     // function.rs
@@ -3430,7 +3430,7 @@ decision 006 / R29 / R30), but do not go looking for the document.
 ### 12.1 Outline (bookmarks)
 
 ```rust
-use pdfcer_core::outline::{read_outline, parse_outline, Destination, DestView};
+use pdfcer_annot::outline::{read_outline, parse_outline, Destination, DestView};
 
 let outline = read_outline(&doc);          // outline.rs — generic over ObjectGraph
 for item in outline.flatten() {             // outline.rs — document order, flat
@@ -3478,7 +3478,7 @@ those.
 ### 12.2 Attachments (read half)
 
 ```rust
-use pdfcer_core::attachments::{list_attachments, list_attachments_with_notes,
+use pdfcer_attach::{list_attachments, list_attachments_with_notes,
                               attachment_bytes, extract_attachment};
 
 let view = doc.view();                                  // required for extraction
@@ -3510,7 +3510,7 @@ it as a safety signal"*. The checksum is **reported, never verified**.
 #### 3D models (read-only)
 
 ```rust
-use pdfcer_core::threed::{list_3d_with_notes, extract_3d, sniff_3d_format,
+use pdfcer_threed::{list_3d_with_notes, extract_3d, sniff_3d_format,
                           ThreeDSource, ThreeDFormat};
 
 let (found, notes) = list_3d_with_notes(&doc);   // page order, then /Annots order
@@ -4272,7 +4272,7 @@ let image = render_coloured(&meshes, &colours, &camera, &RenderOptions { width: 
   (`LightSet { lights: &[Light { colour, direction }], ambient }`).
   `Artwork` draws the model's own lights (below); a model with none is lit
   from the camera (ISO 32000-1 says Acrobat draws a light-less model black;
-  pdfcer does not). `pdfcer_core::threed::ThreeDLighting` converts with `.into()`
+  pdfcer does not). `pdfcer_threed::ThreeDLighting` converts with `.into()`
   (core feature `3d`), so a saved view's `lighting` feeds it directly. The
   standard does not say which frame the light directions are in:
   `RenderOptions::light_frame: LightFrame::{Camera (default), World}` —
@@ -4617,7 +4617,7 @@ let image = render_coloured(&meshes, &colours, &camera, &RenderOptions { width: 
   wide points beyond the GL point-size range stay CPU-only, and
   ShadedIllustration's emissive term on the GPU is a second
   pass the host draws (`DrawData::emissive`). Reading a view's `/RM`:
-  `pdfcer_core::threed::ThreeDSavedView::render_mode` converts with
+  `pdfcer_threed::ThreeDSavedView::render_mode` converts with
   `.into()`. CLI: `3d-render --render-mode auto|solid|solid-wireframe|…|
   shaded-illustration` (`auto`, the default, uses the opening view's `/RM`,
   else solid; an explicit mode keeps the view's AC/FC/O/CV),
@@ -5282,8 +5282,8 @@ that for **on-screen View only**. `MAX_VE_DEPTH` — `annot.rs`.
 ### 12.4 Annotations
 
 ```rust
-use pdfcer_core::annot::{page_annotations, page_annotations_with, Annotation, Appearance};
-use pdfcer_core::page_tree::pages_in;
+use pdfcer_annot::annot::{page_annotations, page_annotations_with, Annotation, Appearance};
+use pdfcer_model::page_tree::pages_in;
 
 for page in &pages_in(&doc)? {
     for a in page_annotations(&doc, page.id) {       // annot.rs
@@ -5447,8 +5447,8 @@ yourself. **That is obsolete. Do not do it.** The resolution is now
 public and is the same code the bookmarks panel uses.
 
 ```rust
-use pdfcer_core::annot::page_link_destinations;
-use pdfcer_core::outline::{Destination, DestinationReader, DestView};
+use pdfcer_annot::annot::page_link_destinations;
+use pdfcer_annot::outline::{Destination, DestinationReader, DestView};
 
 // Built ONCE per document. It flattens both named-destination
 // namespaces and the page map — O(document) — so building one per page
@@ -5533,12 +5533,12 @@ the way. Use `DestinationReader` for anything that navigates.
 ### 12.5 Signatures — census, coverage, and (`Pass 10.1`) integrity verification
 
 ```rust
-let census = pdfcer_core::signature::census(&doc);              // signature.rs
-let cov = pdfcer_core::signature::byte_range_coverage(&doc, /* … */);  // signature.rs
+let census = pdfcer_sign::signature::census(&doc);              // signature.rs
+let cov = pdfcer_sign::signature::byte_range_coverage(&doc, /* … */);  // signature.rs
 // Pass 10.1 — verification. `bytes` is the FILE the graph was loaded from
 // (`Document::bytes()`); the digest is over those bytes, not over objects.
-let verdicts = pdfcer_core::signature::verify_all(&doc.view(), doc.bytes());
-let one = pdfcer_core::signature::verify(&doc.view(), doc.bytes(), 0);   // Option<SignatureVerdict>
+let verdicts = pdfcer_sign::signature::verify_all(&doc.view(), doc.bytes());
+let one = pdfcer_sign::signature::verify(&doc.view(), doc.bytes(), 0);   // Option<SignatureVerdict>
 ```
 
 `SignatureCensus`, `SignatureImpact`, `ImpactBasis`,
@@ -5599,7 +5599,7 @@ The CLI is `verify-signatures`: exit 0 all verified, **12** any failed,
 ### 12.5a Trust anchors from an installed Acrobat (`Pass 10.2`, `trust_store`)
 
 Until `Pass 10.3`, the `trust` axis was always `NotChecked` for lack of a trust anchor set.
-`pdfcer_core::trust_store` (source: `crates/pdfcer-pkix/src/`, re-exported with
+`pdfcer_pkix::trust_store` (source: `crates/pdfcer-pkix/src/`, re-exported with
 `trust_chain`) supplies one by reading the AATL + EU-Trusted-List
 certificates an installed **Acrobat/Reader** has already downloaded into
 `addressbook.acrodata` — a `%PPKLITE-` COS file the existing tokenizer opens
@@ -5608,7 +5608,7 @@ decoder reads. **This is the anchor POOL only; it does not itself produce a
 verdict** (chain-building + revocation + clock are `Pass 10.3`).
 
 ```rust
-use pdfcer_core::trust_store::{self, SourceFilter};
+use pdfcer_pkix::trust_store::{self, SourceFilter};
 
 let set = trust_store::load_from_path(path)?;      // or load_from_bytes(Vec<u8>)
 let c = set.counts();                               // aatl / eutl / adbe / other / total
@@ -5687,7 +5687,7 @@ a pdfcer legal determination). A persistent opt-in setting exists: `settings::Ac
 ### 12.5c Revocation from CRLs and OCSP (`Pass 10.16`, `Pass 10.17`)
 
 ```rust
-use pdfcer_core::signature::{verify_all_with_revocation, Revocation, SuppliedRevocation};
+use pdfcer_sign::signature::{verify_all_with_revocation, Revocation, SuppliedRevocation};
 let supplied = SuppliedRevocation::new()
     .with_crl(crl_der)        // repeatable; DER CertificateList
     .with_ocsp(ocsp_der);     // repeatable; DER OCSPResponse or bare BasicOCSPResponse
@@ -5740,7 +5740,7 @@ The write half of §12.5c: `EditSession::add_validation_material` puts
 certificates, CRLs and OCSP responses into `/DSS` so the §12.5c verdict comes
 back `RevocationSource::Dss` with nothing supplied. Contract, errors and the
 `/P 1` override: `02-editing-and-saving.md` §1, "Embed validation material".
-Types: `pdfcer_core::sign::ltv::{ValidationMaterial, DssReport, MaterialKind}`.
+Types: `pdfcer_sign::sign::ltv::{ValidationMaterial, DssReport, MaterialKind}`.
 
 ### 12.6 ★ Document metadata — the honest gap
 
@@ -5774,9 +5774,9 @@ Three consequences a GUI must plan for:
 For a read-only properties dialog, the lowest-friction route is raw:
 
 ```rust
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::textstring::decode_text_string;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_fonts::textstring::decode_text_string;
 
 let producer = doc.trailer_entry(b"Info")
     .map(|o| doc.resolve(o))
@@ -5881,7 +5881,7 @@ document settings. A GUI shell owns the store and should reuse this rather
 than inventing its own.
 
 ```rust
-use pdfcer_core::settings::{self, Settings, StoreKind};
+use pdfcer_settings::{self as settings, Settings, StoreKind};
 
 let store = settings::resolve_store();              // pdfcer-settings/src/lib.rs
 let (cfg, report) = Settings::load(store.clone());   // pdfcer-settings/src/lib.rs
@@ -5964,7 +5964,7 @@ show them with `parse_image_memory` (`auto`, `default`, or a byte size in the
 `parse_byte_size` vocabulary) / `format_image_memory`, and `parse_pixel_cap`
 (`off`, `default`, or digits with optional `_`/`,` separators; error
 `PixelCapError { value }`) / `format_pixel_cap`, all `pub` in
-`pdfcer_core::settings`. Feed them to `pdfcer_host::decode_limits`.
+`pdfcer_settings`. Feed them to `pdfcer_host::decode_limits`.
 
 Two of these (`UnmappableCode`, `ActualTextPrecedence`) are consumed
 directly by `ExtractOptions` (§8.2), and `CmykJpegPolarity` by

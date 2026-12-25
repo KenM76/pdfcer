@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, XfaMaterializeOutcome, XfaSignatures};
-use pdfcer_core::fontinfo::FsTypeBits;
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::xfa::{
+use pdfcer_fonts::fontinfo::FsTypeBits;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_xfa::{
     FontEmbedding, FontProgramKind, LayoutOptions, MergeOptions, PaintOptions, XfaFace,
     XfaFaceSource, XfaFontProgram, XfaFonts, XfaImages, XfaLayout, layout_template_with,
     merge_data, read_template, read_xdp,
@@ -57,7 +57,7 @@ fn doc() -> Document {
 
 const UR3: &str = "<< /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached >>";
 
-fn laid_out(doc: &Document, fonts: &XfaFonts) -> (pdfcer_core::xfa::Template, XfaLayout) {
+fn laid_out(doc: &Document, fonts: &XfaFonts) -> (pdfcer_xfa::Template, XfaLayout) {
     let xdp = read_xdp(&doc.view()).unwrap().unwrap();
     let template = read_template(&xdp).unwrap().unwrap();
     let merged = merge_data(&template, &xdp, &MergeOptions::new()).unwrap();

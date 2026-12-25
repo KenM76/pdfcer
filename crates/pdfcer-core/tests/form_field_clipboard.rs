@@ -43,13 +43,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_core::formclip::{FieldClip, FieldPastePolicy, PasteTooltip};
-use pdfcer_core::forms::{self, ButtonKind, FieldType};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, ButtonKind, FieldType};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -147,7 +147,7 @@ fn a_pasted_field_keeps_the_appearance_string_quadding_and_length_limit() {
     );
     assert_eq!(
         pasted.quadding,
-        pdfcer_core::vartext::Quadding::Center,
+        pdfcer_fonts::vartext::Quadding::Center,
         "the /Q travelled, so a centred title-block field does not paste left-aligned",
     );
     assert_eq!(pasted.max_len, Some(12), "the /MaxLen travelled");
@@ -328,7 +328,7 @@ fn the_font_the_appearance_string_names_travels_with_the_field() {
 
     let field = field_named(&reloaded, "Imported").expect("the field parses back");
     let da = field.default_appearance.expect("a /DA");
-    let parsed = pdfcer_core::vartext::parse_default_appearance(&da).expect("well-formed /DA");
+    let parsed = pdfcer_fonts::vartext::parse_default_appearance(&da).expect("well-formed /DA");
     assert_eq!(parsed.font_name, b"TB".to_vec());
     let fonts = dr_fonts(&reloaded);
     let installed = reloaded
@@ -339,7 +339,7 @@ fn the_font_the_appearance_string_names_travels_with_the_field() {
         .clone();
     assert_eq!(
         installed.get(b"BaseFont"),
-        Some(&Object::Name(pdfcer_core::object::Name::from(
+        Some(&Object::Name(pdfcer_model::object::Name::from(
             b"Helvetica-Bold"
         ))),
         "and it is the SOURCE's font, not a substitute",
@@ -372,7 +372,7 @@ fn a_colliding_font_resource_name_is_renamed_and_the_appearance_string_rewritten
         .cloned();
     assert_eq!(
         rival,
-        Some(Object::Name(pdfcer_core::object::Name::from(b"Courier"))),
+        Some(Object::Name(pdfcer_model::object::Name::from(b"Courier"))),
         "precondition: the destination's /TB is a DIFFERENT font",
     );
 
@@ -398,7 +398,7 @@ fn a_colliding_font_resource_name_is_renamed_and_the_appearance_string_rewritten
             .as_dict()
             .and_then(|d| d.get(b"BaseFont"))
             .cloned(),
-        Some(Object::Name(pdfcer_core::object::Name::from(b"Courier"))),
+        Some(Object::Name(pdfcer_model::object::Name::from(b"Courier"))),
         "the destination's OWN /TB was not clobbered",
     );
     let fresh = fonts
@@ -411,7 +411,7 @@ fn a_colliding_font_resource_name_is_renamed_and_the_appearance_string_rewritten
             .as_dict()
             .and_then(|d| d.get(b"BaseFont"))
             .cloned(),
-        Some(Object::Name(pdfcer_core::object::Name::from(
+        Some(Object::Name(pdfcer_model::object::Name::from(
             b"Helvetica-Bold"
         ))),
     );

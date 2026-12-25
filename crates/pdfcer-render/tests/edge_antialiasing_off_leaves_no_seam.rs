@@ -8,8 +8,8 @@
 //! invisible. [`EdgeAntialiasing::Supersampled`] removes the seam and keeps
 //! edges smooth.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{EdgeAntialiasing, RenderOptions, RenderedPage, render_page_with};
 
 /// Two red rectangles sharing the edge x = 40.2, which lands mid-pixel at

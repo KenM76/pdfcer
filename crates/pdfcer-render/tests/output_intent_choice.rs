@@ -5,8 +5,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{BlendSpaceFrom, RenderOptions, page_composites_in_ink};
 
 /// A profile stream with `/N n`: `broken` gives it a `/FlateDecode` filter

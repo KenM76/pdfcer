@@ -37,3 +37,6 @@ pdfcer-forms.workspace = true
 # The separation policy and the writer's EOL settings.
 pdfcer-settings.workspace = true
 thiserror = "2"
+
+[dev-dependencies]
+pdfcer-sign.workspace = true

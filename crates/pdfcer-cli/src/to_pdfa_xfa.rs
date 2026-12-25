@@ -5,7 +5,7 @@
 use super::*;
 
 use pdfcer_core::edit::{EditSession, XfaSignatures};
-use pdfcer_core::xfa::{FieldOutput, FontEmbedding, PaintOptions, XfaFormKind, form_kind};
+use pdfcer_xfa::{FieldOutput, FontEmbedding, PaintOptions, XfaFormKind, form_kind};
 
 use crate::xfa_page::{disclose_fonts, lay_out, xfa_font_env};
 

@@ -7,15 +7,15 @@
 
 use std::collections::BTreeMap;
 
-use crate::content::ContentStream;
-use crate::document::Document;
 use crate::edit::{
     CommandKind, DocTitleSource, EditError, EditSession, FixPdfuaOptions, PdfuaFixup,
     PdfuaFixupOutcome,
 };
 use crate::pageops::tests_support::{build_pdf_bytes, stream};
 use crate::preflight::{PdfuaPart, validate_pdfua};
-use crate::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 const TAGGED: &str = "/Figure << /MCID 0 >> BDC 0 0 10 10 re f EMC";
 const XMP_TITLE: &str = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF \
@@ -81,7 +81,7 @@ fn saved(s: &EditSession) -> Document {
 
 fn page_content(d: &Document) -> String {
     let view = d.view();
-    let pages = crate::page_tree::pages(d).unwrap();
+    let pages = pdfcer_model::page_tree::pages(d).unwrap();
     let c = ContentStream::from_page(&view, &pages[0]).unwrap();
     String::from_utf8_lossy(&c.buf).into_owned()
 }
@@ -404,7 +404,7 @@ fn artifacts_never_wrap_a_form_chain_too_deep_to_read() {
     let text = page_content(&d);
     assert!(!text.contains("/Artifact"), "{text}");
     let claimed = crate::preflight::claimed_mcids(&d.view()).unwrap();
-    let page_id = crate::page_tree::pages(&d).unwrap()[0].id;
+    let page_id = pdfcer_model::page_tree::pages(&d).unwrap()[0].id;
     assert!(claimed.contains(&(page_id, 0)));
 }
 

@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use pdfcer_core::space_audit::{self, ObjectSpace, SpaceAudit, SpaceDiff};
+use pdfcer_optimize::space_audit::{self, ObjectSpace, SpaceAudit, SpaceDiff};
 
 use super::*;
 

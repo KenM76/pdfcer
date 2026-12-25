@@ -19,8 +19,8 @@ impl PasteHost for EditSession {
         at: crate::vector::Matrix,
         disclosures: &mut Vec<String>,
         pasted_ids: &mut std::collections::BTreeMap<
-            crate::dimension::DimensionId,
-            crate::dimension::DimensionId,
+            pdfcer_dimension::DimensionId,
+            pdfcer_dimension::DimensionId,
         >,
         anchored: &mut PastedAnchors,
     ) -> Result<(), EditError> {
@@ -38,12 +38,12 @@ impl PasteHost for EditSession {
     fn attach_pasted_anchors(
         &mut self,
         pasted: &std::collections::BTreeMap<
-            crate::dimension::DimensionId,
-            crate::dimension::DimensionId,
+            pdfcer_dimension::DimensionId,
+            pdfcer_dimension::DimensionId,
         >,
         anchored: &PastedAnchors,
         disclosures: &mut Vec<String>,
-    ) -> Result<Vec<crate::dimension::Resolved>, EditError> {
+    ) -> Result<Vec<pdfcer_dimension::Resolved>, EditError> {
         EditSession::attach_pasted_anchors(self, pasted, anchored, disclosures)
     }
 }

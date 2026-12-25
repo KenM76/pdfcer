@@ -9,10 +9,10 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::fontdata::Std14;
 use pdfcer_core::text_edit::{AddTextRequest, BlockHit, LineEnd, LineEndSource};
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_model::document::Document;
 
 fn session() -> EditSession {
     let path =

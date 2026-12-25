@@ -2,11 +2,11 @@
 //! appearance does (§12.7.3.3 variable text, Table 228 Comb/Multiline,
 //! Table 189 `/MK /R`), so an editor's caret sits on the drawn glyphs.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::vartext::text_width;
-use pdfcer_core::widget_draw::{FieldTextGeometry, WidgetAppearances};
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::text_width;
+use pdfcer_forms::widget_draw::{FieldTextGeometry, WidgetAppearances};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 
 const HELLO_LEFT: u32 = 4;
 const HELLO_CENTRE: u32 = 5;

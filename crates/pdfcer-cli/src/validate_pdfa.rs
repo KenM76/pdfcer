@@ -2,8 +2,8 @@
 
 use super::*;
 
-use pdfcer_core::font_unembed::PdfaClaim;
 use pdfcer_core::preflight::{self, PdfaLevel, PdfaReport, RunOptions};
+use pdfcer_fontsub::font_unembed::PdfaClaim;
 
 use crate::validation::{Validation, print_validation, validation_json};
 

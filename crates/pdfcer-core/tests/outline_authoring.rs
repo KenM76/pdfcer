@@ -38,12 +38,12 @@
 //! `outline.rs::a_well_formed_outline_reads_faithfully`, so if this file's
 //! premise ever breaks, that test says so first and names the fixture.
 
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::{DestView, Destination, Outline, RemoteTarget, read_outline};
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::outline::{DestView, Destination, Outline, RemoteTarget, read_outline};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 const OUTLINE_DIR: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -384,7 +384,7 @@ fn destinations_pdfcer_cannot_author_are_refused_by_name() {
             Destination::Page {
                 page_index: 0,
                 view: DestView::Unknown {
-                    fit: pdfcer_core::object::Name::from(b"FitSomething"),
+                    fit: pdfcer_model::object::Name::from(b"FitSomething"),
                 },
             },
             "unknown-fit",

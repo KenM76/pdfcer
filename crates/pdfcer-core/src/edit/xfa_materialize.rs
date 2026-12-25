@@ -4,7 +4,7 @@
 
 use super::FormsMut;
 use super::{EditError, EditSession};
-use crate::xfa::{BoundValue, LayoutPage, MergedForm, PaintOptions, Template, XfaFonts};
+use pdfcer_xfa::{BoundValue, LayoutPage, MergedForm, PaintOptions, Template, XfaFonts};
 
 pub use pdfcer_xfa::verbs::materialize::{XfaMaterializeOutcome, XfaSignatures};
 
@@ -26,13 +26,13 @@ impl EditSession {
 
 impl FormsMut<'_> {
     /// Replace a dynamic XFA form's placeholder pages with `pages`, laid out
-    /// from `template` (as [`crate::xfa::layout_template_with`] returns them
+    /// from `template` (as [`pdfcer_xfa::layout_template_with`] returns them
     /// for `fonts`) and drawn per `paint` in `fonts`, and remove the XFA
     /// layer. A signed form is refused
     /// unless `signatures` is [`XfaSignatures::Remove`]. One undo entry; committed at
     /// Save, never on open.
     ///
-    /// Each page is drawn by [`crate::xfa::paint_page_with`] with
+    /// Each page is drawn by [`pdfcer_xfa::paint_page_with`] with
     /// images as XObjects (ISO 32000-1 §8.9.7 limits inline images to
     /// 4 KB) and the document's `/XFAImages` resolved. It gets its own
     /// `/MediaBox`, `/CropBox`, `/Rotate 0` and `/Resources`, so nothing is

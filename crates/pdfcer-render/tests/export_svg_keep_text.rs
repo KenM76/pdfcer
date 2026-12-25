@@ -15,9 +15,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::addtext::{self, AddTextRequest};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderOptions;
 use pdfcer_render::font::FontData;
 use pdfcer_render::font::subset::plan_subset;

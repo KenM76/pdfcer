@@ -7,9 +7,9 @@
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 

@@ -49,11 +49,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot::{ReplyType, page_annotations};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::{ReplyType, page_annotations};
 use pdfcer_core::edit::{AnnotationDeletionRoute, EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -91,7 +91,7 @@ fn save_and_reload(s: &EditSession, _name: &str) -> Document {
     Document::from_bytes(bytes).expect("re-parse the saved bytes")
 }
 
-fn dict_of(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
+fn dict_of(doc: &Document, id: ObjId) -> pdfcer_model::object::Dict {
     match &doc.get(id).expect("object present").value {
         Object::Dict(d) => d.clone(),
         other => panic!("object {id} is not a dictionary: {other:?}"),
@@ -144,7 +144,7 @@ fn deleting_a_primary_takes_its_popup_and_unlinks_but_never_deletes_its_replies(
 
     // Five annotations survive: two replies, the ex-subordinate, two stamps.
     let doc = save_and_reload(&s, "primary-deleted.pdf");
-    let slots = pdfcer_core::page_tree::pages(&doc).expect("pages");
+    let slots = pdfcer_model::page_tree::pages(&doc).expect("pages");
     let after = page_annotations(&doc, slots[0].id);
     assert_eq!(
         after.len(),
@@ -619,11 +619,11 @@ fn p3_permits_deleting_a_comment_and_still_refuses_deleting_a_field() {
 /// where the gate's fixtures live.
 #[test]
 fn p3_permits_authoring_an_annotation_as_well_as_deleting_one() {
-    use pdfcer_core::annot_author::{Color, MarkupSpec};
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
 
     let mut s = session("annot/certified-p3.pdf");
     let spec = MarkupSpec::Square {
-        rect: pdfcer_core::page_tree::Rect {
+        rect: pdfcer_model::page_tree::Rect {
             llx: 10.0,
             lly: 10.0,
             urx: 60.0,

@@ -20,7 +20,7 @@ pub(crate) fn cmd_group_set_unit(
     mode: SaveMode,
     verify_undo: bool,
 ) -> u8 {
-    use pdfcer_core::dimension::{GroupId, Unit};
+    use pdfcer_dimension::{GroupId, Unit};
     let Some(unit) = Unit::parse(unit) else {
         eprintln!(
             "pdfcer: {}: unknown --unit `{unit}` (mm|cm|m|km|in|ft|ft-in|yd|mi)",

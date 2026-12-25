@@ -351,7 +351,7 @@ pub struct Attachment {
     /// `/Params /CreationDate` (§7.11.4), **raw and unparsed**.
     ///
     /// Stored as the decoded text of the string rather than a date type
-    /// for the same reason `pdfcer_core::annot::Annotation::mod_date` is: this
+    /// for the same reason `pdfcer_annot::annot::Annotation::mod_date` is: this
     /// crate has no shared §7.9.4 date type yet, and inventing a private
     /// one here would guarantee two parsers that disagree the day a second
     /// caller wants dates. Whoever adds the shared parser owns migrating
@@ -1009,7 +1009,7 @@ fn collect_page_level<G: ObjectGraph + ?Sized>(
 /// Preferring the one entry that can be decoded correctly is the only
 /// choice that is not arbitrary.
 ///
-/// **This belongs in `pdfcer_core::settings` as `filename_source`, and is not
+/// **This belongs in `pdfcer_settings` as `filename_source`, and is not
 /// there yet** — a choice the standard leaves open should be the
 /// operator's, not a constant. Recorded here so it is a known debt rather
 /// than an invisible hard-code.

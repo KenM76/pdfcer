@@ -2,7 +2,7 @@
 
 use super::FormsMut;
 use super::{EditError, RichFillOutcome};
-use crate::richtext::{self, FlatText, Run};
+use pdfcer_forms::richtext::{self, FlatText, Run};
 
 impl FormsMut<'_> {
     /// **Fill a rich-text field from styled runs** (§12.7.3.4): exactly
@@ -23,7 +23,7 @@ impl FormsMut<'_> {
     ///
     /// ```no_run
     /// # use pdfcer_core::edit::EditSession;
-    /// use pdfcer_core::richtext::{FlatText, Run, Style};
+    /// use pdfcer_forms::richtext::{FlatText, Run, Style};
     /// # fn demo(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
     /// let bold = Style { weight: Some(700), ..Style::default() };
     /// let runs = [

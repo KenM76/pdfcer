@@ -29,12 +29,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
 use pdfcer_core::text_edit::{EditError, EditOptions, EditRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -50,13 +50,13 @@ fn session(name: &str) -> EditSession {
 fn saved(s: &EditSession) -> (String, String) {
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let page = &pages[0];
-    let text = pdfcer_core::text_extract::extract_page(
+    let text = pdfcer_text::text_extract::extract_page(
         &doc,
         page,
         0,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .unwrap();
     let joined: String = text

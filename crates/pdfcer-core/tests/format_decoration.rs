@@ -3,13 +3,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::decoration::{DecorationSet, StrikeSource, page_decorations};
 use pdfcer_core::text_edit::{FormatError, FormatOptions, FormatRequest};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 const TWO_RUNS: &str = "BT /F1 12 Tf 1 0 0 1 72 700 Tm (Hello) Tj 1 0 0 1 200 700 Tm (World) Tj ET";
 
@@ -84,7 +84,7 @@ fn saved(s: &EditSession) -> Document {
 }
 
 fn content(doc: &Document) -> String {
-    let pages = pdfcer_core::page_tree::pages(doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(doc).unwrap();
     let cs = ContentStream::from_page(&doc.view(), &pages[0]).unwrap();
     String::from_utf8(cs.buf).unwrap()
 }
@@ -156,7 +156,7 @@ fn the_read_reports_decorated_glyphs_only() {
     let mut s = session(TWO_RUNS);
     decorate(&mut s, "orl", DecorationSet::STRIKETHROUGH).unwrap();
     let doc = saved(&s);
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let decorations = page_decorations(&doc.view(), &pages[0]).unwrap();
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(&doc, &pages[0], 0, &opts).unwrap();
@@ -203,7 +203,7 @@ fn clearing_part_of_a_decoration_splits_it() {
     let doc = saved(&s);
     let text = content(&doc);
     assert_eq!(rules(&text).len(), 2, "{text}");
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let decorations = page_decorations(&doc.view(), &pages[0]).unwrap();
     let ids: Vec<u32> = decorations.spans.iter().map(|d| d.id).collect();
     assert_eq!(ids.len(), 2, "{text}");

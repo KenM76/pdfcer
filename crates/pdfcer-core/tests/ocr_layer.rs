@@ -1,6 +1,6 @@
 //! # `Pass 71.0` integration test — the OCR sandwich, end to end
 //!
-//! Drives [`pdfcer_core::ocr::layer::add_ocr_layer`] over the committed
+//! Drives [`pdfcer_ocr::layer::add_ocr_layer`] over the committed
 //! `fixtures/synthetic/addtext/` fixtures (provenance: that directory's
 //! `PROVENANCE.md`) and asserts the four properties that make an OCR text
 //! layer *correct* rather than merely *present*:
@@ -39,11 +39,11 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::ocr::layer::{OcrLayerError, OcrLayerOptions, add_ocr_layer};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_ocr::layer::{OcrLayerError, OcrLayerOptions, add_ocr_layer};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -381,8 +381,8 @@ fn the_disclosure_report_is_populated() {
 /// selected and edited as such.
 #[test]
 fn each_recognised_line_reads_back_as_one_run_and_lines_group_into_a_paragraph() {
-    use pdfcer_core::block_layout::{LayoutOptions, analyze_layout};
     use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
+    use pdfcer_text::block_layout::{LayoutOptions, analyze_layout};
 
     let line = |y: f64, words: [(&str, f64, f64); 3]| {
         words.map(|(t, x0, x1)| word(t, x0, y, x1, y + 12.0))

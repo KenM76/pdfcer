@@ -21,11 +21,11 @@
 //! compatible with Acrobat, it would inflate a 5.6 MB drawing per stamp, and
 //! it would pick a resolution nobody asked for.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::{Name, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 /// A one-page document `width` x `height`, with `extra` spliced into the page
 /// dictionary and `body` as its content stream.
@@ -223,11 +223,11 @@ fn annotations_on_the_stamp_page_are_counted_not_carried() {
     prep.annotations_mut()
         .add_text_annotation(
             0,
-            &pdfcer_core::annot_author::TextAnnotSpec::Sticky {
+            &pdfcer_forms::annot_author::TextAnnotSpec::Sticky {
                 rect: rect(10.0, 10.0, 20.0, 20.0),
-                icon: pdfcer_core::annot_author::StickyIcon::Note,
+                icon: pdfcer_forms::annot_author::StickyIcon::Note,
                 contents: "a comment on the stamp page".to_owned(),
-                color: pdfcer_core::annot_author::Color::Rgb(1.0, 1.0, 0.0),
+                color: pdfcer_forms::annot_author::Color::Rgb(1.0, 1.0, 0.0),
                 open: false,
             },
         )

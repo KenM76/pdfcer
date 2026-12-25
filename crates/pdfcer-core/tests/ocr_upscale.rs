@@ -1,9 +1,9 @@
 //! `ocr::upscale`: PIL-exact resampling, the refusals, and mapping words
 //! found on the enlarged image back.
 
-use pdfcer_core::ocr::RecognizedWord;
-use pdfcer_core::ocr::upscale::{MAX_FACTOR, Upscale, UpscaleError, UpscaleFilter, upscale_grey};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_ocr::RecognizedWord;
+use pdfcer_ocr::upscale::{MAX_FACTOR, Upscale, UpscaleError, UpscaleFilter, upscale_grey};
 
 const PX: [u8; 15] = [
     0, 50, 100, 200, 255, 10, 20, 30, 40, 50, 255, 0, 255, 0, 128,

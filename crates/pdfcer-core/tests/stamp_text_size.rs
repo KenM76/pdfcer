@@ -31,18 +31,18 @@
 //! for this question** (§12.7.3.3) on `/FreeText`, the annotation with the
 //! identical problem.
 
-use pdfcer_core::annot_author::{
+use pdfcer_forms::annot_author::{
     StampFit, StampName, StampStyle, TextAnnotSpec, build_text_annotation,
 };
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 
 fn spec(rect: Rect, label: &str, style: StampStyle) -> TextAnnotSpec {
     TextAnnotSpec::Stamp {
         rect,
         name: StampName::Draft,
         label: Some(label.to_owned()),
-        color: pdfcer_core::annot_author::Color::Gray(0.0),
+        color: pdfcer_forms::annot_author::Color::Gray(0.0),
         style,
     }
 }
@@ -268,8 +268,8 @@ fn clip_to_box_keeps_both_and_is_the_reported_behaviour() {
 ///    shape on a family of three routes.
 #[test]
 fn stretching_a_stamp_keeps_its_text_size() {
-    use pdfcer_core::document::Document;
     use pdfcer_core::edit::{EditSession, ResizeOptions};
+    use pdfcer_model::document::Document;
 
     let doc = Document::load(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -330,12 +330,12 @@ fn stretching_a_stamp_keeps_its_text_size() {
 /// memory and lost on save would satisfy an in-memory assertion and fail the
 /// operator.
 fn stamp_tf_size(session: &pdfcer_core::edit::EditSession) -> f64 {
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_model::writer::SaveOptions;
 
     let (bytes, _) = session
         .to_full_bytes(&SaveOptions::default())
         .expect("the session saves");
-    let doc = pdfcer_core::document::Document::from_bytes(bytes).expect("and reopens");
+    let doc = pdfcer_model::document::Document::from_bytes(bytes).expect("and reopens");
 
     for io in doc.objects() {
         let Some(annot) = io.value.as_dict() else {
@@ -357,8 +357,8 @@ fn stamp_tf_size(session: &pdfcer_core::edit::EditSession) -> f64 {
         let Some(raw) = stream.data_span.slice(doc.bytes()) else {
             continue;
         };
-        let decoded =
-            pdfcer_core::filters::decode_stream(&stream.dict, raw).unwrap_or_else(|_| raw.to_vec());
+        let decoded = pdfcer_model::filters::decode_stream(&stream.dict, raw)
+            .unwrap_or_else(|_| raw.to_vec());
         return baked_size(&decoded);
     }
     panic!("no /Stamp annotation with a baked appearance in the saved document");
@@ -392,7 +392,7 @@ fn a_shrunk_label_reports_the_size_it_was_shrunk_to() {
     );
     assert_eq!(fit.token(), "label_shrunk");
     match fit {
-        pdfcer_core::annot_author::StampLabelFit::LabelShrunk { size, requested } => {
+        pdfcer_forms::annot_author::StampLabelFit::LabelShrunk { size, requested } => {
             assert_eq!(requested, 12.0, "what was asked for");
             assert!(size < 12.0, "what was drawn, got {size}");
             // The reported size is the size on the page, not an
@@ -450,7 +450,7 @@ fn a_clipped_label_reports_what_is_not_on_the_page() {
     assert!(fit.is_inference());
     assert_eq!(fit.token(), "label_clipped");
     match fit {
-        pdfcer_core::annot_author::StampLabelFit::LabelClipped {
+        pdfcer_forms::annot_author::StampLabelFit::LabelClipped {
             size,
             hidden_chars,
             overflow,
@@ -482,7 +482,7 @@ fn a_grown_box_reports_the_width_it_grew_to() {
     let fit = a.stamp_label_fit.expect("a stamp reports its fit");
     assert_eq!(fit.token(), "box_grown");
     match fit {
-        pdfcer_core::annot_author::StampLabelFit::BoxGrown { width, size } => {
+        pdfcer_forms::annot_author::StampLabelFit::BoxGrown { width, size } => {
             assert_eq!(size, 12.0, "growing the box does not resize the label");
             assert!(width > drawn.width());
             // The reported width IS the written rectangle's width. Compared
@@ -513,10 +513,10 @@ fn a_freetext_has_no_stamp_fit_to_report() {
             ury: 160.0,
         },
         text: "hello".to_owned(),
-        font: pdfcer_core::fontdata::Std14::Helvetica,
+        font: pdfcer_fonts::fontdata::Std14::Helvetica,
         font_size: 12.0,
-        color: pdfcer_core::vartext::TextColor::Gray(0.0),
-        quadding: pdfcer_core::vartext::Quadding::Left,
+        color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+        quadding: pdfcer_fonts::vartext::Quadding::Left,
         multiline: false,
         border: None,
         border_width: 1.0,

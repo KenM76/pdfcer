@@ -62,7 +62,7 @@ pub(crate) struct DimensionAddArgs<'a> {
 
 /// `dimension-add` — author a scaled dimension additively (Pass 12.M2).
 pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
-    use pdfcer_core::dimension::{DimensionKind, GroupId, fit_circle_taubin};
+    use pdfcer_dimension::{DimensionKind, GroupId, fit_circle_taubin};
     let &DimensionAddArgs {
         input,
         page,
@@ -90,7 +90,7 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
     // than defaulted here, so the CLI and the GUI slider cannot disagree
     // about when two lines count as parallel.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
 
     let Some(pts) = parse_dim_points(points) else {
@@ -176,11 +176,11 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
             }
         }
         // The two-line mode: the reading and the authoring live in
-        // `pdfcer_core::dimension::two_lines`, shared with the GUI gesture, so
+        // `pdfcer_dimension::two_lines`, shared with the GUI gesture, so
         // both shells author the same ce dimension from the same geometry.
         DimKindArg::TwoLines => {
-            use pdfcer_core::dimension::{TwoLinePlacement, author_from_two_lines};
             use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
+            use pdfcer_dimension::{TwoLinePlacement, author_from_two_lines};
             let [a1, a2, b1, b2, ..] = pts.as_slice() else {
                 eprintln!(
                     "pdfcer: {}: --kind two-lines needs FOUR points — two for each \
@@ -357,11 +357,11 @@ pub(crate) enum StylePolicyArg {
 
 impl StylePolicyArg {
     /// The core style policy this word names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::settings::StylePolicy {
+    pub(crate) const fn to_core(self) -> pdfcer_settings::StylePolicy {
         match self {
-            Self::Auto => pdfcer_core::settings::StylePolicy::Auto,
-            Self::Warn => pdfcer_core::settings::StylePolicy::Warn,
-            Self::Refuse => pdfcer_core::settings::StylePolicy::Refuse,
+            Self::Auto => pdfcer_settings::StylePolicy::Auto,
+            Self::Warn => pdfcer_settings::StylePolicy::Warn,
+            Self::Refuse => pdfcer_settings::StylePolicy::Refuse,
         }
     }
 }
@@ -398,10 +398,10 @@ pub(crate) enum StandardArg {
 
 impl StandardArg {
     /// The core drafting standard this word names.
-    pub(crate) fn to_core(self) -> pdfcer_core::dimension::DimStandard {
+    pub(crate) fn to_core(self) -> pdfcer_dimension::DimStandard {
         match self {
-            Self::Ansi => pdfcer_core::dimension::DimStandard::Ansi,
-            Self::Iso => pdfcer_core::dimension::DimStandard::Iso,
+            Self::Ansi => pdfcer_dimension::DimStandard::Ansi,
+            Self::Iso => pdfcer_dimension::DimStandard::Iso,
         }
     }
 }
@@ -437,11 +437,11 @@ pub(crate) fn cmd_group_rename(
     let was = session
         .dimensions()
         .dimension_model()
-        .group(pdfcer_core::dimension::GroupId(group))
+        .group(pdfcer_dimension::GroupId(group))
         .map_or_else(String::new, |g| g.name.clone());
     if let Err(err) = session
         .dimensions_mut()
-        .rename_dimension_group(pdfcer_core::dimension::GroupId(group), name)
+        .rename_dimension_group(pdfcer_dimension::GroupId(group), name)
     {
         return report_edit_error(input, &err);
     }
@@ -518,7 +518,7 @@ pub(crate) fn cmd_group_delete(args: &GroupDeleteArgs) -> u8 {
             return exit::EDIT_REFUSED;
         }
         (GroupDeletionArg::Reassign, Some(to)) => {
-            GroupDeletion::Reassign(pdfcer_core::dimension::GroupId(to))
+            GroupDeletion::Reassign(pdfcer_dimension::GroupId(to))
         }
         (GroupDeletionArg::Reassign, None) => {
             eprintln!(
@@ -534,7 +534,7 @@ pub(crate) fn cmd_group_delete(args: &GroupDeleteArgs) -> u8 {
     };
     let moved = match session
         .dimensions_mut()
-        .delete_dimension_group_with(pdfcer_core::dimension::GroupId(args.group), policy)
+        .delete_dimension_group_with(pdfcer_dimension::GroupId(args.group), policy)
     {
         Ok(n) => n,
         Err(err) => return report_edit_error(args.input, &err),
@@ -601,14 +601,14 @@ pub(crate) fn cmd_dimension_group(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let id = pdfcer_core::dimension::DimensionId(dimension);
+    let id = pdfcer_dimension::DimensionId(dimension);
     let before = session
         .dimensions()
         .dimension_display(id)
         .map_or_else(String::new, |m| m.text);
     if let Err(err) = session
         .dimensions_mut()
-        .set_dimension_group(id, pdfcer_core::dimension::GroupId(group))
+        .set_dimension_group(id, pdfcer_dimension::GroupId(group))
     {
         return report_edit_error(input, &err);
     }
@@ -670,7 +670,7 @@ pub(crate) fn cmd_group_set_standard(
     };
     let members = match session
         .dimensions_mut()
-        .set_group_standard(pdfcer_core::dimension::GroupId(group), standard.to_core())
+        .set_group_standard(pdfcer_dimension::GroupId(group), standard.to_core())
     {
         Ok(n) => n,
         Err(err) => return report_edit_error(input, &err),
@@ -835,7 +835,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
             );
             return exit::RUNTIME_ERROR;
         };
-        let annots = pdfcer_core::annot::page_annotations(&session.graph(), slot.id);
+        let annots = pdfcer_annot::annot::page_annotations(&session.graph(), slot.id);
         let Some(annot) = annots.get(args.annot) else {
             eprintln!(
                 "pdfcer: {}: page {} has no annotation at index {} — it has {} (indices 0..{})",
@@ -860,7 +860,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
     };
 
     let rect_token =
-        |r: &pdfcer_core::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
+        |r: &pdfcer_model::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
 
     if args.dry_run {
         let annots = session.annotation_shapes();
@@ -1117,7 +1117,7 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
             );
             return exit::RUNTIME_ERROR;
         };
-        let annots = pdfcer_core::annot::page_annotations(&session.graph(), slot.id);
+        let annots = pdfcer_annot::annot::page_annotations(&session.graph(), slot.id);
         let Some(annot) = annots.get(args.annot) else {
             eprintln!(
                 "pdfcer: {}: page {} has no annotation at index {} — it has {} (indices 0..{})",
@@ -1142,7 +1142,7 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
     };
 
     let rect_token =
-        |r: &pdfcer_core::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
+        |r: &pdfcer_model::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
 
     if args.dry_run {
         let f = match session
@@ -1291,8 +1291,8 @@ pub(crate) struct DimensionVertexArgs<'a> {
 /// verb — so a dry run that says "this will work" and a real run that then
 /// refuses is not a state this command can reach.
 pub(crate) fn cmd_dimension_vertex(args: &DimensionVertexArgs<'_>) -> u8 {
-    use pdfcer_core::dimension::DimensionId;
     use pdfcer_core::edit::VertexEdit;
+    use pdfcer_dimension::DimensionId;
 
     let id = DimensionId(args.dimension);
     let edit = match args.op {
@@ -1429,7 +1429,7 @@ pub(crate) fn cmd_dimension_rotate(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let id = pdfcer_core::dimension::DimensionId(dimension);
+    let id = pdfcer_dimension::DimensionId(dimension);
 
     let before = session
         .dimensions()
@@ -1510,7 +1510,7 @@ pub(crate) fn cmd_dimension_offset(args: &DimensionOffsetArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     if let Err(err) = session.dimensions_mut().place_dimension(
-        pdfcer_core::dimension::DimensionId(args.dimension),
+        pdfcer_dimension::DimensionId(args.dimension),
         args.offset,
         args.text_along,
     ) {
@@ -1575,7 +1575,7 @@ pub(crate) fn cmd_dimension_display(
         Err(code) => return code,
     };
     if let Err(err) = session.dimensions_mut().set_dimension_display(
-        pdfcer_core::dimension::DimensionId(dimension),
+        pdfcer_dimension::DimensionId(dimension),
         show.show_diameter(),
     ) {
         return report_edit_error(input, &err);
@@ -1636,7 +1636,7 @@ pub(crate) fn cmd_dimension_extension_gap(args: &DimensionExtensionGapArgs<'_>) 
         Err(code) => return code,
     };
     if let Err(err) = session.dimensions_mut().set_dimension_extension_gap(
-        pdfcer_core::dimension::DimensionId(args.dimension),
+        pdfcer_dimension::DimensionId(args.dimension),
         args.end.to_core(),
         args.gap,
     ) {
@@ -1707,10 +1707,10 @@ pub(crate) fn cmd_dimension_label(
         Err(code) => return code,
     };
     let label = label.map(caption_text::unescape);
-    let change = match session.dimensions_mut().set_dimension_label(
-        pdfcer_core::dimension::DimensionId(dimension),
-        label.as_deref(),
-    ) {
+    let change = match session
+        .dimensions_mut()
+        .set_dimension_label(pdfcer_dimension::DimensionId(dimension), label.as_deref())
+    {
         Ok(change) => change,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -1755,7 +1755,7 @@ pub(crate) fn cmd_dimension_label(
 /// draws beyond the WinAnsi characters, one `<char> U+<hex> <name>` line
 /// each, so a script or a palette can offer exactly what prints.
 pub(crate) fn cmd_dimension_symbols() -> u8 {
-    for s in pdfcer_core::dimension::caption_symbols::symbols() {
+    for s in pdfcer_dimension::caption_symbols::symbols() {
         println!("{} U+{:04X} {}", s.ch, u32::from(s.ch), s.name);
     }
     0
@@ -1782,7 +1782,7 @@ pub(crate) fn cmd_dimension_delete(
     };
     if let Err(err) = session
         .dimensions_mut()
-        .delete_dimension(pdfcer_core::dimension::DimensionId(dimension))
+        .delete_dimension(pdfcer_dimension::DimensionId(dimension))
     {
         return report_edit_error(input, &err);
     }
@@ -1879,7 +1879,7 @@ pub(crate) enum StylePropArg {
     CentreMarkLineFont,
 }
 
-/// The terminator forms, mirrored from `pdfcer_core::dimension::ArrowForm`.
+/// The terminator forms, mirrored from `pdfcer_dimension::ArrowForm`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum ArrowFormArg {
     /// Solid filled triangle - ANSI/ASME mechanical practice, the default.
@@ -1896,8 +1896,8 @@ pub(crate) enum ArrowFormArg {
 
 impl ArrowFormArg {
     /// The core arrowhead form this word names.
-    pub(crate) fn to_core(self) -> pdfcer_core::dimension::ArrowForm {
-        use pdfcer_core::dimension::ArrowForm as F;
+    pub(crate) fn to_core(self) -> pdfcer_dimension::ArrowForm {
+        use pdfcer_dimension::ArrowForm as F;
         match self {
             Self::Filled => F::Filled,
             Self::Open => F::Open,
@@ -1908,7 +1908,7 @@ impl ArrowFormArg {
     }
 }
 
-/// The decimal marker, mirrored from `pdfcer_core::dimension::DecimalMarker`.
+/// The decimal marker, mirrored from `pdfcer_dimension::DecimalMarker`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum DecimalMarkerArg {
     /// 1.5 - ANSI/ASME practice.
@@ -1919,10 +1919,10 @@ pub(crate) enum DecimalMarkerArg {
 
 impl DecimalMarkerArg {
     /// The core decimal marker this word names.
-    pub(crate) fn to_core(self) -> pdfcer_core::dimension::DecimalMarker {
+    pub(crate) fn to_core(self) -> pdfcer_dimension::DecimalMarker {
         match self {
-            Self::Point => pdfcer_core::dimension::DecimalMarker::Point,
-            Self::Comma => pdfcer_core::dimension::DecimalMarker::Comma,
+            Self::Point => pdfcer_dimension::DecimalMarker::Point,
+            Self::Comma => pdfcer_dimension::DecimalMarker::Comma,
         }
     }
 }
@@ -1977,12 +1977,12 @@ pub(crate) struct DimensionStyleArgs<'a> {
 /// Parse a colour that may name its device space: `MODEL:comps`
 /// (`gray:0.5`, `rgb:1,0,0`, `cmyk:0,1,1,0`), or [`parse_style_color`]'s
 /// `r,g,b` / `#rrggbb` as DeviceRGB.
-pub(crate) fn parse_device_color(spec: &str) -> Result<pdfcer_core::annot_author::Color, String> {
+pub(crate) fn parse_device_color(spec: &str) -> Result<pdfcer_forms::annot_author::Color, String> {
     if !spec.contains(':') {
-        return parse_style_color(spec).map(pdfcer_core::annot_author::Color::from);
+        return parse_style_color(spec).map(pdfcer_forms::annot_author::Color::from);
     }
     crate::text_format::parse_set_color(spec)
-        .map(|fill| pdfcer_core::annot_author::Color::from(&fill))
+        .map(|fill| pdfcer_forms::annot_author::Color::from(&fill))
         .map_err(|e| {
             e.trim_start_matches("--set-color")
                 .trim_start_matches(": ")
@@ -2057,7 +2057,7 @@ pub(crate) fn cmd_group_style(args: &GroupStyleArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let gid = pdfcer_core::dimension::GroupId(args.group);
+    let gid = pdfcer_dimension::GroupId(args.group);
     // Read-modify-write: flags not given must leave the existing value alone,
     // so the operator can set one property without knowing the other four.
     let Some(current) = session
@@ -2074,7 +2074,7 @@ pub(crate) fn cmd_group_style(args: &GroupStyleArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
     let mut style = if args.reset {
-        pdfcer_core::dimension::GroupStyle::default()
+        pdfcer_dimension::GroupStyle::default()
     } else {
         current
     };
@@ -2162,18 +2162,18 @@ pub(crate) struct ResolvedAppearance {
     pub(crate) text_height: Option<f64>,
     pub(crate) line_width: Option<f64>,
     pub(crate) arrow_length: Option<f64>,
-    pub(crate) arrow_form: Option<pdfcer_core::dimension::ArrowForm>,
-    pub(crate) color: Option<pdfcer_core::annot_author::Color>,
-    pub(crate) tolerance: Option<pdfcer_core::dimension::Tolerance>,
+    pub(crate) arrow_form: Option<pdfcer_dimension::ArrowForm>,
+    pub(crate) color: Option<pdfcer_forms::annot_author::Color>,
+    pub(crate) tolerance: Option<pdfcer_dimension::Tolerance>,
     pub(crate) tolerance_places: Option<u32>,
-    pub(crate) dash: Option<pdfcer_core::dimension::LineTypeRef>,
+    pub(crate) dash: Option<pdfcer_dimension::LineTypeRef>,
     pub(crate) line_type_scale: Option<f64>,
     pub(crate) opacity: Option<f64>,
-    pub(crate) centre_mark_size: Option<pdfcer_core::dimension::CentreMarkSize>,
+    pub(crate) centre_mark_size: Option<pdfcer_dimension::CentreMarkSize>,
     /// The circle-stroke fields given; unset ones leave the tier's alone.
-    pub(crate) circle: pdfcer_core::dimension::PartStroke,
+    pub(crate) circle: pdfcer_dimension::PartStroke,
     /// The centre-stroke fields given; unset ones leave the tier's alone.
-    pub(crate) centre: pdfcer_core::dimension::CentreStyle,
+    pub(crate) centre: pdfcer_dimension::CentreStyle,
 }
 
 /// Validate the appearance flags and convert them to core types.
@@ -2217,7 +2217,7 @@ pub(crate) fn apply_appearance(a: &AppearanceArgs) -> Result<ResolvedAppearance,
             .as_deref()
             .map(parse_centre_mark_size)
             .transpose()?,
-        circle: pdfcer_core::dimension::PartStroke::FOLLOW
+        circle: pdfcer_dimension::PartStroke::FOLLOW
             .with_line_type(a.circle_dash.as_deref().map(parse_dash).transpose()?)
             .with_width(
                 a.circle_width
@@ -2238,8 +2238,8 @@ pub(crate) fn apply_appearance(a: &AppearanceArgs) -> Result<ResolvedAppearance,
 /// `fixed:<points>`.
 pub(crate) fn parse_centre_mark_size(
     spec: &str,
-) -> Result<pdfcer_core::dimension::CentreMarkSize, String> {
-    pdfcer_core::dimension::CentreMarkSize::parse(spec).ok_or_else(|| {
+) -> Result<pdfcer_dimension::CentreMarkSize, String> {
+    pdfcer_dimension::CentreMarkSize::parse(spec).ok_or_else(|| {
         format!(
             "--centre-mark-size `{spec}` is not a size: use text:<multiple of the text height> (e.g. text:0.5) or fixed:<points> (e.g. fixed:4), positive"
         )
@@ -2248,8 +2248,8 @@ pub(crate) fn parse_centre_mark_size(
 
 /// Parse a `--dash` spec: a line-type name, `solid`, or comma-separated run
 /// lengths in points.
-pub(crate) fn parse_dash(spec: &str) -> Result<pdfcer_core::dimension::LineTypeRef, String> {
-    use pdfcer_core::dimension::{DimDash, LineType, LineTypeRef, MAX_DASH_RUNS};
+pub(crate) fn parse_dash(spec: &str) -> Result<pdfcer_dimension::LineTypeRef, String> {
+    use pdfcer_dimension::{DimDash, LineType, LineTypeRef, MAX_DASH_RUNS};
     let s = spec.trim();
     if s.eq_ignore_ascii_case("solid") {
         return Ok(LineTypeRef::Custom(DimDash::SOLID));
@@ -2298,8 +2298,8 @@ pub(crate) fn parse_dash(spec: &str) -> Result<pdfcer_core::dimension::LineTypeR
 /// Every parse runs through `Tolerance::validate`, so a refusal here says the
 /// same thing the core API would say rather than a second, differently-worded
 /// approximation of it.
-pub(crate) fn parse_tolerance(spec: &str) -> Result<pdfcer_core::dimension::Tolerance, String> {
-    use pdfcer_core::dimension::Tolerance;
+pub(crate) fn parse_tolerance(spec: &str) -> Result<pdfcer_dimension::Tolerance, String> {
+    use pdfcer_dimension::Tolerance;
     let s = spec.trim();
     let (head, rest) = s.split_once(':').map_or((s, ""), |(h, r)| (h, r));
     let num = |t: &str| -> Result<f64, String> {
@@ -2355,7 +2355,7 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let did = pdfcer_core::dimension::DimensionId(args.dimension);
+    let did = pdfcer_dimension::DimensionId(args.dimension);
     let Some(current) = session
         .dimensions()
         .dimension_model()
@@ -2370,7 +2370,7 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
     let mut style = if args.reset {
-        pdfcer_core::dimension::StyleOverrides::default()
+        pdfcer_dimension::StyleOverrides::default()
     } else {
         current
     };
@@ -2406,7 +2406,7 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         }
     }
     if let Some(token) = args.unit {
-        let Some(unit) = pdfcer_core::dimension::Unit::parse(token) else {
+        let Some(unit) = pdfcer_dimension::Unit::parse(token) else {
             eprintln!(
                 "pdfcer: {}: unknown --unit `{token}` (mm|cm|m|km|in|ft|ft-in|yd|mi)",
                 args.input.display()
@@ -2416,10 +2416,10 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
         style.unit = Some(unit);
     }
     if let Some(places) = args.places {
-        style.fraction = Some(pdfcer_core::dimension::FractionMode::Decimal { places });
+        style.fraction = Some(pdfcer_dimension::FractionMode::Decimal { places });
     }
     if let Some(denominator) = args.denominator {
-        style.fraction = Some(pdfcer_core::dimension::FractionMode::Fraction {
+        style.fraction = Some(pdfcer_dimension::FractionMode::Fraction {
             denominator,
             reduce: args.reduce,
         });
@@ -2472,7 +2472,7 @@ pub(crate) fn cmd_dimension_style(args: &DimensionStyleArgs<'_>) -> u8 {
 
 /// `dimension-list` — inventory the stored dimension model (read-only).
 pub(crate) fn cmd_dimension_list(input: &Path, show_style: bool) -> u8 {
-    use pdfcer_core::dimension::{DimensionKind, ScaleState};
+    use pdfcer_dimension::{DimensionKind, ScaleState};
 
     let doc = match open_for_read(input) {
         Ok(doc) => doc,
@@ -2665,8 +2665,8 @@ pub(crate) fn cmd_dimension_list(input: &Path, show_style: bool) -> u8 {
             let Some(group) = model.group(d.group) else {
                 continue;
             };
-            let resolved = pdfcer_core::dimension::resolve_style(group, &d.style);
-            let prov = pdfcer_core::dimension::style_provenance(group, &d.style);
+            let resolved = pdfcer_dimension::resolve_style(group, &d.style);
+            let prov = pdfcer_dimension::style_provenance(group, &d.style);
             let [c0, c1, c2, c3, c4, c5, c6, c7, c8] = centre_style_values(&resolved);
             let values: [(&str, String); 27] = [
                 ("unit", resolved.format.unit.token().to_owned()),
@@ -2733,15 +2733,15 @@ pub(crate) fn opt_num(v: Option<f64>) -> String {
 
 /// A line type's token, or custom runs as [`format_dash`]: the vocabulary
 /// `--dash` accepts back.
-pub(crate) fn format_line_type(t: pdfcer_core::dimension::LineTypeRef) -> String {
+pub(crate) fn format_line_type(t: pdfcer_dimension::LineTypeRef) -> String {
     match t {
-        pdfcer_core::dimension::LineTypeRef::Named(n) => n.token().to_owned(),
-        pdfcer_core::dimension::LineTypeRef::Custom(d) => format_dash(d),
+        pdfcer_dimension::LineTypeRef::Named(n) => n.token().to_owned(),
+        pdfcer_dimension::LineTypeRef::Custom(d) => format_dash(d),
     }
 }
 
 /// A dash pattern in the vocabulary `--dash` accepts back.
-pub(crate) fn format_dash(d: pdfcer_core::dimension::DimDash) -> String {
+pub(crate) fn format_dash(d: pdfcer_dimension::DimDash) -> String {
     if d.is_solid() {
         return "solid".to_owned();
     }
@@ -2753,14 +2753,14 @@ pub(crate) fn format_dash(d: pdfcer_core::dimension::DimDash) -> String {
 }
 
 /// A colour as `r,g,b`, or `-` when unset.
-pub(crate) fn opt_color(c: Option<pdfcer_core::annot_author::Color>) -> String {
+pub(crate) fn opt_color(c: Option<pdfcer_forms::annot_author::Color>) -> String {
     c.map_or_else(|| "-".to_owned(), fmt_color)
 }
 
 /// A colour in the form `--color` reads back: `r,g,b` for DeviceRGB (the
 /// form every earlier release printed), `gray:v` or `cmyk:c,m,y,k` otherwise.
-pub(crate) fn fmt_color(c: pdfcer_core::annot_author::Color) -> String {
-    use pdfcer_core::annot_author::Color;
+pub(crate) fn fmt_color(c: pdfcer_forms::annot_author::Color) -> String {
+    use pdfcer_forms::annot_author::Color;
     match c {
         Color::Rgb(r, g, b) => format!("{r},{g},{b}"),
         Color::Gray(v) => format!("gray:{v}"),
@@ -2782,8 +2782,8 @@ pub(crate) fn fmt_num(v: f64) -> String {
 
 /// A tolerance in the exact spec grammar `--tolerance` accepts back, so a
 /// value read out of a listing can be fed straight into a script.
-pub(crate) fn format_tolerance_spec(t: pdfcer_core::dimension::Tolerance) -> String {
-    use pdfcer_core::dimension::Tolerance;
+pub(crate) fn format_tolerance_spec(t: pdfcer_dimension::Tolerance) -> String {
+    use pdfcer_dimension::Tolerance;
     match t {
         Tolerance::None | Tolerance::Basic | Tolerance::Min | Tolerance::Max => {
             t.token().to_owned()
@@ -2804,10 +2804,10 @@ pub(crate) fn opt_places(p: Option<u32>) -> String {
 }
 
 /// The number format, in the vocabulary `dimension-style` accepts back.
-pub(crate) fn format_fraction(f: pdfcer_core::dimension::FractionMode) -> String {
+pub(crate) fn format_fraction(f: pdfcer_dimension::FractionMode) -> String {
     match f {
-        pdfcer_core::dimension::FractionMode::Decimal { places } => format!("{places}dp"),
-        pdfcer_core::dimension::FractionMode::Fraction {
+        pdfcer_dimension::FractionMode::Decimal { places } => format!("{places}dp"),
+        pdfcer_dimension::FractionMode::Fraction {
             denominator,
             reduce,
         } => format!("1/{denominator}{}", if reduce { " reduced" } else { "" }),
@@ -2824,7 +2824,7 @@ pub(crate) fn cmd_group_add(
     verify_undo: bool,
 ) -> u8 {
     let (unit_str, like) = setup;
-    let Some(unit) = pdfcer_core::dimension::Unit::parse(unit_str) else {
+    let Some(unit) = pdfcer_dimension::Unit::parse(unit_str) else {
         eprintln!(
             "pdfcer: {}: unknown --unit `{unit_str}` (mm|cm|m|in|ft|ft-in)",
             input.display()
@@ -2838,7 +2838,7 @@ pub(crate) fn cmd_group_add(
     let made = match like {
         Some(id) => session
             .dimensions_mut()
-            .add_dimension_group_like(name, pdfcer_core::dimension::GroupId(id)),
+            .add_dimension_group_like(name, pdfcer_dimension::GroupId(id)),
         None => session.dimensions_mut().add_dimension_group(name, unit),
     };
     let group = match made {
@@ -2932,7 +2932,7 @@ pub(crate) fn cmd_group_set_scale(args: &GroupSetScaleArgs<'_>) -> u8 {
         Ok(drawn) => drawn,
         Err(code) => return code,
     };
-    use pdfcer_core::dimension::{
+    use pdfcer_dimension::{
         GroupId, NumberFormat, ScaleEntry, ScaleState, Unit, parse_length, preview_group_scale,
     };
 
@@ -3056,7 +3056,7 @@ changed={} objects={} appended={} out_bytes={}",
 }
 
 /// The ` centre_mark=on extension_lines=… angle=…` columns of `dimension-list`.
-fn format_mark(m: pdfcer_core::dimension::CentreMarkSpec) -> String {
+fn format_mark(m: pdfcer_dimension::CentreMarkSpec) -> String {
     format!(
         " centre_mark=on extension_lines={} mark_angle={}",
         if m.extension_lines { "on" } else { "off" },

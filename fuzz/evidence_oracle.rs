@@ -2,7 +2,7 @@
 //! `DeclaredGeometryExceedsData` refusal must name the bytes it was given
 //! and a minimum above them, or it refused a stream its own bound admits.
 
-use pdfcer_core::image_codec::ImageCodecError;
+use pdfcer_image_codec::ImageCodecError;
 
 /// Panics when `result` is an evidence refusal inconsistent with `len`.
 pub fn assert_evidence_holds<T>(result: &Result<T, ImageCodecError>, len: usize) {

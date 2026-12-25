@@ -8,14 +8,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
-    DEFAULT_GROUP_ID, DimensionEnd, DimensionId, DimensionKind, resolve_style,
-};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionEnd, DimensionId, DimensionKind, resolve_style};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn one_page_pdf() -> Vec<u8> {
     let bodies = [

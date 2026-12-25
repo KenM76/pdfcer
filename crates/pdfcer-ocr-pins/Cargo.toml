@@ -11,3 +11,6 @@ readme = "README.md"
 
 # No dependencies: pdfcer-core reaches this unconditionally.
 [dependencies]
+
+[dev-dependencies]
+pdfcer-ocr.workspace = true

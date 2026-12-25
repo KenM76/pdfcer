@@ -3,8 +3,8 @@
 //! (`Pass 703.0`, `X067` large canvases). Skipping must never widen what
 //! the page shows.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 
 /// Page 100×100; form 5 has `outer`, form 6 `inner`, form 7 the page box.
 /// The leaf paints the whole page red.

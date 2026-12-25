@@ -38,9 +38,9 @@
 
 use std::io::Write as _;
 
-use pdfcer_core::document::{DocError, Document, LoadAnomaly, LoadOptions};
-use pdfcer_core::object::{ObjId, Object, Provenance};
-use pdfcer_core::xref::{self, XrefEntry, XrefErrorKind};
+use pdfcer_model::document::{DocError, Document, LoadAnomaly, LoadOptions};
+use pdfcer_model::object::{ObjId, Object, Provenance};
+use pdfcer_model::xref::{self, XrefEntry, XrefErrorKind};
 
 // ---------------------------------------------------------------------------
 // Fixture builders
@@ -796,9 +796,9 @@ fn authoring_onto_a_compressed_page_object_promotes_it_r38_x7() {
     // patched in place — it must be PROMOTED out to a file-level object
     // (R38). This proves the whole authoring → save → reload path works
     // end-to-end when the page lives in a container.
-    use pdfcer_core::annot_author::{Color, MarkupSpec};
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    use pdfcer_model::page_tree::Rect;
 
     // Object 3 (the page) lives inside object stream 6; every other
     // object is file-level. A type-2 xref entry (3 -> container 6,
@@ -849,7 +849,7 @@ fn authoring_onto_a_compressed_page_object_promotes_it_r38_x7() {
         .unwrap();
 
     let (out, report) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     // The page was promoted out of its container (R38).
     assert!(
@@ -865,12 +865,12 @@ fn authoring_onto_a_compressed_page_object_promotes_it_r38_x7() {
         reloaded.get(ObjId::new(3, 0)).unwrap().provenance,
         Provenance::File(_)
     ));
-    let pages = pdfcer_core::page_tree::pages(&reloaded).unwrap();
-    let annots = pdfcer_core::annot::page_annotations(&reloaded, pages[0].id);
+    let pages = pdfcer_model::page_tree::pages(&reloaded).unwrap();
+    let annots = pdfcer_annot::annot::page_annotations(&reloaded, pages[0].id);
     assert_eq!(annots.len(), 1);
     assert_eq!(annots[0].id, Some(annot_id));
     assert!(matches!(
         annots[0].appearance,
-        pdfcer_core::annot::Appearance::Normal { .. }
+        pdfcer_annot::annot::Appearance::Normal { .. }
     ));
 }

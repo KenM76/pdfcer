@@ -28,7 +28,7 @@
 //! | Annotations | `render_page_view`'s `Diagnostics` | an annotation authored this session is surveyed over the session view and invisible over the base |
 //!
 //! The annotation case is the one that specifically exercises
-//! [`StreamSource::Split`](pdfcer_core::view::StreamSource::Split): a
+//! [`StreamSource::Split`](pdfcer_model::view::StreamSource::Split): a
 //! dimension's baked `/AP` appearance stream lives in the session's **R45
 //! staging buffer**, past the end of the base file, so it is only readable
 //! through a split source. A regression that reverted `DocumentView` to a
@@ -52,11 +52,11 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::AddTextRequest;
 use pdfcer_core::vector::{AxisConstraint, Matrix, Point, VectorObject, decompose_page};
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_model::document::Document;
 use pdfcer_render::render_page_view;
 
 /// A committed synthetic fixture with real page content and its own
@@ -276,7 +276,7 @@ fn the_session_raster_differs_from_the_base_raster_after_add_text() {
 /// the session view.
 ///
 /// This is the test that specifically pins
-/// [`StreamSource::Split`](pdfcer_core::view::StreamSource::Split). A
+/// [`StreamSource::Split`](pdfcer_model::view::StreamSource::Split). A
 /// dimension is an annotation with a **baked `/AP` appearance stream** whose
 /// payload `EditSession::stage_bytes` placed in the staging buffer at
 /// `base.len() + local`. Reading it needs both:

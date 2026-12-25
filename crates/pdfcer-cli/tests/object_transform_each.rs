@@ -218,7 +218,8 @@ fn leaf_indices_transform_parts_of_a_placed_form() {
         stdout.contains(" transformed=1 invocations=1 pages=1 "),
         "{stdout}"
     );
-    let doc = pdfcer_core::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
+    let doc =
+        pdfcer_model::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
     let mut s = pdfcer_core::edit::EditSession::new(doc);
     let model = s.objects_mut().page_objects(0).unwrap();
     let x = |i: usize| model.leaves[i].object.page_bbox().min.x;

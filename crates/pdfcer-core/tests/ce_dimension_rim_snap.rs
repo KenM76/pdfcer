@@ -3,15 +3,13 @@
 //! one names.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::dimension::{AnchorRole, ArcCondition};
-use pdfcer_core::dimension::{
-    CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle,
-};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{
     CeDimensionTarget, Point, SnapCandidate, SnapConfig, SnapKind, snap_candidates_with_markups,
 };
+use pdfcer_dimension::{AnchorRole, ArcCondition};
+use pdfcer_dimension::{CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle};
+use pdfcer_model::document::Document;
 use std::collections::BTreeSet;
 use std::path::Path;
 

@@ -20,9 +20,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::attachments::{AttachmentClip, list_attachments};
-use pdfcer_core::document::Document;
+use pdfcer_attach::{AttachmentClip, list_attachments};
 use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -100,7 +100,7 @@ fn a_copied_attachment_pastes_into_another_document() {
     // And the BYTES arrived, not just the entry.
     let view = destination.view();
     assert_eq!(
-        pdfcer_core::attachments::attachment_bytes(&view, arrived),
+        pdfcer_attach::attachment_bytes(&view, arrived),
         Some(b"the revision C notes".to_vec()),
     );
 }
@@ -127,7 +127,7 @@ fn cutting_an_attachment_is_one_undo_entry_and_undo_restores_the_bytes() {
     let view = s.view();
     assert_eq!(
         back.first()
-            .and_then(|a| pdfcer_core::attachments::attachment_bytes(&view, a)),
+            .and_then(|a| pdfcer_attach::attachment_bytes(&view, a)),
         Some(b"the revision C notes".to_vec()),
         "and so are its bytes -- an attachment is the only copy of its data in \
          the document, so a half-restored one would be a silent loss",

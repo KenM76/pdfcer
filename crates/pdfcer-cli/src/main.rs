@@ -51,7 +51,7 @@
 //!   | --width W --height H) [--crop keep|when-matched|always]`: sets a
 //!   page's `/MediaBox` — the sheet size (§7.7.3.3) — and by default moves
 //!   a crop box that showed the whole old sheet to the new one (`G056`).
-//!   Named sizes come from `pdfcer_core::paper`, so the CLI, the GUI and
+//!   Named sizes come from `pdfcer_model::paper`, so the CLI, the GUI and
 //!   any future shell all quote the same numbers. See [`cmd_set_page_size`].
 //! - `set-crop-box <in> -o <out> --pages SPEC [--odd|--even]
 //!   [--box crop|bleed|trim|art] (--rect X0,Y0,X1,Y1 | --reset |
@@ -503,14 +503,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use pdfcer_core::PdfError;
-use pdfcer_core::document::Document;
-use pdfcer_core::outline::{DestView, Destination, DestinationReader, RemoteTarget};
+use pdfcer_annot::outline::{DestView, Destination, DestinationReader, RemoteTarget};
 use pdfcer_core::pageops::{
     DeletedPageLabels, DocumentView, InsertPosition, InsertedPageLabels, PageOpError,
     ReorderedPageLabels, SplitCriterion,
 };
-use pdfcer_core::signature::{SaveMode as CoreSaveMode, SignatureImpact};
+use pdfcer_model::PdfError;
+use pdfcer_model::document::Document;
+use pdfcer_sign::signature::{SaveMode as CoreSaveMode, SignatureImpact};
 
 mod cli;
 mod scale_measure_cmd;
@@ -769,11 +769,11 @@ mod exit {
     pub const RUNTIME_ERROR: u8 = 1;
     // 2 is reserved by clap for CLI-usage / argument-parse errors.
     /// The input file could not be opened or read (not found, permission
-    /// denied, I/O error). Maps from [`pdfcer_core::PdfError::Io`].
+    /// denied, I/O error). Maps from [`pdfcer_model::PdfError::Io`].
     pub const IO_ERROR: u8 = 3;
     /// The input is not a PDF, or its header is malformed. Maps from
-    /// [`pdfcer_core::PdfError::MissingHeader`] /
-    /// [`pdfcer_core::PdfError::MalformedVersion`].
+    /// [`pdfcer_model::PdfError::MissingHeader`] /
+    /// [`pdfcer_model::PdfError::MalformedVersion`].
     pub const NOT_A_PDF: u8 = 4;
     /// `round-trip`: the save completed, the output reloads, but it is
     /// **not byte-identical** to the input where the mode promised it

@@ -6,8 +6,8 @@
 //! recovery opens it, and the render reported `contents_unresolved=1`, so the
 //! question is whether an object that IS in the file was nevertheless lost.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::Object;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
 use std::path::Path;
 
 fn main() {
@@ -35,7 +35,7 @@ fn main() {
         println!("anomaly: {} {:?}", a.kind(), a.object());
     }
 
-    match pdfcer_core::page_tree::pages(&doc) {
+    match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => {
             for (i, p) in pages.iter().enumerate() {
                 let contents = doc

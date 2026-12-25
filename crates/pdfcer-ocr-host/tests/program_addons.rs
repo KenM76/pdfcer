@@ -4,10 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::{
-    DiscoveryNote, OcrModel, VerifyError, check_digest, discover_ocr_models,
-};
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::{DiscoveryNote, OcrModel, VerifyError, check_digest, discover_ocr_models};
 use pdfcer_ocr_host::{
     OcrRunner, ProgramEngine, ProgramError, ProgramPolicy, ProgramRefusal, ProgramSource,
     RunOptions, RunnerError, check_runnable, program_status,
@@ -284,7 +282,7 @@ fn a_real_tesseract_runs_as_a_program_addon() {
 
 #[test]
 fn an_upscaled_page_is_read_large_and_mapped_back() {
-    use pdfcer_core::ocr::upscale::{Upscale, UpscaleFilter};
+    use pdfcer_ocr::upscale::{Upscale, UpscaleFilter};
     let dir = two_engines("upscale");
     manifest(&dir, &exe("engine-a"), "", &["tessdata/eng.traineddata"]);
     let twice = Some(Upscale::new(2.0, UpscaleFilter::Lanczos).unwrap());

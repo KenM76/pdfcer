@@ -1,4 +1,4 @@
-//! Fuzz target: ruled table detection (`pdfcer_core::table_detect`, G055).
+//! Fuzz target: ruled table detection (`pdfcer_structure::table_detect`, G055).
 //! Untrusted input: any content stream's paths (degenerate, huge, dense
 //! or rotated grids, form XObjects) and its text, plus the snap and join
 //! tolerances.
@@ -10,9 +10,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::table_detect::{TableOptions, detect_tables};
-use pdfcer_core::text_extract::ExtractOptions;
+use pdfcer_model::document::Document;
+use pdfcer_structure::table_detect::{TableOptions, detect_tables};
+use pdfcer_text::text_extract::ExtractOptions;
 
 fuzz_target!(|data: &[u8]| {
     let (knobs, pdf) = data.split_at(data.len().min(2));

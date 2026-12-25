@@ -103,7 +103,7 @@ fuzz_target!(|data: &[u8]| {
 
     // The SECOND `fsType` reader, on the same bytes (Pass 67.0 phase A).
     //
-    // `pdfcer_core::fontinfo::read_fs_type` walks an sfnt table directory by
+    // `pdfcer_fonts::fontinfo::read_fs_type` walks an sfnt table directory by
     // hand — magic, `numTables`, 16-byte records, then a `uint16` at offset 8
     // inside `OS/2` — because `pdfcer-core` may not take a font-parsing
     // dependency (project rule 2; `skrifa` lives in `pdfcer-render` and the
@@ -121,7 +121,7 @@ fuzz_target!(|data: &[u8]| {
     // *Installable*, the most permissive value the field can express, so a
     // guess in the failure path would silently grant the broadest embedding
     // right there is.
-    if let Ok(bits) = pdfcer_core::fontinfo::read_fs_type(font_bytes) {
+    if let Ok(bits) = pdfcer_fonts::fontinfo::read_fs_type(font_bytes) {
         // The version gate is a real branch over attacker-controlled data:
         // OpenType says bits 4-15 MUST be ignored for an `OS/2` version 0 or
         // 1 table, so a v0/v1 font must never come back claiming them.

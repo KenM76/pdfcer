@@ -6,14 +6,14 @@
 )]
 
 use super::*;
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::graph::ObjectGraph;
-use crate::object::ObjId;
-use crate::object::{Dict, Object};
 use crate::optimize::space_audit::SpaceCategory;
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// A classic-xref file whose object `i + 1` is `bodies[i]`.
 pub(crate) fn build(bodies: &[Vec<u8>]) -> Vec<u8> {
@@ -122,7 +122,7 @@ fn decoded(doc: &Document, n: u32) -> Vec<u8> {
     let Some(Object::Stream(s)) = doc.get(id(n)).map(|o| o.value.clone()) else {
         panic!("object {n} is not a stream");
     };
-    crate::filters::decode_stream(&s.dict, &raw(doc, n)).unwrap()
+    pdfcer_model::filters::decode_stream(&s.dict, &raw(doc, n)).unwrap()
 }
 
 #[test]
@@ -180,7 +180,9 @@ fn apply_and_save_keep_decoded_content_and_untouched_bytes() {
     };
     assert_eq!(
         s5.dict.get(b"Filter"),
-        Some(&Object::Name(crate::object::Name::from(b"FlateDecode")))
+        Some(&Object::Name(pdfcer_model::object::Name::from(
+            b"FlateDecode"
+        )))
     );
     assert_eq!(raw(&after, 8), raw(&before, 8));
 }

@@ -11,9 +11,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{EditError, EditGlyphSource, EditOptions, EditRequest, RInvTrigger};
+use pdfcer_model::document::Document;
 
 fn session(name: &str) -> EditSession {
     let p: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))

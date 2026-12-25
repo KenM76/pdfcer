@@ -6,13 +6,13 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, OcrPageLayer};
-use pdfcer_core::ocr::layer::OcrLayerOptions;
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::text_extract::{self, ExtractOptions, OcrLayerFilter};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::OcrLayerOptions;
+use pdfcer_ocr::{OcrPage, RecognizedWord};
+use pdfcer_text::text_extract::{self, ExtractOptions, OcrLayerFilter};
 
 fn two_columns_row_major() -> OcrPage {
     let mut words = Vec::new();

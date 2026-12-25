@@ -1,8 +1,8 @@
 //! `white_margin_crop`: the box around what a page paints, from outside the
 //! crate, as a shell calls it.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Page, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Page, Rect};
 use pdfcer_render::{WhiteMarginError, white_margin_crop};
 
 /// One 200×100 page with `content` and extra page attributes.

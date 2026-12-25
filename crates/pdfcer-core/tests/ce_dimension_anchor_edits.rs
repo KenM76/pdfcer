@@ -10,17 +10,17 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
-    Anchor, AnchorRole, AnchorState, CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind,
-    FitCircle,
-};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CropBoxEdit, CropFollow, EditError, EditSession, PageBox, PageBoxEdit};
-use pdfcer_core::page_tree;
 use pdfcer_core::pageops::{InsertPosition, ScaleRequest};
 use pdfcer_core::vector::{
     AxisConstraint, CLIP_VERSION, ClipAnnotation, Matrix, ObjectClip, Point,
 };
+use pdfcer_dimension::{
+    Anchor, AnchorRole, AnchorState, CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind,
+    FitCircle,
+};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use std::path::Path;
 
 const C: Point = Point::new(300.0, 300.0);
@@ -108,7 +108,7 @@ fn follows(s: &EditSession, d: DimensionId, t: DimensionId) -> bool {
 fn indices(s: &EditSession, ids: &[DimensionId]) -> Vec<usize> {
     let model = s.dimensions().dimension_model();
     let page = s.page_slots().unwrap()[0].id;
-    let annots = pdfcer_core::annot::page_annotations(&s.graph(), page);
+    let annots = pdfcer_annot::annot::page_annotations(&s.graph(), page);
     ids.iter()
         .map(|id| {
             let annot = model.dimension(*id).unwrap().annot;

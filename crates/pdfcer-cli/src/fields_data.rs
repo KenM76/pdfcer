@@ -24,7 +24,7 @@ pub(crate) fn cmd_export_data(input: &Path, output: &Path, format: DataFormat) -
         DataFormat::Fdf => data.to_fdf(Some(&src_hint)),
         DataFormat::Xfdf => data.to_xfdf(Some(&src_hint)),
         DataFormat::Csv => {
-            let export = pdfcer_core::formcsv::to_csv(&data);
+            let export = pdfcer_forms::formcsv::to_csv(&data);
             // Reported BEFORE the success line, because it describes a
             // difference between the CSV and the PDF that an operator
             // comparing the two would otherwise have to explain to
@@ -115,7 +115,7 @@ pub(crate) fn cmd_import_data(input: &Path, data_path: &Path, output: &Path, mod
 ///
 /// Ordered by how specific the marker is: FDF has a `%FDF` header, XFDF
 /// opens with `<`, and CSV, having no marker, is the residue.
-fn read_form_data(data_path: &Path) -> Result<pdfcer_core::fdf::FormData, u8> {
+fn read_form_data(data_path: &Path) -> Result<pdfcer_forms::fdf::FormData, u8> {
     let data_bytes = match std::fs::read(data_path) {
         Ok(b) => b,
         Err(err) => {
@@ -129,11 +129,11 @@ fn read_form_data(data_path: &Path) -> Result<pdfcer_core::fdf::FormData, u8> {
         .copied();
     let looks_pdfish = data_bytes.starts_with(b"%FDF") || first == Some(b'%');
     let parsed = if first == Some(b'<') {
-        pdfcer_core::fdf::FormData::parse_xfdf(&data_bytes).map_err(|e| e.to_string())
+        pdfcer_forms::fdf::FormData::parse_xfdf(&data_bytes).map_err(|e| e.to_string())
     } else if looks_pdfish {
-        pdfcer_core::fdf::FormData::parse_fdf(&data_bytes).map_err(|e| e.to_string())
+        pdfcer_forms::fdf::FormData::parse_fdf(&data_bytes).map_err(|e| e.to_string())
     } else {
-        pdfcer_core::formcsv::parse_csv(&data_bytes).map_err(|e| e.to_string())
+        pdfcer_forms::formcsv::parse_csv(&data_bytes).map_err(|e| e.to_string())
     };
     parsed.map_err(|err| {
         eprintln!("pdfcer: {}: {err}", data_path.display());
@@ -144,14 +144,14 @@ fn read_form_data(data_path: &Path) -> Result<pdfcer_core::fdf::FormData, u8> {
 /// How many entries in `data` name a rich-text field of the live form.
 fn count_rich_text_targets(
     session: &pdfcer_core::edit::EditSession,
-    data: &pdfcer_core::fdf::FormData,
+    data: &pdfcer_forms::fdf::FormData,
 ) -> usize {
-    pdfcer_core::forms::parse_acroform(&session.graph()).map_or(0, |form| {
+    pdfcer_forms::forms::parse_acroform(&session.graph()).map_or(0, |form| {
         data.fields
             .iter()
             .filter(|e| {
                 form.field_by_name(&e.name)
-                    .is_some_and(pdfcer_core::forms::Field::is_rich_text)
+                    .is_some_and(pdfcer_forms::forms::Field::is_rich_text)
             })
             .count()
     })

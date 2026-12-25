@@ -1,8 +1,8 @@
 //! A search hit on rotated text is covered by a quad along the text, not by
 //! a box built as if the glyphs ran left to right.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
+use pdfcer_model::document::Document;
 
 /// One page showing `HELLO` at 20 pt with `tm` as the text matrix.
 fn session(tm: &str) -> EditSession {

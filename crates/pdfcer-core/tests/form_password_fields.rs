@@ -5,13 +5,13 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewTextField};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 const BOX: Rect = Rect {
     llx: 40.0,

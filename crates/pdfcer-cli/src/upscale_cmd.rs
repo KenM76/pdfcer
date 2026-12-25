@@ -2,7 +2,7 @@
 
 use super::*;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::ocr::upscale::{Upscale, UpscaleFilter};
+use pdfcer_ocr::upscale::{Upscale, UpscaleFilter};
 
 /// Arguments for [`cmd_upscale_images`].
 pub(crate) struct UpscaleArgs<'a> {

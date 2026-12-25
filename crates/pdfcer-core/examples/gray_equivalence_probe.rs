@@ -41,8 +41,8 @@
 //!
 //! Run: `cargo run -p pdfcer-core --example gray_equivalence_probe`
 
-use pdfcer_core::color::{cmyk_to_srgb, cmyk_to_srgb_with, gray_to_srgb};
-use pdfcer_core::settings::CmykIntent;
+use pdfcer_color::color::{cmyk_to_srgb, cmyk_to_srgb_with, gray_to_srgb};
+use pdfcer_settings::CmykIntent;
 
 fn to8(c: [f32; 3]) -> [u8; 3] {
     [

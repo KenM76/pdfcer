@@ -4,7 +4,7 @@
 #[cfg(doc)]
 use super::CommandKind;
 use super::{EditError, EditSession};
-use crate::printer_marks::{PrinterMarks, PrinterMarksOutcome};
+use pdfcer_pagemarks::printer_marks::{PrinterMarks, PrinterMarksOutcome};
 
 impl EditSession {
     /// **Add printer's marks** to the selected pages: each page's media and

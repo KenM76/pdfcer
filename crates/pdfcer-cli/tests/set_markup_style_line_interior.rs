@@ -76,7 +76,7 @@ fn restyle_endings(input: &PathBuf, value: &str) -> (std::process::Output, PathB
 #[test]
 fn line_endings_take_every_table_179_style() {
     let input = fixture("endings");
-    for style in pdfcer_core::annot_author::LineEnding::ALL {
+    for style in pdfcer_forms::annot_author::LineEnding::ALL {
         let name = String::from_utf8_lossy(style.name()).into_owned();
         let value = format!("{},{name}", name.to_ascii_lowercase());
         let (out, output) = restyle_endings(&input, &value);

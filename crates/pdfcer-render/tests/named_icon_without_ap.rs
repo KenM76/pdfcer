@@ -36,7 +36,7 @@
 //! materialise an `/AP` into the file — so this changes no bytes and neither
 //! rule 3 nor `R44` is in play.
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use std::path::PathBuf;
 
 /// A one-page PDF whose annotations carry no `/AP`, built from parts so the
@@ -104,7 +104,7 @@ pub(crate) fn no_ap_pdf_with_catalog(
 
 pub(crate) fn render(bytes: Vec<u8>) -> pdfcer_render::RenderedPage {
     let doc = Document::from_bytes(bytes).expect("the fixture loads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     pdfcer_render::render_page(&doc, &pages[0], 1.0).expect("the page renders")
 }
 
@@ -226,7 +226,7 @@ fn an_annotation_with_an_ap_is_not_second_guessed() {
     let path: PathBuf =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/hello.pdf");
     let doc = Document::load(&path).expect("hello.pdf loads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("pages");
     let out = pdfcer_render::render_page(&doc, &pages[0], 1.0).expect("renders");
     assert_eq!(
         out.diagnostics.annotations_icon_painted, 0,

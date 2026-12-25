@@ -1,5 +1,5 @@
 //! Fuzz target: the `character_dict` reader for a PaddleOCR `inference.yml`
-//! (`pdfcer_core::ocr::paddle_config`).
+//! (`pdfcer_ocr::paddle_config`).
 //!
 //! The file comes with a downloaded or operator-supplied model set, so it is
 //! untrusted. Invariant: for arbitrary text, `parse_config_dictionary` returns
@@ -9,7 +9,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::ocr::paddle_config::{MAX_ENTRIES, parse_config_dictionary};
+use pdfcer_ocr::paddle_config::{MAX_ENTRIES, parse_config_dictionary};
 
 fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {

@@ -4,7 +4,9 @@
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
-use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
+use pdfcer_preflight::transparency::{
+    FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
+};
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::conversion_host::ConversionHost;
 use pdfcer_preflight::verbs::conversion_txn::UndoGroupHost;

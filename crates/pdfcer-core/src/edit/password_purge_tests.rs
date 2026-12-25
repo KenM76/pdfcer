@@ -8,11 +8,11 @@
     clippy::indexing_slicing
 )] // tests
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::password_history::scan_stored_password_values;
 use crate::test_pdf::{be, contains};
-use crate::writer::SaveOptions;
+use pdfcer_attach::password_history::scan_stored_password_values;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// A one-page form with a Password text field whose `/V` is `value`
 /// (`None` = no `/V`).

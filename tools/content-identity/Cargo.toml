@@ -27,6 +27,7 @@ publish = false
 # The crate under measurement, path-referenced so an API drift breaks the
 # build rather than silently mismeasuring.
 pdfcer-core = { path = "../../crates/pdfcer-core" }
+pdfcer-model = { path = "../../crates/pdfcer-model" }
 
 [profile.release]
 opt-level = 3

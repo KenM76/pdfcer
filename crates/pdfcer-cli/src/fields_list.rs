@@ -2,10 +2,10 @@
 
 use super::*;
 
-use pdfcer_core::forms::{AcroForm, Field, FormJavaScript};
+use pdfcer_forms::forms::{AcroForm, Field, FormJavaScript};
 use std::collections::HashMap;
 
-type RichRuns = Option<Result<Vec<pdfcer_core::richtext::Run>, String>>;
+type RichRuns = Option<Result<Vec<pdfcer_forms::richtext::Run>, String>>;
 
 /// `list-fields`: inventory a document's AcroForm fields (Pass 7).
 ///
@@ -25,10 +25,10 @@ pub(crate) fn cmd_list_fields(
             return exit_code_for_doc(&err);
         }
     };
-    let js = pdfcer_core::forms::scan_javascript(&doc);
+    let js = pdfcer_forms::forms::scan_javascript(&doc);
     // No form is not an error, and actions are a document property: a file
     // whose only hazard is a `/Launch` on a bookmark still gets its breakdown.
-    let Some(form) = pdfcer_core::forms::parse_acroform(&doc) else {
+    let Some(form) = pdfcer_forms::forms::parse_acroform(&doc) else {
         print_no_form_summary(input, &js);
         return exit::SUCCESS;
     };
@@ -54,14 +54,14 @@ pub(crate) fn cmd_list_fields(
         .filter(|f| f.has_additional_actions)
         .count();
     print_form_summary(input, &form, &js, shown, fields_with_aa);
-    disclose_xfa_kind(input, pdfcer_core::xfa::form_kind(&doc));
+    disclose_xfa_kind(input, pdfcer_xfa::form_kind(&doc));
     exit::SUCCESS
 }
 
 /// Print `xfa_kind=` and, for a dynamic form, say that the pages shown are
 /// its placeholder (rule 4: the reading is disclosed, never silent).
-fn disclose_xfa_kind(input: &Path, kind: pdfcer_core::xfa::XfaFormKind) {
-    use pdfcer_core::xfa::XfaFormKind;
+fn disclose_xfa_kind(input: &Path, kind: pdfcer_xfa::XfaFormKind) {
+    use pdfcer_xfa::XfaFormKind;
     let label = match kind {
         XfaFormKind::Dynamic => "dynamic",
         XfaFormKind::Static => "static",
@@ -112,7 +112,7 @@ fn push_button_actions(input: &Path, form: &AcroForm) -> HashMap<String, String>
     use pdfcer_core::edit::ButtonActionState;
     let mut out = HashMap::new();
     let push = |f: &&Field| {
-        f.button_kind == Some(pdfcer_core::forms::ButtonKind::Push)
+        f.button_kind == Some(pdfcer_forms::forms::ButtonKind::Push)
             && !f.fully_qualified_name.is_empty()
     };
     if !form.fields.iter().any(|f| push(&f)) {
@@ -144,7 +144,7 @@ fn rich_runs(field: &Field) -> RichRuns {
         String::from_utf8(rv.clone())
             .map_err(|_| "not UTF-8".to_owned())
             .and_then(|s| {
-                pdfcer_core::richtext::parse(&s, ds.as_deref()).map_err(|e| e.to_string())
+                pdfcer_forms::richtext::parse(&s, ds.as_deref()).map_err(|e| e.to_string())
             })
     })
 }
@@ -161,7 +161,7 @@ fn quoted_or(s: &str, absent: &str) -> String {
 }
 
 fn field_type_tokens(field: &Field) -> (&'static str, &'static str) {
-    use pdfcer_core::forms::{ButtonKind, FieldType};
+    use pdfcer_forms::forms::{ButtonKind, FieldType};
     let ty = match field.field_type {
         Some(FieldType::Button) => "Btn",
         Some(FieldType::Text) => "Tx",
@@ -280,9 +280,9 @@ fn print_form_summary(
     fields_with_aa: usize,
 ) {
     let xfa = match form.xfa {
-        pdfcer_core::forms::XfaPresence::None => "none".to_owned(),
-        pdfcer_core::forms::XfaPresence::Stream => "stream".to_owned(),
-        pdfcer_core::forms::XfaPresence::PacketArray { packets } => format!("packets:{packets}"),
+        pdfcer_forms::forms::XfaPresence::None => "none".to_owned(),
+        pdfcer_forms::forms::XfaPresence::Stream => "stream".to_owned(),
+        pdfcer_forms::forms::XfaPresence::PacketArray { packets } => format!("packets:{packets}"),
     };
     println!(
         "list-fields {} fields={} shown={shown} need_appearances={} sig_flags=0x{:X} \

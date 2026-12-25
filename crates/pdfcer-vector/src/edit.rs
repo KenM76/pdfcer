@@ -20,7 +20,7 @@
 //! ([`mod@super::decompose`]), the numeric operands are rewritten (or the whole
 //! run removed), and ONLY the edited content stream is re-emitted; every
 //! other object in the file stays **byte-verbatim**. This module is the
-//! geometric mirror of `pdfcer_core::redact`'s operator removal.
+//! geometric mirror of `pdfcer_redact`'s operator removal.
 //!
 //! ## What this module does and does not do (crate placement)
 //!

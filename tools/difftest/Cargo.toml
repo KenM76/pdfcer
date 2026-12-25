@@ -50,3 +50,4 @@ oxidize-pdf = "=4.2.1"
 # harness fails to compile (rather than silently drifting) if pdfcer-core's
 # API changes under it.
 pdfcer-core = { path = "../../crates/pdfcer-core" }
+pdfcer-model = { path = "../../crates/pdfcer-model" }

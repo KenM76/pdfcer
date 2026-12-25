@@ -13,8 +13,8 @@
 use std::fmt::Write as _;
 
 use super::rgb_into_a_cmyk_group::build;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 const DEST: &[u8] = include_bytes!("../../../fixtures/synthetic/icc-rgb/dest-cmyk.icc");

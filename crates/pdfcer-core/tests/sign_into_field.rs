@@ -15,16 +15,16 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::sign::apply::{MdpPermission, SignApplyError, SignRequest};
-use pdfcer_core::sign::cms_build::SubFilter;
-use pdfcer_core::sign::pkcs12::Pkcs12Signer;
-use pdfcer_core::signature::census;
-use pdfcer_core::signature_verify::{Integrity, verify_all};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_sign::sign::apply::{MdpPermission, SignApplyError, SignRequest};
+use pdfcer_sign::sign::cms_build::SubFilter;
+use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
+use pdfcer_sign::signature::census;
+use pdfcer_sign::signature_verify::{Integrity, verify_all};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic")
@@ -49,7 +49,7 @@ fn into(name: &str) -> SignRequest {
 fn sign(
     base: &[u8],
     req: &SignRequest,
-) -> Result<(Vec<u8>, pdfcer_core::sign::apply::SignReport), SignApplyError> {
+) -> Result<(Vec<u8>, pdfcer_sign::sign::apply::SignReport), SignApplyError> {
     let mut s = EditSession::new(Document::from_bytes(base.to_vec()).unwrap());
     let out = s
         .signing_mut()
@@ -106,11 +106,11 @@ fn signing_into_the_empty_field_reuses_it_and_rewrites_only_it_and_the_catalog()
     assert_eq!(pre_existing, BTreeSet::from([1, 5]), "{pre_existing:?}");
     // Exactly one /FT /Sig field: the author's, now valued — not a second one.
     let doc = Document::from_bytes(bytes.clone()).unwrap();
-    let form = pdfcer_core::forms::parse_acroform(&doc.view()).unwrap();
+    let form = pdfcer_forms::forms::parse_acroform(&doc.view()).unwrap();
     let sig_fields: Vec<_> = form
         .fields
         .iter()
-        .filter(|f| f.field_type == Some(pdfcer_core::forms::FieldType::Signature))
+        .filter(|f| f.field_type == Some(pdfcer_forms::forms::FieldType::Signature))
         .collect();
     assert_eq!(sig_fields.len(), 1);
     assert_eq!(sig_fields[0].fully_qualified_name, "SignHere");
@@ -143,7 +143,7 @@ fn the_refusals_by_name_write_nothing() {
     let mut req = into("SignHere");
     req.visible = Some((
         0,
-        pdfcer_core::page_tree::Rect {
+        pdfcer_model::page_tree::Rect {
             llx: 1.0,
             lly: 1.0,
             urx: 100.0,

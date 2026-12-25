@@ -3,9 +3,9 @@
 //! model must equal a fresh `decompose_page` of the edited page.
 
 use crate::shared_page_content_edit::{assemble, stream};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{Matrix, decompose_page};
+use pdfcer_model::document::Document;
 
 /// One page drawing `parts` as separate `/Contents` streams (objects 5..),
 /// with form `/Fm0` (object 4) available to them.

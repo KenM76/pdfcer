@@ -122,8 +122,8 @@ use std::time::{Duration, Instant};
 #[cfg(test)]
 mod tests;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::Object;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
 
 /// Default per-file wall-clock budget.
 ///
@@ -568,7 +568,7 @@ fn fingerprint(bytes: &[u8]) -> u64 {
 /// document's resource nesting.
 fn classify_into(
     value: &Object,
-    refs: &mut HashMap<pdfcer_core::object::ObjId, Reference>,
+    refs: &mut HashMap<pdfcer_model::object::ObjId, Reference>,
     depth: u32,
 ) {
     if depth > 64 {
@@ -635,7 +635,7 @@ fn scan(doc: &Document) -> FileResult {
     // profiles it found into `Unclassified` — reported on the first smoke
     // run as 1 of 2, which reads as a finding about the corpus and was
     // really a finding about this loop.
-    let mut refs: HashMap<pdfcer_core::object::ObjId, Reference> = HashMap::new();
+    let mut refs: HashMap<pdfcer_model::object::ObjId, Reference> = HashMap::new();
     for io in doc.objects() {
         classify_into(&io.value, &mut refs, 0);
     }
@@ -655,7 +655,7 @@ fn scan(doc: &Document) -> FileResult {
         let Some(raw) = stream.data_span.slice(doc.bytes()) else {
             continue;
         };
-        let decoded = match pdfcer_core::filters::decode_stream(&stream.dict, raw) {
+        let decoded = match pdfcer_model::filters::decode_stream(&stream.dict, raw) {
             Ok(d) => d,
             Err(_) => {
                 // Only counted when the stream could plausibly have been a

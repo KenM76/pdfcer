@@ -1,10 +1,10 @@
 //! Replace a placed image's pixels in place (pdfcer-gui request G156).
 
 use super::{CommandKind, EditError, EditSession, ImageFit, ObjectWrite};
-use crate::image_import::ImportedImage;
-use crate::object::{ObjId, Object};
 use crate::vector::ImageObject;
 pub use pdfcer_deskew::ImageReplaceOutcome;
+use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::object::{ObjId, Object};
 
 /// The `/XObject` resource-name prefix a replacement is bound under.
 const XOBJECT_PREFIX: &str = "pdfcerIm";
@@ -79,7 +79,7 @@ impl EditSession {
         &mut self,
         kind: CommandKind,
         page_index: usize,
-        span: crate::span::ByteSpan,
+        span: pdfcer_model::span::ByteSpan,
         image_id: ObjId,
         mut prior: Vec<ObjectWrite>,
         invocation: impl FnOnce(&[u8]) -> Vec<u8>,
@@ -137,7 +137,7 @@ impl pdfcer_deskew::ImageReplaceHost for EditSession {
     fn repoint_replacement(
         &mut self,
         page_index: usize,
-        span: crate::span::ByteSpan,
+        span: pdfcer_model::span::ByteSpan,
         image_id: ObjId,
         prior: Vec<ObjectWrite>,
         invocation: impl FnOnce(&[u8]) -> Vec<u8>,

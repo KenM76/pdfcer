@@ -39,16 +39,18 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     ChoiceOption, EditError, EditSession, NewCheckBox, NewChoiceField, NewTextField,
 };
-use pdfcer_core::forms;
-use pdfcer_core::forms_author::{self, FieldPath, FieldShape, FormAuthorError, resolve_field_path};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::{SaveOptions, save_full};
+use pdfcer_forms::forms;
+use pdfcer_forms::forms_author::{
+    self, FieldPath, FieldShape, FormAuthorError, resolve_field_path,
+};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::{SaveOptions, save_full};
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -93,7 +95,7 @@ fn field(s: &EditSession, fqn: &str) -> forms::Field {
         .clone()
 }
 
-fn dict_of(s: &EditSession, id: ObjId) -> pdfcer_core::object::Dict {
+fn dict_of(s: &EditSession, id: ObjId) -> pdfcer_model::object::Dict {
     s.graph()
         .resolved(id)
         .as_dict()
@@ -1432,7 +1434,7 @@ fn the_public_validator_agrees_with_the_verbs_that_enforce_it() {
         "Trailing.",     // empty segment, trailing
         "   ",           // whitespace-only
     ] {
-        let asked = pdfcer_core::forms_author::validate_partial_name(name);
+        let asked = pdfcer_forms::forms_author::validate_partial_name(name);
 
         let mut s = blank();
         s.forms_mut()

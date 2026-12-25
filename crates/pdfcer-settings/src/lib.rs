@@ -1,5 +1,5 @@
 //! Persisted operator settings — the R15 user-state partition. `pdfcer-core`
-//! re-exports this crate as `pdfcer_core::settings`.
+//! re-exports this crate as `crate`.
 //!
 //! # Why it exists
 //!

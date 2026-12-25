@@ -63,7 +63,7 @@ impl RedactionsMut<'_> {
         this.redaction_mut().mark_redactions_by_search_styled(
             query,
             options,
-            &crate::annot_author::RedactAppearance::default(),
+            &pdfcer_forms::annot_author::RedactAppearance::default(),
         )
     }
 
@@ -83,7 +83,7 @@ impl RedactionsMut<'_> {
         &mut self,
         query: &str,
         options: &TextSearchOptions,
-        appearance: &crate::annot_author::RedactAppearance,
+        appearance: &pdfcer_forms::annot_author::RedactAppearance,
     ) -> Result<Vec<ObjId>, EditError> {
         let this = &mut *self.session;
         Ok(
@@ -139,7 +139,8 @@ impl RedactionsMut<'_> {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
     /// let marked = session
@@ -167,7 +168,7 @@ impl RedactionsMut<'_> {
         this.redaction_mut().search_and_mark_redactions_styled(
             query,
             options,
-            &crate::annot_author::RedactAppearance::default(),
+            &pdfcer_forms::annot_author::RedactAppearance::default(),
         )
     }
 
@@ -181,7 +182,7 @@ impl RedactionsMut<'_> {
         &mut self,
         query: &str,
         options: &TextSearchOptions,
-        appearance: &crate::annot_author::RedactAppearance,
+        appearance: &pdfcer_forms::annot_author::RedactAppearance,
     ) -> Result<RedactionMarking, EditError> {
         let this = &mut *self.session;
         Ok(pdfcer_text_edit::verbs::redact_mark::mark_by_search(
@@ -213,7 +214,7 @@ impl RedactionsMut<'_> {
         this.redaction_mut().mark_redactions_by_pattern_styled(
             pattern,
             case_insensitive,
-            &crate::annot_author::RedactAppearance::default(),
+            &pdfcer_forms::annot_author::RedactAppearance::default(),
         )
     }
 
@@ -229,7 +230,7 @@ impl RedactionsMut<'_> {
         &mut self,
         pattern: &str,
         case_insensitive: bool,
-        appearance: &crate::annot_author::RedactAppearance,
+        appearance: &pdfcer_forms::annot_author::RedactAppearance,
     ) -> Result<Vec<ObjId>, EditError> {
         let this = &mut *self.session;
         if pattern.is_empty() {
@@ -264,7 +265,7 @@ impl RedactionsMut<'_> {
             .search_and_mark_redactions_by_pattern_styled(
                 pattern,
                 case_insensitive,
-                &crate::annot_author::RedactAppearance::default(),
+                &pdfcer_forms::annot_author::RedactAppearance::default(),
             )
     }
 
@@ -282,7 +283,7 @@ impl RedactionsMut<'_> {
         &mut self,
         pattern: &str,
         case_insensitive: bool,
-        appearance: &crate::annot_author::RedactAppearance,
+        appearance: &pdfcer_forms::annot_author::RedactAppearance,
     ) -> Result<RedactionMarking, EditError> {
         let this = &mut *self.session;
         Ok(pdfcer_text_edit::verbs::redact_mark::mark_by_pattern(

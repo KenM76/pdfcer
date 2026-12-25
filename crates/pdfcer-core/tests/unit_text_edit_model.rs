@@ -7,7 +7,7 @@
 )]
 
 use pdfcer_core::text_edit::model::*;
-use pdfcer_core::text_extract::{ExtractedGlyph, FontWeight, PageText, TextOrigin, TextRun};
+use pdfcer_text::text_extract::{ExtractedGlyph, FontWeight, PageText, TextOrigin, TextRun};
 
 /// A `Glyphs` run built from `(char, x, y, advance, size)` tuples, at a
 /// given starting run text — enough to drive recognition without the
@@ -20,7 +20,7 @@ pub(crate) fn glyph_run(chars: &[(&str, f32, f32, f32, f32)]) -> TextRun {
         text.push_str(c);
         glyphs.push(ExtractedGlyph {
             code: 0,
-            rung: pdfcer_core::text_extract::LadderRung::ToUnicode,
+            rung: pdfcer_text::text_extract::LadderRung::ToUnicode,
             text_start: start,
             text_len: c.len() as u32,
             x,
@@ -186,7 +186,7 @@ fn resolve_range_covers_the_selected_glyphs() {
 #[test]
 fn artifact_runs_are_excluded_and_counted() {
     let mut art = glyph_run(&[("1", 300.0, 40.0, 6.0, 10.0)]);
-    art.artifact = Some(pdfcer_core::text_extract::ArtifactKind::Pagination);
+    art.artifact = Some(pdfcer_text::text_extract::ArtifactKind::Pagination);
     let p = page(vec![glyph_run(&[("A", 72.0, 700.0, 6.0, 10.0)]), art]);
     let m = EditableTextModel::recognize(&p, &BlockRecognitionOptions::default());
     assert_eq!(m.diagnostics().artifact_runs_skipped, 1);

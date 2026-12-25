@@ -15,7 +15,7 @@
 //!
 //! The property list is inline: every value is direct (§14.6.2). The tag is a
 //! second-class name in the `pdfc_` family the OCR layer marker already uses
-//! (Annex E; `pdfcer_core::ocr::marker`). `/Field` is a text string (§7.9.2.2). A
+//! (Annex E; `pdfcer_ocr::marker`). `/Field` is a text string (§7.9.2.2). A
 //! reader that does not know the tag ignores it, so the mark renders and
 //! prints as ordinary content.
 //!

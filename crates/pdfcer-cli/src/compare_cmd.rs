@@ -7,9 +7,9 @@ use pdfcer_core::compare::{
     Change, ChangeKind, CompareError, CompareOptions, CompareReport, Place, RegionReport,
     ResultOptions, ResultReport, Side, compare_documents, mark_changes, mark_regions,
 };
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::text_extract::TextColor;
+use pdfcer_model::page_tree::Rect;
 use pdfcer_render::VisualCompareReport;
+use pdfcer_text::text_extract::TextColor;
 
 use super::*;
 use crate::edit_common::{finish_edit, save_edited};
@@ -245,7 +245,7 @@ fn result_text(m: &ResultReport, regions: Option<&RegionReport>, output: &Path) 
     )
 }
 
-fn open_failed(path: &Path, err: &pdfcer_core::document::DocError) -> u8 {
+fn open_failed(path: &Path, err: &pdfcer_model::document::DocError) -> u8 {
     eprintln!("pdfcer: {}: {err}", path.display());
     exit_code_for_doc(err)
 }
@@ -266,7 +266,7 @@ fn options(
         (Side::New, &args.pages_new, new),
     ] {
         if let Some(spec) = spec {
-            let count = pdfcer_core::page_tree::pages(doc)
+            let count = pdfcer_model::page_tree::pages(doc)
                 .map_err(|e| format!("{side:?} document: {e}"))?
                 .len();
             let pages = crate::sign::parse_pages(spec, count)

@@ -52,10 +52,10 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_image_codec::CmykJpegPolarity;
 use pdfcer_image_codec::sampling::{MagnifyFilter, MaskResample, MinifyFilter};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 /// Build an offset-consistent classic PDF from `(number, body)` pairs.
@@ -573,7 +573,7 @@ fn the_default_polarity_renders_exactly_as_before() {
 /// nothing tests.
 #[test]
 fn the_settings_file_describes_the_ceiling_the_renderer_actually_enforces() {
-    let text = pdfcer_core::settings::Settings::default().write_to_string();
+    let text = pdfcer_settings::Settings::default().write_to_string();
 
     assert!(
         text.contains("max_cmyk_buffer_bytes = default"),
@@ -635,7 +635,7 @@ fn settings_defaults_match_render_defaults() {
     // silently means two different things depending on whether a
     // settings file happens to exist — which is the exact failure the
     // settings module's own docs warn about, one crate boundary over.
-    let settings = pdfcer_core::settings::Settings::default();
+    let settings = pdfcer_settings::Settings::default();
     let options = pdfcer_render::RenderOptions::default();
     assert_eq!(settings.cmyk_intent, options.cmyk_intent);
     assert_eq!(settings.mesh_patch_padding, options.mesh_patch_padding);

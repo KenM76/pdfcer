@@ -1,5 +1,5 @@
-//! Fuzz target: text extraction (`pdfcer_core::text_extract`,
-//! `pdfcer_core::textstring`).
+//! Fuzz target: text extraction (`pdfcer_text::text_extract`,
+//! `pdfcer_fonts::textstring`).
 //!
 //! Pass 4's untrusted-input surface, driven from three directions over
 //! the same bytes. `ARCHITECTURE.md` §10.2 requires a fuzz target for
@@ -72,10 +72,10 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::text_extract::cmap::ToUnicodeCMap;
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::textstring::{decode_text_string, decode_utf16be_bytes, encode_text_string};
+use pdfcer_fonts::textstring::{decode_text_string, decode_utf16be_bytes, encode_text_string};
+use pdfcer_model::document::Document;
+use pdfcer_text::text_extract::cmap::ToUnicodeCMap;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fuzz_target!(|data: &[u8]| {
     // --- 1. The ToUnicode CMap parser -----------------------------------

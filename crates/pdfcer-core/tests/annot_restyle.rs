@@ -1,17 +1,17 @@
 //! `/CA` on any annotation and `/C` on the marker subtypes (pdfcer-gui
 //! request G150).
 
-use pdfcer_core::annot_author::{
-    AttachmentIcon, CaretSpec, Color, ColorEntry, FileAttachmentSpec, ScreenSpec, SoundSpec,
-};
-use pdfcer_core::document::Document;
+use pdfcer_3d_annot::sound::{SoundData, WavImportOptions};
 use pdfcer_core::edit::{
     AppearanceWrite, EditError, EditSession, MarkerStyle, MarkupOptions, MarkupStyle, StyleEdit,
 };
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::sound::{SoundData, WavImportOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{
+    AttachmentIcon, CaretSpec, Color, ColorEntry, FileAttachmentSpec, ScreenSpec, SoundSpec,
+};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 const RECT: Rect = Rect {
@@ -294,8 +294,8 @@ fn a_locked_marker_is_refused() {
     s.annotations_mut()
         .set_annotation_flags(
             id,
-            pdfcer_core::annot::AnnotFlags(
-                pdfcer_core::annot::AnnotFlags::LOCKED | pdfcer_core::annot::AnnotFlags::PRINT,
+            pdfcer_annot::annot::AnnotFlags(
+                pdfcer_annot::annot::AnnotFlags::LOCKED | pdfcer_annot::annot::AnnotFlags::PRINT,
             ),
         )
         .unwrap();

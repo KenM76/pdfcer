@@ -8,12 +8,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{AnnotFlattenRefusalReason as R, EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 pub(crate) fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();

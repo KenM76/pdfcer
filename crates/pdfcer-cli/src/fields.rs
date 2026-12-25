@@ -112,7 +112,7 @@ type3_no_tounicode={} identity_no_tounicode={}",
 /// ("fuzzy, never sneaky") makes the disclosure obligatory, and in
 /// `pdfcer` the invocation is the commit — there is no session in
 /// which to review it later, so it is printed on the way past.
-pub(crate) fn report_unsearchable_text(d: &pdfcer_core::text_extract::TextDiagnostics) {
+pub(crate) fn report_unsearchable_text(d: &pdfcer_text::text_extract::TextDiagnostics) {
     if d.type3_fonts_without_to_unicode > 0 {
         eprintln!(
             "pdfcer: find-text: {} Type 3 font(s) in this document carry NO /ToUnicode CMap \
@@ -144,7 +144,7 @@ pub(crate) fn report_unsearchable_text(d: &pdfcer_core::text_extract::TextDiagno
 ///
 /// # Why only the SET properties appear
 ///
-/// [`pdfcer_core::richtext::Style`] uses `None` for "neither the run nor
+/// [`pdfcer_forms::richtext::Style`] uses `None` for "neither the run nor
 /// `/DS` specified this", which is deliberately not the same as "the
 /// default". Printing `weight=none` for every plain run would bury the
 /// handful of properties that are actually set, and — worse — would read
@@ -153,8 +153,8 @@ pub(crate) fn report_unsearchable_text(d: &pdfcer_core::text_extract::TextDiagno
 ///
 /// `unstyled` rather than an empty string when nothing is set, because a
 /// blank tail in a `key=value` line reads as truncated output.
-pub(crate) fn describe_style(s: &pdfcer_core::richtext::Style) -> String {
-    use pdfcer_core::richtext::{Align, Stretch};
+pub(crate) fn describe_style(s: &pdfcer_forms::richtext::Style) -> String {
+    use pdfcer_forms::richtext::{Align, Stretch};
     let mut parts: Vec<String> = Vec::new();
     if let Some(f) = s.size_pt {
         parts.push(format!("{f}pt"));
@@ -528,7 +528,7 @@ objects={} out_bytes={}",
 /// The on-state name a check-box/radio convenience alias (`on`/`true`/…)
 /// selects: the field's first widget's first non-`Off` on-state, or `Yes`
 /// (the §12.7.4.2.3 convention) when none is discoverable.
-pub(crate) fn resolve_on_state(form: &pdfcer_core::forms::AcroForm, name: &str) -> String {
+pub(crate) fn resolve_on_state(form: &pdfcer_forms::forms::AcroForm, name: &str) -> String {
     form.field_by_name(name)
         .and_then(|f| f.widgets.iter().find_map(|w| w.on_states.first()))
         .map_or_else(
@@ -543,9 +543,9 @@ pub(crate) fn resolve_on_state(form: &pdfcer_core::forms::AcroForm, name: &str) 
 /// -placement refusal needs the appearance stream's geometry and is a
 /// `render-page` concern.
 pub(crate) fn classify_for_listing(
-    annot: &pdfcer_core::annot::Annotation,
+    annot: &pdfcer_annot::annot::Annotation,
 ) -> (&'static str, &'static str) {
-    use pdfcer_core::annot::Appearance;
+    use pdfcer_annot::annot::Appearance;
     if annot.is_popup {
         return ("popup", "none");
     }
@@ -619,8 +619,8 @@ pub(crate) fn exit_code_for(err: &PdfError) -> u8 {
 /// exit code. If a script ever needs to branch on "unsupported structure"
 /// versus "corrupt file", that earns a new, dedicated exit code rather
 /// than a broadened meaning for an existing one.
-pub(crate) fn exit_code_for_doc(err: &pdfcer_core::document::DocError) -> u8 {
-    use pdfcer_core::document::DocError;
+pub(crate) fn exit_code_for_doc(err: &pdfcer_model::document::DocError) -> u8 {
+    use pdfcer_model::document::DocError;
     match err {
         DocError::Io(_) => exit::IO_ERROR,
         DocError::Header(inner) => exit_code_for(inner),
@@ -634,7 +634,7 @@ pub(crate) fn exit_code_for_doc(err: &pdfcer_core::document::DocError) -> u8 {
 pub(crate) fn print_layout_disclosure(
     subject: &str,
     autosize: Option<f64>,
-    bound: Option<pdfcer_core::vartext::AutoFitBound>,
+    bound: Option<pdfcer_fonts::vartext::AutoFitBound>,
     colour_unmodelled: bool,
     unencodable_chars: usize,
 ) {
@@ -646,14 +646,14 @@ pub(crate) fn print_layout_disclosure(
         // the answer was a flat 12 pt and stopped being the useful thing to
         // say once it became a fit.
         let why = match bound {
-            Some(pdfcer_core::vartext::AutoFitBound::Height) => {
+            Some(pdfcer_fonts::vartext::AutoFitBound::Height) => {
                 "fitted to the field's HEIGHT; make the box taller to change it"
             }
-            Some(pdfcer_core::vartext::AutoFitBound::Width) => {
+            Some(pdfcer_fonts::vartext::AutoFitBound::Width) => {
                 "shrunk to fit the field's WIDTH — the text was too long at the \
 height-derived size"
             }
-            Some(pdfcer_core::vartext::AutoFitBound::Floor) => {
+            Some(pdfcer_fonts::vartext::AutoFitBound::Floor) => {
                 "held at pdfcer's legibility FLOOR — the box is too small for the text, \
 which will overflow"
             }
@@ -705,7 +705,7 @@ pub(crate) fn print_layout(subject: &str, l: &pdfcer_core::edit::LayoutDisclosur
 
 /// Report the appearances drawn with `/V` unformatted, and the list-box
 /// `/TI`/`/I` indices ignored (rule 4: what pdfcer declined to infer).
-pub(crate) fn print_display_counts(subject: &str, d: &pdfcer_core::field_display::DisplayCounts) {
+pub(crate) fn print_display_counts(subject: &str, d: &pdfcer_forms::field_display::DisplayCounts) {
     if d.unformatted > 0 {
         eprintln!(
             "pdfcer: {subject}: {} field(s) have a format action pdfcer does not reproduce; \

@@ -55,9 +55,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::span::ByteSpan;
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 /// Everything one corpus walk found.
 #[derive(Default, Debug)]
@@ -133,7 +133,7 @@ fn probe() -> Findings {
         let Ok(doc) = Document::from_bytes(bytes) else {
             continue;
         };
-        let Ok(pages) = pdfcer_core::page_tree::pages(&doc) else {
+        let Ok(pages) = pdfcer_model::page_tree::pages(&doc) else {
             continue;
         };
         // Provenance is OFF by default and is the entire subject here, so a

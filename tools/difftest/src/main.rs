@@ -96,7 +96,7 @@ fn compare_file(path: &Path) -> Outcome {
             return Outcome::Unreadable;
         }
     };
-    let pdfcer_doc = pdfcer_core::document::Document::from_bytes(bytes);
+    let pdfcer_doc = pdfcer_model::document::Document::from_bytes(bytes);
     let pdfcer_version = match &pdfcer_doc {
         Ok(doc) => {
             println!("  pdfcer: {} object(s) parsed", doc.object_count());

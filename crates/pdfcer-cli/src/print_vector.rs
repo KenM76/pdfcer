@@ -11,10 +11,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use pdfcer_core::page_tree::Page;
 use pdfcer_emf::{
     EmfExport, EmfOptions, EmfText, EmfTextOutcome, PrintMetafileError, print_export_with,
 };
+use pdfcer_model::page_tree::Page;
 use pdfcer_print::private_fonts::{PrivateFonts, installed_font_families};
 use pdfcer_render::{DocumentView, RenderOptions};
 
@@ -237,7 +237,7 @@ pub(crate) fn why_all_raster(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pdfcer_core::document::Document;
+    use pdfcer_model::document::Document;
 
     fn one_page(content: &str, resources: &str) -> Document {
         let bodies = [
@@ -274,7 +274,9 @@ mod tests {
     }
 
     fn route_with(doc: &Document, vector: bool, shadings: bool) -> Result<EmfExport, String> {
-        let page = pdfcer_core::page_tree::pages(doc).expect("pages").remove(0);
+        let page = pdfcer_model::page_tree::pages(doc)
+            .expect("pages")
+            .remove(0);
         let view = DocumentView::new(doc, doc.bytes(), doc.version());
         vector_page(
             &view,

@@ -8,14 +8,14 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::EditSession;
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionKind, NumberFormat, ScaleState, Unit, format_measurement_on,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::page_tree::pages;
-use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::page_tree::pages;
 
 /// Page 0 is a 612 x 792 box; page 1 is a 306 x 396 box with `/UserUnit 2`,
 /// so both are physically Letter.
@@ -61,7 +61,7 @@ fn session() -> EditSession {
 }
 
 /// The `/C` of the first `/X` element of a ce dimension's `/Measure`.
-fn measure_c(s: &EditSession, annot: pdfcer_core::object::ObjId) -> f64 {
+fn measure_c(s: &EditSession, annot: pdfcer_model::object::ObjId) -> f64 {
     let dict = s.resolved(annot).as_dict().unwrap();
     let measure = s.resolve(dict.get(b"Measure").unwrap()).as_dict().unwrap();
     let x = s.resolve(measure.get(b"X").unwrap()).as_array().unwrap();

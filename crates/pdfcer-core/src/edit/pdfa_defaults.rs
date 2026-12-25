@@ -9,8 +9,8 @@
 //! dictionary whose content never paints the family is unaffected by it.
 
 use super::{EditError, EditSession};
-use crate::editable::EditableSource;
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
+use pdfcer_model::editable::EditableSource;
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 

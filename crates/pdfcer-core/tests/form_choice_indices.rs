@@ -33,12 +33,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{ChoiceOption, EditSession, NewChoiceField};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -386,8 +386,8 @@ fn a_selection_at_the_very_end_clamps_to_the_last_full_window() {
         .expect("fill");
     let ti = out.top_index.expect("the last option must scroll");
     let h = short_rect().ury - short_rect().lly;
-    let size = pdfcer_core::vartext::auto_size(h);
-    let visible = i64::try_from(pdfcer_core::vartext::visible_line_count(h, size)).unwrap();
+    let size = pdfcer_fonts::vartext::auto_size(h);
+    let visible = i64::try_from(pdfcer_fonts::vartext::visible_line_count(h, size)).unwrap();
     assert!(
         ti <= 49 && 49 < ti + visible,
         "the last option is inside the window [{ti}, {}) — the clamp is what \

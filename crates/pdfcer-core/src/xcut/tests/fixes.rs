@@ -2,8 +2,8 @@
 
 use super::fixture;
 use super::runner::{annots, copy, paste};
-use crate::object::Object;
 use crate::xcut::ObjectKind;
+use pdfcer_model::object::Object;
 
 /// §12.6.4.2: only a `/GoTo` names a target in the source document. A
 /// `/URI` action is not document-bound and must survive a cross-document
@@ -145,7 +145,7 @@ fn a_rotated_markup_paste_rebakes_and_keeps_the_sentinel() {
 }
 
 /// The top-level keys of `id`'s dictionary, sorted.
-fn key_set(s: &crate::edit::EditSession, id: crate::object::ObjId) -> Vec<String> {
+fn key_set(s: &crate::edit::EditSession, id: pdfcer_model::object::ObjId) -> Vec<String> {
     let Some(Object::Dict(d)) = s.value(id) else {
         return Vec::new();
     };

@@ -3,7 +3,6 @@
 //! claim is allowed to stay.
 
 use super::{EditError, EditSession, PageBoxEdit};
-use crate::page_tree::Page;
 use crate::preflight::PdfxLevel;
 #[cfg(doc)]
 use crate::preflight::validate_pdfx;
@@ -11,7 +10,8 @@ use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertScope, InkEditReport,
     InkSelection, PdfxConversion, PdfxConversionReport,
 };
-use crate::transparency::TransparencyFlattener;
+use pdfcer_model::page_tree::Page;
+use pdfcer_preflight::transparency::TransparencyFlattener;
 use pdfcer_preflight::verbs::pdfx_convert::{self as pdfx, PdfxHost};
 
 impl EditSession {
@@ -70,7 +70,7 @@ impl EditSession {
     /// ```no_run
     /// # fn demo(
     /// #     session: &mut pdfcer_core::edit::EditSession,
-    /// #     flattener: &dyn pdfcer_core::transparency::TransparencyFlattener,
+    /// #     flattener: &dyn pdfcer_preflight::transparency::TransparencyFlattener,
     /// #     converter: &dyn pdfcer_core::prepress::ColourConverter,
     /// #     profile: Vec<u8>,
     /// # ) -> Result<(), pdfcer_core::edit::EditError> {

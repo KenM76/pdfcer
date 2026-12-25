@@ -60,10 +60,10 @@ pub(crate) fn cmd_add_svg(args: &AddSvgArgs<'_>) -> u8 {
 fn place_svg(
     args: &AddSvgArgs<'_>,
     page_index: usize,
-    requested: pdfcer_core::page_tree::Rect,
+    requested: pdfcer_model::page_tree::Rect,
     bytes: &[u8],
 ) -> u8 {
-    let svg = match pdfcer_core::svg_import::import(bytes) {
+    let svg = match pdfcer_import::svg_import::import(bytes) {
         Ok(svg) => svg,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.svg.display());
@@ -117,24 +117,25 @@ fn place_svg(
 #[cfg(feature = "svg-import")]
 fn print_outcome(
     args: &AddSvgArgs<'_>,
-    svg: &pdfcer_core::svg_import::ImportedSvg,
+    svg: &pdfcer_import::svg_import::ImportedSvg,
     placed: &pdfcer_core::edit::PlacedSvg,
     outcome: &EditOutcome,
 ) {
-    let features = |m: &std::collections::BTreeMap<pdfcer_core::svg_import::SvgFeature, usize>| {
-        if m.is_empty() {
-            "-".to_owned()
-        } else {
-            m.iter()
-                .map(|(f, n)| format!("{}:{n}", f.name().replace(' ', "_")))
-                .collect::<Vec<_>>()
-                .join(",")
-        }
-    };
+    let features =
+        |m: &std::collections::BTreeMap<pdfcer_import::svg_import::SvgFeature, usize>| {
+            if m.is_empty() {
+                "-".to_owned()
+            } else {
+                m.iter()
+                    .map(|(f, n)| format!("{}:{n}", f.name().replace(' ', "_")))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            }
+        };
     let (w, h) = svg.size_px();
     let p = placed.rect;
     let r = &outcome.report;
-    let id = |o: Option<pdfcer_core::object::ObjId>| {
+    let id = |o: Option<pdfcer_model::object::ObjId>| {
         o.map_or_else(
             || "-".to_owned(),
             |id| format!("{} {}", id.num, id.generation),
@@ -183,7 +184,7 @@ fn print_outcome(
 fn place_svg(
     args: &AddSvgArgs<'_>,
     _page_index: usize,
-    _requested: pdfcer_core::page_tree::Rect,
+    _requested: pdfcer_model::page_tree::Rect,
     _bytes: &[u8],
 ) -> u8 {
     eprintln!(
@@ -198,11 +199,11 @@ fn place_svg(
 /// largest `natural`-shaped rectangle centred in it (contain), or the
 /// natural size at its lower-left corner.
 pub(crate) fn fit_rect(
-    requested: pdfcer_core::page_tree::Rect,
+    requested: pdfcer_model::page_tree::Rect,
     natural: (f64, f64),
     fit: SvgFit,
-) -> pdfcer_core::page_tree::Rect {
-    use pdfcer_core::page_tree::Rect;
+) -> pdfcer_model::page_tree::Rect {
+    use pdfcer_model::page_tree::Rect;
     let r = Rect::from_corners(requested.llx, requested.lly, requested.urx, requested.ury);
     let (nw, nh) = natural;
     match fit {

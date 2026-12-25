@@ -4,8 +4,8 @@
 use super::*;
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::font_embed_missing::EmbedRequest;
 use pdfcer_core::preflight::{PdfaConversion, PdfaEngines, PdfaLevel};
+use pdfcer_fontsub::font_embed_missing::EmbedRequest;
 
 use crate::convert_pdfx_cmd::{ClaimOutcome, ClaimSave, finish_claim};
 use crate::fonts::supply_missing_fonts;
@@ -69,7 +69,7 @@ fn conversion(session: &EditSession, args: &PdfaArgs<'_>) -> Result<PdfaConversi
         for note in &notes {
             eprintln!("pdfcer: font-dir: {note}");
         }
-        let inventory = pdfcer_core::fontinfo::inventory(&session.view());
+        let inventory = pdfcer_fonts::fontinfo::inventory(&session.view());
         let (request, found) = supply_missing_fonts(
             &inventory,
             &env,

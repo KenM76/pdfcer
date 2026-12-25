@@ -10,16 +10,16 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::EditSession;
+use pdfcer_core::vector::Point;
+use pdfcer_dimension::{
     CentreMarkSize, CentreMarkSpec, CentreSnapRole, CentreStyle, DEFAULT_GROUP_ID, DimDash,
     DimensionId, DimensionKind, FitCircle, GroupStyle, PartStroke, StyleOverrides, StyleSource,
     resolve_style, sidecar_version, style_provenance,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::vector::Point;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 const CENTRE: Point = Point::new(300.0, 300.0);
@@ -69,7 +69,7 @@ fn ap(s: &EditSession, id: ObjId) -> String {
         panic!("no /N");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 
@@ -81,7 +81,7 @@ fn restyle(s: &mut EditSession, id: DimensionId, centre: CentreStyle) {
     s.dimensions_mut().set_dimension_style(id, style).unwrap();
 }
 
-fn style_of(s: &EditSession, id: DimensionId) -> pdfcer_core::dimension::DimensionStyle {
+fn style_of(s: &EditSession, id: DimensionId) -> pdfcer_dimension::DimensionStyle {
     let model = s.dimensions().dimension_model();
     let rec = model.dimension(id).unwrap();
     resolve_style(model.group(rec.group).unwrap(), &rec.style)
@@ -244,7 +244,7 @@ fn reach_survives_save_with_provenance_and_version_9() {
     assert_eq!(p.centre_mark_extension, StyleSource::Group);
     assert_eq!(p.centre_mark_line_font, StyleSource::Dimension);
     assert_eq!(p.each().len(), 27);
-    let private = pdfcer_core::dimension::serialize_model(&back);
+    let private = pdfcer_dimension::serialize_model(&back);
     assert_eq!(sidecar_version(&private), Some(9));
 }
 

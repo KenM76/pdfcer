@@ -7,11 +7,11 @@
 )]
 
 use crate::edit::EditSession;
-use crate::filters::{self, flate};
-use crate::object::{Dict, ObjId, Object};
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc, plan};
 use crate::optimize::{ImagePatch, OptimizePlan, Predictor, StreamAction};
 use crate::test_pdf::stream;
+use pdfcer_model::filters::{self, flate};
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 fn image(cs: &str, bpc: u8, samples: &[u8]) -> Vec<u8> {
     stream(

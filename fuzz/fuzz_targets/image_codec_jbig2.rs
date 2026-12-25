@@ -1,5 +1,5 @@
 //! Fuzz target: the **JBIG2Decode adapter**
-//! (`pdfcer_core::image_codec::decode_image` over a `/JBIG2Decode` dict,
+//! (`pdfcer_image_codec::decode_image` over a `/JBIG2Decode` dict,
 //! ISO 32000-1 §7.4.7 / ITU-T T.88).
 //!
 //! ## The globals path is the point
@@ -57,12 +57,12 @@
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 #[path = "../decode_limits.rs"]
 mod decode_limits;
 
 use decode_limits::decode_image;
-use pdfcer_core::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
 /// One input, split into a globals half and a page half.
 #[derive(Debug, Arbitrary)]

@@ -4,10 +4,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::bates::{BatesError, BatesNumbering, BatesPosition, BatesStamp};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::running_text::{RunningText, RunningTextAlign, RunningTextError, RunningTextKind};
+use pdfcer_model::document::Document;
+use pdfcer_pagemarks::bates::{BatesError, BatesNumbering, BatesPosition, BatesStamp};
+use pdfcer_pagemarks::running_text::{
+    RunningText, RunningTextAlign, RunningTextError, RunningTextKind,
+};
 
 /// A document of blank pages, one per `(width, height, rotate)`.
 fn pages(sizes: &[(u32, u32, u32)]) -> EditSession {

@@ -3,14 +3,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::ObjId;
 use pdfcer_core::text_edit::decoration::{DecorationSet, page_decorations};
 use pdfcer_core::text_edit::{FormatOptions, FormatRequest};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 const FORM: &str = "BT /F1 12 Tf 1 0 0 1 72 700 Tm (Hello) Tj 1 0 0 1 200 700 Tm (World) Tj ET";
 /// The form object number in [`pdf`].
@@ -125,7 +125,7 @@ fn moving_the_run_in_the_form_moves_its_rule() {
 #[test]
 fn the_read_reports_form_glyphs() {
     let doc = saved(&underlined(&["1 0 0 1 0 0", "1 0 0 1 0 -300"]));
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let decorations = page_decorations(&doc.view(), &pages[0]).unwrap();
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(&doc, &pages[0], 0, &opts).unwrap();

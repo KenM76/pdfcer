@@ -53,7 +53,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// ```ignore
     /// use pdfcer_core::edit::EditSession;
-    /// use pdfcer_core::page_labels::{LabelFormat, LabelStyle};
+    /// use pdfcer_pagemarks::page_labels::{LabelFormat, LabelStyle};
     /// # fn run(session: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
     /// // Front matter i–iv, then the body from 1.
     /// session.page_ops_mut().set_page_labels(0, 3, &LabelFormat::new(LabelStyle::LowerRoman))?;

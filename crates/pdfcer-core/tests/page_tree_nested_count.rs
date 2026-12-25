@@ -7,11 +7,11 @@
 //! parent IS the root, so this fixture is THREE levels deep: it can tell "no
 //! upward walk at all" from "a walk that stops one short".
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 fn nested() -> Document {
@@ -86,7 +86,7 @@ fn assert_tree_consistent(bytes: &[u8], expected_pages: usize) {
     );
     // And the reachable-page walk agrees with the tree the counts describe.
     assert_eq!(
-        pdfcer_core::page_tree::pages(&doc)
+        pdfcer_model::page_tree::pages(&doc)
             .expect("page tree walks")
             .len(),
         expected_pages,

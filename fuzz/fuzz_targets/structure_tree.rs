@@ -1,8 +1,8 @@
-//! Fuzz target: the structure-tree reader (`pdfcer_core::structure_tree`,
+//! Fuzz target: the structure-tree reader (`pdfcer_text::structure_tree`,
 //! G053). Untrusted input: `/StructTreeRoot /K` graphs (cycles, shared
 //! kids, malformed items), `/RoleMap` and `/RoleMapNS` chains, `/A` and
 //! `/ClassMap` attribute objects; and the painted-bounds walk over the
-//! same pages (`pdfcer_core::structure_bounds`): hostile content streams,
+//! same pages (`pdfcer_text::structure_bounds`): hostile content streams,
 //! self-invoking forms, non-finite geometry.
 //!
 //! Invariants: no panic; every `Element` kid points forward (pre-order) and
@@ -14,10 +14,10 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::structure_bounds::read_painted_bounds;
-use pdfcer_core::structure_tree::{StructKid, read_structure_tree};
-use pdfcer_core::text_extract::ExtractOptions;
+use pdfcer_model::document::Document;
+use pdfcer_text::structure_bounds::read_painted_bounds;
+use pdfcer_text::structure_tree::{StructKid, read_structure_tree};
+use pdfcer_text::text_extract::ExtractOptions;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(doc) = Document::from_bytes(data.to_vec()) else {

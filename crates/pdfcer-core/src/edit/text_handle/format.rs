@@ -102,7 +102,8 @@ pub fn set_format(
     if req.is_empty() {
         return Err(FormatError::NoOp);
     }
-    if crate::encryption_gate::forbids(doc, &[crate::crypto::PermissionBit::ModifyContents]) {
+    if crate::encryption_gate::forbids(doc, &[pdfcer_model::crypto::PermissionBit::ModifyContents])
+    {
         return Err(FormatError::Encrypted);
     }
     set_format_in_session(doc, req, opts)
@@ -122,6 +123,6 @@ fn set_format_in_session(
     })?;
     let mut session = EditSession::new(copy);
     let report = session.text_mut().format_text(req, opts)?;
-    let (bytes, _) = session.to_incremental_bytes(&crate::writer::SaveOptions::identity())?;
+    let (bytes, _) = session.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())?;
     Ok(FormatOutcome::new(bytes, report))
 }

@@ -23,14 +23,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     BorderSpec, BorderStyle, ChoiceOption, EditError, EditSession, FieldEdit, NewCheckBox,
     NewChoiceField, NewTextField, TooltipChoice, Visibility, WidgetEdit,
 };
-use pdfcer_core::forms::{self, FieldFlags};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, FieldFlags};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -453,17 +453,18 @@ fn border_and_visibility_are_widget_scope() {
     let dict = graph.resolved(f.widgets[0].id).as_dict().cloned().unwrap();
     let bs = dict
         .get(b"BS")
-        .and_then(pdfcer_core::object::Object::as_dict)
+        .and_then(pdfcer_model::object::Object::as_dict)
         .unwrap();
     assert_eq!(
         bs.get(b"S")
-            .and_then(pdfcer_core::object::Object::as_name)
+            .and_then(pdfcer_model::object::Object::as_name)
             .unwrap()
             .as_bytes(),
         b"D"
     );
     assert_eq!(
-        dict.get(b"F").and_then(pdfcer_core::object::Object::as_int),
+        dict.get(b"F")
+            .and_then(pdfcer_model::object::Object::as_int),
         Some(36),
         "PrintOnly is Print|NoView per Table 165"
     );

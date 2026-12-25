@@ -13,7 +13,7 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::trust_store::{self, SourceFilter};
+use pdfcer_pkix::trust_store::{self, SourceFilter};
 
 /// The default Windows location of Acrobat/Reader's trust store, across the
 /// track directories a real install may use.

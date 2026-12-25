@@ -33,9 +33,10 @@ pub fn name_stamp_pages(
     session: &mut crate::edit::EditSession,
     stamps: &[(String, String)],
 ) -> Result<CollectionWritten, crate::edit::EditError> {
-    let page_ids: Vec<crate::object::ObjId> = crate::page_tree::pages_in(&session.graph())
-        .map(|ps| ps.iter().map(|p| p.id).collect())
-        .unwrap_or_default();
+    let page_ids: Vec<pdfcer_model::object::ObjId> =
+        pdfcer_model::page_tree::pages_in(&session.graph())
+            .map(|ps| ps.iter().map(|p| p.id).collect())
+            .unwrap_or_default();
 
     let (flat, written) = plan_stamp_names(&page_ids, stamps);
 

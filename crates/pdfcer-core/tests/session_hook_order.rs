@@ -11,11 +11,11 @@
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{Dict, ObjId, Object};
 use pdfcer_core::vector::Matrix;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_session::apply::{self, MAX_UNDO_DEPTH, SessionHost};
 use pdfcer_session::history::{Command, Entry, ObjectWrite, Removal};
 use pdfcer_session::kind::CommandKind;

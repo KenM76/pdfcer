@@ -76,15 +76,15 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::text_extract::ContentStreamRef;
 use pdfcer_core::vector::decompose::{ImageSource, PageObjects};
 use pdfcer_core::vector::linepick::pick_line_in_page;
 use pdfcer_core::vector::{
     Bounds, FormMarquee, HitTarget, MarqueeMode, Matrix, Point, VectorObject, decompose_page,
     hit_test_point, hit_test_point_deep, hit_test_rect_deep,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::ContentStreamRef;
 
 fn model(name: &str) -> PageObjects {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

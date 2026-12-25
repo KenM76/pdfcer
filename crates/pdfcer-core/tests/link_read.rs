@@ -2,12 +2,12 @@
 //! `LinkTarget` and `LinkBorder` the link verbs take, with a named target
 //! kept as its name and the border read as the file states it.
 
-use pdfcer_core::annot_author::{BorderDash, Color, ColorEntry};
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::DestView;
 use pdfcer_core::edit::{EditError, EditSession, LinkBorder, LinkTarget};
-use pdfcer_core::object::ObjId;
-use pdfcer_core::outline::DestView;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::{BorderDash, Color, ColorEntry};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 /// Two pages; page 0 carries four foreign links and a square. The catalog's
 /// legacy `/Dests` defines `old`.

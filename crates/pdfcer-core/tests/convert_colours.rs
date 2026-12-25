@@ -2,15 +2,15 @@
 //! converter (the real one is pdfcer-render's, tested there). ISO 32000-2
 //! §8.6.8, §8.9.5, §8.6.6.3, §8.7.4.5.3, §14.11.5.
 
-use pdfcer_core::color::RenderingIntent;
-use pdfcer_core::document::Document;
+use pdfcer_color::color::RenderingIntent;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::prepress::{
     ColourConversion, ColourConverter, ColourDestination, ColourSource, ColourTransform,
     ConvertFailure, ConvertScope, ConvertedColour, OutputIntentChange, SourceFamily,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// RGB → CMYK as `1 - x` with no black; grey → K; Lab → K from L*. Pure
 /// red is "out of gamut".
@@ -184,7 +184,7 @@ fn decoded(session: &EditSession, num: u32) -> Vec<u8> {
         panic!("object {num} is not a stream");
     };
     let raw = view.slice(s.data_span).expect("stream data");
-    pdfcer_core::filters::decode_stream(&s.dict, raw).expect("decodes")
+    pdfcer_model::filters::decode_stream(&s.dict, raw).expect("decodes")
 }
 
 fn dict_get(obj: &Object, key: &[u8]) -> Option<Object> {

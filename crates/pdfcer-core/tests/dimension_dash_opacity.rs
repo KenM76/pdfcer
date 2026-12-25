@@ -9,15 +9,15 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     ArrowForm, DEFAULT_GROUP_ID, DimDash, DimensionId, DimensionKind, GroupStyle, StyleOverrides,
     StyleSource,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn minimal_pdf() -> Vec<u8> {
     let bodies = [
@@ -79,7 +79,7 @@ fn saved(s: &EditSession, id: ObjId) -> (Dict, String) {
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
     let text =
-        String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+        String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
             .into_owned();
     (annot, text)
 }
@@ -153,7 +153,7 @@ fn an_explicit_solid_override_beats_a_dashed_group() {
     assert_eq!(ca(&dict), None, "1.0 is the default and is not written");
     let model = s.dimensions().dimension_model();
     let d = model.dimension(dim).unwrap();
-    let prov = pdfcer_core::dimension::style_provenance(model.group(d.group).unwrap(), &d.style);
+    let prov = pdfcer_dimension::style_provenance(model.group(d.group).unwrap(), &d.style);
     let each = prov.each();
     assert_eq!(each[11], ("dash", StyleSource::Dimension));
     assert_eq!(each[12], ("opacity", StyleSource::Dimension));

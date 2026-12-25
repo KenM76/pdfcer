@@ -3,11 +3,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{
     EditError, EditOptions, EditRequest, NotFoundReason, UnsupportedCause,
 };
+use pdfcer_model::document::Document;
 
 use crate::flatten_annotations::assemble;
 
@@ -63,7 +63,7 @@ fn absent_text_is_no_such_text() {
 /// character is refused, which is per-character, not run-level.
 #[test]
 fn edit_capability_agrees_with_edit_text_across_the_text_corpus() {
-    use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+    use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
     let dir =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/text");
@@ -76,7 +76,7 @@ fn edit_capability_agrees_with_edit_text_across_the_text_corpus() {
         let Ok(doc) = Document::load(&path) else {
             continue;
         };
-        let Ok(pages) = pdfcer_core::page_tree::pages(&doc) else {
+        let Ok(pages) = pdfcer_model::page_tree::pages(&doc) else {
             continue;
         };
         let Some(first) = pages.first() else { continue };
@@ -185,7 +185,7 @@ fn a_page_with_no_contents_is_no_contents() {
 #[test]
 fn form_capability_agrees_with_edit_text_across_the_text_corpus() {
     use pdfcer_core::text_edit::EditTarget;
-    use pdfcer_core::text_extract::{ContentStreamRef, ExtractOptions, extract_page};
+    use pdfcer_text::text_extract::{ContentStreamRef, ExtractOptions, extract_page};
 
     let dir =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/text");
@@ -198,7 +198,7 @@ fn form_capability_agrees_with_edit_text_across_the_text_corpus() {
         let Ok(doc) = Document::load(&path) else {
             continue;
         };
-        let Ok(pages) = pdfcer_core::page_tree::pages(&doc) else {
+        let Ok(pages) = pdfcer_model::page_tree::pages(&doc) else {
             continue;
         };
         let Some(first) = pages.first() else { continue };
@@ -253,8 +253,8 @@ fn form_capability_agrees_with_edit_text_across_the_text_corpus() {
 /// A form target the page does not paint, and a span naming no operator.
 #[test]
 fn form_capability_refuses_an_absent_form_and_a_stray_span() {
-    use pdfcer_core::span::ByteSpan;
     use pdfcer_core::text_edit::EditTarget;
+    use pdfcer_model::span::ByteSpan;
 
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/text/fallback-font-form.pdf");

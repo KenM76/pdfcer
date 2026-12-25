@@ -6,10 +6,10 @@ use crate::edit::*;
 impl<'a> Signing<'a> {
     /// What saving right now would do to the document's signatures.
     ///
-    /// The answer differs by `mode` ([`crate::signature::impact_of`]). Ask
+    /// The answer differs by `mode` ([`pdfcer_sign::signature::impact_of`]). Ask
     /// **immediately before Save**: the dirty set is a diff computed at save time
     /// (§11.1). Never render [`SignatureImpact::ByteRangePreserved`] alone as
-    /// "still valid" — see [`crate::signature`].
+    /// "still valid" — see [`pdfcer_sign::signature`].
     #[must_use]
     pub fn signature_impact_of_save(self, mode: SaveMode) -> SignatureImpact {
         impact_of(

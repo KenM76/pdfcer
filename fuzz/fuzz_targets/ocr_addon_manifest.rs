@@ -1,5 +1,5 @@
 //! Fuzz target: OCR model add-on manifests
-//! (`pdfcer_core::ocr::addon_manifest`).
+//! (`pdfcer_ocr::addon_manifest`).
 //!
 //! A manifest arrives in a folder someone dropped in, so it is untrusted.
 //! Invariant: `parse_manifest_bytes` never panics, and an accepted manifest
@@ -10,7 +10,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::ocr::addon_manifest::{
+use pdfcer_ocr::addon_manifest::{
     AddonKind, MAX_MANIFEST_BYTES, checked_name, parse_manifest_bytes,
 };
 

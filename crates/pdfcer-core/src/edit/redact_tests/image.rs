@@ -208,7 +208,7 @@ fn an_inline_image_is_re_encoded_with_its_covered_cells_destroyed() {
         Some(&b"FlateDecode"[..])
     );
     let coded =
-        crate::image_codec::decode_image_view(&out_doc.view(), &inline.0, raw, true).unwrap();
+        pdfcer_image_codec::decode_image_view(&out_doc.view(), &inline.0, raw, true).unwrap();
     assert_eq!(coded.samples, vec![0xFF, 0x20, 0xFF, 0x20]);
 }
 

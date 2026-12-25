@@ -9,17 +9,17 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::annot_author::Color;
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::EditSession;
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     CentreMarkSpec, CentreStyle, DEFAULT_GROUP_ID, DashFit, DimDash, DimensionId, DimensionKind,
     FitCircle, GroupStyle, PartStroke, StyleOverrides, StyleSource, resolve_style, sidecar_version,
     style_provenance,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::Color;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 fn hello() -> EditSession {
@@ -65,7 +65,7 @@ fn save(s: &EditSession) -> Vec<u8> {
 }
 
 /// The saved annotation dict and its decoded `/AP /N` content.
-fn saved(s: &EditSession, id: ObjId) -> (pdfcer_core::object::Dict, String) {
+fn saved(s: &EditSession, id: ObjId) -> (pdfcer_model::object::Dict, String) {
     let doc = Document::from_bytes(save(s)).unwrap();
     let Object::Dict(annot) = doc.get(id).unwrap().value.clone() else {
         panic!("not a dict");
@@ -78,7 +78,7 @@ fn saved(s: &EditSession, id: ObjId) -> (pdfcer_core::object::Dict, String) {
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
     let content =
-        String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+        String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
             .into_owned();
     (annot, content)
 }
@@ -165,7 +165,7 @@ fn a_centre_line_dash_override_is_drawn_fitted_to_the_line() {
 
 /// How `ContentBuilder` writes a real: the same shortest round-trip form.
 fn fmt(v: f64) -> String {
-    let mut b = pdfcer_core::writer::content::ContentBuilder::new();
+    let mut b = pdfcer_model::writer::content::ContentBuilder::new();
     b.set_line_width(v);
     let s = String::from_utf8(b.into_bytes()).unwrap();
     s.trim().trim_end_matches(" w").to_owned()
@@ -279,7 +279,7 @@ fn centre_styles_survive_save_with_provenance_and_version_8() {
     assert_eq!(p.centre_mark_width, StyleSource::Group);
     assert_eq!(p.centre_line_width, StyleSource::Factory);
     assert_eq!(p.each().len(), 27);
-    let private = pdfcer_core::dimension::serialize_model(&back);
+    let private = pdfcer_dimension::serialize_model(&back);
     assert_eq!(sidecar_version(&private), Some(8));
 }
 

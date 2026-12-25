@@ -3,7 +3,7 @@
 //!
 //! ## What was wrong
 //!
-//! [`ExtractedGlyph`](pdfcer_core::text_extract::ExtractedGlyph) published the
+//! [`ExtractedGlyph`](pdfcer_text::text_extract::ExtractedGlyph) published the
 //! advance and the effective font size as **magnitudes** — the lengths of the
 //! two transformed basis vectors of §9.4.4's text rendering matrix — and
 //! discarded their directions. Everything downstream then had no choice but
@@ -56,8 +56,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::text_extract::{self, ExtractOptions, ExtractedText};
+use pdfcer_model::document::Document;
+use pdfcer_text::text_extract::{self, ExtractOptions, ExtractedText};
 
 /// A fixture path under `fixtures/synthetic/text/`.
 fn fixture(name: &str) -> PathBuf {
@@ -88,7 +88,7 @@ fn extract(name: &str) -> ExtractedText {
 /// knife edge where `hit_in_line` decides leading-versus-trailing, and float
 /// noise then flips individual probes. That would make the test measure the
 /// probe rather than the code.
-fn probe(g: &pdfcer_core::text_extract::ExtractedGlyph) -> (f64, f64) {
+fn probe(g: &pdfcer_text::text_extract::ExtractedGlyph) -> (f64, f64) {
     let (dx, dy) = g.direction;
     let (ux, uy) = g.up();
     let along = g.advance * 0.25;
@@ -182,7 +182,7 @@ fn horizontal_text_still_reports_the_page_x_axis() {
 /// Every glyph in one run shares that run's direction.
 ///
 /// This is the guarantee that makes
-/// [`TextRun::direction`](pdfcer_core::text_extract::TextRun::direction)
+/// [`TextRun::direction`](pdfcer_text::text_extract::TextRun::direction)
 /// answerable from the first glyph alone rather than by a
 /// scan-and-reconcile. It holds because `layout::classify` treats a
 /// direction change as a line break — so a regression that removes that
@@ -369,7 +369,7 @@ fn up_is_a_quarter_turn_counter_clockwise_from_the_direction() {
 /// Only the direction rule separates them. Without it the two merge into
 /// one run holding glyphs that do not share a direction — which is exactly
 /// the guarantee
-/// [`TextRun::direction`](pdfcer_core::text_extract::TextRun::direction) is
+/// [`TextRun::direction`](pdfcer_text::text_extract::TextRun::direction) is
 /// published on, silently broken.
 #[test]
 fn abutting_runs_of_different_directions_do_not_merge() {

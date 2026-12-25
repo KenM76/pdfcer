@@ -1205,7 +1205,7 @@ fn a_fill_writes_a_composite_dr_fonts_two_byte_codes() {
 /// saved page binds both burned appearances, under different names.
 #[test]
 fn two_flatten_runs_on_one_page_keep_both_burns() {
-    use pdfcer_core::graph::ObjectGraph as _;
+    use pdfcer_model::graph::ObjectGraph as _;
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/forms/nested-form.pdf");
     let dir = std::env::temp_dir();
@@ -1245,7 +1245,7 @@ fn two_flatten_runs_on_one_page_keep_both_burns() {
             String::from_utf8_lossy(&out.stderr)
         );
     }
-    let doc = pdfcer_core::document::Document::load(&two).expect("loads");
+    let doc = pdfcer_model::document::Document::load(&two).expect("loads");
     let session = pdfcer_core::edit::EditSession::new(doc);
     let graph = session.graph();
     let page = session.pages().expect("pages")[0].id;

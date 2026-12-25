@@ -89,6 +89,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -235,9 +236,9 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "crypto-bigint"
-version = "0.7.5"
+version = "0.7.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a52aa3fcda4e6302a9f48734f234d35d4721b96f8fe07d073f07ce9df4f0271"
+checksum = "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
 dependencies = [
  "cpubits",
  "ctutils",
@@ -271,9 +272,9 @@ dependencies = [
 
 [[package]]
 name = "ctutils"
-version = "0.4.5"
+version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38d28fb6aa7dd680b3ffd1a3e64e115c177bdba63c0ae7f9cd48129ff05c4fa0"
+checksum = "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
 dependencies = [
  "cmov",
  "subtle",
@@ -315,6 +316,7 @@ dependencies = [
  "const-oid",
  "crypto-common",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -419,9 +421,9 @@ checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
 
 [[package]]
 name = "font-types"
-version = "0.11.3"
+version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b38ad915f6dadd993ced50848a8291a543bd41ca62bc10740d5e64e2ab4cfd7"
+checksum = "835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d"
 dependencies = [
  "bytemuck",
 ]
@@ -534,10 +536,192 @@ dependencies = [
 ]
 
 [[package]]
+name = "jixel"
+version = "0.5.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13cd3bce0467732222e6f78045b40e72ead8723d236f8707211c4b2d75d1b403"
+
+[[package]]
 name = "jpeg-encoder"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a0370574b86f7eca156b9f298392b5e69a23f8c86f3f865add60bbc2e79467a6"
+
+[[package]]
+name = "jxl-bitstream"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b480e752277e29eb4054f69546887a9b84656fe78c08f54ba5850ced98a378fe"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "jxl-coding"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd972bcd125e776f1eb241ac50e39f956095a1c2770c64736c968f8946bd9a3c"
+dependencies = [
+ "jxl-bitstream",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-color"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f316b1358c1711755b3ee8e8cb5c4a1dad12e796233088a7a513440782de80b2"
+dependencies = [
+ "jxl-bitstream",
+ "jxl-coding",
+ "jxl-grid",
+ "jxl-image",
+ "jxl-oxide-common",
+ "jxl-threadpool",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-frame"
+version = "0.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d967c6fd669c7c01060b5022d8835fa82fd46b06ffc98b549f17600a097c2b3"
+dependencies = [
+ "jxl-bitstream",
+ "jxl-coding",
+ "jxl-grid",
+ "jxl-image",
+ "jxl-modular",
+ "jxl-oxide-common",
+ "jxl-threadpool",
+ "jxl-vardct",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-grid"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "01671307879a033bfa52e6e8784b941aca770b3f3a7d33830b455b6844f793fb"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "jxl-image"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c5f752d62577c702a94dbbce4045caf08cb58639e8a4d56464b40ecf33ffe565"
+dependencies = [
+ "jxl-bitstream",
+ "jxl-grid",
+ "jxl-oxide-common",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-jbr"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d032bcec660647828527ff42c6f5776d2fd44b8357f9f6d9ac6dc07218e46"
+dependencies = [
+ "brotli-decompressor",
+ "jxl-bitstream",
+ "jxl-frame",
+ "jxl-grid",
+ "jxl-image",
+ "jxl-modular",
+ "jxl-oxide-common",
+ "jxl-threadpool",
+ "jxl-vardct",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-modular"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a2f045b24c738dd91d482be385512b512721ae08a671bd4b27bf1c47f215235"
+dependencies = [
+ "jxl-bitstream",
+ "jxl-coding",
+ "jxl-grid",
+ "jxl-oxide-common",
+ "jxl-threadpool",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-oxide"
+version = "0.12.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d36c662923f47586880211f3bc7c0d83fb3a9b410d278c7bde93450748abeef3"
+dependencies = [
+ "brotli-decompressor",
+ "jxl-bitstream",
+ "jxl-color",
+ "jxl-frame",
+ "jxl-grid",
+ "jxl-image",
+ "jxl-jbr",
+ "jxl-oxide-common",
+ "jxl-render",
+ "jxl-threadpool",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-oxide-common"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b62394c5021b3a9e7e0dbb2d639d555d019090c9946c39f6d3b09d390db4157b"
+dependencies = [
+ "jxl-bitstream",
+]
+
+[[package]]
+name = "jxl-render"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d34386bfdb6a19b5a30cc9beb4d475d537422c31ae8c39bb69640fcce3fcaf19"
+dependencies = [
+ "bytemuck",
+ "jxl-bitstream",
+ "jxl-coding",
+ "jxl-color",
+ "jxl-frame",
+ "jxl-grid",
+ "jxl-image",
+ "jxl-modular",
+ "jxl-oxide-common",
+ "jxl-threadpool",
+ "jxl-vardct",
+ "tracing",
+]
+
+[[package]]
+name = "jxl-threadpool"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25f15eb830aa77a7f21148d72e153562a26bfe570139bd4922eab1908dd499d3"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "jxl-vardct"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce72a18c6d3a47172ab6c479be2bdb56f22066b5d7092663f03b4490820b4511"
+dependencies = [
+ "jxl-bitstream",
+ "jxl-coding",
+ "jxl-grid",
+ "jxl-modular",
+ "jxl-oxide-common",
+ "jxl-threadpool",
+ "tracing",
+]
 
 [[package]]
 name = "kurbo"
@@ -655,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcer-3d"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "flate2",
  "pdfcer-jpeg-remux",
@@ -667,79 +851,240 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-3d-annot"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-3d-nav"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "pdfcer-3d",
+]
+
+[[package]]
+name = "pdfcer-annot"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-attach"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-layers",
+ "pdfcer-model",
+ "pdfcer-password-history",
+ "pdfcer-session",
+ "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-color"
-version = "0.136.0"
+version = "0.200.0"
+
+[[package]]
+name = "pdfcer-compare"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-forms",
+ "pdfcer-model",
+ "pdfcer-text",
+ "pdfcer-text-edit",
+ "pdfcer-vector",
+ "thiserror",
+]
 
 [[package]]
 name = "pdfcer-core"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
- "aes",
- "cbc",
- "des",
  "flate2",
- "hmac",
- "jpeg-encoder",
- "ocrcer-core",
- "ocrs",
- "p256",
- "p384",
- "pbkdf2",
- "pdfcer-3d",
- "pdfcer-3d-nav",
+ "pdfcer-3d-annot",
+ "pdfcer-annot",
+ "pdfcer-attach",
  "pdfcer-color",
+ "pdfcer-compare",
+ "pdfcer-deskew",
+ "pdfcer-dimension",
+ "pdfcer-edit-error",
+ "pdfcer-encrypt",
  "pdfcer-fonts",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
  "pdfcer-function",
+ "pdfcer-geom",
  "pdfcer-image-codec",
+ "pdfcer-import",
  "pdfcer-json",
+ "pdfcer-layers",
+ "pdfcer-metadata",
  "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-ocr-addons",
+ "pdfcer-ocr-pins",
+ "pdfcer-optimize",
+ "pdfcer-pagemarks",
+ "pdfcer-pageops",
+ "pdfcer-pdfa-convert",
  "pdfcer-pkix",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-print-ready",
+ "pdfcer-redact",
+ "pdfcer-region",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-settings",
+ "pdfcer-sign",
+ "pdfcer-structure",
  "pdfcer-text",
- "pdfcer-vec3",
- "rand_core",
- "rc2",
- "roxmltree",
- "rsa",
- "rten",
- "rten-tensor",
- "sha1",
+ "pdfcer-text-edit",
+ "pdfcer-threed",
+ "pdfcer-vector",
+ "pdfcer-xcut",
+ "pdfcer-xfa",
  "sha2",
- "signature",
  "thiserror",
- "usvg",
- "weezl",
+]
+
+[[package]]
+name = "pdfcer-deskew"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-optimize",
+ "pdfcer-redact",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-dimension"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-edit-error"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-attach",
+ "pdfcer-deskew",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-layers",
+ "pdfcer-metadata",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
+ "pdfcer-pageops",
+ "pdfcer-preflight",
+ "pdfcer-print-ready",
+ "pdfcer-redact",
+ "pdfcer-session",
+ "pdfcer-sign",
+ "pdfcer-text-edit",
+ "pdfcer-threed",
+ "pdfcer-vector",
+ "pdfcer-xfa",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-encrypt"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-fonts"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-fontsub"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-session",
+ "pdfcer-text",
+]
+
+[[package]]
+name = "pdfcer-forms"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-3d-annot",
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-session",
+ "pdfcer-text",
  "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-function"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
+ "flate2",
  "pdfcer-model",
  "thiserror",
 ]
 
 [[package]]
+name = "pdfcer-geom"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-model",
+]
+
+[[package]]
 name = "pdfcer-image-codec"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "hayro-ccitt",
  "hayro-jbig2",
  "hayro-jpeg2000",
+ "jxl-oxide",
  "pdfcer-jpeg-remux",
  "pdfcer-model",
  "thiserror",
@@ -747,50 +1092,301 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-import"
+version = "0.200.0"
+dependencies = [
+ "flate2",
+ "jpeg-encoder",
+ "pdfcer-fonts",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
+ "usvg",
+ "weezl",
+]
+
+[[package]]
+name = "pdfcer-ink"
+version = "0.200.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-jpeg-remux"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-json"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
+name = "pdfcer-layers"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "pdfcer-session",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-metadata"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "pdfcer-session",
+ "roxmltree",
+]
+
+[[package]]
 name = "pdfcer-model"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "aes",
  "brotli",
  "cbc",
  "flate2",
  "getrandom",
+ "pdfcer-color",
  "sha2",
  "thiserror",
  "weezl",
 ]
 
 [[package]]
+name = "pdfcer-ocr"
+version = "0.200.0"
+dependencies = [
+ "ocrcer-core",
+ "ocrs",
+ "pdfcer-fonts",
+ "pdfcer-geom",
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-json",
+ "pdfcer-model",
+ "pdfcer-ocr-addons",
+ "pdfcer-ocr-pins",
+ "pdfcer-redact",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-text",
+ "rten",
+ "rten-tensor",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-ocr-addons"
+version = "0.200.0"
+dependencies = [
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-ocr-pins"
+version = "0.200.0"
+
+[[package]]
+name = "pdfcer-optimize"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-attach",
+ "pdfcer-fonts",
+ "pdfcer-fontsub",
+ "pdfcer-geom",
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-layers",
+ "pdfcer-model",
+ "pdfcer-pageops",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-redact",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-structure",
+ "pdfcer-visual-diff",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-pagemarks"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-pageops"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-layers",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
+ "pdfcer-session",
+ "pdfcer-settings",
+ "pdfcer-structure",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-password-history"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-forms",
+ "pdfcer-model",
+]
+
+[[package]]
+name = "pdfcer-pdfa-convert"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-edit-error",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-session",
+ "pdfcer-vector",
+]
+
+[[package]]
 name = "pdfcer-pkix"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "pdfcer-model",
  "thiserror",
 ]
 
 [[package]]
+name = "pdfcer-preflight"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-geom",
+ "pdfcer-json",
+ "pdfcer-metadata",
+ "pdfcer-model",
+ "pdfcer-pageops",
+ "pdfcer-prepress",
+ "pdfcer-samples",
+ "pdfcer-session",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-prepress"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-function",
+ "pdfcer-model",
+ "pdfcer-pagemarks",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-print-ready"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-session",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-raster"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-color",
+ "pdfcer-ink",
+ "tiny-skia",
+]
+
+[[package]]
+name = "pdfcer-redact"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "pdfcer-session",
+ "pdfcer-text",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-region"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-edit-error",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-layers",
+ "pdfcer-model",
+ "pdfcer-pageops",
+ "pdfcer-redact",
+ "pdfcer-vector",
+ "pdfcer-xcut",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-render"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "icccer-cmm",
  "icccer-color",
  "icccer-profile",
+ "jixel",
  "jpeg-encoder",
- "pdfcer-core",
+ "pdfcer-annot",
+ "pdfcer-color",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-function",
+ "pdfcer-image-codec",
+ "pdfcer-ink",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "pdfcer-raster",
+ "pdfcer-separations",
+ "pdfcer-text",
+ "pdfcer-visual-diff",
+ "pdfcer-xfa",
  "png",
  "skrifa",
  "subsetter",
@@ -799,8 +1395,88 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-samples"
+version = "0.200.0"
+
+[[package]]
+name = "pdfcer-separations"
+version = "0.200.0"
+dependencies = [
+ "icccer-cmm",
+ "icccer-profile",
+ "pdfcer-ink",
+ "pdfcer-model",
+ "pdfcer-preflight",
+ "pdfcer-prepress",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-session"
+version = "0.200.0"
+dependencies = [
+ "flate2",
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-settings"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-color",
+ "pdfcer-function",
+ "pdfcer-geom",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "pdfcer-text",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-sign"
+version = "0.200.0"
+dependencies = [
+ "aes",
+ "cbc",
+ "des",
+ "hmac",
+ "p256",
+ "p384",
+ "pbkdf2",
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-pkix",
+ "pdfcer-session",
+ "rand_core",
+ "rc2",
+ "rsa",
+ "sha1",
+ "sha2",
+ "signature",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-structure"
+version = "0.200.0"
+dependencies = [
+ "flate2",
+ "pdfcer-dimension",
+ "pdfcer-geom",
+ "pdfcer-model",
+ "pdfcer-text",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-text"
-version = "0.136.0"
+version = "0.200.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
@@ -808,8 +1484,93 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-text-edit"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-redact",
+ "pdfcer-session",
+ "pdfcer-settings",
+ "pdfcer-sign",
+ "pdfcer-structure",
+ "pdfcer-text",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-threed"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-3d",
+ "pdfcer-3d-nav",
+ "pdfcer-annot",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-session",
+ "pdfcer-vec3",
+ "pdfcer-vector",
+ "thiserror",
+]
+
+[[package]]
 name = "pdfcer-vec3"
-version = "0.136.0"
+version = "0.200.0"
+
+[[package]]
+name = "pdfcer-vector"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-3d-annot",
+ "pdfcer-annot",
+ "pdfcer-attach",
+ "pdfcer-dimension",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-geom",
+ "pdfcer-image-codec",
+ "pdfcer-model",
+ "pdfcer-session",
+ "pdfcer-text",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-visual-diff"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-model",
+ "thiserror",
+]
+
+[[package]]
+name = "pdfcer-xcut"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-dimension",
+ "pdfcer-model",
+]
+
+[[package]]
+name = "pdfcer-xfa"
+version = "0.200.0"
+dependencies = [
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-session",
+ "roxmltree",
+ "thiserror",
+]
 
 [[package]]
 name = "pem-rfc7468"
@@ -827,10 +1588,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
 
 [[package]]
-name = "pkcs1"
-version = "0.8.0-rc.5"
+name = "pin-project-lite"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f485dbafe293ea6ccaa7d82bc591651a796eb8a9aec3df040b057b706073dbc3"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pkcs1"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6250dd7321adbe93d12b750aee0ced159fd13e77f625edcdf1cb6f83cd99f650"
 dependencies = [
  "der",
  "spki",
@@ -939,12 +1706,13 @@ dependencies = [
 
 [[package]]
 name = "read-fonts"
-version = "0.39.2"
+version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4ed38b89c2c77ff968c524145ad65fb010f38af5c7a224b53b81d47ac2daa81"
+checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
 dependencies = [
  "bytemuck",
  "font-types",
+ "once_cell",
 ]
 
 [[package]]
@@ -965,14 +1733,16 @@ checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "rsa"
-version = "0.10.0-rc.19"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33405e321e16ef941ca66e254f6904c3aafd3c7ff001fb88bf11c73eb75c2b85"
+checksum = "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
 dependencies = [
  "const-oid",
  "crypto-bigint",
+ "crypto-common",
  "crypto-primes",
  "digest",
+ "hmac",
  "pkcs1",
  "pkcs8",
  "rand_core",
@@ -1224,9 +1994,9 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
 name = "skrifa"
-version = "0.42.1"
+version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c34617370ae968efb7161bb2beb517d9084659aae19e24b89e3db25b46e4564"
+checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
 dependencies = [
  "bytemuck",
  "read-fonts",
@@ -1340,6 +2110,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracing"
+version = "0.1.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
+dependencies = [
+ "pin-project-lite",
+ "tracing-core",
+]
+
+[[package]]
+name = "tracing-core"
+version = "0.1.37"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1356,6 +2142,9 @@ name = "unembed-sweep"
 version = "0.0.0"
 dependencies = [
  "pdfcer-core",
+ "pdfcer-fonts",
+ "pdfcer-fontsub",
+ "pdfcer-model",
  "pdfcer-render",
 ]
 

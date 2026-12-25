@@ -32,10 +32,10 @@
 //! still cannot. Reaching it needs evidence made of DIGITS, which is ordinary
 //! in the drawings this came from: a redacted dimension is a number.
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 
 /// One page that draws `1234` (the text to redact) and, in a second content
 /// stream, a `TJ` array whose kerning number carries the same digits.
@@ -120,9 +120,8 @@ fn a_kerning_number_carrying_the_needles_digits_is_not_blanked() {
         .to_full_bytes(&SaveOptions::default())
         .expect("the marked revision saves");
     let marked_doc = Document::from_bytes(bytes).expect("and re-opens");
-    let (out, _report) =
-        pdfcer_core::redact::apply_redactions(&marked_doc, &SaveOptions::identity())
-            .expect("the redaction applies");
+    let (out, _report) = pdfcer_redact::apply_redactions(&marked_doc, &SaveOptions::identity())
+        .expect("the redaction applies");
 
     assert!(
         contains(&out, b"-1234"),

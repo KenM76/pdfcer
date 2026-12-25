@@ -61,10 +61,10 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::pageops::{DocumentView, SplitCriterion};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// How many bytes at the front of the input drive the operation
 /// sequence. Everything after is the candidate PDF.
@@ -89,7 +89,7 @@ fuzz_target!(|data: &[u8]| {
     // A document with no readable page tree has no structural operation
     // to perform; refusing is the correct behaviour and is covered by
     // the unit tests.
-    if pdfcer_core::page_tree::page_slots(&doc).is_err() {
+    if pdfcer_model::page_tree::page_slots(&doc).is_err() {
         return;
     }
 
@@ -150,7 +150,7 @@ fuzz_target!(|data: &[u8]| {
             Ok(reloaded) => {
                 if let (Ok(want), Ok(got)) = (
                     expected_pages.as_ref().map_err(|_| ()),
-                    pdfcer_core::page_tree::pages(&reloaded).map(|p| p.len()),
+                    pdfcer_model::page_tree::pages(&reloaded).map(|p| p.len()),
                 ) {
                     assert_eq!(
                         *want, got,
@@ -188,7 +188,7 @@ fuzz_target!(|data: &[u8]| {
 /// from nothing, where a malformed output has no prior revision to fall
 /// back on.
 fn exercise_producers(doc: &Document) {
-    let Ok(pages) = pdfcer_core::page_tree::pages(doc) else {
+    let Ok(pages) = pdfcer_model::page_tree::pages(doc) else {
         return;
     };
     if pages.is_empty() {
@@ -201,7 +201,7 @@ fn exercise_producers(doc: &Document) {
     // recovery, since there is no earlier revision inside it.
     if let Ok((bytes, report)) = pdfcer_core::pageops::extract(&view, &[0]) {
         let reloaded = Document::from_bytes(bytes).expect("extract produced an unloadable file");
-        let got = pdfcer_core::page_tree::pages(&reloaded)
+        let got = pdfcer_model::page_tree::pages(&reloaded)
             .expect("extract produced an unwalkable page tree")
             .len();
         assert_eq!(

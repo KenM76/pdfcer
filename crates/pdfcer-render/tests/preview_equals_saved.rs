@@ -174,7 +174,7 @@
 //! close, so it is stated here instead:
 //!
 //! - Applying a redaction is not an `EditSession` operation. It is the free
-//!   function `pdfcer_core::redact::apply_redactions(&Document, &SaveOptions)
+//!   function `pdfcer_redact::apply_redactions(&Document, &SaveOptions)
 //!   -> (Vec<u8>, RedactionReport)`, which consumes a **loaded document** and
 //!   emits a **new file** (internally a full rewrite — the one deliberate
 //!   exception to the §5 minimal-diff invariant, because redaction must
@@ -239,21 +239,21 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot_author::{Color, MarkupSpec, TextAnnotSpec, TextMarkupKind};
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage, NewRadioButton, NewTextField};
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::image_import;
-use pdfcer_core::page_tree::{self, Page, Rect};
 use pdfcer_core::text_edit::{
     AddTextRequest, EditOptions, EditRequest, FormatOptions, FormatRequest, MetricSpec,
     ReflowRequest, ScriptPosition, StyleSynthesis,
 };
-use pdfcer_core::vartext::{Quadding, TextColor};
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::view::DocumentView;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::{Color, MarkupSpec, TextAnnotSpec, TextMarkupKind};
+use pdfcer_import::image_import;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Page, Rect};
+use pdfcer_model::view::DocumentView;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::tiny_skia::Pixmap;
 use pdfcer_render::{RenderOptions, render_page_with_view};
 
@@ -682,7 +682,7 @@ fn reflow_preview_equals_saved() {
 /// file.
 ///
 /// This is the case that specifically exercises
-/// [`StreamSource::Split`](pdfcer_core::view::StreamSource::Split): on the
+/// [`StreamSource::Split`](pdfcer_model::view::StreamSource::Split): on the
 /// preview side the appearance bytes are resolved out of `staging` by an
 /// offset comparison, and on the saved side out of the reloaded file by a
 /// normal span slice. A regression that reverted `DocumentView` to a single
@@ -723,7 +723,7 @@ fn highlight_annotation_preview_equals_saved() {
             0,
             &MarkupSpec::TextMarkup {
                 kind: TextMarkupKind::Highlight,
-                quads: vec![pdfcer_core::annot_author::Quad::from_rect(Rect {
+                quads: vec![pdfcer_forms::annot_author::Quad::from_rect(Rect {
                     llx: 70.0,
                     lly: 712.0,
                     urx: 300.0,

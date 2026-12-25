@@ -5,14 +5,14 @@
     clippy::indexing_slicing
 )]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::font_unembed::UnembedRequest;
 use crate::optimize::{
     OptimizeError, OptimizeSettings, OptimizedFile, Rule, Selector, StreamAction,
 };
-use crate::space_audit::SpaceCategory;
-use crate::writer::{RebuildOptions, SaveOptions};
+use pdfcer_fontsub::font_unembed::UnembedRequest;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::{RebuildOptions, SaveOptions};
+use pdfcer_optimize::space_audit::SpaceCategory;
 
 fn open(rel: &str) -> EditSession {
     let path = format!(

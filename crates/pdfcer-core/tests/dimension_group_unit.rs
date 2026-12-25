@@ -9,15 +9,15 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionKind, FractionMode, GroupId, NumberFormat, ScaleState,
     StyleOverrides, Unit,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::Object;
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 fn minimal_pdf() -> Vec<u8> {
     let bodies = [
@@ -45,7 +45,7 @@ fn minimal_pdf() -> Vec<u8> {
 }
 
 /// A session whose one 100 pt ce dimension reads `1000.00 mm`.
-fn placed() -> (EditSession, pdfcer_core::dimension::DimensionId) {
+fn placed() -> (EditSession, pdfcer_dimension::DimensionId) {
     let mut s = EditSession::new(Document::from_bytes(minimal_pdf()).unwrap());
     s.dimensions_mut()
         .set_group_scale(
@@ -184,7 +184,7 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
     assert_eq!((made.scale, made.format), (scale, format));
 
     s.dimensions_mut()
-        .set_group_standard(a, pdfcer_core::dimension::DimStandard::Iso)
+        .set_group_standard(a, pdfcer_dimension::DimStandard::Iso)
         .unwrap();
     let depth = s.undo_depth();
     let b = s.dimensions_mut().add_dimension_group_like("B", a).unwrap();
@@ -266,7 +266,7 @@ fn a_group_added_with_a_format_undoes_in_one_step() {
 /// member's annotation, and changes no byte of any member (X170 c).
 #[test]
 fn a_group_scale_change_with_a_locked_member_is_refused_and_writes_nothing() {
-    use pdfcer_core::annot::AnnotFlags;
+    use pdfcer_annot::annot::AnnotFlags;
     let (mut s, first) = placed();
     let kind = DimensionKind::Linear {
         a: Point::new(100.0, 100.0),

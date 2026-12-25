@@ -44,14 +44,14 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{Color, LineEnding, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -79,7 +79,7 @@ fn reload(s: &EditSession) -> Document {
     Document::from_bytes(bytes).expect("re-parse")
 }
 
-fn dict_of(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
+fn dict_of(doc: &Document, id: ObjId) -> pdfcer_model::object::Dict {
     match &doc.get(id).expect("object present").value {
         Object::Dict(d) => d.clone(),
         other => panic!("object {id} is not a dictionary: {other:?}"),
@@ -87,7 +87,7 @@ fn dict_of(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
 }
 
 /// A flat numeric array from a re-parsed dictionary.
-fn nums(doc: &Document, d: &pdfcer_core::object::Dict, key: &[u8]) -> Vec<f64> {
+fn nums(doc: &Document, d: &pdfcer_model::object::Dict, key: &[u8]) -> Vec<f64> {
     match d.get(key).map(|o| doc.view().resolve(o).clone()) {
         Some(Object::Array(items)) => items
             .iter()
@@ -97,7 +97,7 @@ fn nums(doc: &Document, d: &pdfcer_core::object::Dict, key: &[u8]) -> Vec<f64> {
     }
 }
 
-fn rect_of(doc: &Document, d: &pdfcer_core::object::Dict) -> Vec<f64> {
+fn rect_of(doc: &Document, d: &pdfcer_model::object::Dict) -> Vec<f64> {
     nums(doc, d, b"Rect")
 }
 

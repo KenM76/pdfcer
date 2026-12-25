@@ -2,7 +2,7 @@
 //!
 //! Table 192's overlay is drawn over the region it marks, and nothing stops
 //! a region from reaching past the page box: an off-page clean-up
-//! (`pdfcer_core::offpage::offpage_bands`) is made only of such regions. A box
+//! (`crate::offpage::offpage_bands`) is made only of such regions. A box
 //! painted there is new content drawn outside the page, which is the very
 //! thing the clean-up removed, and the next off-page scan reports it. So by
 //! default the overlay is trimmed to the page box (`/CropBox`, §7.7.3.3

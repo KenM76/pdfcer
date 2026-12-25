@@ -55,7 +55,7 @@ fn job_for<'a>(printer: Option<&'a str>, output: &'a PrintOutput) -> RemoteJob<'
 fn prepared(copies: u16, ranges: Vec<(u32, u32)>) -> Prepared {
     let mut job = crate::print_presets::merge(
         Requested::default(),
-        &pdfcer_core::print_presets::PrintPresets::default(),
+        &pdfcer_pagemarks::print_presets::PrintPresets::default(),
         1,
         true,
     );

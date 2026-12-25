@@ -1,7 +1,7 @@
 //! `IcccerConverter`, the shipped colour converter behind
 //! `EditSession::convert_colours`, through a real CMYK destination.
 
-use pdfcer_core::color::RenderingIntent;
+use pdfcer_color::color::RenderingIntent;
 use pdfcer_core::prepress::{ColourConverter, ColourSource};
 use pdfcer_render::convert_colours::IcccerConverter;
 

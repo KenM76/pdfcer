@@ -5,17 +5,17 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     AppearanceOutcome, EditSession, FieldAppearance, FieldEdit, NewCheckBox, NewRadioButton,
     NewTextField, WidgetEdit,
 };
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::vartext::TextColor;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::TextColor;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::Path;
 
 fn session() -> EditSession {
@@ -151,7 +151,7 @@ fn a_real_redraw_still_reports_regenerated() {
         .edit_widget(
             "Agree",
             0,
-            &WidgetEdit::new().with_background(pdfcer_core::forms::MkColor::Gray(0.5)),
+            &WidgetEdit::new().with_background(pdfcer_forms::forms::MkColor::Gray(0.5)),
         )
         .unwrap();
     assert_eq!(out.appearance, AppearanceOutcome::Regenerated);

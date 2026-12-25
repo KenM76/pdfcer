@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use super::optimize_cleanup::Fold;
 use super::{EditError, EditSession, ObjectWrite};
-use crate::content::ContentStream;
-use crate::object::{ObjId, Object};
 use crate::optimize::fragments::Referrers;
 use crate::optimize::verbs::merge_fragments::{self, FragmentHost};
-use crate::page_tree::{Page, PageTreeError};
-use crate::span::ByteSpan;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::{Page, PageTreeError};
+use pdfcer_model::span::ByteSpan;
 
 impl EditSession {
     /// Merge every run of image strips on `page` as the run now holds it;

@@ -6,10 +6,10 @@
 //!
 //! ## The defect these exist to prevent
 //!
-//! [`pdfcer_core::writer::WriteError::RecoveredBaseForbidsIncremental`] ends
+//! [`pdfcer_model::writer::WriteError::RecoveredBaseForbidsIncremental`] ends
 //! its message with `(save_full)`. That is correct for the **core's**
 //! audience — `pdfcer-core` is a library, and a Rust caller reaching for
-//! [`pdfcer_core::writer::save_full`] wants the function's real name. It is
+//! [`pdfcer_model::writer::save_full`] wants the function's real name. It is
 //! wrong for the audience that reaches it through this binary, who cannot
 //! type `save_full` anywhere and will not find it in any `--help` output.
 //!

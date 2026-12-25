@@ -39,6 +39,7 @@ publish = false
 
 [dependencies]
 pdfcer-core = { path = "../../crates/pdfcer-core" }
+pdfcer-model = { path = "../../crates/pdfcer-model" }
 
 [profile.release]
 opt-level = 3

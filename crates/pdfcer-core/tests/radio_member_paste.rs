@@ -9,13 +9,13 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_core::formclip::FieldPastePolicy;
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::Path;
 
 fn session(rel: &str) -> EditSession {

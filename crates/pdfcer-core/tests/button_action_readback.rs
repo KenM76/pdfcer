@@ -5,12 +5,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     ButtonAction, ButtonActionState, EditSession, FdfOptions, PageView, SubmitFormat, SubmitScope,
     SubmitSpec,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 /// Two pages (the second with a non-zero crop origin) and a push button
 /// `Go` on page 1 whose `/A` is `action` (empty for none).

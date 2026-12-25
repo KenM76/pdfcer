@@ -28,9 +28,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{self, Matrix};
+use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {

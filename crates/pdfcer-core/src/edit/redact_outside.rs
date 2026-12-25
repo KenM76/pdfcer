@@ -1,9 +1,9 @@
 //! Mark everything on a page **outside** a kept rectangle for redaction.
 
 use super::{EditError, RedactionsMut};
-use crate::annot_author::{Quad, RedactAppearance};
-use crate::object::ObjId;
-use crate::page_tree::Rect;
+use pdfcer_forms::annot_author::{Quad, RedactAppearance};
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 /// Margin added around the outer extent, in points, so content whose
 /// bounds touch the MediaBox edge is strictly inside a strip.

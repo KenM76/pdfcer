@@ -6,10 +6,10 @@
 )]
 
 use crate::edit::EditSession;
-use crate::object::{ObjId, Object};
 use crate::optimize::image_pipeline_tests::{AT_100, doc, grey, plan, skip};
 use crate::optimize::{ImageChange, ImageSkip, OptimizePlan, SkipReason};
 use crate::test_pdf::stream;
+use pdfcer_model::object::{ObjId, Object};
 
 fn change(p: &OptimizePlan, n: u32) -> Option<&ImageChange> {
     p.changes

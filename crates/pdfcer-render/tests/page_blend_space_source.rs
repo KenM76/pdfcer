@@ -39,7 +39,7 @@
 use std::path::PathBuf;
 
 use pdfcer_color::policy::PageBlendSpaceSource;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{RenderOptions, RenderedPage};
 
 /// Resolve a patch id (`PCS1_011`) to a file, through the private map.
@@ -108,7 +108,7 @@ fn render(name: &str, source: PageBlendSpaceSource) -> Option<RenderedPage> {
         return None;
     }
     let doc = Document::from_bytes(std::fs::read(&path).ok()?).expect("fixture parses");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     let options = RenderOptions::default().with_page_blend_space_source(source);
     Some(pdfcer_render::render_page_with(&doc, &pages[0], 2.0, &options).expect("renders"))
 }

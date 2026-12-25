@@ -5,8 +5,8 @@
 //! Each fixture is a 100 x 100 pt page with a 4 x 1 grey image placed at
 //! x 80..120, 10 pt per sample: samples 0 and 1 are on the page, 2 and 3 off.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::offpage::{OffPage, scan_document};
+use pdfcer_model::document::Document;
+use pdfcer_redact::offpage::{OffPage, scan_document};
 
 /// A page drawing one 4 x 1 `DeviceGray` image across the right edge.
 /// `smask` adds a 4 x 1 soft mask with those alpha samples.

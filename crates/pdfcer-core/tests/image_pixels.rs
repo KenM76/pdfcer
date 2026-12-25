@@ -3,10 +3,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::filters::flate;
-use pdfcer_core::image_import::{
+use pdfcer_import::image_import::{
     self, ImageFormat, ImageImportError, ImportColorSpace, ImportedImage,
 };
+use pdfcer_model::filters::flate;
 use std::path::Path;
 
 fn rgba8_png() -> ImportedImage {

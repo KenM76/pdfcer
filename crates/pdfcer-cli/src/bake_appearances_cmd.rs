@@ -20,7 +20,7 @@ pub(crate) fn cmd_bake_appearances(
         Some(arg) => arg.into(),
         None => {
             let (settings, report) =
-                pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+                pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
             report_settings(&report);
             settings.free_text_c
         }

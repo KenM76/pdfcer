@@ -9,15 +9,15 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession, decode_text_string};
+use pdfcer_core::vector::{Point, polygon_area};
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionId, DimensionKind, NumberFormat, ScaleState, Unit,
     deserialize_model, serialize_model, sidecar_version,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession, decode_text_string};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::vector::{Point, polygon_area};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// Catalog(1) → pages(2) → page(3), 400 × 400.
 fn minimal_pdf() -> Vec<u8> {

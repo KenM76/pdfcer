@@ -3,8 +3,8 @@
 
 use super::EditSession;
 use super::optimize_cleanup::Fold;
-use crate::doc_metadata::{MetadataItem, MetadataRemoveOptions};
 use crate::optimize::OptimizeError;
+use pdfcer_attach::doc_metadata::{MetadataItem, MetadataRemoveOptions};
 
 impl EditSession {
     /// Remove `items` inside the run `fold` is collecting. On any failure

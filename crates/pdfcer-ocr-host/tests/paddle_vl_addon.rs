@@ -7,8 +7,8 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::{OcrModel, discover_ocr_models};
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::{OcrModel, discover_ocr_models};
 use pdfcer_ocr_host::{ProgramPolicy, RunnerError, check_runnable};
 
 /// `engine_paddle_vl::REQUIRED_FILES`, spelled out so a lean build (no
@@ -25,7 +25,7 @@ const VL_FILES: [&str; 5] = [
 #[test]
 fn the_spelled_out_list_is_the_engines() {
     let mut ours = VL_FILES.to_vec();
-    let mut engine = pdfcer_core::ocr::engine_paddle_vl::REQUIRED_FILES.to_vec();
+    let mut engine = pdfcer_ocr::engine_paddle_vl::REQUIRED_FILES.to_vec();
     ours.sort_unstable();
     engine.sort_unstable();
     assert_eq!(ours, engine);

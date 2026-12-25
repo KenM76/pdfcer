@@ -45,12 +45,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{Dict, Object};
 use pdfcer_core::text_edit::{FontSelector, FormatOptions, FormatRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -62,7 +62,7 @@ fn fixture() -> PathBuf {
 /// rather than of the report.
 fn page_font_names(doc: &Document) -> Vec<String> {
     let view = doc.view();
-    let pages = pdfcer_core::page_tree::pages(doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(doc).expect("page tree");
     let fonts = pages[0]
         .resources
         .get(b"Font")
@@ -88,7 +88,7 @@ fn page_font_names(doc: &Document) -> Vec<String> {
 /// The resource KEYS on page 0, saved-bytes side.
 fn page_font_keys(doc: &Document) -> Vec<String> {
     let view = doc.view();
-    let pages = pdfcer_core::page_tree::pages(doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(doc).expect("page tree");
     let fonts = pages[0]
         .resources
         .get(b"Font")
@@ -107,12 +107,12 @@ fn page_font_keys(doc: &Document) -> Vec<String> {
 /// Page 0's text, concatenated — asserted on because a resource that arrived
 /// but re-encoded wrongly passes every structural check and loses the words.
 fn page_text(doc: &Document) -> String {
-    let pages = pdfcer_core::page_tree::pages(doc).expect("page tree");
-    let pt = pdfcer_core::text_extract::extract_page(
+    let pages = pdfcer_model::page_tree::pages(doc).expect("page tree");
+    let pt = pdfcer_text::text_extract::extract_page(
         doc,
         &pages[0],
         0,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("extract");
     pt.runs.iter().map(|r| r.text.as_str()).collect::<String>()
@@ -433,7 +433,7 @@ fn the_authored_font_dictionary_carries_widths_and_an_encoding() {
             .expect("standard-14");
     let saved = Document::from_bytes(outcome.bytes).expect("re-parse");
     let view = saved.view();
-    let pages = pdfcer_core::page_tree::pages(&saved).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&saved).expect("page tree");
     let fonts = pages[0]
         .resources
         .get(b"Font")

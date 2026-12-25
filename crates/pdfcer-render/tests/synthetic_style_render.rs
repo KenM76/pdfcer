@@ -67,8 +67,8 @@
 //! - **§9.3.7** — `Ts` "shall move the baseline up or down", entering the
 //!   text rendering matrix as a translation.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::render_page;
 use pdfcer_render::tiny_skia::Pixmap;
 

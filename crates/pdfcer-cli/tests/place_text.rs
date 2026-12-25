@@ -44,8 +44,8 @@ fn stderr(out: &Output) -> String {
 }
 
 fn page_count(path: &Path) -> usize {
-    let doc = pdfcer_core::document::Document::load(path).expect("output loads");
-    pdfcer_core::page_tree::pages(&doc).unwrap().len()
+    let doc = pdfcer_model::document::Document::load(path).expect("output loads");
+    pdfcer_model::page_tree::pages(&doc).unwrap().len()
 }
 
 #[test]

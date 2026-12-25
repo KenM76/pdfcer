@@ -5,8 +5,8 @@
 //! The sheet is 5,000 x 60 pt at 1x, so the 4x fine raster is 20,000 pixels
 //! wide — past the 16,384 edge cap, as A1 is at 150 DPI.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{
     EdgeAntialiasing, InkProbeSource, RenderOptions, render_page_region, render_page_with,
 };

@@ -1,8 +1,8 @@
 //! Embedded 3D artwork: listing, extraction and round-trip survival
 //! (ISO 32000-1 §13.6, ISO 32000-2 §13.7). Synthetic documents only.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::threed::{
+use pdfcer_model::document::Document;
+use pdfcer_threed::{
     OrthoBinding, ThreeDError, ThreeDFormat, ThreeDSource, default_3d_view, extract_3d, list_3d,
     list_3d_with_notes,
 };
@@ -132,7 +132,7 @@ fn an_artwork_without_a_stream_is_refused() {
 #[test]
 fn an_unrelated_edit_leaves_the_3d_objects_byte_identical() {
     use pdfcer_core::edit::{EditSession, InfoField};
-    use pdfcer_core::writer::{SaveOptions, save_full};
+    use pdfcer_model::writer::{SaveOptions, save_full};
 
     let mut session = EditSession::new(load());
     session
@@ -163,15 +163,15 @@ fn an_unrelated_edit_leaves_the_3d_objects_byte_identical() {
 
 mod embed {
     use super::{PRC_ASSET_OBJ, U3D_OBJ, load};
-    use pdfcer_core::document::Document;
     use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
-    use pdfcer_core::object::{ObjId, Object};
-    use pdfcer_core::page_tree::Rect;
-    use pdfcer_core::threed::{
+    use pdfcer_model::document::Document;
+    use pdfcer_model::object::{ObjId, Object};
+    use pdfcer_model::page_tree::Rect;
+    use pdfcer_model::writer::{SaveOptions, save_full};
+    use pdfcer_threed::{
         ThreeDActivation, ThreeDEmbedError, ThreeDFormat, ThreeDSource, ThreeDSpec, extract_3d,
         list_3d,
     };
-    use pdfcer_core::writer::{SaveOptions, save_full};
 
     const RECT: Rect = Rect {
         llx: 20.0,
@@ -191,17 +191,17 @@ mod embed {
         .0
     }
 
-    fn dict(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
+    fn dict(doc: &Document, id: ObjId) -> pdfcer_model::object::Dict {
         match &doc.get(id).expect("object present").value {
             Object::Dict(d) => d.clone(),
             other => panic!("{id} is not a dictionary: {other:?}"),
         }
     }
 
-    fn tiny_image() -> pdfcer_core::image_import::ImportedImage {
+    fn tiny_image() -> pdfcer_import::image_import::ImportedImage {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/synthetic/images/rgb8.png");
-        pdfcer_core::image_import::import(&std::fs::read(path).expect("read")).expect("import")
+        pdfcer_import::image_import::import(&std::fs::read(path).expect("read")).expect("import")
     }
 
     /// Embed, save, reload: the new model lists as a direct stream with a
@@ -361,7 +361,7 @@ mod embed {
             ),
             Err(EditError::ResizeAppearanceNotRebuildable { .. })
         ));
-        let annots = pdfcer_core::annot::page_annotations(&session.view(), ObjId::new(4, 0));
+        let annots = pdfcer_annot::annot::page_annotations(&session.view(), ObjId::new(4, 0));
         let at = annots
             .iter()
             .position(|a| a.id == Some(id))

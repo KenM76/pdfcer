@@ -1,5 +1,5 @@
 //! Fuzz target: the **CCITTFaxDecode adapter**
-//! (`pdfcer_core::image_codec::decode_image` over a `/CCITTFaxDecode`
+//! (`pdfcer_image_codec::decode_image` over a `/CCITTFaxDecode`
 //! dict, ISO 32000-1 §7.4.6 / ITU-T T.4 / T.6).
 //!
 //! ## Fuzz the PARAMETERS as well as the data
@@ -64,12 +64,12 @@ mod evidence_oracle;
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 #[path = "../decode_limits.rs"]
 mod decode_limits;
 
 use decode_limits::decode_image;
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// The Table 11 cross-product, plus the image dictionary's own geometry,
 /// plus whatever bytes are left over as the codestream.

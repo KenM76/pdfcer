@@ -47,8 +47,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{InkProbeSource, RenderOptions, RenderedPage};
 
 const SCALE: f32 = 2.0;
@@ -147,7 +147,7 @@ pub(crate) fn assert_neutral_separation(label: &str, [c, m, y, k]: [f32; 4]) {
         "{label}: a neutral separates into CMY with little K; got {:?}",
         [c, m, y, k]
     );
-    let shown = pdfcer_core::color::cmyk_to_srgb(c, m, y, k);
+    let shown = pdfcer_color::color::cmyk_to_srgb(c, m, y, k);
     let spread =
         shown.iter().fold(0.0_f32, |a, v| a.max(*v)) - shown.iter().fold(1.0_f32, |a, v| a.min(*v));
     assert!(spread < 3.0 / 255.0, "{label}: {shown:?} is not neutral");

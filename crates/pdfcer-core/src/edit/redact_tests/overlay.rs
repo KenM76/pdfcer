@@ -171,7 +171,7 @@ fn overlay_font_is_merged_into_the_page_resources() {
 /// survive, which is exactly the gap that let this ship.
 #[test]
 fn marks_from_search_carry_the_operators_chosen_appearance() {
-    use crate::annot_author::{Color, RedactAppearance};
+    use pdfcer_forms::annot_author::{Color, RedactAppearance};
 
     let doc = Document::from_bytes(redactable_pdf()).unwrap();
     let mut session = EditSession::new(doc);

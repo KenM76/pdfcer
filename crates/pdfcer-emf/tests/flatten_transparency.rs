@@ -7,14 +7,14 @@
 // Tests fail by panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
-use pdfcer_core::transparency::{
+use pdfcer_emf::RecordingFlattener;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_preflight::transparency::{
     FlattenMode, FlattenOptions, FlattenTransparencyReport, RasterReason, has_transparency,
 };
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_emf::RecordingFlattener;
 use pdfcer_render::{PageBackdrop, RenderOptions, render_page_with};
 use tiny_skia::Pixmap;
 

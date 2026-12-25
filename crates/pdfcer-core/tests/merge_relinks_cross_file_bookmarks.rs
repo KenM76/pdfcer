@@ -41,9 +41,9 @@
 //! the document and not on the way in — and inventing a destination for it
 //! would be a worse answer than dropping it and saying so.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::pageops::merge;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::document::Document;
+use pdfcer_model::view::DocumentView;
 
 /// A minimal `pages`-page document.
 fn plain_doc(pages: usize) -> Vec<u8> {
@@ -201,8 +201,8 @@ fn merged() -> (Vec<u8>, pdfcer_core::pageops::AssembleReport) {
 fn bookmarks(bytes: &[u8]) -> Vec<(String, Option<usize>)> {
     let doc = Document::from_bytes(bytes.to_vec()).expect("re-parse the merged file");
     let session = pdfcer_core::edit::EditSession::new(doc);
-    let outline = pdfcer_core::outline::read_outline(&session.graph());
-    fn walk(items: &[pdfcer_core::outline::OutlineItem], out: &mut Vec<(String, Option<usize>)>) {
+    let outline = pdfcer_annot::outline::read_outline(&session.graph());
+    fn walk(items: &[pdfcer_annot::outline::OutlineItem], out: &mut Vec<(String, Option<usize>)>) {
         for it in items {
             out.push((it.title.clone(), it.page_index().map(|i| i + 1)));
             walk(&it.children, out);

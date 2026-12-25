@@ -3,13 +3,13 @@
 
 use std::fmt::Write as _;
 
-use pdfcer_core::PdfVersion;
-use pdfcer_core::document::Document;
 use pdfcer_core::optimize::{
     FeatureUse, FloorOptions, IccVersionGate, LowerOptions, LoweredVersion, VersionFloor,
     features_used, lower_version, version_floor_with,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::PdfVersion;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 use crate::json_escape;
 

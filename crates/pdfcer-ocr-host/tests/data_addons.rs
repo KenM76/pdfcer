@@ -4,9 +4,9 @@
 #![cfg(feature = "ocrcer")]
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-use pdfcer_core::ocr::addon_manifest::MANIFEST_FILE;
-use pdfcer_core::ocr::addons::discover_ocr_models;
-use pdfcer_core::ocr::engine_ocrcer::MODEL_FILE;
+use pdfcer_ocr::addon_manifest::MANIFEST_FILE;
+use pdfcer_ocr::addons::discover_ocr_models;
+use pdfcer_ocr::engine_ocrcer::MODEL_FILE;
 use pdfcer_ocr_host::{ProgramPolicy, RunnerError, check_runnable};
 
 #[test]

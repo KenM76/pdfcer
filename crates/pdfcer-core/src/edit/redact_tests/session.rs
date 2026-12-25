@@ -98,8 +98,8 @@ fn surviving_text_stays_positioned_after_a_mid_string_redaction() {
 ///    the property that lets it survive save/reload and refuse to lie.
 #[test]
 fn a_mark_added_this_session_is_counted_over_the_session_graph() {
-    use crate::annot_author::{Quad, RedactSpec};
-    use crate::vartext::Quadding;
+    use pdfcer_fonts::vartext::Quadding;
+    use pdfcer_forms::annot_author::{Quad, RedactSpec};
 
     let doc = Document::from_bytes(redactable_pdf()).unwrap();
     let mut session = EditSession::new(doc);

@@ -4,7 +4,7 @@
 use super::*;
 
 use pdfcer_core::edit::XfaSignatures;
-use pdfcer_core::xfa::{FieldOutput, XfaFieldNoteKind};
+use pdfcer_xfa::{FieldOutput, XfaFieldNoteKind};
 
 use crate::xfa_layout::{dotted, print_merge_warnings, warning_fields};
 use crate::xfa_page::{FontEmbeddingArg, XfaFontArgs, disclose_fonts, lay_out, xfa_font_env};
@@ -37,9 +37,9 @@ pub(crate) fn cmd_xfa_materialize(
             return exit::RUNTIME_ERROR;
         }
     };
-    let paint = pdfcer_core::xfa::PaintOptions::new().with_font_embedding(match font.embedding {
-        FontEmbeddingArg::Embed => pdfcer_core::xfa::FontEmbedding::Embed,
-        FontEmbeddingArg::Reference => pdfcer_core::xfa::FontEmbedding::Reference,
+    let paint = pdfcer_xfa::PaintOptions::new().with_font_embedding(match font.embedding {
+        FontEmbeddingArg::Embed => pdfcer_xfa::FontEmbedding::Embed,
+        FontEmbeddingArg::Reference => pdfcer_xfa::FontEmbedding::Reference,
     });
     let paint = paint.with_fields(if fillable {
         FieldOutput::Fillable
@@ -100,8 +100,8 @@ fn print_outcome(
     output: &Path,
     mode: SaveMode,
     out: &pdfcer_core::edit::XfaMaterializeOutcome,
-    merged: &pdfcer_core::xfa::MergedForm,
-    layout: &pdfcer_core::xfa::XfaLayout,
+    merged: &pdfcer_xfa::MergedForm,
+    layout: &pdfcer_xfa::XfaLayout,
     outcome: &EditOutcome,
 ) {
     for (page, n) in &out.notes {

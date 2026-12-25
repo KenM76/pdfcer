@@ -46,3 +46,6 @@ path = "tests/all.rs"
 [dev-dependencies]
 # cmyk_to_srgb, for the redact /IC test.
 pdfcer-color.workspace = true
+pdfcer-redact.workspace = true
+pdfcer-sign.workspace = true
+pdfcer-xfa.workspace = true

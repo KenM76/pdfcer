@@ -6,8 +6,8 @@
 //! an appearance dictionary shared with another annotation is never edited.
 
 use super::{EditError, EditSession};
-use crate::object::{Dict, ObjId, Object};
 use crate::preflight::{PdfaConversionReport, PdfaLevel};
+use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 

@@ -24,7 +24,7 @@ pub(crate) fn cmd_group_length(
     typed: &[String],
     user_units: &[f64],
 ) -> u8 {
-    use pdfcer_core::dimension::{GroupId, format_measurement_on, user_units_from_measurement_on};
+    use pdfcer_dimension::{GroupId, format_measurement_on, user_units_from_measurement_on};
 
     let doc = match open_for_read(input) {
         Ok(doc) => doc,

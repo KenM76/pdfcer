@@ -5,9 +5,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 
@@ -52,9 +52,9 @@ fn run(args: &[&str]) -> Output {
     Command::new(BIN).args(args).output().unwrap()
 }
 
-fn widget(path: &Path) -> pdfcer_core::object::Dict {
+fn widget(path: &Path) -> pdfcer_model::object::Dict {
     let doc = Document::load(path).unwrap();
-    let form = pdfcer_core::forms::parse_acroform(&doc).unwrap();
+    let form = pdfcer_forms::forms::parse_acroform(&doc).unwrap();
     let id = form.fields[0].widgets[0].id;
     doc.resolved(id).as_dict().cloned().unwrap()
 }

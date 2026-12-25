@@ -55,9 +55,9 @@
 //! `a_stream_that_cannot_be_blanked_is_still_named` pins that the honest half
 //! of `Pass 284.0` survives exactly where it is still correct.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::redact::{CarrierAction, RedactionReport, ResidualScope};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::{CarrierAction, RedactionReport, ResidualScope};
 
 /// Build a one-page PDF whose trailer `/Info` names object 5, while objects 6,
 /// 8 and 9 are metadata-, content- and XMP-shaped objects the trailer names
@@ -774,8 +774,8 @@ fn an_image_only_redaction_reports_the_sweep_as_not_applicable() {
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     // A region over empty page area: a mark that covers no glyphs. The text
     // sits at y=200; this quad is nowhere near it.
-    let spec = pdfcer_core::annot_author::RedactSpec {
-        quads: vec![pdfcer_core::annot_author::Quad {
+    let spec = pdfcer_forms::annot_author::RedactSpec {
+        quads: vec![pdfcer_forms::annot_author::Quad {
             ul: (10.0, 20.0),
             ur: (20.0, 20.0),
             ll: (10.0, 10.0),
@@ -783,7 +783,7 @@ fn an_image_only_redaction_reports_the_sweep_as_not_applicable() {
         }],
         fill: None,
         overlay_text: None,
-        quadding: pdfcer_core::vartext::Quadding::default(),
+        quadding: pdfcer_fonts::vartext::Quadding::default(),
     };
     session
         .redaction_mut()

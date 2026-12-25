@@ -205,7 +205,7 @@ use super::{DirtySet, ProducerPolicy, SaveOptions, WriteError, serialize, xref_o
 /// file with one high number is exactly the adversarial shape this
 /// guards, and a count-based bound would let it through.
 ///
-/// Sized in the spirit of `pdfcer_core::forms::MAX_FORM_FIELDS` and
+/// Sized in the spirit of `pdfcer_forms::forms::MAX_FORM_FIELDS` and
 /// [`crate::limits::MAX_ANNOTS_PER_PAGE`] — far above any conformant
 /// corpus, so the veraPDF §6.1.12 implementation-limits suite keeps
 /// comfortable headroom.

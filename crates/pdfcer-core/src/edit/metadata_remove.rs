@@ -4,7 +4,7 @@
 use super::{Redactions, RedactionsMut};
 
 use super::{EditError, EditSession, LayerContentPolicy};
-use crate::doc_metadata::{
+use pdfcer_attach::doc_metadata::{
     MetadataInventory, MetadataItemId, MetadataRemoval, MetadataRemoveOptions, Target,
 };
 use pdfcer_attach::verbs::metadata_remove::{MetadataRemoveHost, remove_metadata};
@@ -47,12 +47,12 @@ impl MetadataRemoveHost for EditSession {
 impl<'a> Redactions<'a> {
     /// Every carrier of metadata or hidden information in the document as
     /// it stands in this session; see
-    /// [`doc_metadata::metadata_inventory`](crate::doc_metadata::metadata_inventory).
+    /// [`doc_metadata::metadata_inventory`](pdfcer_attach::doc_metadata::metadata_inventory).
     /// The earlier-revisions item reflects the file as opened.
     #[must_use]
     pub fn metadata_inventory(self) -> MetadataInventory {
         let this = self.session;
-        crate::doc_metadata::metadata_inventory(&this.view(), this.core.base.bytes())
+        pdfcer_attach::doc_metadata::metadata_inventory(&this.view(), this.core.base.bytes())
     }
 }
 
@@ -87,7 +87,7 @@ impl RedactionsMut<'_> {
     ///
     /// ```
     /// # use pdfcer_core::edit::EditSession;
-    /// # use pdfcer_core::doc_metadata::MetadataRemoveOptions;
+    /// # use pdfcer_attach::doc_metadata::MetadataRemoveOptions;
     /// # fn demo(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
     /// let ids: Vec<_> = session.redaction().metadata_inventory().items.into_iter().map(|i| i.id).collect();
     /// let report = session.redaction_mut().remove_metadata(&ids, &MetadataRemoveOptions::default())?;

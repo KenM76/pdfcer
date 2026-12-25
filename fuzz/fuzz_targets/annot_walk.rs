@@ -1,9 +1,9 @@
 //! Fuzz target 11: annotation walk + appearance selection
-//! (`pdfcer_core::annot`, ISO 32000-1 §12.5; docs/decisions/008 Pass 6.0).
+//! (`pdfcer_annot::annot`, ISO 32000-1 §12.5; docs/decisions/008 Pass 6.0).
 //!
 //! Feeds arbitrary bytes to `Document::from_bytes`, then — for every page
-//! the tree walk yields — drives [`pdfcer_core::annot::page_annotations`]
-//! and [`pdfcer_core::annot::need_appearances`]. This exercises the entire
+//! the tree walk yields — drives [`pdfcer_annot::annot::page_annotations`]
+//! and [`pdfcer_annot::annot::need_appearances`]. This exercises the entire
 //! read-side annotation model against untrusted input: the `/Annots`
 //! array walk (absent, null, non-array, shared-indirect, entries that are
 //! null/non-dictionary), `/Subtype`/`/Rect`/`/F` decoding, and the
@@ -38,9 +38,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::annot::{need_appearances, page_annotations};
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::pages;
+use pdfcer_annot::annot::{need_appearances, page_annotations};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::pages;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(doc) = Document::from_bytes(data.to_vec()) else {

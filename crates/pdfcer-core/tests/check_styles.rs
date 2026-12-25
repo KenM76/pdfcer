@@ -41,13 +41,13 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot_author::CheckStyle;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewCheckBox, WidgetEdit};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::CheckStyle;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -74,7 +74,7 @@ const BIG: Rect = Rect {
 };
 
 /// The widget dictionary of the single field named `cb`.
-fn widget_dict(s: &EditSession) -> pdfcer_core::object::Dict {
+fn widget_dict(s: &EditSession) -> pdfcer_model::object::Dict {
     let g = s.graph();
     let form = forms::parse_acroform(&g).expect("an AcroForm");
     let field = form.fields.first().expect("one field");

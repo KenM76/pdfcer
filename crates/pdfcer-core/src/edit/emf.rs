@@ -1,12 +1,12 @@
-//! Placing an imported EMF ([`crate::emf_import`]) as vector content:
+//! Placing an imported EMF ([`pdfcer_import::emf_import`]) as vector content:
 //! [`EditSession::add_emf`] into the page content, [`EditSession::add_emf_stamp`]
 //! as a `/Stamp` annotation's appearance.
 
 use super::AnnotationsMut;
 use super::{EditError, EditSession, MarkupOptions};
-use crate::emf_import::ImportedEmf;
-use crate::object::ObjId;
-use crate::page_tree::Rect;
+use pdfcer_import::emf_import::ImportedEmf;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree::Rect;
 
 pub use pdfcer_import::verbs::place_emf::PlacedEmf;
 
@@ -31,9 +31,11 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession, page_tree::Rect};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_model::page_tree::Rect;
     /// # fn demo(doc: Document, bytes: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
-    /// let emf = pdfcer_core::emf_import::import(bytes)?;
+    /// let emf = pdfcer_import::emf_import::import(bytes)?;
     /// let (w, h) = emf.natural_size_pt();
     /// let mut session = EditSession::new(doc);
     /// let rect = Rect { llx: 72.0, lly: 72.0, urx: 72.0 + w, ury: 72.0 + h };

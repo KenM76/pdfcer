@@ -1,4 +1,4 @@
-//! Fuzz target: parse → write → parse → compare (`pdfcer_core::writer`).
+//! Fuzz target: parse → write → parse → compare (`pdfcer_model::writer`).
 //!
 //! The write-direction counterpart to `load_document`, and the executable
 //! form of the `ARCHITECTURE.md` §5 round-trip invariant (decision 007
@@ -93,11 +93,11 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, InfoField};
-use pdfcer_core::object::{ObjId, Provenance, equivalent_across_buffers};
-use pdfcer_core::writer::{DirtySet, SaveOptions, save_full, save_incremental};
-use pdfcer_core::xref::SectionShape;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Provenance, equivalent_across_buffers};
+use pdfcer_model::writer::{DirtySet, SaveOptions, save_full, save_incremental};
+use pdfcer_model::xref::SectionShape;
 
 /// Cap on the number of objects put through the identity-append path.
 ///

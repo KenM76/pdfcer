@@ -3,9 +3,9 @@
 //! missing state falls back to `/N` and is counted, and a push button with
 //! no `/AP` is built pressed with its `/MK /AC` caption (Table 189).
 
-use pdfcer_core::annot::AppearanceKind;
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
+use pdfcer_annot::annot::AppearanceKind;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with_view};
 
 /// A form XObject that fills `w` x `h` in `rgb`.
@@ -71,7 +71,7 @@ fn three_state_pdf() -> Vec<u8> {
 
 fn render_with(bytes: Vec<u8>, options: &RenderOptions) -> RenderedPage {
     let doc = Document::from_bytes(bytes).expect("the fixture loads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     render_page_with_view(&doc.view(), &pages[0], 1.0, options).expect("the page renders")
 }
 

@@ -7,9 +7,9 @@
 
 use super::tests::{build, dict, id, only, session};
 use super::*;
-use crate::doc_metadata::MetadataKind;
-use crate::object::{ObjId, Object};
-use crate::writer::SaveOptions;
+use pdfcer_attach::doc_metadata::MetadataKind;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// One page (3) holding a comment (5), a text field's widget (6), a screen
 /// annotation (7) that plays rendition 13, a 3D annotation (8) with its

@@ -143,7 +143,7 @@ e.g. `--{flag} 200,200`)",
 /// identity CTM, the initial CTM the GUI provider also passes.
 fn load_page_model(input: &Path, page_number: u32) -> Result<(Document, PageObjects), u8> {
     let doc = open_for_read(input)?;
-    let pages = pdfcer_core::page_tree::pages(&doc).map_err(|err| {
+    let pages = pdfcer_model::page_tree::pages(&doc).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", input.display());
         exit::RUNTIME_ERROR
     })?;
@@ -416,7 +416,7 @@ forms are not listed above.",
             input.display(),
             d.form_cycles,
             d.form_depth_overflows,
-            pdfcer_core::content::MAX_FORM_DEPTH,
+            pdfcer_model::content::MAX_FORM_DEPTH,
         );
     }
     for (count, what) in [

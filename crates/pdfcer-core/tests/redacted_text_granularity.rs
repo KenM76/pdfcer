@@ -41,8 +41,8 @@
 //! string. Nothing new is inferred — the attribution already existed, it was
 //! being discarded one line before it was needed.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
+use pdfcer_model::document::Document;
 
 /// A one-page PDF that draws `3.5 TYP` **one glyph per `Tj`**, the way GPL
 /// Ghostscript 8.15 does.
@@ -109,11 +109,11 @@ fn per_glyph_pdf() -> Vec<u8> {
 }
 
 /// Mark one rectangle covering the whole run and apply.
-fn redact_whole_run() -> pdfcer_core::redact::RedactionReport {
+fn redact_whole_run() -> pdfcer_redact::RedactionReport {
     let doc = Document::from_bytes(per_glyph_pdf()).expect("the fixture loads");
     let mut session = EditSession::new(doc);
-    let spec = pdfcer_core::annot_author::RedactSpec {
-        quads: vec![pdfcer_core::annot_author::Quad {
+    let spec = pdfcer_forms::annot_author::RedactSpec {
+        quads: vec![pdfcer_forms::annot_author::Quad {
             ul: (35.0, 215.0),
             ur: (110.0, 215.0),
             ll: (35.0, 195.0),
@@ -121,7 +121,7 @@ fn redact_whole_run() -> pdfcer_core::redact::RedactionReport {
         }],
         fill: None,
         overlay_text: None,
-        quadding: pdfcer_core::vartext::Quadding::default(),
+        quadding: pdfcer_fonts::vartext::Quadding::default(),
     };
     session
         .redaction_mut()
@@ -177,8 +177,8 @@ fn the_entry_clears_the_four_character_verification_floor() {
 fn the_joined_entry_describes_a_removal_that_actually_happened() {
     let doc = Document::from_bytes(per_glyph_pdf()).expect("loads");
     let mut session = EditSession::new(doc);
-    let spec = pdfcer_core::annot_author::RedactSpec {
-        quads: vec![pdfcer_core::annot_author::Quad {
+    let spec = pdfcer_forms::annot_author::RedactSpec {
+        quads: vec![pdfcer_forms::annot_author::Quad {
             ul: (35.0, 215.0),
             ur: (110.0, 215.0),
             ll: (35.0, 195.0),
@@ -186,7 +186,7 @@ fn the_joined_entry_describes_a_removal_that_actually_happened() {
         }],
         fill: None,
         overlay_text: None,
-        quadding: pdfcer_core::vartext::Quadding::default(),
+        quadding: pdfcer_fonts::vartext::Quadding::default(),
     };
     session
         .redaction_mut()
@@ -200,7 +200,7 @@ fn the_joined_entry_describes_a_removal_that_actually_happened() {
     );
 
     let (bytes, _) = session
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .expect("save");
     assert!(
         !bytes.windows(5).any(|w| w == b"(T) Tj"[..5].as_ref()),
@@ -218,8 +218,8 @@ fn two_marks_produce_two_entries_and_do_not_merge() {
     let doc = Document::from_bytes(per_glyph_pdf()).expect("loads");
     let mut session = EditSession::new(doc);
 
-    let quad = |x0: f64, x1: f64| pdfcer_core::annot_author::RedactSpec {
-        quads: vec![pdfcer_core::annot_author::Quad {
+    let quad = |x0: f64, x1: f64| pdfcer_forms::annot_author::RedactSpec {
+        quads: vec![pdfcer_forms::annot_author::Quad {
             ul: (x0, 215.0),
             ur: (x1, 215.0),
             ll: (x0, 195.0),
@@ -227,7 +227,7 @@ fn two_marks_produce_two_entries_and_do_not_merge() {
         }],
         fill: None,
         overlay_text: None,
-        quadding: pdfcer_core::vartext::Quadding::default(),
+        quadding: pdfcer_fonts::vartext::Quadding::default(),
     };
     // `3.5` sits at x = 40..64; `TYP` at x = 64..88.
     session

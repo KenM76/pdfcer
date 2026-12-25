@@ -1,5 +1,5 @@
 //! Fuzz target 12: annotation authoring + content-stream serializer
-//! (`pdfcer_core::annot_author`, `pdfcer_core::writer::content`,
+//! (`pdfcer_forms::annot_author`, `pdfcer_model::writer::content`,
 //! `pdfcer_core::edit::EditSession::add_markup`; docs/decisions/008 Pass 6.1).
 //!
 //! Two invariants over untrusted input, both the crate's panic-free
@@ -24,19 +24,19 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{
+use pdfcer_annot::annot::page_annotations;
+use pdfcer_core::edit::EditSession;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::{self, CidCodes, FontResource, Quadding, TextColor};
+use pdfcer_forms::annot_author::{
     Color, LineEnding, MarkupSpec, Quad, StampFit, StampName, StampStyle, StickyIcon,
     TextAnnotSpec, TextMarkupKind,
 };
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::EditSession;
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::vartext::{self, CidCodes, FontResource, Quadding, TextColor};
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::writer::content::reemit_canonical;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_model::writer::content::reemit_canonical;
 
 /// A minimal one-page document the authoring path can target.
 const BLANK: &[u8] = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n\

@@ -2505,7 +2505,7 @@ fn emit_squiggle(b: &mut ContentBuilder, left: f64, right: f64, y0: f64, amp: f6
 
 /// A `/Redact` redaction mark to author (ISO 32000-1 §12.5.6.23,
 /// Table 192). The MARK phase (non-destructive, reviewable): it records
-/// the region intended for removal; `pdfcer_core::redact::apply_redactions`
+/// the region intended for removal; `pdfcer_redact::apply_redactions`
 /// performs the destructive removal later.
 ///
 /// The authored `/AP` preview is a **red outline** — never a solid fill —

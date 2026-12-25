@@ -4,11 +4,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{FormatOptions, FormatRequest};
 use pdfcer_core::vector::decompose::{TextRun, VectorObject};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn pdf(objects: &[(u32, String)]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();

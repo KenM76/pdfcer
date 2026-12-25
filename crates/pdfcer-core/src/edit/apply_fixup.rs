@@ -31,7 +31,7 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::preflight::{Fixup, FixupScope, FixupTools};
     ///

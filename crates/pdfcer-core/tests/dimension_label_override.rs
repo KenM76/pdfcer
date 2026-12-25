@@ -39,15 +39,15 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     AuthoredDimension, DEFAULT_GROUP_ID, DimStandard, DimensionId, DimensionKind, DimensionStyle,
     NumberFormat, ScaleState, Unit, author_dimension_with_label, deserialize_model,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::Object;
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
 
 /// Build a minimal one-page PDF: catalog(1) → pages(2) → page(3).
 ///
@@ -562,7 +562,7 @@ fn the_sidecar_version_rises_only_for_a_document_that_uses_an_override() {
         let piece = deref(catalog.get(b"PieceInfo"));
         let pdfcer = deref(piece.as_dict().unwrap().get(b"pdfcer"));
         let private = deref(pdfcer.as_dict().unwrap().get(b"Private"));
-        pdfcer_core::dimension::sidecar_version(&private).unwrap()
+        pdfcer_dimension::sidecar_version(&private).unwrap()
     }
 
     let (mut s, id) = placed();
@@ -617,7 +617,7 @@ fn the_override_round_trips_through_the_sidecar_codec() {
 
     // Re-serialising the reopened model must reproduce the same object, which
     // is what makes a no-change save a no-op (R34).
-    let again = pdfcer_core::dimension::serialize_model(&model);
+    let again = pdfcer_dimension::serialize_model(&model);
     let parsed = deserialize_model(&again).unwrap();
     assert_eq!(
         parsed.label_override(id),
@@ -701,7 +701,7 @@ fn iso_keeps_the_bottom_line_and_ansi_centres_the_block() {
         baked(DimStandard::Ansi, "A"),
         baked(DimStandard::Ansi, "A\nB"),
     );
-    let mid = |r: pdfcer_core::page_tree::Rect| (r.lly + r.ury) / 2.0;
+    let mid = |r: pdfcer_model::page_tree::Rect| (r.lly + r.ury) / 2.0;
     assert!(
         (mid(ansi.0.label_rect()) - mid(ansi.1.label_rect())).abs() < 1e-6,
         "ANSI: the block stays centred on the dimension line"
@@ -772,7 +772,7 @@ fn a_drafting_symbol_bakes_as_paths_in_line_with_the_text() {
         "the symbol is wider than a letter"
     );
     // Every symbol on the list draws, with or without text around it.
-    for s in pdfcer_core::dimension::caption_symbols::symbols() {
+    for s in pdfcer_dimension::caption_symbols::symbols() {
         let a = baked(DimStandard::Iso, &format!("A{}B\n{}", s.ch, s.ch));
         assert_eq!(a.undrawable, 0, "{:?}", s.ch);
         assert_eq!(line_origins(&a.ap_content).len(), 2, "{:?}", s.ch);

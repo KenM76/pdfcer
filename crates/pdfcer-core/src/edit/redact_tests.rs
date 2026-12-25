@@ -9,16 +9,16 @@
     clippy::float_cmp
 )] // tests
 
-use crate::content::{ContentStream, ContentTokenKind};
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::object::{Dict, ObjId, Object};
-use crate::page_tree::{self, Rect};
-use crate::redact::*;
 use crate::test_pdf::{be, contains};
-use crate::text_extract::{self, ExtractOptions};
-use crate::vartext::Quadding;
-use crate::writer::SaveOptions;
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::*;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 mod carriers;
 mod image;
@@ -193,13 +193,13 @@ fn mark_rects(pdf: Vec<u8>, rects: &[[f64; 4]]) -> Vec<u8> {
     let doc = Document::from_bytes(pdf).unwrap();
     let mut session = EditSession::new(doc);
     for r in rects {
-        let spec = crate::annot_author::RedactSpec {
-            quads: vec![crate::annot_author::Quad::from_rect(Rect::from_corners(
-                r[0], r[1], r[2], r[3],
-            ))],
+        let spec = pdfcer_forms::annot_author::RedactSpec {
+            quads: vec![pdfcer_forms::annot_author::Quad::from_rect(
+                Rect::from_corners(r[0], r[1], r[2], r[3]),
+            )],
             fill: None,
             overlay_text: None,
-            quadding: crate::vartext::Quadding::Left,
+            quadding: pdfcer_fonts::vartext::Quadding::Left,
         };
         session.redaction_mut().add_redaction(0, &spec).unwrap();
     }
@@ -233,7 +233,7 @@ fn decode_object(doc: &Document, id: ObjId) -> (Vec<u8>, u32, u32, Dict) {
     };
     let view = doc.view();
     let raw = view.slice(s.data_span).unwrap();
-    let coded = crate::image_codec::decode_image_view(&view, &s.dict, raw, false).unwrap();
+    let coded = pdfcer_image_codec::decode_image_view(&view, &s.dict, raw, false).unwrap();
     let w = s.dict.get(b"Width").and_then(Object::as_int).unwrap() as u32;
     let h = s.dict.get(b"Height").and_then(Object::as_int).unwrap() as u32;
     (coded.samples, w, h, s.dict.clone())

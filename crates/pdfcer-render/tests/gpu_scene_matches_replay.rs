@@ -2,8 +2,8 @@
 //! replay's raster, byte for byte (decision 223, fills and strokes part).
 #![cfg(feature = "gpu")]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{EdgeAntialiasing, GpuRefusal, RenderOptions, record_page};
 
 /// A 100 x 100 pt page painting `content` with `resources`.

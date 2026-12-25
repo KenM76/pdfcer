@@ -2,8 +2,8 @@
 //! marks that go on a printed copy only.
 
 use super::{EditError, EditSession};
-use crate::printer_marks::{PrinterMarks, PrinterMarksOutcome};
-use crate::running_text::{RunningText, RunningTextOutcome};
+use pdfcer_pagemarks::printer_marks::{PrinterMarks, PrinterMarksOutcome};
+use pdfcer_pagemarks::running_text::{RunningText, RunningTextOutcome};
 
 /// What a printed copy carries beyond the document itself.
 #[derive(Debug, Clone, Default, PartialEq)]

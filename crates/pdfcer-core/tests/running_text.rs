@@ -4,12 +4,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::page_tree;
-use pdfcer_core::running_text::{RunningText, RunningTextAlign, RunningTextError, RunningTextKind};
-use pdfcer_core::text_extract::{self, ArtifactKind, ArtifactSubtype, ExtractOptions, TextRun};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_pagemarks::running_text::{
+    RunningText, RunningTextAlign, RunningTextError, RunningTextKind,
+};
+use pdfcer_text::text_extract::{self, ArtifactKind, ArtifactSubtype, ExtractOptions, TextRun};
 
 /// Three 300 x 200 pages, each drawing `Hello` in the inherited font `F1`:
 /// page 0 plain, page 1 leaving `2 0 0 2 0 0 cm` in effect (no `q`/`Q`),

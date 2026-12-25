@@ -8,16 +8,16 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::filters::decode_stream;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::{self, Rect};
 use pdfcer_core::pageops::region::{RegionError, RegionExport, RegionReport, extract_region};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
 use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 const REGION: Rect = Rect {
     llx: 50.0,
@@ -149,7 +149,7 @@ fn contains(hay: &[u8], needle: &str) -> bool {
     hay.windows(needle.len()).any(|w| w == needle.as_bytes())
 }
 
-fn page_dict(doc: &Document) -> pdfcer_core::object::Dict {
+fn page_dict(doc: &Document) -> pdfcer_model::object::Dict {
     let id = page_tree::pages(doc).unwrap()[0].id;
     doc.value(id).and_then(Object::as_dict).cloned().unwrap()
 }

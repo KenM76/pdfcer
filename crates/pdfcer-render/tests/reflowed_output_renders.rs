@@ -8,9 +8,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{BlockAlignment, ReflowRequest, apply_reflow};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{Diagnostics, render_page};
 use tiny_skia::Pixmap;
 

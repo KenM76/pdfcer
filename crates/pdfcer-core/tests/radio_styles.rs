@@ -11,13 +11,13 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot_author::CheckStyle;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{AppearanceOutcome, EditSession, NewRadioButton, WidgetEdit};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::annot_author::CheckStyle;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 
 fn session() -> EditSession {
     let p: PathBuf =
@@ -39,7 +39,7 @@ const BIG: Rect = Rect {
     ury: 90.0,
 };
 
-fn widget_dict(s: &EditSession) -> pdfcer_core::object::Dict {
+fn widget_dict(s: &EditSession) -> pdfcer_model::object::Dict {
     let g = s.graph();
     let form = forms::parse_acroform(&g).expect("an AcroForm");
     let field = form.fields.first().expect("one field");

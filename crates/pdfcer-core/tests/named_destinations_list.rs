@@ -2,8 +2,8 @@
 //! §12.3.2.3 namespaces, merged as the resolver merges them, each name with
 //! the page it resolves to.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::outline::{DestView, Destination, DestinationReader};
+use pdfcer_annot::outline::{DestView, Destination, DestinationReader};
+use pdfcer_model::document::Document;
 
 /// Two pages. Legacy `/Dests` defines `a` (page 1) and `alias` (a name
 /// pointing at `a`); the name tree defines `a` again (page 0, so it wins),

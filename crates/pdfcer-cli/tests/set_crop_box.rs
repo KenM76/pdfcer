@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 

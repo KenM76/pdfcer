@@ -1,7 +1,7 @@
 //! recover-sweep — decision 013 Pass B cross-reference-recovery measurement.
 //!
 //! Walks each directory argument for `*.pdf`, LOADS each file through
-//! `pdfcer_core::document::Document::from_bytes` (which now routes an
+//! `pdfcer_model::document::Document::from_bytes` (which now routes an
 //! unparseable cross-reference through rebuild-by-scan recovery), and
 //! classifies the outcome:
 //!
@@ -28,9 +28,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use pdfcer_core::document::{DocError, Document};
-use pdfcer_core::recover::{RecoverError, RecoveryReason};
-use pdfcer_core::xref::XrefErrorKind;
+use pdfcer_model::document::{DocError, Document};
+use pdfcer_model::recover::{RecoverError, RecoveryReason};
+use pdfcer_model::xref::XrefErrorKind;
 
 /// Per-file load budget. Load is O(n) with resource guards, so this only
 /// catches a robustness bug (an infinite loop would be a Pass-B finding).

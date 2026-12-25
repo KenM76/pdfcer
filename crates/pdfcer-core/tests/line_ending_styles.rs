@@ -7,10 +7,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{FreeTextC, derive_appearance};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{Dict, ObjId, Object};
+use pdfcer_forms::annot_author::{FreeTextC, derive_appearance};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 /// The ten Table 179 names.
 const STYLES: [&str; 10] = [

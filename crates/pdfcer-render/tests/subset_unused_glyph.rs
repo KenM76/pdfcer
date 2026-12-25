@@ -9,11 +9,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{self, EditOptions, EditRequest};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::embedded_glyphs::EmbeddedProgramGlyphs;
 use pdfcer_render::{RenderOptions, render_page_with};
 
@@ -42,7 +42,7 @@ fn edit(doc: &Document, replace: &str, opts: &EditOptions) -> Result<Vec<u8>, St
 fn page_text(bytes: &[u8], index: usize) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
     let pages = page_tree::pages(&doc).unwrap();
-    pdfcer_core::text_extract::extract_page(&doc, &pages[index], index, &Default::default())
+    pdfcer_text::text_extract::extract_page(&doc, &pages[index], index, &Default::default())
         .unwrap()
         .sourced_text()
 }
@@ -246,7 +246,7 @@ fn variant(name: &str) -> Document {
 
 /// The newest `10 0 obj` (the `/ToUnicode` stream), parsed by the extractor's
 /// own CMap reader. The extension writes it unfiltered.
-fn saved_map(bytes: &[u8]) -> pdfcer_core::text_extract::cmap::ToUnicodeCMap {
+fn saved_map(bytes: &[u8]) -> pdfcer_text::text_extract::cmap::ToUnicodeCMap {
     let at = bytes
         .windows(8)
         .rposition(|w| w == b"10 0 obj")
@@ -254,7 +254,7 @@ fn saved_map(bytes: &[u8]) -> pdfcer_core::text_extract::cmap::ToUnicodeCMap {
     let body = &bytes[at..];
     let start = body.windows(6).position(|w| w == b"stream").unwrap() + 6;
     let end = body.windows(9).position(|w| w == b"endstream").unwrap();
-    pdfcer_core::text_extract::cmap::ToUnicodeCMap::parse(&body[start..end])
+    pdfcer_text::text_extract::cmap::ToUnicodeCMap::parse(&body[start..end])
 }
 
 #[test]

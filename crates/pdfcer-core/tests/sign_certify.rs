@@ -14,15 +14,15 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::sign::apply::{MdpPermission, SignApplyError, SignRequest};
-use pdfcer_core::sign::pkcs12::Pkcs12Signer;
-use pdfcer_core::signature::census;
-use pdfcer_core::signature_verify::{Integrity, verify_all};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_sign::sign::apply::{MdpPermission, SignApplyError, SignRequest};
+use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
+use pdfcer_sign::signature::census;
+use pdfcer_sign::signature_verify::{Integrity, verify_all};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic")

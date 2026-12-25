@@ -3,11 +3,11 @@
 
 use super::EditSession;
 use super::optimize_cleanup::Fold;
-use crate::doc_metadata::MetadataItem;
 use crate::optimize::objects::ObjectDiscard;
 use crate::optimize::verbs::run::{self, OptimizeHost};
 use crate::optimize::{CleanupPlan, OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile};
-use crate::writer::{RebuildOptions, RebuildReport, SaveOptions, SaveReport, WriteError};
+use pdfcer_attach::doc_metadata::MetadataItem;
+use pdfcer_model::writer::{RebuildOptions, RebuildReport, SaveOptions, SaveReport, WriteError};
 
 impl EditSession {
     /// Plan an optimize run over the session as it stands, performing every
@@ -25,7 +25,8 @@ impl EditSession {
     /// # Example
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession, optimize::Preset};
+    /// # use pdfcer_core::{edit::EditSession, optimize::Preset};
+    /// # use pdfcer_model::document::Document;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/synthetic/hello.pdf"))?;
     /// let session = EditSession::new(Document::from_bytes(bytes)?);

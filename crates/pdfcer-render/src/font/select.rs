@@ -103,7 +103,7 @@ pub fn by_name(base_font: &str) -> Option<FallbackKey> {
 /// family-resemblance stand-in draws a different repertoire rather than a
 /// different style. Windows' `SymbolMT` is the one plausible candidate and
 /// there is no way to verify from inside pdfcer that a given `SymbolMT` is
-/// Adobe-Symbol-encoded, so it is left out. `pdfcer_core::font_embed_missing`
+/// Adobe-Symbol-encoded, so it is left out. `pdfcer_fontsub::font_embed_missing`
 /// refuses an inferred donor for a symbolic font independently; this table
 /// simply does not offer one.
 ///

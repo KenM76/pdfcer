@@ -1,5 +1,5 @@
 //! `list-hand-signatures`: the hand-signature marks on a document's pages
-//! (`pdfcer_core::hand_sig`).
+//! (`pdfcer_vector::hand_sig`).
 
 use super::*;
 
@@ -17,7 +17,7 @@ pub(crate) fn cmd_list_hand_signatures(input: &Path, page: Option<usize>) -> u8 
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -39,7 +39,7 @@ pub(crate) fn cmd_list_hand_signatures(input: &Path, page: Option<usize>) -> u8 
     let view = doc.view();
     let mut total = 0_usize;
     for index in range {
-        let marks = match pdfcer_core::hand_sig::hand_signatures(&view, &pages[index]) {
+        let marks = match pdfcer_vector::hand_sig::hand_signatures(&view, &pages[index]) {
             Ok(marks) => marks,
             Err(err) => {
                 eprintln!("pdfcer: {}: page {}: {err}", input.display(), index + 1);

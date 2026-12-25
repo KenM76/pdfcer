@@ -30,10 +30,10 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::Point;
 use pdfcer_core::vector::{Matrix, decompose_page, hit_test_point_all};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

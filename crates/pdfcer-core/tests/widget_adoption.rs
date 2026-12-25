@@ -23,15 +23,15 @@
 //! absent — with an explicit `SKIP:` line, because a test that quietly
 //! passes when it ran nothing is worse than one that fails.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
 
 use pdfcer_core::pageops::{
     DeletedPageLabels, InsertPosition, InsertedPageLabels, SeparationPolicy,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::writer::SaveOptions;
 
 const ACROFORM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -102,7 +102,7 @@ fn widgets(session: &EditSession) -> (Vec<ObjId>, Vec<ObjId>) {
 /// Cloned rather than borrowed because every use here is a before/after
 /// comparison across a `&mut self` call, and a borrow of `session.view()`
 /// cannot survive one.
-fn widget_dict(session: &EditSession, id: ObjId) -> pdfcer_core::object::Dict {
+fn widget_dict(session: &EditSession, id: ObjId) -> pdfcer_model::object::Dict {
     match session.view().resolved(id) {
         Object::Dict(d) => d.clone(),
         other => panic!("object {id:?} is not a dict: {other:?}"),
@@ -115,7 +115,7 @@ fn saved_field_names(session: &EditSession) -> Vec<String> {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save must succeed");
     let doc = Document::from_bytes(bytes).expect("pdfcer's own output must reparse");
-    match pdfcer_core::forms::parse_acroform(&doc) {
+    match pdfcer_forms::forms::parse_acroform(&doc) {
         Some(form) => form
             .fields
             .iter()

@@ -39,15 +39,15 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession, PaintRefusalReason};
-use pdfcer_core::object::{Name, ObjId, Object, Provenance};
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::{
     Matrix, PageObjects, PathObject, Point, Rgb, Segment, VectorEditError, VectorObject,
     decompose_page,
 };
-use pdfcer_core::writer::{EditedStreamCompression, SaveOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, ObjId, Object, Provenance};
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::{EditedStreamCompression, SaveOptions};
 
 // ---------------------------------------------------------------------------
 // Fixtures + helpers
@@ -652,7 +652,7 @@ fn edited_content(out: Vec<u8>) -> (Option<Object>, Vec<u8>) {
     let Some(Object::Stream(stream)) = back.get(cid).map(|io| &io.value) else {
         panic!("content object is not a stream after the edit");
     };
-    let decoded = pdfcer_core::filters::decode_stream(
+    let decoded = pdfcer_model::filters::decode_stream(
         &stream.dict,
         stream.data_span.slice(back.bytes()).unwrap(),
     )
@@ -1002,8 +1002,8 @@ fn recolouring_is_one_command_and_undo_restores_the_content() {
 /// stroke alike, and reads back as that space — a CMYK path stays CMYK.
 #[test]
 fn a_grey_or_cmyk_recolour_stays_in_its_own_device_space() {
-    use pdfcer_core::annot_author::Color;
     use pdfcer_core::vector::{DevicePaintSpace, PathPaint};
+    use pdfcer_forms::annot_author::Color;
     let mut s = session(&two_paths_one_spot());
     s.objects_mut()
         .set_object_paint(

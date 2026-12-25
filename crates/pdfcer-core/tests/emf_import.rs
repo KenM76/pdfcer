@@ -11,14 +11,14 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     CommandKind, EditError, EditSession, LayerEdit, MarkupNote, MarkupOptions,
 };
-use pdfcer_core::emf_import::{self, EmfImportError};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_import::emf_import::{self, EmfImportError};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 /// An EMF under construction: records after the header.
 #[derive(Default)]

@@ -7,10 +7,10 @@
 
 use super::tests::{build, only, saved_text, session};
 use super::*;
-use crate::content::ContentStream;
 use crate::edit::EditSession;
-use crate::graph::ObjectGraph;
-use crate::object::Object;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 const STRIPS: usize = 20;
 
@@ -63,14 +63,14 @@ fn fragments() -> DiscardOptions {
 
 fn content(s: &EditSession) -> String {
     let view = s.view();
-    let page = crate::page_tree::pages_in(&view).unwrap().remove(0);
+    let page = pdfcer_model::page_tree::pages_in(&view).unwrap().remove(0);
     String::from_utf8(ContentStream::from_page(&view, &page).unwrap().buf).unwrap()
 }
 
 /// The decoded samples of the only image the page now draws.
 fn merged_samples(s: &EditSession) -> Vec<u8> {
     let view = s.view();
-    let page = crate::page_tree::pages_in(&view).unwrap().remove(0);
+    let page = pdfcer_model::page_tree::pages_in(&view).unwrap().remove(0);
     let xobjects = view.resolve(page.resources.get(b"XObject").unwrap());
     let text = content(s);
     let name = text.split('/').nth(1).unwrap().split(' ').next().unwrap();
@@ -79,7 +79,7 @@ fn merged_samples(s: &EditSession) -> Vec<u8> {
         panic!("not a stream");
     };
     let raw = view.slice(img.data_span).unwrap();
-    crate::filters::decode_stream(&img.dict, raw).unwrap()
+    pdfcer_model::filters::decode_stream(&img.dict, raw).unwrap()
 }
 
 fn expected() -> Vec<u8> {
@@ -201,8 +201,8 @@ fn undo_restores_the_strips_and_their_names() {
     s.apply_optimize(&plan).unwrap();
     s.undo();
     let view = s.view();
-    let page = crate::page_tree::pages_in(&view).unwrap().remove(0);
+    let page = pdfcer_model::page_tree::pages_in(&view).unwrap().remove(0);
     let xobjects = view.resolve(page.resources.get(b"XObject").unwrap());
     assert_eq!(xobjects.as_dict().unwrap().len(), STRIPS);
-    assert!(view.value(crate::object::ObjId::new(5, 0)).is_some());
+    assert!(view.value(pdfcer_model::object::ObjId::new(5, 0)).is_some());
 }

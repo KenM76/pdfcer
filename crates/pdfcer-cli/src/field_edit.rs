@@ -133,11 +133,11 @@ pub(crate) struct AddRadioButtonArgs<'a> {
 /// defaulted: an operator who typed `tik` wants to be told.
 pub(crate) fn parse_check_style(
     name: Option<&str>,
-) -> Result<Option<pdfcer_core::annot_author::CheckStyle>, u8> {
+) -> Result<Option<pdfcer_forms::annot_author::CheckStyle>, u8> {
     let Some(name) = name else {
         return Ok(None);
     };
-    pdfcer_core::annot_author::CheckStyle::parse(name)
+    pdfcer_forms::annot_author::CheckStyle::parse(name)
         .map(Some)
         .ok_or_else(|| {
             eprintln!(
@@ -157,7 +157,7 @@ pub(crate) fn parse_page_and_rect(
     input: &Path,
     page: usize,
     rect: &str,
-) -> Result<(usize, pdfcer_core::page_tree::Rect), u8> {
+) -> Result<(usize, pdfcer_model::page_tree::Rect), u8> {
     let Some(page_index) = page.checked_sub(1) else {
         eprintln!(
             "pdfcer: {}: --page is 1-based; 0 is not a page",
@@ -178,7 +178,7 @@ pub(crate) fn parse_page_and_rect(
     };
     Ok((
         page_index,
-        pdfcer_core::page_tree::Rect { llx, lly, urx, ury },
+        pdfcer_model::page_tree::Rect { llx, lly, urx, ury },
     ))
 }
 
@@ -316,8 +316,8 @@ pub(crate) fn cmd_add_check_box(args: &AddCheckBoxArgs<'_>) -> u8 {
 /// than the PostScript `BaseFont` names (`Helvetica-BoldOblique`) -- a
 /// command line is typed by a person, and the PostScript names are
 /// case-sensitive in a way that produces a refusal for a shift key.
-pub(crate) fn parse_std14(name: &str) -> Option<pdfcer_core::fontdata::Std14> {
-    use pdfcer_core::fontdata::Std14 as F;
+pub(crate) fn parse_std14(name: &str) -> Option<pdfcer_fonts::fontdata::Std14> {
+    use pdfcer_fonts::fontdata::Std14 as F;
     Some(match name.to_ascii_lowercase().as_str() {
         "helvetica" | "helv" => F::Helvetica,
         "helvetica-bold" => F::HelveticaBold,
@@ -342,8 +342,8 @@ pub(crate) fn parse_std14(name: &str) -> Option<pdfcer_core::fontdata::Std14> {
 /// Unlike `/MK` colours there is no `none` here -- a `/DA` always states a
 /// colour, and Table 224 gives no spelling for "no colour" in a text-drawing
 /// operator. Black is the default when the flag is omitted.
-pub(crate) fn parse_text_colour(raw: &str) -> Option<pdfcer_core::vartext::TextColor> {
-    use pdfcer_core::vartext::TextColor as C;
+pub(crate) fn parse_text_colour(raw: &str) -> Option<pdfcer_fonts::vartext::TextColor> {
+    use pdfcer_fonts::vartext::TextColor as C;
     let parts: Vec<f64> = raw
         .split(',')
         .map(|p| p.trim().parse::<f64>())
@@ -621,8 +621,8 @@ pub(crate) fn parse_mk_colour_edit(raw: &str) -> Option<pdfcer_core::edit::MkCol
 /// field-creation verbs print the same two tokens: two spellings of one
 /// colour is how `background=0.85` and `background=0.85,0.85,0.85` end up in
 /// the same output stream.
-pub(crate) fn mk_colour_token(c: Option<pdfcer_core::forms::MkColor>) -> String {
-    use pdfcer_core::forms::MkColor;
+pub(crate) fn mk_colour_token(c: Option<pdfcer_forms::forms::MkColor>) -> String {
+    use pdfcer_forms::forms::MkColor;
     match c {
         None => "-".to_owned(),
         Some(MkColor::None) => "none".to_owned(),
@@ -649,7 +649,7 @@ pub(crate) fn parse_creation_chrome(
     background: Option<&str>,
     border_color: Option<&str>,
 ) -> Result<CreationChrome, u8> {
-    fn one(flag: &str, raw: Option<&str>) -> Result<Option<pdfcer_core::forms::MkColor>, u8> {
+    fn one(flag: &str, raw: Option<&str>) -> Result<Option<pdfcer_forms::forms::MkColor>, u8> {
         match raw {
             None => Ok(None),
             Some(raw) => match parse_mk_colour(raw) {
@@ -673,12 +673,12 @@ pub(crate) fn parse_creation_chrome(
 /// when the operator did not name it.
 pub(crate) struct CreationChrome {
     /// `/MK` `/BG`.
-    pub(crate) background: Option<pdfcer_core::forms::MkColor>,
+    pub(crate) background: Option<pdfcer_forms::forms::MkColor>,
     /// `/MK` `/BC`.
-    pub(crate) border_color: Option<pdfcer_core::forms::MkColor>,
+    pub(crate) border_color: Option<pdfcer_forms::forms::MkColor>,
 }
 
-/// Parse an `/MK` colour argument into a [`pdfcer_core::forms::MkColor`].
+/// Parse an `/MK` colour argument into a [`pdfcer_forms::forms::MkColor`].
 ///
 /// Accepts `none` -> `MkColor::None`, which writes Table 189's **empty
 /// array**. That is the standard's own spelling of *"no colour"* and is
@@ -694,8 +694,8 @@ pub(crate) struct CreationChrome {
 /// `None` on any other shape -- an unparseable component, or a count of 2 or
 /// 5+, which Table 189 does not define. Refused rather than rounded to the
 /// nearest legal count.
-pub(crate) fn parse_mk_colour(raw: &str) -> Option<pdfcer_core::forms::MkColor> {
-    use pdfcer_core::forms::MkColor;
+pub(crate) fn parse_mk_colour(raw: &str) -> Option<pdfcer_forms::forms::MkColor> {
+    use pdfcer_forms::forms::MkColor;
     if raw.eq_ignore_ascii_case("none") {
         return Some(MkColor::None);
     }
@@ -750,7 +750,7 @@ pub(crate) struct SetFieldScriptArgs<'a> {
 ///   between two formats, and picking one would write a script the operator
 ///   did not choose.
 pub(crate) fn cmd_set_field_script(args: &SetFieldScriptArgs<'_>) -> u8 {
-    use pdfcer_core::form_script::{AdvisoryHelper, FormatHelper};
+    use pdfcer_forms::form_script::{AdvisoryHelper, FormatHelper};
 
     // Count the helper arguments before anything opens the file, so a
     // contradictory command line costs nothing.
@@ -888,7 +888,7 @@ pub(crate) fn cmd_set_field_script(args: &SetFieldScriptArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     let r = &saved.report;
-    let token = |c: Option<&pdfcer_core::form_script::ScriptClass>| {
+    let token = |c: Option<&pdfcer_forms::form_script::ScriptClass>| {
         c.map_or_else(|| "-".to_owned(), |c| c.token().to_owned())
     };
     let (co_position, co_entries) = change.calculation_order.map_or_else(
@@ -924,12 +924,12 @@ pub(crate) fn cmd_set_field_script(args: &SetFieldScriptArgs<'_>) -> u8 {
 ///
 /// Six values in `AFNumber_Format`'s own argument order, so an operator who
 /// has the Acrobat call in front of them can transcribe it left to right.
-pub(crate) fn parse_number_format(raw: &str) -> Option<pdfcer_core::form_script::FormatHelper> {
+pub(crate) fn parse_number_format(raw: &str) -> Option<pdfcer_forms::form_script::FormatHelper> {
     let parts: Vec<&str> = raw.split(',').collect();
     let [d, sep, neg, curr, symbol, prepend] = parts.as_slice() else {
         return None;
     };
-    Some(pdfcer_core::form_script::FormatHelper::Number {
+    Some(pdfcer_forms::form_script::FormatHelper::Number {
         decimals: d.trim().parse().ok()?,
         separator_style: sep.trim().parse().ok()?,
         negative_style: neg.trim().parse().ok()?,
@@ -971,16 +971,16 @@ pub(crate) fn parse_range(raw: &str) -> Option<(Option<f64>, Option<f64>)> {
 /// The operation code is matched EXACTLY -- `SimpleOp::from_code` is case
 /// sensitive because Acrobat writes `"SUM"`, and accepting `"sum"` here would
 /// let the CLI author a call pdfcer's own classifier reads as `Custom`.
-pub(crate) fn parse_calculation(raw: &str) -> Option<pdfcer_core::form_script::CalcHelper> {
+pub(crate) fn parse_calculation(raw: &str) -> Option<pdfcer_forms::form_script::CalcHelper> {
     let (op, fields) = raw.split_once(':')?;
-    let op = pdfcer_core::form_script::SimpleOp::from_code(op.trim().as_bytes())?;
+    let op = pdfcer_forms::form_script::SimpleOp::from_code(op.trim().as_bytes())?;
     let operands = fields
         .split(',')
         .map(str::trim)
         .filter(|f| !f.is_empty())
         .map(|f| f.as_bytes().to_vec())
         .collect();
-    Some(pdfcer_core::form_script::CalcHelper::Simple { op, operands })
+    Some(pdfcer_forms::form_script::CalcHelper::Simple { op, operands })
 }
 
 /// Everything `edit-widget` takes. Same reasoning as [`EditFieldArgs`].
@@ -1020,7 +1020,7 @@ pub(crate) struct EditWidgetArgs<'a> {
 /// Parse `--border-dash`: `default` (remove `/D`) is `None`, a pattern is
 /// `Some`. `solid` is refused, because removing `/D` from a dashed border
 /// draws `3,3` dashes, not a solid line.
-fn parse_border_dash(raw: &str) -> Result<Option<pdfcer_core::annot_author::BorderDash>, String> {
+fn parse_border_dash(raw: &str) -> Result<Option<pdfcer_forms::annot_author::BorderDash>, String> {
     use pdfcer_core::edit::StyleEdit;
     if raw.eq_ignore_ascii_case("default") {
         return Ok(None);
@@ -1070,7 +1070,7 @@ pub(crate) fn cmd_edit_widget(args: &EditWidgetArgs<'_>) -> u8 {
         Ok(saved) => saved,
         Err(code) => return code,
     };
-    let rect_token = |r: Option<pdfcer_core::page_tree::Rect>| {
+    let rect_token = |r: Option<pdfcer_model::page_tree::Rect>| {
         r.map_or_else(
             || "-".to_owned(),
             |r| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury),
@@ -1165,7 +1165,7 @@ fn widget_edit_from_args(args: &EditWidgetArgs<'_>) -> Result<pdfcer_core::edit:
 }
 
 /// `--rect llx,lly,urx,ury`.
-fn parse_widget_rect(spec: &str) -> Result<pdfcer_core::page_tree::Rect, u8> {
+fn parse_widget_rect(spec: &str) -> Result<pdfcer_model::page_tree::Rect, u8> {
     let parts: Vec<f64> = spec
         .split(',')
         .map(|p| p.trim().parse::<f64>())
@@ -1177,7 +1177,7 @@ fn parse_widget_rect(spec: &str) -> Result<pdfcer_core::page_tree::Rect, u8> {
         );
         return Err(exit::RUNTIME_ERROR);
     };
-    Ok(pdfcer_core::page_tree::Rect {
+    Ok(pdfcer_model::page_tree::Rect {
         llx: *llx,
         lly: *lly,
         urx: *urx,
@@ -3032,21 +3032,21 @@ pub(crate) fn dropped_list(dropped: &std::collections::BTreeMap<String, u64>) ->
 }
 
 /// The `inspect-field-clip` token for a field type (`/FT` spelling).
-pub(crate) const fn field_type_token(ft: pdfcer_core::forms::FieldType) -> &'static str {
+pub(crate) const fn field_type_token(ft: pdfcer_forms::forms::FieldType) -> &'static str {
     match ft {
-        pdfcer_core::forms::FieldType::Button => "Btn",
-        pdfcer_core::forms::FieldType::Text => "Tx",
-        pdfcer_core::forms::FieldType::Choice => "Ch",
-        pdfcer_core::forms::FieldType::Signature => "Sig",
+        pdfcer_forms::forms::FieldType::Button => "Btn",
+        pdfcer_forms::forms::FieldType::Text => "Tx",
+        pdfcer_forms::forms::FieldType::Choice => "Ch",
+        pdfcer_forms::forms::FieldType::Signature => "Sig",
     }
 }
 
 /// The `inspect-field-clip` token for a button kind.
-pub(crate) const fn button_kind_token(kind: pdfcer_core::forms::ButtonKind) -> &'static str {
+pub(crate) const fn button_kind_token(kind: pdfcer_forms::forms::ButtonKind) -> &'static str {
     match kind {
-        pdfcer_core::forms::ButtonKind::Push => "push",
-        pdfcer_core::forms::ButtonKind::Check => "check",
-        pdfcer_core::forms::ButtonKind::Radio => "radio",
+        pdfcer_forms::forms::ButtonKind::Push => "push",
+        pdfcer_forms::forms::ButtonKind::Check => "check",
+        pdfcer_forms::forms::ButtonKind::Radio => "radio",
     }
 }
 

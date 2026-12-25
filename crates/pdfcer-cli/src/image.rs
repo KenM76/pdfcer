@@ -16,7 +16,7 @@ pub(crate) struct AddImageArgs<'a> {
     pub(crate) rect: &'a str,
     pub(crate) stretch: bool,
     pub(crate) natural: bool,
-    pub(crate) compression: pdfcer_core::image_import::ImageCompression,
+    pub(crate) compression: pdfcer_import::image_import::ImageCompression,
     /// `--max-image-memory` as typed.
     pub(crate) max_image_memory: Option<&'a str>,
     pub(crate) output: &'a Path,
@@ -51,7 +51,7 @@ pub(crate) struct AddImageArgs<'a> {
 /// machine-readable line, not only in the human one.
 pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
     use pdfcer_core::edit::NewImage;
-    use pdfcer_core::image_import;
+    use pdfcer_import::image_import;
 
     let (page_index, requested) = match parse_page_and_rect(args.input, args.page, args.rect) {
         Ok(pair) => pair,
@@ -93,7 +93,7 @@ pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
     // branch inside it.
     let rect = if args.natural {
         let (w, h) = img.natural_size_pt();
-        pdfcer_core::page_tree::Rect {
+        pdfcer_model::page_tree::Rect {
             llx: requested.llx,
             lly: requested.lly,
             urx: requested.llx + w,
@@ -253,7 +253,7 @@ pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
 pub(crate) fn compression_substitution_reason(
     d: &pdfcer_core::edit::ImageAuthorDisclosures,
 ) -> &'static str {
-    use pdfcer_core::image_import::RecompressReason;
+    use pdfcer_import::image_import::RecompressReason;
     match d.recompressed {
         Some(RecompressReason::NoCompressedSource) => {
             "This format stores no compressed bytes to pass through, so pdfcer compressed it losslessly on the way in — the pixels are unchanged."
@@ -272,8 +272,8 @@ pub(crate) fn compression_substitution_reason(
 }
 
 /// The `/ColorSpace` an imported image landed in, as a stable key.
-pub(crate) fn colorspace_name(cs: &pdfcer_core::image_import::ImportColorSpace) -> &'static str {
-    use pdfcer_core::image_import::ImportColorSpace;
+pub(crate) fn colorspace_name(cs: &pdfcer_import::image_import::ImportColorSpace) -> &'static str {
+    use pdfcer_import::image_import::ImportColorSpace;
     match cs {
         ImportColorSpace::DeviceGray => "DeviceGray",
         ImportColorSpace::DeviceRgb => "DeviceRGB",
@@ -289,8 +289,8 @@ pub(crate) fn colorspace_name(cs: &pdfcer_core::image_import::ImportColorSpace) 
 }
 
 /// The `/Filter` (and predictor, where there is one) as a stable key.
-pub(crate) fn filter_name(f: pdfcer_core::image_import::ImportFilter) -> &'static str {
-    use pdfcer_core::image_import::ImportFilter;
+pub(crate) fn filter_name(f: pdfcer_import::image_import::ImportFilter) -> &'static str {
+    use pdfcer_import::image_import::ImportFilter;
     match f {
         ImportFilter::DctDecode => "DCTDecode",
         ImportFilter::Flate => "FlateDecode",
@@ -302,8 +302,8 @@ pub(crate) fn filter_name(f: pdfcer_core::image_import::ImportFilter) -> &'stati
 
 /// Where a declared resolution came from, as a stable key. `assumed` is not
 /// a claim the file made — it is pdfcer saying it had nothing to go on.
-pub(crate) fn dpi_source_key(s: pdfcer_core::image_import::DpiSource) -> &'static str {
-    use pdfcer_core::image_import::DpiSource;
+pub(crate) fn dpi_source_key(s: pdfcer_import::image_import::DpiSource) -> &'static str {
+    use pdfcer_import::image_import::DpiSource;
     match s {
         DpiSource::Assumed => "assumed-72",
         DpiSource::JfifDensity => "jfif",
@@ -325,7 +325,7 @@ pub(crate) fn dpi_source_key(s: pdfcer_core::image_import::DpiSource) -> &'stati
 pub(crate) fn report_image_disclosures(
     image: &Path,
     d: &pdfcer_core::edit::ImageAuthorDisclosures,
-    placed: Option<pdfcer_core::page_tree::Rect>,
+    placed: Option<pdfcer_model::page_tree::Rect>,
 ) {
     let name = image.display();
     if d.requested_compression != d.applied_compression {
@@ -344,7 +344,7 @@ pub(crate) fn report_image_disclosures(
     // The lossy re-encode, stated in two sentences rather than one, because
     // "your bytes changed" and "your picture got worse, twice over" are
     // different facts and only the second is unrecoverable.
-    if d.recompressed == Some(pdfcer_core::image_import::RecompressReason::JpegRequested) {
+    if d.recompressed == Some(pdfcer_import::image_import::RecompressReason::JpegRequested) {
         let q = d
             .jpeg_quality
             .map_or_else(|| "?".to_owned(), |q| q.to_string());
@@ -381,23 +381,23 @@ pub(crate) fn report_image_disclosures(
     }
     match d.recompressed {
         None => {}
-        Some(pdfcer_core::image_import::RecompressReason::AlphaSplit) => eprintln!(
+        Some(pdfcer_import::image_import::RecompressReason::AlphaSplit) => eprintln!(
             "pdfcer: {name}: this image's alpha channel is interleaved with its colour channels, and PDF carries opacity in a SEPARATE image, so the samples were split and re-compressed. The pixels are unchanged — the re-compression is lossless — but the embedded bytes are no longer the file's own."
         ),
-        Some(pdfcer_core::image_import::RecompressReason::NoCompressedSource) => eprintln!(
+        Some(pdfcer_import::image_import::RecompressReason::NoCompressedSource) => eprintln!(
             "pdfcer: {name}: a BMP is uncompressed, so pdfcer compressed it on the way in. The pixels are unchanged and the result is far smaller, but the embedded bytes are no longer the file's own."
         ),
-        Some(pdfcer_core::image_import::RecompressReason::SourceCodecNotReusable) => eprintln!(
+        Some(pdfcer_import::image_import::RecompressReason::SourceCodecNotReusable) => eprintln!(
             "pdfcer: {name}: this file's own compression cannot be stored in a PDF as it is, so pdfcer decoded it and re-compressed it losslessly. The pixels are unchanged, but the embedded bytes are no longer the file's own."
         ),
         // Deliberately silent: the operator ASKED for this one, and the
         // `lossless_from_lossy` disclosure above already says what it cost.
         // A second sentence restating the same fact is how a disclosure set
         // trains people to skim.
-        Some(pdfcer_core::image_import::RecompressReason::LosslessRequested) => {}
+        Some(pdfcer_import::image_import::RecompressReason::LosslessRequested) => {}
         // Likewise: asked for, and already reported above with the size
         // change and the generation-loss warning it earns.
-        Some(pdfcer_core::image_import::RecompressReason::JpegRequested) => {}
+        Some(pdfcer_import::image_import::RecompressReason::JpegRequested) => {}
         // `RecompressReason` is `#[non_exhaustive]`. A future reason must
         // still SAY that a re-compression happened, even before this CLI
         // learns to explain it — silence is the one unacceptable answer.
@@ -519,17 +519,16 @@ fn report_tiff_conversions(name: &str, d: &pdfcer_core::edit::ImageAuthorDisclos
 /// The exit code, after naming the flag, when its value cannot be read.
 pub(crate) fn import_options(
     verb: &str,
-    compression: pdfcer_core::image_import::ImageCompression,
+    compression: pdfcer_import::image_import::ImageCompression,
     max_image_memory: Option<&str>,
-) -> Result<pdfcer_core::image_import::ImportOptions, u8> {
-    let (settings, _) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+) -> Result<pdfcer_import::image_import::ImportOptions, u8> {
+    let (settings, _) = pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     let flags = crate::render_export::image_limits::ImageLimitFlags {
         max_image_memory,
         max_image_pixels: None,
     };
     let limits = crate::render_export::image_limits::resolve(verb, &settings, flags)?;
-    Ok(pdfcer_core::image_import::ImportOptions::new()
+    Ok(pdfcer_import::image_import::ImportOptions::new()
         .with_compression(compression)
         .with_limits(limits))
 }

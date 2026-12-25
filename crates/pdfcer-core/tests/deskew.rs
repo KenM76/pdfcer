@@ -3,11 +3,11 @@
 //! measured again.
 
 use pdfcer_core::deskew::{self, MAX_SKEW_DEGREES, detect_skew};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 const W: u32 = 1000;
 const H: u32 = 700;
@@ -113,7 +113,7 @@ fn grey_session(angle: f64) -> EditSession {
 fn reopened(s: &EditSession) -> (Document, Vec<VectorObject>) {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let objects = decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects;
@@ -181,7 +181,7 @@ fn a_skewed_scan_is_straightened_as_a_new_xobject() {
         assert_eq!(image.dict.get(key), Some(&value));
     }
     let raw = image.data_span.slice(doc.bytes()).unwrap();
-    let samples = pdfcer_core::filters::decode_stream(&image.dict, raw).unwrap();
+    let samples = pdfcer_model::filters::decode_stream(&image.dict, raw).unwrap();
     assert_eq!(samples.len(), (W * H) as usize);
     // The uncovered corners take the paper tint, not white or black.
     for corner in [0, W as usize - 1, samples.len() - 1] {
@@ -329,7 +329,7 @@ fn a_run_of_one_kind_folds_and_a_mixed_run_does_not() {
 }
 
 /// The new image's stream in the incrementally saved file.
-fn saved_image(s: &EditSession, id: ObjId) -> (Document, pdfcer_core::object::Stream) {
+fn saved_image(s: &EditSession, id: ObjId) -> (Document, pdfcer_model::object::Stream) {
     let (doc, _) = reopened(s);
     let Object::Stream(image) = doc.resolve(&Object::Reference(id)).clone() else {
         panic!("no image stream");
@@ -337,7 +337,7 @@ fn saved_image(s: &EditSession, id: ObjId) -> (Document, pdfcer_core::object::St
     (doc, image)
 }
 
-fn filter_of(image: &pdfcer_core::object::Stream) -> Option<&[u8]> {
+fn filter_of(image: &pdfcer_model::object::Stream) -> Option<&[u8]> {
     image
         .dict
         .get(b"Filter")
@@ -388,7 +388,7 @@ fn a_jpeg_scan_stays_jpeg_and_the_original_is_dropped() {
     let full = s.to_full_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(full).unwrap();
     assert!(doc.get(SCAN).is_none(), "the original image survived");
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let objects = decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects;
@@ -402,7 +402,7 @@ fn a_jpeg_scan_stays_jpeg_and_the_original_is_dropped() {
 #[test]
 fn a_fax_scan_stays_one_bit_group_4() {
     let bits = to_bilevel(&skewed_grey(2.0));
-    let g4 = pdfcer_core::image_codec::ccitt::encode_g4(&bits, W, H, false);
+    let g4 = pdfcer_image_codec::ccitt::encode_g4(&bits, W, H, false);
     let dict = format!(
         "/BitsPerComponent 1 /ColorSpace /DeviceGray /Filter /CCITTFaxDecode \
          /DecodeParms << /K -1 /Columns {W} /Rows {H} >>"
@@ -434,7 +434,7 @@ fn a_flate_scan_is_never_larger_than_plain_flate_and_predicted_when_that_wins() 
         })
         .collect();
     for (grey, predicted) in [(skewed_grey(2.0), false), (ramp, true)] {
-        let packed = pdfcer_core::filters::flate::encode(&grey);
+        let packed = pdfcer_model::filters::flate::encode(&grey);
         let bytes = fixture(
             "/BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /FlateDecode",
             &packed,
@@ -452,8 +452,8 @@ fn a_flate_scan_is_never_larger_than_plain_flate_and_predicted_when_that_wins() 
             assert_eq!(predictor, Some(Object::Integer(15)));
         }
         let raw = image.data_span.slice(doc.bytes()).unwrap();
-        let samples = pdfcer_core::filters::decode_stream(&image.dict, raw).unwrap();
-        let plain = pdfcer_core::filters::flate::encode(&samples).len();
+        let samples = pdfcer_model::filters::decode_stream(&image.dict, raw).unwrap();
+        let plain = pdfcer_model::filters::flate::encode(&samples).len();
         assert!(
             out.new_stream_bytes <= plain,
             "{} vs {plain}",

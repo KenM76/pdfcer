@@ -54,13 +54,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{
     EditOptions, EditRequest, FormatOptions, FormatRequest, StyleSynthesis, set_format,
 };
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -73,7 +73,7 @@ fn doc() -> Document {
 }
 
 fn first_operator_span(d: &Document) -> ByteSpan {
-    let pages = pdfcer_core::page_tree::pages(d).unwrap();
+    let pages = pdfcer_model::page_tree::pages(d).unwrap();
     let opts = ExtractOptions::default().with_provenance(true);
     extract_page(d, &pages[0], 0, &opts)
         .unwrap()

@@ -10,9 +10,9 @@
 //! cargo run -p pdfcer-core --example offpage_probe -- <file.pdf> <page-1based> <offset>
 //! ```
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -33,11 +33,11 @@ fn main() {
     // what fails, so this has to see the bytes it fails on.
     let mut buf: Vec<u8> = Vec::new();
     for id in &page.contents {
-        let Some(pdfcer_core::object::Object::Stream(s)) = view.graph().value(*id) else {
+        let Some(pdfcer_model::object::Object::Stream(s)) = view.graph().value(*id) else {
             continue;
         };
         let raw = view.slice(s.data_span).unwrap_or_default();
-        let decoded = pdfcer_core::filters::decode_stream(&s.dict, raw).unwrap_or_default();
+        let decoded = pdfcer_model::filters::decode_stream(&s.dict, raw).unwrap_or_default();
         buf.extend_from_slice(&decoded);
     }
     println!("decoded content: {} bytes", buf.len());

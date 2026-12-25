@@ -1,4 +1,4 @@
-//! Tests for `pdfcer_core::form_script::datetime`, run against its public API.
+//! Tests for `pdfcer_forms::form_script::datetime`, run against its public API.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -6,7 +6,7 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::form_script::datetime::*;
+use pdfcer_forms::form_script::datetime::*;
 
 /// 2026-08-11, 14:05:09 — a Tuesday, afternoon, so every case-sensitive
 /// pair renders differently.

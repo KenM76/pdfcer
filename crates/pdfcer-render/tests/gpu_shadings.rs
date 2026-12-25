@@ -8,8 +8,8 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, record_page};
 
 /// A 120 x 120 pt page painting `content` with `resources`; `extra` are

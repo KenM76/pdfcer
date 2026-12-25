@@ -40,11 +40,11 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{FontAcceptance, FontPreflight, Std14Presence};
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -322,7 +322,7 @@ fn text_that_is_not_on_the_page_is_an_error_but_a_refusing_font_is_not() {
 
 /// The first show operator's byte span, the way a shell obtains one.
 fn first_operator_span(doc: &Document) -> ByteSpan {
-    let pages = pdfcer_core::page_tree::pages(doc).expect("pages");
+    let pages = pdfcer_model::page_tree::pages(doc).expect("pages");
     let opts = ExtractOptions::default().with_provenance(true);
     let page = extract_page(doc, &pages[0], 0, &opts).expect("extract");
     page.runs

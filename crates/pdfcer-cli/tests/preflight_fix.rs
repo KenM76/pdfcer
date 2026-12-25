@@ -127,7 +127,7 @@ fn a_rule_naming_no_fixup_is_named_and_still_fails() {
 
 #[test]
 fn report_format_json_writes_a_report_a_program_can_read() {
-    use pdfcer_core::ocr::json_lite::{Json, parse};
+    use pdfcer_ocr::json_lite::{Json, parse};
     let input = scratch("in-json.pdf");
     std::fs::write(&input, fixture()).unwrap();
     let report = scratch("report.json");

@@ -3,10 +3,10 @@
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)] // a panic here is the test failing
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession, XfaSync};
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::xfa::{MergeOptions, merge_data, read_template, read_xdp};
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_xfa::{MergeOptions, merge_data, read_template, read_xdp};
 
 const XDP: &str = r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><subform name="form1"><subform><field name="Name"/><field name="Agree"><ui><checkButton/></ui><items><integer>1</integer><integer>0</integer></items></field><field name="Pin"/><field name="Size"><ui><choiceList/></ui><items><text>S</text><text>M</text></items></field></subform></subform></template><xfa:datasets xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/"><xfa:data><form1><Name>old</Name><Agree>0</Agree><Pin/><Size>S</Size></form1></xfa:data></xfa:datasets></xdp:xdp>"#;
 

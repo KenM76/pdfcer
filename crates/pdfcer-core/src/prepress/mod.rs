@@ -18,8 +18,8 @@ pub(crate) use pdfcer_prepress::{
     ConvertPlan, PlanError, Planned, embed_writes, plan_convert_colours,
 };
 
-use crate::object::ObjId;
-use crate::view::DocumentView;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::view::DocumentView;
 
 /// Whether anything a document draws asks for overprint. From
 /// [`overprint_use`].
@@ -67,7 +67,7 @@ impl OverprintUse {
 /// # Examples
 ///
 /// ```
-/// use pdfcer_core::document::Document;
+/// use pdfcer_model::document::Document;
 /// use pdfcer_core::prepress::overprint_use;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {

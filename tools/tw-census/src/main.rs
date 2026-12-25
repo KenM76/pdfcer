@@ -116,9 +116,9 @@ use std::process::ExitCode;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 use census::{DocCensus, FontMix, Outcome, PageCensus, Prevalence, Totals, share};
 

@@ -1,5 +1,5 @@
 //! Fuzz target 14: FDF / XFDF form-data parsing
-//! (`pdfcer_core::fdf`, ISO 32000-1 §12.7.7 + the XFDF XML subset; Pass 7.1).
+//! (`pdfcer_forms::fdf`, ISO 32000-1 §12.7.7 + the XFDF XML subset; Pass 7.1).
 //!
 //! Feeds arbitrary bytes to BOTH form-data readers — [`FormData::parse_fdf`]
 //! (the COS-object FDF reader, which reuses pdfcer's own `Parser`) and
@@ -26,7 +26,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::fdf::FormData;
+use pdfcer_forms::fdf::FormData;
 
 fuzz_target!(|data: &[u8]| {
     // FDF reader: never panics; a successful parse re-serializes + re-parses.

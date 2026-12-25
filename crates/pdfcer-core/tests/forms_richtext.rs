@@ -16,9 +16,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::object::Object;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
 use std::path::{Path, PathBuf};
 
 /// Fixture paths are resolved from `CARGO_MANIFEST_DIR`, not the CWD — an
@@ -36,8 +36,8 @@ fn session() -> EditSession {
     )
 }
 
-fn notes_field(session: &EditSession) -> pdfcer_core::forms::Field {
-    pdfcer_core::forms::parse_acroform(&session.graph())
+fn notes_field(session: &EditSession) -> pdfcer_forms::forms::Field {
+    pdfcer_forms::forms::parse_acroform(&session.graph())
         .expect("the fixture has an AcroForm")
         .fields
         .into_iter()
@@ -159,7 +159,7 @@ fn the_downgrade_round_trips_through_a_save() {
         .fill_text_field_downgrading_rich_text("Notes", "plain replacement")
         .unwrap();
     let bytes = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap()
         .0;
 
@@ -183,7 +183,7 @@ fn the_downgrade_entry_point_is_harmless_on_a_plain_field() {
     s.forms_mut()
         .fill_text_field_downgrading_rich_text("FullName", "Ken")
         .expect("a plain field fills normally through this entry point too");
-    let form = pdfcer_core::forms::parse_acroform(&s.graph()).unwrap();
+    let form = pdfcer_forms::forms::parse_acroform(&s.graph()).unwrap();
     let f = form
         .fields
         .iter()
@@ -206,8 +206,8 @@ fn the_downgrade_entry_point_is_harmless_on_a_plain_field() {
 // `import_form_data` reaches that refusal through `?`. These tests pin what
 // that means for a data file, which nothing covered before.
 
-fn field_data(name: &str, value: &str) -> pdfcer_core::fdf::FieldData {
-    pdfcer_core::fdf::FieldData {
+fn field_data(name: &str, value: &str) -> pdfcer_forms::fdf::FieldData {
+    pdfcer_forms::fdf::FieldData {
         name: name.to_owned(),
         values: vec![value.to_owned()],
         rich_value: None,
@@ -223,7 +223,7 @@ fn field_data(name: &str, value: &str) -> pdfcer_core::fdf::FieldData {
 #[test]
 fn importing_into_a_rich_text_field_is_skipped_rather_than_fatal() {
     let mut s = session();
-    let data = pdfcer_core::fdf::FormData {
+    let data = pdfcer_forms::fdf::FormData {
         fields: vec![field_data("Notes", "plain text from a data file")],
     };
 
@@ -261,7 +261,7 @@ fn importing_into_a_rich_text_field_is_skipped_rather_than_fatal() {
 #[test]
 fn a_rich_text_entry_does_not_abandon_the_import_half_applied() {
     let mut s = session();
-    let data = pdfcer_core::fdf::FormData {
+    let data = pdfcer_forms::fdf::FormData {
         fields: vec![
             field_data("Country", "CA"),
             field_data("Notes", "plain text from a data file"),
@@ -276,7 +276,7 @@ fn a_rich_text_entry_does_not_abandon_the_import_half_applied() {
     assert_eq!(outcome.skipped, 1, "Notes did not, and is counted");
 
     // And the one that landed really did.
-    let form = pdfcer_core::forms::parse_acroform(&s.graph()).expect("AcroForm");
+    let form = pdfcer_forms::forms::parse_acroform(&s.graph()).expect("AcroForm");
     let country = form.field_by_name("Country").expect("Country exists");
     assert_eq!(
         country.value.display_text(),
@@ -312,7 +312,7 @@ fn fill_text_field_still_refuses_a_rich_text_field_directly() {
 #[test]
 fn a_refused_entry_of_any_kind_is_skipped_not_fatal() {
     let mut s = session();
-    let data = pdfcer_core::fdf::FormData {
+    let data = pdfcer_forms::fdf::FormData {
         fields: vec![
             field_data("Country", "CA"),
             // An on-state this check box does not have. Refused per-entry.
@@ -338,7 +338,7 @@ fn a_refused_entry_of_any_kind_is_skipped_not_fatal() {
         outcome.applied
     );
 
-    let form = pdfcer_core::forms::parse_acroform(&s.graph()).expect("AcroForm");
+    let form = pdfcer_forms::forms::parse_acroform(&s.graph()).expect("AcroForm");
     assert_eq!(
         form.field_by_name("Country")
             .expect("Country exists")
@@ -369,7 +369,7 @@ fn a_refused_entry_of_any_kind_is_skipped_not_fatal() {
 #[test]
 fn the_rich_value_reaches_both_export_formats() {
     let s = session();
-    let form = pdfcer_core::forms::parse_acroform(&s.graph()).expect("AcroForm");
+    let form = pdfcer_forms::forms::parse_acroform(&s.graph()).expect("AcroForm");
 
     let notes = form.field_by_name("Notes").expect("Notes exists");
     assert!(
@@ -377,7 +377,7 @@ fn the_rich_value_reaches_both_export_formats() {
         "the fixture's Notes carries /RV — every assertion below is vacuous otherwise"
     );
 
-    let data = pdfcer_core::fdf::FormData::from_acroform(&form);
+    let data = pdfcer_forms::fdf::FormData::from_acroform(&form);
     let entry = data
         .fields
         .iter()
@@ -415,8 +415,8 @@ fn the_rich_value_reaches_both_export_formats() {
 #[test]
 fn the_rich_value_round_trips_through_fdf_and_xfdf() {
     let s = session();
-    let form = pdfcer_core::forms::parse_acroform(&s.graph()).expect("AcroForm");
-    let data = pdfcer_core::fdf::FormData::from_acroform(&form);
+    let form = pdfcer_forms::forms::parse_acroform(&s.graph()).expect("AcroForm");
+    let data = pdfcer_forms::fdf::FormData::from_acroform(&form);
     let original = data
         .fields
         .iter()
@@ -426,9 +426,9 @@ fn the_rich_value_round_trips_through_fdf_and_xfdf() {
 
     for (label, bytes) in [("FDF", data.to_fdf(None)), ("XFDF", data.to_xfdf(None))] {
         let parsed = if label == "FDF" {
-            pdfcer_core::fdf::FormData::parse_fdf(&bytes)
+            pdfcer_forms::fdf::FormData::parse_fdf(&bytes)
         } else {
-            pdfcer_core::fdf::FormData::parse_xfdf(&bytes)
+            pdfcer_forms::fdf::FormData::parse_xfdf(&bytes)
         }
         .unwrap_or_else(|e| panic!("{label} re-parse failed: {e}"));
 
@@ -455,8 +455,8 @@ fn a_plain_form_gains_no_rich_text_markup() {
     let s = pdfcer_core::edit::EditSession::new(
         Document::load(&fixture("demo-form.pdf")).expect("load the plain fixture"),
     );
-    let form = pdfcer_core::forms::parse_acroform(&s.graph()).expect("AcroForm");
-    let data = pdfcer_core::fdf::FormData::from_acroform(&form);
+    let form = pdfcer_forms::forms::parse_acroform(&s.graph()).expect("AcroForm");
+    let data = pdfcer_forms::fdf::FormData::from_acroform(&form);
     assert!(
         data.fields.iter().all(|f| f.rich_value.is_none()),
         "no plain field invents a rich value"

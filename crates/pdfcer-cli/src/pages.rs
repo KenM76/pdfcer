@@ -19,7 +19,7 @@ pub(crate) fn cmd_extract_pages(
         Ok(doc) => doc,
         Err(code) => return code,
     };
-    let count = match pdfcer_core::page_tree::pages(&doc) {
+    let count = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages.len(),
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -39,7 +39,7 @@ pub(crate) fn cmd_extract_pages(
     // taken as a default, because a setting no front end passes is a
     // setting that does nothing.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let (bytes, report) = match pdfcer_core::pageops::extract_with_labels(
         &view,
@@ -149,7 +149,7 @@ pub(crate) fn cmd_insert_pages(
         (Ok(a), Ok(b)) => (a, b),
         (Err(code), _) | (_, Err(code)) => return code,
     };
-    let source_count = match pdfcer_core::page_tree::pages(&source_doc) {
+    let source_count = match pdfcer_model::page_tree::pages(&source_doc) {
         Ok(pages) => pages.len(),
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", source.display());
@@ -226,7 +226,7 @@ pub(crate) fn cmd_split(
         Ok(doc) => doc,
         Err(code) => return code,
     };
-    let count = match pdfcer_core::page_tree::pages(&doc) {
+    let count = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages.len(),
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -253,7 +253,7 @@ pub(crate) fn cmd_split(
     // taken as a default, because a setting no front end passes is a
     // setting that does nothing.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let parts = match pdfcer_core::pageops::split_with_labels(
         &view,
@@ -346,7 +346,7 @@ pub(crate) fn cmd_delete_pages(
     };
     // The operator's persisted §14.11.4 policy, loaded rather than defaulted.
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let labels = match labels {
         crate::cli::DeleteLabelsArg::Renumber => DeletedPageLabels::Renumber,

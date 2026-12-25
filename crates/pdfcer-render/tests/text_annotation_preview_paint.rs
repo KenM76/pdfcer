@@ -4,13 +4,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{Color as AnnotColor, TextAnnotSpec, free_text_preview};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, MarkupNote};
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::vartext::{Quadding, TextColor};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::{Color as AnnotColor, TextAnnotSpec, free_text_preview};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::edit_preview::paint_text_annotation_preview;
 use pdfcer_render::tiny_skia::{Color, Pixmap};
 use pdfcer_render::{RenderOptions, page_device_geometry, render_page_with};
@@ -68,7 +68,7 @@ fn free_text(text: &str, multiline: bool) -> TextAnnotSpec {
 /// interpreter reported.
 fn painted(
     s: &EditSession,
-    authored: &pdfcer_core::annot_author::AuthoredTextAnnot,
+    authored: &pdfcer_forms::annot_author::AuthoredTextAnnot,
     scale: f32,
 ) -> (Pixmap, Vec<String>) {
     let page = s.pages().unwrap().remove(0);
@@ -88,7 +88,7 @@ fn painted(
 fn saved_render(s: &EditSession, scale: f32) -> (Pixmap, Vec<String>) {
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(saved).unwrap();
-    let page = pdfcer_core::page_tree::pages(&doc).unwrap().remove(0);
+    let page = pdfcer_model::page_tree::pages(&doc).unwrap().remove(0);
     let out = render_page_with(&doc, &page, scale, &RenderOptions::default()).unwrap();
     (out.pixmap, out.diagnostics.sample_ops)
 }

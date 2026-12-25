@@ -1,5 +1,5 @@
 //! Fuzz target: the **DCTDecode adapter**
-//! (`pdfcer_core::image_codec::decode_image` over a `/DCTDecode` dict).
+//! (`pdfcer_image_codec::decode_image` over a `/DCTDecode` dict).
 //!
 //! ## Fuzz the adapter, not the vendor's core
 //!
@@ -38,7 +38,7 @@
 //! For ANY input, `decode_image` returns `Ok(_)` or a structured
 //! `ImageCodecError` — never a panic, never an abort, never an
 //! unbounded allocation. The ceilings documented in
-//! `pdfcer_core::image_codec` bound memory, so libFuzzer's default
+//! `pdfcer_image_codec` bound memory, so libFuzzer's default
 //! `-rss_limit_mb` and `-timeout` turn any regression into a reported
 //! crash rather than a hung machine.
 //!
@@ -60,12 +60,12 @@
 mod evidence_oracle;
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 #[path = "../decode_limits.rs"]
 mod decode_limits;
 
 use decode_limits::decode_image;
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// The smallest well-formed document `decode_image` will take a
 /// `&Document` from.

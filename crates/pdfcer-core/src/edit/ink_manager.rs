@@ -96,7 +96,7 @@ impl EditSession {
     /// Stage planned writes: each new stream's data, with its `/Length`.
     pub(super) fn planned_writes(
         &mut self,
-        writes: std::collections::BTreeMap<crate::object::ObjId, Planned>,
+        writes: std::collections::BTreeMap<pdfcer_model::object::ObjId, Planned>,
     ) -> Vec<ObjectWrite> {
         pdfcer_print_ready::ink_manager::planned_writes(self, writes)
     }

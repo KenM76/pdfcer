@@ -2,7 +2,7 @@
 //! certification gates and the page count it cannot reach itself.
 
 use super::{EditError, EditSession};
-use crate::crypto::PermissionBit;
+use pdfcer_model::crypto::PermissionBit;
 use pdfcer_xfa::verbs::XfaHost;
 
 impl XfaHost for EditSession {

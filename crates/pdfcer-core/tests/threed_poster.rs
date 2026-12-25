@@ -2,15 +2,15 @@
 //! placeholder and why, and replacing it (ISO 32000-1 §13.6.2 Table 298
 //! `/AP`). Synthetic documents and models only.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
-use pdfcer_core::image_import::ImportedImage;
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::threed::{
+use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::{SaveOptions, save_full};
+use pdfcer_threed::{
     PlaceholderReason, ThreeDEmbedError, ThreeDPoster, ThreeDSpec, extract_3d, list_3d_with_notes,
 };
-use pdfcer_core::writer::{SaveOptions, save_full};
 
 const RECT: Rect = Rect {
     llx: 20.0,
@@ -63,7 +63,7 @@ fn fixture(rel: &str) -> Vec<u8> {
 }
 
 fn image() -> ImportedImage {
-    pdfcer_core::image_import::import(&fixture("images/rgb8.png")).expect("import")
+    pdfcer_import::image_import::import(&fixture("images/rgb8.png")).expect("import")
 }
 
 fn saved(session: &EditSession) -> Vec<u8> {
@@ -95,7 +95,7 @@ fn poster_image(doc: &Document, annot: ObjId) -> Option<ObjId> {
         return None;
     };
     let raw = form.data_span.slice(doc.bytes())?;
-    let content = pdfcer_core::filters::decode_stream(&form.dict, raw).ok()?;
+    let content = pdfcer_model::filters::decode_stream(&form.dict, raw).ok()?;
     if !content.windows(10).any(|w| w == b"/Poster Do") {
         return None;
     }

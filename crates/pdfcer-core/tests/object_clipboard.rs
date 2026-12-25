@@ -35,10 +35,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{Matrix, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -737,7 +737,7 @@ fn a_clip_exports_as_a_standalone_one_page_pdf() {
     assert!(!exported.size_substituted, "the selection has real extent");
 
     let reopened = Document::from_bytes(exported.bytes).expect("pdfcer can reopen its own export");
-    let pages = pdfcer_core::page_tree::pages(&reopened).expect("it has a page tree");
+    let pages = pdfcer_model::page_tree::pages(&reopened).expect("it has a page tree");
     assert_eq!(pages.len(), 1, "one selection, one page");
 
     // The page IS the selection: its MediaBox matches the clip's bounds, so a
@@ -774,9 +774,9 @@ fn exported_text_is_still_text() {
     let session = EditSession::new(doc);
     let clip = session.objects().copy_objects(0, &[1]).unwrap();
     let reopened = Document::from_bytes(clip.to_pdf().bytes).expect("it reopens");
-    let text = pdfcer_core::text_extract::extract_document(
+    let text = pdfcer_text::text_extract::extract_document(
         &reopened,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("extraction runs");
     let all: String = text
@@ -888,9 +888,9 @@ fn a_text_object_that_inherits_its_font_still_carries_one() {
     // the thing that diagnosed the original defect, so asking it again is
     // asking the same question that failed.
     let reopened = Document::from_bytes(clip.to_pdf().bytes).expect("the export reopens");
-    let text = pdfcer_core::text_extract::extract_document(
+    let text = pdfcer_text::text_extract::extract_document(
         &reopened,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .expect("extraction runs");
     let all: String = text
@@ -1006,8 +1006,8 @@ fn the_prelude_round_trips_through_serialisation() {
 /// the destination exactly as if the operator had drawn it there.
 #[test]
 fn a_markup_annotation_copies_and_pastes() {
-    use pdfcer_core::annot_author::{Color, MarkupSpec};
-    use pdfcer_core::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    use pdfcer_model::page_tree::Rect;
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut source = EditSession::new(doc);
@@ -1052,8 +1052,8 @@ fn a_markup_annotation_copies_and_pastes() {
     // It arrived MOVED: the source rect started at x=10, so a 100-point
     // offset must put it at 110.
     let reopened = Document::from_bytes(saved(&session).into_bytes()).expect("reopens");
-    let pages = pdfcer_core::page_tree::pages(&reopened).unwrap();
-    let annots = pdfcer_core::annot::page_annotations(&reopened, pages[0].id);
+    let pages = pdfcer_model::page_tree::pages(&reopened).unwrap();
+    let annots = pdfcer_annot::annot::page_annotations(&reopened, pages[0].id);
     let square = annots
         .iter()
         .find(|a| a.subtype == b"Square")
@@ -1078,9 +1078,9 @@ fn a_markup_annotation_copies_and_pastes() {
 /// another document.
 #[test]
 fn a_ce_dimension_carries_its_group_across_documents() {
-    use pdfcer_core::dimension::{DimensionKind, Unit};
     use pdfcer_core::vector::AxisConstraint;
     use pdfcer_core::vector::Point as VPoint;
+    use pdfcer_dimension::{DimensionKind, Unit};
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut source = EditSession::new(doc);
@@ -1178,8 +1178,8 @@ fn an_unsupported_annotation_is_refused_by_name_and_not_counted() {
 /// renderings; it is pdfcer doing the one available and disclosing it.
 #[test]
 fn a_rotated_square_annotation_encloses_and_discloses() {
-    use pdfcer_core::annot_author::{Color, MarkupSpec};
-    use pdfcer_core::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    use pdfcer_model::page_tree::Rect;
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
@@ -1238,8 +1238,8 @@ fn a_rotated_square_annotation_encloses_and_discloses() {
 /// survives branch.
 #[test]
 fn a_clip_says_whether_serialisation_would_lose_anything() {
-    use pdfcer_core::annot_author::{Color, MarkupSpec};
-    use pdfcer_core::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    use pdfcer_model::page_tree::Rect;
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
@@ -1287,8 +1287,8 @@ fn a_clip_says_whether_serialisation_would_lose_anything() {
 /// drawing is the ordinary case.
 #[test]
 fn copy_selection_takes_both_address_spaces_at_once() {
-    use pdfcer_core::annot_author::{Color, MarkupSpec};
-    use pdfcer_core::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    use pdfcer_model::page_tree::Rect;
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);

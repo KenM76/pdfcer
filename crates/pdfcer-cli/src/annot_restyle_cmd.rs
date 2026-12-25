@@ -12,7 +12,7 @@ fn restyle(
     mode: SaveMode,
     edit: impl FnOnce(
         &mut pdfcer_core::edit::EditSession,
-        pdfcer_core::object::ObjId,
+        pdfcer_model::object::ObjId,
     ) -> Result<String, pdfcer_core::edit::EditError>,
 ) -> u8 {
     let (source, mut session) = match open_for_edit(input) {

@@ -4,8 +4,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::prepress::{PdfxOutputIntent, output_intent};
+use pdfcer_model::document::Document;
 
 /// A one-page document whose catalog lists `intents` (the array's body)
 /// over the extra objects `extra`, numbered from 4.

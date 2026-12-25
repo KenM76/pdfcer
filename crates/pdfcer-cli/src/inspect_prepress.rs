@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::prepress::{overprint_use, pdfx_claim};
+use pdfcer_model::document::Document;
 
 /// Stdout lines for overprint use (a request, or "unknown" when part of
 /// the drawing could not be walked) and any PDF/X claim with its gaps.

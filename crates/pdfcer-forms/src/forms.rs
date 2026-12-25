@@ -336,7 +336,7 @@ pub enum FieldValue {
     /// several (`MultiSelect`). Each is a raw text-string's bytes.
     Choice(Vec<Vec<u8>>),
     /// A signature dictionary is present as the field's `/V` (§12.7.4.5).
-    /// Recognition only — the signature is validated by `pdfcer_core::signature`,
+    /// Recognition only — the signature is validated by `pdfcer_sign::signature`,
     /// not created or verified here.
     Signature,
 }
@@ -783,7 +783,7 @@ pub struct Field {
     /// A bare CSS declaration list (`font: 12pt Helvetica; color: #FF0000`)
     /// with **no element around it** — not XML, unlike [`Self::rich_value`].
     /// Feeding it to an XML reader is a natural mistake that produces
-    /// nothing useful and no error worth reading; `pdfcer_core::richtext::parse`
+    /// nothing useful and no error worth reading; `crate::richtext::parse`
     /// takes it as a separate parameter for that reason.
     ///
     /// # Not optional decoration — a required input
@@ -801,7 +801,7 @@ pub struct Field {
     /// **its precedence against `/DS` is undefined** when both could set
     /// the same attribute (RT-A6) — ISO 32000-1 states no rule and no
     /// Acrobat tiebreak has been found. That resolution is the
-    /// `pdfcer_core::richtext::RichStylePrecedence` setting, applied when an
+    /// `crate::richtext::RichStylePrecedence` setting, applied when an
     /// appearance is drawn; this field's presence deliberately does not
     /// imply it wins.
     pub default_style: Option<Vec<u8>>,
@@ -971,8 +971,8 @@ impl Field {
 /// Whether a document's `/AcroForm` carries an XFA layer, and in which of
 /// the two Table-218 / §12.7.8 shapes.
 ///
-/// This records only that a layer exists. `pdfcer_core::xfa::form_kind` says
-/// whether it is static or dynamic, and `pdfcer_core::xfa::read_xdp` reads its
+/// This records only that a layer exists. `pdfcer_xfa::form_kind` says
+/// whether it is static or dynamic, and `pdfcer_xfa::read_xdp` reads its
 /// packets (decision 204). The AcroForm `/Fields` side is modelled and
 /// rendered as usual either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -3,11 +3,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, MarkupOptions};
-use pdfcer_core::image_import;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_import::image_import;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::{RenderOptions, render_page_with};
 
 fn blank_page_doc() -> Document {

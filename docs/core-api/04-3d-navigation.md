@@ -10,7 +10,7 @@ return, and owns the clock.
 A shell depends on `pdfcer-3d-nav` and `pdfcer-3d` (for `Camera`, `Bounds`,
 `TriangleMesh`, `Ray`, `Hit`, `NamedView`, `UpAxis`). It does **not** need
 `pdfcer-core` here: a file's saved view arrives as the plain [`SavedAim`]
-struct, filled from `pdfcer_core::threed::ThreeDSavedView` (see *Traps*).
+struct, filled from `pdfcer_threed::ThreeDSavedView` (see *Traps*).
 
 **The guarantee every verb keeps:** for any finite model, every camera the
 crate produces has a finite eye, target and projection, or the call returns

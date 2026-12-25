@@ -2,8 +2,8 @@
 //! which runs every fixup in order and re-validates (ISO 14289-1, ISO 14289-2).
 
 use super::{CommandKind, EditError, EditSession, PageTabs};
-use crate::object::Object;
 use crate::preflight::{PdfuaPart, PdfuaReport};
+use pdfcer_model::object::Object;
 use pdfcer_preflight::verbs::pdfua_fix::{self as pdfua, ArtifactSummary, PdfuaFixHost};
 use pdfcer_preflight::verbs::ua_title::{self, TitleOutcome};
 
@@ -85,7 +85,7 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::{EditSession, FixPdfuaOptions};
     /// use pdfcer_core::preflight::PdfuaPart;
     ///

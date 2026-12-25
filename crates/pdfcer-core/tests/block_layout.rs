@@ -2,11 +2,11 @@
 //! repetition, headings by size and weight, lists, captions, columns,
 //! alignment, a tagged `/Artifact /Subtype` and a rotated page.
 
-use pdfcer_core::block_layout::{
+use pdfcer_model::document::Document;
+use pdfcer_text::block_layout::{
     Alignment, BlockKind, BlockSource, DocumentLayout, LayoutOptions, PageLayout, analyze_layout,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::text_extract::ExtractOptions;
+use pdfcer_text::text_extract::ExtractOptions;
 
 /// A PDF from object bodies (object 1 is the catalog); `STREAM:` bodies
 /// become streams.

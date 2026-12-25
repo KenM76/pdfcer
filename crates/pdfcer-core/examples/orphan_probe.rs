@@ -20,11 +20,11 @@
 //!
 //! Run: `cargo run -p pdfcer-core --example orphan_probe`
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::pageops::InsertPosition;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
 
 fn main() {
     let src_path = concat!(
@@ -84,7 +84,7 @@ fn main() {
     // the finding: the source kids carry `/Parent` and the copies do not.
     println!("--- SOURCE page 0, the widgets with no /T ---");
     let sv = src.view();
-    let src_slots = pdfcer_core::page_tree::page_slots(sv.graph()).expect("src pages");
+    let src_slots = pdfcer_model::page_tree::page_slots(sv.graph()).expect("src pages");
     let src_annots = match sv.resolved(src_slots[0].id) {
         Object::Dict(sp) => match sp.get(b"Annots").map(|a| sv.resolve(a).clone()) {
             Some(Object::Array(arr)) => arr,

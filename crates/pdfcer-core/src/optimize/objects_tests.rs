@@ -8,9 +8,9 @@
 use super::tests::{build, id, only, session};
 use super::*;
 use crate::edit::EditSession;
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
-use crate::writer::SaveOptions;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// One page (3) drawing an image (5) whose print alternate is 6; one
 /// bookmark (7, under 8) naming a structure element; a structure tree (10)

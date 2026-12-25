@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use pdfcer_core::doc_metadata::MetadataItem;
+use pdfcer_attach::doc_metadata::MetadataItem;
 use pdfcer_core::optimize::{CleanupPlan, ObjectDiscard};
 
 use crate::extract::json_escape;

@@ -57,7 +57,7 @@ impl TextEditsMut<'_> {
     ///
     /// - the wrap is the shipped 16.1 boxed [`Self::add_text`], measured by
     ///   §9.4.4 AFM advances through the ONE greedy breaker
-    ///   ([`crate::linebreak::greedy_pack`]);
+    ///   ([`pdfcer_fonts::linebreak::greedy_pack`]);
     /// - the pages are created by building a scaffold document of blank pages
     ///   and splicing them in with [`page_ops_mut().insert_pages`](crate::edit::EditSession::page_ops_mut), so `/Count`
     ///   propagation, object renumbering and stream re-staging are the code
@@ -119,7 +119,7 @@ impl TextEditsMut<'_> {
     /// # Examples
     ///
     /// ```no_run
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::pageops::InsertPosition;
     /// use pdfcer_core::text_edit::PageTemplate;

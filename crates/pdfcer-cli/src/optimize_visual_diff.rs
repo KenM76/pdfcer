@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{PageDiff, VisualDiffOptions, diff_heatmap, render_page_with, visual_diff};
 
 use crate::json_escape;
@@ -114,7 +114,7 @@ fn write_pictures(
     options: &VisualDiffOptions,
 ) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let pages = |d| pdfcer_core::page_tree::pages(d).map_err(|e| e.to_string());
+    let pages = |d| pdfcer_model::page_tree::pages(d).map_err(|e| e.to_string());
     let (a, b) = (pages(before)?, pages(after)?);
     let changed = summary
         .pages

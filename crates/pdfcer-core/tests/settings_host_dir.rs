@@ -1,7 +1,7 @@
 //! `settings::set_store_dir` is process-global, so it is tested in its own
 //! test binary, in one function.
 
-use pdfcer_core::settings::{self, StoreDirError, StoreKind};
+use pdfcer_settings::{self as settings, StoreDirError, StoreKind};
 
 #[test]
 fn a_host_supplied_directory_wins_and_is_fixed_once_resolved() {

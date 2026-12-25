@@ -6,11 +6,11 @@
     clippy::panic
 )]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::filters::decode_stream;
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree::{self, Page};
-use pdfcer_core::writer::serialize::stream_data;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree::{self, Page};
+use pdfcer_model::writer::serialize::stream_data;
 
 use super::*;
 

@@ -97,7 +97,7 @@ pub(crate) fn resolve_render_options(
     // black looks like. Loading cannot fail — a missing or broken file
     // yields defaults plus notes, which are reported and never fatal.
     let (mut settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
 
     // The §8.6.7 zero-tint scope, applied over the saved settings and never
@@ -112,7 +112,7 @@ pub(crate) fn resolve_render_options(
     // would be a second spelling of one enum, and the second spelling is
     // always the one that goes stale.
     if let Some(token) = overprint_zero_tint_scope {
-        use pdfcer_core::settings::OverprintZeroTintScope as Scope;
+        use pdfcer_settings::OverprintZeroTintScope as Scope;
         match Scope::parse(token) {
             Some(scope) => {
                 settings.overprint_zero_tint_scope = scope;
@@ -138,7 +138,7 @@ pub(crate) fn resolve_render_options(
     // the two settings answer different questions (`OP-A5` vs `OP-A7`) and a
     // shared parser would have to know which enum a token belongs to.
     if let Some(token) = spot_colorant_device_model {
-        use pdfcer_core::settings::SpotColorantDeviceModel as Model;
+        use pdfcer_settings::SpotColorantDeviceModel as Model;
         match Model::parse(token) {
             Some(model) => {
                 settings.spot_colorant_device_model = model;
@@ -166,7 +166,7 @@ pub(crate) fn resolve_render_options(
     // later render behaved, which is the shape of surprise rule 4 exists to
     // stop.
     if let Some(token) = standard {
-        use pdfcer_core::settings::presets::{RenderPreset, RenderStandard};
+        use pdfcer_settings::presets::{RenderPreset, RenderStandard};
         match RenderStandard::parse(token) {
             Ok(std) => {
                 let preset = RenderPreset::for_standard(std);
@@ -214,11 +214,11 @@ pub(crate) fn resolve_render_options(
     // same shape as every other bad value in the settings file, because a
     // silent zero here would read as "pdfcer stopped compositing in ink".
     let max_cmyk_buffer_bytes = match max_cmyk_buffer_bytes {
-        Some(text) => match pdfcer_core::settings::parse_byte_size(text) {
+        Some(text) => match pdfcer_settings::parse_byte_size(text) {
             Ok(parsed) => {
                 eprintln!(
                     "pdfcer: note: --max-cmyk-buffer-bytes {} overrides the `max_cmyk_buffer_bytes` setting for this render ({} pixel(s) may composite in ink)",
-                    pdfcer_core::settings::format_byte_size(parsed),
+                    pdfcer_settings::format_byte_size(parsed),
                     pdfcer_render::max_cmyk_composite_pixels(parsed)
                 );
                 parsed
@@ -384,7 +384,7 @@ fn no_ap_painted_note(total: usize, icons: usize, widgets: usize, geometry: usiz
 /// 1. **Load** — [`Document::load`] reads the file, walks the
 ///    cross-reference chain, and eagerly parses every in-use object.
 ///    Mapped by [`exit_code_for_doc`].
-/// 2. **Resolve the page tree** — [`pdfcer_core::page_tree::pages`]
+/// 2. **Resolve the page tree** — [`pdfcer_model::page_tree::pages`]
 ///    flattens the tree with inheritance applied, yielding a `Vec<Page>`
 ///    in document order. Its index is what `--page` selects.
 /// 3. **Rasterize** — [`pdfcer_render::render_page_with`] at `scale`
@@ -485,7 +485,7 @@ pub(crate) fn cmd_render_page(
         );
     }
 
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -537,7 +537,7 @@ numbered 1..={})",
     let render_options = if omit_annotations.is_empty() {
         render_options
     } else {
-        let annots = pdfcer_core::annot::page_annotations(&doc, page.id);
+        let annots = pdfcer_annot::annot::page_annotations(&doc, page.id);
         let mut ids = Vec::with_capacity(omit_annotations.len());
         for &index in omit_annotations {
             let Some(annot) = annots.get(index) else {
@@ -666,7 +666,7 @@ pub(crate) fn render_counters_line(
     // stderr where it cannot break a parser. `need_appearances` is the
     // document-scoped `/NeedAppearances` disclosure (R51).
     let annot_no_ap: usize = d.annotations_without_ap.values().sum();
-    let need_appearances = usize::from(pdfcer_core::annot::need_appearances(doc));
+    let need_appearances = usize::from(pdfcer_annot::annot::need_appearances(doc));
     format!(
         "substituted={} notdef={} unsupported={} unknown={} deferred={} \
 images={} images_culled={} images_unsupported={} forms={} forms_culled={} \
@@ -985,8 +985,8 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         // Appended under the same contract: the effective crop box was
         // intersected with the media box (§14.11.2.1), or had no overlap
         // with it and the media box framed the page instead (PB-A1).
-        usize::from(d.page_crop_box == pdfcer_core::page_tree::BoxResolution::Clipped),
-        usize::from(d.page_crop_box == pdfcer_core::page_tree::BoxResolution::Unusable),
+        usize::from(d.page_crop_box == pdfcer_model::page_tree::BoxResolution::Clipped),
+        usize::from(d.page_crop_box == pdfcer_model::page_tree::BoxResolution::Unusable),
         // Appended under the same contract.
         d.cmyk_spots_flattened,
         // Appended: form widgets with no /AP drawn from their field data.
@@ -1099,7 +1099,7 @@ pub(crate) fn cmd_copy_page(args: CopyPageArgs<'_>) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -1743,7 +1743,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -2197,7 +2197,7 @@ fn encode_jxl_page(
 ///
 /// `LayerVisibility` is not a patch (see that type's module docs): the
 /// renderer uses it *instead of* `/OCProperties /D`. So the answer starts
-/// from [`pdfcer_core::annot::optional_content_default_off`] — what the
+/// from [`pdfcer_annot::annot::optional_content_default_off`] — what the
 /// document asks for — and applies the operator's names on top. Passing
 /// only the named groups would show every layer the document had turned
 /// off, which is a wrong raster that looks plausible.
@@ -2214,7 +2214,7 @@ fn encode_jxl_page(
 /// the caller to report — a note, not a failure, so a batch over a
 /// hundred drawings does not abort because one lacks a "Grid" layer.
 pub(crate) fn resolve_layer_override(
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     show: &[String],
     hide: &[String],
 ) -> Result<(pdfcer_render::LayerVisibility, Vec<String>), String> {
@@ -2223,7 +2223,7 @@ pub(crate) fn resolve_layer_override(
     }
     let graph = doc.view();
     let read = pdfcer_core::layers::read_layers(&graph);
-    let mut hidden = pdfcer_core::annot::optional_content_default_off(&graph);
+    let mut hidden = pdfcer_annot::annot::optional_content_default_off(&graph);
     let mut unmatched = Vec::new();
     for (names, make_visible) in [(show, true), (hide, false)] {
         for name in names {
@@ -2382,7 +2382,7 @@ when comparing against another renderer",
     if d.cmyk_buffer_refused > 0 {
         eprintln!(
             "pdfcer: note: this page's PAGE GROUP declares a SUBTRACTIVE blending colour space, and pdfcer composited it on screen ANYWAY — not even ONE ROW of the four-colorant buffer fits its allocation ceiling at this raster width, so it could not be composited in bands either. The page rendered; it rendered the way every pdfcer release before this one rendered it, with §11.3.4's complement not applied. ★ TWO WAYS OUT, and the second is new: RE-RENDER AT A LOWER RESOLUTION, or RAISE THE CEILING — it is {} here, which permits {} pixel(s) and this raster wanted {}. Set `max_cmyk_buffer_bytes` in settings.txt or pass --max-cmyk-buffer-bytes; there is no upper limit, it costs 20 bytes per pixel and roughly 50% more time",
-            pdfcer_core::settings::format_byte_size(max_cmyk_buffer_bytes),
+            pdfcer_settings::format_byte_size(max_cmyk_buffer_bytes),
             pdfcer_render::max_cmyk_composite_pixels(max_cmyk_buffer_bytes),
             raster_pixels
         );
@@ -2390,7 +2390,7 @@ when comparing against another renderer",
     if d.cmyk_bands > 0 {
         eprintln!(
             "pdfcer: note: this raster was too large for one four-colorant buffer ({}), so it was composited IN INK in {} ROW BANDS that each fit, at the cost of interpreting the page once per band. Raise --max-cmyk-buffer-bytes (or `max_cmyk_buffer_bytes` in settings.txt) for fewer bands",
-            pdfcer_core::settings::format_byte_size(max_cmyk_buffer_bytes),
+            pdfcer_settings::format_byte_size(max_cmyk_buffer_bytes),
             d.cmyk_bands
         );
     }
@@ -3188,7 +3188,7 @@ pub(crate) fn cmd_export_dxf(args: ExportDxfArgs<'_>) -> u8 {
     // Scoped to the SELECTED pages' groups, deduplicated: a group present
     // on two pages must not vote twice, or it would inflate `agreeing` and
     // read as corroboration of itself.
-    let mut groups: Vec<pdfcer_core::dimension::GroupId> = Vec::new();
+    let mut groups: Vec<pdfcer_dimension::GroupId> = Vec::new();
     for index in &indices {
         for id in doc.dimensions().dimension_groups_on_page(*index) {
             if !groups.contains(&id) {

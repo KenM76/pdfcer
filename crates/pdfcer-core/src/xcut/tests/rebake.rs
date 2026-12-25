@@ -4,15 +4,15 @@
 
 use super::fixture;
 use super::runner::{annots, copy};
-use crate::annot_author::{Color, Quad};
 use crate::edit::{EditSession, MarkupStyle, MarkupStyleSupport, StyleEdit, VertexEdit};
-use crate::editable::EditableSource;
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
-use crate::page_tree::Rect;
 use crate::vector::Matrix;
 use crate::xcut::CLIPBOARD_MARKUP as MARKUP;
 use crate::xcut::{Change, Expect, ObjectKind, Op, expect};
+use pdfcer_forms::annot_author::{Color, Quad};
+use pdfcer_model::editable::EditableSource;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
 
 /// The markup kinds the clipboard policy re-bakes.
 fn markup_kinds() -> impl Iterator<Item = ObjectKind> {
@@ -30,7 +30,7 @@ fn pasted_key_set(s: &EditSession, id: ObjId) -> Vec<String> {
     keys
 }
 
-fn dict(s: &EditSession, id: ObjId) -> crate::object::Dict {
+fn dict(s: &EditSession, id: ObjId) -> pdfcer_model::object::Dict {
     match s.value(id) {
         Some(Object::Dict(d)) => d.clone(),
         other => panic!("{id:?} is not a dictionary: {other:?}"),
@@ -68,7 +68,7 @@ fn appearance_has_dash(s: &EditSession, id: ObjId) -> bool {
 
 fn border_dash(s: &EditSession, id: ObjId) -> Option<Vec<f64>> {
     let page = super::runner::pages(s)[0];
-    crate::annot::page_annotations(s, page)
+    pdfcer_annot::annot::page_annotations(s, page)
         .into_iter()
         .find(|a| a.id == Some(id))
         .and_then(|a| a.border_dash)
@@ -171,7 +171,7 @@ fn a_resize_adds_no_key() {
         // The fixture's `/F 28` sets NoZoom, which resize refuses (Table 165
         // bit 4); Print alone keeps the key and lifts the refusal.
         let mut target = dict(&s, id);
-        target.insert(crate::object::Name::from(b"F"), Object::Integer(4));
+        target.insert(pdfcer_model::object::Name::from(b"F"), Object::Integer(4));
         s.xcut_put_object(id, Object::Dict(target));
         // Resize re-bakes only an appearance pdfcer drew; a restyle draws it.
         let redraw = MarkupStyle {

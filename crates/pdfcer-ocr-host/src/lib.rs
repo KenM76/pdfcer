@@ -1,7 +1,7 @@
 //! OCR hosting for pdfcer's shells: run any discovered OCR model on a page
 //! raster, whatever its kind.
 //!
-//! `pdfcer-core` discovers models (`pdfcer_core::ocr::addons`) and holds the
+//! `pdfcer-core` discovers models (`pdfcer_ocr::addons`) and holds the
 //! in-process engines, but never starts a process, so it keeps compiling for
 //! `wasm32`. A *program* add-on (decision 184) carries an engine executable,
 //! and this crate is where it is run: [`ProgramEngine`] re-verifies every
@@ -9,7 +9,7 @@
 //! `std::process::Command`, never a shell.
 //!
 //! [`OcrRunner::load`] is the one call a shell needs: a discovered
-//! [`OcrModel`](pdfcer_core::ocr::addons::OcrModel) plus [`RunOptions`] in,
+//! [`OcrModel`](pdfcer_ocr::addons::OcrModel) plus [`RunOptions`] in,
 //! a recogniser out, whichever engine the model is for.
 //! [`check_runnable`] answers "can this model run here, and if not why" for
 //! a model list or a drop-down without loading anything.
@@ -21,7 +21,7 @@
 //! # Example
 //!
 //! ```no_run
-//! use pdfcer_core::ocr::addons::discover_ocr_models;
+//! use pdfcer_ocr::addons::discover_ocr_models;
 //! use pdfcer_ocr_host::{OcrRunner, RunOptions, check_runnable};
 //!
 //! let found = discover_ocr_models(&["models".into()]);

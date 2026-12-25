@@ -1,4 +1,4 @@
-//! Fuzz target: PaddleOCR post-processing (`pdfcer_core::ocr::paddle_post`).
+//! Fuzz target: PaddleOCR post-processing (`pdfcer_ocr::paddle_post`).
 //!
 //! The ONNX models are operator-supplied, so their outputs are untrusted.
 //! Invariant: for arbitrary probability maps, CTC outputs and dictionaries,
@@ -9,7 +9,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::ocr::paddle_post::{
+use pdfcer_ocr::paddle_post::{
     ModelInput, ctc_decode, db_boxes, parse_dictionary, sort_reading_order, words_from_line,
 };
 
@@ -49,7 +49,7 @@ fuzz_target!(|data: &[u8]| {
             height: 48,
             content_width: u32::from(*b) + 1,
         };
-        let crop = pdfcer_core::ocr::paddle_post::TextBox {
+        let crop = pdfcer_ocr::paddle_post::TextBox {
             x0: 10,
             y0: 10,
             x1: 10 + u32::from(*c) + 1,

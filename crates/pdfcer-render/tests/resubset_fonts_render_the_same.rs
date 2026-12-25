@@ -5,11 +5,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::optimize::resubset::ResubsetFonts;
 use pdfcer_core::optimize::{OptimizeSettings, OptimizedFile, RebuildOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::resubset::GLYPH_ZERO_RESUBSETTER;
 use pdfcer_render::render_page_view;
 
@@ -101,12 +101,12 @@ fn a_cut_font_keeps_its_glyph_lists() {
 
 /// Object `num`'s `/CharSet`, or its stream data decoded.
 fn list(s: &EditSession, num: u32) -> Vec<u8> {
-    use pdfcer_core::object::{ObjId, Object};
+    use pdfcer_model::object::{ObjId, Object};
     match s.value(ObjId { num, generation: 0 }) {
         Some(Object::Stream(stream)) => {
             let view = s.view();
             let raw = view.slice(stream.data_span).unwrap();
-            pdfcer_core::filters::decode_stream(&stream.dict, raw).unwrap()
+            pdfcer_model::filters::decode_stream(&stream.dict, raw).unwrap()
         }
         Some(Object::Dict(d)) => match d.get(b"CharSet") {
             Some(Object::String(v)) => v.clone(),

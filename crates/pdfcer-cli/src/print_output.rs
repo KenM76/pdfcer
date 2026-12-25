@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::edit::{EditError, EditSession, PrintDecoration};
-use pdfcer_core::printer_marks::PrinterMarks;
-use pdfcer_core::running_text::{RunningText, RunningTextAlign, RunningTextKind};
+use pdfcer_pagemarks::printer_marks::PrinterMarks;
+use pdfcer_pagemarks::running_text::{RunningText, RunningTextAlign, RunningTextKind};
 use pdfcer_print::output_color::{OutputColor, apply_output_color};
 
 use crate::exit;

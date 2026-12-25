@@ -6,13 +6,13 @@
 use std::io::Write as _;
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     CommandKind, EditError, EditSession, LayerEdit, MarkupNote, MarkupOptions,
 };
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::svg_import::{self, SvgFeature, SvgImportError};
+use pdfcer_import::svg_import::{self, SvgFeature, SvgImportError};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 
 fn session() -> EditSession {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -37,7 +37,7 @@ const PLAIN: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" heig
 </svg>"##;
 
 /// A stream's bytes, inflated when `/FlateDecode`.
-fn stream_text(s: &EditSession, id: pdfcer_core::object::ObjId) -> String {
+fn stream_text(s: &EditSession, id: pdfcer_model::object::ObjId) -> String {
     let view = s.view();
     let Some(Object::Stream(st)) = view.graph().value(id) else {
         panic!("expected a stream at {id:?}");

@@ -1,7 +1,7 @@
 //! # `pdfcer list-fonts` integration tests
 //!
 //! Black-box tests over the **real binary** for the font inventory that
-//! Pass 67.0 phase A ships. `pdfcer_core::fontinfo`'s own unit tests pin the
+//! Pass 67.0 phase A ships. `pdfcer_fonts::fontinfo`'s own unit tests pin the
 //! classification; these pin the *contract the CLI publishes* — the stable
 //! stdout line shape a batch sweep parses, and the stderr disclosures that
 //! make a refusal actionable.

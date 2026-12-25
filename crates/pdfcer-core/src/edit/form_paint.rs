@@ -28,8 +28,8 @@ impl ObjectsMut<'_> {
         &mut self,
         page_index: usize,
         leaf_indices: &[usize],
-        fill: Option<crate::annot_author::Color>,
-        stroke: Option<crate::annot_author::Color>,
+        fill: Option<pdfcer_forms::annot_author::Color>,
+        stroke: Option<pdfcer_forms::annot_author::Color>,
     ) -> Result<FormPaintOutcome, EditError> {
         pdfcer_vector::verbs::form_paint::set_object_paint_in_form(
             &mut *self.session,

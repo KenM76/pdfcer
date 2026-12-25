@@ -1,17 +1,17 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use crate::PdfVersion;
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::filters;
-use crate::object::{Name, ObjId, Object};
 use crate::optimize::image::{ImageEncode, ImageSkip};
 use crate::optimize::image_pipeline_lzw_tests::ramp;
 use crate::optimize::image_pipeline_tests::{AT_100, doc, plan, skip};
 use crate::optimize::tests::build;
 use crate::optimize::{OptimizedFile, RebuildOptions, SkipReason, StreamAction};
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::PdfVersion;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters;
+use pdfcer_model::object::{Name, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 const PDF_2_0: PdfVersion = PdfVersion { major: 2, minor: 0 };
 

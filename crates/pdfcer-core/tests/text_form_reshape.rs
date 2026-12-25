@@ -1,10 +1,10 @@
 //! `set_text_run_width_in_form`, `merge_text_runs_in_form` and
 //! `split_text_object_in_form` (pdfcer-gui request G158).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_core::text_edit::{FormatError, MergeOptions};
 use pdfcer_core::vector::VectorObject;
+use pdfcer_model::document::Document;
 
 /// `Fm0` drawn twice: at `2 0 0 2 10 10 cm` and at `1 0 0 1 10 120 cm`.
 /// Its objects: 0 text `(Inv) (oice)`, 1 text `(AB)` then `(CD)` at its own

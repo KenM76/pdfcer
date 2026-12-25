@@ -7,9 +7,9 @@
 
 use super::tests::{build, dict, id, only, saved_text, session};
 use super::*;
-use crate::doc_metadata::MetadataKind;
-use crate::graph::ObjectGraph;
-use crate::object::Object;
+use pdfcer_attach::doc_metadata::MetadataKind;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
 
 /// A catalog whose `/PieceInfo` is `piece` (object 1 refers to it as
 /// written), with a search index (5) whose private data is a stream (6).

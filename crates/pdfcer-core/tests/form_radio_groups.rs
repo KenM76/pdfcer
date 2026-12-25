@@ -45,13 +45,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, NewCheckBox, NewRadioButton};
-use pdfcer_core::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
-use pdfcer_core::forms_author::FormAuthorError;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
+use pdfcer_forms::forms_author::FormAuthorError;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -514,7 +514,7 @@ fn an_undecided_tooltip_is_refused() {
 fn a_group_round_trips_through_save_and_reload() {
     let s = group_of(&["Red", "Green", "Blue"]);
     let (bytes, _report) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("save");
     let reloaded = Document::from_bytes(bytes).expect("the saved group reloads");
     let session = EditSession::new(reloaded);
@@ -719,7 +719,7 @@ fn deleting_a_group_leaves_no_dangling_reference_in_the_bytes() {
     assert!(out.field_removed);
 
     let (bytes, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("save");
     let reloaded = EditSession::new(Document::from_bytes(bytes).expect("reload"));
     let graph = reloaded.graph();
@@ -756,14 +756,14 @@ fn deleting_a_group_leaves_no_dangling_reference_in_the_bytes() {
         let before = EditSession::new(
             Document::from_bytes(
                 group_of(&["Red", "Green", "Blue"])
-                    .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+                    .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
                     .expect("save the undeleted group")
                     .0,
             )
             .expect("reload"),
         );
         let bg = before.graph();
-        let found: Vec<u32> = pdfcer_core::page_tree::pages_in(&bg)
+        let found: Vec<u32> = pdfcer_model::page_tree::pages_in(&bg)
             .expect("page tree")
             .iter()
             .flat_map(|p| refs_of(&bg, &bg.resolved(p.id).clone(), b"Annots"))
@@ -792,7 +792,7 @@ fn deleting_a_group_leaves_no_dangling_reference_in_the_bytes() {
     }
 
     // Every page's `/Annots`.
-    for page in pdfcer_core::page_tree::pages_in(&graph).expect("page tree") {
+    for page in pdfcer_model::page_tree::pages_in(&graph).expect("page tree") {
         let page_obj = graph.resolved(page.id).clone();
         for num in refs_of(&graph, &page_obj, b"Annots") {
             assert!(

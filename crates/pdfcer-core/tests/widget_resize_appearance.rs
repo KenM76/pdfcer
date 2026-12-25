@@ -47,14 +47,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     EditError, EditSession, NewCheckBox, NewPushButton, NewTextField, ResizeOptions, WidgetEdit,
 };
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -211,7 +211,7 @@ fn the_rebuild_keeps_the_state_names_and_their_object_ids() {
     assert!(ids_after.iter().any(|(n, _)| n == b"Yes"));
 }
 
-fn state_ids(s: &EditSession, name: &str) -> Vec<(Vec<u8>, pdfcer_core::object::ObjId)> {
+fn state_ids(s: &EditSession, name: &str) -> Vec<(Vec<u8>, pdfcer_model::object::ObjId)> {
     let g = s.graph();
     let field = field_named(s, name);
     let dict = g

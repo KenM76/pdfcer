@@ -25,9 +25,9 @@
 //! signature FIELD at all, and `forms/unfillable-fields-form.pdf` has a
 //! `/FT /Sig` field with no `/V`. See `tools/gen-signature-fixtures.py`.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::signature;
+use pdfcer_model::document::Document;
+use pdfcer_sign::signature;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {

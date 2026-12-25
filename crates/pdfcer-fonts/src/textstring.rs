@@ -4,7 +4,7 @@
 //! strings.** The distinction is the classic PDF text bug and it is
 //! load-bearing here: a show string's bytes are *character codes*
 //! interpreted through the font's `/Encoding` or CMap (§9.6.6 / §9.7,
-//! and for extraction the §9.10.2 ladder in `pdfcer_core::text_extract`);
+//! and for extraction the §9.10.2 ladder in `pdfcer_text::text_extract`);
 //! a text string's bytes are interpreted by exactly one of two rules
 //! stated in §7.9.2.2 and by nothing else. Running one through the
 //! other's decoder produces mojibake in one direction and silent

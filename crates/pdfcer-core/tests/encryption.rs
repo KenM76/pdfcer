@@ -41,12 +41,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::crypto::PermissionBit;
-use pdfcer_core::crypto::{AuthKind, PermsCheck};
-use pdfcer_core::document::{DocError, Document};
 use pdfcer_core::edit::{EditSession, EncryptError, EncryptionSettings};
-use pdfcer_core::page_tree;
-use pdfcer_core::writer::{DirtySet, SaveOptions, WriteError};
+use pdfcer_model::crypto::PermissionBit;
+use pdfcer_model::crypto::{AuthKind, PermsCheck};
+use pdfcer_model::document::{DocError, Document};
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::{DirtySet, SaveOptions, WriteError};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -260,7 +260,7 @@ fn aes_128_decrypts_strings_not_only_stream_data() {
         .expect("AES-128 is implemented");
 
     let names = |d: &Document| -> Vec<String> {
-        let form = pdfcer_core::forms::parse_acroform(d).expect("the fixture has an AcroForm");
+        let form = pdfcer_forms::forms::parse_acroform(d).expect("the fixture has an AcroForm");
         let mut v: Vec<String> = form
             .fields
             .iter()
@@ -322,7 +322,7 @@ fn aes_128_with_an_empty_user_password_needs_no_password() {
 /// pdfcer reads neither — `/AESV3` fixes the key at 256 bits and the entry
 /// carries no information.
 ///
-/// [`EncryptionConfig::parse`]: pdfcer_core::crypto::EncryptionConfig::parse
+/// [`EncryptionConfig::parse`]: pdfcer_model::crypto::EncryptionConfig::parse
 #[test]
 fn aes_256_r5_opens_with_either_password() {
     for (pw, expected) in [
@@ -383,7 +383,7 @@ fn aes_256_r5_decrypts_strings_not_only_stream_data() {
         .expect("/R 5 is implemented");
 
     let names = |d: &Document| -> Vec<String> {
-        let form = pdfcer_core::forms::parse_acroform(d).expect("the fixture has an AcroForm");
+        let form = pdfcer_forms::forms::parse_acroform(d).expect("the fixture has an AcroForm");
         let mut v: Vec<String> = form
             .fields
             .iter()
@@ -608,7 +608,7 @@ fn a_decrypted_rewrite_and_an_rc4_append_are_refused() {
     ));
     let options = SaveOptions::default();
     let mut edit = DirtySet::empty();
-    let field = pdfcer_core::object::ObjId::new(4, 0);
+    let field = pdfcer_model::object::ObjId::new(4, 0);
     edit.replace(field, doc.get(field).expect("field").value.clone());
 
     let _ = std::fs::remove_file(&out);
@@ -1162,7 +1162,7 @@ fn an_encrypted_session_gates_a_content_edit_on_its_permissions() {
 /// re-check the one thing that may not be wrong.
 #[test]
 fn a_wrong_password_at_r6_names_the_a13_ambiguity() {
-    use pdfcer_core::document::DocError;
+    use pdfcer_model::document::DocError;
     let (encrypted, _) = EditSession::new(plain_source())
         .set_encryption(
             &EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec()),

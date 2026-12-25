@@ -1114,7 +1114,9 @@ dependencies = [
  "pdfcer-layers",
  "pdfcer-model",
  "pdfcer-password-history",
+ "pdfcer-redact",
  "pdfcer-session",
+ "pdfcer-settings",
  "thiserror",
 ]
 
@@ -1125,13 +1127,37 @@ dependencies = [
  "clap",
  "clipboard-win",
  "pdfcer-3d",
+ "pdfcer-3d-annot",
+ "pdfcer-annot",
+ "pdfcer-attach",
+ "pdfcer-color",
  "pdfcer-core",
+ "pdfcer-dimension",
  "pdfcer-emf",
  "pdfcer-fetch",
+ "pdfcer-fonts",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
  "pdfcer-host",
+ "pdfcer-image-codec",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-ocr",
  "pdfcer-ocr-host",
+ "pdfcer-optimize",
+ "pdfcer-pagemarks",
+ "pdfcer-pkix",
+ "pdfcer-preflight",
  "pdfcer-print",
+ "pdfcer-redact",
  "pdfcer-render",
+ "pdfcer-settings",
+ "pdfcer-sign",
+ "pdfcer-structure",
+ "pdfcer-text",
+ "pdfcer-threed",
+ "pdfcer-vector",
+ "pdfcer-xfa",
  "png",
  "windows",
 ]
@@ -1229,6 +1255,7 @@ version = "0.200.0"
 dependencies = [
  "pdfcer-annot",
  "pdfcer-fonts",
+ "pdfcer-forms",
  "pdfcer-geom",
  "pdfcer-model",
  "pdfcer-session",
@@ -1267,9 +1294,14 @@ dependencies = [
 name = "pdfcer-emf"
 version = "0.200.0"
 dependencies = [
+ "pdfcer-color",
  "pdfcer-core",
  "pdfcer-flatten",
+ "pdfcer-import",
+ "pdfcer-model",
+ "pdfcer-preflight",
  "pdfcer-render",
+ "pdfcer-settings",
  "skrifa",
  "thiserror",
  "tiny-skia",
@@ -1305,7 +1337,11 @@ dependencies = [
 name = "pdfcer-fonts"
 version = "0.200.0"
 dependencies = [
+ "pdfcer-dimension",
+ "pdfcer-fontsub",
+ "pdfcer-forms",
  "pdfcer-model",
+ "pdfcer-text",
  "thiserror",
 ]
 
@@ -1331,8 +1367,11 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-import",
  "pdfcer-model",
+ "pdfcer-redact",
  "pdfcer-session",
+ "pdfcer-sign",
  "pdfcer-text",
+ "pdfcer-xfa",
  "thiserror",
 ]
 
@@ -1342,6 +1381,7 @@ version = "0.200.0"
 dependencies = [
  "flate2",
  "pdfcer-model",
+ "pdfcer-settings",
  "thiserror",
 ]
 
@@ -1448,6 +1488,9 @@ dependencies = [
  "flate2",
  "getrandom",
  "pdfcer-color",
+ "pdfcer-fonts",
+ "pdfcer-forms",
+ "pdfcer-image-codec",
  "sha2",
  "thiserror",
  "weezl",
@@ -1489,12 +1532,16 @@ name = "pdfcer-ocr-host"
 version = "0.200.0"
 dependencies = [
  "pdfcer-core",
+ "pdfcer-ocr",
  "thiserror",
 ]
 
 [[package]]
 name = "pdfcer-ocr-pins"
 version = "0.200.0"
+dependencies = [
+ "pdfcer-ocr",
+]
 
 [[package]]
 name = "pdfcer-optimize"
@@ -1542,6 +1589,7 @@ dependencies = [
  "pdfcer-pagemarks",
  "pdfcer-session",
  "pdfcer-settings",
+ "pdfcer-sign",
  "pdfcer-structure",
  "thiserror",
 ]
@@ -1573,6 +1621,7 @@ name = "pdfcer-pkix"
 version = "0.200.0"
 dependencies = [
  "pdfcer-model",
+ "pdfcer-sign",
  "thiserror",
 ]
 
@@ -1615,9 +1664,12 @@ dependencies = [
  "icccer-cmm",
  "icccer-color",
  "icccer-profile",
+ "pdfcer-annot",
  "pdfcer-core",
  "pdfcer-emf",
+ "pdfcer-image-codec",
  "pdfcer-import",
+ "pdfcer-model",
  "pdfcer-render",
  "roxmltree",
  "thiserror",
@@ -1692,15 +1744,20 @@ dependencies = [
  "pdfcer-core",
  "pdfcer-dimension",
  "pdfcer-fonts",
+ "pdfcer-fontsub",
  "pdfcer-forms",
  "pdfcer-function",
  "pdfcer-image-codec",
+ "pdfcer-import",
  "pdfcer-ink",
  "pdfcer-model",
+ "pdfcer-ocr",
  "pdfcer-preflight",
  "pdfcer-prepress",
  "pdfcer-raster",
+ "pdfcer-redact",
  "pdfcer-separations",
+ "pdfcer-settings",
  "pdfcer-text",
  "pdfcer-visual-diff",
  "pdfcer-xfa",
@@ -1737,6 +1794,7 @@ version = "0.200.0"
 dependencies = [
  "flate2",
  "pdfcer-model",
+ "pdfcer-sign",
  "thiserror",
 ]
 
@@ -1800,6 +1858,7 @@ version = "0.200.0"
 dependencies = [
  "pdfcer-fonts",
  "pdfcer-model",
+ "pdfcer-ocr",
  "thiserror",
 ]
 
@@ -1831,6 +1890,7 @@ dependencies = [
  "pdfcer-3d",
  "pdfcer-3d-nav",
  "pdfcer-annot",
+ "pdfcer-attach",
  "pdfcer-fonts",
  "pdfcer-forms",
  "pdfcer-import",
@@ -1858,6 +1918,8 @@ dependencies = [
  "pdfcer-geom",
  "pdfcer-image-codec",
  "pdfcer-model",
+ "pdfcer-ocr",
+ "pdfcer-redact",
  "pdfcer-session",
  "pdfcer-text",
  "thiserror",

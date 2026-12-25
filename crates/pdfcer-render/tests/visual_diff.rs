@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{VisualDiffError, VisualDiffOptions, diff_heatmap, render_page, visual_diff};
 
 use super::separation_preview::build;
@@ -106,7 +106,7 @@ fn a_page_only_one_side_has_is_reported_missing() {
 #[test]
 fn the_heatmap_paints_changed_pixels_red_and_the_rest_grey() {
     let (a, b) = (doc(&[SQUARE]), doc(&["0 0 1 rg 30 20 30 30 re f"]));
-    let pages = |d: &Document| pdfcer_core::page_tree::pages(d).unwrap();
+    let pages = |d: &Document| pdfcer_model::page_tree::pages(d).unwrap();
     let ra = render_page(&a, &pages(&a)[0], 1.0).unwrap();
     let rb = render_page(&b, &pages(&b)[0], 1.0).unwrap();
     let map = diff_heatmap(&ra, &rb, 8).unwrap();

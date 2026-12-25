@@ -146,7 +146,7 @@ pub(crate) fn cmd_edit_text(args: &EditTextArgs<'_>) -> u8 {
 /// Parse `--pin-span` before any file I/O, and refuse an empty `--find` with no
 /// pin here rather than in core, so the message names the FLAG the operator
 /// would have to add, which core cannot know about.
-fn edit_text_pin(args: &EditTextArgs<'_>) -> Result<Option<pdfcer_core::span::ByteSpan>, u8> {
+fn edit_text_pin(args: &EditTextArgs<'_>) -> Result<Option<pdfcer_model::span::ByteSpan>, u8> {
     let pin_span = match args.pin_span {
         Some(spec) => match parse_pin_span(spec) {
             Ok(span) => Some(span),
@@ -369,8 +369,8 @@ pub(crate) struct AddTextArgs<'a> {
 /// (`Bundled`/`Supplied`), the tagged-untagged disclosure, and the
 /// inheritance-safe `/Resources` note (§7.7.3.4) are surfaced verbatim.
 pub(crate) fn cmd_add_text(args: &AddTextArgs<'_>) -> u8 {
-    use pdfcer_core::fontdata::std14_base_font_name;
     use pdfcer_core::text_edit::{AddTextRequest, FontProvenance};
+    use pdfcer_fonts::fontdata::std14_base_font_name;
 
     if args.page == 0 {
         eprintln!("pdfcer: --page is 1-based; 0 is not a valid page number");
@@ -446,7 +446,7 @@ pub(crate) fn cmd_add_text(args: &AddTextArgs<'_>) -> u8 {
 }
 
 /// Open `add-text`'s input, or the exit code after printing why not.
-fn read_add_text_input(path: &Path) -> Result<pdfcer_core::document::Document, u8> {
+fn read_add_text_input(path: &Path) -> Result<pdfcer_model::document::Document, u8> {
     let source = std::fs::read(path).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", path.display());
         exit::IO_ERROR
@@ -506,8 +506,8 @@ fn add_text_placement(args: &AddTextArgs<'_>) -> Result<AddTextPlacement, u8> {
 
 /// `--font`: `auto` is Helvetica (decision 016 §3.3), otherwise an exact
 /// §9.6.2.2 Standard-14 spelling.
-fn add_text_font(name: &str) -> Result<pdfcer_core::fontdata::Std14, u8> {
-    use pdfcer_core::fontdata::{Std14, std14_by_base_font};
+fn add_text_font(name: &str) -> Result<pdfcer_fonts::fontdata::Std14, u8> {
+    use pdfcer_fonts::fontdata::{Std14, std14_by_base_font};
     if name.eq_ignore_ascii_case("auto") {
         return Ok(Std14::Helvetica);
     }
@@ -574,7 +574,7 @@ fn add_text_embed(
 /// `--ocr-layer` needs its undoable marking writes, else one-shot.
 fn add_text_run(
     args: &AddTextArgs<'_>,
-    doc: &pdfcer_core::document::Document,
+    doc: &pdfcer_model::document::Document,
     req: pdfcer_core::text_edit::AddTextRequest,
 ) -> Result<(pdfcer_core::text_edit::AddTextReport, Option<EditOutcome>), u8> {
     if args.layer.is_some() || args.hand_signature.is_some() || args.ocr_layer.is_some() {

@@ -34,7 +34,7 @@ impl ObjectsMut<'_> {
     /// - [`EditError::FormInheritsResources`] when the containing form has
     ///   no `/Resources` of its own to bind the group in.
     /// - [`GroupError::TooDeep`] when the members are already
-    ///   [`crate::content::MAX_FORM_DEPTH`] forms deep.
+    ///   [`pdfcer_model::content::MAX_FORM_DEPTH`] forms deep.
     /// - [`GroupError::MemberCannotJoin`] and [`GroupError::NotInvertible`],
     ///   as [`Self::group_objects`]; the index is the member's index in the
     ///   form's own content.

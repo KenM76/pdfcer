@@ -4,10 +4,10 @@
 #[cfg(doc)]
 use super::{CommandKind, DeskewEncoding};
 use super::{EditError, EditSession};
-#[cfg(doc)]
-use crate::ocr::upscale::MAX_OUTPUT_PIXELS;
-use crate::ocr::upscale::Upscale;
 pub use pdfcer_deskew::ImageUpscale;
+#[cfg(doc)]
+use pdfcer_ocr::upscale::MAX_OUTPUT_PIXELS;
+use pdfcer_ocr::upscale::Upscale;
 
 impl EditSession {
     /// **Enlarge a placed image's samples** by `upscale`'s factor and

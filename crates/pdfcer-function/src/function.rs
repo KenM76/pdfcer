@@ -2811,7 +2811,7 @@ fn exec_block(ops: &[PsOp], stack: &mut PsStack, steps: &mut usize) -> Result<()
 /// `rangecheck`.
 ///
 /// This is exactly the shape of thing that belongs in
-/// `pdfcer_core::settings::Settings` alongside the other resolved ambiguities
+/// `pdfcer_settings::Settings` alongside the other resolved ambiguities
 /// rather than being frozen in a constant; it is a constant here only because
 /// this module was added without touching the settings surface. Wiring it up is
 /// a small, mechanical follow-up.

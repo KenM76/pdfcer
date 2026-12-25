@@ -51,11 +51,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, NewImage};
-use pdfcer_core::image_import::{self, ImportedImage};
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::vector::{Matrix, TextPreview, TransformOptions, VectorObject};
+use pdfcer_import::image_import::{self, ImportedImage};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {

@@ -24,7 +24,7 @@
 //! fixtures, so the object model and the render agree by construction.
 //!
 //! `pdfcer-core` re-exports this crate's surface at `pdfcer_core::vector`
-//! and `hand_sig` as `pdfcer_core::hand_sig`. No GUI or network dependency.
+//! and `hand_sig` as `crate::hand_sig`. No GUI or network dependency.
 
 #![forbid(unsafe_code)]
 #![deny(

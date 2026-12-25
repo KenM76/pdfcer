@@ -8,14 +8,14 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     BorderSpec, BorderStyle, ChoiceOption, EditSession, FieldEdit, NewCheckBox, Visibility,
     WidgetEdit,
 };
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object};
+use pdfcer_forms::forms;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -369,7 +369,7 @@ fn a_resize_redraws_in_the_widgets_existing_border_style() {
         .edit_widget(
             "Name",
             0,
-            &WidgetEdit::new().with_rect(pdfcer_core::page_tree::Rect {
+            &WidgetEdit::new().with_rect(pdfcer_model::page_tree::Rect {
                 llx: 20.0,
                 lly: 300.0,
                 urx: 120.0,
@@ -395,7 +395,7 @@ fn a_zero_width_border_draws_no_frame_on_a_check_box() {
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] >>",
     ]);
-    let rect = pdfcer_core::page_tree::Rect {
+    let rect = pdfcer_model::page_tree::Rect {
         llx: 20.0,
         lly: 300.0,
         urx: 40.0,
@@ -541,7 +541,7 @@ fn a_resize_that_scales_the_border_draws_it_scaled() {
             "Name",
             0,
             &WidgetEdit::new()
-                .with_rect(pdfcer_core::page_tree::Rect {
+                .with_rect(pdfcer_model::page_tree::Rect {
                     llx: 20.0,
                     lly: 300.0,
                     urx: 420.0,

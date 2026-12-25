@@ -1,8 +1,8 @@
 //! `ImportOptions::limits` (decision 227): the configured budget, not the
 //! default, decides whether an import is refused.
 
-use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::image_import::{self, ImageImportError, ImportOptions};
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_import::image_import::{self, ImageImportError, ImportOptions};
 
 /// A 10×10 24-bit BMP: 300 decoded samples, so 600 bytes counted with the
 /// re-encoded stream.

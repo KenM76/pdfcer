@@ -5,8 +5,8 @@ use super::*;
 mod style;
 pub(crate) use style::*;
 
-use pdfcer_core::dimension::{CentreMarkSpec, DimensionKind, FitCircle, GroupId};
 use pdfcer_core::vector::Point;
+use pdfcer_dimension::{CentreMarkSpec, DimensionKind, FitCircle, GroupId};
 
 /// Whether `centre-mark` also authors the circle's measurement.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -64,7 +64,7 @@ pub(crate) fn cmd_centre_line(args: &CentreLineArgs<'_>) -> u8 {
     use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
     let input = args.target.input;
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let Some([a1, a2, b1, b2]) =
         parse_dim_points(args.points).and_then(|v| <[Point; 4]>::try_from(v).ok())
@@ -98,7 +98,7 @@ pub(crate) fn cmd_centre_line(args: &CentreLineArgs<'_>) -> u8 {
     if args.treat_as_parallel {
         policy = policy.forcing_parallel();
     }
-    let authored = match pdfcer_core::dimension::author_centre_line(
+    let authored = match pdfcer_dimension::author_centre_line(
         &mk(a1, a2, picks[0]),
         &mk(b1, b2, picks[1]),
         policy,
@@ -143,8 +143,8 @@ pub(crate) fn cmd_centre_mark(args: &CentreMarkArgs<'_>) -> u8 {
     let input = args.target.input;
     let fit = match (args.points, args.circle) {
         (Some(points), None) => {
-            let fitted = parse_dim_points(points)
-                .and_then(|p| pdfcer_core::dimension::fit_circle_taubin(&p));
+            let fitted =
+                parse_dim_points(points).and_then(|p| pdfcer_dimension::fit_circle_taubin(&p));
             let Some(fit) = fitted else {
                 eprintln!(
                     "pdfcer: {}: --points needs at least 3 non-collinear rim points to fit a circle",

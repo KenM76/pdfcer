@@ -43,14 +43,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{
+use pdfcer_core::edit::EditSession;
+use pdfcer_forms::annot_author::{
     Color, LineEnding, MarkupSpec, Quad, StampStyle, TextMarkupKind, build_appearance, decode_spec,
     encode_spec, spec_from_dict,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -225,10 +225,10 @@ fn every_markup_variant_round_trips_through_the_clipboard_codec() {
 /// by the crate's own serialiser and parser, not held in memory.
 #[test]
 fn every_markup_variant_round_trips_through_cos_syntax() {
-    use pdfcer_core::object::ObjId;
-    use pdfcer_core::parser::Parser;
-    use pdfcer_core::writer::encoder::IdentityEncoder;
-    use pdfcer_core::writer::serialize::write_object;
+    use pdfcer_model::object::ObjId;
+    use pdfcer_model::parser::Parser;
+    use pdfcer_model::writer::encoder::IdentityEncoder;
+    use pdfcer_model::writer::serialize::write_object;
 
     for (label, spec) in every_variant() {
         let mut bytes = Vec::new();
@@ -357,7 +357,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
         .page_slots()
         .expect("slots")
         .first()
-        .map(|s| pdfcer_core::annot::page_annotations(&destination.graph(), s.id).len())
+        .map(|s| pdfcer_annot::annot::page_annotations(&destination.graph(), s.id).len())
         .unwrap_or(0);
     let outcome = destination
         .objects_mut()
@@ -367,7 +367,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
 
     let slots = destination.page_slots().expect("slots");
     let page = slots.first().expect("a page").id;
-    let placed = pdfcer_core::annot::page_annotations(&destination.graph(), page);
+    let placed = pdfcer_annot::annot::page_annotations(&destination.graph(), page);
     assert_eq!(placed.len(), before + 1, "it landed");
 
     // And it landed as a CLOUD, not as the plain polygon a lossy route would
@@ -406,8 +406,8 @@ fn a_clip_from_before_annotations_were_carried_still_reads() {
 /// A ce dimension crosses the wire with its geometry and its group name.
 #[test]
 fn a_ce_dimension_survives_the_clip_file() {
-    use pdfcer_core::dimension::{DimensionKind, Unit};
     use pdfcer_core::vector::{ClipAnnotation, ObjectClip};
+    use pdfcer_dimension::{DimensionKind, Unit};
 
     let mut s = session("hello.pdf");
     let group = s
@@ -431,7 +431,7 @@ fn a_ce_dimension_survives_the_clip_file() {
 
     let slots = s.page_slots().expect("slots");
     let page = slots.first().expect("page").id;
-    let index = pdfcer_core::annot::page_annotations(&s.graph(), page)
+    let index = pdfcer_annot::annot::page_annotations(&s.graph(), page)
         .iter()
         .position(|a| a.id.is_some())
         .expect("the ce dimension is on the page");
@@ -456,7 +456,7 @@ fn a_ce_dimension_survives_the_clip_file() {
             // dimension landed in a freshly created default-styled group and
             // its label -- which is DERIVED from the scale -- read a
             // different number, with nothing erroring.
-            assert_eq!(*scale, pdfcer_core::dimension::ScaleState::NeverSet);
+            assert_eq!(*scale, pdfcer_dimension::ScaleState::NeverSet);
         }
         other => panic!("expected a ce dimension, got {other:?}"),
     }
@@ -476,9 +476,9 @@ fn a_ce_dimension_survives_the_clip_file() {
 /// the closure it reaches, which is both simpler and lossless.
 #[test]
 fn a_sticky_note_survives_a_copy_and_a_paste() {
-    use pdfcer_core::annot_author::{StickyIcon, TextAnnotSpec};
-    use pdfcer_core::object::{Name, Object};
     use pdfcer_core::vector::{Matrix, ObjectClip};
+    use pdfcer_forms::annot_author::{StickyIcon, TextAnnotSpec};
+    use pdfcer_model::object::{Name, Object};
 
     let mut s = session("hello.pdf");
     s.annotations_mut()
@@ -512,7 +512,7 @@ fn a_sticky_note_survives_a_copy_and_a_paste() {
 
     let slots = destination.page_slots().expect("slots");
     let page = slots.first().expect("page").id;
-    let placed = pdfcer_core::annot::page_annotations(&destination.graph(), page);
+    let placed = pdfcer_annot::annot::page_annotations(&destination.graph(), page);
     let id = placed.last().and_then(|a| a.id).expect("an id");
     let graph = destination.graph();
     let dict = graph.resolved(id).as_dict().cloned().expect("a dict");
@@ -547,8 +547,8 @@ fn a_sticky_note_survives_a_copy_and_a_paste() {
 /// A **stamp** travels with its artwork.
 #[test]
 fn a_stamp_survives_a_copy_and_a_paste() {
-    use pdfcer_core::annot_author::{StampName, TextAnnotSpec};
     use pdfcer_core::vector::{Matrix, ObjectClip};
+    use pdfcer_forms::annot_author::{StampName, TextAnnotSpec};
 
     let mut s = session("hello.pdf");
     s.annotations_mut()
@@ -586,11 +586,11 @@ fn a_stamp_survives_a_copy_and_a_paste() {
 /// reader that turns one back into a spec.
 #[test]
 fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
-    use pdfcer_core::annot_author::TextAnnotSpec;
-    use pdfcer_core::fontdata::Std14;
-    use pdfcer_core::object::Object;
-    use pdfcer_core::vartext::{Quadding, TextColor};
     use pdfcer_core::vector::{Matrix, ObjectClip};
+    use pdfcer_fonts::fontdata::Std14;
+    use pdfcer_fonts::vartext::{Quadding, TextColor};
+    use pdfcer_forms::annot_author::TextAnnotSpec;
+    use pdfcer_model::object::Object;
 
     let mut s = session("hello.pdf");
     s.annotations_mut()
@@ -626,7 +626,7 @@ fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
 
     let slots = destination.page_slots().expect("slots");
     let page = slots.first().expect("page").id;
-    let placed = pdfcer_core::annot::page_annotations(&destination.graph(), page);
+    let placed = pdfcer_annot::annot::page_annotations(&destination.graph(), page);
     let id = placed.last().and_then(|a| a.id).expect("an id");
     let graph = destination.graph();
     let dict = graph.resolved(id).as_dict().cloned().expect("dict");
@@ -680,8 +680,8 @@ fn a_popup_is_refused_because_it_is_not_an_independent_annotation() {
 /// else. That is the worst shape a defect can take in a measuring tool.
 #[test]
 fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
-    use pdfcer_core::dimension::{DimensionKind, NumberFormat, ScaleState, Unit};
     use pdfcer_core::vector::{ObjectClip, Point};
+    use pdfcer_dimension::{DimensionKind, NumberFormat, ScaleState, Unit};
 
     let mut source = session("hello.pdf");
     let group = source
@@ -719,7 +719,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
 
     let slots = source.page_slots().expect("slots");
     let page = slots.first().expect("page").id;
-    let index = pdfcer_core::annot::page_annotations(&source.graph(), page)
+    let index = pdfcer_annot::annot::page_annotations(&source.graph(), page)
         .iter()
         .position(|a| a.id.is_some())
         .expect("it is on the page");
@@ -771,8 +771,8 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
 /// dimension already in it** — objects that were not part of the paste.
 #[test]
 fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
-    use pdfcer_core::dimension::{DimensionKind, NumberFormat, ScaleState, Unit};
     use pdfcer_core::vector::{Matrix, Point};
+    use pdfcer_dimension::{DimensionKind, NumberFormat, ScaleState, Unit};
 
     let make = |scale: f64| {
         let mut s = session("hello.pdf");
@@ -811,7 +811,7 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
         .expect("ce dimension");
     let slots = source.page_slots().expect("slots");
     let page = slots.first().expect("page").id;
-    let index = pdfcer_core::annot::page_annotations(&source.graph(), page)
+    let index = pdfcer_annot::annot::page_annotations(&source.graph(), page)
         .iter()
         .position(|a| a.id.is_some())
         .expect("on the page");

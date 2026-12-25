@@ -23,11 +23,11 @@ Every symbol below was read out of the tree at that commit and is cited
 
 | § | Capability | crate / module |
 |---|---|---|
-| 1 | **ce dimensions** — groups, scale/units, the `Pass 69.0` style cascade, `Pass 69.1` tolerance, authoring, the `/PieceInfo` sidecar | `pdfcer_core::dimension`, verbs on `EditSession` |
-| 2 | **Forms (AcroForm)** — read, fill, flatten, author, data interchange, script census | `pdfcer_core::{forms, forms_author, fdf, formcsv, form_script, richtext, vartext}` |
-| 3 | **Annotations & markup** | `pdfcer_core::{annot, annot_author}` |
-| 4 | **Redaction** | `pdfcer_core::redact` |
-| 5 | **OCR substrate** (no engine wired) | `pdfcer_core::ocr` |
+| 1 | **ce dimensions** — groups, scale/units, the `Pass 69.0` style cascade, `Pass 69.1` tolerance, authoring, the `/PieceInfo` sidecar | `pdfcer_dimension`, verbs on `EditSession` |
+| 2 | **Forms (AcroForm)** — read, fill, flatten, author, data interchange, script census | `pdfcer_forms::{forms, forms_author, fdf, formcsv, form_script, richtext}`, `pdfcer_fonts::vartext` |
+| 3 | **Annotations & markup** | `pdfcer_annot::annot`, `pdfcer_forms::annot_author` |
+| 4 | **Redaction** | `pdfcer_redact` |
+| 5 | **OCR substrate** (no engine wired) | `pdfcer_ocr` |
 | 6 | **Print & imposition** | `pdfcer-print` |
 | 7 | **Rasterising a page for display** | `pdfcer-render` |
 
@@ -551,7 +551,7 @@ never a wrap. `/Private` keys pdfcer does not own are written back as read
 | `delete_dimension(dimension)` | `Result<(), EditError>` — annotation + `/AP` + sidecar together |
 
 **Pure helpers a panel calls without an `EditSession`** (all in
-`pdfcer_core::dimension`, re-exported at `dimension/mod.rs`):
+`pdfcer_dimension`, re-exported at `dimension/mod.rs`):
 
 - `resolve_style(&Group, &StyleOverrides) -> DimensionStyle` — `style.rs`
 - `style_provenance(&Group, &StyleOverrides) -> StyleProvenance` — `style.rs`
@@ -599,14 +599,14 @@ shape the integration test uses —
 `crates/pdfcer-core/tests/dimension_roundtrip.rs`.
 
 ```rust
-use pdfcer_core::dimension::{
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionKind, NumberFormat, ScaleEntry, ScaleState, Unit,
     preview_group_scale,
 };
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::writer::SaveOptions;
 
 fn calibrate_and_dimension(bytes: Vec<u8>) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let mut session = EditSession::new(Document::from_bytes(bytes)?);
@@ -651,7 +651,7 @@ fn calibrate_and_dimension(bytes: Vec<u8>) -> Result<Vec<u8>, Box<dyn std::error
 Mirrors `pdfce@cce414e:crates/pdfce-gui/src/measure_tool.rs:459-469`.
 
 ```rust
-use pdfcer_core::dimension::{
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, TwoLinePlacement, TwoLineRefusal, author_from_two_lines,
 };
 use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, measured_angle_degrees};
@@ -668,7 +668,7 @@ fn two_line_preview(
     b: &PickedLine,
     epsilon_degrees: f64, // Settings::parallel_epsilon_degrees — NEVER a literal
     operator_ticked_treat_as_parallel: bool,
-) -> Result<(pdfcer_core::dimension::DimensionKind, Disclosure), TwoLineRefusal> {
+) -> Result<(pdfcer_dimension::DimensionKind, Disclosure), TwoLineRefusal> {
     let mut policy = ParallelPolicy::from_setting(epsilon_degrees);
     if operator_ticked_treat_as_parallel {
         policy = policy.forcing_parallel();
@@ -696,9 +696,9 @@ fn two_line_preview(
 shell needs to rebuild it, not a gap. See the G018 correction in §1.)
 
 ```rust
-use pdfcer_core::dimension::{StyleOverrides, StyleSource, resolve_style, style_provenance};
+use pdfcer_dimension::{StyleOverrides, StyleSource, resolve_style, style_provenance};
 
-fn style_rows(session: &pdfcer_core::edit::EditSession, dim: pdfcer_core::dimension::DimensionId) {
+fn style_rows(session: &pdfcer_core::edit::EditSession, dim: pdfcer_dimension::DimensionId) {
     let model = session.dimension_model();
     let record = model.dimension(dim).expect("live id");
     let group = model.group(record.group).expect("every record has a group");
@@ -949,7 +949,7 @@ mean the handle call. A shell that goes looking for `forms::fill(…)` will not
 find it.
 
 Nothing is re-exported at the crate root (`lib.rs` are plain
-`pub mod`), so spell the full path: `pdfcer_core::forms::parse_acroform`.
+`pub mod`), so spell the full path: `pdfcer_forms::forms::parse_acroform`.
 
 ### 2.1 State, and where the opportunities are
 
@@ -982,7 +982,7 @@ those by reference.
 **Read the tree.**
 
 ```rust
-pdfcer_core::forms::parse_acroform<G: ObjectGraph + ?Sized>(graph: &G) -> Option<AcroForm>
+pdfcer_forms::forms::parse_acroform<G: ObjectGraph + ?Sized>(graph: &G) -> Option<AcroForm>
 ```
 `forms.rs`. Generic over `ObjectGraph`, so it runs over a `Document`
 **and** over a live edit overlay (`&session.graph()`) — `forms.rs`.
@@ -996,7 +996,7 @@ pdfcer_core::forms::parse_acroform<G: ObjectGraph + ?Sized>(graph: &G) -> Option
 `fields_named(fqn)`, `descendants_of(fqn)`.
 
 **Which kind of XFA form** (`xfa/mod.rs`):
-`pdfcer_core::xfa::form_kind<G: ObjectGraph + ?Sized>(graph: &G) -> XfaFormKind`
+`pdfcer_xfa::form_kind<G: ObjectGraph + ?Sized>(graph: &G) -> XfaFormKind`
 (`NotXfa` / `Static` / `Dynamic`, `#[non_exhaustive]`, `is_dynamic()`).
 `AcroForm::xfa` says a layer exists; this says whether the file's pages are the
 document (`Static`) or a placeholder for viewers without an XFA engine
@@ -1005,7 +1005,7 @@ a non-boolean flag reads as `false`. CLI: `list-fields` prints `xfa_kind=` and,
 for a dynamic form, a stderr sentence naming the placeholder.
 
 **The template field an AcroForm name describes** (`xfa/som_name.rs`, G343):
-`pdfcer_core::xfa::template_path_for_field(&Template, fqn: &str) -> Option<Vec<usize>>`.
+`pdfcer_xfa::template_path_for_field(&Template, fqn: &str) -> Option<Vec<usize>>`.
 On a static-XFA hybrid the AcroForm fully qualified name is a SOM expression
 (`form1[0].#subform[0].Name[0]`); this returns the template path of the
 `field` / `exclGroup` it names, for `fill_xfa_field`. `name[k]` is the k-th
@@ -1017,7 +1017,7 @@ document order; `None` for no match, an empty part or a malformed index. The
 AcroForm fill verbs already call it (see the XFA sync row in 02).
 
 **The XFA packets** (`xfa/packets.rs`, decision 204):
-`pdfcer_core::xfa::read_xdp(&DocumentView) -> Result<Option<XdpDocument>, XfaError>`.
+`pdfcer_xfa::read_xdp(&DocumentView) -> Result<Option<XdpDocument>, XfaError>`.
 `Ok(None)` means no `/XFA`. The one stream, or the array's streams joined in
 order, is decoded and capped at `MAX_XDP_LEN` (64 MiB). The text is UTF-8, or
 UTF-16 when a BOM says so. Nesting deeper than `MAX_XML_DEPTH` (512) is
@@ -1257,7 +1257,7 @@ file.
   (layout and merge) and an `xfa-materialize` summary.
   **★ Disclose:** every page is pdfcer's layout, the form is gone, and any
   removed usage-rights signature or signature.
-- **Fonts.** `XfaFonts` (`pdfcer_core::xfa`) is where text finds a face
+- **Fonts.** `XfaFonts` (`pdfcer_xfa`) is where text finds a face
   for a `font` element's `typeface`: `XfaFonts::new()` is the standard 14
   only (the bytes written before supplied fonts existed);
   `XfaFonts::with_source(impl XfaFaceSource)` asks the shell's source first.
@@ -1495,7 +1495,7 @@ with every `warnings` entry.
   render-parity harness passes it); `--region` requires it.
 
 **Drawing a laid-out XFA page** (`xfa/paint.rs`, decision 204, Pass 647.4
-first cut): `pdfcer_core::xfa::paint_page(&Template, &LayoutPage,
+first cut): `pdfcer_xfa::paint_page(&Template, &LayoutPage,
 &PaintOptions) -> PaintedPage`. Pure; writes nothing. `PaintedPage::content`
 is an unfiltered content stream in the page's default user space (origin
 bottom-left, points, DeviceRGB); `resources` is the `/Font` dictionary it
@@ -1673,7 +1673,7 @@ kind.
     a decodable image.
   - `ImageTransparency`: an image's transparency was flattened onto white.
 
-- **Linked images:** `pdfcer_core::xfa::XfaImages` maps an exact `href`
+- **Linked images:** `pdfcer_xfa::XfaImages` maps an exact `href`
   string to image bytes. `XfaImages::from_view(&DocumentView)` reads the
   catalog's `/Names /XFAImages` name tree (XFA 3.3 p.257; in no PDF-spec
   table): string keys to streams only, filters decoded, `/Kids` walked once
@@ -1751,13 +1751,13 @@ stays `false`, `widget_rects` / `parse_acroform` / hit-testing are unchanged.
 | `pdfcer_render::WidgetsWithoutAp` | `#[non_exhaustive]` enum, `Draw` (default) or `Blank` (the pre-646.8 behaviour). |
 | `RenderOptions::with_widgets_without_ap(mode)` | `const fn`, carried into `RenderPolicy::widgets_without_ap`. |
 | `Diagnostics::annotations_widget_synthesized: usize` | widgets drawn this way on the page; a diagnostic note names each one. CLI `render-page` metrics key `annots_widget_drawn=`. |
-| `pdfcer_core::widget_draw::WidgetAppearances::read(view) -> Option<Self>` | reads the AcroForm and `/DR` fonts once per page; `None` = no `/AcroForm`. |
+| `pdfcer_forms::widget_draw::WidgetAppearances::read(view) -> Option<Self>` | reads the AcroForm and `/DR` fonts once per page; `None` = no `/AcroForm`. |
 | `WidgetAppearances::with_rich_style_precedence(self, precedence: richtext::RichStylePrecedence) -> Self` | `const fn`; which of `/DS` and `/DA` fills unset rich-text run style (RT-A6). Default `RichStyleFirst`; pass the session's `rich_style_precedence()` so view-time drawing matches regeneration. |
 | `WidgetAppearances::appearance(&self, view, widget_id) -> Option<SynthesizedAppearance>` | the `/AP /N` form a regenerate would build, never inserted. `None` for a widget not in the form or with no `/Rect`. A signature field (§12.7.4.5, `Pass 700.10`) draws as its `/MK` border and background plus a grey vector "sign here" marker (no text) when unsigned, and as its signature dictionary's `/Name` and humanised `/M` only (§12.8.1 Table 252), in standard-14 Helvetica auto-sized 4–10 pt, when signed — never a validity claim, never `/Reason`/`/Location`; a document timestamp's (`/SubFilter /ETSI.RFC3161`) properties are ignored. An existing signature `/AP` is always painted as stored (`/NeedAppearances` never redraws a signature). |
 | `SynthesizedAppearance { ap_dict, content, kind, notes }` | `#[non_exhaustive]`; `kind: SynthesizedKind` = `Text`, `Choice`, `CheckBox`, `RadioButton`, `PushButton`, `SignaturePlaceholder` (unsigned), `Signature` (signed). `notes: field_display::DisplayNotes`. |
-| `pdfcer_core::widget_draw::SignatureAppearanceBuilder` | `Pass 700.10`. `new(name, date)` (`date` a PDF date, humanised as `2026.11.11 12:00:00 Z`, else drawn as given), `.reason(..)`, `.location(..)`, `.image(SignatureImage::new(xobject, width, height))`, `.labels(SignatureLabels::Plain \| Described)` (`Described` = `Digitally signed by …` / `Date: …`), `.chrome(WidgetChrome)` (else a thin black frame); `build(w, h) -> Result<SignatureAppearance, SignatureAppearanceError>`. Image + text: image at the left of a wide rect, the top of a tall one, aspect kept, its region what the aspect needs at the full height (width), at most half; image only fills the rect. Text shrinks from `APPEARANCE_MAX_SIZE` (10) to `APPEARANCE_MIN_SIZE` (4); below that the optional lines drop (location, then reason); the name and date never drop — `Err(DoesNotFit { lines, width, height, min_size })`. Never overflows the rect. |
+| `pdfcer_forms::widget_draw::SignatureAppearanceBuilder` | `Pass 700.10`. `new(name, date)` (`date` a PDF date, humanised as `2026.11.11 12:00:00 Z`, else drawn as given), `.reason(..)`, `.location(..)`, `.image(SignatureImage::new(xobject, width, height))`, `.labels(SignatureLabels::Plain \| Described)` (`Described` = `Digitally signed by …` / `Date: …`), `.chrome(WidgetChrome)` (else a thin black frame); `build(w, h) -> Result<SignatureAppearance, SignatureAppearanceError>`. Image + text: image at the left of a wide rect, the top of a tall one, aspect kept, its region what the aspect needs at the full height (width), at most half; image only fills the rect. Text shrinks from `APPEARANCE_MAX_SIZE` (10) to `APPEARANCE_MIN_SIZE` (4); below that the optional lines drop (location, then reason); the name and date never drop — `Err(DoesNotFit { lines, width, height, min_size })`. Never overflows the rect. |
 | `SignatureAppearance { ap_dict, content, lines, dropped, font_size, auto_sized, image_drawn }` | `#[non_exhaustive]`. `ap_dict` is a form dict without `/Length` (resources: inline `/Helv`, `/Im0` when the image is drawn); `dropped` = optional lines left out; `auto_sized` = set below 10 pt. Write it as `/AP /N` only at the caller's commit point; disclose `dropped`/`auto_sized` (rule 4). |
-| `pdfcer_core::field_display::DisplayNotes` | `#[non_exhaustive]`. `formatted: bool`, `unformatted: Option<String>` (the plain-words reason `/V` was drawn unformatted), `ignored_top_index: Option<i64>`, `ignored_selected: Vec<i64>`, `rich_text: bool` (drawn from `/RV`), `rich_ignored: Vec<String>` (unsupported tags as `<u>`, CSS as property names), `rich_fonts: Vec<String>` (`"from -> to"`), `rich_unreadable: Option<String>` (why a stored `/RV` was drawn plain: it would not parse, or its stream would not decode), `signature_text: Vec<String>` (a signed field's lines drawn from `/Name` and `/M`), `signature_omitted: Vec<String>` (what that drawing left out and why); `is_empty()`, `ignored_list_indices()`. Show a non-empty note off-canvas (rule 4). |
+| `pdfcer_forms::field_display::DisplayNotes` | `#[non_exhaustive]`. `formatted: bool`, `unformatted: Option<String>` (the plain-words reason `/V` was drawn unformatted), `ignored_top_index: Option<i64>`, `ignored_selected: Vec<i64>`, `rich_text: bool` (drawn from `/RV`), `rich_ignored: Vec<String>` (unsupported tags as `<u>`, CSS as property names), `rich_fonts: Vec<String>` (`"from -> to"`), `rich_unreadable: Option<String>` (why a stored `/RV` was drawn plain: it would not parse, or its stream would not decode), `signature_text: Vec<String>` (a signed field's lines drawn from `/Name` and `/M`), `signature_omitted: Vec<String>` (what that drawing left out and why); `is_empty()`, `ignored_list_indices()`. Show a non-empty note off-canvas (rule 4). |
 
 What is drawn: text value in the `/DA` font, size (`0 Tf` auto-fits) and
 colour, `/Q`, comb, multiline, password mask, and a text or editable-combo
@@ -1825,7 +1825,7 @@ Multiline wrap, Comb with `/MaxLen`, Password masking, `/MK /R`.
 | `FieldTextGeometry::caret_segment(&self, offset) -> Option<[PagePoint; 2]>` | bottom, top. An offset at a soft wrap resolves to the start of the next line. `None` past the end or inside a multi-byte character. |
 | `FieldTextGeometry::caret_at_point(&self, x, y) -> usize` | nearest line band, then nearest caret. |
 | `FieldCaret { offset, line, bottom: PagePoint, top: PagePoint }` | `#[non_exhaustive]`, `Copy`; rotated with `/MK /R`. |
-| `pdfcer_core::vartext::{layout_variable_text, layout_comb_text}` | the form-space layout under it: `TextLayout { font_size, ascent, descent, lines: Vec<LineLayout>, unencodable_chars }`, `LineLayout { start, end, baseline, x0, x1, chars: Vec<CharSpan> }`, `CharSpan { offset, end, x0, x1 }` (`CharSpan::new`). |
+| `pdfcer_fonts::vartext::{layout_variable_text, layout_comb_text}` | the form-space layout under it: `TextLayout { font_size, ascent, descent, lines: Vec<LineLayout>, unencodable_chars }`, `LineLayout { start, end, baseline, x0, x1, chars: Vec<CharSpan> }`, `CharSpan { offset, end, x0, x1 }` (`CharSpan::new`). |
 
 #### Rollover and down appearances on request (`X071` part 1)
 
@@ -1848,11 +1848,11 @@ because the caller asked to see it, and says so in a note when `/H` is not
 
 | item | contract |
 |---|---|
-| `pdfcer_core::annot::AppearanceKind` | `#[non_exhaustive]`, `Copy`, `Hash`: `Normal` (default), `Rollover`, `Down`. `ap_key(self) -> &'static [u8]` = `N`, `R`, `D`. |
+| `pdfcer_annot::annot::AppearanceKind` | `#[non_exhaustive]`, `Copy`, `Hash`: `Normal` (default), `Rollover`, `Down`. `ap_key(self) -> &'static [u8]` = `N`, `R`, `D`. |
 | `annot::select_appearance(graph, annot: &Dict, kind, missing_as) -> SelectedAppearance` | the `/AP` entry for `kind`, through the same `/AS` rules as `/N`. |
 | `SelectedAppearance { appearance, fell_back_to_normal, highlight_overrides_down }` | `#[non_exhaustive]`. `fell_back_to_normal`: the entry was absent or unusable, `appearance` is `/N`'s. `highlight_overrides_down`: `kind` is `Down` on a widget whose `/H` is not `P` or `T`. |
 | `WidgetAppearances::appearance_in(&self, view, widget_id, kind) -> Option<SynthesizedAppearance>` | `appearance` in a chosen state; differs from `Normal` only for a push button. `appearance(..)` is `appearance_in(.., Normal)`. |
-| `pdfcer_core::forms::Widget::{alternate_caption, rollover_caption}: Option<Vec<u8>>` | `/MK /AC` and `/MK /RC`, raw bytes. |
+| `pdfcer_forms::forms::Widget::{alternate_caption, rollover_caption}: Option<Vec<u8>>` | `/MK /AC` and `/MK /RC`, raw bytes. |
 | `annot_author::WidgetChrome::pressed: bool` / `with_pressed(bool)` | `const fn`; swaps the light and dark bevel/inset bands. |
 | `RenderOptions::with_widget_state(kind)` | `const fn`; the state every widget is drawn in (default `Normal`). Non-widgets stay `/N`. Carried into `RenderPolicy::widget_state`. |
 | `RenderOptions::with_appearance_states(impl IntoIterator<Item = (ObjId, AppearanceKind)>)` | per-annotation choice by object id, overriding `widget_state`; any annotation subtype. A GUI sets the hovered or pressed widget here. Carried into `RenderPolicy::appearance_states`. |
@@ -1875,7 +1875,7 @@ bytes written.** Placed at `/Rect` and painted at the file's `/CA`.
 | `pdfcer_render::MarkupWithoutAp` | `#[non_exhaustive]` enum, `FromGeometry` (default) or `Blank`. |
 | `RenderOptions::with_markup_without_ap(mode)` | `const fn`, carried into `RenderPolicy::markup_without_ap`. |
 | `Diagnostics::annotations_geometry_drawn: BTreeMap<String, usize>` | drawn this way, per `/Subtype`. Still counted in `annotations_without_ap`, never in `annotations_painted`. One note per annotation. CLI `render-page` metrics key `annots_geometry_drawn=` (the sum); `render-page` and `export-image` flags `--markup-without-ap from-geometry` or `blank`, and `--widgets-without-ap draw` or `blank`. |
-| `pdfcer_core::annot_author::Quad::from_quad_points(&[f64; 8]) -> Quad` | one `/QuadPoints` group in **any** corner order (spec counterclockwise, Acrobat reading order, bottom-pair-first): the first edge is the text direction. `spec_from_dict` reads through it, so restyling a foreign text markup no longer bow-ties. |
+| `pdfcer_forms::annot_author::Quad::from_quad_points(&[f64; 8]) -> Quad` | one `/QuadPoints` group in **any** corner order (spec counterclockwise, Acrobat reading order, bottom-pair-first): the first edge is the text direction. `spec_from_dict` reads through it, so restyling a foreign text markup no longer bow-ties. |
 | `annot_author::appearance_options_from_dict(graph, annot) -> AppearanceOptions` | the `/BS` dash the dictionary states. |
 | `annot_author::rect_inside_differences(graph, annot) -> Option<Rect>` | `/Rect` inset by `/RD` (§12.5.6.8); used for `/Square` without `/BE` and `/Circle`. |
 
@@ -1891,7 +1891,7 @@ disclosures, each named in the annotation's note:
 
 | item | contract |
 |---|---|
-| `pdfcer_render::FreeTextC` | re-export of `pdfcer_core::annot_author::FreeTextC`; `#[non_exhaustive]` enum, `Fill` (default, Acrobat's reading: `/C` fills the box, no border) or `Border` (pdfcer's own convention: `/C` strokes the border). Consulted only when there is no `/IC`; with `/IC`, `/C` is always the border. ISO 32000 defines no FreeText fill key. Note: `/C read as the fill colour`, plus `border not drawn: no key states its colour` when `/BS` is present. |
+| `pdfcer_render::FreeTextC` | re-export of `pdfcer_forms::annot_author::FreeTextC`; `#[non_exhaustive]` enum, `Fill` (default, Acrobat's reading: `/C` fills the box, no border) or `Border` (pdfcer's own convention: `/C` strokes the border). Consulted only when there is no `/IC`; with `/IC`, `/C` is always the border. ISO 32000 defines no FreeText fill key. Note: `/C read as the fill colour`, plus `border not drawn: no key states its colour` when `/BS` is present. |
 | `RenderOptions::with_free_text_c(mode)` | `const fn`, carried into `RenderPolicy::free_text_c`. The persisted choice is `Settings::free_text_c` (key `free_text_c`). CLI `--free-text-c fill` or `border` on `render-page` and `export-image`; without the flag the CLI uses the setting. |
 | font | the `/DA` font name resolved through the AcroForm `/DR /Font` (§12.7.3.3) to a standard-14 `/BaseFont`; anything else draws in Helvetica, noted `font /<name> … drawn in Helvetica`. |
 | other notes | `/RC` present: rich-text styling not reproduced; `0 Tf`: the chosen size; characters outside WinAnsi drawn as `?`. |
@@ -2026,7 +2026,10 @@ Document-wide counters come from `forms::scan_javascript(graph) -> FormJavaScrip
 `crates/pdfcer-core/tests/form_field_authoring.rs`.
 
 ```rust
-use pdfcer_core::{document::Document, edit::EditSession, forms, writer::SaveOptions};
+use pdfcer_core::{edit::EditSession};
+use pdfcer_model::document::Document;
+use pdfcer_forms::forms;
+use pdfcer_model::writer::SaveOptions;
 
 fn fill(bytes: Vec<u8>) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let mut session = EditSession::new(Document::from_bytes(bytes)?);
@@ -2072,7 +2075,7 @@ load-bearing; copied from `pdfce@cce414e:crates/pdfce-gui/src/main.rs:8014-8021`
 `cmd_recompute` in `crates/pdfcer-cli/src/fields.rs`.
 
 ```rust
-use pdfcer_core::form_script::{calc::CommaPolicy, recompute};
+use pdfcer_forms::form_script::{calc::CommaPolicy, recompute};
 
 // `session.view()` borrows immutably — the plan MUST be produced in a scope
 // that ends before any &mut fill.
@@ -2530,7 +2533,7 @@ document — that is what makes rule-4 disclosure cheap here.
 build with `new`) and `CaretSymbol` (`None`, `Paragraph`; `name`/`from_name`)
 (`Pass 261.1`). For a sound: `SoundSpec` (`#[non_exhaustive]`; build with
 `new`) and `SoundIcon` (`Speaker`, `Mic`, `Other`), carrying a
-`pdfcer_core::sound::SoundData` from `SoundData::from_wav` (`Pass 261.2`;
+`pdfcer_3d_annot::sound::SoundData` from `SoundData::from_wav` (`Pass 261.2`;
 `MAX_SOUND_BYTES` = 512 MiB output ceiling; `WavError` names each refusal).
 For a media clip: `ScreenSpec` (`#[non_exhaustive]`; build with `new`),
 `ScreenTrigger` (`Click`, `PageOpen`) and `MediaTempAccess` (`Never`,
@@ -2702,8 +2705,10 @@ refuses at `/P` 1 and 2 and **permits at `/P` 3** (§12.8.2.2 Table 254); `/P`
 From the round-trip tests at the end of `crates/pdfcer-core/src/edit.rs`.
 
 ```rust
-use pdfcer_core::annot_author::{Color, MarkupSpec, build_appearance};
-use pdfcer_core::{annot, edit::EditSession, object::Rect};
+use pdfcer_forms::annot_author::{Color, MarkupSpec, build_appearance};
+use pdfcer_core::{edit::EditSession};
+use pdfcer_annot::annot;
+use pdfcer_model::object::Rect;
 
 fn draw_a_square(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
     let spec = MarkupSpec::Square {
@@ -2726,7 +2731,7 @@ fn draw_a_square(session: &mut EditSession) -> Result<(), Box<dyn std::error::Er
 }
 
 // Enumerate for a Comments panel — over the LIVE overlay, not the base revision.
-fn comments(session: &EditSession, page_id: pdfcer_core::object::ObjId) {
+fn comments(session: &EditSession, page_id: pdfcer_model::object::ObjId) {
     for a in annot::page_annotations(&session.graph(), page_id) {
         let _ = (a.subtype_label(), a.contents.as_deref(), a.title.as_deref(),
                  a.mod_date.as_deref(), a.flags.suppressed_on_screen());
@@ -2803,7 +2808,7 @@ baker and the interpreter the commit uses, so the preview's pixels are the
 saved page's.
 
 ```rust
-use pdfcer_core::annot_author::{free_text_preview, FreeTextPreview};
+use pdfcer_forms::annot_author::{free_text_preview, FreeTextPreview};
 use pdfcer_render::edit_preview::paint_text_annotation_preview;
 
 // A box not in the document yet.
@@ -3234,7 +3239,7 @@ they reach the disk; a `Refuse` verdict means nothing is written by default.
 | `#[non_exhaustive] ResidualSite { DrawnContent, FontProgram, ImageSamples, ObjectContainer, Attachment, Metadata, OtherStream, ExtractedText, RawBytes }` · `as_str()` (`"drawn-content"`, …) |
 | `MIN_VERIFIABLE_LEN: usize = 4` |
 
-All re-exported from `pdfcer_core::redact`. Pass it
+All re-exported from `pdfcer_redact`. Pass it
 `RedactionReport::redacted_text`.
 
 **What it searches.** Every stream is decoded and searched one at a time, then
@@ -3527,7 +3532,10 @@ Mark-then-apply, from `crates/pdfcer-redact/src/lib.rs` and
 .
 
 ```rust
-use pdfcer_core::{document::Document, edit::EditSession, redact, writer::SaveOptions};
+use pdfcer_core::{edit::EditSession};
+use pdfcer_model::document::Document;
+use pdfcer_redact as redact;
+use pdfcer_model::writer::SaveOptions;
 
 // 1. MARK. Non-destructive. The marks live in the session.
 let mut session = EditSession::new(Document::from_bytes(bytes)?);
@@ -3685,7 +3693,7 @@ defect but a **security failure**. The cardinal rule, verbatim
   the document"*; no GUI surfaces it (`FEATURES.md`). A new shell showing
   a wrapper's cover page without that warning is showing the wrong document
   and saying nothing.
-  The entry point is `pdfcer_core::wrapper::detect(graph) -> WrapperInfo`
+  The entry point is `pdfcer_attach::wrapper::detect(graph) -> WrapperInfo`
   (`wrapper.rs`), generic over `ObjectGraph`. `WrapperInfo`
   (`wrapper.rs`) carries `is_wrapper`, `payload_name: Option<String>` and
   `payload_count: usize`. It is *"cheap: one catalog lookup and a walk of a
@@ -3980,7 +3988,7 @@ reference caller.
 | `ModelsNotFound { engine, searched }` — **carries every path tried** | `models.rs` |
 | `FETCHABLE_MODELS`, `fetchable_model(name)` and `fetchable_models(engine)` (the first set for that engine) -> `Option<&'static FetchableModels>` (`Pass 500.2`, G120; `Pass 588.0`, G194) — the one pinned download list, plain data, no network. `FetchableModels { name, engine, folder, label, languages, version, files: &[PinnedModelFile { url, sha256, file_name }], licence, licence_url, creator, source, obligation }`, `#[non_exhaustive]`. Sets: `ocrs` (CC-BY-SA-4.0), `ppocrv5-latin` (engine `paddle`; PaddlePaddle's PP-OCRv5 det + Latin rec + `inference.yml`, as published; Apache-2.0), `ppocrv4-ch-en` (engine `paddle`; the set the portable folder bundles; Apache-2.0), `ppocrv6-tiny` / `ppocrv6-small` / `ppocrv6-medium` (engine `paddle`; PP-OCRv6 det + multilingual rec at that size, each with its `det.yml` and `inference.yml`; Apache-2.0; small det + medium rec measured best by pdfcer-gui, G347), `ocrcer` (MIT). The list lives in the dependency-free `pdfcer-ocr-pins` crate, re-exported here unchanged. Every set is a flat folder, so a relative-path file list suffices and no archive is pinned; Hugging Face URLs name a commit. Fetch: build a `pdfcer_fetch::PinnedArtifact::new(f.url, f.sha256, f.file_name)` per file into `<root>/<folder>`, then **after all verify** write `.manifest()` as `pdfcer-ocr-model.txt` there, so discovery finds it by name and `OcrModel::verify` re-checks it. `.attribution()` is the line to show after a fetch. Not listed: `paddle-vl` (built locally by `tools/build-paddle-vl-addon.py`, no public host), `tesseract` (a program add-on, installed from file; release asset `ocr-addon-tesseract.zip`). `pdfcer fetch-ocr-models --model NAME` is built on it | `pdfcer-ocr-pins` |
 
-**Piece 4b — model add-on folders** (crate `pdfcer-ocr-addons`, re-exported unchanged as `pdfcer_core::ocr::addons` (not on wasm32) and `ocr::addon_manifest`; decision 182)
+**Piece 4b — model add-on folders** (crate `pdfcer-ocr-addons`, re-exported unchanged as `pdfcer_ocr::addons` (not on wasm32) and `ocr::addon_manifest`; decision 182)
 
 | I want to… | call this |
 |---|---|
@@ -4053,7 +4061,7 @@ PaddleOCR-VL add-on) loads and runs like any other (G102).
 | check a `-l` value | `tesseract::check_languages(&str)` |
 | choose the word lists (G166) | `RunOptions::new(..).with_dictionaries(d)` with `Dictionaries::builtin()` (default), `Dictionaries::none()` (each word read from its letters alone: part numbers, grid labels, codes), `.with_user_words(path)` (a UTF-8 file, one word per line, repeatable; at most `MAX_USER_WORDS_BYTES` = 16 MiB in total). Only Tesseract takes word lists (`-c load_system_dawg=0 -c load_freq_dawg=0`; user words merged into one temporary `--user-words` file, deduplicated, deleted with the engine). The in-process engines use no word list, so they accept `none()` as is and refuse user words with `RunnerError::DictionariesUnsupported { name, engine, requested, why }`; PaddleOCR-VL also refuses `none()` (its language model cannot be turned off). The refusal comes before any check of the model's folder. An unreadable, non-UTF-8, empty or oversized word file is `ProgramError::Setup` at load |
 | read PaddleOCR-VL by layout region (G167) | `RunOptions::new(..).with_layout(true)`: `load` also loads `layout.onnx` (before the VL model, so a missing one fails fast) and `recognize`/`recognize_page` run `read_page_with_layout`; `recognize_page` keeps the region-tagged blocks. Any other engine is refused with `RunnerError::LayoutUnsupported { name, engine }`. After a page, `OcrRunner::last_layout() -> Option<LayoutReading>` gives the regions (for a region list or per-region layers) and `disclosure()` gives the layout text |
-| enlarge a poor scan before recognition (Pass 566.0) | `RunOptions::new(..).with_upscale(Some(Upscale::new(factor, UpscaleFilter::Bicubic)?))`, or `OcrRunner::set_upscale(Option<Upscale>) -> Result<(), RunnerError>` after `from_program`; read back with `OcrRunner::upscale()`. Every `recognize*` call then enlarges the raster with `pdfcer_core::ocr::upscale::upscale_grey`, runs the engine on it (a program is told `dpi` (or its load-time dpi) times the actual ratio) and divides the word boxes back, so words come out in the pixels of the raster you passed. `Upscale::new` takes 1.0..=`MAX_FACTOR` (4.0; 1.0 is a no-op) or returns `UpscaleError::Factor`; `upscale_grey` refuses a mis-sized buffer (`Buffer`) and a result over `MAX_OUTPUT_PIXELS` (2^27, `TooLarge`), surfaced as `RunnerError::Upscale`. `UpscaleFilter::{Bicubic (default), Lanczos}`, `FromStr`/`Display` as `bicubic`/`lanczos`; both PIL-exact (`resample(&Grey, w, h, filter)`). `paddle-vl` is refused with `RunnerError::UpscaleUnsupported { name, engine }` (it resizes each region itself). Off by default: it helps sharp small text (faxes, 50-75 dpi) and can cost words on an already-blurred scan; show the factor and the enlarged size (rule 4) |
+| enlarge a poor scan before recognition (Pass 566.0) | `RunOptions::new(..).with_upscale(Some(Upscale::new(factor, UpscaleFilter::Bicubic)?))`, or `OcrRunner::set_upscale(Option<Upscale>) -> Result<(), RunnerError>` after `from_program`; read back with `OcrRunner::upscale()`. Every `recognize*` call then enlarges the raster with `pdfcer_ocr::upscale::upscale_grey`, runs the engine on it (a program is told `dpi` (or its load-time dpi) times the actual ratio) and divides the word boxes back, so words come out in the pixels of the raster you passed. `Upscale::new` takes 1.0..=`MAX_FACTOR` (4.0; 1.0 is a no-op) or returns `UpscaleError::Factor`; `upscale_grey` refuses a mis-sized buffer (`Buffer`) and a result over `MAX_OUTPUT_PIXELS` (2^27, `TooLarge`), surfaced as `RunnerError::Upscale`. `UpscaleFilter::{Bicubic (default), Lanczos}`, `FromStr`/`Display` as `bicubic`/`lanczos`; both PIL-exact (`resample(&Grey, w, h, filter)`). `paddle-vl` is refused with `RunnerError::UpscaleUnsupported { name, engine }` (it resizes each region itself). Off by default: it helps sharp small text (faxes, 50-75 dpi) and can cost words on an already-blurred scan; show the factor and the enlarged size (rule 4) |
 | say which word lists a run used (rule 4) | `OcrRunner::dictionary_note() -> String` (also `ProgramEngine::dictionary_note()`), e.g. `no built-in word lists (load_system_dawg=0, load_freq_dawg=0) + 2 user word(s)`; `Dictionaries` is `Display` for a settings summary |
 
 - **Settings key `ocr_program_addons = allow|refuse`** belongs to the shells.
@@ -4073,10 +4081,10 @@ PaddleOCR-VL add-on) loads and runs like any other (G102).
 ### 5.3 Worked sequence, end to end
 
 ```rust
-use pdfcer_core::document::Document;
-use pdfcer_core::ocr::{OcrEngine as _, OcrPage, PagePlacement, layer, models,
+use pdfcer_model::document::Document;
+use pdfcer_ocr::{OcrEngine as _, OcrPage, PagePlacement, layer, models,
                       words_to_page_space_on};
-use pdfcer_core::ocr::engine_ocrs::{MODEL_DIR, OcrsEngine};
+use pdfcer_ocr::engine_ocrs::{MODEL_DIR, OcrsEngine};
 
 // 1. Find the weights. An operator-named path that does not exist is REPORTED,
 //    never silently replaced by a bundled copy (models.rs).
@@ -4355,7 +4363,7 @@ printer's driver and port; `OpenDevice` for an unknown name); `printer_caps(name
 `lib.rs` (`supports_duplex`, `max_copies`).
 
 **The document's own print presets** (`pdfcer-core` `print_presets.rs`):
-`pdfcer_core::print_presets::print_presets<G: ObjectGraph + ?Sized>(graph: &G) -> PrintPresets`.
+`pdfcer_pagemarks::print_presets::print_presets<G: ObjectGraph + ?Sized>(graph: &G) -> PrintPresets`.
 Reads the catalog's `/ViewerPreferences` print entries (ISO 32000-1 §12.2
 Table 150; ISO 32000-2 Tables 147-148). `PrintPresets` (`#[non_exhaustive]`,
 `Default`, `is_empty()`): `scaling: Option<PresetScaling>` (`None` = actual
@@ -4792,7 +4800,7 @@ pdfcer_render::render_page_with_view(
   authored correctly and displayed not at all."* This is the same base-revision
   trap as §4.1, in a different subsystem. `DocumentView` is re-exported at
   `lib.rs`.
-- `page: &Page` from `pdfcer_core::page_tree::pages(&doc)`.
+- `page: &Page` from `pdfcer_model::page_tree::pages(&doc)`.
 - Returns `RenderedPage { pixmap, diagnostics }` (`lib.rs`).
 
 **Pixel format:** `tiny_skia::Pixmap` — white-filled (`lib.rs`), RGBA8,
@@ -5355,10 +5363,10 @@ path already exceeds the default ceiling. The ceiling has to grow with the
 display *as well*.
 
 **SETTING it.** `RenderOptions::with_max_cmyk_buffer_bytes(Option<usize>)`,
-whose value should come from `pdfcer_core::settings::Settings::max_cmyk_buffer_bytes`
+whose value should come from `pdfcer_settings::Settings::max_cmyk_buffer_bytes`
 — it rides the existing preset machinery and the settings file, and
 `parse_byte_size` / `format_byte_size` (both `pub` in
-`pdfcer_core::settings`) are the **same** vocabulary the file uses, so a
+`pdfcer_settings`) are the **same** vocabulary the file uses, so a
 settings window and `settings.txt` accept and show identical strings
 (`default`, `256mib`, `1.5gb`, a bare byte count; `mb` and `mib` both mean
 1,048,576 here).
@@ -5694,7 +5702,9 @@ proceeds**, which is only viable because cancellation is fast.
 **(a) Synchronous** — `crates/pdfcer-render/tests/cmyk_intent.rs`.
 
 ```rust
-use pdfcer_core::{document::Document, page_tree, settings::CmykIntent};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_settings::CmykIntent;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 let doc = Document::from_bytes(bytes)?;
@@ -5715,7 +5725,7 @@ let rendered: RenderedPage = render_page_with(&doc, &page, 1.0, &options)?;
 use pdfcer_render::{RenderOptions, cancel::RenderCancel, render_page_with_view};
 
 fn render_on_worker(session: &pdfcer_core::edit::EditSession,
-                    page: &pdfcer_core::page_tree::Page,
+                    page: &pdfcer_model::page_tree::Page,
                     scale: f32, cancel: &RenderCancel) {
     let mut options = RenderOptions::default().with_annotations(true);
     options.cancel = Some(cancel.clone());
@@ -6409,7 +6419,7 @@ space). Show it.
 
 `core [x] · cli [x] · gui [ ]`
 
-`pdfcer_core::offpage` — `scan_page`, `scan_model`, `scan_document`,
+`pdfcer_redact::offpage` — `scan_page`, `scan_model`, `scan_document`,
 `offpage_bands`. Types: `PageScan { page_index, page_box, drawn, objects, inkless_overhang }`,
 `OffPageObject { kind, bbox, how, text }`, `OffPage::{Fully, Partial}`,
 `UnreadablePage = (usize, String)`. Constants: `DEFAULT_TOLERANCE_PT = 0.25`,
@@ -6522,7 +6532,7 @@ exception to minimal-diff).
 
 | capability | primary path | core | cli | gui |
 |---|---|:--:|:--:|:--:|
-| ce dimensions (author, groups, scale, two-line) | `pdfcer_core::dimension` + `EditSession` | x | x | x |
+| ce dimensions (author, groups, scale, two-line) | `pdfcer_dimension` + `EditSession` | x | x | x |
 | ce-dimension **style cascade** | `dimension::{resolve_style, style_provenance}` | x | x | x |
 | ce-dimension **tolerance** | `dimension::tolerance` | x | x | x |
 | Forms — fill / import / export / create / delete / rename / reset | `forms`, `forms_author`, `fdf`, `formcsv` + `EditSession` | x | x | x / ◐ |
@@ -6533,7 +6543,7 @@ exception to minimal-diff).
 | Redaction — mark & apply | `redact` + `EditSession`; **proof in `pdfce-gui`** | x | x | x |
 | Redaction — **unencrypted-wrapper warning** | `wrapper` | x | x | **[ ]** |
 | **Region export** with the viewer's state (§7.14) | `pageops::extract_region` | x | x | **[ ]** |
-| **OCR substrate** | `pdfcer_core::ocr` | **[ ]** | **[ ]** | **[ ]** |
+| **OCR substrate** | `pdfcer_ocr` | **[ ]** | **[ ]** | **[ ]** |
 | Print | `pdfcer-print` | x | x | x |
 | **Imposition** (N-up / booklet / poster) | `pdfcer_print::imposition` | — | x | ⊘ |
 | Rasterise a page | `pdfcer-render` | x | — | x |
@@ -6596,7 +6606,7 @@ this project had:
 > "absent", because the call sites import through a grouped `use`. That trap
 > caught the reporter once on `page_objects` and caught the reader of the
 > report immediately.
-| **Off-canvas content** — scan & cut at the page edge | `pdfcer_core::offpage` | x | x | x |
+| **Off-canvas content** — scan & cut at the page edge | `pdfcer_redact::offpage` | x | x | x |
 
 ## 12. Stamp collection files — Acrobat-compatible custom stamps (`Pass 288.0`)
 
@@ -6746,7 +6756,7 @@ document's — and this names them.
 
 ## 14. Space audit — where a file's bytes go (`Pass 616.0`)
 
-Read-only; no edit session. `pdfcer_core::space_audit` (CLI: `pdfcer audit-space`).
+Read-only; no edit session. `pdfcer_optimize::space_audit` (CLI: `pdfcer audit-space`).
 
 | Call | Returns |
 |---|---|
@@ -7329,7 +7339,7 @@ Contract:
 
 ## 19. Transparency — where it is used, and flattening it (`Pass 748.1`)
 
-`pdfcer_core::transparency`. The scan is read-only; flattening is an edit
+`pdfcer_preflight::transparency`. The scan is read-only; flattening is an edit
 verb (`02-editing-and-saving.md`). ISO 32000-2 §11.
 
 | Call | Returns |

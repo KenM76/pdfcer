@@ -11,13 +11,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::{Annotation, page_annotations};
-use pdfcer_core::annot_author::{BorderDash, Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::{Annotation, page_annotations};
 use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::Matrix;
+use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -34,7 +34,7 @@ fn session() -> EditSession {
 /// A dashed, half-opaque square carrying a note and an author.
 fn author_rich_square(s: &mut EditSession) -> ObjId {
     let spec = MarkupSpec::Square {
-        rect: pdfcer_core::page_tree::Rect {
+        rect: pdfcer_model::page_tree::Rect {
             llx: 40.0,
             lly: 40.0,
             urx: 140.0,
@@ -171,7 +171,7 @@ fn copying_does_not_disturb_the_source() {
 fn a_plain_markup_gains_nothing_it_did_not_have() {
     let mut s = session();
     let spec = MarkupSpec::Square {
-        rect: pdfcer_core::page_tree::Rect {
+        rect: pdfcer_model::page_tree::Rect {
             llx: 40.0,
             lly: 40.0,
             urx: 90.0,

@@ -5,9 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{EditOptions, EditRequest};
+use pdfcer_model::document::Document;
 use pdfcer_render::edit_preview::preview_outlines;
 use pdfcer_render::font::{FontEnvironment, GlyphSource};
 

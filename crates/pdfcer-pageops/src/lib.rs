@@ -253,7 +253,7 @@ pub enum PageOpError {
 /// certification-permission-level BEFORE attempting a structural
 /// mutation, and refuse with a named, reported reason"*. Half of that
 /// ships in this Pass — the certification half, in
-/// `pdfcer_core::signature`. The other half **cannot**: pdfcer refuses to open
+/// `pdfcer_sign::signature`. The other half **cannot**: pdfcer refuses to open
 /// encrypted documents at all right now
 /// (`XrefErrorKind::EncryptionUnsupported`), so no document that reaches
 /// a page operation carries a `/P` bitmask to consult.

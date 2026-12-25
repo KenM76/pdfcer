@@ -5,11 +5,11 @@ use std::collections::BTreeSet;
 
 use super::optimize_cleanup::Fold;
 use super::{EditSession, LayerContentPolicy};
-use crate::object::ObjId;
 use crate::optimize::OptimizeError;
 use crate::optimize::objects::{DiscardObject, ObjectDiscard};
 use crate::optimize::verbs::discard_objects::{self_measured, stage_item};
 use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
+use pdfcer_model::object::ObjId;
 
 impl EditSession {
     /// Delete `items` inside the run `fold` is collecting, with every object

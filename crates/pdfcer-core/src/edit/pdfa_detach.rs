@@ -2,8 +2,8 @@
 //! [`pdfcer_preflight::verbs::pdfa_detach`].
 
 use super::EditSession;
-use crate::object::{Dict, ObjId};
 use crate::preflight::{PdfaConversion, PdfaConversionReport, PdfaLevel};
+use pdfcer_model::object::{Dict, ObjId};
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 

@@ -37,7 +37,7 @@ pub(crate) struct XfaFontArgs<'a> {
 /// `dirs` (and the settings file's folders), its notes printed to stderr.
 pub(crate) fn xfa_font_env(
     dirs: &[PathBuf],
-) -> (pdfcer_render::FontEnvironment, pdfcer_core::xfa::XfaFonts) {
+) -> (pdfcer_render::FontEnvironment, pdfcer_xfa::XfaFonts) {
     let (env, _, notes) = build_font_environment(dirs);
     for note in &notes {
         eprintln!("pdfcer: font-dir: {note}");
@@ -50,8 +50,8 @@ pub(crate) fn xfa_font_env(
 /// face, and each supplied face written by name only and why.
 pub(crate) fn disclose_fonts(
     input: &Path,
-    fonts: &pdfcer_core::xfa::XfaFonts,
-    written: &[pdfcer_core::xfa::PaintedFont],
+    fonts: &pdfcer_xfa::XfaFonts,
+    written: &[pdfcer_xfa::PaintedFont],
 ) {
     for (typeface, base) in fonts.fallbacks() {
         eprintln!(
@@ -71,8 +71,7 @@ pub(crate) fn disclose_fonts(
 
 /// Whether `render-page` takes the computed-layout route for `doc`.
 pub(crate) fn wants_layout(doc: &Document, arg: DynamicXfaArg) -> bool {
-    arg == DynamicXfaArg::Layout
-        && pdfcer_core::xfa::form_kind(doc) == pdfcer_core::xfa::XfaFormKind::Dynamic
+    arg == DynamicXfaArg::Layout && pdfcer_xfa::form_kind(doc) == pdfcer_xfa::XfaFormKind::Dynamic
 }
 
 /// Render computed page `page_number` (1-based) of `doc`'s dynamic XFA form
@@ -97,7 +96,7 @@ pub(crate) fn render_dynamic_page(
         Err(e) => return fail(&e),
     };
     let view = doc.view();
-    let images = pdfcer_core::xfa::XfaImages::from_view(&view);
+    let images = pdfcer_xfa::XfaImages::from_view(&view);
     let count = layout.pages.len();
     let Some(page) = page_number
         .checked_sub(1)
@@ -107,7 +106,7 @@ pub(crate) fn render_dynamic_page(
             "page {page_number} is out of range (the XFA form lays out {count} page(s), numbered 1..={count})"
         ));
     };
-    let paint = pdfcer_core::xfa::PaintOptions::new();
+    let paint = pdfcer_xfa::PaintOptions::new();
     let mut options = pdfcer_render::RenderOptions::default();
     options.fonts = font_env.clone();
     let out = match pdfcer_render::xfa::render_xfa_page_with_images(
@@ -147,16 +146,16 @@ pub(crate) fn render_dynamic_page(
 /// default settings.
 pub(crate) fn lay_out(
     doc: &Document,
-    fonts: &pdfcer_core::xfa::XfaFonts,
-) -> Result<(pdfcer_core::xfa::MergedForm, pdfcer_core::xfa::XfaLayout), String> {
+    fonts: &pdfcer_xfa::XfaFonts,
+) -> Result<(pdfcer_xfa::MergedForm, pdfcer_xfa::XfaLayout), String> {
     let args = XfaLayoutArgs {
         image_dpi: 72,
         ..XfaLayoutArgs::default()
     };
     let (merged, _) = read_merged(doc, args, &XfaViewFlags::default())?;
-    let images = pdfcer_core::xfa::XfaImages::from_view(&doc.view());
+    let images = pdfcer_xfa::XfaImages::from_view(&doc.view());
     let layout =
-        pdfcer_core::xfa::layout_template_with(&merged.template, &args.options(), &images, fonts)
+        pdfcer_xfa::layout_template_with(&merged.template, &args.options(), &images, fonts)
             .map_err(|e| e.to_string())?;
     Ok((merged, layout))
 }

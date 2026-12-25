@@ -5,7 +5,7 @@
 use std::io::Write as _;
 use std::sync::Arc;
 
-use pdfcer_core::transparency::{FlattenMode, RasterReason};
+use pdfcer_preflight::transparency::{FlattenMode, RasterReason};
 use pdfcer_render::writer_seam::{
     Brush, BrushSpec, ClipDef, ClipId, ExportRecording, Op, UNKNOWN, op_box,
 };

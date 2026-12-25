@@ -67,7 +67,7 @@ pub(crate) fn fallback_face(
     Ok(Some(Box::leak(Box::new(face))))
 }
 
-fn file_plan(path: &Path, replace: &str) -> Result<pdfcer_core::font_embed::FontEmbedPlan, u8> {
+fn file_plan(path: &Path, replace: &str) -> Result<pdfcer_fonts::font_embed::FontEmbedPlan, u8> {
     let donor = std::fs::read(path).map_err(|e| {
         eprintln!("pdfcer: cannot read the font file {}: {e}", path.display());
         exit::IO_ERROR

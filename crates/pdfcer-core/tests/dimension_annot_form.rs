@@ -10,12 +10,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind, FitCircle};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{Name, Object};
 use pdfcer_core::vector::Point;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind, FitCircle};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::writer::SaveOptions;
 
 fn pdf_with(annot: &str) -> Vec<u8> {
     let bodies = [
@@ -213,7 +213,7 @@ fn an_authored_diameter_names_itself_in_subj() {
         other => panic!("{other:?}"),
     };
     assert_eq!(contents.first(), Some(&0xD8), "{contents:?}");
-    let back = pdfcer_core::dimension::annot_form::circular_form_kind(d, Clone::clone).unwrap();
+    let back = pdfcer_dimension::annot_form::circular_form_kind(d, Clone::clone).unwrap();
     let DimensionKind::Circular { fit, .. } = back else {
         panic!("not circular")
     };
@@ -258,8 +258,8 @@ fn foreign_centre_lines_and_marks_read_as_centre_geometry() {
     assert!(plain.dimensions().dimension_model().dimensions().is_empty());
 }
 
-fn is_ce(s: &EditSession, annot: pdfcer_core::object::ObjId) -> bool {
-    use pdfcer_core::graph::ObjectGraph;
+fn is_ce(s: &EditSession, annot: pdfcer_model::object::ObjId) -> bool {
+    use pdfcer_model::graph::ObjectGraph;
     let dict = s
         .resolve(&Object::Reference(annot))
         .as_dict()

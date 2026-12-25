@@ -4,10 +4,10 @@
 //! and the `/Contents` of an annotation the marked region does not overlap
 //! (§12.5.2). Redacting the drawn word must leave none of them carrying it.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::redact::ResidualScope;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_redact::ResidualScope;
 
 /// UTF-16BE with BOM, as a hex string (§7.9.2.2).
 fn utf16_hex(s: &str) -> String {
@@ -128,7 +128,7 @@ fn no_hidden_carrier_keeps_the_redacted_word() {
 fn a_nested_utf16_outline_title_is_scrubbed() {
     let out = redacted(ResidualScope::default());
     let doc = Document::from_bytes(out).expect("redacted file loads");
-    let outline = pdfcer_core::outline::read_outline(&doc);
+    let outline = pdfcer_annot::outline::read_outline(&doc);
     let titles: Vec<&str> = outline.flatten().iter().map(|i| i.title.as_str()).collect();
     assert_eq!(titles.len(), 2, "{titles:?}");
     assert!(

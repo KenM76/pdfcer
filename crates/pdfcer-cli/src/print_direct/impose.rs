@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn composed_sheets_fill_the_printable_area_exactly() {
         use pdfcer_core::edit::EditSession;
-        use pdfcer_core::page_tree::Rect;
+        use pdfcer_model::page_tree::Rect;
         let letter = Rect::from_corners(0.0, 0.0, 612.0, 792.0);
         let doc = pdfcer_core::text_edit::blank_document(letter, 3).expect("blank");
         let mut session = EditSession::new(doc);

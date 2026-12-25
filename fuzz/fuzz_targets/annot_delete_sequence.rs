@@ -170,11 +170,11 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{AnnotationDeletionRoute, EditSession};
-use pdfcer_core::object::ObjId;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::SaveOptions;
 use std::cell::RefCell;
 use std::sync::Once;
 

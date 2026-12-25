@@ -2,14 +2,14 @@
 //! its appearance (pdfcer-gui request G152), keeping colour, comment and
 //! object identity, and survives save and reopen.
 
-use pdfcer_core::annot::AnnotFlags;
-use pdfcer_core::annot_author::{Color, MarkupSpec, Quad, TextMarkupKind};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::AnnotFlags;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession, MarkupNote};
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, MarkupSpec, Quad, TextMarkupKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 const BLANK: &[u8] = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
 2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\

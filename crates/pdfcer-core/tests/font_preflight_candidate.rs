@@ -13,9 +13,9 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{FontAcceptance, Std14Presence};
+use pdfcer_model::document::Document;
 
 fn session() -> EditSession {
     let p = Path::new(env!("CARGO_MANIFEST_DIR"))

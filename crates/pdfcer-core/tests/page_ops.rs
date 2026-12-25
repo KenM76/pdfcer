@@ -28,16 +28,16 @@
 
 use std::collections::HashSet;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object, Provenance};
 use pdfcer_core::pageops::{
     DocumentView, InsertPosition, SplitCriterion, extract, insert, merge, split,
 };
-use pdfcer_core::signature::{SaveMode, SignatureImpact};
-use pdfcer_core::writer::SaveOptions;
-use pdfcer_core::xref::XrefEntry;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object, Provenance};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_model::xref::XrefEntry;
+use pdfcer_sign::signature::{SaveMode, SignatureImpact};
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -139,7 +139,7 @@ fn deleting_a_page_removes_it_from_the_tree_and_from_the_saved_file() {
     // not merely absent from the in-memory view.
     let saved = save_incremental(&s);
     let reloaded = Document::from_bytes(saved).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&reloaded).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&reloaded).unwrap();
     assert_eq!(pages.len(), 2);
     assert!(
         reloaded.get(ObjId::new(4, 0)).is_none(),
@@ -209,7 +209,7 @@ fn deleting_every_page_of_a_branch_prunes_the_now_empty_node() {
         reloaded.get(ObjId::new(3, 0)).is_none(),
         "the emptied branch node must be freed too"
     );
-    assert_eq!(pdfcer_core::page_tree::pages(&reloaded).unwrap().len(), 1);
+    assert_eq!(pdfcer_model::page_tree::pages(&reloaded).unwrap().len(), 1);
 }
 
 #[test]
@@ -457,7 +457,7 @@ fn reorder_changes_the_order_without_touching_page_content() {
 
     // Round-trip it: the reordered document must reload in the new order.
     let reloaded = Document::from_bytes(save_incremental(&s)).unwrap();
-    let ids: Vec<ObjId> = pdfcer_core::page_tree::pages(&reloaded)
+    let ids: Vec<ObjId> = pdfcer_model::page_tree::pages(&reloaded)
         .unwrap()
         .iter()
         .map(|p| p.id)
@@ -489,7 +489,7 @@ fn reordering_across_ancestors_materializes_what_the_page_used_to_inherit() {
     );
 
     let reloaded = Document::from_bytes(save_incremental(&s)).unwrap();
-    let after: Vec<u16> = pdfcer_core::page_tree::pages(&reloaded)
+    let after: Vec<u16> = pdfcer_model::page_tree::pages(&reloaded)
         .unwrap()
         .iter()
         .map(|p| p.rotate)
@@ -748,7 +748,7 @@ fn extract_from_an_edited_session_sees_the_unsaved_edits() {
     assert_eq!(report.pages, 1);
 
     let out = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&out).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&out).unwrap();
     // Page index 0 of the EDITED document is the original page 2.
     let Some(Object::Stream(stream)) = out.value(pages[0].contents[0]) else {
         panic!("extracted page lost its content stream");
@@ -778,7 +778,7 @@ fn merge_then_split_round_trips_the_page_count() {
     for (part, bytes, _) in parts {
         let out = Document::from_bytes(bytes).unwrap();
         assert_eq!(
-            pdfcer_core::page_tree::pages(&out).unwrap().len(),
+            pdfcer_model::page_tree::pages(&out).unwrap().len(),
             part.page_count()
         );
     }
@@ -798,7 +798,7 @@ fn insert_splices_a_source_document_into_a_target() {
     assert_eq!(report.pages, 5);
 
     let out = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&out).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&out).unwrap();
     assert_eq!(pages.len(), 5);
     // The inserted pages carried their inherited 90° rotation across.
     assert_eq!(pages[1].rotate, 90);
@@ -833,7 +833,7 @@ fn an_extracted_link_to_a_page_that_stayed_behind_is_reported_not_hidden() {
     );
 
     let out = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&out).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&out).unwrap();
     let annots = out
         .resolved(pages[0].id)
         .as_dict()
@@ -924,7 +924,7 @@ fn measure_guard_headroom_against_a_corpus() {
             let resolver = pdfcer_core::pageops::DestinationResolver::new(&doc);
             max_named_dests = max_named_dests.max(resolver.named_count());
 
-            if let Ok(slots) = pdfcer_core::page_tree::page_slots(&doc) {
+            if let Ok(slots) = pdfcer_model::page_tree::page_slots(&doc) {
                 max_pages = max_pages.max(slots.len());
                 max_tree_depth = max_tree_depth.max(
                     slots
@@ -971,12 +971,12 @@ fn measure_guard_headroom_against_a_corpus() {
     println!(
         // string-gap-exempt: aligned guard-report column
         "page-tree depth    observed max {max_tree_depth:>8}  guard {:>8}",
-        pdfcer_core::page_tree::MAX_TREE_DEPTH
+        pdfcer_model::page_tree::MAX_TREE_DEPTH
     );
     println!(
         // string-gap-exempt: aligned guard-report column
         "pages              observed max {max_pages:>8}  guard {:>8}",
-        pdfcer_core::page_tree::MAX_PAGES
+        pdfcer_model::page_tree::MAX_PAGES
     );
     assert!(files > 0, "the corpus path yielded no loadable files");
 }

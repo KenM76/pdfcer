@@ -6,15 +6,15 @@
 )]
 
 use crate::edit::EditSession;
-use crate::filters::flate;
-use crate::image_codec::decode_image_view;
 use crate::jpeg_write::{Chroma, JpegOptions, encode};
-use crate::object::{Dict, ObjId, Object};
 use crate::optimize::image_pipeline_tests::{AT_100, N, doc, grey, plan, skip};
 use crate::optimize::{
     ImageEncode, ImageSkip, ImageStep, JpegQuality, OptimizePlan, SkipReason, estimate_jpeg_quality,
 };
 use crate::test_pdf::stream;
+use pdfcer_image_codec::decode_image_view;
+use pdfcer_model::filters::flate;
+use pdfcer_model::object::{Dict, ObjId, Object};
 
 /// A smooth `components`-channel `N` x `N` raster, so JPEG error is small.
 fn smooth(components: usize) -> Vec<u8> {
@@ -178,7 +178,8 @@ fn cmyk_with_an_inverted_decode_keeps_its_meaning() {
     );
     let (dict, raw) = applied(s, &p, 5);
     assert!(matches!(dict.get(b"Decode"), Some(Object::Array(a)) if a.len() == 8));
-    let session = EditSession::new(crate::document::Document::from_bytes(doc("", &[])).unwrap());
+    let session =
+        EditSession::new(pdfcer_model::document::Document::from_bytes(doc("", &[])).unwrap());
     let back = decode_image_view(&session.view(), &dict, &raw, false).unwrap();
     // The stored samples come back as they went in; /Decode still inverts them.
     assert!(mean_error(&back.samples[..samples.len()], &samples) < 3.0);
@@ -257,7 +258,8 @@ fn undecodable_jpeg_data_is_skipped_with_the_decoder_error() {
 /// can get wrong while every other reader gets it right.
 #[test]
 fn every_layout_the_writer_emits_reads_back_through_the_decoder() {
-    let session = EditSession::new(crate::document::Document::from_bytes(doc("", &[])).unwrap());
+    let session =
+        EditSession::new(pdfcer_model::document::Document::from_bytes(doc("", &[])).unwrap());
     for (cs, n) in [("DeviceGray", 1u8), ("DeviceRGB", 3), ("DeviceCMYK", 4)] {
         let px = smooth(usize::from(n));
         let mut dict = Dict::new();

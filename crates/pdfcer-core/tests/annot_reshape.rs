@@ -34,17 +34,17 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot::page_annotations;
-use pdfcer_core::annot_author::{Color, LineEnding, MarkupSpec, TextMarkupKind};
-use pdfcer_core::dimension::{DEFAULT_GROUP_ID, DimensionKind};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::page_annotations;
 use pdfcer_core::edit::{
     AppearanceWrite, CommandKind, EditError, EditSession, MarkupNote, VertexEdit, VertexEditKind,
 };
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec, TextMarkupKind};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 // ---------------------------------------------------------------------------
 // Harness
@@ -68,7 +68,7 @@ fn reload(s: &EditSession) -> Document {
     Document::from_bytes(bytes).expect("re-parse")
 }
 
-fn dict_of(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
+fn dict_of(doc: &Document, id: ObjId) -> pdfcer_model::object::Dict {
     match &doc.get(id).expect("object present").value {
         Object::Dict(d) => d.clone(),
         other => panic!("object {id} is not a dictionary: {other:?}"),
@@ -76,7 +76,7 @@ fn dict_of(doc: &Document, id: ObjId) -> pdfcer_core::object::Dict {
 }
 
 /// A flat numeric array from a re-parsed dictionary.
-fn nums(doc: &Document, d: &pdfcer_core::object::Dict, key: &[u8]) -> Vec<f64> {
+fn nums(doc: &Document, d: &pdfcer_model::object::Dict, key: &[u8]) -> Vec<f64> {
     match d.get(key).map(|o| doc.view().resolve(o).clone()) {
         Some(Object::Array(items)) => items
             .iter()
@@ -89,7 +89,7 @@ fn nums(doc: &Document, d: &pdfcer_core::object::Dict, key: &[u8]) -> Vec<f64> {
     }
 }
 
-fn pairs(doc: &Document, d: &pdfcer_core::object::Dict, key: &[u8]) -> Vec<(f64, f64)> {
+fn pairs(doc: &Document, d: &pdfcer_model::object::Dict, key: &[u8]) -> Vec<(f64, f64)> {
     nums(doc, d, key)
         .as_chunks::<2>()
         .0
@@ -99,7 +99,7 @@ fn pairs(doc: &Document, d: &pdfcer_core::object::Dict, key: &[u8]) -> Vec<(f64,
 }
 
 /// The raw bytes of the annotation's `/AP` `/N` stream after a save.
-fn ap_bytes(doc: &Document, d: &pdfcer_core::object::Dict) -> Vec<u8> {
+fn ap_bytes(doc: &Document, d: &pdfcer_model::object::Dict) -> Vec<u8> {
     let Some(Object::Dict(ap)) = d.get(b"AP") else {
         panic!("no /AP");
     };
@@ -259,7 +259,7 @@ fn the_read_model_exposes_vertices_line_and_ink_list() {
     // A rectangle-based shape reads as None on all three — not as an empty
     // list, which would look like "a polygon with no vertices".
     let (s, id) = with_markup(&MarkupSpec::Square {
-        rect: pdfcer_core::page_tree::Rect {
+        rect: pdfcer_model::page_tree::Rect {
             llx: 10.0,
             lly: 10.0,
             urx: 50.0,
@@ -548,7 +548,7 @@ fn ink_square_and_text_markup_refuse_every_operation_with_a_stated_reason() {
         (ink(), "Ink"),
         (
             MarkupSpec::Circle {
-                rect: pdfcer_core::page_tree::Rect {
+                rect: pdfcer_model::page_tree::Rect {
                     llx: 10.0,
                     lly: 10.0,
                     urx: 50.0,
@@ -563,7 +563,7 @@ fn ink_square_and_text_markup_refuse_every_operation_with_a_stated_reason() {
         (
             MarkupSpec::TextMarkup {
                 kind: TextMarkupKind::Highlight,
-                quads: vec![pdfcer_core::annot_author::Quad {
+                quads: vec![pdfcer_forms::annot_author::Quad {
                     ul: (10.0, 30.0),
                     ur: (100.0, 30.0),
                     ll: (10.0, 10.0),

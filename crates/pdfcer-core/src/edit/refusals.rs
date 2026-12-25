@@ -42,7 +42,7 @@ impl EditSession {
     /// on that list.
     ///
     /// Table 254 also makes `/P` **Optional with default 2**
-    /// ([`crate::signature`] applies that default), so a certified document
+    /// ([`pdfcer_sign::signature`] applies that default), so a certified document
     /// that never states a permission lands here as `P = 2` and is refused —
     /// absence is permissive relative to `P = 1`, not relative to `P = 3`.
     pub(super) fn check_certification_for_annotation(&self) -> Result<(), EditError> {
@@ -99,7 +99,8 @@ impl EditSession {
     /// nothing, so it is safe to call every frame from a UI.
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let session = EditSession::new(doc);
     /// if let Some(err) = session.fill_refusal() {
@@ -180,7 +181,8 @@ impl EditSession {
     /// mutates nothing, so it is safe to call every frame from a UI.
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let session = EditSession::new(doc);
     /// if let Some(err) = session.deletion_refusal() {

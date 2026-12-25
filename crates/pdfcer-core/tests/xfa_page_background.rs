@@ -5,9 +5,9 @@
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)] // a panic here is the test failing
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::xfa::{
+use pdfcer_model::document::Document;
+use pdfcer_xfa::{
     LayoutOptions, MergeOptions, MergedForm, PageBackgroundData, PaintOptions, XfaFieldRef,
     XfaFillError, layout_template, merge_data, paint_page, read_template, read_xdp,
 };
@@ -226,9 +226,9 @@ fn filling_a_body_field_creates_no_page_groups() {
 #[test]
 fn a_fillable_materialize_keeps_one_field_per_page_instance() {
     use pdfcer_core::edit::XfaSignatures;
-    use pdfcer_core::forms::{FieldValue, parse_acroform};
-    use pdfcer_core::writer::SaveOptions;
-    use pdfcer_core::xfa::{FieldOutput, XfaFonts};
+    use pdfcer_forms::forms::{FieldValue, parse_acroform};
+    use pdfcer_model::writer::SaveOptions;
+    use pdfcer_xfa::{FieldOutput, XfaFonts};
 
     let record = "<Page><pg>1</pg><hdr><num>a</num></hdr></Page>\
                   <Page><pg>2</pg><hdr><num>b</num></hdr></Page>\

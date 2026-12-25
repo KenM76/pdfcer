@@ -28,13 +28,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::edit::plan_delete_text_run;
 use pdfcer_core::vector::{
     Matrix, PlannedEdit, RunPositioning, TextObject, VectorEditError, VectorObject, decompose_page,
 };
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

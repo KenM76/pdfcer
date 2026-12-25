@@ -11,7 +11,9 @@ use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertScope, InkEditReport, InkList,
     InkSelection,
 };
-use crate::transparency::{FlattenOptions, FlattenTransparencyReport, TransparencyFlattener};
+use pdfcer_preflight::transparency::{
+    FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
+};
 use pdfcer_preflight::verbs::fixup_steps::{self as steps, FixupHost, HairlineOutcome};
 
 impl EditSession {

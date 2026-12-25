@@ -1,5 +1,5 @@
 //! Fuzz target: the PaddleOCR-VL tokenizer reader and preprocessing
-//! (`pdfcer_core::ocr::{json_lite, vl_tokenizer, vl_pre}`).
+//! (`pdfcer_ocr::{json_lite, vl_tokenizer, vl_pre}`).
 //!
 //! `tokenizer.json` comes from an operator-installed add-on, so it is
 //! untrusted. Invariants: `json_lite::parse` and `VlTokenizer::from_json_bytes`
@@ -12,9 +12,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::ocr::json_lite;
-use pdfcer_core::ocr::vl_pre;
-use pdfcer_core::ocr::vl_tokenizer::VlTokenizer;
+use pdfcer_ocr::json_lite;
+use pdfcer_ocr::vl_pre;
+use pdfcer_ocr::vl_tokenizer::VlTokenizer;
 
 /// The PaddleOCR-VL file's shape in miniature.
 const FIXED: &str = r#"{

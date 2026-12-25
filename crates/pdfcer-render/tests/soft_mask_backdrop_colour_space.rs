@@ -10,8 +10,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{PageBackdrop, RenderOptions, RenderedPage, render_page_with};
 
 use crate::gray_icc_through_the_output_intent::{gray_profile, hex_stream};

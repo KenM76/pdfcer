@@ -9,8 +9,8 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, BoxResolution};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, BoxResolution};
 use pdfcer_render::render_page;
 
 fn doc(page: &str, content: &str) -> Document {

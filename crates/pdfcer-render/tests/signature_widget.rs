@@ -4,12 +4,12 @@
 //! validity claim, one with an `/AP` paints that `/AP`, and the build API's
 //! output stays inside its rectangle.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::widget_draw::{
+use pdfcer_forms::widget_draw::{
     APPEARANCE_MAX_SIZE, APPEARANCE_MIN_SIZE, SignatureAppearanceBuilder, SignatureAppearanceError,
     SignatureImage, SynthesizedKind, WidgetAppearances,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 use pdfcer_render::{RenderOptions, RenderedPage, WidgetsWithoutAp, render_page_with_view};
 
 /// The widget's `/Rect`, page space on a 300 pt page.
@@ -85,7 +85,7 @@ fn signed_pdf() -> Vec<u8> {
 
 fn render(bytes: Vec<u8>, mode: WidgetsWithoutAp) -> RenderedPage {
     let doc = Document::from_bytes(bytes).expect("the fixture loads");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     let options = RenderOptions::default().with_widgets_without_ap(mode);
     render_page_with_view(&doc.view(), &pages[0], 1.0, &options).expect("the page renders")
 }
@@ -107,7 +107,7 @@ fn ink_in(page: &RenderedPage, [x0, y0, x1, y1]: [u32; 4]) -> Vec<(u32, u32, u8,
 }
 
 /// The view-time appearance core synthesizes for the fixture's widget.
-fn synthesized(bytes: Vec<u8>) -> pdfcer_core::widget_draw::SynthesizedAppearance {
+fn synthesized(bytes: Vec<u8>) -> pdfcer_forms::widget_draw::SynthesizedAppearance {
     let doc = Document::from_bytes(bytes).expect("the fixture loads");
     let view = doc.view();
     WidgetAppearances::read(&view)

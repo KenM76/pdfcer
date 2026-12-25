@@ -20,12 +20,12 @@
 //! orders. These assert on the emitted **numbers**, which is the only place
 //! the choice exists.
 
-use pdfcer_core::annot_author::{
+use pdfcer_forms::annot_author::{
     Color, MarkupSpec, Quad, RedactSpec, TextMarkupKind, build_appearance, build_appearance_with,
     build_redact_mark, build_redact_mark_with,
 };
-use pdfcer_core::object::Object;
-use pdfcer_core::settings::QuadPointOrder;
+use pdfcer_model::object::Object;
+use pdfcer_settings::QuadPointOrder;
 
 /// A quad whose four corners are all distinct, so any permutation is
 /// detectable. A square would make two orders indistinguishable on two of the
@@ -39,7 +39,7 @@ fn quad() -> Quad {
     }
 }
 
-fn quad_points(annot: &pdfcer_core::object::Dict) -> Vec<f64> {
+fn quad_points(annot: &pdfcer_model::object::Dict) -> Vec<f64> {
     match annot.get(b"QuadPoints") {
         Some(Object::Array(a)) => a
             .iter()
@@ -136,7 +136,7 @@ fn redaction_marks_honour_the_same_setting() {
         quads: q,
         fill: None,
         overlay_text: None,
-        quadding: pdfcer_core::vartext::Quadding::default(),
+        quadding: pdfcer_fonts::vartext::Quadding::default(),
     };
     let reading = quad_points(&build_redact_mark_with(&spec, QuadPointOrder::ReadingOrder).annot);
     let ccw = quad_points(&build_redact_mark_with(&spec, QuadPointOrder::Counterclockwise).annot);
@@ -169,10 +169,8 @@ fn the_setting_round_trips_through_the_settings_file() {
         ("counterclockwise", QuadPointOrder::Counterclockwise),
     ] {
         let mut notes = Vec::new();
-        let settings = pdfcer_core::settings::Settings::parse(
-            &format!("quad_point_order = {token}\n"),
-            &mut notes,
-        );
+        let settings =
+            pdfcer_settings::Settings::parse(&format!("quad_point_order = {token}\n"), &mut notes);
         assert_eq!(
             settings.quad_point_order, expected,
             "token {token:?} must parse"
@@ -186,8 +184,7 @@ fn the_setting_round_trips_through_the_settings_file() {
     // An unrecognised value must be reported, not silently accepted — the
     // operator asked for something and pdfcer did something else.
     let mut notes = Vec::new();
-    let settings =
-        pdfcer_core::settings::Settings::parse("quad_point_order = widdershins\n", &mut notes);
+    let settings = pdfcer_settings::Settings::parse("quad_point_order = widdershins\n", &mut notes);
     assert_eq!(
         settings.quad_point_order,
         QuadPointOrder::default(),

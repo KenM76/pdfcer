@@ -8,14 +8,14 @@
     clippy::indexing_slicing
 )] // tests
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::font_embed_missing::*;
-use crate::font_unembed::PdfaClaim;
-use crate::fontdata::{self, BaseEncoding, Std14};
-use crate::fontinfo::{EmbeddingPermission, Program, ProgramKey};
-use crate::object::{Dict, Name, Object};
-use crate::writer::SaveOptions;
+use pdfcer_fonts::fontdata::{self, BaseEncoding, Std14};
+use pdfcer_fonts::fontinfo::{EmbeddingPermission, Program, ProgramKey};
+use pdfcer_fontsub::font_embed_missing::*;
+use pdfcer_fontsub::font_unembed::PdfaClaim;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// An edit session over a fixture's bytes; shared with `font_unembed_tests`.
 pub(super) fn session(bytes: &[u8]) -> EditSession {
@@ -178,7 +178,7 @@ fn attaching_writes_two_objects_and_touches_nothing_else() {
 
     // And the result really is embedded, from a fresh parse.
     let reopened = Document::from_bytes(bytes).expect("output parses");
-    let inv = crate::fontinfo::inventory(&reopened.view());
+    let inv = pdfcer_fonts::fontinfo::inventory(&reopened.view());
     assert_eq!(
         inv.fonts
             .iter()
@@ -274,7 +274,7 @@ fn partial_success_is_reported_per_font() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("saves");
     let reopened = Document::from_bytes(bytes).expect("output parses");
-    let inv = crate::fontinfo::inventory(&reopened.view());
+    let inv = pdfcer_fonts::fontinfo::inventory(&reopened.view());
     assert_eq!(
         inv.fonts
             .iter()
@@ -564,7 +564,7 @@ fn the_written_objects_match_tables_122_and_127() {
         .slice(stream.data_span)
         .expect("staged bytes are reachable")
         .to_vec();
-    let decoded = crate::filters::decode_stream(&stream.dict, &raw).expect("decodes");
+    let decoded = pdfcer_model::filters::decode_stream(&stream.dict, &raw).expect("decodes");
     assert_eq!(decoded, DONOR, "what was embedded is what was supplied");
 }
 
@@ -589,7 +589,7 @@ fn a_pdfa_document_is_not_gated() {
 ///
 /// The fixture's xref stream is object 6 while its `/Size` is 6 and its
 /// `/Index` omits it, so every source
-/// [`Document::next_object_number`](crate::document::Document::next_object_number)
+/// [`Document::next_object_number`](pdfcer_model::document::Document::next_object_number)
 /// consulted before this was fixed answered 5 and it handed out **6**.
 /// The session wrote the font program there; the writer then wrote its
 /// own section over the top, later in the file. The result parsed,
@@ -618,7 +618,7 @@ fn a_created_object_never_collides_with_the_cross_reference_stream() {
 
     let reopened = Document::from_bytes(bytes).expect("output parses");
     let view = reopened.view();
-    let inv = crate::fontinfo::inventory(&view);
+    let inv = pdfcer_fonts::fontinfo::inventory(&view);
     let font = inv.fonts.first().expect("the font is still there");
     let Program::Embedded(program) = &font.program else {
         panic!(

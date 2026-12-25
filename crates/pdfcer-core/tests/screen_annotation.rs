@@ -8,12 +8,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::annot_author::{MediaTempAccess, ScreenSpec, ScreenTrigger};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{MediaTempAccess, ScreenSpec, ScreenTrigger};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn one_page_pdf() -> Vec<u8> {
     let bodies = [
@@ -148,7 +148,7 @@ fn a_screen_carries_the_whole_viable_rendition_chain() {
     assert_eq!(name(&st.dict, b"Subtype"), b"video/mp4");
     let raw = st.data_span.slice(doc.bytes()).unwrap();
     assert_eq!(
-        pdfcer_core::filters::flate::decode(raw, None).unwrap(),
+        pdfcer_model::filters::flate::decode(raw, None).unwrap(),
         CLIP
     );
 

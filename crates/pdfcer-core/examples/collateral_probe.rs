@@ -89,11 +89,11 @@
 //! claim that file makes falsifiable. Wholly synthetic, byte-authored,
 //! `LEGAL.md` §5 category (a).
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::font_unembed::UnembedRequest;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fontsub::font_unembed::UnembedRequest;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::SaveOptions;
 
 /// Where the generated fixtures live, relative to `pdfcer-core`'s manifest.
 const DIR: &str = concat!(
@@ -117,7 +117,7 @@ struct Row {
 /// something a caller can observe in **any** profile — which is the entire
 /// reason this probe exists rather than a `cargo test` run.
 fn walks_now(session: &EditSession) -> String {
-    match pdfcer_core::page_tree::pages_in(&session.graph()) {
+    match pdfcer_model::page_tree::pages_in(&session.graph()) {
         Ok(p) => format!("yes ({})", p.len()),
         Err(e) => format!("NO ({e:?})"),
     }
@@ -134,7 +134,7 @@ fn walks_now(session: &EditSession) -> String {
 fn saves_and_reloads(session: &EditSession) -> String {
     match session.to_full_bytes(&SaveOptions::identity()) {
         Ok((bytes, _)) => match Document::from_bytes(bytes.clone()) {
-            Ok(d) => match pdfcer_core::page_tree::pages_in(d.view().graph()) {
+            Ok(d) => match pdfcer_model::page_tree::pages_in(d.view().graph()) {
                 Ok(p) => format!("yes ({} pg, {} B)", p.len(), bytes.len()),
                 Err(e) => format!("★ NO PAGE TREE ({e:?})"),
             },
@@ -213,7 +213,7 @@ fn show<T, E: std::fmt::Display>(r: Result<T, E>, ok: impl FnOnce(T) -> String) 
 /// silently dropped would make every ce-dimension row report
 /// `DimensionNotFound` — a NOT-REPRODUCED answer produced by the probe's own
 /// bug rather than by a guard, which is the worst outcome this file can have.
-fn first_dimension(session: &EditSession) -> Option<pdfcer_core::dimension::DimensionId> {
+fn first_dimension(session: &EditSession) -> Option<pdfcer_dimension::DimensionId> {
     session
         .dimensions()
         .dimension_model()

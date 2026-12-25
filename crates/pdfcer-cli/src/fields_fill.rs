@@ -60,7 +60,7 @@ pub(crate) fn cmd_fill_field(
     // Model the form once up front to know each field's type. The session is
     // still at the base revision here, so the model is the file as loaded;
     // each fill re-reads through the overlay, so later fills see earlier ones.
-    let Some(form) = pdfcer_core::forms::parse_acroform(&session.graph()) else {
+    let Some(form) = pdfcer_forms::forms::parse_acroform(&session.graph()) else {
         eprintln!(
             "pdfcer: {}: the document has no interactive form",
             input.display()
@@ -105,7 +105,7 @@ pub(crate) struct TextFillPolicy {
     pub(crate) downgrade_rich_text: bool,
     /// `--rich-text`: a rich-text field's VALUE is `/RV`, and `/V` is its
     /// plain text joined this way.
-    pub(crate) rich_text: Option<pdfcer_core::richtext::FlatText>,
+    pub(crate) rich_text: Option<pdfcer_forms::richtext::FlatText>,
     /// `--rich-style-precedence`; `None` = the stored setting.
     pub(crate) rich_style_precedence: Option<RichStylePrecedenceArg>,
     pub(crate) store_password_values: bool,
@@ -124,11 +124,11 @@ pub(crate) enum RichStylePrecedenceArg {
 
 impl RichStylePrecedenceArg {
     /// The core setting this word names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::richtext::RichStylePrecedence {
+    pub(crate) const fn to_core(self) -> pdfcer_forms::richtext::RichStylePrecedence {
         match self {
-            Self::RichStyleFirst => pdfcer_core::richtext::RichStylePrecedence::RichStyleFirst,
+            Self::RichStyleFirst => pdfcer_forms::richtext::RichStylePrecedence::RichStyleFirst,
             Self::DefaultAppearanceFirst => {
-                pdfcer_core::richtext::RichStylePrecedence::DefaultAppearanceFirst
+                pdfcer_forms::richtext::RichStylePrecedence::DefaultAppearanceFirst
             }
         }
     }
@@ -143,7 +143,7 @@ pub(crate) fn apply_rich_style_precedence(
     let precedence = arg.map_or_else(
         || {
             let (settings, report) =
-                pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+                pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
             report_settings(&report);
             settings.rich_style_precedence
         },
@@ -156,12 +156,12 @@ pub(crate) fn apply_rich_style_precedence(
 /// `Ok(true)` means a password field's value was withheld from the file.
 fn fill_one(
     session: &mut pdfcer_core::edit::EditSession,
-    form: &pdfcer_core::forms::AcroForm,
+    form: &pdfcer_forms::forms::AcroForm,
     name: &str,
     value: &str,
     policy: TextFillPolicy,
 ) -> Result<bool, pdfcer_core::edit::EditError> {
-    use pdfcer_core::forms::FieldType;
+    use pdfcer_forms::forms::FieldType;
     let field = form.field_by_name(name);
     match field.and_then(|f| f.field_type) {
         Some(FieldType::Button) => {
@@ -191,7 +191,7 @@ fn fill_one(
         // cannot pass): the flag must not change a field with nothing to
         // lose. Without the flag, `fill_text_field` refuses rich text.
         _ if policy.downgrade_rich_text
-            && field.is_some_and(pdfcer_core::forms::Field::is_rich_text) =>
+            && field.is_some_and(pdfcer_forms::forms::Field::is_rich_text) =>
         {
             // Announced before the write, so a batch that later aborts still
             // shows which field was about to lose formatting.
@@ -207,7 +207,7 @@ fn fill_one(
             Ok(false)
         }
         _ if policy.rich_text.is_some()
-            && field.is_some_and(pdfcer_core::forms::Field::is_rich_text) =>
+            && field.is_some_and(pdfcer_forms::forms::Field::is_rich_text) =>
         {
             let flat = policy.rich_text.unwrap_or_default();
             let out = session
@@ -234,7 +234,7 @@ fn fill_one(
 
 /// Names, per field, the rich-text markup not drawn and the fonts
 /// substituted (rule 4: the CLI prints what it inferred).
-fn disclose_rich_notes(name: &str, notes: &pdfcer_core::field_display::DisplayNotes) {
+fn disclose_rich_notes(name: &str, notes: &pdfcer_forms::field_display::DisplayNotes) {
     if !notes.rich_ignored.is_empty() {
         eprintln!(
             "pdfcer: {name}: rich-text markup ignored (its text is drawn in the surrounding style): {}",
@@ -283,7 +283,7 @@ pub(crate) fn cmd_password_values(input: &Path) -> u8 {
         }
     };
     let scan =
-        pdfcer_core::password_history::scan_stored_password_values(&bytes, open_document_bytes);
+        pdfcer_attach::password_history::scan_stored_password_values(&bytes, open_document_bytes);
     let last = scan.revisions.saturating_sub(1);
     for s in &scan.stored {
         println!(
@@ -324,7 +324,8 @@ pub(crate) fn cmd_purge_password_values(
     output: &Path,
     invalidate_signatures: bool,
 ) -> u8 {
-    use pdfcer_core::{password_history::scan_stored_password_values, writer::SaveOptions};
+    use pdfcer_attach::password_history::scan_stored_password_values;
+    use pdfcer_model::writer::SaveOptions;
     let (_source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
         Err(code) => return code,
@@ -408,7 +409,7 @@ fn disclose_password_history(source: &[u8], password_fields: &[String]) {
         return;
     }
     let scan =
-        pdfcer_core::password_history::scan_stored_password_values(source, open_document_bytes);
+        pdfcer_attach::password_history::scan_stored_password_values(source, open_document_bytes);
     for name in password_fields {
         let revisions: Vec<String> = scan
             .stored

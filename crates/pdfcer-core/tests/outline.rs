@@ -1,5 +1,5 @@
 //! Integration tests for the document-outline reader
-//! ([`pdfcer_core::outline`], ISO 32000-1 §12.3.3 / §12.3.2).
+//! ([`pdfcer_annot::outline`], ISO 32000-1 §12.3.3 / §12.3.2).
 //!
 //! ## Why these exist alongside the module's own unit tests
 //!
@@ -21,11 +21,11 @@
 //! project's standing bar for a test: a failure should name the mistake,
 //! not just report that outlines are wrong.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::outline::{
+use pdfcer_annot::outline::{
     DestView, Destination, MAX_OUTLINE_DEPTH, Outline, RemoteTarget, read_outline,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 
 /// Load a fixture and read its outline.
 ///

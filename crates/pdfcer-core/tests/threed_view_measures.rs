@@ -2,14 +2,14 @@
 //! losing what pdfcer does not edit (ISO 32000-2 §13.6.4 Table 315 `/MA`,
 //! §13.6.7.3). Synthetic documents only.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::threed::{
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::{SaveOptions, save_full};
+use pdfcer_threed::{
     ThreeDEmbedError, ThreeDLighting, ThreeDMeasureKind, ThreeDMeasurement, ThreeDRenderMode,
     ThreeDRenderModeKind, ThreeDSavedView, extract_3d, list_3d, saved_3d_views,
 };
-use pdfcer_core::writer::{SaveOptions, save_full};
 
 const ANNOT: ObjId = ObjId::new(4, 0);
 const STREAM: ObjId = ObjId::new(5, 0);

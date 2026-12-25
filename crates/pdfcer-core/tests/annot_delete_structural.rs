@@ -48,11 +48,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::ObjId;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::page_tree;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -71,17 +71,17 @@ fn annots_of_page(s: &EditSession, page_index: usize) -> Vec<ObjId> {
     let g = s.graph();
     let pages = page_tree::pages_in(&g).expect("a page tree");
     let page = &pages[page_index];
-    let Some(pdfcer_core::object::Object::Dict(d)) = g.value(page.id) else {
+    let Some(pdfcer_model::object::Object::Dict(d)) = g.value(page.id) else {
         return Vec::new();
     };
-    let Some(pdfcer_core::object::Object::Array(items)) =
+    let Some(pdfcer_model::object::Object::Array(items)) =
         d.get(b"Annots").map(|o| g.resolve(o).clone())
     else {
         return Vec::new();
     };
     items
         .iter()
-        .filter_map(pdfcer_core::object::Object::as_reference)
+        .filter_map(pdfcer_model::object::Object::as_reference)
         .collect()
 }
 

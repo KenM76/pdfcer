@@ -4,10 +4,10 @@
 //! `/StructParents` is dropped, and a link to a page left behind loses its
 //! destination instead of dragging the page in as a phantom.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::pageops::InsertPosition;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 fn build(objects: &[(u32, &str)]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();

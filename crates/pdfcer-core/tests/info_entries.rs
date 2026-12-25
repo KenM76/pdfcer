@@ -1,12 +1,12 @@
 //! `/Info` entries of any name, and the XMP packet kept in step with them
 //! (`Pass 660.0`, pdfcer-gui request G266). Fixtures are built here.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     EditError, EditSession, InfoField, InfoKeyProblem, InfoValue, ReservedInfoKey, SignedPacket,
     XmpMirror, XmpSkip, XmpSync, XmpSyncOptions,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 
 const PDFAID: &str = " xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\"";
 

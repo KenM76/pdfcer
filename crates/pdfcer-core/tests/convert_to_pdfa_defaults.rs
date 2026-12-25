@@ -3,16 +3,16 @@
 //! the output intent does not cover gets a `/Default*` from a supplied
 //! profile in every resource dictionary (ISO 32000-2 §8.6.5.6, `DEF-4`).
 
-use pdfcer_core::color::RenderingIntent;
-use pdfcer_core::document::Document;
+use pdfcer_color::color::RenderingIntent;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::preflight::{
     PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaLevel, Severity,
 };
 use pdfcer_core::prepress::{
     ColourConverter, ColourSource, ColourTransform, ConvertFailure, ConvertedColour,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
 
 fn fixture(name: &str) -> Vec<u8> {
     let path = format!(
@@ -88,7 +88,7 @@ fn cs5(report: &PdfaConversionReport) -> bool {
 
 /// The `/ColorSpace` of object `id`'s resources (`id` itself when it is the
 /// resource dictionary).
-fn colour_spaces(s: &EditSession, id: u32, own: bool) -> pdfcer_core::object::Dict {
+fn colour_spaces(s: &EditSession, id: u32, own: bool) -> pdfcer_model::object::Dict {
     let view = s.view();
     let obj = view
         .graph()
@@ -368,7 +368,7 @@ fn decoded(s: &EditSession, num: u32) -> String {
         panic!("object {num} is not a stream");
     };
     let raw = view.slice(st.data_span).expect("stream data");
-    let bytes = pdfcer_core::filters::decode_stream(&st.dict, raw).expect("decodes");
+    let bytes = pdfcer_model::filters::decode_stream(&st.dict, raw).expect("decodes");
     String::from_utf8(bytes).expect("ascii content")
 }
 

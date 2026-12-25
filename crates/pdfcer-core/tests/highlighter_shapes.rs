@@ -6,12 +6,12 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::annot_author::{self, Color, MarkupSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, MarkupOptions, ResizeOptions};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{self, Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 fn session() -> EditSession {
     let p: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -16,14 +16,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::{Color, MarkupSpec, StampName, StampStyle, TextAnnotSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::{self, Rect};
-use pdfcer_core::vartext::{Quadding, TextColor};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::{Color, MarkupSpec, StampName, StampStyle, TextAnnotSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::{RenderOptions, render_page_with};
 
 /// A one-page, classic-xref document with a blank page.
@@ -152,7 +152,7 @@ fn dark(pixmap: &pdfcer_render::tiny_skia::Pixmap) -> usize {
 
 /// Author `spec` on a blank page, save incrementally, and reload as a
 /// fresh document — the R44 "nothing pdfcer-private survives" boundary.
-fn author_text_and_reload(spec: &TextAnnotSpec) -> (Document, pdfcer_core::page_tree::Page) {
+fn author_text_and_reload(spec: &TextAnnotSpec) -> (Document, pdfcer_model::page_tree::Page) {
     let mut session = EditSession::new(blank_page_doc());
     session
         .annotations_mut()
@@ -241,9 +241,9 @@ fn bare_standard14_font_dict_renders_with_no_embedded_program() {
     });
 
     // Walk to the appearance stream's font dict and assert it is program-free.
-    let annots = pdfcer_core::annot::page_annotations(&reloaded, page.id);
+    let annots = pdfcer_annot::annot::page_annotations(&reloaded, page.id);
     let ap_id = match &annots[0].appearance {
-        pdfcer_core::annot::Appearance::Normal {
+        pdfcer_annot::annot::Appearance::Normal {
             stream_id: Some(id),
         } => *id,
         other => panic!("expected a normal appearance stream, got {other:?}"),
@@ -281,8 +281,8 @@ fn bare_standard14_font_dict_renders_with_no_embedded_program() {
 /// may introduce) to the font dictionary.
 fn resolve_font_dict<'a>(
     doc: &'a Document,
-    ap_dict: &'a pdfcer_core::object::Dict,
-) -> &'a pdfcer_core::object::Dict {
+    ap_dict: &'a pdfcer_model::object::Dict,
+) -> &'a pdfcer_model::object::Dict {
     let resources = ap_dict.get(b"Resources").unwrap().as_dict().unwrap();
     let fonts = resources.get(b"Font").unwrap().as_dict().unwrap();
     let helv = fonts.get(b"Helv").unwrap();
@@ -337,7 +337,7 @@ fn authored_sticky_note_marker_paints_but_popup_does_not() {
             urx: 110.0,
             ury: 80.0,
         },
-        icon: pdfcer_core::annot_author::StickyIcon::Note,
+        icon: pdfcer_forms::annot_author::StickyIcon::Note,
         contents: "hidden note body".to_owned(),
         color: Color::Rgb(1.0, 0.9, 0.2),
         open: false,
@@ -361,7 +361,7 @@ fn authored_sticky_note_marker_paints_but_popup_does_not() {
 
 #[test]
 fn authored_highlight_paints_with_multiply_and_survives_reload() {
-    use pdfcer_core::annot_author::{Quad, TextMarkupKind};
+    use pdfcer_forms::annot_author::{Quad, TextMarkupKind};
 
     let mut session = EditSession::new(blank_page_doc());
     session

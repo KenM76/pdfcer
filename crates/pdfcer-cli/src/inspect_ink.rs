@@ -66,8 +66,8 @@ pub(crate) fn open_selected(
     pages_spec: &str,
 ) -> Result<
     (
-        pdfcer_core::document::Document,
-        Vec<pdfcer_core::page_tree::Page>,
+        pdfcer_model::document::Document,
+        Vec<pdfcer_model::page_tree::Page>,
         Vec<usize>,
         pdfcer_render::RenderOptions,
     ),
@@ -80,7 +80,7 @@ pub(crate) fn open_selected(
             return Err(exit_code_for_doc(&err));
         }
     };
-    let page_list = match pdfcer_core::page_tree::pages(&doc) {
+    let page_list = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -95,7 +95,7 @@ pub(crate) fn open_selected(
         }
     };
     let (settings, settings_report) =
-        pdfcer_core::settings::Settings::load(pdfcer_core::settings::resolve_store());
+        pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
     let options = pdfcer_render::RenderOptions::default()
         .with_page_blend_space_source(settings.page_blend_space_source)

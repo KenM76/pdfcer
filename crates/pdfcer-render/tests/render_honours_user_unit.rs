@@ -6,8 +6,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Page, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Page, Rect};
 use pdfcer_render::display_list::record_page;
 use pdfcer_render::{
     MAX_PIXMAP_EDGE, RenderError, RenderOptions, RenderedPage, render_page_region, render_page_with,

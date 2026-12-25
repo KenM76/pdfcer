@@ -2,12 +2,12 @@
 //! pdfcer cannot redraw faithfully is refused unless the caller opts into a
 //! plain redraw, and `font_size` reaches `/DA`.
 
-use pdfcer_core::annot_author::{Color, TextAnnotSpec};
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, TextAnnotStyle};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{Color, TextAnnotSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 
 /// A `/FreeText` at object 4. `ap` is its `/AP /N` content (object 5), or
 /// `None` for no appearance; `extra` is spliced into the dictionary.
@@ -45,7 +45,7 @@ fn recolour(redraw_as_plain: bool) -> TextAnnotStyle {
 }
 
 /// The saved annotation dictionary and its `/AP /N` bytes.
-fn saved(s: &EditSession) -> (pdfcer_core::object::Dict, String) {
+fn saved(s: &EditSession) -> (pdfcer_model::object::Dict, String) {
     let bytes = s.to_full_bytes(&SaveOptions::identity()).expect("save").0;
     let doc = Document::from_bytes(bytes).expect("re-parse");
     let Object::Dict(annot) = doc.get(ID).expect("annotation").value.clone() else {
@@ -142,10 +142,10 @@ trailer << /Size 4 /Root 1 0 R >>\n"
                     ury: 90.0,
                 },
                 text: "short".to_owned(),
-                font: pdfcer_core::fontdata::Std14::Helvetica,
+                font: pdfcer_fonts::fontdata::Std14::Helvetica,
                 font_size: 12.0,
-                color: pdfcer_core::vartext::TextColor::Gray(0.0),
-                quadding: pdfcer_core::vartext::Quadding::Left,
+                color: pdfcer_fonts::vartext::TextColor::Gray(0.0),
+                quadding: pdfcer_fonts::vartext::Quadding::Left,
                 multiline: false,
                 border: None,
                 border_width: 1.0,

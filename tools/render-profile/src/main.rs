@@ -86,9 +86,9 @@ mod bands;
 
 use std::time::Instant;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::view::DocumentView;
 use pdfcer_render::profile::Ablation;
 use pdfcer_render::{RenderOptions, profile, render_page_with_view};
 

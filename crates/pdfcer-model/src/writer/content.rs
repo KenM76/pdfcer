@@ -13,7 +13,7 @@
 //! 1. [`ContentBuilder`] — **authoring**. A stateful appender that emits
 //!    path-construction, path-painting, graphics-state and colour
 //!    operators for a *new* content stream (the appearance generator in
-//!    `pdfcer_core::annot_author` is its first and only Pass-6.1 consumer). It
+//!    `pdfcer_forms::annot_author` is its first and only Pass-6.1 consumer). It
 //!    is deliberately a low-level primitive: it emits exactly the tokens
 //!    asked for, in the order asked for, and it is the caller's job to
 //!    respect the W-E ordering constraint (colour + graphics-state before
@@ -203,7 +203,7 @@ impl ContentBuilder {
     ///
     /// The composition escape hatch, for splicing in a fragment some other
     /// generator produced — the case it exists for is baking a
-    /// `pdfcer_core::vartext::build_variable_text` block (a form field's value,
+    /// `pdfcer_fonts::vartext::build_variable_text` block (a form field's value,
     /// a redaction's `/OverlayText`) into a larger stream, where
     /// re-emitting the text through this builder would mean a SECOND text
     /// layout implementation in the binary.

@@ -9,12 +9,12 @@
 
 use std::collections::BTreeMap;
 
-use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::object::{Dict, Name, ObjId, Object};
-use pdfcer_core::writer::serialize::write_object;
-use pdfcer_core::writer::xref_out::{write_classic_table, write_classic_tail};
-use pdfcer_core::writer::{IdentityEncoder, TrailingEol, XrefEntryEol, fileid};
-use pdfcer_core::xref::XrefEntry;
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::writer::serialize::write_object;
+use pdfcer_model::writer::xref_out::{write_classic_table, write_classic_tail};
+use pdfcer_model::writer::{IdentityEncoder, TrailingEol, XrefEntryEol, fileid};
+use pdfcer_model::xref::XrefEntry;
 
 use crate::imposition::Rect;
 
@@ -515,7 +515,7 @@ fn write_sheet(
 /// `q a 0 0 d e f cm /Im0 Do Q`: the image's unit square onto its rectangle,
 /// converted from top-left/y-down to PDF user space (§8.3.2.3).
 fn placement_content(sheet: &RasterSheet<'_>) -> Vec<u8> {
-    use pdfcer_core::writer::content::emit_number;
+    use pdfcer_model::writer::content::emit_number;
     let r = sheet.image_rect_pt();
     let bottom = sheet.size_pt.1 - r.y - r.height;
     let mut content = Vec::new();

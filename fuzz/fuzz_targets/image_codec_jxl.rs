@@ -1,5 +1,5 @@
 //! Fuzz target: the **JXLDecode adapter**
-//! (`pdfcer_core::image_codec::decode_image` over a `/JXLDecode` dict).
+//! (`pdfcer_image_codec::decode_image` over a `/JXLDecode` dict).
 //!
 //! `jxl-oxide` is fuzzed upstream; the target aims at pdfcer's glue: the
 //! header ceilings checked before `render_frame`, the decoder's
@@ -19,12 +19,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 #[path = "../decode_limits.rs"]
 mod decode_limits;
 
 use decode_limits::decode_image;
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_model::object::{Dict, Name, Object};
 
 fn empty_document() -> Document {
     let body = b"%PDF-1.7\n\

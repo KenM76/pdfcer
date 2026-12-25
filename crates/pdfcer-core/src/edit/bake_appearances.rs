@@ -3,8 +3,8 @@
 
 use super::{EditError, EditSession};
 #[cfg(doc)]
-use crate::annot_author;
-use crate::annot_author::FreeTextC;
+use pdfcer_forms::annot_author;
+use pdfcer_forms::annot_author::FreeTextC;
 pub use pdfcer_vector::verbs::bake_appearances::{
     BakeAppearancesOutcome, BakedAppearance, SkippedAppearance,
 };

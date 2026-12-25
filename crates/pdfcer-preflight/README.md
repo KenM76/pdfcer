@@ -5,7 +5,7 @@ pass (PDF/A, PDF/UA and PDF/X requirement rows, image resolution, inks,
 hairlines, total area coverage, transparency, fonts), the findings and their
 text and JSON reports, plus the transparency scan, the PDF/A claim reader and
 the value types describing fixups. `pdfcer-core` re-exports it as
-`pdfcer_core::preflight` and `pdfcer_core::transparency`, and its edit session
+`pdfcer_core::preflight` and `pdfcer_preflight::transparency`, and its edit session
 applies the fixups.
 
 Part of [pdfcer](https://github.com/KenM76/pdfcer), an MIT-licensed PDF engine

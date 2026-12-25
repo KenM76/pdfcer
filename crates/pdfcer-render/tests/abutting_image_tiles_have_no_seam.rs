@@ -25,8 +25,8 @@
 //! does not need it: two abutting images reproduce the artefact exactly, and
 //! a synthetic pair pins the property rather than one file's appearance.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, render_page_with};
 
 /// Two 1×1 opaque-red images, each placed as a 100×20 pt tile spanning the

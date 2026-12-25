@@ -10,15 +10,15 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::content::ContentStream;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{
     EditError, EditOptions, EditRequest, FollowerDisposition, NotFoundReason, edit_text,
 };
-use pdfcer_core::text_extract::{ExtractOptions, extract_page};
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page};
 
 /// Pins as the generator prints them: the first show operator of a line.
 const LINE_700: (usize, usize) = (55, 11); // `(Driver) Tj`

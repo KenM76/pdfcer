@@ -29,14 +29,14 @@
 //! already calls it; this verb re-bakes the same annotation family and did
 //! not. A capability present on one route of two.
 
-use pdfcer_core::annot::StampSizeSource;
-use pdfcer_core::annot_author::{
+use pdfcer_annot::annot::StampSizeSource;
+use pdfcer_core::edit::{EditError, EditSession, TextAnnotStyle};
+use pdfcer_forms::annot_author::{
     Color, StampFit, StampLabelFit, StampName, StampStyle, TextAnnotSpec,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession, TextAnnotStyle};
-use pdfcer_core::object::{Name, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::page_tree::Rect;
 
 const LABEL: &str = "APPROVED FOR CONSTRUCTION";
 
@@ -77,7 +77,7 @@ fn rect(width: f64) -> Rect {
 
 /// A session holding one page with one stamp, labelled [`LABEL`] at 12 pt in
 /// a box wide enough to hold it.
-fn session_with_stamp(width: f64) -> (EditSession, pdfcer_core::object::ObjId) {
+fn session_with_stamp(width: f64) -> (EditSession, pdfcer_model::object::ObjId) {
     let doc = Document::from_bytes(one_page()).expect("fixture loads");
     let mut session = EditSession::new(doc);
     let id = session
@@ -97,7 +97,7 @@ fn session_with_stamp(width: f64) -> (EditSession, pdfcer_core::object::ObjId) {
 }
 
 /// The baked `Tf` size in an annotation's appearance stream.
-fn baked_size(session: &EditSession, annot_id: pdfcer_core::object::ObjId) -> f64 {
+fn baked_size(session: &EditSession, annot_id: pdfcer_model::object::ObjId) -> f64 {
     let params = session
         .annotations()
         .stamp_label_parameters(annot_id)
@@ -261,7 +261,7 @@ fn a_font_size_is_refused_on_a_sticky_note() {
             0,
             &TextAnnotSpec::Sticky {
                 rect: rect(20.0),
-                icon: pdfcer_core::annot_author::StickyIcon::Note,
+                icon: pdfcer_forms::annot_author::StickyIcon::Note,
                 contents: "hello".to_owned(),
                 color: Color::Rgb(1.0, 1.0, 0.0),
                 open: false,
@@ -327,28 +327,28 @@ fn a_placed_stamp_reports_its_label_and_size() {
 fn the_size_source_distinguishes_absent_from_unreadable() {
     let (session, _id) = session_with_stamp(350.0);
     let (bytes, _) = session
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .expect("the document saves");
     let doc = Document::from_bytes(bytes).expect("and re-opens");
 
     // The stamp, as it now sits in a file.
-    let stamp = pdfcer_core::page_tree::pages(&doc)
+    let stamp = pdfcer_model::page_tree::pages(&doc)
         .expect("pages")
         .first()
         .and_then(|page| {
-            pdfcer_core::annot::page_annotations(&doc, page.id)
+            pdfcer_annot::annot::page_annotations(&doc, page.id)
                 .into_iter()
                 .find(|a| a.subtype == b"Stamp")
         })
         .expect("the stamp is there");
-    let dict = match pdfcer_core::graph::ObjectGraph::value(&doc, stamp.id.expect("indirect")) {
+    let dict = match pdfcer_model::graph::ObjectGraph::value(&doc, stamp.id.expect("indirect")) {
         Some(Object::Dict(d)) => d.clone(),
         other => panic!("expected a dictionary, got {other:?}"),
     };
-    let source = pdfcer_core::view::StreamSource::Contiguous(doc.bytes());
+    let source = pdfcer_model::view::StreamSource::Contiguous(doc.bytes());
 
     // (0) As authored: `/DA` states it.
-    let stated = pdfcer_core::annot::stamp_label_parameters_in(&doc, source, &dict)
+    let stated = pdfcer_annot::annot::stamp_label_parameters_in(&doc, source, &dict)
         .expect("pdfcer drew this stamp");
     assert_eq!(stated.size_source, StampSizeSource::DeclaredInDa);
     assert_eq!(stated.size, 12.0);
@@ -358,7 +358,7 @@ fn the_size_source_distinguishes_absent_from_unreadable() {
     //     and that is not an anomaly.
     let mut without_da = dict.clone();
     without_da.remove(b"DA");
-    let recovered = pdfcer_core::annot::stamp_label_parameters_in(&doc, source, &without_da)
+    let recovered = pdfcer_annot::annot::stamp_label_parameters_in(&doc, source, &without_da)
         .expect("the picture still knows");
     assert_eq!(
         recovered.size_source,
@@ -370,7 +370,7 @@ fn the_size_source_distinguishes_absent_from_unreadable() {
     //     completely different thing to tell the operator.
     let mut bad_da = dict;
     bad_da.insert(Name::from(b"DA"), Object::String(b"0 g".to_vec()));
-    let unreadable = pdfcer_core::annot::stamp_label_parameters_in(&doc, source, &bad_da)
+    let unreadable = pdfcer_annot::annot::stamp_label_parameters_in(&doc, source, &bad_da)
         .expect("still recoverable");
     assert_eq!(unreadable.size_source, StampSizeSource::DaUnreadable);
     assert_eq!(unreadable.size, 12.0, "still recoverable, still an anomaly");
@@ -389,7 +389,7 @@ fn a_non_stamp_has_no_stamp_parameters() {
             0,
             &TextAnnotSpec::Sticky {
                 rect: rect(20.0),
-                icon: pdfcer_core::annot_author::StickyIcon::Note,
+                icon: pdfcer_forms::annot_author::StickyIcon::Note,
                 contents: "hello".to_owned(),
                 color: Color::Rgb(1.0, 1.0, 0.0),
                 open: false,

@@ -11,9 +11,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::optimize::{OptimizeSettings, StreamAction};
+use pdfcer_model::document::Document;
 
 const ACTIONS: [&str; 18] = [
     "image(ppi=36,above=36)",

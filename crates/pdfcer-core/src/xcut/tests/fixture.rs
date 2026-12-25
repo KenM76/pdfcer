@@ -8,12 +8,12 @@
 //! stream reference, so a carry that rebuilds the dictionary from a list of
 //! keys it knows loses them.
 
-use crate::dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use crate::edit::EditSession;
-use crate::object::{Name, ObjId, Object};
 use crate::pageops::tests_support::{build_pdf, stream};
 use crate::vector::{AxisConstraint, Point};
 use crate::xcut::ObjectKind;
+use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_model::object::{Name, ObjId, Object};
 
 /// The sentinel string; it must survive every `Preserve` carry.
 pub(super) const SENTINEL: &str = "xcut-sentinel-7810";
@@ -183,7 +183,7 @@ fn objects(target: &str, parent: u32) -> Vec<(u32, String)> {
     .collect()
 }
 
-fn pdf(objects: &[(u32, String)]) -> crate::document::Document {
+fn pdf(objects: &[(u32, String)]) -> pdfcer_model::document::Document {
     let borrowed: Vec<(u32, &str)> = objects.iter().map(|(n, b)| (*n, b.as_str())).collect();
     build_pdf(&borrowed)
 }

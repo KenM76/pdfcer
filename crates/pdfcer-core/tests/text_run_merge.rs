@@ -15,17 +15,17 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, OcrPageLayer};
-use pdfcer_core::ocr::layer::OcrLayerOptions;
-use pdfcer_core::ocr::{OcrBlock, OcrBlockKind, OcrLine, OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
 use pdfcer_core::text_edit::{FormatError, MergeFit, MergeOptions, MergeSeparator};
-use pdfcer_core::text_extract::{self, ExtractOptions};
 use pdfcer_core::vector::{
     Bounds, Matrix, TextObject, VectorEditError, VectorObject, decompose_page, text_merge_refusal,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::OcrLayerOptions;
+use pdfcer_ocr::{OcrBlock, OcrBlockKind, OcrLine, OcrPage, RecognizedWord};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 const EPS: f64 = 1e-3;
 

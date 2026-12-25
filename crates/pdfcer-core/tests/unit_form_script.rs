@@ -1,4 +1,4 @@
-//! Tests for `pdfcer_core::form_script`, run against its public API.
+//! Tests for `pdfcer_forms::form_script`, run against its public API.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -6,7 +6,7 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::form_script::*;
+use pdfcer_forms::form_script::*;
 
 /// The canonical generated calculate call classifies, with its operands
 /// read out in source order.

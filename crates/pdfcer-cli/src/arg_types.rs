@@ -274,7 +274,7 @@ impl MeshFormat {
 
 /// Whether a structure dump includes stream data, and in what form.
 ///
-/// The shell mirror of `pdfcer_core::structure::StreamMode`. Deliberately a
+/// The shell mirror of `pdfcer_structure::structure::StreamMode`. Deliberately a
 /// separate type rather than a `ValueEnum` derive on the core enum: `clap` is a
 /// GUI-adjacent concern and `pdfcer-core` does not depend on it, which is the
 /// crate-separation invariant rather than a preference.
@@ -289,7 +289,7 @@ pub(crate) enum StreamDump {
     Decoded,
 }
 
-impl From<StreamDump> for pdfcer_core::structure::StreamMode {
+impl From<StreamDump> for pdfcer_structure::structure::StreamMode {
     fn from(v: StreamDump) -> Self {
         match v {
             StreamDump::Omit => Self::Omit,
@@ -299,7 +299,7 @@ impl From<StreamDump> for pdfcer_core::structure::StreamMode {
     }
 }
 
-/// The shell mirror of `pdfcer_core::ocr::layer::ExistingLayers`.
+/// The shell mirror of `pdfcer_ocr::layer::ExistingLayers`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum ExistingOcrArg {
     /// Take the earlier layer off and write the new one. The default.
@@ -310,7 +310,7 @@ pub(crate) enum ExistingOcrArg {
     Stack,
 }
 
-/// What `ocr` writes: `pdfcer_core::ocr::editable::OcrOutput`'s choice.
+/// What `ocr` writes: `pdfcer_ocr::editable::OcrOutput`'s choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum OcrOutputArg {
     /// Invisible text over an unchanged scan. The default.
@@ -319,7 +319,7 @@ pub(crate) enum OcrOutputArg {
     Editable,
 }
 
-/// `ocr --image-codec`: `pdfcer_core::ocr::editable::EditableImageCodec`.
+/// `ocr --image-codec`: `pdfcer_ocr::editable::EditableImageCodec`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum EditableCodecArg {
     /// JPEG for a JPEG scan, Flate for anything else. The default.
@@ -328,7 +328,7 @@ pub(crate) enum EditableCodecArg {
     Flate,
 }
 
-impl From<EditableCodecArg> for pdfcer_core::ocr::editable::EditableImageCodec {
+impl From<EditableCodecArg> for pdfcer_ocr::editable::EditableImageCodec {
     fn from(v: EditableCodecArg) -> Self {
         match v {
             EditableCodecArg::Match => Self::MatchSource,
@@ -337,7 +337,7 @@ impl From<EditableCodecArg> for pdfcer_core::ocr::editable::EditableImageCodec {
     }
 }
 
-impl From<ExistingOcrArg> for pdfcer_core::ocr::layer::ExistingLayers {
+impl From<ExistingOcrArg> for pdfcer_ocr::layer::ExistingLayers {
     fn from(v: ExistingOcrArg) -> Self {
         match v {
             ExistingOcrArg::Replace => Self::Replace,
@@ -413,7 +413,7 @@ impl ImageAlphaArg {
 
 /// `--compression` for [`Command::AddImage`].
 ///
-/// A `clap`-side mirror of [`pdfcer_core::image_import::ImageCompression`]
+/// A `clap`-side mirror of [`pdfcer_import::image_import::ImageCompression`]
 /// rather than a re-export, for the reason [`HandleArg`] gives: the core type
 /// is not a `ValueEnum`, and making it one would put a CLI-parsing concern
 /// into the GUI-free core crate. It also lets the CLI carry `--quality` as a
@@ -431,8 +431,8 @@ pub(crate) enum CompressionArg {
 
 impl CompressionArg {
     /// The core policy this argument selects.
-    pub(crate) fn policy(self, quality: u8) -> pdfcer_core::image_import::ImageCompression {
-        use pdfcer_core::image_import::ImageCompression;
+    pub(crate) fn policy(self, quality: u8) -> pdfcer_import::image_import::ImageCompression {
+        use pdfcer_import::image_import::ImageCompression;
         match self {
             Self::Passthrough => ImageCompression::Passthrough,
             Self::Lossless => ImageCompression::Lossless,
@@ -592,10 +592,10 @@ pub(crate) enum DimensionEndArg {
 
 impl DimensionEndArg {
     /// The core end this names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::dimension::DimensionEnd {
+    pub(crate) const fn to_core(self) -> pdfcer_dimension::DimensionEnd {
         match self {
-            DimensionEndArg::A => pdfcer_core::dimension::DimensionEnd::A,
-            DimensionEndArg::B => pdfcer_core::dimension::DimensionEnd::B,
+            DimensionEndArg::A => pdfcer_dimension::DimensionEnd::A,
+            DimensionEndArg::B => pdfcer_dimension::DimensionEnd::B,
         }
     }
 
@@ -773,7 +773,7 @@ pub(crate) enum ProducerArg {
 
 /// How the CLI reads a comma in a stored field value.
 ///
-/// Mirrors [`pdfcer_core::form_script::calc::CommaPolicy`]. Kept as its own
+/// Mirrors [`pdfcer_forms::form_script::calc::CommaPolicy`]. Kept as its own
 /// clap enum rather than deriving `ValueEnum` on the core type, so the core
 /// crate gains no CLI dependency — the GUI-core separation applies to
 /// argument parsing too.
@@ -788,7 +788,7 @@ pub(crate) enum CommaArg {
     Grouping,
 }
 
-impl From<CommaArg> for pdfcer_core::form_script::calc::CommaPolicy {
+impl From<CommaArg> for pdfcer_forms::form_script::calc::CommaPolicy {
     fn from(arg: CommaArg) -> Self {
         match arg {
             CommaArg::NotNumeric => Self::NotNumeric,
@@ -800,7 +800,7 @@ impl From<CommaArg> for pdfcer_core::form_script::calc::CommaPolicy {
 
 /// `--residual-scope` on `redact-apply` and `redact-offpage`.
 ///
-/// Mirrors [`pdfcer_core::redact::ResidualScope`]. Its own clap enum rather
+/// Mirrors [`pdfcer_redact::ResidualScope`]. Its own clap enum rather
 /// than a `ValueEnum` derive on the core type, so `pdfcer-core` gains no CLI
 /// dependency — the GUI-core separation applies to argument parsing too.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, clap::ValueEnum)]
@@ -818,7 +818,7 @@ pub(crate) enum ResidualScopeArg {
     WholeDocument,
 }
 
-impl From<ResidualScopeArg> for pdfcer_core::redact::ResidualScope {
+impl From<ResidualScopeArg> for pdfcer_redact::ResidualScope {
     fn from(arg: ResidualScopeArg) -> Self {
         match arg {
             ResidualScopeArg::MarkedOnly => Self::MarkedOnly,
@@ -1240,8 +1240,8 @@ pub(crate) enum QuadArg {
 
 impl QuadArg {
     /// The core quadding (text alignment) this word names.
-    pub(crate) fn to_quadding(self) -> pdfcer_core::vartext::Quadding {
-        use pdfcer_core::vartext::Quadding;
+    pub(crate) fn to_quadding(self) -> pdfcer_fonts::vartext::Quadding {
+        use pdfcer_fonts::vartext::Quadding;
         match self {
             Self::Left => Quadding::Left,
             Self::Center => Quadding::Center,
@@ -1271,8 +1271,8 @@ pub(crate) enum IconArg {
 
 impl IconArg {
     /// The core sticky-note icon this word names.
-    pub(crate) fn to_icon(self) -> pdfcer_core::annot_author::StickyIcon {
-        use pdfcer_core::annot_author::StickyIcon;
+    pub(crate) fn to_icon(self) -> pdfcer_forms::annot_author::StickyIcon {
+        use pdfcer_forms::annot_author::StickyIcon;
         match self {
             Self::Comment => StickyIcon::Comment,
             Self::Key => StickyIcon::Key,
@@ -1300,8 +1300,8 @@ pub(crate) enum AttachIconArg {
 
 impl AttachIconArg {
     /// The core attachment icon this word names.
-    pub(crate) fn to_icon(self) -> pdfcer_core::annot_author::AttachmentIcon {
-        use pdfcer_core::annot_author::AttachmentIcon;
+    pub(crate) fn to_icon(self) -> pdfcer_forms::annot_author::AttachmentIcon {
+        use pdfcer_forms::annot_author::AttachmentIcon;
         match self {
             Self::PushPin => AttachmentIcon::PushPin,
             Self::Paperclip => AttachmentIcon::Paperclip,
@@ -1330,8 +1330,8 @@ pub(crate) enum LabelStyleArg {
 
 impl LabelStyleArg {
     /// The engine style this flag value names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::page_labels::LabelStyle {
-        use pdfcer_core::page_labels::LabelStyle;
+    pub(crate) const fn to_core(self) -> pdfcer_pagemarks::page_labels::LabelStyle {
+        use pdfcer_pagemarks::page_labels::LabelStyle;
         match self {
             Self::Decimal => LabelStyle::Decimal,
             Self::RomanUpper => LabelStyle::UpperRoman,
@@ -1343,8 +1343,8 @@ impl LabelStyleArg {
     }
 
     /// The `--style` spelling of `style`.
-    pub(crate) const fn name(style: pdfcer_core::page_labels::LabelStyle) -> &'static str {
-        use pdfcer_core::page_labels::LabelStyle;
+    pub(crate) const fn name(style: pdfcer_pagemarks::page_labels::LabelStyle) -> &'static str {
+        use pdfcer_pagemarks::page_labels::LabelStyle;
         match style {
             LabelStyle::Decimal => "decimal",
             LabelStyle::UpperRoman => "roman-upper",
@@ -1670,8 +1670,8 @@ pub(crate) enum SoundIconArg {
 
 impl SoundIconArg {
     /// The core sound icon this word names.
-    pub(crate) fn to_icon(self) -> pdfcer_core::annot_author::SoundIcon {
-        use pdfcer_core::annot_author::SoundIcon;
+    pub(crate) fn to_icon(self) -> pdfcer_forms::annot_author::SoundIcon {
+        use pdfcer_forms::annot_author::SoundIcon;
         match self {
             Self::Speaker => SoundIcon::Speaker,
             Self::Mic => SoundIcon::Mic,
@@ -1736,8 +1736,8 @@ pub(crate) enum StampFitArg {
 
 impl StampFitArg {
     /// The core fit policy this word names.
-    pub(crate) fn to_fit(self) -> pdfcer_core::annot_author::StampFit {
-        use pdfcer_core::annot_author::StampFit;
+    pub(crate) fn to_fit(self) -> pdfcer_forms::annot_author::StampFit {
+        use pdfcer_forms::annot_author::StampFit;
         match self {
             Self::Grow => StampFit::GrowToText,
             Self::Shrink => StampFit::ShrinkToBox,
@@ -1748,8 +1748,8 @@ impl StampFitArg {
 
 impl StampArg {
     /// The core standard stamp name this word names.
-    pub(crate) fn to_stamp_name(self) -> pdfcer_core::annot_author::StampName {
-        use pdfcer_core::annot_author::StampName as S;
+    pub(crate) fn to_stamp_name(self) -> pdfcer_forms::annot_author::StampName {
+        use pdfcer_forms::annot_author::StampName as S;
         match self {
             Self::Approved => S::Approved,
             Self::Experimental => S::Experimental,

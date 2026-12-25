@@ -1,4 +1,4 @@
-//! Tests for `pdfcer_core::form_script::shape`, run against its public API.
+//! Tests for `pdfcer_forms::form_script::shape`, run against its public API.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -6,7 +6,7 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::form_script::shape::*;
+use pdfcer_forms::form_script::shape::*;
 
 /// Recognise the canonical generated calculate call, in both array
 /// spellings, and read the operand names out of it.

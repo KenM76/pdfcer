@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::object::ObjId;
 use pdfcer_core::pageops::{ScaleReport, SharedMeasure};
+use pdfcer_model::object::ObjId;
 
 use super::*;
 

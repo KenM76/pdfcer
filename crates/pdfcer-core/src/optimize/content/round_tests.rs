@@ -5,13 +5,13 @@
     clippy::indexing_slicing
 )]
 
-use crate::content::ContentStream;
 use crate::optimize::StreamAction;
 use crate::optimize::content::rewrite::{Compacted, compact};
 use crate::optimize::content::*;
 use crate::optimize::tests::{build, id, session};
 use crate::optimize::{OptimizeSettings, SkipReason};
 use crate::test_pdf::stream;
+use pdfcer_model::content::ContentStream;
 
 fn within(units: f64, start: Option<f64>) -> ResolvedContent {
     let mut s = ResolvedContent::base(StreamAction::Leave);

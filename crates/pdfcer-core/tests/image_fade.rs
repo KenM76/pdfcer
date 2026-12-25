@@ -2,13 +2,13 @@
 //! and its in-form twin wrap an image or form's `Do` (or inline image) in
 //! `q /GS gs … Q` carrying the alpha, and never the width or dash.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, PaintRefusalReason};
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::vector::{
     Dash, ImageObject, ImageSource, Matrix, StrokeStyle, VectorObject, decompose_page,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// Objects: 0 image XObject, 1 form (a filled square and image `/Im2`),
 /// 2 inline image, 3 a stroked path.
@@ -60,7 +60,7 @@ fn session() -> EditSession {
 fn reopened_objects(s: &EditSession) -> Vec<VectorObject> {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects
@@ -76,13 +76,13 @@ fn image(objs: &[VectorObject], i: usize) -> ImageObject {
 fn page_content(s: &EditSession) -> String {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     let content_ref = Object::Reference(pages[0].contents[0]);
     let Object::Stream(st) = doc.resolve(&content_ref) else {
         panic!("no content stream");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 

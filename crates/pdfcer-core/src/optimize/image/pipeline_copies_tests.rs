@@ -1,13 +1,13 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::object::{ObjId, Object};
 use crate::optimize::image_pipeline_tests::{doc, grey};
 use crate::optimize::{
     OptimizePlan, OptimizeSettings, OptimizedFile, RebuildOptions, StreamAction,
 };
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// Two byte-identical images: `/Im5` drawn at 100 pt (216 ppi), `/Im6` at
 /// 200 pt (108 ppi).

@@ -4,14 +4,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{
     AddTextError, AddTextRequest, FormatError, FormatOptions, FormatRequest, add_text, set_format,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree;
+use pdfcer_model::writer::SaveOptions;
 
 fn pdf(objects: &[(u32, String)]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
@@ -102,7 +102,7 @@ fn decoded(doc: &Document, obj: &Object) -> String {
         panic!("not a stream");
     };
     let raw = st.data_span.slice(doc.bytes()).unwrap();
-    String::from_utf8_lossy(&pdfcer_core::filters::decode_stream(&st.dict, raw).unwrap())
+    String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
         .into_owned()
 }
 

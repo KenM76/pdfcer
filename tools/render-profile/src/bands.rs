@@ -12,8 +12,8 @@
 
 use std::time::Instant;
 
-use pdfcer_core::page_tree::Page;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::view::DocumentView;
 use pdfcer_render::{DisplayList, RenderOptions, record_page};
 
 /// Run the band table for `scales` × `threads` and print it.

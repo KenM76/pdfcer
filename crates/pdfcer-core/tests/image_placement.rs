@@ -32,16 +32,16 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, ImageFit, NewImage};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::image_import::{
+use pdfcer_import::image_import::{
     self, ImageCompression, ImageImportError, ImportFilter, ImportOptions, ImportedImage,
     Orientation, PdfFeature, RecompressReason, SUPPORTED_FORMATS,
 };
-use pdfcer_core::object::{Dict, Name, ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 // ---------------------------------------------------------------------------
@@ -334,7 +334,7 @@ fn the_passthrough_stream_decodes_to_the_original_pixels() {
     let pdf = saved(&mut s);
     let (_doc, dict, raw) = reloaded_image(&pdf, out.image_id);
 
-    let samples = pdfcer_core::filters::decode_stream(&dict, &raw).expect("the stream decodes");
+    let samples = pdfcer_model::filters::decode_stream(&dict, &raw).expect("the stream decodes");
     // 6 × 4 RGB at 8 bits = 18 bytes per row, 4 rows.
     assert_eq!(samples.len(), 6 * 4 * 3);
     // The generator's ramp: red goes 0 → 255 across the row, blue is its
@@ -405,7 +405,7 @@ fn a_pngs_alpha_becomes_an_smask() {
         mask.get(b"Mask").is_none() && mask.get(b"SMask").is_none(),
         "the conservative shape: a soft mask has no mask of its own"
     );
-    let alpha = pdfcer_core::filters::decode_stream(&mask, &raw).unwrap();
+    let alpha = pdfcer_model::filters::decode_stream(&mask, &raw).unwrap();
     assert_eq!(alpha.len(), 6 * 4);
     assert_eq!(alpha.first(), Some(&0), "the generator's ramp starts at 0");
     assert_eq!(alpha.last(), Some(&255), "…and ends at 255");
@@ -754,7 +754,7 @@ fn the_document_round_trips_and_the_image_decodes() {
         let pdf = saved(&mut s);
         let (doc, dict, raw) = reloaded_image(&pdf, out.image_id);
 
-        let coded = pdfcer_core::image_codec::decode_image(&doc, &dict, &raw, false)
+        let coded = pdfcer_image_codec::decode_image(&doc, &dict, &raw, false)
             .unwrap_or_else(|e| panic!("{name} does not decode after a round trip: {e}"));
         assert_eq!(coded.width, img.width, "{name} width");
         assert_eq!(coded.height, img.height, "{name} height");
@@ -1151,7 +1151,7 @@ fn lossless_on_a_jpeg_decodes_and_stores_the_samples() {
     assert_ne!(img.data, image_bytes("rgb.jpg"), "the bytes changed");
 
     // The stream really is the decoded samples: 6 x 4 RGB at 8 bits.
-    let samples = pdfcer_core::filters::flate::decode(&img.data, None).unwrap();
+    let samples = pdfcer_model::filters::flate::decode(&img.data, None).unwrap();
     assert_eq!(samples.len(), 6 * 4 * 3);
 
     let mut s = session();
@@ -1187,7 +1187,7 @@ fn lossless_on_a_cmyk_jpeg_keeps_devicecmyk_and_does_not_invert() {
         !contains(&body, b"/Decode"),
         "R29 holds on every branch, including this one"
     );
-    let samples = pdfcer_core::filters::flate::decode(&img.data, None).unwrap();
+    let samples = pdfcer_model::filters::flate::decode(&img.data, None).unwrap();
     assert_eq!(samples.len(), 6 * 4 * 4, "four components per sample");
 }
 
@@ -1274,7 +1274,7 @@ fn a_split_alpha_png_reports_lossless_rather_than_passthrough() {
 /// inversion). The only decoder whose conventions are already established
 /// here is pdfcer's own — and it is also the one whose output actually
 /// determines what an operator sees.
-fn decode_dct(data: &[u8]) -> pdfcer_core::image_codec::CodedImage {
+fn decode_dct(data: &[u8]) -> pdfcer_image_codec::CodedImage {
     struct NoGraph;
     impl ObjectGraph for NoGraph {
         fn value(&self, _id: ObjId) -> Option<&Object> {
@@ -1290,12 +1290,12 @@ fn decode_dct(data: &[u8]) -> pdfcer_core::image_codec::CodedImage {
         Object::Name(Name::from(b"DCTDecode")),
     );
     let graph = NoGraph;
-    let view = pdfcer_core::view::DocumentView::new(
+    let view = pdfcer_model::view::DocumentView::new(
         &graph,
         &[],
-        pdfcer_core::PdfVersion { major: 1, minor: 7 },
+        pdfcer_model::PdfVersion { major: 1, minor: 7 },
     );
-    pdfcer_core::image_codec::decode_image_view(&view, &dict, data, false)
+    pdfcer_image_codec::decode_image_view(&view, &dict, data, false)
         .expect("the re-encoded codestream must decode")
 }
 
@@ -1364,7 +1364,7 @@ fn stored_samples(img: &ImportedImage) -> Vec<u8> {
         }
         other => panic!("stored_samples does not know filter {other:?}"),
     }
-    pdfcer_core::filters::decode_stream(&dict, &img.data).expect("the stored stream decodes")
+    pdfcer_model::filters::decode_stream(&dict, &img.data).expect("the stored stream decodes")
 }
 
 /// Mean absolute difference per sample between two equal-length buffers.
@@ -1455,7 +1455,7 @@ fn re_encoding_a_cmyk_jpeg_keeps_its_ink_polarity() {
     let re = imported_as("cmyk.jpg", ImageCompression::Jpeg { quality: 95 });
     assert_eq!(
         re.color_space,
-        pdfcer_core::image_import::ImportColorSpace::DeviceCmyk
+        pdfcer_import::image_import::ImportColorSpace::DeviceCmyk
     );
     assert_eq!(re.filter, ImportFilter::DctDecode);
 
@@ -1796,14 +1796,14 @@ fn an_indexed_sub_byte_png_expands_to_devicergb_for_the_encoder() {
     let source = imported("indexed4.png");
     assert!(matches!(
         source.color_space,
-        pdfcer_core::image_import::ImportColorSpace::Indexed { .. }
+        pdfcer_import::image_import::ImportColorSpace::Indexed { .. }
     ));
     assert_eq!(source.bits_per_component, 4);
 
     let re = imported_as("indexed4.png", ImageCompression::Jpeg { quality: 95 });
     assert_eq!(
         re.color_space,
-        pdfcer_core::image_import::ImportColorSpace::DeviceRgb
+        pdfcer_import::image_import::ImportColorSpace::DeviceRgb
     );
     assert_eq!(re.bits_per_component, 8);
     assert_eq!(re.width, source.width);
@@ -1890,12 +1890,12 @@ fn lossless_stores_exactly_what_the_passthrough_placement_decodes_to() {
             .unwrap();
         let pdf = saved(&mut s);
         let (doc, dict, raw) = reloaded_image(&pdf, out.image_id);
-        let through_pdf = pdfcer_core::image_codec::decode_image(&doc, &dict, &raw, false)
+        let through_pdf = pdfcer_image_codec::decode_image(&doc, &dict, &raw, false)
             .unwrap_or_else(|e| panic!("{name}: {e}"));
 
         // The lossless import, un-deflated.
         let lossless = imported_as(name, ImageCompression::Lossless);
-        let stored = pdfcer_core::filters::flate::decode(&lossless.data, None).unwrap();
+        let stored = pdfcer_model::filters::flate::decode(&lossless.data, None).unwrap();
 
         assert_eq!(
             stored, through_pdf.samples,

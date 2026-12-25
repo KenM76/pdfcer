@@ -34,8 +34,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{InkProbeSource, RenderOptions, RenderedPage};
 
 const SCALE: f32 = 2.0;

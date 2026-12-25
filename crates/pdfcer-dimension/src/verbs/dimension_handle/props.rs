@@ -251,7 +251,7 @@ impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// ```ignore
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let mut session: pdfcer_core::edit::EditSession = unimplemented!();
-    /// # let id: pdfcer_core::dimension::DimensionId = unimplemented!();
+    /// # let id: crate::DimensionId = unimplemented!();
     /// // Override the caption, keeping the measurement underneath.
     /// let set = session.dimensions_mut().set_dimension_label(id, Some("2X <DIM> TYP"))?;
     /// assert!(set.changed);

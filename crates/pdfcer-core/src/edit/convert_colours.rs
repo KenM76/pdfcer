@@ -2,10 +2,10 @@
 //! moved to one destination profile as one undoable edit.
 
 use super::{CommandKind, EditError, EditSession};
-use crate::object::ObjId;
 use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertPlan, ConvertScope, PlanError,
 };
+use pdfcer_model::object::ObjId;
 use pdfcer_print_ready::InkHost as _;
 
 impl EditSession {

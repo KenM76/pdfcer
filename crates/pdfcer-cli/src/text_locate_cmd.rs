@@ -4,13 +4,13 @@
 //! `text-run-*` verbs take.
 
 use super::*;
-use pdfcer_core::object::Dict;
 use pdfcer_core::text_edit::synth::{StyleSynthesis, detect_at};
-use pdfcer_core::text_extract::{
-    ExtractOptions, GlyphProvenance, TextRun as ExtractedRun, extract_page,
-};
 use pdfcer_core::vector::{
     DocumentFonts, FontResolver, Matrix, PageObjects, TextRunRef, decompose_page, locate_text_run,
+};
+use pdfcer_model::object::Dict;
+use pdfcer_text::text_extract::{
+    ExtractOptions, GlyphProvenance, TextRun as ExtractedRun, extract_page,
 };
 
 /// One `match` line per occurrence of `find` in the page's extracted runs,
@@ -48,7 +48,7 @@ pub(crate) fn cmd_text_locate(input: &Path, page_number: u32, find: &str) -> u8 
         Ok(doc) => doc,
         Err(code) => return code,
     };
-    let pages = match pdfcer_core::page_tree::pages(&doc) {
+    let pages = match pdfcer_model::page_tree::pages(&doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());

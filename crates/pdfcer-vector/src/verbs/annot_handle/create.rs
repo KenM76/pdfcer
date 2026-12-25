@@ -145,10 +145,10 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// section when both are set.
     ///
     /// ```ignore
-    /// use pdfcer_core::annot_author::{Color, MarkupSpec};
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::{EditSession, MarkupOptions};
-    /// use pdfcer_core::page_tree::Rect;
+    /// use pdfcer_model::page_tree::Rect;
     ///
     /// let bytes = std::fs::read(concat!(
     ///     env!("CARGO_MANIFEST_DIR"),

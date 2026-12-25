@@ -1,5 +1,5 @@
 //! Fuzz target: the Acrobat trust-store (`%PPKLITE-` address book) reader
-//! (`pdfcer_core::trust_store::load_from_bytes`, `Pass 10.2`).
+//! (`pdfcer_pkix::trust_store::load_from_bytes`, `Pass 10.2`).
 //!
 //! The reader opens attacker-controlled bytes as a COS file through the same
 //! tokenizer/xref path as a PDF (via `Document::from_cos_bytes`, header sniff
@@ -17,7 +17,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::trust_store;
+use pdfcer_pkix::trust_store;
 
 fuzz_target!(|data: &[u8]| {
     // Raw bytes as a would-be trust store. Any Ok set is walked so the

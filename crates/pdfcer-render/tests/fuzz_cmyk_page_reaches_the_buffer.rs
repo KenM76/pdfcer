@@ -7,8 +7,8 @@
 #[path = "../../../fuzz/render_cmyk_page.rs"]
 mod render_cmyk_page;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{InkProbeSource, RenderOptions, render_page_with};
 
 /// Names every resource the page offers, as the committed fuzz seed does.

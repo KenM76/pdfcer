@@ -15,16 +15,16 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::dimension::{
+use pdfcer_core::edit::{EditError, EditSession, GroupDeletion};
+use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle, GroupId, NumberFormat, ScaleState,
     Unit, deserialize_model,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession, GroupDeletion};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::vector::{AxisConstraint, Point};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// Build a minimal one-page PDF: catalog(1) → pages(2) → page(3).
 fn minimal_pdf() -> Vec<u8> {
@@ -423,7 +423,7 @@ fn deleting_a_ce_dimension_removes_the_annotation_and_the_sidecar_record() {
     // the session, because a removal that only exists in the overlay would
     // pass every in-memory assertion and still ship a dangling reference.
     let reloaded = Document::from_bytes(save(&s)).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&reloaded).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&reloaded).unwrap();
     let page = reloaded.get(pages[0].id).unwrap().value.clone();
     let refs: Vec<ObjId> = page
         .as_dict()
@@ -470,7 +470,7 @@ fn deleting_an_unknown_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
     let err = s
         .dimensions_mut()
-        .delete_dimension(pdfcer_core::dimension::DimensionId(999))
+        .delete_dimension(pdfcer_dimension::DimensionId(999))
         .expect_err("an unknown id must refuse");
     assert!(
         matches!(
@@ -628,7 +628,7 @@ fn the_standoff_direction_does_not_depend_on_pick_order() {
 /// version, and this proves the old shape still round-trips.
 #[test]
 fn a_sidecar_without_the_offset_key_still_loads_every_group_and_dimension() {
-    use pdfcer_core::object::{Dict, Name};
+    use pdfcer_model::object::{Dict, Name};
 
     let (_orig, mut s) = session();
     s.dimensions_mut()
@@ -644,7 +644,7 @@ fn a_sidecar_without_the_offset_key_still_loads_every_group_and_dimension() {
 
     // Serialise, then strip /Offset from every dimension — exactly the shape a
     // pre-27.0 build wrote.
-    let serialized = pdfcer_core::dimension::serialize_model(&s.dimensions().dimension_model());
+    let serialized = pdfcer_dimension::serialize_model(&s.dimensions().dimension_model());
     let mut d: Dict = serialized.as_dict().unwrap().clone();
     let stripped: Vec<Object> = d
         .get(b"Dimensions")
@@ -714,7 +714,7 @@ fn a_sidecar_from_a_newer_build_refuses_writes_instead_of_discarding_it() {
         (
             "delete",
             s.dimensions_mut()
-                .delete_dimension(pdfcer_core::dimension::DimensionId(0))
+                .delete_dimension(pdfcer_dimension::DimensionId(0))
                 .err(),
         ),
     ] {
@@ -743,7 +743,7 @@ fn a_sidecar_from_a_newer_build_refuses_writes_instead_of_discarding_it() {
 /// in TWO pieces and the ISO one in a single piece.
 #[test]
 fn ansi_breaks_the_dimension_line_for_the_value_and_iso_does_not() {
-    use pdfcer_core::dimension::{DimStandard, DimensionStyle, author_dimension};
+    use pdfcer_dimension::{DimStandard, DimensionStyle, author_dimension};
 
     let kind = linear();
     let style = |standard| {
@@ -800,7 +800,7 @@ fn switching_a_group_to_iso_sets_the_comma_in_the_label_and_the_measure_dict() {
 
     let members = s
         .dimensions_mut()
-        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Iso)
+        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_dimension::DimStandard::Iso)
         .expect("the group switches to ISO");
     assert_eq!(members, 1, "the member regenerates in the same command");
 
@@ -839,7 +839,7 @@ fn switching_a_group_to_iso_sets_the_comma_in_the_label_and_the_measure_dict() {
 
     // Switching back restores the point, so the marker is not welded to ISO.
     s.dimensions_mut()
-        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Ansi)
+        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_dimension::DimStandard::Ansi)
         .unwrap();
     let back = Document::from_bytes(save(&s)).unwrap();
     let Object::Dict(annot) = &back.get(annot_id).unwrap().value else {
@@ -865,11 +865,11 @@ fn the_drafting_standard_round_trips_and_defaults_to_ansi() {
             .group(DEFAULT_GROUP_ID)
             .unwrap()
             .standard,
-        pdfcer_core::dimension::DimStandard::Ansi,
+        pdfcer_dimension::DimStandard::Ansi,
         "ANSI is the factory default (operator, 2026-08-04)"
     );
     s.dimensions_mut()
-        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_core::dimension::DimStandard::Iso)
+        .set_group_standard(DEFAULT_GROUP_ID, pdfcer_dimension::DimStandard::Iso)
         .unwrap();
 
     let reloaded = Document::from_bytes(save(&s)).unwrap();
@@ -889,7 +889,7 @@ fn the_drafting_standard_round_trips_and_defaults_to_ansi() {
     let model = deserialize_model(&private).expect("sidecar");
     assert_eq!(
         model.group(DEFAULT_GROUP_ID).unwrap().standard,
-        pdfcer_core::dimension::DimStandard::Iso,
+        pdfcer_dimension::DimStandard::Iso,
         "the standard must survive the round trip"
     );
 }
@@ -910,8 +910,8 @@ fn the_drafting_standard_round_trips_and_defaults_to_ansi() {
 /// disappears while still claiming a value tells the operator nothing.
 #[test]
 fn hostile_placement_values_in_a_sidecar_are_refused_not_drawn() {
-    use pdfcer_core::dimension::{DimensionModel, serialize_model};
-    use pdfcer_core::object::{Dict, Name};
+    use pdfcer_dimension::{DimensionModel, serialize_model};
+    use pdfcer_model::object::{Dict, Name};
 
     for bad in [f64::INFINITY, f64::NAN, 1e308, -1e308] {
         let mut model = DimensionModel::new();
@@ -960,8 +960,8 @@ fn hostile_placement_values_in_a_sidecar_are_refused_not_drawn() {
 /// not — a dimension whose geometry is corrupt has no meaning to preserve.
 #[test]
 fn a_hostile_measured_point_drops_the_record() {
-    use pdfcer_core::dimension::{DimensionModel, serialize_model};
-    use pdfcer_core::object::{Dict, Name};
+    use pdfcer_dimension::{DimensionModel, serialize_model};
+    use pdfcer_model::object::{Dict, Name};
 
     let mut model = DimensionModel::new();
     model.add_dimension(DEFAULT_GROUP_ID, linear()).unwrap();
@@ -1003,7 +1003,7 @@ fn a_hostile_measured_point_drops_the_record() {
 /// only place the orientation exists — there is no flag to check.
 #[test]
 fn iso_text_never_reads_upside_down_in_any_direction() {
-    use pdfcer_core::dimension::{DimStandard, DimensionStyle, author_dimension};
+    use pdfcer_dimension::{DimStandard, DimensionStyle, author_dimension};
 
     // The text matrix is emitted as `a b c d e f Tm`. For our rotation the
     // first two are the text direction; `b < 0` means it runs downward.
@@ -1077,7 +1077,7 @@ fn moving_an_unknown_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
     let err = s
         .dimensions_mut()
-        .move_dimension(pdfcer_core::dimension::DimensionId(999), 1.0, 1.0)
+        .move_dimension(pdfcer_dimension::DimensionId(999), 1.0, 1.0)
         .expect_err("an unknown id must refuse");
     assert!(
         matches!(
@@ -1505,7 +1505,7 @@ fn setting_the_display_of_an_unknown_ce_dimension_is_refused_by_name() {
     let (_orig, mut s) = session();
     let err = s
         .dimensions_mut()
-        .set_dimension_display(pdfcer_core::dimension::DimensionId(4242), true)
+        .set_dimension_display(pdfcer_dimension::DimensionId(4242), true)
         .expect_err("no such ce dimension");
     assert!(
         matches!(err, pdfcer_core::edit::EditError::DimensionNotFound { id } if id == 4242),
@@ -1911,7 +1911,7 @@ fn a_perimeter_declares_a_sidecar_version_older_builds_refuse_to_overwrite() {
         .unwrap();
     let reloaded = Document::from_bytes(save(&s)).unwrap();
     let sidecar = read_sidecar(&reloaded);
-    let version = pdfcer_core::dimension::sidecar_version(&sidecar).expect("a version");
+    let version = pdfcer_dimension::sidecar_version(&sidecar).expect("a version");
     assert_eq!(
         version, 3,
         "a new KIND is not a defaultable key — it must bump the schema"
@@ -2603,7 +2603,7 @@ fn restyling_a_perimeter_as_plain_markup_is_refused_by_name() {
                 annot_id,
                 &pdfcer_core::edit::MarkupStyle {
                     stroke: Some(pdfcer_core::edit::StyleEdit::Set(
-                        pdfcer_core::annot_author::Color::Rgb(1.0, 0.0, 0.0),
+                        pdfcer_forms::annot_author::Color::Rgb(1.0, 0.0, 0.0),
                     )),
                     ..pdfcer_core::edit::MarkupStyle::default()
                 },
@@ -2618,8 +2618,8 @@ fn restyling_a_perimeter_as_plain_markup_is_refused_by_name() {
 
 #[test]
 fn a_ce_dimension_colour_is_written_with_the_digits_it_was_given() {
-    use pdfcer_core::dimension::StyleOverrides;
     use pdfcer_core::vector::Rgb;
+    use pdfcer_dimension::StyleOverrides;
     let (_, mut s) = session();
     let (annot_id, dim_id) = s
         .dimensions_mut()
@@ -2667,8 +2667,8 @@ fn a_ce_dimension_colour_is_written_with_the_digits_it_was_given() {
 /// the sidecar as the same model, not converted to RGB.
 #[test]
 fn a_grey_or_cmyk_ce_dimension_colour_stays_in_its_own_device_space() {
-    use pdfcer_core::annot_author::Color;
-    use pdfcer_core::dimension::StyleOverrides;
+    use pdfcer_dimension::StyleOverrides;
+    use pdfcer_forms::annot_author::Color;
     for (color, ops, c_comps) in [
         (
             Color::Cmyk(0.0, 1.0, 1.0, 0.0),

@@ -24,16 +24,16 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::sign::apply::{SignApplyError, SignRequest};
-use pdfcer_core::sign::cms_build::SubFilter;
-use pdfcer_core::sign::pkcs12::Pkcs12Signer;
-use pdfcer_core::sign::{SignatureAlgorithm, Signer};
-use pdfcer_core::signature_verify::{Integrity, verify_all};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_sign::sign::apply::{SignApplyError, SignRequest};
+use pdfcer_sign::sign::cms_build::SubFilter;
+use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
+use pdfcer_sign::sign::{SignatureAlgorithm, Signer};
+use pdfcer_sign::signature_verify::{Integrity, verify_all};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic")
@@ -54,7 +54,7 @@ const T0: &str = "D:20260905120000Z";
 fn sign_hello(
     signer: &dyn Signer,
     request: &SignRequest,
-) -> (Vec<u8>, pdfcer_core::sign::apply::SignReport) {
+) -> (Vec<u8>, pdfcer_sign::sign::apply::SignReport) {
     let mut s = session("hello.pdf");
     s.signing_mut()
         .sign(signer, request, &SaveOptions::identity())
@@ -77,7 +77,7 @@ fn cms_and_content(bytes: &[u8], field_name: &str) -> (Vec<u8>, Vec<u8>) {
         content.extend_from_slice(&bytes[s..s + l]);
     }
     // /Contents: find the sig dict through the AcroForm field.
-    let form = pdfcer_core::forms::parse_acroform(&doc.view()).unwrap();
+    let form = pdfcer_forms::forms::parse_acroform(&doc.view()).unwrap();
     let field = form
         .fields
         .iter()
@@ -154,7 +154,7 @@ fn openssl_verifies(cms_der: &[u8], content: &[u8], cert_der: &[u8]) -> Result<(
     }
 }
 
-fn verified(bytes: &[u8], field: &str) -> pdfcer_core::signature_verify::SignatureVerdict {
+fn verified(bytes: &[u8], field: &str) -> pdfcer_sign::signature_verify::SignatureVerdict {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
     verify_all(&doc.view(), bytes)
         .into_iter()
@@ -236,7 +236,7 @@ fn a_verdict_names_the_signers_revocation_locations() {
     );
     // Named through `signature`, beside `SignatureVerdict` — the path a
     // consumer reaches for.
-    let sources: &[pdfcer_core::signature::RevocationSources] = &v.revocation_sources;
+    let sources: &[pdfcer_sign::signature::RevocationSources] = &v.revocation_sources;
     let [source] = sources else {
         panic!("one certificate, one source: {:?}", v.revocation_sources);
     };
@@ -399,7 +399,7 @@ fn refusals_are_named_and_write_nothing() {
     let mut req = SignRequest::at(T0);
     req.visible = Some((
         7,
-        pdfcer_core::page_tree::Rect {
+        pdfcer_model::page_tree::Rect {
             llx: 10.0,
             lly: 10.0,
             urx: 200.0,
@@ -423,7 +423,7 @@ fn a_visible_signature_gets_a_widget_with_a_rect_and_an_appearance() {
     let mut req = SignRequest::at(T0);
     req.visible = Some((
         0,
-        pdfcer_core::page_tree::Rect {
+        pdfcer_model::page_tree::Rect {
             llx: 100.0,
             lly: 100.0,
             urx: 300.0,
@@ -440,8 +440,8 @@ fn a_visible_signature_gets_a_widget_with_a_rect_and_an_appearance() {
     );
     assert_eq!(v.name.as_deref(), Some("Ken"));
     let doc = Document::from_bytes(bytes).unwrap();
-    let slots = pdfcer_core::page_tree::page_slots(&doc.view()).unwrap();
-    let annots = pdfcer_core::annot::page_annotations(&doc.view(), slots[0].id);
+    let slots = pdfcer_model::page_tree::page_slots(&doc.view()).unwrap();
+    let annots = pdfcer_annot::annot::page_annotations(&doc.view(), slots[0].id);
     let widget = annots
         .iter()
         .find(|a| a.subtype == b"Widget")
@@ -451,7 +451,7 @@ fn a_visible_signature_gets_a_widget_with_a_rect_and_an_appearance() {
     assert!(
         matches!(
             widget.appearance,
-            pdfcer_core::annot::Appearance::Normal { .. }
+            pdfcer_annot::annot::Appearance::Normal { .. }
         ),
         "a visible signature has an /AP: {:?}",
         widget.appearance
@@ -467,7 +467,7 @@ fn a_visible_signature_gets_a_widget_with_a_rect_and_an_appearance() {
 /// still verifies.
 #[test]
 fn an_opted_in_rc4_document_signs_and_a_later_edit_keeps_the_signature() {
-    use pdfcer_core::writer::Rc4Append;
+    use pdfcer_model::writer::Rc4Append;
     let text = || pdfcer_core::text_edit::AddTextRequest::new(0, (72.0, 72.0), "later");
     for name in ["enc-rc4-128.pdf", "enc-rc4-128-v4.pdf"] {
         let original = std::fs::read(fixtures().join("encryption").join(name)).unwrap();

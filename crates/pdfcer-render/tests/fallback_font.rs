@@ -5,12 +5,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{
     self, EditOptions, EditReport, EditRequest, FallbackFace, FallbackSource, FollowerDisposition,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::font::subset::plan_subset;
 use pdfcer_render::{RenderOptions, render_page_with};
 
@@ -59,7 +59,7 @@ fn edit(replace: &str, opts: &EditOptions) -> Result<text_edit::EditOutcome, Str
 fn page_text(bytes: &[u8]) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
     let pages = page_tree::pages(&doc).unwrap();
-    pdfcer_core::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
+    pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
         .unwrap()
         .sourced_text()
 }
@@ -190,7 +190,7 @@ fn the_session_commits_one_undo_entry() {
     assert!(report.fallback.is_some());
     assert_eq!(session.undo_depth(), 1);
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     assert!(page_text(&bytes).contains(TYPED));
     session.undo();
@@ -232,8 +232,8 @@ fn the_preview_agrees_with_the_commit_glyph_for_glyph() {
 
     session.text_mut().edit_text(&req, &opts).unwrap();
     let pages = session.pages().unwrap();
-    let x_opts = pdfcer_core::text_extract::ExtractOptions::default();
-    let page = pdfcer_core::text_extract::extract_page_view(&session.view(), &pages[0], 0, &x_opts)
+    let x_opts = pdfcer_text::text_extract::ExtractOptions::default();
+    let page = pdfcer_text::text_extract::extract_page_view(&session.view(), &pages[0], 0, &x_opts)
         .unwrap();
     let committed: Vec<(u32, f32)> = page
         .runs
@@ -285,7 +285,7 @@ fn both_routes(doc: &Document, replace: &str, opts: &EditOptions) -> Vec<(Vec<u8
     let mut session = EditSession::new(Document::from_bytes(doc.bytes().to_vec()).unwrap());
     let report = session.text_mut().edit_text(&req, opts).unwrap();
     let (bytes, _) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     vec![(one_shot.bytes, one_shot.report), (bytes, report)]
 }

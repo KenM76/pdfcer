@@ -13,8 +13,8 @@
 
 use std::sync::Arc;
 
-use pdfcer_core::page_tree::Page;
-use pdfcer_core::view::DocumentView;
+use pdfcer_model::page_tree::Page;
+use pdfcer_model::view::DocumentView;
 use tiny_skia::{BlendMode, Pixmap};
 
 use super::{Writer, rectl};

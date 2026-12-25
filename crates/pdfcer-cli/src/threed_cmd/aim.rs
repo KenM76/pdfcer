@@ -4,7 +4,7 @@
 use super::RenderThreeDArgs;
 use crate::LensArg;
 use pdfcer_3d::{Camera, FisheyeMapping, PanoramaMapping, Projection, RenderError, TriangleMesh};
-use pdfcer_core::threed::{SavedViewAim, ThreeDSavedView, ViewFit};
+use pdfcer_threed::{SavedViewAim, ThreeDSavedView, ViewFit};
 
 /// The camera `3d-render` uses, and a sentence saying why.
 pub(super) struct Aim {

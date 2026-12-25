@@ -2,7 +2,7 @@
 //! share one writer, [`EditSession::write_page_labels`].
 
 use super::{EditError, EditSession};
-use crate::running_text::{RunningText, RunningTextOutcome};
+use pdfcer_pagemarks::running_text::{RunningText, RunningTextOutcome};
 
 impl EditSession {
     /// The refusals every page-stamping verb shares: encryption forbidding

@@ -1,5 +1,5 @@
 //! Marking what an add verb just wrote: an optional-content layer
-//! (§8.11.3.2) and a hand-signature tag (§14.6, [`crate::hand_sig`]), one
+//! (§8.11.3.2) and a hand-signature tag (§14.6, [`pdfcer_vector::hand_sig`]), one
 //! mechanism for both.
 //!
 //! The add verbs append their content as new, unfiltered, self-contained
@@ -8,24 +8,24 @@
 //! page's original content is not the verb's output and is never wrapped.
 
 use super::{EditError, EditSession};
-use crate::object::ObjId;
+use pdfcer_model::object::ObjId;
 use pdfcer_text_edit::verbs::content_mark as cm;
 
 pub use cm::{AddedContentSnapshot, ContentMarks};
 
 impl EditSession {
     /// The hand signatures still painting on page `page_index` in the edited
-    /// state, in content order ([`crate::hand_sig`]).
+    /// state, in content order ([`pdfcer_vector::hand_sig`]).
     ///
     /// A page with no content has none. A field signed by more than one
     /// verb call, or by one call that wrote several streams, appears once
     /// per sequence.
     ///
     /// ```
-    /// use pdfcer_core::annot_author::{Color, MarkupSpec};
-    /// use pdfcer_core::document::Document;
+    /// use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::{EditSession, MarkupOptions};
-    /// use pdfcer_core::page_tree::Rect;
+    /// use pdfcer_model::page_tree::Rect;
     ///
     /// let bytes = std::fs::read(concat!(
     ///     env!("CARGO_MANIFEST_DIR"),
@@ -54,7 +54,7 @@ impl EditSession {
     pub fn hand_signatures(
         &mut self,
         page_index: usize,
-    ) -> Result<Vec<crate::hand_sig::HandSignatureMark>, EditError> {
+    ) -> Result<Vec<pdfcer_vector::hand_sig::HandSignatureMark>, EditError> {
         let pages = self.pages()?;
         let count = pages.len();
         let page = pages
@@ -68,7 +68,7 @@ impl EditSession {
             return Ok(Vec::new());
         }
         let (stream, objects) = self.page_content_and_objects(&page)?;
-        Ok(crate::hand_sig::marks_in(&stream, &objects))
+        Ok(pdfcer_vector::hand_sig::marks_in(&stream, &objects))
     }
 
     /// Run the add verb `add`, then put what it added to page `page_index`

@@ -4,13 +4,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::forms;
-use pdfcer_core::graph::ObjectGraph as _;
-use pdfcer_core::object::Object;
-use pdfcer_core::richtext::{FlatText, MAX_RICH_BYTES, RichStylePrecedence, RichTextError};
-use pdfcer_core::widget_draw::WidgetAppearances;
+use pdfcer_forms::forms;
+use pdfcer_forms::richtext::{FlatText, MAX_RICH_BYTES, RichStylePrecedence, RichTextError};
+use pdfcer_forms::widget_draw::WidgetAppearances;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph as _;
+use pdfcer_model::object::Object;
 
 fn assemble<B: AsRef<[u8]>>(bodies: &[B]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
@@ -494,7 +494,7 @@ fn a_rich_value_past_the_size_bound_is_refused() {
 /// plain text as `/V`, draws the bold run bold, and undoes as one fill.
 #[test]
 fn filling_from_runs_writes_their_xhtml_and_undoes() {
-    use pdfcer_core::richtext::{self, Run, Style};
+    use pdfcer_forms::richtext::{self, Run, Style};
     let bold = Style {
         weight: Some(700),
         ..Style::default()
@@ -549,7 +549,7 @@ fn td_y_between(content: &str, from: &str, to: &str) -> f64 {
 /// as a blank line: `b` sits one line lower than with no blank.
 #[test]
 fn an_empty_paragraph_is_drawn_as_a_blank_line() {
-    use pdfcer_core::richtext::{Run, Style};
+    use pdfcer_forms::richtext::{Run, Style};
     let plain = |t: &str, p| Run {
         text: t.to_owned(),
         style: Style::default(),

@@ -26,8 +26,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::sign::pkcs12::{Pkcs12Error, Pkcs12Signer};
-use pdfcer_core::sign::{SignatureAlgorithm, Signer};
+use pdfcer_sign::sign::pkcs12::{Pkcs12Error, Pkcs12Signer};
+use pdfcer_sign::sign::{SignatureAlgorithm, Signer};
 
 fn fixture(name: &str) -> Vec<u8> {
     let p: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -140,7 +140,7 @@ fn the_ec_container_opens_and_defaults_to_ecdsa() {
         .sign(SignatureAlgorithm::RsaPkcs1v15Sha256, b"x")
         .expect_err("mismatch");
     assert!(
-        matches!(err, pdfcer_core::sign::SignError::AlgorithmMismatch { .. }),
+        matches!(err, pdfcer_sign::sign::SignError::AlgorithmMismatch { .. }),
         "{err:?}"
     );
     // P-384 on a P-256 key likewise.
@@ -148,7 +148,7 @@ fn the_ec_container_opens_and_defaults_to_ecdsa() {
         .sign(SignatureAlgorithm::EcdsaP384Sha384, b"x")
         .expect_err("mismatch");
     assert!(
-        matches!(err, pdfcer_core::sign::SignError::AlgorithmMismatch { .. }),
+        matches!(err, pdfcer_sign::sign::SignError::AlgorithmMismatch { .. }),
         "{err:?}"
     );
 }
@@ -167,13 +167,13 @@ fn every_signature_the_signers_make_is_accepted_by_pdfcers_own_verifier() {
     ] {
         let sig = signer.sign(alg, msg).unwrap();
         let verdict =
-            pdfcer_core::sign::verify_raw_signature(&signer.certificate_chain()[0], alg, msg, &sig);
+            pdfcer_sign::sign::verify_raw_signature(&signer.certificate_chain()[0], alg, msg, &sig);
         assert_eq!(verdict, Ok(()), "{alg:?}");
         // And a flipped bit is caught.
         let mut bad = sig.clone();
         bad[10] ^= 0x01;
         assert!(
-            pdfcer_core::sign::verify_raw_signature(&signer.certificate_chain()[0], alg, msg, &bad)
+            pdfcer_sign::sign::verify_raw_signature(&signer.certificate_chain()[0], alg, msg, &bad)
                 .is_err(),
             "{alg:?}: a corrupted signature verified"
         );

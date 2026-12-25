@@ -107,8 +107,8 @@
 use std::path::PathBuf;
 
 use pdfcer_color::policy::OverprintZeroTintScope;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, RenderedPage};
 
 /// 1.0 keeps the 200 × 200 pt page a 200 × 200 raster, so the sampled point

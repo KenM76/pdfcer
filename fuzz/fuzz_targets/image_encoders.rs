@@ -8,10 +8,10 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::document::Document;
-use pdfcer_core::filters::{FilterNotes, lzw, runlength};
-use pdfcer_core::image_codec::{ccitt::encode_g4, decode_image, jbig2::encode_generic};
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_image_codec::{ccitt::encode_g4, decode_image, jbig2::encode_generic};
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::{FilterNotes, lzw, runlength};
+use pdfcer_model::object::{Dict, Name, Object};
 
 /// The two-object document `decode_image` needs for direct parameters.
 fn empty_document() -> Document {

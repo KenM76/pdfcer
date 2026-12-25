@@ -7,8 +7,8 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{
     BandBlocker, PoisonReason, RenderError, RenderOptions, record_page, render_page_region,
 };

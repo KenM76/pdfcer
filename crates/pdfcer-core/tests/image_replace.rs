@@ -4,12 +4,12 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditError, EditSession, ImageFit};
-use pdfcer_core::image_import::{self, ImportedImage};
-use pdfcer_core::object::ObjId;
 use pdfcer_core::vector::{ImageObject, ImageSource, Matrix, VectorObject, decompose_page};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_import::image_import::{self, ImportedImage};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::SaveOptions;
 
 /// Objects: 0 a stroked path, 1 image XObject (60 × 40 at 10,20), 2 inline
 /// image, 3 form, 4 image XObject rotated a quarter turn.
@@ -71,7 +71,7 @@ fn picture(name: &str) -> ImportedImage {
 fn reopened(s: &EditSession) -> Vec<VectorObject> {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     decompose_page(&doc.view(), &pages[0], Matrix::IDENTITY)
         .unwrap()
         .objects

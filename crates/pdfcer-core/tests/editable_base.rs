@@ -3,11 +3,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, InfoField};
-use pdfcer_core::editable::{self, EditableSource, ExportBase};
-use pdfcer_core::object::{Name, ObjId, Object};
-use pdfcer_core::writer::{DirtySet, SaveOptions, save_full, save_incremental};
+use pdfcer_model::document::Document;
+use pdfcer_model::editable::{self, EditableSource, ExportBase};
+use pdfcer_model::object::{Name, ObjId, Object};
+use pdfcer_model::writer::{DirtySet, SaveOptions, save_full, save_incremental};
 use std::path::Path;
 
 fn load(rel: &str) -> Document {

@@ -9,10 +9,10 @@
     clippy::cast_sign_loss
 )]
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 #[cfg(windows)]
 use pdfcer_emf::{EmfOptions, export_emf_view};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::plates::{Plates, render_plates};
 use pdfcer_render::{EdgeAntialiasing, PageBackdrop, RenderOptions};
 

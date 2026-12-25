@@ -41,8 +41,8 @@
 //! `--release` matters: a debug build's ratios are not the shipped ratios.
 use std::time::Instant;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{RenderOptions, record_page, render_page_region, render_page_view};
 
 fn main() {

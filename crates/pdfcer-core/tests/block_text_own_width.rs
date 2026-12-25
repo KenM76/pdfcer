@@ -5,9 +5,9 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{AddTextRequest, BlockEditOptions};
+use pdfcer_model::document::Document;
 
 fn session_with(text: &str) -> EditSession {
     let doc = Document::load(

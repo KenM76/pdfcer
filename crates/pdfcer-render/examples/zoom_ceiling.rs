@@ -41,8 +41,8 @@
 //! mantissa at every step. Anyone re-running or extending this must keep
 //! both non-round, for the same reason.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{RenderOptions, render_page_region};
 
 /// Build a one-page document with a 1pt bar whose left edge sits at `x`.

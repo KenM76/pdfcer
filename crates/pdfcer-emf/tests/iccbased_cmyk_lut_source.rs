@@ -38,12 +38,12 @@ use std::fmt::Write as _;
 
 use super::export_emf::{record_offsets, u32_at};
 use super::minimal_pdf::build;
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
-use pdfcer_core::settings::PageBlendSpaceSource;
 use pdfcer_emf::{EmfOptions, export_emf, print_export_with, walk_records};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::plates::{Plates, render_plates};
 use pdfcer_render::{RenderOptions, render_page_with};
+use pdfcer_settings::PageBlendSpaceSource;
 
 const SCALE: f32 = 2.0;
 const DE_LIMIT: f64 = 2.0;

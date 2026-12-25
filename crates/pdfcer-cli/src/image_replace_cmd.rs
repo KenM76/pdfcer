@@ -2,7 +2,7 @@
 
 use super::*;
 use pdfcer_core::edit::ImageFit;
-use pdfcer_core::image_import;
+use pdfcer_import::image_import;
 
 /// Arguments for [`cmd_replace_image`].
 pub(crate) struct ReplaceImageArgs<'a> {

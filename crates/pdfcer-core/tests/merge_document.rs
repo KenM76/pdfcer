@@ -25,12 +25,12 @@
 //! only view another tool has, and `parse_acroform` is independent code — a
 //! writer bug and a reader bug would have to agree to hide.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
 use pdfcer_core::pageops::InsertPosition;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 // `ACROFORM` -- the pdfbox corpus path -- was here until 2026-09-12. It is
 // gone because nothing in this file needs it any more: all eight tests that
@@ -134,7 +134,7 @@ fn saved_fields(session: &EditSession) -> Vec<String> {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save must succeed");
     let doc = Document::from_bytes(bytes).expect("pdfcer's own output must reparse");
-    match pdfcer_core::forms::parse_acroform(&doc) {
+    match pdfcer_forms::forms::parse_acroform(&doc) {
         Some(form) => form
             .fields
             .iter()
@@ -150,7 +150,7 @@ fn saved_field_widget_counts(session: &EditSession) -> Vec<(String, usize)> {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save must succeed");
     let doc = Document::from_bytes(bytes).expect("reparse");
-    match pdfcer_core::forms::parse_acroform(&doc) {
+    match pdfcer_forms::forms::parse_acroform(&doc) {
         Some(form) => form
             .fields
             .iter()
@@ -345,7 +345,7 @@ fn need_appearances_is_carried_as_a_logical_or() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let out = Document::from_bytes(bytes).expect("reparse");
-    let merged_needs = pdfcer_core::forms::parse_acroform(&out)
+    let merged_needs = pdfcer_forms::forms::parse_acroform(&out)
         .map(|f| f.need_appearances)
         .unwrap_or(false);
     assert_eq!(
@@ -388,7 +388,7 @@ fn saved_annot_and_kid_ids(session: &EditSession) -> (Vec<ObjId>, Vec<ObjId>) {
     let doc = Document::from_bytes(bytes).expect("reparse");
 
     let mut annots = Vec::new();
-    for slot in pdfcer_core::page_tree::page_slots(&doc).expect("pages") {
+    for slot in pdfcer_model::page_tree::page_slots(&doc).expect("pages") {
         let Object::Dict(page) = doc.resolved(slot.id) else {
             continue;
         };
@@ -639,7 +639,7 @@ fn needs_appearances_doc() -> Vec<u8> {
 fn need_appearances_survives_a_merge_from_a_source_that_sets_it() {
     let src = Document::from_bytes(needs_appearances_doc()).expect("hand-built source parses");
     assert!(
-        pdfcer_core::forms::parse_acroform(&src)
+        pdfcer_forms::forms::parse_acroform(&src)
             .map(|f| f.need_appearances)
             .unwrap_or(false),
         "premise: the SOURCE sets /NeedAppearances — without this the test is vacuous"
@@ -647,7 +647,7 @@ fn need_appearances_survives_a_merge_from_a_source_that_sets_it() {
 
     let mut session = blank_session();
     assert!(
-        !pdfcer_core::forms::parse_acroform(&session.graph())
+        !pdfcer_forms::forms::parse_acroform(&session.graph())
             .map(|f| f.need_appearances)
             .unwrap_or(false),
         "premise: the TARGET does not set it, so carrying it is a real change"
@@ -663,7 +663,7 @@ fn need_appearances_survives_a_merge_from_a_source_that_sets_it() {
         .expect("save");
     let out = Document::from_bytes(bytes).expect("reparse");
     assert!(
-        pdfcer_core::forms::parse_acroform(&out)
+        pdfcer_forms::forms::parse_acroform(&out)
             .map(|f| f.need_appearances)
             .unwrap_or(false),
         "the merged document must inherit /NeedAppearances — otherwise the \
@@ -691,7 +691,7 @@ arriving fields render from appearances their producer called stale"
 #[test]
 fn sig_flags_survive_a_merge() {
     let src = synthetic_acroform();
-    let src_flags = pdfcer_core::forms::parse_acroform(&src)
+    let src_flags = pdfcer_forms::forms::parse_acroform(&src)
         .map(|f| f.sig_flags)
         .unwrap_or(0);
     assert_ne!(
@@ -709,7 +709,7 @@ fn sig_flags_survive_a_merge() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let out = Document::from_bytes(bytes).expect("reparse");
-    let merged_flags = pdfcer_core::forms::parse_acroform(&out)
+    let merged_flags = pdfcer_forms::forms::parse_acroform(&out)
         .map(|f| f.sig_flags)
         .unwrap_or(0);
     assert_eq!(
@@ -750,7 +750,7 @@ fn a_merged_documents_bookmarks_arrive_as_top_level_siblings() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let merged = Document::from_bytes(bytes).expect("reparse");
-    let outline = pdfcer_core::outline::read_outline(&merged);
+    let outline = pdfcer_annot::outline::read_outline(&merged);
     assert_eq!(
         outline.items.len(),
         2,
@@ -780,7 +780,7 @@ fn a_merged_documents_bookmarks_arrive_as_top_level_siblings() {
 #[test]
 fn carried_bookmarks_point_at_the_pages_that_actually_arrived() {
     let src = Document::from_bytes(std::fs::read(OUTLINED).expect("fixture")).expect("parse");
-    let before = pdfcer_core::outline::read_outline(&src);
+    let before = pdfcer_annot::outline::read_outline(&src);
     let src_pages: Vec<Option<usize>> = before.items.iter().map(|i| i.page_index()).collect();
     assert_eq!(
         src_pages,
@@ -800,7 +800,7 @@ fn carried_bookmarks_point_at_the_pages_that_actually_arrived() {
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let merged = Document::from_bytes(bytes).expect("reparse");
-    let after = pdfcer_core::outline::read_outline(&merged);
+    let after = pdfcer_annot::outline::read_outline(&merged);
     let got: Vec<Option<usize>> = after.items.iter().map(|i| i.page_index()).collect();
     assert_eq!(
         got,
@@ -850,7 +850,7 @@ fn a_renamed_destination_takes_its_bookmarks_with_it() {
         "premise: the source DEFINES named destinations — without this the \
 test cannot fail"
     );
-    let src_resolved = pdfcer_core::outline::read_outline(&src)
+    let src_resolved = pdfcer_annot::outline::read_outline(&src)
         .items
         .iter()
         .filter(|i| i.page_index().is_some())
@@ -886,7 +886,7 @@ test cannot fail"
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save");
     let merged = Document::from_bytes(bytes).expect("reparse");
-    let outline = pdfcer_core::outline::read_outline(&merged);
+    let outline = pdfcer_annot::outline::read_outline(&merged);
 
     // The property. Both merges' bookmarks must still resolve to a page.
     let resolved = outline
@@ -1016,7 +1016,7 @@ fn the_reported_counts_match_what_landed() {
 
     assert_eq!(
         out.outline_items_carried,
-        pdfcer_core::outline::read_outline(&merged)
+        pdfcer_annot::outline::read_outline(&merged)
             .diagnostics
             .items,
         "outline_items_carried must equal what the reader finds"
@@ -1330,7 +1330,7 @@ fn a_merge_carries_the_sources_layers_and_their_default_state() {
     assert!(layers[1].radio_group.is_some());
 
     // The page's /Properties must name the REGISTERED group, not a copy.
-    let pages = pdfcer_core::page_tree::page_slots(&doc).expect("pages");
+    let pages = pdfcer_model::page_tree::page_slots(&doc).expect("pages");
     let page = doc
         .resolve(&Object::Reference(pages[1].id))
         .as_dict()

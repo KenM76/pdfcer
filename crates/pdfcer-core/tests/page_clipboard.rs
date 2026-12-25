@@ -21,9 +21,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_core::pageops::InsertPosition;
+use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -59,7 +59,7 @@ fn copying_pages_leaves_the_source_alone_and_yields_a_real_document() {
     // The clip IS a PDF. Anything can open it, including us.
     let reopened = Document::from_bytes(clip.bytes.clone()).expect("the clip is a real document");
     assert_eq!(
-        pdfcer_core::page_tree::pages_in(&reopened)
+        pdfcer_model::page_tree::pages_in(&reopened)
             .expect("page tree")
             .len(),
         1,
@@ -185,7 +185,7 @@ fn a_page_copy_reports_the_fields_it_could_not_carry() {
     assert_eq!(outcome.fields_split, 0);
     assert!(outcome.fields_carried > 0);
     assert!(outcome.acroform_created);
-    let fields = pdfcer_core::forms::parse_acroform(&destination.graph())
+    let fields = pdfcer_forms::forms::parse_acroform(&destination.graph())
         .expect("the destination gained a form")
         .fields;
     assert_eq!(fields.len(), outcome.fields_carried);

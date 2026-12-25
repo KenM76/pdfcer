@@ -38,8 +38,8 @@ pub(crate) enum MdpLevelArg {
 #[cfg(feature = "signing")]
 impl MdpLevelArg {
     /// The DocMDP permission level (ISO 32000-1 Table 254) this word names.
-    pub(crate) const fn permission(self) -> pdfcer_core::sign::apply::MdpPermission {
-        use pdfcer_core::sign::apply::MdpPermission as M;
+    pub(crate) const fn permission(self) -> pdfcer_sign::sign::apply::MdpPermission {
+        use pdfcer_sign::sign::apply::MdpPermission as M;
         match self {
             Self::None => M::NoChanges,
             Self::FormFill => M::FormFillAndSign,
@@ -128,7 +128,7 @@ pub(crate) fn pdf_date_now() -> String {
 struct HttpTsa<'a>(&'a str);
 
 #[cfg(all(feature = "signing", feature = "download"))]
-impl pdfcer_core::sign::timestamp::TimestampAuthority for HttpTsa<'_> {
+impl pdfcer_sign::sign::timestamp::TimestampAuthority for HttpTsa<'_> {
     fn time_stamp(&self, request_der: &[u8]) -> Result<Vec<u8>, String> {
         pdfcer_fetch::post_time_stamp_query(self.0, request_der).map_err(|e| e.to_string())
     }
@@ -145,7 +145,7 @@ fn tsa(url: Option<&str>) -> Option<HttpTsa<'_>> {
 enum NoTsa {}
 
 #[cfg(all(feature = "signing", not(feature = "download")))]
-impl pdfcer_core::sign::timestamp::TimestampAuthority for NoTsa {
+impl pdfcer_sign::sign::timestamp::TimestampAuthority for NoTsa {
     fn time_stamp(&self, _: &[u8]) -> Result<Vec<u8>, String> {
         match *self {}
     }
@@ -160,10 +160,10 @@ fn tsa(_: Option<&str>) -> Option<NoTsa> {
 /// disclosed fact printed (rules 4 and 11).
 #[cfg(feature = "signing")]
 pub(crate) fn cmd_sign(args: &SignArgs<'_>) -> u8 {
-    use pdfcer_core::sign::apply::{SignApplyError, SignRequest};
-    use pdfcer_core::sign::cms_build::SubFilter;
-    use pdfcer_core::sign::pkcs12::Pkcs12Signer;
-    use pdfcer_core::sign::{SignatureAlgorithm, Signer as _};
+    use pdfcer_sign::sign::apply::{SignApplyError, SignRequest};
+    use pdfcer_sign::sign::cms_build::SubFilter;
+    use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
+    use pdfcer_sign::sign::{SignatureAlgorithm, Signer as _};
 
     // A B-T request this build cannot honour is refused before anything is
     // read, never downgraded to B-B.
@@ -249,7 +249,7 @@ pub(crate) fn cmd_sign(args: &SignArgs<'_>) -> u8 {
             }
             Some((
                 args.page - 1,
-                pdfcer_core::page_tree::Rect {
+                pdfcer_model::page_tree::Rect {
                     llx: x0.min(*x1),
                     lly: y0.min(*y1),
                     urx: x0.max(*x1),
@@ -278,7 +278,7 @@ pub(crate) fn cmd_sign(args: &SignArgs<'_>) -> u8 {
     let mdp_defaulted = args.certify && args.mdp_level.is_none();
     request.certify = if args.certify || args.mdp_level.is_some() {
         Some(args.mdp_level.map_or(
-            pdfcer_core::sign::apply::MdpPermission::FormFillAndSign,
+            pdfcer_sign::sign::apply::MdpPermission::FormFillAndSign,
             |l| l.permission(),
         ))
     } else {
@@ -299,7 +299,7 @@ pub(crate) fn cmd_sign(args: &SignArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let save = pdfcer_core::writer::SaveOptions::identity();
+    let save = pdfcer_model::writer::SaveOptions::identity();
     let mut signing = session.signing_mut();
     let signed = match tsa(args.tsa_url) {
         Some(authority) => signing.sign_with_timestamp(&signer, &authority, &request, &save),
@@ -435,8 +435,8 @@ pub(crate) struct AddLtvArgs<'a> {
 /// then read each signature's revocation verdict back from the output.
 #[cfg(feature = "signing")]
 pub(crate) fn cmd_add_ltv(args: &AddLtvArgs<'_>) -> u8 {
-    use pdfcer_core::sign::ltv::ValidationMaterial;
-    use pdfcer_core::signature::verify_all;
+    use pdfcer_sign::sign::ltv::ValidationMaterial;
+    use pdfcer_sign::signature::verify_all;
 
     let mut material = ValidationMaterial::new()
         .include_signature_certificates(args.signature_certs)
@@ -551,7 +551,7 @@ pub(crate) struct CreateIdArgs<'a> {
 /// optionally the `.cer`), print its fingerprint.
 #[cfg(feature = "signing")]
 pub(crate) fn cmd_create_digital_id(args: &CreateIdArgs<'_>) -> u8 {
-    use pdfcer_core::sign::digital_id::{
+    use pdfcer_sign::sign::digital_id::{
         DigitalIdSpec, IdError, IdKeyAlgorithm, IdUsage, create_self_signed_id,
     };
 
@@ -648,8 +648,9 @@ pub(crate) fn cmd_timestamp(args: &TimestampArgs<'_>) -> u8 {
     }
     #[cfg(feature = "download")]
     {
-        use pdfcer_core::sign::timestamp::{DocTimestampDigest, DocTimestampRequest};
-        use pdfcer_core::{sign::apply::SignApplyError, writer::SaveOptions};
+        use pdfcer_model::writer::SaveOptions;
+        use pdfcer_sign::sign::apply::SignApplyError;
+        use pdfcer_sign::sign::timestamp::{DocTimestampDigest, DocTimestampRequest};
 
         let mut request = DocTimestampRequest::default();
         request.field_name = args.field_name.map(str::to_owned);
@@ -800,7 +801,7 @@ pub(crate) const fn signature_token(impact: SignatureImpact) -> &'static str {
     match impact {
         SignatureImpact::None => "none",
         // Named for the fact it establishes (§12.8.2.2.2's stage 1), NOT
-        // for validity. See `pdfcer_core::signature`.
+        // for validity. See `pdfcer_sign::signature`.
         SignatureImpact::ByteRangePreserved => "byte-range-preserved",
         SignatureImpact::Invalidated => "invalidated",
         // `SignatureImpact` is #[non_exhaustive]; an unmapped future
@@ -952,7 +953,7 @@ page (the tag had no page).",
 /// WHY this exists at all, and why it lives in the CLI rather than the core:
 /// `WriteError::RecoveredBaseForbidsIncremental`'s own message ends with
 /// "(save_full)". That is the correct name for the core's audience — a Rust
-/// caller reaching for [`pdfcer_core::writer::save_full`] — and it must stay
+/// caller reaching for [`pdfcer_model::writer::save_full`] — and it must stay
 /// that way, because the core is a library first and its errors are read by
 /// API consumers, not only by this binary.
 ///
@@ -974,10 +975,10 @@ page (the tag had no page).",
 /// Every other `WriteError` variant is left alone: they describe conditions
 /// with no single-flag remedy, and inventing a suggestion for them would be
 /// worse than silence.
-pub(crate) fn hint_recovered_base(err: &pdfcer_core::writer::WriteError) {
+pub(crate) fn hint_recovered_base(err: &pdfcer_model::writer::WriteError) {
     if matches!(
         err,
-        pdfcer_core::writer::WriteError::RecoveredBaseForbidsIncremental
+        pdfcer_model::writer::WriteError::RecoveredBaseForbidsIncremental
     ) {
         eprintln!(
             "pdfcer: retry with `--mode full` to write this file. That rewrites it as a \
@@ -995,8 +996,8 @@ pub(crate) fn hint_recovered_base(err: &pdfcer_core::writer::WriteError) {
 /// work — but a typo at a known line number is exactly the thing a
 /// command-line operator can fix in ten seconds if told, and never notices
 /// if not.
-pub(crate) fn report_settings(report: &pdfcer_core::settings::LoadReport) {
-    use pdfcer_core::settings::{SettingNote, StoreKind};
+pub(crate) fn report_settings(report: &pdfcer_settings::LoadReport) {
+    use pdfcer_settings::{SettingNote, StoreKind};
 
     if report.location.kind == StoreKind::PlatformFallback
         && let Some(dir) = report.location.directory()

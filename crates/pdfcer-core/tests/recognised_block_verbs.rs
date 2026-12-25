@@ -9,13 +9,13 @@
 
 use std::path::Path;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession, OcrPageLayer};
-use pdfcer_core::ocr::layer::OcrLayerOptions;
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::Rect;
 use pdfcer_core::text_edit::{EditOptions, RecognisedBlockHit};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::OcrLayerOptions;
+use pdfcer_ocr::{OcrPage, RecognizedWord};
 
 /// `(text, llx, urx, baseline)`; `SHEET` and `2` are 0.3 pt apart.
 const WORDS: &[(&str, f64, f64, f64)] = &[

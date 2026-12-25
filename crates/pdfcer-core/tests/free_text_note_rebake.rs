@@ -47,16 +47,16 @@
 //! answers — the same trick `set_markup_style` uses, with one more degree of
 //! freedom.
 
-use pdfcer_core::annot_author::{
+use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
+use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::{
     Color, StampName, StampStyle, StickyIcon, TextAnnotSpec, text_spec_from_dict,
 };
-use pdfcer_core::document::Document;
-use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree::Rect;
-use pdfcer_core::vartext::{Quadding, TextColor};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::Rect;
+use pdfcer_model::writer::SaveOptions;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -78,7 +78,7 @@ fn free_text(text: &str) -> TextAnnotSpec {
             ury: 70.0,
         },
         text: text.to_owned(),
-        font: pdfcer_core::fontdata::Std14::Helvetica,
+        font: pdfcer_fonts::fontdata::Std14::Helvetica,
         font_size: 12.0,
         color: TextColor::Gray(0.0),
         quadding: Quadding::Left,
@@ -123,7 +123,7 @@ fn contents(s: &EditSession, id: ObjId) -> String {
         return String::new();
     };
     match annot.get(b"Contents").map(|o| graph.resolve(o)) {
-        Some(Object::String(bytes)) => pdfcer_core::textstring::decode_text_string(bytes).text,
+        Some(Object::String(bytes)) => pdfcer_fonts::textstring::decode_text_string(bytes).text,
         _ => String::new(),
     }
 }
@@ -520,7 +520,7 @@ fn a_free_text_reads_back() {
             ..
         } => {
             assert_eq!(text, "round trip");
-            assert_eq!(font, pdfcer_core::fontdata::Std14::Helvetica);
+            assert_eq!(font, pdfcer_fonts::fontdata::Std14::Helvetica);
             assert!((font_size - 12.0).abs() < 1e-9);
             assert_eq!(quadding, Quadding::Left);
             assert!((border_width - 1.0).abs() < 1e-9);
@@ -581,13 +581,13 @@ fn a_sticky_note_reads_back_including_its_icon_and_colour() {
 /// A subtype outside the three is refused by name rather than guessed at.
 #[test]
 fn a_non_text_subtype_is_refused_by_name() {
-    use pdfcer_core::annot_author::SpecReadError;
+    use pdfcer_forms::annot_author::SpecReadError;
     let mut s = session();
     let id = s
         .annotations_mut()
         .add_markup(
             0,
-            &pdfcer_core::annot_author::MarkupSpec::Square {
+            &pdfcer_forms::annot_author::MarkupSpec::Square {
                 rect: Rect {
                     llx: 1.0,
                     lly: 1.0,

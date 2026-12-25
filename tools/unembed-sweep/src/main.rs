@@ -80,12 +80,12 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::font_unembed::UnembedRequest;
-use pdfcer_core::fontinfo;
-use pdfcer_core::page_tree::pages_in;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontinfo;
+use pdfcer_fontsub::font_unembed::UnembedRequest;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::pages_in;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::render_page;
 
 /// One file's result.
@@ -340,7 +340,7 @@ fn measure(path: &Path, out_dir: &Path, write_output: bool, rel: &str) -> Outcom
 }
 
 /// How many blocked fonts carry each reason.
-fn count_blockers(plan: &pdfcer_core::font_unembed::UnembedPlan) -> BTreeMap<String, usize> {
+fn count_blockers(plan: &pdfcer_fontsub::font_unembed::UnembedPlan) -> BTreeMap<String, usize> {
     let mut out = BTreeMap::new();
     for b in &plan.blocked {
         *out.entry(b.blocker.token().to_owned()).or_insert(0) += 1;

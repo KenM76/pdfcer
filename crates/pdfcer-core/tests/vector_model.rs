@@ -18,12 +18,12 @@
 //! The geometry-matches-the-renderer cross-check (Z2) is the companion
 //! test in `pdfcer-render/tests/vector_cross_check.rs`.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{Page, pages};
 use pdfcer_core::vector::{
     Bounds, MarqueeMode, Matrix, PageObjects, Point, TextPreview, VectorObject, decompose_page,
     hit_test_point, hit_test_point_all, hit_test_rect, page_candidates,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{Page, pages};
 
 fn fixture(name: &str) -> Document {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -78,7 +78,7 @@ fn paths_fixture_decomposes_every_shape_and_offers_one_centerline() {
     // Every object's byte span slices back to real source content (the
     // editing handle is a genuine index into the decoded stream).
     for obj in &m.objects {
-        let content = pdfcer_core::content::ContentStream::from_page(&doc.view(), &_page).unwrap();
+        let content = pdfcer_model::content::ContentStream::from_page(&doc.view(), &_page).unwrap();
         assert!(obj.bytes().slice(&content.buf).is_some());
     }
 }

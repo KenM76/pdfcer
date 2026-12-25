@@ -32,12 +32,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession, NewCheckBox, NewPushButton, NewTextField};
-use pdfcer_core::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -75,7 +75,7 @@ fn field_named(s: &EditSession, name: &str) -> Option<forms::Field> {
         .find(|f| f.fully_qualified_name == name)
 }
 
-fn dict_of(s: &EditSession, id: pdfcer_core::object::ObjId) -> Dict {
+fn dict_of(s: &EditSession, id: pdfcer_model::object::ObjId) -> Dict {
     s.graph()
         .resolved(id)
         .as_dict()
@@ -531,7 +531,7 @@ fn read_only_is_the_only_flag_and_required_is_unrepresentable() {
 }
 
 /// The push button's single `/AP` `/N` stream, decoded as authored.
-fn push_ap_bytes(s: &EditSession, id: pdfcer_core::object::ObjId) -> String {
+fn push_ap_bytes(s: &EditSession, id: pdfcer_model::object::ObjId) -> String {
     let g = s.graph();
     let ap = dict_of(s, id);
     let Some(Object::Dict(ap)) = ap.get(b"AP").map(|o| g.resolve(o).clone()) else {
@@ -546,8 +546,8 @@ fn push_ap_bytes(s: &EditSession, id: pdfcer_core::object::ObjId) -> String {
 #[test]
 fn a_push_button_da_edit_redraws_the_caption_and_a_second_edit_still_can() {
     use pdfcer_core::edit::{FieldAppearance, FieldEdit};
-    use pdfcer_core::fontdata::Std14;
-    use pdfcer_core::vartext::TextColor;
+    use pdfcer_fonts::fontdata::Std14;
+    use pdfcer_fonts::vartext::TextColor;
     let mut s = session("dimension/plain-base.pdf");
     s.forms_mut()
         .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())

@@ -11,9 +11,9 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::ocr::addon_manifest::AddonKind;
-use pdfcer_core::ocr::addons::{HeldFiles, MAX_VERIFY_BYTES, OcrModel, VerifyError};
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
+use pdfcer_ocr::addon_manifest::AddonKind;
+use pdfcer_ocr::addons::{HeldFiles, MAX_VERIFY_BYTES, OcrModel, VerifyError};
+use pdfcer_ocr::{OcrPage, RecognizedWord};
 
 use crate::runner::RunOptions;
 use crate::tesseract::{self, Invocation};
@@ -326,7 +326,7 @@ impl ProgramEngine {
     }
 
     /// [`Self::recognize_at`] with Tesseract's own lines and paragraphs
-    /// ([`pdfcer_core::ocr::tesseract_tsv::parse_tsv_page`]); `dpi` `None`
+    /// ([`pdfcer_ocr::tesseract_tsv::parse_tsv_page`]); `dpi` `None`
     /// uses the load-time resolution. Words are image pixels, y-down.
     ///
     /// # Errors

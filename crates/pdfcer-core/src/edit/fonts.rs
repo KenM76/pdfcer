@@ -50,8 +50,9 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// # use pdfcer_core::font_unembed::UnembedRequest;
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_fontsub::font_unembed::UnembedRequest;
     /// # fn demo(doc: Document) {
     /// let session = EditSession::new(doc);
     /// let plan = session.unembed_preview(&UnembedRequest::all_removable());
@@ -95,7 +96,7 @@ impl EditSession {
     /// **Remove embedded font programs**, as ONE undoable command.
     ///
     /// The first destructive operation on a document's fonts. Everything it
-    /// does is described in [`crate::font_unembed`]'s module docs; this is
+    /// does is described in [`pdfcer_fontsub::font_unembed`]'s module docs; this is
     /// the committing half.
     ///
     /// # What one call writes
@@ -145,8 +146,9 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// # use pdfcer_core::font_unembed::UnembedRequest;
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_fontsub::font_unembed::UnembedRequest;
     /// # fn demo(doc: Document) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
     /// let plan = session.unembed_fonts(&UnembedRequest::all_removable())?;
@@ -181,8 +183,9 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// # use pdfcer_core::font_embed_missing::EmbedRequest;
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_fontsub::font_embed_missing::EmbedRequest;
     /// # fn demo(doc: Document) {
     /// let session = EditSession::new(doc);
     /// let plan = session.embed_preview(&EmbedRequest::all_missing());
@@ -225,7 +228,7 @@ impl EditSession {
     /// as ONE undoable command.
     ///
     /// The constructive mirror of [`Self::unembed_fonts`]. Everything it
-    /// does is described in [`crate::font_embed_missing`]'s module docs;
+    /// does is described in [`pdfcer_fontsub::font_embed_missing`]'s module docs;
     /// this is the committing half.
     ///
     /// # What one call writes
@@ -235,8 +238,8 @@ impl EditSession {
     /// | Object | When |
     /// |---|---|
     /// | a new `/FontFile2` or `/FontFile3` stream, deflated | always |
-    /// | the existing `/FontDescriptor`, gaining that one key | [`EmbedShape::Attach`](crate::font_embed_missing::EmbedShape::Attach) |
-    /// | a new `/FontDescriptor` from pdfcer's compiled Core-14 data | [`EmbedShape::Synthesise`](crate::font_embed_missing::EmbedShape::Synthesise) |
+    /// | the existing `/FontDescriptor`, gaining that one key | [`EmbedShape::Attach`](pdfcer_fontsub::font_embed_missing::EmbedShape::Attach) |
+    /// | a new `/FontDescriptor` from pdfcer's compiled Core-14 data | [`EmbedShape::Synthesise`](pdfcer_fontsub::font_embed_missing::EmbedShape::Synthesise) |
     /// | the font dictionary — `/Widths`, `/FirstChar`, `/LastChar`, `/Encoding`, a dropped subset tag, or a `/Subtype` re-declaration | only when one of those applies |
     ///
     /// **No content stream is touched**, and no glyph moves: positions come
@@ -272,8 +275,9 @@ impl EditSession {
     /// # Examples
     ///
     /// ```
-    /// # use pdfcer_core::{document::Document, edit::EditSession};
-    /// # use pdfcer_core::font_embed_missing::{EmbedRequest, FontMatch, SuppliedFont};
+    /// # use pdfcer_core::{edit::EditSession};
+    /// # use pdfcer_model::document::Document;
+    /// # use pdfcer_fontsub::font_embed_missing::{EmbedRequest, FontMatch, SuppliedFont};
     /// # fn demo(doc: Document, arial: Vec<u8>) -> Result<(), Box<dyn std::error::Error>> {
     /// let mut session = EditSession::new(doc);
     /// let request = EmbedRequest::all_missing().with_font(

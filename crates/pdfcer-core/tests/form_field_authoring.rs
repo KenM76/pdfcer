@@ -15,16 +15,16 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     ChoiceOption, EditError, EditSession, FieldEdit, NewCheckBox, NewChoiceField, NewPushButton,
     NewRadioButton, NewTextField,
 };
-use pdfcer_core::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
-use pdfcer_core::forms_author::FormAuthorError;
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Name, Object};
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
+use pdfcer_forms::forms_author::FormAuthorError;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Name, Object};
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -159,7 +159,7 @@ fn authoring_a_field_is_additive_and_the_result_reopens() {
         .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .unwrap();
     let out = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap()
         .0;
 
@@ -236,7 +236,7 @@ fn one_undo_removes_the_entire_field() {
         "the /AcroForm created by the add is gone too, not left empty"
     );
     let out = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap()
         .0;
     assert_eq!(out, original, "after undo the file is byte-identical");
@@ -546,7 +546,7 @@ fn one_undo_removes_the_entire_check_box() {
     s.undo().expect("undo");
     assert!(field_named(&s, "Agree").is_none(), "field is gone");
     assert_eq!(
-        s.to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        s.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap()
             .0,
         before,
@@ -871,7 +871,7 @@ fn a_pre_existing_duplicate_does_not_block_an_unrelated_edit() {
         )
         .unwrap();
     let (bytes, _) = s
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .unwrap();
 
     // `(MX)` -> `(CA)`, making the second option a duplicate of the first.
@@ -909,7 +909,7 @@ fn one_undo_removes_the_entire_choice_field() {
     s.undo().expect("undo");
     assert!(field_named(&s, "Country").is_none());
     assert_eq!(
-        s.to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        s.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
             .unwrap()
             .0,
         before
@@ -1108,10 +1108,10 @@ fn all_three_field_types_coexist_and_the_result_reopens() {
         )
         .expect("choice");
     let bytes = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap()
         .0;
-    let doc = pdfcer_core::document::Document::from_bytes(bytes).expect("reopen");
+    let doc = pdfcer_model::document::Document::from_bytes(bytes).expect("reopen");
     let reopened = EditSession::new(doc);
     let form = forms::parse_acroform(&reopened.graph()).expect("form survives the round trip");
     let mut names: Vec<_> = form
@@ -1141,7 +1141,7 @@ fn all_three_field_types_coexist_and_the_result_reopens() {
 /// document.
 fn saved_bytes(session: &mut EditSession) -> Vec<u8> {
     session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("save")
         .0
 }
@@ -1344,7 +1344,7 @@ fn every_authored_field_type_is_marked_printable() {
     let mut s = session("forms/demo-form.pdf");
     // Built as one literal rather than pushed: clippy's `vec_init_then_push`
     // is right that the pushes were a list wearing a loop's clothes.
-    let authored: Vec<(&str, pdfcer_core::object::ObjId)> = vec![
+    let authored: Vec<(&str, pdfcer_model::object::ObjId)> = vec![
         (
             "text",
             s.forms_mut()
@@ -1660,7 +1660,7 @@ fn a_repeated_display_string_is_not_a_duplicate() {
 
 /// `/AcroForm /DR /Font` as seen through `s`, with `/AcroForm`, `/DR` and
 /// `/Font` each resolved if indirect.
-fn dr_fonts(s: &EditSession) -> pdfcer_core::object::Dict {
+fn dr_fonts(s: &EditSession) -> pdfcer_model::object::Dict {
     let graph = s.graph();
     let catalog = graph
         .resolved(graph.catalog_id().unwrap())
@@ -1710,7 +1710,7 @@ fn a_font_pdfcer_adds_to_dr_is_one_indirect_object_per_face() {
     // object may be written either.
     let base = std::fs::read(fixture("dimension/plain-base.pdf")).unwrap();
     let (saved, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     let appended = &saved[base.len()..];
     // Top-level font objects only: each widget's /AP stream also carries its
@@ -1729,9 +1729,9 @@ fn a_font_pdfcer_adds_to_dr_is_one_indirect_object_per_face() {
         .edit_field(
             "B",
             &FieldEdit::new().with_appearance(pdfcer_core::edit::FieldAppearance::standard(
-                pdfcer_core::fontdata::Std14::TimesRoman,
+                pdfcer_fonts::fontdata::Std14::TimesRoman,
                 12.0,
-                pdfcer_core::vartext::TextColor::Gray(0.0),
+                pdfcer_fonts::vartext::TextColor::Gray(0.0),
             )),
         )
         .unwrap();
@@ -1778,7 +1778,7 @@ fn promote_inline_dr_fonts_makes_an_inline_font_indirect() {
     assert_eq!(s.undo_depth(), depth + 1, "nothing inline commits nothing");
 
     let (saved, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     let reopened = EditSession::new(Document::from_bytes(saved).unwrap());
     assert!(matches!(
@@ -1825,14 +1825,14 @@ fn promote_inline_dr_fonts_writes_only_the_object_holding_the_fonts() {
     let fonts = dr_fonts(&s);
     assert_eq!(
         fonts.get(b"TiRo"),
-        Some(&Object::Reference(pdfcer_core::object::ObjId::new(6, 0)))
+        Some(&Object::Reference(pdfcer_model::object::ObjId::new(6, 0)))
     );
     let Some(Object::Reference(new)) = fonts.get(b"Helv").cloned() else {
         panic!("/Helv was not made indirect");
     };
 
     let (saved, _) = s
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     let appended = format!("\n{}", String::from_utf8_lossy(&saved[base.len()..]));
     let written: Vec<u32> = (1..=new.num)

@@ -45,14 +45,14 @@
 
 use std::collections::HashSet;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::{Dict, ObjId, Object};
 use pdfcer_core::pageops::{
     DocumentView, SeparationPolicy, SplitCriterion, extract, merge, separation_of, split,
 };
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -158,7 +158,7 @@ fn save_incremental(session: &EditSession) -> Vec<u8> {
 
 /// Every page of `doc`, in tree order.
 fn pages_of(doc: &Document) -> Vec<ObjId> {
-    pdfcer_core::page_tree::pages(doc)
+    pdfcer_model::page_tree::pages(doc)
         .expect("page tree must walk")
         .into_iter()
         .map(|slot| slot.id)

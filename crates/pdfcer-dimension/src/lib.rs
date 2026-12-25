@@ -14,7 +14,7 @@
 //! No GUI, windowing or network dependency: the best-fit geometry, the
 //! scale/units math, the group model and the PDF-object authoring are pure.
 //! Depends on model, foundation and feature crates only (decision 230);
-//! `pdfcer-core` re-exports it as `pdfcer_core::dimension`, and
+//! `pdfcer-core` re-exports it as `crate`, and
 //! `pdfcer_core::edit` wires the authored objects into a document
 //! (`docs/ARCHITECTURE.md` §3).
 //!

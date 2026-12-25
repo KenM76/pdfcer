@@ -1,12 +1,12 @@
 //! Formatted copy: one paragraph per recognised block, styled runs, and the
 //! HTML / CF_HTML / RTF a word processor pastes with its formatting.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::decoration::page_decorations;
 use pdfcer_core::text_edit::model::{PageFonts, RichText, RichTextSources};
 use pdfcer_core::text_edit::{EditableTextModel, reflow_recognition_options};
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 use crate::block_layout::build_pdf;
 

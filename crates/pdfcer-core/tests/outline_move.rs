@@ -69,11 +69,11 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
+use pdfcer_annot::outline::read_outline;
 use pdfcer_core::edit::{EditError, EditSession, OutlinePlacement};
-use pdfcer_core::object::{Dict, ObjId, Object};
-use pdfcer_core::outline::read_outline;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 const ROOT: ObjId = ObjId {
     num: 8,

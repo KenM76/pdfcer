@@ -3,8 +3,8 @@
 
 use std::net::TcpListener;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
+use pdfcer_model::document::Document;
 use pdfcer_print::ipp::{IppAttribute, IppGroup, IppValue, group, tag};
 
 use super::*;
@@ -13,7 +13,7 @@ use crate::print_remote::tests::{pdf_printer, serve, temp_pdf};
 
 /// The `a d e f` of every `a 0 0 d e f cm` in `page`'s content streams.
 fn placements(session: &EditSession, page: usize) -> Vec<[f64; 4]> {
-    use pdfcer_core::object::Object;
+    use pdfcer_model::object::Object;
     let pages = session.pages().unwrap();
     let view = session.view();
     let mut out = Vec::new();

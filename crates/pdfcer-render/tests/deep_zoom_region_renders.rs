@@ -11,8 +11,8 @@
 //! black bar over a grey (0.8) page-wide fill, so a correct raster is black
 //! up to the middle column and grey after it.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree::{self, Rect};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_render::{RenderError, RenderOptions, render_page_region};
 
 const E_SIZE: (f64, f64) = (3370.0, 2384.0);

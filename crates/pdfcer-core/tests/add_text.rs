@@ -30,16 +30,16 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession};
-use pdfcer_core::fontdata::Std14;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{
     AddTextError, AddTextRequest, BlockAlignment, BlockRecognitionOptions, EditOptions,
     EditRequest, EditableTextModel, FontProvenance, NewTextColor, add_text, edit_text,
     preview_wrap,
 };
-use pdfcer_core::text_extract::{self, ExtractOptions};
+use pdfcer_fonts::fontdata::Std14;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -124,7 +124,7 @@ fn added_run_is_editable_by_the_14_1_surgery() {
 fn colour_and_font_choice_are_honoured() {
     let doc = load("plain.pdf");
     let req = AddTextRequest::new(0, (100.0, 650.0), "Red Times")
-        .with_font(pdfcer_core::fontdata::Std14::TimesRoman)
+        .with_font(pdfcer_fonts::fontdata::Std14::TimesRoman)
         .with_color(NewTextColor::Rgb(1.0, 0.0, 0.0));
     let out = add_text(&doc, &req).expect("add");
     assert_eq!(out.report.base_font, "Times-Roman");

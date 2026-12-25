@@ -4,10 +4,10 @@
 //! `RenderOptions::image_texel_dpi` (Pass 780.8) holds texels at a viewer's
 //! resolution without changing what a render at that resolution shows.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::image_codec::SizeLimit;
-use pdfcer_core::image_codec::peak::DecodeLimits;
-use pdfcer_core::page_tree;
+use pdfcer_image_codec::SizeLimit;
+use pdfcer_image_codec::peak::DecodeLimits;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::display_list::{PoisonReason, record_page, record_page_for_export};
 use pdfcer_render::{RenderError, RenderOptions, render_page_with_view};
 

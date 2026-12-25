@@ -17,14 +17,14 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::span::ByteSpan;
 use pdfcer_core::text_edit::{
     EditOptions, EditRequest, EditTarget, FontSelector, FormatOptions, FormatRequest,
 };
-use pdfcer_core::text_extract::{ExtractOptions, extract_page_view};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_text::text_extract::{ExtractOptions, extract_page_view};
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -64,12 +64,12 @@ fn first_operator_span(s: &EditSession) -> ByteSpan {
 fn reopened_text(s: &EditSession) -> String {
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let doc = Document::from_bytes(bytes).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
-    let text = pdfcer_core::text_extract::extract_page(
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    let text = pdfcer_text::text_extract::extract_page(
         &doc,
         &pages[0],
         0,
-        &pdfcer_core::text_extract::ExtractOptions::default(),
+        &pdfcer_text::text_extract::ExtractOptions::default(),
     )
     .unwrap();
     text.runs

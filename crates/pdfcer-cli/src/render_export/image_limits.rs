@@ -2,9 +2,9 @@
 //! `--max-image-memory`/`--max-image-pixels`, the settings of the same
 //! names, and the machine (`pdfcer-host`), and disclosed when it refuses.
 
-use pdfcer_core::image_codec::SizeLimit;
-use pdfcer_core::settings::{Settings, format_image_memory, parse_image_memory, parse_pixel_cap};
 use pdfcer_host::{BudgetSource, DecodeLimits, DerivedLimits};
+use pdfcer_image_codec::SizeLimit;
+use pdfcer_settings::{Settings, format_image_memory, parse_image_memory, parse_pixel_cap};
 
 use crate::exit;
 

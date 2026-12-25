@@ -3,12 +3,12 @@
 //! written, and the result validated before the claim may stay.
 
 use super::{EditError, EditSession};
-use crate::document::Document;
 use crate::preflight::{
     PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaIntent, PdfaLevel, PdfaReport,
     validate_pdfa,
 };
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_pdfa_convert::{PageAnnotation, PdfaHost};
 use pdfcer_print_ready::InkHost as _;
 
@@ -139,7 +139,7 @@ impl PdfaHost for EditSession {
     fn forbids_modify_contents(&self) -> bool {
         crate::encryption_gate::forbids(
             &self.core.base,
-            &[crate::crypto::PermissionBit::ModifyContents],
+            &[pdfcer_model::crypto::PermissionBit::ModifyContents],
         )
     }
     fn check_edit_allowed(&self) -> Result<(), EditError> {
@@ -167,17 +167,17 @@ impl PdfaHost for EditSession {
     }
     fn embed_fonts(
         &mut self,
-        request: &crate::font_embed_missing::EmbedRequest,
-    ) -> Result<crate::font_embed_missing::EmbedPlan, EditError> {
+        request: &pdfcer_fontsub::font_embed_missing::EmbedRequest,
+    ) -> Result<pdfcer_fontsub::font_embed_missing::EmbedPlan, EditError> {
         EditSession::embed_fonts(self, request)
     }
     fn flatten_every_page(
         &mut self,
-        options: &crate::transparency::FlattenOptions,
-        flattener: &dyn crate::transparency::TransparencyFlattener,
+        options: &pdfcer_preflight::transparency::FlattenOptions,
+        flattener: &dyn pdfcer_preflight::transparency::TransparencyFlattener,
         steps: &mut Vec<String>,
         disclosures: &mut Vec<String>,
-    ) -> Result<crate::transparency::FlattenTransparencyReport, EditError> {
+    ) -> Result<pdfcer_preflight::transparency::FlattenTransparencyReport, EditError> {
         EditSession::flatten_every_page(self, options, flattener, steps, disclosures)
     }
     fn strip_pdfa_actions(
@@ -270,21 +270,24 @@ impl PdfaHost for EditSession {
     fn flatten_page_annotation(
         &mut self,
         page_index: usize,
-        id: crate::object::ObjId,
+        id: pdfcer_model::object::ObjId,
     ) -> Result<super::AnnotFlattenOutcome, EditError> {
         self.annotations_mut()
             .flatten_annotations(page_index, Some(&[id]))
     }
-    fn delete_annotation(&mut self, id: crate::object::ObjId) -> Result<(), EditError> {
+    fn delete_annotation(&mut self, id: pdfcer_model::object::ObjId) -> Result<(), EditError> {
         self.annotations_mut().delete_annotation(id).map(|_| ())
     }
     fn needs_appearance_regeneration(&self) -> bool {
-        crate::forms::parse_acroform(&self.graph()).is_some_and(|f| {
+        pdfcer_forms::forms::parse_acroform(&self.graph()).is_some_and(|f| {
             f.need_appearances
                 || f.fields.iter().any(|field| {
                     matches!(
                         field.field_type,
-                        Some(crate::forms::FieldType::Text | crate::forms::FieldType::Choice)
+                        Some(
+                            pdfcer_forms::forms::FieldType::Text
+                                | pdfcer_forms::forms::FieldType::Choice
+                        )
                     ) && !field.widgets.is_empty()
                         && !field.has_appearance()
                 })

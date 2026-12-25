@@ -3,12 +3,12 @@
 //! [`crate::deskew`].
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
-use crate::object::{Dict, ObjId};
-use crate::span::ByteSpan;
 use crate::vector::ImageObject;
-use crate::view::DocumentView;
 use pdfcer_deskew::DeskewHost;
 pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
+use pdfcer_model::object::{Dict, ObjId};
+use pdfcer_model::span::ByteSpan;
+use pdfcer_model::view::DocumentView;
 use pdfcer_samples::SkewEstimate;
 
 impl EditSession {

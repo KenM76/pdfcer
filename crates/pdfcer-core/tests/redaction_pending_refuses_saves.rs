@@ -11,11 +11,11 @@ use std::path::Path;
 
 use std::collections::BTreeSet;
 
-use pdfcer_core::annot_author::FreeTextC;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditSession, PrintReadyError};
 use pdfcer_core::optimize::OptimizeSettings;
-use pdfcer_core::writer::{RebuildOptions, SaveOptions, WriteError};
+use pdfcer_forms::annot_author::FreeTextC;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::{RebuildOptions, SaveOptions, WriteError};
 
 fn pending_session() -> EditSession {
     let doc = Document::load(

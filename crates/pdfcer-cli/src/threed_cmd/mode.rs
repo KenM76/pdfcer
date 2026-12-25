@@ -91,7 +91,7 @@ pub(crate) struct ChosenMode {
 #[cfg(feature = "3d")]
 pub(crate) fn render_mode(
     a: &RenderModeArgs,
-    saved: Option<&pdfcer_core::threed::ThreeDSavedView>,
+    saved: Option<&pdfcer_threed::ThreeDSavedView>,
 ) -> ChosenMode {
     let from_view = saved
         .and_then(|v| v.render_mode)

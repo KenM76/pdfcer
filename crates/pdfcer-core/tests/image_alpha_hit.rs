@@ -7,12 +7,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)] // Tests fail loudly.
 
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
 use pdfcer_core::vector::{
     DocumentImageAlpha, HitTarget, ImageAlphaCache, Matrix, Point, decompose_page, hit_test_point,
     hit_test_point_all_with, hit_test_point_deep_with, hit_test_point_with,
 };
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 
 const LINE_THEN_IMAGE: &[u8] = b"0 50 m 100 50 l S q 40 0 0 40 30 30 cm /Im0 Do Q";
 const GREY: &str = "/ColorSpace /DeviceGray /BitsPerComponent 8";

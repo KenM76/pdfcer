@@ -6,9 +6,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use super::rgb_into_a_cmyk_group::build;
-use pdfcer_core::color::{CmykIntent, cmyk_to_srgb_with};
-use pdfcer_core::document::Document;
-use pdfcer_core::page_tree;
+use pdfcer_color::color::{CmykIntent, cmyk_to_srgb_with};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 
 fn render(content: &str) -> RenderedPage {

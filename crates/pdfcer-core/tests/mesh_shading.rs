@@ -3,13 +3,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::filters::decode_stream;
-use pdfcer_core::mesh_shading::{
+use pdfcer_function::mesh_shading::{
     MeshError, MeshGeometry, MeshStreamFormat, MeshTriangle, MeshVertex, MeshWriteOptions,
     Reexpress, decode_mesh, reexpress_mesh, reexpress_mesh_with_breaks, write_free_form_mesh,
 };
-use pdfcer_core::object::{Dict, Name, Object};
-use pdfcer_core::settings::MeshPatchPadding;
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::object::{Dict, Name, Object};
+use pdfcer_settings::MeshPatchPadding;
 
 fn v(x: f64, y: f64, color: &[f64]) -> MeshVertex {
     MeshVertex {
@@ -175,7 +175,7 @@ fn truncated_streams_keep_complete_records() {
 }
 
 /// Decode a gray type 4 mesh written from `tris`.
-fn gray_mesh(tris: &[MeshTriangle]) -> pdfcer_core::mesh_shading::DecodedMesh {
+fn gray_mesh(tris: &[MeshTriangle]) -> pdfcer_function::mesh_shading::DecodedMesh {
     let opts = MeshWriteOptions::new(Object::Name(Name::from(b"DeviceGray")), 1);
     let w = write_free_form_mesh(tris, &opts).unwrap();
     let plain = decode_stream(&w.dict, &w.data).unwrap();
@@ -312,7 +312,7 @@ fn a_narrow_function_band_between_the_probes_splits_the_triangle() {
 }
 
 /// The parametric triangle `t` = 0, 1, 1.
-fn parametric_triangle() -> pdfcer_core::mesh_shading::DecodedMesh {
+fn parametric_triangle() -> pdfcer_function::mesh_shading::DecodedMesh {
     let tri = [
         v(0.0, 0.0, &[0.0]),
         v(100.0, 0.0, &[1.0]),

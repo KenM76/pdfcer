@@ -7,10 +7,10 @@
 
 use super::extract;
 use super::tests_support::build_pdf;
-use crate::document::Document;
-use crate::graph::ObjectGraph;
-use crate::object::Object;
-use crate::view::DocumentView;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::view::DocumentView;
 
 #[test]
 fn extract_from_a_session_with_an_authored_annotation_survives_byte_exact_x5() {
@@ -20,9 +20,9 @@ fn extract_from_a_session_with_an_authored_annotation_survives_byte_exact_x5() {
     // alone. If the view were built over the base bytes, the authored
     // span would read off the end and stage as EMPTY — the silent
     // failure the DocumentView assertion was written to catch.
-    use crate::annot_author::{Color, MarkupSpec};
     use crate::edit::EditSession;
-    use crate::page_tree::Rect;
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    use pdfcer_model::page_tree::Rect;
 
     let doc = build_pdf(&[
         (1, "<< /Type /Catalog /Pages 2 0 R >>"),
@@ -46,7 +46,7 @@ fn extract_from_a_session_with_an_authored_annotation_survives_byte_exact_x5() {
         border_width: 2.0,
         border_effect: None,
     };
-    let expected = crate::annot_author::build_appearance(&spec).ap_content;
+    let expected = pdfcer_forms::annot_author::build_appearance(&spec).ap_content;
     session.annotations_mut().add_markup(0, &spec).unwrap();
 
     // Build the view over the SESSION (its overlay graph + combined
@@ -61,10 +61,10 @@ fn extract_from_a_session_with_an_authored_annotation_survives_byte_exact_x5() {
     // The extracted document must carry the annotation AND its
     // appearance content byte-for-byte.
     let out = Document::from_bytes(bytes).unwrap();
-    let out_pages = crate::page_tree::pages(&out).unwrap();
-    let annots = crate::annot::page_annotations(&out, out_pages[0].id);
+    let out_pages = pdfcer_model::page_tree::pages(&out).unwrap();
+    let annots = pdfcer_annot::annot::page_annotations(&out, out_pages[0].id);
     assert_eq!(annots.len(), 1, "the authored annotation was copied");
-    let crate::annot::Appearance::Normal { stream_id } = &annots[0].appearance else {
+    let pdfcer_annot::annot::Appearance::Normal { stream_id } = &annots[0].appearance else {
         panic!(
             "expected a usable normal appearance, got {:?}",
             annots[0].appearance
@@ -74,7 +74,7 @@ fn extract_from_a_session_with_an_authored_annotation_survives_byte_exact_x5() {
         panic!("appearance stream missing after extract");
     };
     let raw = stream.data_span.slice(out.bytes()).unwrap();
-    let decoded = crate::filters::decode_stream(&stream.dict, raw).unwrap();
+    let decoded = pdfcer_model::filters::decode_stream(&stream.dict, raw).unwrap();
     assert_eq!(
         decoded, expected,
         "the authored appearance must survive extract byte-exact (X5)"

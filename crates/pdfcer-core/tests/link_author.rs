@@ -2,14 +2,14 @@
 //! G161): a link is created, re-targeted and re-bordered, reads back through
 //! `page_link_destinations`, and each edit is one undo entry.
 
-use pdfcer_core::annot::{AnnotFlags, page_link_destinations};
-use pdfcer_core::annot_author::{BorderDash, Color, MarkupSpec};
-use pdfcer_core::document::Document;
+use pdfcer_annot::annot::{AnnotFlags, page_link_destinations};
+use pdfcer_annot::outline::{DestView, Destination, DestinationReader};
 use pdfcer_core::edit::{AnnotKind, CommandKind, EditError, EditSession, LinkBorder, LinkTarget};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::outline::{DestView, Destination, DestinationReader};
-use pdfcer_core::page_tree::{Rect, pages};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree::{Rect, pages};
+use pdfcer_model::writer::SaveOptions;
 
 /// Two pages; page 0 carries a `/Link` whose `/A` is a JavaScript action;
 /// the catalog has a legacy `/Dests` dictionary defining `old`.

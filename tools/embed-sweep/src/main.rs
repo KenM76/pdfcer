@@ -92,12 +92,12 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::font_embed_missing::{EmbedRequest, FontMatch, SuppliedFont};
-use pdfcer_core::fontinfo::{self, Program};
-use pdfcer_core::page_tree::pages_in;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_fonts::fontinfo::{self, Program};
+use pdfcer_fontsub::font_embed_missing::{EmbedRequest, FontMatch, SuppliedFont};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::pages_in;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::font::EmbedMatch;
 use pdfcer_render::font::program::FontProgram;
 use pdfcer_render::{FontData, FontEnvironment, RenderOptions, render_page_with};
@@ -497,7 +497,7 @@ fn hash_page(page: &pdfcer_render::RenderedPage) -> (u32, u32, u64) {
 }
 
 fn count_blockers(
-    plan: &pdfcer_core::font_embed_missing::EmbedPlan,
+    plan: &pdfcer_fontsub::font_embed_missing::EmbedPlan,
 ) -> BTreeMap<&'static str, usize> {
     plan.blocker_counts()
 }

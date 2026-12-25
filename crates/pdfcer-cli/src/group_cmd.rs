@@ -184,7 +184,7 @@ pub(crate) fn cmd_group_annotations(
         Err(err) => return report_edit_error(io.input, &err),
     };
     note_all(io.input, &out.disclosures);
-    let list = |ids: &[pdfcer_core::object::ObjId]| {
+    let list = |ids: &[pdfcer_model::object::ObjId]| {
         if ids.is_empty() {
             "none".to_owned()
         } else {

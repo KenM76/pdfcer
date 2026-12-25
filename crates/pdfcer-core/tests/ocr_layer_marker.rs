@@ -28,16 +28,16 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{CommandKind, EditSession, OcrPageLayer};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::ocr::layer::{self, ExistingLayers, OcrLayerError, OcrLayerOptions};
-use pdfcer_core::ocr::marker;
-use pdfcer_core::ocr::{OcrPage, RecognizedWord};
-use pdfcer_core::page_tree::{self, Rect};
 use pdfcer_core::text_edit::{AddTextRequest, TextRenderMode};
-use pdfcer_core::text_extract::{self, ExtractOptions};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::{self, ExistingLayers, OcrLayerError, OcrLayerOptions};
+use pdfcer_ocr::marker;
+use pdfcer_ocr::{OcrPage, RecognizedWord};
+use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn plain() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/addtext/plain.pdf")

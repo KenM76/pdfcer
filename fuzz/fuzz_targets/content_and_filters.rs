@@ -1,5 +1,5 @@
 //! Fuzz target: content-stream tokenization + filter decoding
-//! (`pdfcer_core::content`, `pdfcer_core::filters`).
+//! (`pdfcer_model::content`, `pdfcer_model::filters`).
 //!
 //! Several independent consumers of the same input bytes:
 //!
@@ -54,10 +54,10 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::content::{ContentChunks, ContentStream};
-use pdfcer_core::filters::ascii::{decode_85, decode_hex};
-use pdfcer_core::filters::decode_stream;
-use pdfcer_core::object::{Dict, Name, Object};
+use pdfcer_model::content::{ContentChunks, ContentStream};
+use pdfcer_model::filters::ascii::{decode_85, decode_hex};
+use pdfcer_model::filters::decode_stream;
+use pdfcer_model::object::{Dict, Name, Object};
 
 fuzz_target!(|data: &[u8]| {
     // 1. Content-stream tokenizer.

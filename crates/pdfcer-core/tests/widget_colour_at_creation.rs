@@ -24,7 +24,7 @@
 //!
 //! The fix is to stop claiming it, not to start drawing it: *"a text field
 //! draws no box by default"* is a stated invariant of
-//! [`pdfcer_core::annot_author::build_field_text_appearance`], and
+//! [`pdfcer_forms::annot_author::build_field_text_appearance`], and
 //! `widget_colour_appearance.rs` asserts it. So the creation floor states
 //! **no colour at all** for four of the five types, the push button keeps its
 //! plate, and every appearance pdfcer authors is byte-identical to before.
@@ -42,15 +42,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{
     AppearanceOutcome, ChoiceOption, EditSession, MkColorEdit, NewCheckBox, NewChoiceField,
     NewPushButton, NewRadioButton, NewTextField, WidgetEdit,
 };
-use pdfcer_core::forms::{self, MkColor};
-use pdfcer_core::graph::ObjectGraph;
-use pdfcer_core::object::Object;
-use pdfcer_core::page_tree::Rect;
+use pdfcer_forms::forms::{self, MkColor};
+use pdfcer_model::document::Document;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::Object;
+use pdfcer_model::page_tree::Rect;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {
@@ -502,7 +502,7 @@ fn a_creation_colour_survives_save_and_reopen() {
         )
         .unwrap();
     let (bytes, _) = s
-        .to_full_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
         .unwrap();
 
     let reopened = EditSession::new(Document::from_bytes(bytes).unwrap());

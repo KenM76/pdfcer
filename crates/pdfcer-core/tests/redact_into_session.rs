@@ -7,9 +7,9 @@
 //! proves the two things that matter: the removed text is GONE from the saved
 //! bytes (no leak), and the apply left a coherent, still-saveable session.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use std::path::Path;
 
 fn hello() -> Document {
@@ -55,13 +55,13 @@ fn a_redaction_applied_into_the_session_removes_the_text_from_saved_bytes() {
         );
         // And the output must reopen.
         let reopened = Document::from_bytes(bytes).expect("redacted output reopens");
-        assert!(pdfcer_core::page_tree::pages(&reopened).is_ok());
+        assert!(pdfcer_model::page_tree::pages(&reopened).is_ok());
     }
 }
 
 #[test]
 fn apply_without_marks_is_refused_by_name() {
-    use pdfcer_core::redact::RedactError;
+    use pdfcer_redact::RedactError;
     let mut session = EditSession::new(hello());
     assert!(matches!(
         session.redaction_mut().apply_redactions(),
@@ -77,7 +77,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 #[test]
 fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
-    use pdfcer_core::writer::WriteError;
+    use pdfcer_model::writer::WriteError;
 
     let mut session = EditSession::new(hello());
     // A prior, ordinary edit so there is undo history to preserve.

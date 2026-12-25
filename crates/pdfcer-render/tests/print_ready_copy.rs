@@ -3,10 +3,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::annot_author::FreeTextC;
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
+use pdfcer_forms::annot_author::FreeTextC;
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{AnnotationScope, RenderOptions, render_page_with};
 
 /// Red poster on the left half (prints), blue square on the right (Print clear).
@@ -180,7 +180,7 @@ fn centre_of(bytes: Vec<u8>) -> [u8; 3] {
 #[test]
 fn a_viewers_copy_leaves_a_layer_set_not_to_print_off_the_page() {
     let session = EditSession::new(Document::from_bytes(layered()).unwrap());
-    let off = pdfcer_core::annot::optional_content_default_off(&session.graph());
+    let off = pdfcer_annot::annot::optional_content_default_off(&session.graph());
     let viewer = session
         .to_print_ready_bytes_with_layers(FreeTextC::default(), &off)
         .unwrap();

@@ -5,17 +5,17 @@
     clippy::indexing_slicing
 )]
 
-use crate::document::Document;
 use crate::edit::EditSession;
-use crate::filters::flate;
-use crate::object::{ObjId, Object};
 use crate::optimize::image::{ImageSkip, ImageStep};
 use crate::optimize::tests::build;
 use crate::optimize::{
     OptimizePlan, OptimizeSettings, OptimizedFile, SettingSource, SkipReason, StreamAction,
 };
 use crate::test_pdf::stream;
-use crate::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::filters::flate;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::writer::SaveOptions;
 
 pub(super) const N: u32 = 300;
 
@@ -182,7 +182,8 @@ fn a_palette_image_takes_the_nearest_index_and_never_blends() {
         panic!()
     };
     let data =
-        crate::filters::decode_stream(&st.dict, s.view().slice(st.data_span).unwrap()).unwrap();
+        pdfcer_model::filters::decode_stream(&st.dict, s.view().slice(st.data_span).unwrap())
+            .unwrap();
     assert_eq!(data.len(), 100 * 100);
     assert!(data.iter().all(|v| *v == 0 || *v == 3));
 }

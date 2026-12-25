@@ -1,12 +1,12 @@
 //! `page_overprint`: "set" and "takes effect" on fixtures whose overprint
 //! behaviour the overprint provenance table already pins.
 
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{OverprintPreview, PageOverprint, RenderOptions, page_overprint};
 
 fn answer(bytes: &[u8]) -> PageOverprint {
     let doc = Document::from_bytes(bytes.to_vec()).expect("fixture parses");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     page_overprint(&doc.view(), &pages[0], &RenderOptions::default()).expect("renders")
 }
 
@@ -39,7 +39,7 @@ fn a_page_without_overprint_says_no() {
 fn the_answer_ignores_a_callers_overprint_preview_off() {
     let bytes = include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf");
     let doc = Document::from_bytes(bytes.to_vec()).expect("fixture parses");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     let off = RenderOptions::default().with_overprint_preview(OverprintPreview::Off);
     let found = page_overprint(&doc.view(), &pages[0], &off).expect("renders");
     assert!(found.takes_effect, "{found:?}");
@@ -49,7 +49,7 @@ fn the_answer_ignores_a_callers_overprint_preview_off() {
 fn from_diagnostics_reads_the_same_counters() {
     let bytes = include_bytes!("../../../fixtures/synthetic/overprint/cmyk_k_op_over_spot.pdf");
     let doc = Document::from_bytes(bytes.to_vec()).expect("fixture parses");
-    let pages = pdfcer_core::page_tree::pages(&doc).expect("page tree");
+    let pages = pdfcer_model::page_tree::pages(&doc).expect("page tree");
     let rendered = pdfcer_render::render_page_with_view(
         &doc.view(),
         &pages[0],

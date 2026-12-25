@@ -36,10 +36,10 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::document::Document;
-use pdfcer_core::image_codec::{self, CodecColorModel, CodedImage};
-use pdfcer_core::object::{ObjId, Object};
-use pdfcer_core::page_tree;
+use pdfcer_image_codec::{self as image_codec, CodecColorModel, CodedImage};
+use pdfcer_model::document::Document;
+use pdfcer_model::object::{ObjId, Object};
+use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
 
 /// Load one of the six fixtures by file name.

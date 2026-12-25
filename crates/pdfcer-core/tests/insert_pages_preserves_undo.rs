@@ -15,10 +15,10 @@
 //! "the page arrived" would pass against the very implementation the report
 //! was refusing to ship.
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::object::Object;
 use pdfcer_core::pageops::InsertPosition;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::Object;
 
 /// Build a minimal multi-page PDF whose pages carry distinguishable
 /// content, so an inserted page can be told apart from a native one.
@@ -334,12 +334,12 @@ fn the_saved_file_carries_the_inserted_page_and_reloads() {
         .expect("insert succeeds");
 
     let (bytes, _report) = session
-        .to_incremental_bytes(&pdfcer_core::writer::SaveOptions::default())
+        .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::default())
         .expect("an incremental save of an insert must succeed");
 
     let reloaded = Document::from_bytes(bytes).expect("the saved file must reload");
     let slots =
-        pdfcer_core::page_tree::page_slots(&reloaded).expect("the reloaded page tree walks");
+        pdfcer_model::page_tree::page_slots(&reloaded).expect("the reloaded page tree walks");
     assert_eq!(
         slots.len(),
         3,
@@ -371,7 +371,7 @@ fn inserting_a_form_page_carries_its_fields() {
     assert_eq!(out.fields_split, 0);
     assert!(out.acroform_created);
 
-    let mut names: Vec<String> = pdfcer_core::forms::parse_acroform(&session.view())
+    let mut names: Vec<String> = pdfcer_forms::forms::parse_acroform(&session.view())
         .expect("the target gained an /AcroForm")
         .fields
         .iter()
@@ -382,7 +382,7 @@ fn inserting_a_form_page_carries_its_fields() {
 
     assert!(session.undo().is_some());
     assert!(
-        pdfcer_core::forms::parse_acroform(&session.view()).is_none(),
+        pdfcer_forms::forms::parse_acroform(&session.view()).is_none(),
         "one undo removes the carried fields with the page"
     );
 }

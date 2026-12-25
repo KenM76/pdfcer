@@ -5,10 +5,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::page_tree;
 use pdfcer_core::text_edit::{self, EditOptions, EditRequest, FollowerDisposition};
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree;
 use pdfcer_render::{RenderOptions, render_page_with};
 
 fn variant(name: &str) -> Document {
@@ -45,7 +45,7 @@ fn edit(
 fn page_text(bytes: &[u8]) -> String {
     let doc = Document::from_bytes(bytes.to_vec()).unwrap();
     let pages = page_tree::pages(&doc).unwrap();
-    pdfcer_core::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
+    pdfcer_text::text_extract::extract_page(&doc, &pages[0], 0, &Default::default())
         .unwrap()
         .sourced_text()
 }
@@ -60,10 +60,10 @@ fn content(bytes: &[u8]) -> String {
 }
 
 /// The first show operator's byte span, the way a shell obtains one.
-fn first_operator_span(doc: &Document) -> pdfcer_core::span::ByteSpan {
+fn first_operator_span(doc: &Document) -> pdfcer_model::span::ByteSpan {
     let pages = page_tree::pages(doc).unwrap();
-    let opts = pdfcer_core::text_extract::ExtractOptions::default().with_provenance(true);
-    let page = pdfcer_core::text_extract::extract_page(doc, &pages[0], 0, &opts).unwrap();
+    let opts = pdfcer_text::text_extract::ExtractOptions::default().with_provenance(true);
+    let page = pdfcer_text::text_extract::extract_page(doc, &pages[0], 0, &opts).unwrap();
     page.runs
         .iter()
         .flat_map(|r| r.glyphs.iter())

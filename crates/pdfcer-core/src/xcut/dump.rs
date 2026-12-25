@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use sha2::{Digest, Sha256};
 
-use crate::graph::ObjectGraph;
-use crate::object::{ObjId, Object};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{ObjId, Object};
 
 use super::Change;
 
@@ -100,7 +100,7 @@ impl<G: ObjectGraph + ?Sized> Walk<'_, G> {
                 dict.remove(b"Length");
                 self.value(path.clone(), &Object::Dict(dict), depth);
                 let data = self.graph.stream_raw(stream).and_then(|raw| {
-                    crate::filters::decode_stream(&stream.dict, raw)
+                    pdfcer_model::filters::decode_stream(&stream.dict, raw)
                         .ok()
                         .map(|d| Sha256::digest(d).into())
                 });

@@ -12,8 +12,8 @@ use super::*;
 ///
 /// So: open it, report it, and say plainly that the counts describe the
 /// cover. On stderr, so a script capturing stdout still shows a human.
-pub(crate) fn disclose_wrapper(file: &Path, doc: &pdfcer_core::document::Document) {
-    let info = pdfcer_core::wrapper::detect(doc);
+pub(crate) fn disclose_wrapper(file: &Path, doc: &pdfcer_model::document::Document) {
+    let info = pdfcer_attach::wrapper::detect(doc);
     if let Some(message) = info.message() {
         eprintln!("pdfcer: {}: {message}", file.display());
     }
@@ -23,7 +23,7 @@ pub(crate) fn disclose_wrapper(file: &Path, doc: &pdfcer_core::document::Documen
 /// declared version, or print a diagnostic and map the error to the
 /// documented exit code.
 pub(crate) fn cmd_inspect(file: &Path) -> u8 {
-    let probe = pdfcer_core::probe_file(file);
+    let probe = pdfcer_model::probe_file(file);
     // A full load additionally surfaces cross-reference RECOVERY (decision
     // 013): a file whose header probes fine can still have an unparseable
     // cross-reference table that pdfcer rebuilds by scanning, and an
@@ -33,7 +33,7 @@ pub(crate) fn cmd_inspect(file: &Path) -> u8 {
     // but a RECOVERED open is disclosed and gets a distinct exit status
     // (R20, fuzzy-never-sneaky).
     let full_result = std::fs::read(file)
-        .map_err(pdfcer_core::document::DocError::Io)
+        .map_err(pdfcer_model::document::DocError::Io)
         .and_then(open_document_bytes);
     let full = full_result.as_ref().ok();
 
@@ -87,7 +87,7 @@ pub(crate) fn cmd_inspect(file: &Path) -> u8 {
 }
 
 /// What `inspect` reports about a document whose body loaded.
-fn report_loaded(file: &Path, doc: &pdfcer_core::document::Document) {
+fn report_loaded(file: &Path, doc: &pdfcer_model::document::Document) {
     crate::inspect_prepress::print_prepress(file, doc);
     disclose_wrapper(file, doc);
     disclose_repaired_contents(file, doc);
@@ -120,8 +120,8 @@ fn report_loaded(file: &Path, doc: &pdfcer_core::document::Document) {
 ///
 /// Stderr, so the stable `path: PDF version` line a script parses is
 /// undisturbed.
-pub(crate) fn disclose_actions(file: &Path, doc: &pdfcer_core::document::Document) {
-    let js = pdfcer_core::forms::scan_javascript(doc);
+pub(crate) fn disclose_actions(file: &Path, doc: &pdfcer_model::document::Document) {
+    let js = pdfcer_forms::forms::scan_javascript(doc);
     if js.reaches_outside() {
         eprintln!(
             "pdfcer: {}: ★ THIS DOCUMENT REACHES OUTSIDE ITSELF. It carries {} action(s) that would contact the NETWORK and {} that would LAUNCH A PROCESS in Adobe Acrobat or Reader. pdfcer RECOGNISES them and NEVER runs any of them (R12/R13/R54) — this is a description of the file, not of anything pdfcer did. Where they are: {} on an annotation (something the operator clicks — a button or a link), {} on a page or navigation trigger (fires from MOVING THROUGH the document with nothing clicked, and a navigation node's /Dur fires it on a TIMER), {} on an outline item (a bookmark), and {} reachable ONLY by following an action's /Next chain — that is to say, not visible at any of the places you would look. Run `pdfcer list-fields` for the full histogram, which is printed whether or not the document has a form",
@@ -174,8 +174,8 @@ pub(crate) fn disclose_actions(file: &Path, doc: &pdfcer_core::document::Documen
 /// It also tells them the way out, which is the part that makes it actionable:
 /// any edit that rewrites the page dictionary writes the flat form, so
 /// re-saving the document through this build fixes it permanently.
-pub(crate) fn disclose_repaired_contents(file: &Path, doc: &pdfcer_core::document::Document) {
-    let Ok(pages) = pdfcer_core::page_tree::pages(doc) else {
+pub(crate) fn disclose_repaired_contents(file: &Path, doc: &pdfcer_model::document::Document) {
+    let Ok(pages) = pdfcer_model::page_tree::pages(doc) else {
         return;
     };
     let damaged: Vec<usize> = pages
@@ -215,8 +215,8 @@ pub(crate) fn disclose_repaired_contents(file: &Path, doc: &pdfcer_core::documen
 /// re-run with `--duplicate-keys first` and compare.
 ///
 /// Silent for a file that says nothing twice, which is nearly all of them.
-pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_core::document::Document) {
-    use pdfcer_core::document::LoadAnomaly;
+pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_model::document::Document) {
+    use pdfcer_model::document::LoadAnomaly;
 
     let anomalies = doc.load_anomalies();
     if anomalies.is_empty() {
@@ -241,7 +241,7 @@ pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_core::document::
                 // about what to do next, and one that is false half the time
                 // teaches the reader to ignore all of them.
                 let other = match cli_load_options().duplicate_keys {
-                    pdfcer_core::parser::DuplicateKeyPolicy::KeepFirst => "keep-last",
+                    pdfcer_model::parser::DuplicateKeyPolicy::KeepFirst => "keep-last",
                     _ => "keep-first",
                 };
                 eprintln!(
@@ -279,8 +279,8 @@ pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_core::document::
 /// numbers, and a caller who needs the full value has the API. A nested
 /// dictionary prints as its shape rather than its contents, because a
 /// disclosure line that wraps is a disclosure line nobody reads.
-pub(crate) fn object_summary(value: &pdfcer_core::object::Object) -> String {
-    use pdfcer_core::object::Object;
+pub(crate) fn object_summary(value: &pdfcer_model::object::Object) -> String {
+    use pdfcer_model::object::Object;
     match value {
         Object::Name(n) => format!("/{}", String::from_utf8_lossy(n.as_bytes())),
         Object::Integer(i) => i.to_string(),
@@ -301,7 +301,7 @@ pub(crate) fn object_summary(value: &pdfcer_core::object::Object) -> String {
 /// Diagnostics go to **stderr** so a script reading `inspect`'s stdout for
 /// the stable `path: PDF version` line is not disturbed; the distinct
 /// [`exit::OPENED_VIA_RECOVERY`] status is the machine-readable signal.
-pub(crate) fn disclose_recovery(file: &Path, report: &pdfcer_core::recover::RecoveryReport) {
+pub(crate) fn disclose_recovery(file: &Path, report: &pdfcer_model::recover::RecoveryReport) {
     eprintln!(
         "pdfcer: {}: opened via cross-reference recovery (rebuild-by-scan): \
          reason={:?}, file-level-objects={}, from-object-streams={}, \
@@ -363,7 +363,7 @@ pub(crate) fn disclose_recovery(file: &Path, report: &pdfcer_core::recover::Reco
     // recovery look as alarming as a real loss, which is how a disclosure
     // trains its reader to ignore it.
     if !report.objects_dropped.is_empty() {
-        use pdfcer_core::recover::DropReason;
+        use pdfcer_model::recover::DropReason;
         let mut unparseable: Vec<u32> = Vec::new();
         let mut mismatched: Vec<u32> = Vec::new();
         for d in &report.objects_dropped {
@@ -744,7 +744,7 @@ pub(crate) fn parse_probe_ink(spec: &str) -> Result<(u32, u32), String> {
 /// Returns a human-readable reason: a wrong field count, a field that is
 /// not a number, a non-finite value, or a rectangle with zero or negative
 /// extent in either axis.
-pub(crate) fn parse_region(spec: &str) -> Result<pdfcer_core::page_tree::Rect, String> {
+pub(crate) fn parse_region(spec: &str) -> Result<pdfcer_model::page_tree::Rect, String> {
     let parts: Vec<&str> = spec.split(',').map(str::trim).collect();
     if parts.len() != 4 {
         return Err(format!(
@@ -773,7 +773,7 @@ pub(crate) fn parse_region(spec: &str) -> Result<pdfcer_core::page_tree::Rect, S
             v[0], v[1], v[2], v[3]
         ));
     }
-    Ok(pdfcer_core::page_tree::Rect {
+    Ok(pdfcer_model::page_tree::Rect {
         llx: v[0],
         lly: v[1],
         urx: v[2],

@@ -213,8 +213,8 @@ fn rotate_page_appends_a_revision_touching_exactly_one_object() {
     assert!(saved.starts_with(&base), "prior bytes were perturbed");
 
     // ...and only the named page moved.
-    let doc = pdfcer_core::document::Document::from_bytes(saved).unwrap();
-    let pages = pdfcer_core::page_tree::pages(&doc).unwrap();
+    let doc = pdfcer_model::document::Document::from_bytes(saved).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
     assert_eq!(pages[0].rotate, 0);
     assert_eq!(pages[1].rotate, 90);
     assert_eq!(pages[2].rotate, 0);
@@ -248,8 +248,8 @@ fn rotate_page_relative_accumulates() {
     ]));
     assert!(line.contains("identical=1"), "{line}");
 
-    let doc = pdfcer_core::document::Document::from_bytes(std::fs::read(&twice).unwrap()).unwrap();
-    assert_eq!(pdfcer_core::page_tree::pages(&doc).unwrap()[0].rotate, 180);
+    let doc = pdfcer_model::document::Document::from_bytes(std::fs::read(&twice).unwrap()).unwrap();
+    assert_eq!(pdfcer_model::page_tree::pages(&doc).unwrap()[0].rotate, 180);
 }
 
 #[test]
@@ -409,15 +409,15 @@ fn set_info_edits_the_information_dictionary_only() {
 
     let saved = std::fs::read(&output).unwrap();
     assert!(saved.starts_with(&std::fs::read(&input).unwrap()));
-    let doc = pdfcer_core::document::Document::from_bytes(saved).unwrap();
+    let doc = pdfcer_model::document::Document::from_bytes(saved).unwrap();
     let info = doc.resolve(doc.trailer().get(b"Info").unwrap());
     let dict = info.as_dict().unwrap();
-    let Some(pdfcer_core::object::Object::String(title)) = dict.get(b"Title") else {
+    let Some(pdfcer_model::object::Object::String(title)) = dict.get(b"Title") else {
         panic!("title missing");
     };
     assert_eq!(title, b"Quarterly Report");
     // R41: editing metadata does not stamp pdfcer's own producer.
-    let Some(pdfcer_core::object::Object::String(producer)) = dict.get(b"Producer") else {
+    let Some(pdfcer_model::object::Object::String(producer)) = dict.get(b"Producer") else {
         panic!("producer missing");
     };
     assert_eq!(producer, b"Original");
@@ -445,7 +445,8 @@ fn set_info_creates_a_dictionary_when_the_file_has_none_and_says_so() {
         stderr(&out)
     );
 
-    let doc = pdfcer_core::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
+    let doc =
+        pdfcer_model::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
     let info = doc.trailer().get(b"Info").unwrap();
     assert!(info.as_reference().is_some(), "Table 15: shall be indirect");
     assert!(
@@ -472,7 +473,8 @@ fn set_info_clear_removes_the_entry() {
     ]);
     assert_eq!(code(&out), 0, "{}", stderr(&out));
 
-    let doc = pdfcer_core::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
+    let doc =
+        pdfcer_model::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
     let dict = doc
         .resolve(doc.trailer().get(b"Info").unwrap())
         .as_dict()
@@ -500,7 +502,8 @@ fn clear_wins_over_a_conflicting_set_for_the_same_field() {
         output.to_str().unwrap(),
     ]);
     assert_eq!(code(&out), 0, "{}", stderr(&out));
-    let doc = pdfcer_core::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
+    let doc =
+        pdfcer_model::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
     assert!(
         !doc.resolve(doc.trailer().get(b"Info").unwrap())
             .as_dict()
@@ -557,13 +560,14 @@ fn non_ascii_metadata_survives_the_command_line() {
     ]);
     assert_eq!(code(&out), 0, "{}", stderr(&out));
 
-    let doc = pdfcer_core::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
+    let doc =
+        pdfcer_model::document::Document::from_bytes(std::fs::read(&output).unwrap()).unwrap();
     let dict = doc
         .resolve(doc.trailer().get(b"Info").unwrap())
         .as_dict()
         .unwrap()
         .clone();
-    let Some(pdfcer_core::object::Object::String(bytes)) = dict.get(b"Title") else {
+    let Some(pdfcer_model::object::Object::String(bytes)) = dict.get(b"Title") else {
         panic!("title missing");
     };
     assert_eq!(
@@ -596,13 +600,13 @@ fn a_full_rewrite_edit_produces_a_single_revision() {
         1,
         "a full rewrite is one revision"
     );
-    let doc = pdfcer_core::document::Document::from_bytes(saved).unwrap();
+    let doc = pdfcer_model::document::Document::from_bytes(saved).unwrap();
     let dict = doc
         .resolve(doc.trailer().get(b"Info").unwrap())
         .as_dict()
         .unwrap()
         .clone();
-    let Some(pdfcer_core::object::Object::String(title)) = dict.get(b"Title") else {
+    let Some(pdfcer_model::object::Object::String(title)) = dict.get(b"Title") else {
         panic!("title missing");
     };
     assert_eq!(title, b"Rewritten");

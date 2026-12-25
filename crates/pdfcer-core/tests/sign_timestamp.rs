@@ -11,13 +11,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::sign::apply::{SignApplyError, SignReport, SignRequest};
-use pdfcer_core::sign::pkcs12::Pkcs12Signer;
-use pdfcer_core::sign::timestamp::{TimestampAuthority, TimestampError};
-use pdfcer_core::signature_verify::{Integrity, verify_all};
-use pdfcer_core::writer::SaveOptions;
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_sign::sign::apply::{SignApplyError, SignReport, SignRequest};
+use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
+use pdfcer_sign::sign::timestamp::{TimestampAuthority, TimestampError};
+use pdfcer_sign::signature_verify::{Integrity, verify_all};
 
 const T0: &str = "D:20260927120000Z";
 const TSA_CONFIG: &str = "[ tsa ]\ndefault_tsa = cfg\n[ cfg ]\nserial = ./serial\n\
@@ -412,14 +412,14 @@ fn the_fuzz_seed_is_accepted_by_the_fuzz_hook() {
     .unwrap();
     let len = usize::from(u16::from_be_bytes([seed[0], seed[1]]));
     let response = &seed[2..2 + len];
-    assert!(pdfcer_core::sign::timestamp::fuzz_accept_and_embed(
+    assert!(pdfcer_sign::sign::timestamp::fuzz_accept_and_embed(
         response,
         &[]
     ));
     let mut flipped = response.to_vec();
     let last = flipped.len() - 1;
     flipped[last] ^= 1;
-    assert!(!pdfcer_core::sign::timestamp::fuzz_accept_and_embed(
+    assert!(!pdfcer_sign::sign::timestamp::fuzz_accept_and_embed(
         &flipped,
         &[]
     ));
@@ -429,8 +429,8 @@ fn the_fuzz_seed_is_accepted_by_the_fuzz_hook() {
 // Document time-stamps (PAdES B-LTA; ISO 32000-2 §12.8.5)
 // ---------------------------------------------------------------------
 
-use pdfcer_core::sign::ltv::ValidationMaterial;
-use pdfcer_core::sign::timestamp::{DocTimestampReport, DocTimestampRequest};
+use pdfcer_sign::sign::ltv::ValidationMaterial;
+use pdfcer_sign::sign::timestamp::{DocTimestampReport, DocTimestampRequest};
 
 fn doc_stamp(
     base: Vec<u8>,

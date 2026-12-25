@@ -12,15 +12,15 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::document::Document;
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::sign::apply::{MdpPermission, SignRequest};
-use pdfcer_core::sign::ltv::{DssReport, MaterialKind, ValidationMaterial};
-use pdfcer_core::sign::pkcs12::Pkcs12Signer;
-use pdfcer_core::signature::{
+use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
+use pdfcer_sign::sign::apply::{MdpPermission, SignRequest};
+use pdfcer_sign::sign::ltv::{DssReport, MaterialKind, ValidationMaterial};
+use pdfcer_sign::sign::pkcs12::Pkcs12Signer;
+use pdfcer_sign::signature::{
     Integrity, Revocation, RevocationSource, SignatureVerdict, verify_all,
 };
-use pdfcer_core::writer::SaveOptions;
 
 fn ocsp_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/ocsp")

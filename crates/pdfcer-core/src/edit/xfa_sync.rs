@@ -10,7 +10,7 @@ pub(super) use pdfcer_forms::verbs::XfaValue;
 impl pdfcer_forms::verbs::FormHost for EditSession {
     type Xfa = XfaSync;
 
-    fn rich_style_precedence(&self) -> crate::richtext::draw::RichStylePrecedence {
+    fn rich_style_precedence(&self) -> pdfcer_forms::richtext::draw::RichStylePrecedence {
         self.rich_style_precedence
     }
 

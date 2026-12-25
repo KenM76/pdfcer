@@ -1,4 +1,4 @@
-//! Fuzz target: WAV import (`pdfcer_core::sound::SoundData::from_wav`).
+//! Fuzz target: WAV import (`pdfcer_3d_annot::sound::SoundData::from_wav`).
 //!
 //! The WAV is an operator-supplied file of unknown origin. Invariant: under
 //! every option combination `from_wav` returns `Ok` or `WavError` without
@@ -8,7 +8,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::sound::{MAX_SOUND_BYTES, SoundData, SoundRatePolicy, WavImportOptions};
+use pdfcer_3d_annot::sound::{MAX_SOUND_BYTES, SoundData, SoundRatePolicy, WavImportOptions};
 
 fuzz_target!(|data: &[u8]| {
     for rate_policy in [SoundRatePolicy::KeepNative, SoundRatePolicy::SpecRate] {

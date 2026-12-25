@@ -7,9 +7,9 @@
 
 use super::tests::{build, dict, id, only, session};
 use super::*;
-use crate::graph::ObjectGraph;
-use crate::object::{Dict, Object};
-use crate::writer::SaveOptions;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::writer::SaveOptions;
 
 /// A page (3) with a submit button (5) whose chain continues to a script and
 /// a named action (11); links to another file (6), the web (7), and a page

@@ -1,10 +1,10 @@
 //! `ocr` — recognise a scanned page and add an invisible text layer.
 
 use super::*;
-use pdfcer_core::ocr::editable::{EditableTextOptions, OcrOutput};
-use pdfcer_core::ocr::layer::{OcrLayerOptions, OcrLayerReport};
-use pdfcer_core::ocr::{OcrPage, PagePlacement, layer, words_to_page_space_on};
-use pdfcer_core::page_tree::Page;
+use pdfcer_model::page_tree::Page;
+use pdfcer_ocr::editable::{EditableTextOptions, OcrOutput};
+use pdfcer_ocr::layer::{OcrLayerOptions, OcrLayerReport};
+use pdfcer_ocr::{OcrPage, PagePlacement, layer, words_to_page_space_on};
 
 /// The `ocr` subcommand's arguments, past the model choice.
 pub(crate) struct OcrRequest<'a> {
@@ -24,9 +24,9 @@ pub(crate) struct OcrRequest<'a> {
     /// `--upscale`: enlarge the raster by this factor before recognition.
     pub(crate) upscale: Option<f32>,
     /// `--upscale-filter`.
-    pub(crate) upscale_filter: pdfcer_core::ocr::upscale::UpscaleFilter,
+    pub(crate) upscale_filter: pdfcer_ocr::upscale::UpscaleFilter,
     /// `--magnify`: how the page render enlarges an image.
-    pub(crate) magnify: pdfcer_core::settings::MagnifyFilter,
+    pub(crate) magnify: pdfcer_settings::MagnifyFilter,
     /// `--output-type` and its options.
     pub(crate) layer_output: OcrOutput,
 }
@@ -166,8 +166,8 @@ fn set_upscale(
         eprintln!("pdfcer: ocr: --upscale: {err}");
         exit::RUNTIME_ERROR
     };
-    let up = pdfcer_core::ocr::upscale::Upscale::new(factor, req.upscale_filter)
-        .map_err(|e| refused(&e))?;
+    let up =
+        pdfcer_ocr::upscale::Upscale::new(factor, req.upscale_filter).map_err(|e| refused(&e))?;
     engine.set_upscale(Some(up)).map_err(|e| refused(&e))?;
     let (ow, oh) = up.output_size(iw, ih);
     eprintln!(
@@ -206,7 +206,7 @@ fn open_page(input: &Path, page_number: u32) -> Result<(Document, Page, usize), 
         eprintln!("pdfcer: {}: {err}", input.display());
         exit_code_for_doc(&err)
     })?;
-    let pages = pdfcer_core::page_tree::pages(&doc).map_err(|err| {
+    let pages = pdfcer_model::page_tree::pages(&doc).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", input.display());
         exit::RUNTIME_ERROR
     })?;
@@ -229,7 +229,7 @@ fn rasterise_grey(
     doc: &Document,
     page: &Page,
     dpi: f32,
-    magnify: pdfcer_core::settings::MagnifyFilter,
+    magnify: pdfcer_settings::MagnifyFilter,
     page_number: u32,
 ) -> Result<(u32, u32, Vec<u8>), u8> {
     let scale = dpi / 72.0;
@@ -305,7 +305,7 @@ fn print_words(page: &OcrPage) {
 /// `--layout`: one `region` line per layout region, its box in page space.
 #[cfg(feature = "ocr-vl")]
 fn print_regions(engine: &pdfcer_ocr_host::OcrRunner, iw: u32, ih: u32, placement: PagePlacement) {
-    use pdfcer_core::ocr::RecognizedWord;
+    use pdfcer_ocr::RecognizedWord;
     let Some(read) = engine.last_layout() else {
         return;
     };
@@ -313,7 +313,7 @@ fn print_regions(engine: &pdfcer_ocr_host::OcrRunner, iw: u32, ih: u32, placemen
         let [x0, y0, x1, y1] = r.region.bbox.map(f64::from);
         let corner = RecognizedWord {
             text: String::new(),
-            rect: pdfcer_core::page_tree::Rect::from_corners(x0, y0, x1, y1),
+            rect: pdfcer_model::page_tree::Rect::from_corners(x0, y0, x1, y1),
             confidence: None,
         };
         let Some(at) = words_to_page_space_on(&[corner], iw, ih, placement).pop() else {
@@ -378,7 +378,7 @@ fn write_layer(
         eprintln!("pdfcer: ocr: nothing was written");
         return Err(exit::EDIT_REFUSED);
     };
-    match session.to_incremental_bytes(&pdfcer_core::writer::SaveOptions::identity()) {
+    match session.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity()) {
         Ok((bytes, saved)) => {
             crate::edit_common::disclose_rc4(req.input, saved.rc4_keystream_reused);
             Ok((bytes, report))
@@ -391,7 +391,7 @@ fn write_layer(
 }
 
 /// The layer name a region group's OCR text goes on.
-fn region_layer_name(group: pdfcer_core::ocr::layout::RegionGroup) -> String {
+fn region_layer_name(group: pdfcer_ocr::layout::RegionGroup) -> String {
     format!("OCR text: {group}")
 }
 

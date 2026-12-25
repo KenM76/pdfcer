@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use pdfcer_core::compare::RegionReport;
-use pdfcer_core::document::Document;
+use pdfcer_model::document::Document;
 use pdfcer_render::{PageMatch, PagePair, VisualCompareOptions, VisualCompareReport};
 
 use super::compare_cmd::CompareArgs;

@@ -76,8 +76,9 @@ pub(crate) fn cmd_scan_offpage(
     for path in &files {
         let doc = match std::fs::read(path)
             .map_err(|e| e.to_string())
-            .and_then(|b| pdfcer_core::document::Document::from_bytes(b).map_err(|e| e.to_string()))
-        {
+            .and_then(|b| {
+                pdfcer_model::document::Document::from_bytes(b).map_err(|e| e.to_string())
+            }) {
             Ok(d) => d,
             Err(err) => {
                 // A file pdfcer cannot open is REPORTED, never counted clean:
@@ -88,7 +89,8 @@ pub(crate) fn cmd_scan_offpage(
                 continue;
             }
         };
-        let (scans, unreadable_pages) = match pdfcer_core::offpage::scan_document(&doc, tolerance) {
+        let (scans, unreadable_pages) = match pdfcer_redact::offpage::scan_document(&doc, tolerance)
+        {
             Ok(pair) => pair,
             Err(err) => {
                 unreadable_files += 1;
@@ -142,8 +144,8 @@ pub(crate) fn cmd_scan_offpage(
             if detail {
                 for o in &h.objects {
                     let how = match o.how {
-                        pdfcer_core::offpage::OffPage::Fully => "fully-off",
-                        pdfcer_core::offpage::OffPage::Partial => "partial",
+                        pdfcer_redact::offpage::OffPage::Fully => "fully-off",
+                        pdfcer_redact::offpage::OffPage::Partial => "partial",
                         _ => "other",
                     };
                     report.push_str(&format!(
@@ -348,10 +350,10 @@ pub(crate) fn cmd_redact_offpage(
     tolerance: f64,
     dry_run: bool,
 ) -> u8 {
-    use pdfcer_core::annot_author::{Quad, RedactSpec};
-    use pdfcer_core::redact::{self, RedactOptions};
-    use pdfcer_core::vartext::Quadding;
-    use pdfcer_core::writer::SaveOptions;
+    use pdfcer_fonts::vartext::Quadding;
+    use pdfcer_forms::annot_author::{Quad, RedactSpec};
+    use pdfcer_model::writer::SaveOptions;
+    use pdfcer_redact::{self as redact, RedactOptions};
 
     let source = match std::fs::read(input) {
         Ok(b) => b,
@@ -367,7 +369,7 @@ pub(crate) fn cmd_redact_offpage(
             return exit_code_for_doc(&err);
         }
     };
-    let (scans, unreadable) = match pdfcer_core::offpage::scan_document(&doc, tolerance) {
+    let (scans, unreadable) = match pdfcer_redact::offpage::scan_document(&doc, tolerance) {
         Ok(pair) => pair,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -388,7 +390,7 @@ pub(crate) fn cmd_redact_offpage(
     let mut partial = 0usize;
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     for scan in &scans {
-        let bands = pdfcer_core::offpage::offpage_bands(scan, tolerance);
+        let bands = pdfcer_redact::offpage::offpage_bands(scan, tolerance);
         if bands.is_empty() {
             continue;
         }
