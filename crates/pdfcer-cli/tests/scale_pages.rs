@@ -346,6 +346,34 @@ fn matching_measures_lists_the_scales_for_a_factor_read_only() {
 }
 
 #[test]
+fn shared_measures_lists_what_a_scale_would_share_read_only() {
+    let input = tmp("in-shared-q.pdf");
+    std::fs::write(&input, shared_scale_pair()).unwrap();
+    let query = |pages: &str| {
+        let out = run(&[
+            "matching-measures",
+            input.to_str().unwrap(),
+            "--shared-measures",
+            "--pages",
+            pages,
+            "--size",
+            "1224x1584",
+        ]);
+        assert!(out.status.success());
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let stdout = query("1");
+    assert!(
+        stdout.contains("measure 5 factor=0.025 unit=mm scaled=1 outside=2"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("shared=1"), "{stdout}");
+    assert!(query("all").contains("shared=0"));
+    assert_eq!(std::fs::read(&input).unwrap(), shared_scale_pair());
+    let _ = std::fs::remove_file(&input);
+}
+
+#[test]
 fn shared_viewport_and_annotation_copies_are_disclosed() {
     let page =
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /VP [5 0 R] /Annots [6 0 R] >>";
