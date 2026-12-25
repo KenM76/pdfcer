@@ -122,6 +122,8 @@ fn read(core: &SessionCore, pending: &BTreeMap<ObjId, Object>, o: &Object) -> Ob
 }
 
 impl ScaleWork {
+    /// Empty working state for one scale; `scale_query` builds one to read
+    /// placements without writing.
     pub(super) fn new(request: scale::ScaleRequest, ce_annots: HashSet<ObjId>) -> Self {
         Self {
             request,
