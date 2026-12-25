@@ -305,15 +305,6 @@ impl EditSession {
         })
     }
 
-    /// Measure a `/FreeText`'s `multiline`, which is **not in the file**.
-    pub(super) fn measure_free_text_multiline(
-        &self,
-        on_disk: &Dict,
-        spec: &annot_author::TextAnnotSpec,
-    ) -> Option<bool> {
-        markup_ap::measure_free_text_multiline(&self.core, on_disk, spec)
-    }
-
     /// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its
     /// `/Contents`, when and only when the appearance on disk is one pdfcer
     /// would have drawn; the verb is
@@ -326,30 +317,6 @@ impl EditSession {
         new_text: &str,
     ) -> Option<RegeneratedMarkup> {
         markup_rebake::rebake_free_text_appearance(self, annot_id, before, after, new_text)
-    }
-
-    /// Find an annotation by object id, and hand back the whole document's
-    /// annotations alongside it.
-    ///
-    /// One walk, two results, deliberately: the caller needs the target
-    /// **and** every other annotation (a reply may be on a different page),
-    /// and walking twice would let the two views disagree if anything
-    /// mutated between them.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::AnnotationNotFound`] when no page's `/Annots` lists the
-    /// id; [`EditError::PageTree`] when the page tree cannot be walked.
-    pub(super) fn locate_annotation(
-        &self,
-        annot_id: ObjId,
-    ) -> Result<(crate::annot::Annotation, Vec<crate::annot::Annotation>), EditError> {
-        pdfcer_annot::verbs::locate_annotation(&self.core, annot_id).map_err(EditError::from)
-    }
-
-    /// Whether this annotation is a ce dimension (one pdfcer authored), as opposed to a pdf dimension.
-    pub(super) fn is_ce_dimension(&self, annot_id: ObjId, current: &Dict) -> bool {
-        markup_style::is_ce_dimension(&self.core, annot_id, current)
     }
 
     /// Which specialised verb owns this annotation, if any — the routing

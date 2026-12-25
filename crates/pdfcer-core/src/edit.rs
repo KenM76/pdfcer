@@ -125,7 +125,6 @@ mod emf;
 mod form_copy;
 mod form_paint;
 mod form_transform;
-mod free_text_preview;
 mod markup_snap;
 mod paste_host;
 mod place_host;
@@ -295,8 +294,6 @@ pub use pdfcer_forms::verbs::author_spec::{
     FieldDefaults, FieldFont, NewCheckBox, NewChoiceField, NewPushButton, NewRadioButton,
     NewTextField, TooltipChoice, choice_option_order, duplicate_choice_export, sort_choice_options,
 };
-
-use pdfcer_forms::verbs::markup_ap;
 
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
 

@@ -1,13 +1,12 @@
 //! Snap targets for a page of the session: markups (pdfcer-gui request G281)
 //! and every other page object (G324).
 
-use super::Annotations;
 use std::collections::BTreeSet;
 
 use super::{EditError, EditSession};
 use crate::object::ObjId;
 use crate::page_tree::Page;
-use crate::vector::{MarkupSnapGeometry, PageObjects, SnapGeometry};
+use crate::vector::{PageObjects, SnapGeometry};
 
 impl EditSession {
     /// The snap targets of **every** object on `page_index`, for
@@ -63,35 +62,5 @@ impl EditSession {
                 index: page_index,
                 count,
             })
-    }
-}
-
-impl<'a> Annotations<'a> {
-    /// The snap targets of the markups on `page_index`, as the session
-    /// currently holds them, for
-    /// [`snap_candidates_with_markups`](crate::vector::snap_candidates_with_markups).
-    ///
-    /// [`markup_snap_geometry`](crate::vector::markup_snap_geometry) with the
-    /// session's ce dimensions excluded: a ce dimension is placed by its own
-    /// points, not snapped to as a markup. `hidden_layers` is the set of
-    /// layers switched off, as [`crate::annot::oc_is_hidden`] takes it.
-    ///
-    /// Reads only. Build once per page and again after any edit to the page's
-    /// annotations.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`]; a page tree that cannot be read.
-    pub fn markup_snap_geometry(
-        self,
-        page_index: usize,
-        hidden_layers: &BTreeSet<ObjId>,
-    ) -> Result<Vec<MarkupSnapGeometry>, EditError> {
-        let page = self.inner.session.snap_page(page_index)?;
-        Ok(pdfcer_vector::verbs::page_snap::page_markup_snap_geometry(
-            &self.inner.session.core,
-            page.id,
-            hidden_layers,
-        ))
     }
 }

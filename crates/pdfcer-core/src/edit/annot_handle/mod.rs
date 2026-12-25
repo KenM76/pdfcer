@@ -7,15 +7,11 @@ mod host;
 use crate::edit::*;
 use pdfcer_vector::verbs::{annot_handle, shape_handle};
 
-/// Read-only annotation queries on an [`EditSession`].
+/// Read-only annotation queries on an [`EditSession`]: the generic handle in
+/// `pdfcer_vector::verbs::annot_handle` over this session.
 ///
-/// A `Copy` borrow; obtain it with [`EditSession::annotations`]. The verbs
-/// live on the generic handle in `pdfcer_vector::verbs::annot_handle`, which
-/// this wraps so the session's own extension verbs can add methods to it.
-#[derive(Debug, Clone, Copy)]
-pub struct Annotations<'a> {
-    pub(in crate::edit) inner: annot_handle::Annotations<'a, EditSession>,
-}
+/// A `Copy` borrow; obtain it with [`EditSession::annotations`].
+pub type Annotations<'a> = annot_handle::Annotations<'a, EditSession>;
 
 /// Annotation edits on an [`EditSession`]: each verb commits one undoable
 /// command, exactly as the session verb it replaced.
@@ -24,13 +20,6 @@ pub struct Annotations<'a> {
 #[derive(Debug)]
 pub struct AnnotationsMut<'a> {
     pub(in crate::edit) inner: annot_handle::AnnotationsMut<'a, EditSession>,
-}
-
-impl<'a> std::ops::Deref for Annotations<'a> {
-    type Target = annot_handle::Annotations<'a, EditSession>;
-    fn deref(&self) -> &Self::Target {
-        &self.inner
-    }
 }
 
 impl<'a> std::ops::Deref for AnnotationsMut<'a> {
@@ -65,9 +54,7 @@ impl shape_handle::ReshapeHost for EditSession {
 impl EditSession {
     /// The annotation queries of this session.
     pub fn annotations(&self) -> Annotations<'_> {
-        Annotations {
-            inner: annot_handle::Annotations::new(self),
-        }
+        Annotations::new(self)
     }
 
     /// The annotation edits of this session.

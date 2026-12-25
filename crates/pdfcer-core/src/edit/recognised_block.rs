@@ -2,64 +2,8 @@
 //! words off the scan: [`EditSession::edit_recognised_block_text`], its
 //! preview, and the point-to-block lookup.
 
-use super::{TextEdits, TextEditsMut};
-use crate::text_edit::{
-    BlockEditError, EditOptions, RecognisedBlockEditPreview, RecognisedBlockEditReport,
-    RecognisedBlockHit,
-};
-
-impl<'a> TextEdits<'a> {
-    /// The recognised block under page point `(x, y)` (user space, points):
-    /// a paragraph of the page's **invisible** text (render mode 3 or 7, an
-    /// OCR layer, ISO 32000-2 §9.3.6), its words and their boxes; `None`
-    /// when no invisible text is near the point.
-    ///
-    /// Only invisible text is read, so visible text never joins a recognised
-    /// block. Blocks are numbered among that text, as
-    /// [`TextEditsMut::edit_recognised_block_text`] takes them, not as
-    /// [`Self::block_at_point`] numbers them.
-    ///
-    /// # Errors
-    ///
-    /// [`BlockEditError::Block`] for a bad page index or an unreadable page.
-    pub fn recognised_block_at_point(
-        self,
-        page_index: usize,
-        x: f64,
-        y: f64,
-    ) -> Result<Option<RecognisedBlockHit>, BlockEditError> {
-        pdfcer_text_edit::verbs::block::recognised_block_at_point(
-            &self.session.core,
-            page_index,
-            x,
-            y,
-        )
-    }
-
-    /// The layout [`TextEditsMut::edit_recognised_block_text`] with the same
-    /// arguments would leave, and the report it would return, from the same
-    /// plan; the session is not touched. Unchanged `text` lays out the block
-    /// as it is, so a shell can draw the paragraph the moment it opens.
-    ///
-    /// # Errors
-    ///
-    /// Exactly the refusals [`TextEditsMut::edit_recognised_block_text`] would raise.
-    pub fn edit_recognised_block_text_preview(
-        self,
-        page_index: usize,
-        block_index: usize,
-        text: &str,
-        opts: &EditOptions,
-    ) -> Result<RecognisedBlockEditPreview, BlockEditError> {
-        pdfcer_text_edit::verbs::block::edit_recognised_block_text_preview(
-            &self.session.core,
-            page_index,
-            block_index,
-            text,
-            opts,
-        )
-    }
-}
+use super::TextEditsMut;
+use crate::text_edit::{BlockEditError, EditOptions, RecognisedBlockEditReport};
 
 impl TextEditsMut<'_> {
     /// **Edit recognised block `block_index`'s words in place** — one undo
@@ -67,7 +11,7 @@ impl TextEditsMut<'_> {
     ///
     /// `text` is split on whitespace (line breaks carry no meaning) and
     /// diffed by word against the block's words
-    /// ([`RecognisedBlockHit::words`]):
+    /// ([`RecognisedBlockHit::words`](crate::text_edit::RecognisedBlockHit::words)):
     ///
     /// - a **kept** word keeps its codes and position, byte for byte;
     /// - a **replaced** word's new text starts at the old word's first glyph

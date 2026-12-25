@@ -1,0 +1,83 @@
+//! Opacity for any annotation, and colour for the icon-style marker
+//! subtypes; the bodies are `crate::verbs::annot_restyle`.
+
+use super::*;
+use crate::verbs::annot_restyle::{
+    self as verbs, AnnotOpacityChange, MarkerColor, MarkerStyle, MarkerStyleChange,
+};
+use pdfcer_forms::annot_author::restyle::StyleEdit;
+
+impl<H: AnnotHost> Annotations<'_, H> {
+    /// The icon colour of a marker annotation: the value
+    /// [`AnnotationsMut::set_marker_style`] writes, read by the rule its drawing uses.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`], and
+    /// [`EditError::StylePropertyNotApplicable`] for a subtype outside
+    /// [`MARKER_SUBTYPES`](crate::verbs::annot_restyle::MARKER_SUBTYPES).
+    pub fn marker_color(self, annot_id: ObjId) -> Result<MarkerColor, H::Error> {
+        Ok(verbs::marker_color(self.session.core(), annot_id)?)
+    }
+}
+
+impl<H: AnnotHost> AnnotationsMut<'_, H> {
+    /// Set or remove an annotation's **constant opacity** `/CA`
+    /// (ISO 32000-2 §12.5.2 Table 166 gives it to every annotation; ISO
+    /// 32000-1 Table 170 to markup annotations). One undo entry.
+    ///
+    /// `/CA` is written to the annotation dictionary only, never into the
+    /// appearance stream, so the appearance is not re-baked and its bytes
+    /// are untouched. A finite value outside `0.0..=1.0` is clamped and
+    /// reported in [`AnnotOpacityChange::clamped`], as
+    /// [`super::MarkupStyle::opacity`] does. A call that changes nothing
+    /// commits nothing.
+    ///
+    /// # Errors
+    ///
+    /// - [`EditError::MarkupOpacityOutOfRange`] for a NaN or infinite value.
+    /// - [`EditError::AnnotationLocked`] — Table 165 bit 8.
+    /// - [`EditError::AnnotationIsCeDimension`] — a ce dimension's opacity is
+    ///   part of its style, set with [`crate::edit::DimensionsMut::set_dimension_style`];
+    ///   a `/CA` written here would be dropped at its next regeneration.
+    /// - [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
+    ///   [`EditError::DocumentEncrypted`] and the certification gate.
+    pub fn set_annot_opacity(
+        &mut self,
+        annot_id: ObjId,
+        opacity: StyleEdit<f64>,
+    ) -> Result<AnnotOpacityChange, H::Error> {
+        Ok(verbs::set_annot_opacity(self.session, annot_id, opacity)?)
+    }
+
+    /// Recolour a **marker** annotation — `/Caret` (§12.5.6.11),
+    /// `/FileAttachment` (§12.5.6.15), `/Sound` (§12.5.6.16) or `/Screen`
+    /// (§12.5.6.18) — writing `/C` and re-baking its `/AP /N` icon, keeping
+    /// its object identity, icon name, symbol and every other key. One undo
+    /// entry.
+    ///
+    /// The appearance on disk is first compared with pdfcer's drawing of
+    /// the marker's current colour and icon. A mismatch means another
+    /// program drew it; that is refused unless
+    /// [`MarkerStyle::redraw_as_plain`], the same contract as
+    /// [`annotations_mut().set_text_annot_style`](crate::edit::EditSession::annotations_mut). A marker with no `/AP` gains
+    /// one.
+    ///
+    /// # Errors
+    ///
+    /// - [`EditError::StylePropertyNotApplicable`] — not one of
+    ///   [`MARKER_SUBTYPES`](crate::verbs::annot_restyle::MARKER_SUBTYPES).
+    /// - [`EditError::MarkerAppearanceForeign`] — see above.
+    /// - [`EditError::AnnotationRectMissing`], [`EditError::AnnotationLocked`],
+    ///   [`EditError::AnnotationNotFound`], [`EditError::NotADictionary`],
+    ///   [`EditError::DocumentEncrypted`], the certification gate,
+    ///   [`EditError::AppearanceHasStates`] and
+    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`].
+    pub fn set_marker_style(
+        &mut self,
+        annot_id: ObjId,
+        style: &MarkerStyle,
+    ) -> Result<MarkerStyleChange, H::Error> {
+        Ok(verbs::set_marker_style(self.session, annot_id, style)?)
+    }
+}

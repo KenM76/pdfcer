@@ -13,6 +13,7 @@ pub mod decoration_refresh;
 pub mod fontwrites;
 pub mod format;
 pub mod format_batch;
+pub mod handle;
 pub mod host;
 pub mod preview;
 pub mod redact_mark;

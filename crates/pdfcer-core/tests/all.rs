@@ -99,6 +99,7 @@ mod editable_roundtrip;
 mod emf_import;
 mod encryption;
 mod encryption_refusal;
+mod error_variant_identity;
 mod extract_dimension_sidecar;
 mod facade_paths;
 mod field_appearance;
