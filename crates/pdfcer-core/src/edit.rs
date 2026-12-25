@@ -7883,3 +7883,251 @@ mod redact_glyph_tests;
 
 #[cfg(test)]
 mod redact_proof_tests;
+
+/// What `EditSession` wires onto each `SessionHost` hook, observed on a real
+/// session. The kernel's own order is pinned in `tests/session_hook_order.rs`;
+/// a facade split must keep every effect below on the same hook.
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+mod session_host_wiring_tests {
+    use super::*;
+    use pdfcer_session::history::{ObjectWrite, Removal};
+
+    fn session() -> EditSession {
+        let bytes = crate::pageops::tests_support::build_pdf_bytes(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>"),
+        ]);
+        EditSession::new(Document::from_bytes(bytes).unwrap())
+    }
+
+    fn write(num: u32, after: Object) -> Command {
+        Command {
+            kind: CommandKind::PasteObjects,
+            objects: vec![ObjectWrite {
+                id: ObjId::new(num, 0),
+                before: None,
+                after: Some(after),
+            }],
+            removals: Vec::new(),
+            trailer: None,
+        }
+    }
+
+    fn memo_state(s: &EditSession) -> String {
+        format!("{:?}", s.page_memo)
+    }
+
+    fn prime_memo(s: &mut EditSession) {
+        let page = page_tree::pages_in(&s.graph()).unwrap().remove(0);
+        s.page_content_and_objects_memo(&page).unwrap();
+        assert!(memo_state(s).contains("spoiled: false"), "memo primed");
+    }
+
+    fn stale_anchor() -> Vec<crate::dimension::Resolved> {
+        vec![crate::dimension::Resolved::detached(
+            crate::dimension::DimensionId(1),
+            "stale".into(),
+        )]
+    }
+
+    #[test]
+    fn before_apply_clears_the_anchor_report_on_commit_undo_and_redo() {
+        let mut s = session();
+        s.anchor_report = stale_anchor();
+        apply::commit(&mut s, write(9001, Object::Null));
+        assert!(s.anchor_report.is_empty(), "commit");
+        s.anchor_report = stale_anchor();
+        assert!(s.undo().is_some());
+        assert!(s.anchor_report.is_empty(), "undo");
+        s.anchor_report = stale_anchor();
+        assert!(s.redo().is_some());
+        assert!(s.anchor_report.is_empty(), "redo");
+    }
+
+    #[test]
+    fn on_write_logs_the_write_in_the_page_memo() {
+        let mut s = session();
+        prime_memo(&mut s);
+        assert!(!memo_state(&s).contains("9001"));
+        apply::commit(&mut s, write(9001, Object::Null));
+        let after = memo_state(&s);
+        assert!(after.contains("9001"), "{after}");
+        assert!(after.contains("spoiled: false"));
+    }
+
+    #[test]
+    fn on_structure_change_spoils_the_page_memo_resume_log() {
+        let mut s = session();
+        prime_memo(&mut s);
+        let mut command = write(9001, Object::Null);
+        command.removals.push(Removal {
+            id: ObjId::new(9002, 0),
+            was_deleted: false,
+            is_deleted: true,
+        });
+        apply::commit(&mut s, command);
+        assert!(memo_state(&s).contains("spoiled: true"));
+    }
+
+    #[test]
+    fn after_writes_refreshes_decorations_and_resets_their_notes() {
+        let mut s = session();
+        s.structure_notes = vec!["stale".into()];
+        apply::commit(&mut s, write(9001, Object::Null));
+        assert!(s.structure_notes.is_empty());
+    }
+
+    fn font_object() -> String {
+        let widths = vec!["500"; 95].join(" ");
+        format!(
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding \
+             /FirstChar 32 /LastChar 126 /Widths [{widths}] >>"
+        )
+    }
+
+    fn stream_body(content: &str) -> String {
+        format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        )
+    }
+
+    /// A one-page document whose content stream (object 5) is `content`;
+    /// `tagged` adds a structure tree with element 9 owning MCID 0.
+    fn decorated_session(content: &str, tagged: bool) -> EditSession {
+        let font = font_object();
+        let body = stream_body(content);
+        let catalog = if tagged {
+            "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R /MarkInfo << /Marked true >> >>"
+        } else {
+            "<< /Type /Catalog /Pages 2 0 R >>"
+        };
+        let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R \
+                    /StructParents 0 /Resources << /Font << /F1 4 0 R >> >> >>";
+        let mut objects: Vec<(u32, &str)> = vec![
+            (1, catalog),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (3, page),
+            (4, &font),
+            (5, &body),
+        ];
+        if tagged {
+            objects.extend([
+                (6, "<< /Type /StructTreeRoot /K 7 0 R /ParentTree 8 0 R >>"),
+                (
+                    7,
+                    "<< /Type /StructElem /S /Document /P 6 0 R /K [9 0 R] >>",
+                ),
+                (8, "<< /Nums [0 [9 0 R]] >>"),
+                (9, "<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 0 >>"),
+            ]);
+        }
+        let bytes = crate::pageops::tests_support::build_pdf_bytes(&objects);
+        EditSession::new(Document::from_bytes(bytes).unwrap())
+    }
+
+    /// A rewrite of content stream 5 carrying an underline marker and no rule.
+    fn rewrite_content(s: &mut EditSession, content: &str) -> Command {
+        let mut dict = Dict::new();
+        dict.insert(
+            Name::from(b"Length"),
+            Object::Integer(i64::try_from(content.len()).unwrap()),
+        );
+        let data_span = s.core_mut().stage_bytes(content.as_bytes());
+        write(5, Object::Stream(Stream { dict, data_span }))
+    }
+
+    fn live_content(s: &EditSession) -> String {
+        let page = page_tree::pages_in(&s.graph()).unwrap().remove(0);
+        let cs = crate::content::ContentStream::from_page(&s.core().view(), &page).unwrap();
+        String::from_utf8(cs.buf).unwrap()
+    }
+
+    const MARKED_UNDERLINE: &str = "BT /F1 12 Tf 1 0 0 1 200 700 Tm \
+         /pdfc_Deco <</Line /Underline /Id 1>> BDC (World) Tj EMC ET";
+
+    /// `after_writes` runs before the entry is pushed, so the rule the hook
+    /// adds is part of the recorded command: redo reapplies it.
+    #[test]
+    fn the_decoration_rule_is_recorded_in_the_pushed_entry() {
+        let mut s = decorated_session("BT ET", false);
+        let command = rewrite_content(&mut s, MARKED_UNDERLINE);
+        apply::commit(&mut s, command);
+        assert!(live_content(&s).contains("<</Rule"), "rule drawn on commit");
+        let recorded = s.core().undo.last().unwrap().command.objects.len();
+        assert_eq!(recorded, 1, "the stream rewrite, refreshed in place");
+        assert!(s.undo().is_some());
+        assert!(!live_content(&s).contains("<</Rule"), "undone");
+        assert!(s.redo().is_some());
+        assert!(
+            live_content(&s).contains("<</Rule"),
+            "redo reapplies the refreshed stream, not the pre-hook bytes"
+        );
+    }
+
+    /// The structure-tree writes the hook appends belong to the same entry:
+    /// undo returns the element to its base value.
+    #[test]
+    fn the_structure_writes_after_writes_appends_join_the_entry_and_undo_together() {
+        let content = "BT /F1 12 Tf /P <</MCID 0>> BDC 1 0 0 1 72 700 Tm \
+             /pdfc_Deco <</Line /Underline /Id 1>> BDC (Hello) Tj EMC EMC ET";
+        let mut s = decorated_session("BT ET", true);
+        let command = rewrite_content(&mut s, content);
+        apply::commit(&mut s, command);
+        let element = ObjId::new(9, 0);
+        let has_attribute = |s: &EditSession| {
+            s.graph()
+                .value(element)
+                .and_then(Object::as_dict)
+                .is_some_and(|d| d.get(b"A").is_some())
+        };
+        assert!(has_attribute(&s), "element 9 records the underline");
+        let entry = s.core().undo.last().unwrap();
+        assert!(
+            entry.command.objects.iter().any(|w| w.id == element),
+            "the element rewrite is in the pushed command"
+        );
+        assert_eq!(s.undo_depth(), 1);
+        assert!(s.undo().is_some());
+        assert!(!has_attribute(&s), "undo restores the element");
+    }
+
+    #[test]
+    fn after_push_folds_every_commit_of_a_group_into_one_entry() {
+        let mut s = session();
+        s.grouped(CommandKind::PasteObjects, |s| {
+            apply::commit(s, write(9001, Object::Null));
+            apply::commit(s, write(9002, Object::Null));
+        });
+        assert_eq!(s.undo_depth(), 1);
+        let mut ungrouped = session();
+        apply::commit(&mut ungrouped, write(9001, Object::Null));
+        apply::commit(&mut ungrouped, write(9002, Object::Null));
+        assert_eq!(ungrouped.undo_depth(), 2);
+    }
+
+    /// The postcondition runs last: a commit that destroys the page tree of a
+    /// document that walked panics (debug builds), after the entry is pushed.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "POSTCONDITION VIOLATED")]
+    fn postcondition_rejects_a_commit_that_breaks_the_page_tree() {
+        let mut s = session();
+        assert!(s.base_page_tree_walked);
+        apply::commit(&mut s, write(2, Object::Null));
+    }
+
+    #[test]
+    fn postcondition_accepts_a_commit_that_keeps_the_page_tree() {
+        let mut s = session();
+        apply::commit(&mut s, write(9001, Object::Null));
+        assert_eq!(s.undo_depth(), 1);
+    }
+}

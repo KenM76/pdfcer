@@ -17,10 +17,12 @@
 )]
 
 mod from;
+mod messages;
 #[cfg(feature = "signing")]
 pub use from::apply_error;
 pub use from::session_error;
 
+use messages::extension_gap_message;
 use pdfcer_annot::{flatten_refusal::AnnotFlattenRefusalReason, verbs::AnnotationGroupError};
 use pdfcer_attach::verbs::layer_order::dotted_path;
 use pdfcer_metadata::{InfoKeyProblem, ReservedInfoKey};
@@ -997,9 +999,7 @@ pub enum EditError {
     /// picked point to the dimension line less the standard's overshoot
     /// (`DimensionKind::extension_reach`),
     /// where the extension line would vanish.
-    #[error(
-        "extension gap {gap} on ce dimension {id} is out of range: it must be at least 0 and less than {reach}, or the extension line would not be drawn"
-    )]
+    #[error("{}", extension_gap_message(*id, *gap, *reach))]
     ExtensionGapOutOfRange {
         /// The dimension id.
         id: u32,
