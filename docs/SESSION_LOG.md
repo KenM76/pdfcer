@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2000th filing) — `Pass 949.0` (`G355`) addendum: `26f8fe8a`
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `tools/run-gates.sh` on the `v0.201.0` candidate failed `check-public-fns-documented`: `b732508e` widened `ScaleWork::new` (`crates/pdfcer-pageops/src/verbs/scale.rs`) to `pub(super)` for the new `scale_query` module with no doc comment. `26f8fe8a` ("docs(pageops): ScaleWork::new carries its doc comment now it is pub(super) (Pass 949.0)") adds one.
+- **Lesson:** the pre-merge gate set the worker ran did not include `check-public-fns-documented`; only `run-gates.sh` caught it.
+- The release now tags on top of this filing. Edited: `ROADMAP.md` (head), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none.
+
 ## 2026-12-25 (1999th filing) — `v0.201.0` release in progress: version bump `d7d30b87`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer commits):**
