@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1996th filing) — `Pass 945.3` SHIPPED, annotation and text read handles become aliases (decision 236)
+
+**Filed (engineer-reported; this role checked no git, CI or backup state; no commit made by this role):**
+- `Pass 945.3` SHIPPED, merge `b9214b70` onto `bf65878c`: `eca27503`, `3407cb74`, `355d1f06`, `9983a1ef`, `5c8ac004`. Core `Annotations` / `TextEdits` are `pub type` aliases of the generic handles in `pdfcer-vector` / `pdfcer-text-edit`; adds `TextHost::form_edit_check`; `AnnotationsMut` / `TextEditsMut` stay core newtypes (stamp / `place_text` verbs need edges that would invert layering; `AnnotationsMut.session` stays public for emf / image_stamp / svg wrappers).
+- Core production lines 15,946 -> 15,031 (-915). Tests 4,913 passed, 0 failed over four crates; clippy / doc / rustfmt / 7 named gates clean; CLI A/B 47,761 comparisons = 47,601 identical + 0 DIFF + 160 UNSTABLE, all 160 identical under `--normalize-volatile`, base-vs-base unstable too. Sabotage of `error_variant_identity.rs` run in two rounds.
+- `FEATURES.md`: no capability change, nothing ticked. **Decisions:** none (next free 237).
+- Edited: `ROADMAP.md` (Shipped entry at top; Next up `945.3` removed, batch retitled `945.4` / `945.5`), `NEXT_SESSION.md` (in-flight/next lines), this log. Owed, not edited: `ARCHITECTURE.md` §3/§4 handle aliases (decision 236 says they land as `945.3`-`946.3` ship).
+
+**Still in flight:** nothing. **For next session:** `945.4`, `945.5`, `946.0` (GUI note first), `947.x`. The GUI notice was filed 2026-12-24 (`note_X166_facade_aliases_notice.md`). Next free Pass `949.0`. Working tree only: left uncommitted.
+
 ## 2026-12-25 (1995th filing) — `Pass 948.0` SHIPPED, revision line describes from release tags only
 
 **Filed (engineer-reported; this role checked no git, CI or backup state; no commit made by this role):**
