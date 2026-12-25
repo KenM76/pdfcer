@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1995th filing) — `Pass 948.0` SHIPPED, revision line describes from release tags only
+
+**Filed (engineer-reported; this role checked no git, CI or backup state; no commit made by this role):**
+- `Pass 948.0` SHIPPED `b9030076` + `dbe2e8fb` on `80a4eece`: `b9030076` makes `build_revision()` in `crates/pdfcer-core/build.rs` run `git describe --tags --match v* --always` (doc comment updated); `dbe2e8fb` (docs only) updates the `//!` table row in that file and the `BuildInfo::revision` doc in `crates/pdfcer-core/src/build.rs` to name the `v*`-only describe.
+- Verified by the engineer: debug `pdfcer-cli` prints `revision: v0.200.0-1-g80a4eece-dirty`; no unit tests cover describe output, so that stamp is the verification; rustfmt clean; `cargo clippy -p pdfcer-core -D warnings` 0; no manifest change; `xc: none "build metadata"`; no FEATURES row.
+- Effective from the next release; `v0.200.0`'s stamp stays `workflow-pre-x179-271-g067a1e85`.
+- **Release-tool review done, no change needed:** the engineer grepped `tools/verify-release.py` and `tools/package-portable.py`; neither reads or checks the binary's revision string (only an unrelated comment matches), so a `v*`-anchored stamp cannot break them.
+- Edited: `ROADMAP.md` (Shipped entry at top; `948.0` removed from Next up; `v0.200.0` nit line and Next up head updated), `NEXT_SESSION.md` (nit line; next free Pass `949.0`), this log. **Decisions:** none (next free 237).
+
+**Still in flight:** nothing. **For next session:** `Pass 945.3` next; next free Pass `949.0`. Working tree only: left uncommitted.
+
 ## 2026-12-25 (1994th filing) — `v0.200.0` PUBLISHED
 
 **Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; no shell, the engineer commits):**

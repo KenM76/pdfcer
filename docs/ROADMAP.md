@@ -116,6 +116,14 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 948.0 — the revision line describes from release tags only — SHIPPED `b9030076` + `dbe2e8fb` (on `80a4eece`), 2026-12-25 (1995th filing; defect, tooling)
+
+**Verdict.** The `v0.200.0` binary's `revision:` read `workflow-pre-x179-271-g067a1e85` because `git describe` matched the nearest local tag, a non-release one. `b9030076`: `build_revision()` in `crates/pdfcer-core/build.rs` now runs `git describe --tags --match v* --always`; its doc comment is updated. `dbe2e8fb` (docs only): the `//!` table row in `crates/pdfcer-core/build.rs` and the `BuildInfo::revision` doc in `crates/pdfcer-core/src/build.rs` now name the `v*`-only describe. Takes effect from the next release's binary; `v0.200.0`'s stamp stays as built. Engineer-reported; this role checked no git state.
+- **Verified (engineer):** a debug build of `pdfcer-cli` prints `revision: v0.200.0-1-g80a4eece-dirty` (dirty because the edit was uncommitted at build time); rustfmt clean; `cargo clippy -p pdfcer-core -D warnings` 0 warnings. **No unit tests cover describe output**; the debug-binary stamp above is the verification.
+- **Invariants:** no dependency or manifest change, so no `cargo tree` change. No packaging change.
+- **Release-tool review: done, no change needed.** The engineer grepped `tools/verify-release.py` and `tools/package-portable.py`: neither reads or checks the binary's revision string (the only match is an unrelated comment), so a `v*`-anchored stamp cannot break them.
+- **`FEATURES.md`:** no row. `xc: none "build metadata"`. Decisions: none.
+
 ### `v0.200.0` PUBLISHED, 2026-12-25 (1994th filing); the latest release
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.200.0` is on `59d5bf3c` (the 1993rd filing; bump `067a1e85`), pushed to main. **CI:** green at `59d5bf3c`. **Carries** (`v0.199.0..v0.200.0`): every Pass shipped since `v0.199.0`, `905.0` through `945.2` (see the Shipped entries below; their headings were not re-marked "released in `v0.200.0`" individually, being about 40 entries).
@@ -123,7 +131,7 @@ Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not chec
 - **GitHub release** "pdfcer v0.200.0": 8 assets: `pdfcer-v0.200.0-windows-x64.zip` (36,443,145 B) + `.sha256`; `ocr-addon-ocrcer.zip`, `ocr-addon-ocrs.zip`, `ocr-addon-tesseract.zip`, each + `.sha256`, re-published from `v0.199.0`. A fresh `ocrs` add-on build was diffed against them and its contents are identical.
 - **OneDrive:** `pdfcer1` = 0.200.0 (`deploy-onedrive` wrote 6 items, 87,272,308 B); `pdfcer2` = 0.199.0, kept as the previous version; the next release writes `pdfcer2`.
 - **`verify-release.py`:** clean.
-- **Known nit:** the binary's `revision:` line reads `workflow-pre-x179-271-g067a1e85` because `git describe` matched the nearest local tag, not a `v*` tag. Filed as `Pass 948.0` (Next up).
+- **Known nit:** the binary's `revision:` line reads `workflow-pre-x179-271-g067a1e85` because `git describe` matched the nearest local tag, not a `v*` tag. Filed as `Pass 948.0`; **fixed in `b9030076` + `dbe2e8fb` (1995th filing), effective from the next release's binary** (this release's stamp stays as built).
 - **crates.io: NOT published**, per decision 231. `FEATURES.md`: no change. No release in flight.
 
 ### Pass 945.0 — session write-path gate, hook-order and redaction tests, public-API snapshot, CLI A/B harness — SHIPPED merge `19fd09e6` (branch `p9450z` onto `1b863955`), 2026-12-24 (1992nd filing; decision 236; tooling and tests only)
@@ -915,7 +923,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (1994th filing; NEWEST): `v0.200.0` PUBLISHED; no release in flight.** Tag on `59d5bf3c` (1993rd filing; bump `067a1e85`), CI green at `59d5bf3c`; GitHub release 8 assets; OneDrive `pdfcer1` = 0.200.0, `pdfcer2` = 0.199.0 (**the next release writes `pdfcer2`**); crates.io not published (decision 231). Entry at the top of *Shipped*. Minted `Pass 948.0` (build-info describe `--match 'v*'`; see *Next up* below, after `947.x`). `FEATURES.md`: no change. Next free Pass `949.0`; decision `237`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here (no shell).
+> **Head (1994th filing; NEWEST): `v0.200.0` PUBLISHED; no release in flight.** Tag on `59d5bf3c` (1993rd filing; bump `067a1e85`), CI green at `59d5bf3c`; GitHub release 8 assets; OneDrive `pdfcer1` = 0.200.0, `pdfcer2` = 0.199.0 (**the next release writes `pdfcer2`**); crates.io not published (decision 231). Entry at the top of *Shipped*. Minted `Pass 948.0` (build-info describe `--match 'v*'`); **SHIPPED `b9030076`, 1995th filing, top of *Shipped*.** `FEATURES.md`: no change. Next free Pass `949.0`; decision `237`. Engineer-reported; git, CI, GitHub and OneDrive not checked from here (no shell).
 >
 > **Superseded head (1993rd filing): `v0.200.0` RELEASE IN PROGRESS, version bump `067a1e85`.** Engineer-reported: "chore: bump version to 0.200.0" changes `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`, version lines only; no third-party dependency drift was verified. Parent `d5ffa2f5` (main), CI green on it. OneDrive: `pdfcer1` gets 0.200.0, `pdfcer2` keeps 0.199.0. OCR code and models unchanged since `v0.199.0`, so the three OCR add-on assets are re-published unchanged. Tag to be placed on this filing commit. Package, smoke, OneDrive, GitHub not yet done; a later filing records publication. `FEATURES.md`: no change. Next free Pass `948.0`; decision `237`. Git, CI, GitHub and OneDrive not checked from here (no shell).
 >
@@ -3471,12 +3479,6 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **Scope:** delete a feature's forwarders only after `reply_X166_migrated_<handle>.md` arrives (decision 234 item 3a); never on a timer. Each removal lowers the `EditSession` baseline entry. Final step: delete the type entry once at or under 50; delete the `edit.rs` file entry once under 800 (already after `945.1`); set `edit_session_method_budget` to 49.
 - **API effect:** breaking, only for paths the GUI has reported migrated.
 - **Accept when:** a read-only deprecation grep over the GUI tree finds 0 and the GUI builds with zero warnings from core paths.
-
-### Pass 948.0 — build-info `git describe` matches only `v*` tags (found at the `v0.200.0` release, 1994th filing; defect, tooling)
-
-- **Finding (engineer-reported):** the `v0.200.0` binary's `revision:` line reads `workflow-pre-x179-271-g067a1e85`, not `v0.199.0-N-g067a1e85`: `git describe --tags --always` (`crates/pdfcer-core/build.rs`, `PDFCER_BUILD_REVISION`; doc in `crates/pdfcer-core/src/build.rs`) picked the nearest local tag, which is not a release tag. `--version` (0.200.0) is correct; only the revision stamp misleads.
-- **Scope:** add `--match 'v*'` to the describe call; update the two doc comments naming the command; keep `--always` and the `-dirty` rule unchanged. Check the `verify-release.py` and packaging-script revision checks (a `v*`-anchored describe must still produce the stamp they compare against) and the dirty-build mismatch note already on file.
-- **Accept when:** a build from a checkout that has a non-`v*` tag nearer than the last release tag stamps `vX.Y.Z-N-g<hash>`; a build at a release tag stamps `vX.Y.Z`; build-info unit tests green; `verify-release.py` clean. `xc: none "build stamp wording, no behaviour change"`.
 
 ### Pass 801.1-801.16 — split `pdfcer-core` into feature crates over a session base (`X161`; filed 1826th; `801.0` SHIPPED; `801.1` SHIPPED, COMPLETE (sweep `f0b73740`); `801.2` SHIPPED, COMPLETE (cuts `45f9b28c`, `9ba2341f`, `5c1028bc`, `e7e1a0c7`; 1839th filing); `801.3` SHIPPED, COMPLETE (`807b7211`; 1840th filing); `801.11` PART 1 SHIPPED (`01563438` + rustdoc fix `89845131`; 1840th filing); `801.17` foundation lift `pdfcer-annot` SHIPPED (`fa5fb341` + `fcf33465`; 1841st filing); `801.10` PART 1 SHIPPED (`pdfcer-forms` reader `c505c3d1` + `pdfcer-geom` `f154702c` + annot prep `208031f5` + doctest fix `db0e8df4`; 1842nd filing; `forms_author`/`annot_author`/`richtext`/`widget_draw` etc. remain); `801.12` PART 2 `table_detect` SHIPPED (`632ed8c7`; 1845th filing); `801.16` PART 1 SHIPPED (`09066eb3`; 1845th filing) and DEVIATES from the phase table: the read-only decomposer (`vector::decompose`, `text_inherited`) became its own foundation crate `pdfcer-vector`, NOT the planned single `pdfcer-content-edit`; the edit side (`vector` editing, `text_edit`, `editable`, `xcut`) is still in core and owed; next: a `tools/crate-coupling.py` survey to pick the next cut)
 
