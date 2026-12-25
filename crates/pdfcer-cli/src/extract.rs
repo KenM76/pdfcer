@@ -2300,9 +2300,7 @@ pub(crate) fn cmd_export_docx(
 ) -> u8 {
     use pdfcer_core::export::docx::{DocxOptions, write_docx};
     use pdfcer_model::page_tree::pages_in;
-    use pdfcer_structure::table_detect::{
-        TableOptions, detect_tables_in_pages, tables_from_structure,
-    };
+    use pdfcer_structure::table_detect::{self, TableOptions, detect_tables_in_pages};
     use pdfcer_text::block_layout::{LayoutOptions, PageGeometry, layout_text};
     use pdfcer_text::text_extract::{ExtractOptions, extract_pages_view};
 
@@ -2324,7 +2322,7 @@ pub(crate) fn cmd_export_docx(
             Err(code) => return code,
             Ok(StructureChoice::Tree(tagged, geometry)) => {
                 let detected = if tables {
-                    tables_from_structure(&tagged.tables, &tagged.layout.text)
+                    table_detect::tables_from_structure(&tagged.tables, &tagged.layout.text)
                 } else {
                     Vec::new()
                 };

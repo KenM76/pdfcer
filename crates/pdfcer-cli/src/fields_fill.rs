@@ -325,7 +325,6 @@ pub(crate) fn cmd_purge_password_values(
     invalidate_signatures: bool,
 ) -> u8 {
     use pdfcer_attach::password_history::scan_stored_password_values;
-    use pdfcer_model::writer::SaveOptions;
     let (_source, mut session) = match open_for_edit(input) {
         Ok(pair) => pair,
         Err(code) => return code,

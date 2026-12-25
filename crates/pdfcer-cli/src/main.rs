@@ -510,6 +510,7 @@ use pdfcer_core::pageops::{
 };
 use pdfcer_model::PdfError;
 use pdfcer_model::document::Document;
+use pdfcer_model::writer::SaveOptions;
 use pdfcer_sign::signature::{SaveMode as CoreSaveMode, SignatureImpact};
 
 mod cli;

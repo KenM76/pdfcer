@@ -648,7 +648,6 @@ pub(crate) fn cmd_timestamp(args: &TimestampArgs<'_>) -> u8 {
     }
     #[cfg(feature = "download")]
     {
-        use pdfcer_model::writer::SaveOptions;
         use pdfcer_sign::sign::apply::SignApplyError;
         use pdfcer_sign::sign::timestamp::{DocTimestampDigest, DocTimestampRequest};
 

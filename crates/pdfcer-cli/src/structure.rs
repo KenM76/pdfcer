@@ -1,4 +1,5 @@
 use super::*;
+use pdfcer_structure::structure::Storage;
 
 /// **Print one object's internal structure** (`Pass 193.0`).
 ///
@@ -130,8 +131,7 @@ pub(crate) fn resolve_dump_root(
 }
 
 /// One object's storage, in the operator's terms.
-pub(crate) fn describe_storage(s: pdfcer_structure::structure::Storage) -> String {
-    use pdfcer_structure::structure::Storage;
+pub(crate) fn describe_storage(s: Storage) -> String {
     match s {
         Storage::AtOffset { offset, generation } => {
             format!("at byte offset {offset} (generation {generation})")
@@ -208,14 +208,12 @@ pub(crate) fn cmd_list_objects(
         let ty = row.type_name.as_deref().unwrap_or("-");
         let sub = row.subtype.as_deref().unwrap_or("-");
         let storage = match row.storage {
-            pdfcer_structure::structure::Storage::AtOffset { offset, .. } => {
-                format!("offset:{offset}")
-            }
-            pdfcer_structure::structure::Storage::InObjectStream { container, index } => {
+            Storage::AtOffset { offset, .. } => format!("offset:{offset}"),
+            Storage::InObjectStream { container, index } => {
                 format!("objstm:{container}[{index}]")
             }
-            pdfcer_structure::structure::Storage::Free { .. } => "free".to_owned(),
-            pdfcer_structure::structure::Storage::Unindexed => "unindexed".to_owned(),
+            Storage::Free { .. } => "free".to_owned(),
+            Storage::Unindexed => "unindexed".to_owned(),
         };
         let bytes = row
             .stream_bytes
