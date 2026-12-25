@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-24 (1991st filing) — `Pass 945.1` + `945.2` SHIPPED, `edit.rs` split into 12 private modules and its comments bounded (decision 236)
+
+- **Shipped:** `945.1` (`5c3f5331`) and `945.2` (`1d0ac731`, follow-up `4b579563`), merge `eb5939b0`. `edit.rs` production 3,726 -> 742 lines; verbatim move (29 fns `pub(super)`); public API unchanged; baseline drops the `edit.rs` file entry. History comments removed; design essay now `docs/core-api/02-editing-and-saving.md` §0.1; citation ISO 32000-2:2020 §7.5.6.
+- **Core:** about 14,488 with comments (6,654 code-only) vs 14,620 / 6,616; code-only rose by split boilerplate.
+- **Reviews:** first adversarial review FAILED (non-self-contained commits, unneeded visibility change, dropped spec citation); second PASSED.
+- **Verified (engineer-reported):** clippy clean; 12,125 workspace tests passed (worker), 4,469 core tests passed (merged tree); rustdoc, rustfmt, fuzz clean; CI gates pass except commits-filed; CLI A/B 68 of 70 identical (the 2 differ by build stamp and encrypt nondeterminism).
+- **Finding:** `pdfcer-gui-base` already fails with 2 E0015 errors against `b43f30d7`, so the read-only GUI compile check is blocked; to be told to the GUI in the decision-236 migration note.
+- **Still in flight:** `945.0` (round-2 fixes); `945.3`-`947.x` queued. Next free Pass `948.0`, decision `237`. FEATURES: no row. No shell: git, CI, backup not checked.
+- **Edited:** `ROADMAP.md`, `NEXT_SESSION.md`, this log.
+
 ## 2026-12-24 (1990th filing) — decision 236 and `Pass 945.0`-`947.x` FILED: the EditSession facade redesign (plan only)
 
 - **Operator, verbatim:** "Go ahead and do the redesign." Counts as approval for decision 236 and the amendment to decision 230 item 2.

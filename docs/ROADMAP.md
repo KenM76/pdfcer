@@ -116,6 +116,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 945.1 + 945.2 — `edit.rs` split into 12 private modules; its comments bounded — SHIPPED merge `eb5939b0` (`5c3f5331`, `1d0ac731`, follow-up `4b579563`), 2026-12-24 (1991st filing; decision 236; architecture only, no capability)
+
+**Verdict.** Pure split plus a comment pass, no behaviour change, public API unchanged. `edit.rs` production code **3,726 -> 742 lines**, spread across 12 private child modules of `edit`. `FEATURES.md`: no row (`xc: none "facade restructure, no behaviour change"`); delivered: architecture only. No `Cargo.toml` change, so `cargo tree` is unaffected.
+- `5c3f5331` (945.1): the move is verbatim. The comment-stripped multiset diff shows only `mod` / `use` / `impl` lines and 29 fns made `pub(super)` (reach stays inside `edit`). The code-structure baseline drops its `edit.rs` file entry.
+- `1d0ac731` + `4b579563` (945.2): history comments removed, code-only diff empty. The module design essay moved to `docs/core-api/02-editing-and-saving.md` §0.1; the citation now reads ISO 32000-2:2020 §7.5.6. Removing comments that merely restate code was NOT done (out of scope).
+- **Core production lines:** about **14,488** with comments, **6,654** code-only, against 14,620 / 6,616 before (-132 = 14,620 - 14,488 with comments; code-only +38 = 6,654 - 6,616, the split's `mod` / `use` / `impl` boilerplate).
+- **Reviews:** two adversarial reviews. The first FAILED (non-self-contained commits, an unneeded visibility change, a dropped spec citation); the second PASSED after the fixes.
+- **Verification (engineer-reported):** workspace clippy `-D warnings` clean; worker's `cargo test --workspace --all-features` 12,125 passed, 0 failed; merged-tree check 4,469 `pdfcer-core` tests passed, 0 failed; rustdoc with broken links denied, whole-tree rustfmt and the fuzz check clean; CI gate list passes except `check-commits-filed` (expected before this filing).
+- **CLI A/B** at `b43f30d7` vs tip: 70 invocations, 68 identical. The two that differ are expected: `--version` embeds the build stamp; `encrypt` is nondeterministic run to run.
+- **GUI compile check blocked, not a regression:** `pdfcer-gui-base` already fails with 2 E0015 errors (non-const `RedactionsMut` calls in a const fn) against `b43f30d7` as well. Existing GUI/engine drift, to be told to the GUI in the decision-236 migration note.
+- `945.0` (gates and tooling) is NOT shipped: in flight, round-2 fixes. Git, CI, backup not checked from here (no shell).
+
 ### Pass 944.0 — markup respan, downsample fixup and compare marks leave `pdfcer-core` — SHIPPED merge `eb5b17b4` (base `08bb16ca`), 2026-12-24 (1989th filing; relocation, no capability)
 
 **Verdict.** Pure relocation, no behaviour change. Core production lines **15,135 -> 14,620** (-515 = 15,135 - 14,620; counted with comments; **6,616 code-only**). No new crate; four new layering edges (below). Public paths and error variants unchanged. No `FEATURES.md` change (`xc: none "relocation, no behaviour change"`; boxes unchanged). Shells: core only; cli byte-identical.
@@ -3402,26 +3414,14 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 > `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED and have left this section (1949th filing, `7c2421cc`, `15b18e75`); full entries at the top of *Shipped*. Next free Pass `907.0`, decision `236`.
 
+> `Pass 945.1` and `Pass 945.2` SHIPPED and have left this section (1991st filing, merge `eb5939b0`; commits `5c3f5331`, `1d0ac731`, `4b579563`); full entry at the top of *Shipped*. `Pass 945.0` is still in flight (round-2 fixes); `945.3`-`947.x` queued.
+
 ### Pass 945.0 — decision 236, gates and baseline (tooling only)
 
 - **Scope:** (1) decision 236 filed (done in the 1990th filing). (2) Re-baseline `tools/code-structure-baseline.txt` to measured values: `edit.rs` 4,817 -> 3,726, `EditSession` type 373 -> 254. (3) New tests and gates: **CLI A/B harness** `tools/ab-harness.py` (fixture corpus through every subcommand at `b43f30d7` and at HEAD; sha256 of outputs, incremental and full saves, undo/redo traces); **hook-order test** `crates/pdfcer-core/tests/session_hook_order.rs` (anchor clear -> `page_memo` -> decorations -> `fold_into_group` -> postcondition); **redaction-refusal test** (incremental, full and decomposing saves all refuse while `redaction_pending`); **write-path gate** `tools/check-session-write-path.py` (fails if any crate outside `pdfcer-session/src/apply*` writes `core_mut().state`, `.deleted`, `.undo` or `.redo`); **public-API snapshot** `tools/public-api-snapshot.sh` (rustdoc-JSON of `pdfcer-core` and every feature crate).
 - **Files moved:** none. **API effect:** none.
 - **Accept when:** A/B harness at HEAD vs HEAD identical; new tests and gates green on `tools/run-gates.sh`.
 - **State:** in flight (engineer-reported).
-
-### Pass 945.1 — pure split of `edit.rs`
-
-- **Scope:** new private child modules of `edit` (`mod`, not `pub mod`): `construct.rs`, `history.rs`, `save.rs`, `encryption.rs` (with the `EncryptHost` impl), `host_hooks.rs` (`SessionHost`, debug page-tree walk, `PageImportHost`, `FontSubHost`), `read.rs` (both `ObjectGraph` impls), `page_content.rs`, `layers.rs`, `fonts.rs`, `ocr_bates.rs`, `refusals.rs`, `authoring.rs`. `edit.rs` keeps the trimmed module doc, the `mod` list, the struct, re-exports and type aliases; test modules stay put.
-- **API effect:** none.
-- **Accept when:** comment-stripped sorted code-line diff shows only `use` and `mod` changes; public-API diff empty; A/B harness identical; `cargo test --workspace --all-features` passes; read-only GUI check (decision 236 item 8) gives 0 errors.
-- **State:** in flight, with `945.2` (engineer-reported).
-
-### Pass 945.2 — bound the docs of `edit.rs` and `edit/`
-
-- **Scope:** a reviewed regex pass, judged by its diffstat, strips history and restated-code lines from `edit.rs` and `edit/` (65 history hits plus the equivalent in `edit/`). Module essays ("design in one picture", the §11 narrative) move to `docs/core-api/02-editing-and-saving.md`, each replaced by a one-line pointer. Per-method `///` docs on `pub` items stay. `#[doc = include_str!]` is not used.
-- **API effect:** none; only module-level rustdoc gets shorter.
-- **Accept when:** `cargo doc` with `-D rustdoc::broken_intra_doc_links` clean; code-line diff empty; public-API diff empty.
-- **State:** in flight, with `945.1` (engineer-reported).
 
 ### Pass 945.3 / 945.4 / 945.5 — wrapper newtypes become aliases of the generic handles
 
