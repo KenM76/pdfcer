@@ -257,3 +257,108 @@ fn the_unscaled_pages_objects_are_byte_identical_or_omitted_in_both_saves() {
         assert_eq!(slice(appended, n), None, "object {n}, incremental");
     }
 }
+
+#[test]
+fn shared_measures_names_the_scale_its_factor_and_both_page_lists() {
+    let s = shared_with_unscaled();
+    let found = s.page_ops().shared_measures(&[0], &double()).unwrap();
+    assert_eq!(found.len(), 1);
+    let f = &found[0];
+    assert_eq!(f.id.num, 5);
+    assert_eq!(f.unit.as_deref(), Some("mm"));
+    assert!((f.factor - 0.025).abs() < 1e-12);
+    assert_eq!(f.scaled_pages, vec![0]);
+    assert_eq!(f.outside_pages, vec![1]);
+}
+
+#[test]
+fn shared_measures_is_empty_when_nothing_is_shared() {
+    let s = session([5, 6], &[measure("0.05"), measure("0.05")]);
+    assert!(
+        s.page_ops()
+            .shared_measures(&[0], &double())
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        s.page_ops()
+            .shared_measures(&[], &double())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn shared_measures_is_empty_when_every_user_is_selected() {
+    let s = shared_with_unscaled();
+    assert!(
+        s.page_ops()
+            .shared_measures(&[0, 1], &double())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn shared_measures_skips_geospatial_measures() {
+    let s = session([5, 5], &[geo_measure()]);
+    assert!(
+        s.page_ops()
+            .shared_measures(&[0], &double())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn shared_measures_rejects_a_page_out_of_range() {
+    let s = shared_with_unscaled();
+    assert!(matches!(
+        s.page_ops().shared_measures(&[9], &double()),
+        Err(EditError::PageOutOfRange { .. })
+    ));
+}
+
+#[test]
+fn the_found_factor_is_the_one_the_scale_verb_computes_and_matching_measures_finds_it() {
+    let mut s = shared_with_unscaled();
+    let found = s.page_ops().shared_measures(&[0], &double()).unwrap();
+    let factor = found[0].factor;
+    let matches = s.page_ops().matching_measures(factor).unwrap();
+    assert!(matches.is_empty(), "no page uses a 0.025 scale yet");
+    s.page_ops_mut().scale_pages(&[0], &double()).unwrap();
+    let copy = page_measure(&s, 3);
+    assert_eq!(factor_of(&s, copy), factor);
+    let after = s.page_ops().matching_measures(factor).unwrap();
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].id.num, copy);
+}
+
+#[test]
+fn the_found_factor_finds_an_existing_scale_to_reuse() {
+    let page = |m: u32| {
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] \
+             /VP [<< /Type /Viewport /BBox [0 0 612 792] /Measure {m} 0 R >>] >>"
+        )
+    };
+    let bytes = build_pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>".into(),
+        page(6),
+        page(6),
+        page(7),
+        measure("0.05"),
+        measure("0.025"),
+    ]);
+    let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
+    let found = s.page_ops().shared_measures(&[0], &double()).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].outside_pages, vec![1]);
+    let matches = s.page_ops().matching_measures(found[0].factor).unwrap();
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].id.num, 7);
+    let request = double().with_shared_measure(SharedMeasure::Reuse(matches[0].id));
+    let report = s.page_ops_mut().scale_pages(&[0], &request).unwrap();
+    assert_eq!(counts(&report), (0, 0, 1));
+}

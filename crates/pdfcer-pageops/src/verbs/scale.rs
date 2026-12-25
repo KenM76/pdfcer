@@ -82,7 +82,7 @@ pub fn scale_pages<H: SessionHost + ?Sized>(
 
 /// A scale in progress: nothing reaches the session until
 /// [`ScaleWork::writes`].
-struct ScaleWork {
+pub(super) struct ScaleWork {
     request: scale::ScaleRequest,
     ce_annots: HashSet<ObjId>,
     /// Existing objects rewritten, keyed so a shared object is written once
@@ -122,7 +122,7 @@ fn read(core: &SessionCore, pending: &BTreeMap<ObjId, Object>, o: &Object) -> Ob
 }
 
 impl ScaleWork {
-    fn new(request: scale::ScaleRequest, ce_annots: HashSet<ObjId>) -> Self {
+    pub(super) fn new(request: scale::ScaleRequest, ce_annots: HashSet<ObjId>) -> Self {
         Self {
             request,
             ce_annots,
@@ -239,7 +239,7 @@ impl ScaleWork {
 
     /// The page's visible region and where it lands, in its own
     /// `/UserUnit`.
-    fn placement(
+    pub(super) fn placement(
         &self,
         core: &SessionCore,
         dict: &Dict,

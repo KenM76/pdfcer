@@ -144,4 +144,36 @@ impl<H: PageHost> PageOps<'_, H> {
         Ok(crate::matching_measures(self.session.core(), factor)
             .map_err(PageEditError::PageTree)?)
     }
+
+    /// The measurement scales that scaling `pages` with `request` would
+    /// leave shared with pages outside `pages`, so a dialog can ask what to
+    /// do ([`ScaleRequest::with_shared_measure`](crate::ScaleRequest::with_shared_measure))
+    /// only when there is something to ask. Read-only.
+    ///
+    /// One [`SharedMeasureFinding`](crate::SharedMeasureFinding) per shared
+    /// indirect rectilinear `/Measure` and per factor the scaled pages need,
+    /// ascending by object number. `factor` is exactly the value
+    /// `scale_pages` computes (the present `/C` divided by the page's scale,
+    /// placement and `/UserUnit` included): hand it to
+    /// [`matching_measures`](Self::matching_measures) to list scales that
+    /// can be reused. Empty means nothing is shared and nothing needs
+    /// asking. A measure only scaled pages use, a geospatial measure and one
+    /// written directly inside a viewport are never listed.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::MediaBoxDegenerate`] for a bad target size or a page
+    /// whose crop box misses its media box; [`EditError::PageOutOfRange`];
+    /// [`EditError::PageTree`].
+    pub fn shared_measures(
+        &self,
+        pages: &[usize],
+        request: &crate::ScaleRequest,
+    ) -> Result<Vec<crate::SharedMeasureFinding>, H::Error> {
+        Ok(crate::verbs::shared_measures(
+            self.session.core(),
+            pages,
+            request,
+        )?)
+    }
 }
