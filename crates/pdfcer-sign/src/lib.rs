@@ -45,6 +45,8 @@ macro_rules! report_with_parts {
 pub mod sign;
 pub mod signature;
 pub mod signature_verify;
+#[doc(hidden)] // workspace-internal: pdfcer-core aliases it
+pub mod signing_read;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub mod tst_info;
 #[cfg(feature = "signing")]

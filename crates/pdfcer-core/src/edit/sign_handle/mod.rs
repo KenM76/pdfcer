@@ -5,8 +5,6 @@
 //! [`EditSession`] method. Saves stay byte-identical for
 //! incremental signing (`ARCHITECTURE.md` §5).
 
-mod census;
-#[cfg(feature = "signing")]
 #[cfg(feature = "signing")]
 mod host;
 
@@ -15,10 +13,7 @@ use crate::edit::*;
 use pdfcer_sign::verbs::signing_handle as handle;
 
 /// Read-only signature queries; a `Copy` borrow from [`EditSession::signing`].
-#[derive(Debug, Clone, Copy)]
-pub struct Signing<'a> {
-    pub(in crate::edit) session: &'a EditSession,
-}
+pub type Signing<'a> = pdfcer_sign::signing_read::Signing<'a, EditSession>;
 
 /// Signing edits, from [`EditSession::signing_mut`]; the verbs live in
 /// `pdfcer_sign::verbs::signing_handle`.
@@ -28,7 +23,7 @@ pub type SigningMut<'a> = handle::SigningMut<'a, EditSession>;
 impl EditSession {
     /// The signature queries of this session.
     pub const fn signing(&self) -> Signing<'_> {
-        Signing { session: self }
+        Signing::new(self)
     }
 
     /// The signing edits of this session.

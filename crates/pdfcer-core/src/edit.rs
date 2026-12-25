@@ -255,7 +255,7 @@ use pdfcer_settings::{
     MAX_TAB_ROW_TOLERANCE, MIN_TAB_ROW_TOLERANCE, QuadPointOrder, RichStylePrecedence,
     WidgetTabTail,
 };
-use pdfcer_sign::signature::{SaveMode, SignatureCensus, SignatureImpact, census, impact_of};
+use pdfcer_sign::signature::{SaveMode, SignatureCensus, SignatureImpact, census};
 
 use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::DocumentView;
