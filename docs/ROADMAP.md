@@ -116,6 +116,29 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 950.0 — `pdfcer-core`'s compatibility re-exports are removed — SHIPPED merge `af546278`, 2026-12-25 (1998th filing; `G356`; API surface cleanup, no capability)
+
+**Verdict.** All 84 `pub use pdfcer_*` compatibility re-exports are gone from `pdfcer-core`'s `lib.rs`, none kept; the `pub mod` facades stay. In-workspace users now name the owning crate. Breaking for `pdfcer_core::<name>` paths; pdfcer-gui reported 0 uses at `59d5bf3c`. `FEATURES.md`: no capability change; touched rows carry `xc: none "re-export removal, no behaviour change"`. `cargo tree -p pdfcer-core -e normal --depth 1`: 48 -> 44 lines.
+- **Commits** (engineer-reported; this role checked no git): `8b9040a0` refactor: name the owning crate instead of the core re-export (about 4,858 call sites in 972 files); `14c7c99d` refactor!: remove the 84 re-exports (pkix, color, function and 3d-annot moved to core dev-dependencies; the commit message says "five", four moved); `1c51f5c9` style(cli): baselined CLI functions kept at their recorded size; `237f79ef` fix(roundtrip): the harness called `EditSession::rotate_page_by`, which had moved to `PageOps`, and had failed to compile since before `G356`; it now rotates via `page_ops_mut()` and its lockfile drops the removed core edges.
+- **Owed:** `ARCHITECTURE.md` §3/§4 handle-alias and re-export text (not edited by this filing). GUI reply to `G356` is the engineer's.
+
+### Pass 949.0 — read-only shared-measure query for Scale pages — SHIPPED merge `d6d6879c`, 2026-12-25 (1998th filing; `G355`)
+
+**Verdict.** `PageOps::shared_measures(pages, &ScaleRequest) -> Vec<SharedMeasureFinding { id, unit, factor, scaled_pages, outside_pages }>` is read-only and reuses the scale verb's placement, so `factor` equals what `scale_pages` computes. One finding per measure per factor; geospatial, viewport-inline and selection-only measures are excluded. Errors: `MediaBoxDegenerate`, `PageOutOfRange`, `PageTree`. An empty result means a dialog need not ask. `FEATURES.md`: Planned row moved to Implemented, `[x]` core, `[x]` cli, `[ ]` gui (the dialog is `pdfcer-gui`'s); `xc: none "read-only query"`.
+- **Commits** (engineer-reported): `b732508e` pageops verb, `docs/core-api/02-editing-and-saving.md` updated; `2798b79a` cli `pdfcer matching-measures <in> --shared-measures --size S [--pages P] [--scale-mode fit|fill] [--orientation match|exact]` (on `matching-measures`, not a new subcommand, since `check-code-structure` fails growth of baselined `cli.rs` / `dispatch.rs`; `--factor` is now optional and conflicts with `--shared-measures`).
+- **Tests:** 7 new in `crates/pdfcer-core/tests/scale_shared_measure.rs`, 1 new CLI test.
+
+### Pass 945.4 — forms and objects verbs move onto the generic handles; `Forms` and `ObjectsMut` become aliases — SHIPPED merge `b87eee11` (plus `1e2a5b66`), 2026-12-25 (1998th filing; decision 236; architecture only, no capability)
+
+**Verdict.** Facade restructure, no behaviour change. `Forms` and `ObjectsMut` are now `pub type` aliases of the feature crates' generic handles. `FormsMut` stays a core newtype: four XFA verbs (`fill_xfa_field`, `fill_xfa_field_at`, `materialize_xfa`, `materialize_merged_xfa`) would need a forms -> xfa edge, and `pdfcer-xfa` already depends on `pdfcer-forms` (cycle). New host method `ObjectsHost::paste_on_layer` only. **Core production lines: 15,031 after `945.3` -> 14,124 (-907 = 15,031 - 14,124).** `xc: none "facade restructure, no behaviour change"`.
+- **Commits** (engineer-reported): `703920dc` refactor: object and form verbs live on the generic handles; `cd89c07c` test: moved verbs refuse with identical `EditError` variants (5 new tests; sabotage-verified: all 20 assertions failed when inputs were made valid); `351eeb6c` docs: three moved doc examples marked `ignore` (`pdfcer-forms` cannot depend on `EditSession`); `1e2a5b66` style: import order in the merged identity test.
+- **CLI A/B was SAMPLED, not full:** the full 345 cases x 425 fixtures run was too slow (about 50 cases in 1h50m) and was stopped. Sampled run, all 345 cases over 29 fixtures (`--limit 30`): 3,210 comparisons = 3,201 identical + 0 DIFF + 9 UNSTABLE (all in to-pdfa-1b / 2b, known base instability; 58/58 identical under `--normalize-volatile`).
+- **Owed (open note, not a new Pass):** the `FormsMut` alias awaits an XFA layering resolution.
+
+### Combined verification on `1e2a5b66` (engineer-reported; covers 945.4, 949.0, 950.0)
+
+`cargo clippy --workspace --all-targets --all-features -D warnings` 0 errors; `cargo test --workspace --all-features` 12,161 passed, 0 failed; `cargo doc` broken-intra-doc-links denied 0 errors; `rustfmt --edition 2024 --check` clean; check-suite-name-absent, engine-lint-policy, crate-layering, session-write-path, code-structure, core-api-verbs, cross-cutting, reexport-closure, forwarders all exit 0. Packaging not touched.
+
 ### Pass 945.3 — annotation and text read handles become aliases of the feature crates' generic handles — SHIPPED merge `b9214b70` (onto `bf65878c`), 2026-12-25 (1996th filing; decision 236; architecture only, no capability)
 
 **Verdict.** Facade restructure, no behaviour change, public paths and `EditError` variants unchanged. Core `Annotations` and `TextEdits` are now `pub type` aliases of `pdfcer_vector`'s and `pdfcer_text_edit`'s generic handles; the read verbs live on the generic handles. **Core production lines (check-crate-size measure): 15,946 at `d5ffa2f5` -> 15,031 (-915 = 15,946 - 15,031).** `FEATURES.md`: no capability change, boxes unchanged; touched rows carry `xc: none "facade restructure, no behaviour change"`. No manifest or dependency change, so `cargo tree` is unchanged.
@@ -3458,27 +3481,13 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 > `Pass 905.0` (`X178`) and `Pass 906.0` (`X180`) SHIPPED and have left this section (1949th filing, `7c2421cc`, `15b18e75`); full entries at the top of *Shipped*. Next free Pass `907.0`, decision `236`.
 
-> `Pass 945.1` and `Pass 945.2` SHIPPED and have left this section (1991st filing, merge `eb5939b0`; commits `5c3f5331`, `1d0ac731`, `4b579563`); full entry at the top of *Shipped*. `Pass 945.0` SHIPPED too (1992nd filing, merge `19fd09e6`); `945.1`, `945.2` and `945.0` are all out of this section. `Pass 945.3` SHIPPED and has left this batch (1996th filing, merge `b9214b70`; full entry at the top of *Shipped*). **Next: `945.4`** (forms + objects/nodes), then `945.5` (redaction), then `946.0` (GUI note `X166_editsession_facade_handles.md` first), then `947.x`.
+> `Pass 945.1` and `Pass 945.2` SHIPPED and have left this section (1991st filing, merge `eb5939b0`; commits `5c3f5331`, `1d0ac731`, `4b579563`); full entry at the top of *Shipped*. `Pass 945.0` SHIPPED too (1992nd filing, merge `19fd09e6`); `945.1`, `945.2` and `945.0` are all out of this section. `Pass 945.3` SHIPPED and has left this batch (1996th filing, merge `b9214b70`; full entry at the top of *Shipped*). `945.4` SHIPPED too (1998th filing, merge `b87eee11`). **Next: `945.5`** (redaction), then `946.0` (GUI note `X166_editsession_facade_handles.md` first), then `947.x`.
 
-### Pass 949.0 — read-only shared-measure query for Scale pages (`G355`; filed 1997th; IN PROGRESS)
+> `Pass 949.0` (`G355`), `Pass 950.0` (`G356`) and `Pass 945.4` SHIPPED and have left this section (1998th filing, merges `d6d6879c`, `af546278`, `b87eee11`); full entries at the top of *Shipped*. Next free Pass `951.0`. Release `0.201.0` (OneDrive slot `pdfcer2`) follows.
 
-- **Request:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_G355_scale_pages_shared_measure_query.md` (pdfcer-gui, at `59d5bf3c`). The GUI cannot decide when to ask "new scale group / an existing scale with the same factor": `matching_measures(factor)` needs a factor no public verb supplies, and `page_measures` / `outside_users` are `pub(crate)`. Reading `/VP` and `/Measure` in the GUI would be a second implementation of an engine rule. ID `949.0` grep-checked unused across `docs/` before filing.
-- **Scope:** `PageOps::shared_measures(pages, &ScaleRequest)`, read-only, in `pdfcer-pageops`. Returns per shared `/Measure`: its `ObjId`, unit label, the factor to pass to `matching_measures`, the selected users and the outside users. An empty result means do not ask. Built on the existing `pub(crate)` `page_measures` / `outside_users`; no second implementation. CLI surface mirroring `matching_measures`; `docs/core-api/` updated.
-- **Accept when:** tests cover shared, none, all-selected, and the returned factor round-trips through `matching_measures`; clippy, tests, doc and gates pass.
-- **xc:** `xc: none "read-only query"`. **FEATURES:** Planned row added; ticks core + cli on ship, gui stays `[ ]` until the GUI wires the dialog.
-- **API effect:** additive. **GUI:** reply to `G355` on ship with the verb signature.
+### Pass 945.5 — redaction + signing wrapper newtypes become aliases (`945.4` SHIPPED, forms + objects)
 
-### Pass 950.0 — remove `pdfcer-core`'s compatibility re-exports (`G356`; filed 1997th; IN PROGRESS)
-
-- **Request:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_G356_core_compatibility_reexports_may_be_removed.md`. pdfcer-gui reports 0 uses of the 84 re-exported names at `59d5bf3c` (gate `tools/gates/check-core-reexports.py`, was 2,382 uses of 68 names). ID `950.0` grep-checked unused across `docs/` before filing.
-- **Scope:** delete every `pub use pdfcer_<crate>...;` compatibility re-export in `pdfcer-core` `lib.rs` (48 lines, 84 names). Rewrite in-workspace users to the owning crates. Keep any re-export a consumer cannot reach without a layering-forbidden edge, and say which. The `pub mod` facades (`edit`, `build`, `compare`, `pageops` and the rest) stay. `pdfcer-render`'s re-exports are out of scope (deliberate API for types in its signatures).
-- **Accept when:** workspace clippy, tests, doc and gates pass; the public-API snapshot diff equals the removals; the GUI compiles unchanged at a pin without them.
-- **xc:** `xc: none "API surface cleanup"`. **FEATURES:** no capability change. **API effect:** breaking for `pdfcer_core::<name>` paths, none of which the GUI uses.
-- **Release:** the release follows once `949.0` and `950.0` both ship (operator standing instruction: release when every open request in the round is complete). Next free Pass `951.0`.
-
-### Pass 945.4 / 945.5 — wrapper newtypes become aliases of the generic handles (`945.3` SHIPPED, annotations + text)
-
-- **Batches:** `945.4` forms + objects/nodes; `945.5` redaction + signing. (`945.3` annotations + text shipped; its GUI notice filed 2026-12-24, `note_X166_facade_aliases_notice.md`.)
+- **Batches:** `945.5` redaction + signing. (`945.3` annotations + text and `945.4` forms + objects shipped; GUI notice filed 2026-12-24, `note_X166_facade_aliases_notice.md`.) **Open note:** `FormsMut` stays a newtype until the XFA layering is resolved (four XFA verbs need a forms -> xfa edge; `pdfcer-xfa` already depends on `pdfcer-forms`).
 - **Scope:** the 55 inherent blocks on core's newtypes (e.g. `field_set.rs`, `annot_restyle.rs`, `form_group.rs`, `emf.rs`, `svg.rs`) move onto the feature crates' generic handles as `impl<H: FormsHost> FormsMut<'_, H>`; newtype + `Deref` pairs become `pub type` aliases (`pub type FormsMut<'a> = pdfcer_forms::FormsMut<'a, EditSession>;`), each alias carrying a doc line. Moved bodies call `SessionHost::core()` instead of `self.session.core`. Core helpers a body needs become narrow required Host-trait methods implemented in core (`grouped`, `check_certification`, `adopt_plan`, `dr_font_objects`, `quad_point_order`). Variants only `EditError` has become domain errors via a flat `From` arm (pattern `pdfcer-edit-error/src/from/form.rs:138`). A verb needing a new feature-to-feature edge stays core-defined.
 - **GUI:** notice filed 2026-12-24 (`D:/Dev/FeatureRequests/pdfcer-gui/note_X166_facade_aliases_notice.md`): informational, `945.3`-`945.5` make the handle newtypes `pub type` aliases, names, paths, methods and `EditError` variants unchanged; the `946.0` migration note `X166_editsession_facade_handles.md` comes before `946.0` merges.
 - **API effect:** none (paths, names, `EditError` variants unchanged).

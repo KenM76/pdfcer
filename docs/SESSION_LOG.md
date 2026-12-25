@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1998th filing) — `Pass 945.4`, `Pass 949.0` (`G355`) and `Pass 950.0` (`G356`) SHIPPED
+
+**Filed (engineer-reported; this role checked no git, CI or backup state and has no shell here, so NO commit was made by this role and the gates were not run):**
+- `Pass 945.4` (merge `b87eee11`, plus `1e2a5b66`): `Forms` / `ObjectsMut` become aliases; `FormsMut` stays a newtype (XFA cycle). Core production lines 15,031 -> 14,124 (-907). A/B SAMPLED (3,210 comparisons: 3,201 identical, 0 DIFF, 9 UNSTABLE), not the full 47,761.
+- `Pass 949.0` (merge `d6d6879c`): `PageOps::shared_measures` + `matching-measures --shared-measures`. FEATURES row moved Planned -> Implemented, core + cli ticked, gui not.
+- `Pass 950.0` (merge `af546278`): 84 core re-exports removed; `cargo tree` depth-1 lines 48 -> 44; `237f79ef` fixed a roundtrip harness that no longer compiled.
+- Combined on `1e2a5b66`: clippy 0 errors, 12,161 tests passed / 0 failed, doc 0 errors, rustfmt clean, nine named gates exit 0.
+- Edited: `ROADMAP.md` (three Shipped entries + verification block; Next up `949.0` / `950.0` removed, `945.4` / `945.5` retitled `945.5`), `FEATURES.md`, `NEXT_SESSION.md`, this log. **Decisions:** none (next free 237). Next free Pass `951.0`.
+
+**For next session:** release `0.201.0` to OneDrive slot `pdfcer2`; then `945.5` (redaction aliases), `946.0` (GUI migration note first), `947.x`. Owed: `ARCHITECTURE.md` §3/§4 handle-alias and re-export text; `FormsMut` alias blocked on XFA layering.
+
 ## 2026-12-25 (1997th filing) — `Pass 949.0` (`G355`) and `Pass 950.0` (`G356`) filed, both in progress
 
 **Filed (engineer-reported; this role checked no git, CI or backup state; no commit made by this role):**
