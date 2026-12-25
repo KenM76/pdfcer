@@ -324,7 +324,7 @@ crop_followed={crop_followed} boxes_outside={boxes_outside}",
 }
 
 /// Parse `scale-pages --size`: a sheet name, or `WIDTHxHEIGHT` in points.
-fn parse_scale_size(spec: &str) -> Result<(f64, f64), String> {
+pub(crate) fn parse_scale_size(spec: &str) -> Result<(f64, f64), String> {
     use pdfcer_core::paper::{Orientation, PaperSize};
     if let Some(paper) = PaperSize::from_id(spec) {
         let r = paper.rect_with(Orientation::Portrait);

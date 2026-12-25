@@ -20,6 +20,7 @@ mod printer_marks;
 mod reorder;
 mod rotate;
 mod scale;
+mod scale_query;
 mod splice;
 mod stamp;
 mod tab_order;
@@ -46,6 +47,7 @@ pub use printer_marks::add_printer_marks;
 pub use reorder::{preserve_inherited, reorder_pages_with_labels};
 pub use rotate::{normalize_rotation, rotate_page_by, rotate_pages, set_page_rotation};
 pub use scale::scale_pages;
+pub use scale_query::shared_measures;
 pub use splice::{
     InsertLabelSpan, PageSplice, copy_and_splice, insert_page_labels, merge_page_labels,
 };

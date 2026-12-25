@@ -147,7 +147,7 @@ pub use separation::{
     SeparationDict, SeparationImpact, SeparationPlan, SeparationPolicy, SeparationRewrite,
     SeparationSplitRefused, any_preseparated, plan_repair, separation_of,
 };
-pub use shared_measure::{MatchingMeasure, SharedMeasure, matching_measures};
+pub use shared_measure::{MatchingMeasure, SharedMeasure, SharedMeasureFinding, matching_measures};
 pub use split::{
     SplitCriterion, SplitPart, plan_split, render_name_template, split, split_with,
     split_with_labels,

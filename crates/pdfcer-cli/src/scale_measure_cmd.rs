@@ -68,25 +68,53 @@ fn parse_choice(text: &str) -> Result<SharedMeasure, String> {
 }
 
 /// `pdfcer matching-measures`: list the existing scales whose conversion
-/// factor equals `--factor`. Read-only.
+/// factor equals `--factor`, or (`--shared-measures`) the scales a
+/// `scale-pages` run would leave shared with unscaled pages. Read-only.
 #[derive(Debug, clap::Args)]
 pub(crate) struct MatchingMeasuresArgs {
     /// Input PDF. It is read, never changed.
     pub input: PathBuf,
     /// The conversion factor wanted (units per user-space unit), e.g. the
     /// scale's present factor divided by the page scale.
-    #[arg(long, value_name = "NUMBER")]
-    pub factor: f64,
+    #[arg(
+        long,
+        value_name = "NUMBER",
+        required_unless_present = "shared_measures",
+        conflicts_with = "shared_measures"
+    )]
+    pub factor: Option<f64>,
+    /// Instead of `--factor`: list the scales that `scale-pages` with the
+    /// same `--pages`, `--size`, `--scale-mode` and `--orientation` would
+    /// leave shared with pages it does not scale. Each line's `factor` is
+    /// the value to give `--factor`; no lines means nothing to decide.
+    #[arg(long, requires = "size")]
+    pub shared_measures: bool,
+    /// With `--shared-measures`: which pages would be scaled, 1-based:
+    /// `3`, `1,4,7`, `2-5`, or `all`.
+    #[arg(long, default_value = "all", value_name = "SPEC")]
+    pub pages: String,
+    /// With `--shared-measures`: target sheet, as for `scale-pages`.
+    #[arg(long, value_name = "NAME|WxH")]
+    pub size: Option<String>,
+    /// With `--shared-measures`: `fit` or `fill`, as for `scale-pages`.
+    #[arg(long, value_enum, default_value_t = ScaleModeArg::Fit)]
+    pub scale_mode: ScaleModeArg,
+    /// With `--shared-measures`: `match` or `exact`, as for `scale-pages`.
+    #[arg(long, value_enum, default_value_t = ScaleOrientationArg::Match)]
+    pub orientation: ScaleOrientationArg,
 }
 
 /// Prints one line per matching scale; the exit code is 0 even when none
 /// match, so a script can feed the ids straight to `--shared-measure reuse=N`.
 pub(crate) fn cmd_matching_measures(args: &MatchingMeasuresArgs) -> u8 {
+    let Some(factor) = args.factor else {
+        return cmd_shared_measures(args, args.size.as_deref().unwrap_or_default());
+    };
     let (_, session) = match open_for_edit(&args.input) {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let found = match session.page_ops().matching_measures(args.factor) {
+    let found = match session.page_ops().matching_measures(factor) {
         Ok(found) => found,
         Err(err) => return report_edit_error(&args.input, &err),
     };
@@ -103,7 +131,75 @@ pub(crate) fn cmd_matching_measures(args: &MatchingMeasuresArgs) -> u8 {
     println!(
         "matching-measures {} factor={} matches={}",
         args.input.display(),
-        args.factor,
+        factor,
+        found.len()
+    );
+    0
+}
+
+/// Prints one line per shared scale, with the factor to hand `--factor`;
+/// the exit code is 0 even when none are shared.
+fn cmd_shared_measures(args: &MatchingMeasuresArgs, size: &str) -> u8 {
+    use pdfcer_core::pageops::{OrientationPolicy, ScaleMode, ScaleRequest};
+
+    let (width, height) = match crate::page_edit::parse_scale_size(size) {
+        Ok(wh) => wh,
+        Err(msg) => {
+            eprintln!("pdfcer: --size: {msg}");
+            return exit::EDIT_REFUSED;
+        }
+    };
+    let request = ScaleRequest::new(width, height)
+        .with_mode(match args.scale_mode {
+            ScaleModeArg::Fit => ScaleMode::Fit,
+            ScaleModeArg::Fill => ScaleMode::Fill,
+        })
+        .with_orientation(match args.orientation {
+            ScaleOrientationArg::Match => OrientationPolicy::Match,
+            ScaleOrientationArg::Exact => OrientationPolicy::Exact,
+        });
+    let (_, session) = match open_for_edit(&args.input) {
+        Ok(pair) => pair,
+        Err(code) => return code,
+    };
+    let count = match session.pages() {
+        Ok(pages) => pages.len(),
+        Err(err) => {
+            eprintln!("pdfcer: {}: {err}", args.input.display());
+            return exit::EDIT_REFUSED;
+        }
+    };
+    let targets = match crate::sign::parse_pages(&args.pages, count) {
+        Ok(list) => list,
+        Err(msg) => {
+            eprintln!("pdfcer: {}: --pages: {msg}", args.input.display());
+            return exit::EDIT_REFUSED;
+        }
+    };
+    let found = match session.page_ops().shared_measures(&targets, &request) {
+        Ok(found) => found,
+        Err(err) => return report_edit_error(&args.input, &err),
+    };
+    let list = |pages: &[usize]| {
+        pages
+            .iter()
+            .map(|p| (p + 1).to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    for m in &found {
+        println!(
+            "measure {} factor={} unit={} scaled={} outside={}",
+            m.id.num,
+            m.factor,
+            m.unit.as_deref().unwrap_or("?"),
+            list(&m.scaled_pages),
+            list(&m.outside_pages)
+        );
+    }
+    println!(
+        "shared-measures {} shared={}",
+        args.input.display(),
         found.len()
     );
     0

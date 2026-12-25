@@ -54,6 +54,28 @@ pub struct MatchingMeasure {
     pub pages: Vec<usize>,
 }
 
+/// A `/Measure` that pages being scaled share with pages that are not, as
+/// [`PageOps::shared_measures`](crate::verbs::page_handle::PageOps::shared_measures)
+/// reports it. One finding per measure and per factor the scaled pages need.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct SharedMeasureFinding {
+    /// The shared measure object.
+    pub id: ObjId,
+    /// Its unit label (`/X`, first number format, `/U`), when readable.
+    pub unit: Option<String>,
+    /// The conversion factor the scaled pages need: the present `/C`
+    /// divided by the page's scale. Pass it to
+    /// [`matching_measures`] to find a scale to reuse.
+    pub factor: f64,
+    /// The 0-based selected pages that use the measure and need `factor`,
+    /// ascending.
+    pub scaled_pages: Vec<usize>,
+    /// The 0-based pages outside the selection that use the measure,
+    /// ascending.
+    pub outside_pages: Vec<usize>,
+}
+
 /// Whether two conversion factors are the same scale within
 /// [`FACTOR_TOLERANCE`]. Zero and non-finite factors match nothing.
 #[must_use]
