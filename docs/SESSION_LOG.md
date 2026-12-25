@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2003rd filing) — `Pass 946.0` shipped: EditSession facade handles + deprecated forwarders (decision 236)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 946.0` shipped, commits `18deb70f` + `f5874594`: `revision` / `settings` / `layers` / `output` handle pairs; 40 old verbs are `#[deprecated(since = "0.202.0")]` forwarders. `EditSession` methods 254 -> 218; core production lines 13,966 -> 14,190 (+224). A/B 9,872 comparisons, 0 mismatches; tests failed 0.
+- GUI migration note filed before merge (`note_X166_editsession_facade_handles.md`); read-only GUI check unverifiable in full (GUI tree mid-edit, fails for its own reasons).
+- **Gotcha:** patching pdfcer-gui's git dependency to a worktree needs `cargo update -p pdfcer-core` plus a patch entry per pdfcer crate, else the lockfile ignores the patch.
+- Edited: `ROADMAP.md` (Shipped entry; `946.0` removed from Next up, `946.1` status line), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next: `946.1` (in flight), then `946.2` / `946.3`.
+
 ## 2026-12-25 (2002nd filing) — `Pass 945.5` shipped: `Signing` alias (decision 236, batch 3)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
