@@ -16,7 +16,6 @@ file pdfcer-cli/src/print.rs | 2610
 file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
-file pdfcer-core/src/edit.rs | 4817
 file pdfcer-dimension/src/author.rs | 1552
 file pdfcer-dimension/src/group.rs | 1432
 file pdfcer-dimension/src/sidecar.rs | 1477
