@@ -4,14 +4,14 @@
 use pdfcer_core::edit::{
     AnnotationGroupError, EditError, EditSession, GroupNesting, MarkerStyle, StyleEdit,
 };
-use pdfcer_forms::annot_author::Color;
-use pdfcer_model::document::Document;
-use pdfcer_model::object::ObjId;
 use pdfcer_core::formclip::{FieldCopyNaming, FieldSetPastePolicy, PasteTooltip};
-use pdfcer_forms::richtext::FlatText;
 use pdfcer_core::vector::{
     GroupError, Matrix, StackMove, StrokeStyle, TransformOptions, VectorEditError,
 };
+use pdfcer_forms::annot_author::Color;
+use pdfcer_forms::richtext::FlatText;
+use pdfcer_model::document::Document;
+use pdfcer_model::object::ObjId;
 use std::collections::BTreeSet;
 use std::path::Path;
 
