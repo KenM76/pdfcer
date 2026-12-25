@@ -91,7 +91,7 @@ RUN-TO-RUN VARIANCE, AND WHEN /ID AND DATES ARE NORMALISED
                                         normalisation (and listed as "normalised").
                                         If it does not, the variance is unexplained
                                         and the run FAILS.
-  Cases marked nondeterministic in CASES (random salts: encryption) are compared on exit code and stdout/stderr, plus the files the case names in keep (the decrypted result, written by the same binary on both sides); every other output file is skipped and the report says so.
+  Cases marked nondeterministic in CASES (random salts: encryption), and every case run on an enc-* fixture (AES draws a fresh IV per write), are compared on exit code and stdout/stderr, plus the files the case names in keep; every other output file is skipped and the report says so. The encrypt cases decrypt their output with remove-encryption of the same binary and then extract-text the plaintext, so the decrypted content is what is compared (the plaintext file itself still carries the random salts of the superseded encryption dictionary).
 
   to-pdfa stamps the wall clock in exactly four places and nothing else varies
   between two runs: the Info /CreationDate and /ModDate, the XMP
@@ -374,9 +374,9 @@ CASES: tuple[Case, ...] = (
     case("sign-then-verify", f"sign {PFX} --output {{out}} {{in}}", "verify-signatures {prev}", "list-signatures {prev}", only=("hello.pdf", "minimal.pdf", "pageops/")),
     case("sign-then-edit-refused", f"sign {PFX} --output {{out}} {{in}}", "rotate --degrees 90 --output {out} {prev}", only=("hello.pdf", "minimal.pdf")),
     # The encrypted bytes carry random salts, so only the decrypted result (step 2, written by the same binary) is hashed.
-    case("encrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, keep=("step2.pdf",)),
-    case("encrypt-then-decrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, keep=("step2.pdf",)),
-    case("encrypt-permissions-only", "encrypt --owner-password o --deny print --deny copy {in} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, keep=("step2.pdf",)),
+    case("encrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", "extract-text {prev}", nondeterministic=True),
+    case("encrypt-then-decrypt", "encrypt --user-password u --owner-password o {in} {out}", "remove-encryption --open-password o {prev} {out}", "extract-text {prev}", nondeterministic=True),
+    case("encrypt-permissions-only", "encrypt --owner-password o --deny print --deny copy {in} {out}", "remove-encryption --open-password o {prev} {out}", "extract-text {prev}", nondeterministic=True),
     case("remove-encryption", "remove-encryption --open-password ownerpw {in} {out}", only=("encryption/",)),
     # --- ce dimensions --------------------------------------------------------
     case("dimension-add-linear", "dimension-add --page 1 --kind linear --points '100,100 300,100' --verify-undo --output {out} {in}", only=("dimension/",)),
@@ -433,7 +433,7 @@ CASES: tuple[Case, ...] = (
     case("export-dxf", "export-dxf --output {out} {in}", only=("vector/",)),
     case("deskew", "deskew --output {out} {in}", only=("ocr/scan_rotated_90.pdf", "ocr/scan.pdf")),
     # --- every other offline subcommand: rewrites ---------------------------------
-    case("set-permissions", "encrypt --owner-password o {in} {out}", "set-permissions --open-password o --owner-password o --deny print --deny copy {prev} {out}", "remove-encryption --open-password o {prev} {out}", nondeterministic=True, only=SMALL, keep=("step3.pdf",)),
+    case("set-permissions", "encrypt --owner-password o {in} {out}", "set-permissions --open-password o --owner-password o --deny print --deny copy {prev} {out}", "remove-encryption --open-password o {prev} {out}", "extract-text {prev}", nondeterministic=True, only=SMALL),
     case("embed-font", "embed-font --all-missing --font-dir {fix}/embed/fonts --apply --output {out} {in}", only=("embed/", "nonembedded_calibri.pdf", "textedit/nonembedded.pdf")),
     case("fix-hairlines", "fix-hairlines --output {out} {in}", only=SMALL + VECTOR),
     case("bake-appearances", "bake-appearances --output {out} {in}", only=SMALL + FORM_FILES),
@@ -644,7 +644,8 @@ def run_case(binary: Path, c: Case, fixture: Path, work: Path) -> Run:
               normalise_text("".join(errs), work, fixture.parent, binary))
     if True:
         for f in sorted(p for p in work.rglob("*") if p.is_file()):
-            if c.nondeterministic and f.relative_to(work).as_posix() not in c.keep:
+            skip = c.nondeterministic or fixture.name.startswith("enc-")
+            if skip and f.relative_to(work).as_posix() not in c.keep:
                 continue
             data = f.read_bytes()
             rel = f.relative_to(work).as_posix()
