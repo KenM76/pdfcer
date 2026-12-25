@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2002nd filing) — `Pass 945.5` shipped: `Signing` alias (decision 236, batch 3)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 945.5` shipped, commits `0685d6df` + `1d83e3e3`: generic `Signing<'a, H>` in `pdfcer-sign/src/signing_read.rs` (`signature_census`, `signature_impact_of_save`); core `Signing` is a `pub type` alias; core `census.rs` deleted. Core production lines 14,124 -> 14,091 (-33). No new edge; public API unchanged. A/B 1,106 comparisons, 0 mismatches; tests failed 0.
+- **Redactions / RedactionsMut stay newtypes** (text-edit <-> redact cycle via `redact_mark`; `TextSearchOptions` / `RedactionMarking` in text-edit; redact -> attach edge for metadata verbs). Recorded as a known blocker beside the `FormsMut` XFA blocker.
+- **Gotcha:** two worktrees sharing one `CARGO_TARGET_DIR` made a head build reuse stale base rlibs; touch changed sources (or use separate target dirs) before building head in an A/B.
+- Edited: `ROADMAP.md` (Shipped entry; Next up trimmed), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next: `946.0` (GUI note `X166_editsession_facade_handles.md` first).
+
 ## 2026-12-25 (2001st filing) — `v0.201.0` published; fuzz fix `1412ca2c` (`Pass 950.0` addendum)
 
 **Filed (engineer-reported; no shell here, git/CI/GitHub/OneDrive not checked):**
