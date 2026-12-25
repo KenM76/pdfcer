@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1994th filing) — `v0.200.0` PUBLISHED
+
+**Filed (engineer-reported; this role checked no git, CI, GitHub, OneDrive or backup state; no shell, the engineer commits):**
+- Annotated tag `v0.200.0` on `59d5bf3c` (1993rd filing; bump `067a1e85`), pushed to main, CI green at `59d5bf3c`. Carries `Pass 905.0` through `945.2` since `v0.199.0`.
+- Portable `D:\builds\pdfcer-20261225-0356-067a1e8` (`pdfcer.exe` 59,979,776 B). Fresh-folder smoke passed: `--version` 0.200.0, `inspect`, `rotate`, `merge` (3 pages), `extract-pages`, `render-page` (PNG checked visually).
+- GitHub release "pdfcer v0.200.0", 8 assets: `pdfcer-v0.200.0-windows-x64.zip` (36,443,145 B) + `.sha256`; three OCR add-on zips + `.sha256` re-published from `v0.199.0` (fresh `ocrs` build diffed, identical). `verify-release.py` clean.
+- OneDrive `pdfcer1` = 0.200.0 (6 items, 87,272,308 B); `pdfcer2` = 0.199.0 kept. Next release writes `pdfcer2`. crates.io not published (decision 231).
+- **Found:** binary `revision:` reads `workflow-pre-x179-271-g067a1e85` (`git describe` picked a non-`v*` local tag). Filed `Pass 948.0` (describe `--match 'v*'`).
+- Edited: `ROADMAP.md` (new PUBLISHED Shipped entry; `v0.199.0` heading now "superseded"; Next up head, 1993rd head marked superseded; `Pass 948.0` after `947.x`), `NEXT_SESSION.md` ("Released" line), this log. `FEATURES.md`: no change. **Decisions:** none (next free 237).
+
+**Still in flight:** nothing; no release in flight. **For next session:** `Pass 945.3` next; `948.0` queued; next free Pass `949.0`. Working tree only: left uncommitted.
+
 ## 2026-12-25 (1993rd filing) — `v0.200.0` release in progress: version bump `067a1e85`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked; the engineer commits):**
