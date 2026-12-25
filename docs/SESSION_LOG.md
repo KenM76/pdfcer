@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (1997th filing) — `Pass 949.0` (`G355`) and `Pass 950.0` (`G356`) filed, both in progress
+
+**Filed (engineer-reported; this role checked no git, CI or backup state; no commit made by this role):**
+- `Pass 949.0` (`G355`): read-only `PageOps::shared_measures(pages, &ScaleRequest)` in `pdfcer-pageops` over the existing `page_measures` / `outside_users`, CLI mirror of `matching_measures`, `docs/core-api/` update. `xc: none "read-only query"`.
+- `Pass 950.0` (`G356`): remove core's 48 `pub use pdfcer_<crate>` lines (84 names); keep `pub mod` facades and any re-export that needs a layering-forbidden edge; render re-exports out of scope. `xc: none "API surface cleanup"`.
+- IDs grep-checked unused across `docs/`. The release follows once both ship.
+- Edited: `ROADMAP.md` (two Next up entries), `FEATURES.md` (Planned row for `949.0`, all unticked; `950.0` no capability row), `NEXT_SESSION.md` (in-progress and next-free lines), this log. **Decisions:** none (next free 237). Next free Pass `951.0`.
+
 ## 2026-12-25 (1996th filing) — `Pass 945.3` SHIPPED, annotation and text read handles become aliases (decision 236)
 
 **Filed (engineer-reported; this role checked no git, CI or backup state; no commit made by this role):**

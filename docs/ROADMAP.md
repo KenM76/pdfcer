@@ -3460,6 +3460,22 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 > `Pass 945.1` and `Pass 945.2` SHIPPED and have left this section (1991st filing, merge `eb5939b0`; commits `5c3f5331`, `1d0ac731`, `4b579563`); full entry at the top of *Shipped*. `Pass 945.0` SHIPPED too (1992nd filing, merge `19fd09e6`); `945.1`, `945.2` and `945.0` are all out of this section. `Pass 945.3` SHIPPED and has left this batch (1996th filing, merge `b9214b70`; full entry at the top of *Shipped*). **Next: `945.4`** (forms + objects/nodes), then `945.5` (redaction), then `946.0` (GUI note `X166_editsession_facade_handles.md` first), then `947.x`.
 
+### Pass 949.0 — read-only shared-measure query for Scale pages (`G355`; filed 1997th; IN PROGRESS)
+
+- **Request:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_G355_scale_pages_shared_measure_query.md` (pdfcer-gui, at `59d5bf3c`). The GUI cannot decide when to ask "new scale group / an existing scale with the same factor": `matching_measures(factor)` needs a factor no public verb supplies, and `page_measures` / `outside_users` are `pub(crate)`. Reading `/VP` and `/Measure` in the GUI would be a second implementation of an engine rule. ID `949.0` grep-checked unused across `docs/` before filing.
+- **Scope:** `PageOps::shared_measures(pages, &ScaleRequest)`, read-only, in `pdfcer-pageops`. Returns per shared `/Measure`: its `ObjId`, unit label, the factor to pass to `matching_measures`, the selected users and the outside users. An empty result means do not ask. Built on the existing `pub(crate)` `page_measures` / `outside_users`; no second implementation. CLI surface mirroring `matching_measures`; `docs/core-api/` updated.
+- **Accept when:** tests cover shared, none, all-selected, and the returned factor round-trips through `matching_measures`; clippy, tests, doc and gates pass.
+- **xc:** `xc: none "read-only query"`. **FEATURES:** Planned row added; ticks core + cli on ship, gui stays `[ ]` until the GUI wires the dialog.
+- **API effect:** additive. **GUI:** reply to `G355` on ship with the verb signature.
+
+### Pass 950.0 — remove `pdfcer-core`'s compatibility re-exports (`G356`; filed 1997th; IN PROGRESS)
+
+- **Request:** `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open\request_G356_core_compatibility_reexports_may_be_removed.md`. pdfcer-gui reports 0 uses of the 84 re-exported names at `59d5bf3c` (gate `tools/gates/check-core-reexports.py`, was 2,382 uses of 68 names). ID `950.0` grep-checked unused across `docs/` before filing.
+- **Scope:** delete every `pub use pdfcer_<crate>...;` compatibility re-export in `pdfcer-core` `lib.rs` (48 lines, 84 names). Rewrite in-workspace users to the owning crates. Keep any re-export a consumer cannot reach without a layering-forbidden edge, and say which. The `pub mod` facades (`edit`, `build`, `compare`, `pageops` and the rest) stay. `pdfcer-render`'s re-exports are out of scope (deliberate API for types in its signatures).
+- **Accept when:** workspace clippy, tests, doc and gates pass; the public-API snapshot diff equals the removals; the GUI compiles unchanged at a pin without them.
+- **xc:** `xc: none "API surface cleanup"`. **FEATURES:** no capability change. **API effect:** breaking for `pdfcer_core::<name>` paths, none of which the GUI uses.
+- **Release:** the release follows once `949.0` and `950.0` both ship (operator standing instruction: release when every open request in the round is complete). Next free Pass `951.0`.
+
 ### Pass 945.4 / 945.5 — wrapper newtypes become aliases of the generic handles (`945.3` SHIPPED, annotations + text)
 
 - **Batches:** `945.4` forms + objects/nodes; `945.5` redaction + signing. (`945.3` annotations + text shipped; its GUI notice filed 2026-12-24, `note_X166_facade_aliases_notice.md`.)
