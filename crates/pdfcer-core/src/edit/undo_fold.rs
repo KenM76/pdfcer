@@ -17,7 +17,9 @@ impl EditSession {
         if self.in_undo_group() {
             return true;
         }
-        if self.core.undo.len() < count || self.undo_kinds().take(count).any(|k| k != kind) {
+        if self.core.undo.len() < count
+            || self.revision().undo_kinds().take(count).any(|k| k != kind)
+        {
             return false;
         }
         self.coalesce_last(count, kind)

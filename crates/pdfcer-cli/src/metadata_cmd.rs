@@ -181,6 +181,7 @@ fn save_removal(session: &EditSession, args: &RemoveMetadataArgs<'_>) -> u8 {
     let saved = match args.mode {
         SaveMode::Incremental => session.to_incremental_bytes(&SaveOptions::identity()),
         SaveMode::Full => session
+            .revision()
             .to_full_bytes_decomposing_containers(
                 &SaveOptions::default().with_producer(ProducerPolicy::Preserve),
             )

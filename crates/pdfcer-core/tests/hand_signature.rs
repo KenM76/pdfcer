@@ -193,7 +193,7 @@ fn each_verb_round_trips_its_mark() {
         add(&mut s, verb, FIELD);
         assert_eq!(s.undo_depth(), 1, "{verb:?}");
         assert_one_mark(&s.hand_signatures(0).unwrap(), verb);
-        let dirty = s.dirty_set();
+        let dirty = s.revision().dirty_set();
         assert!(
             !dirty.contains(SIG_FIELD) && !dirty.contains(SIG_WIDGET),
             "{verb:?}"
@@ -217,7 +217,7 @@ fn undo_removes_the_mark() {
         add(&mut s, verb, FIELD);
         s.undo().unwrap();
         assert!(s.hand_signatures(0).unwrap().is_empty(), "{verb:?}");
-        assert!(s.dirty_set().is_empty(), "{verb:?}");
+        assert!(s.revision().dirty_set().is_empty(), "{verb:?}");
     }
 }
 
@@ -329,7 +329,7 @@ fn an_empty_field_name_is_refused() {
         Err(EditError::HandSignature(HandSignatureError::EmptyFieldName))
     ));
     assert_eq!(s.undo_depth(), 0);
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 
     let doc = Document::from_bytes(pdf(ONE_PATH)).unwrap();
     assert!(matches!(

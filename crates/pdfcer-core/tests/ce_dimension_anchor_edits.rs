@@ -107,7 +107,7 @@ fn follows(s: &EditSession, d: DimensionId, t: DimensionId) -> bool {
 /// The page-annotation index of each ce dimension in `ids`, page 0.
 fn indices(s: &EditSession, ids: &[DimensionId]) -> Vec<usize> {
     let model = s.dimensions().dimension_model();
-    let page = s.page_slots().unwrap()[0].id;
+    let page = s.revision().page_slots().unwrap()[0].id;
     let annots = pdfcer_annot::annot::page_annotations(&s.graph(), page);
     ids.iter()
         .map(|id| {

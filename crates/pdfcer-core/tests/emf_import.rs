@@ -185,7 +185,7 @@ fn a_filled_outlined_rectangle_is_vector_operators_in_a_form() {
             .map(|n| n.0.clone()),
         Some(b"Form".to_vec())
     );
-    assert_eq!(s.undo_kind(), Some(CommandKind::AddEmf));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddEmf));
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn an_emf_plus_only_file_is_refused_by_name_and_nothing_is_placed() {
             .contains("EMF+ only"),
         "named"
     );
-    assert_eq!(s.undo_kind(), None, "the document is unchanged");
+    assert_eq!(s.revision().undo_kind(), None, "the document is unchanged");
 }
 
 #[test]
@@ -544,6 +544,7 @@ fn an_emf_stamp_goes_on_the_named_layer() {
     let emf = emf_import::import(&filled_rectangle().finish()).unwrap();
     let (_, mut s) = session();
     let layer = s
+        .layers_mut()
         .add_layer("Stamps", &LayerEdit::default())
         .expect("add_layer");
     let options = MarkupOptions {

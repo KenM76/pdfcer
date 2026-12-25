@@ -203,7 +203,12 @@ pub(crate) fn cmd_set_info(args: &SetInfoArgs<'_>) -> u8 {
             Err(err) => return report_edit_error(input, &err),
         }
     }
-    let created = !had_info && session.dirty_set().trailer_patch().contains_key(b"Info");
+    let created = !had_info
+        && session
+            .revision()
+            .dirty_set()
+            .trailer_patch()
+            .contains_key(b"Info");
     let outcome = match save_edited(
         &mut session,
         &source,

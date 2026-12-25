@@ -155,9 +155,9 @@ fn the_scan_is_the_largest_image() {
 fn a_skewed_scan_is_straightened_as_a_new_xobject() {
     let mut s = grey_session(2.0);
     assert!((measured(&mut s) - 2.0).abs() < 0.1);
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let out = s.deskew_image(0, 2, 2.0).unwrap();
-    assert_eq!(s.undo_kinds().len(), depth + 1);
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!(out.replaced, SCAN);
     assert!(out.notes[0].contains("resampled"), "{:?}", out.notes);
     assert!(out.new_stream_bytes > 0);
@@ -240,7 +240,7 @@ fn reason(result: Result<impl std::fmt::Debug, EditError>) -> String {
 #[test]
 fn what_cannot_be_deskewed_is_refused_and_changes_nothing() {
     let mut s = grey_session(2.0);
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     assert!(reason(s.deskew_image(0, 3, 1.0)).contains("inline"));
     assert!(reason(s.detect_image_skew(0, 3)).contains("inline"));
     assert!(reason(s.deskew_image(0, 2, MAX_SKEW_DEGREES + 1.0)).contains("outside"));
@@ -250,7 +250,7 @@ fn what_cannot_be_deskewed_is_refused_and_changes_nothing() {
         s.deskew_image(0, 1, 1.0),
         Err(EditError::ReplaceImageOnOther { kind: "path", .. })
     ));
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 
     let bytes = fixture(
         "/BitsPerComponent 8 /ColorSpace /DeviceGray /SMask 6 0 R",
@@ -313,16 +313,20 @@ fn a_run_of_one_kind_folds_and_a_mixed_run_does_not() {
     let mut s = grey_session(2.0);
     s.deskew_image(0, 2, 2.0).unwrap();
     s.deskew_image(0, 2, 1.0).unwrap();
-    let kinds: Vec<CommandKind> = s.undo_kinds().collect();
+    let kinds: Vec<CommandKind> = s.revision().undo_kinds().collect();
     assert!(!s.coalesce_last_same(2, CommandKind::ReplaceImage));
     assert!(
         !s.coalesce_last_same(3, CommandKind::DeskewImage),
         "too short"
     );
-    assert_eq!(s.undo_kinds().collect::<Vec<_>>(), kinds, "unchanged");
+    assert_eq!(
+        s.revision().undo_kinds().collect::<Vec<_>>(),
+        kinds,
+        "unchanged"
+    );
     assert!(s.coalesce_last_same(2, CommandKind::DeskewImage));
     assert_eq!(
-        s.undo_kinds().collect::<Vec<_>>(),
+        s.revision().undo_kinds().collect::<Vec<_>>(),
         [CommandKind::DeskewImage]
     );
     assert!(s.coalesce_last_same(0, CommandKind::ReplaceImage));
@@ -364,9 +368,9 @@ fn a_jpeg_scan_stays_jpeg_and_the_original_is_dropped() {
         &jpeg,
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let out = s.deskew_image(0, 2, 2.0).unwrap();
-    assert_eq!(s.undo_kinds().len(), depth + 1, "one undo entry");
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1, "one undo entry");
     let (_, image) = saved_image(&s, out.image_id);
     assert_eq!(filter_of(&image), Some(&b"DCTDecode"[..]));
     assert_eq!(out.old_stream_bytes, jpeg.len());

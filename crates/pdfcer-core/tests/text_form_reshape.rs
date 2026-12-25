@@ -126,7 +126,7 @@ fn an_object_splits_inside_the_form() {
 #[test]
 fn bad_leaves_are_refused_before_any_change() {
     let mut s = session();
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     assert!(matches!(
         s.text_mut()
             .set_text_run_width_in_form(0, 99, 0, 10.0)
@@ -162,7 +162,7 @@ fn bad_leaves_are_refused_before_any_change() {
             .is_err(),
         "one run is not a merge"
     );
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 }
 
 #[test]
@@ -201,7 +201,11 @@ fn an_in_form_split_plan_discloses_the_line_inference() {
             .text_object_split_plan_in_form(0, 3, SplitGranularity::Line),
         Err(EditError::VectorEdit(_))
     ));
-    assert_eq!(s.undo_kinds().len(), 0, "planning changes nothing");
+    assert_eq!(
+        s.revision().undo_kinds().len(),
+        0,
+        "planning changes nothing"
+    );
     if !cuts.is_empty() {
         s.text_mut().split_text_object_in_form(0, 1, &cuts).unwrap();
     }

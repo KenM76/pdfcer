@@ -34,8 +34,12 @@ fn titled(doc: &Document, title: &str) -> Document {
     let mut s = EditSession::new(reopen(doc.bytes().to_vec()));
     s.set_info_field(InfoField::Title, Some(title))
         .expect("title");
-    let (out, _) =
-        save_incremental(s.document(), &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (out, _) = save_incremental(
+        s.document(),
+        &s.revision().dirty_set(),
+        &SaveOptions::identity(),
+    )
+    .expect("save");
     reopen(out)
 }
 

@@ -69,7 +69,7 @@ fn session(rel: &str) -> EditSession {
 /// The annotation at `index` on page 1, by the same walk `list-annotations`
 /// uses — so a test addresses an annotation the way an operator does.
 fn annot_id_at(s: &EditSession, index: usize) -> ObjId {
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     page_annotations(&s.graph(), slots[0].id)
         .get(index)
         .and_then(|a| a.id)
@@ -216,7 +216,7 @@ fn a_group_subordinate_becomes_readable_on_its_own_after_the_primary_goes() {
     let mut s = session("annot/thread.pdf");
     let primary = annot_id_at(&s, 0);
 
-    let before = page_annotations(&s.graph(), s.page_slots().unwrap()[0].id);
+    let before = page_annotations(&s.graph(), s.revision().page_slots().unwrap()[0].id);
     let sub_before = before.iter().find(|a| a.id == Some(annot_id_at(&s, 4)));
     let sub_before = sub_before.expect("the subordinate is on page 1");
     assert!(
@@ -230,7 +230,7 @@ fn a_group_subordinate_becomes_readable_on_its_own_after_the_primary_goes() {
         .delete_annotation(primary)
         .expect("delete the primary");
 
-    let after = page_annotations(&s.graph(), s.page_slots().unwrap()[0].id);
+    let after = page_annotations(&s.graph(), s.revision().page_slots().unwrap()[0].id);
     let sub = after
         .iter()
         .find(|a| a.contents.as_deref() == Some("suppressed while the primary lives"))
@@ -345,7 +345,8 @@ fn a_shared_appearance_stream_survives_its_first_user_and_dies_with_its_last() {
 #[test]
 fn the_preview_agrees_with_the_deletion_for_every_annotation_in_the_fixture() {
     let probe = session("annot/thread.pdf");
-    let count = page_annotations(&probe.graph(), probe.page_slots().unwrap()[0].id).len();
+    let count =
+        page_annotations(&probe.graph(), probe.revision().page_slots().unwrap()[0].id).len();
 
     for index in 0..count {
         // A fresh session per index: a preview is about the document as it
@@ -399,13 +400,13 @@ fn the_preview_agrees_with_the_deletion_for_every_annotation_in_the_fixture() {
 #[test]
 fn previewing_changes_nothing() {
     let s = session("annot/thread.pdf");
-    let before = s.dirty_set().len();
+    let before = s.revision().dirty_set().len();
     for index in 0..7 {
         let id = annot_id_at(&s, index);
         let _ = s.annotations().annotation_deletion_preview(id);
     }
     assert_eq!(
-        s.dirty_set().len(),
+        s.revision().dirty_set().len(),
         before,
         "a preview must not dirty anything — a UI calls this every frame \
          while the pointer rests on a row",
@@ -708,18 +709,18 @@ fn the_three_refusal_queries_disagree_on_purpose() {
 fn the_whole_cascade_undoes_as_one_command() {
     let mut s = session("annot/thread.pdf");
     let primary = annot_id_at(&s, 0);
-    let before = page_annotations(&s.graph(), s.page_slots().unwrap()[0].id).len();
+    let before = page_annotations(&s.graph(), s.revision().page_slots().unwrap()[0].id).len();
 
     s.annotations_mut()
         .delete_annotation(primary)
         .expect("delete");
     assert_eq!(
-        page_annotations(&s.graph(), s.page_slots().unwrap()[0].id).len(),
+        page_annotations(&s.graph(), s.revision().page_slots().unwrap()[0].id).len(),
         before - 2,
     );
 
     s.undo().expect("undo the deletion");
-    let restored = page_annotations(&s.graph(), s.page_slots().unwrap()[0].id);
+    let restored = page_annotations(&s.graph(), s.revision().page_slots().unwrap()[0].id);
     assert_eq!(
         restored.len(),
         before,

@@ -551,13 +551,13 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
         );
         return exit::EDIT_REFUSED;
     };
-
     // The operator's `/QuadPoints` corner order (ambiguity `QP-A1`, §12.5.6.10),
     // read here in the shell: `pdfcer-core` never opens a settings file itself.
     let (settings, settings_report) =
         pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
-    session.set_quad_point_order(settings.quad_point_order);
+    let order = settings.quad_point_order;
+    session.settings_mut().set_quad_point_order(order);
 
     // Text-bearing subtypes take add_text_annotation, geometric ones add_markup.
     // One options value feeds both, so `--opacity` and `--note` cannot drift

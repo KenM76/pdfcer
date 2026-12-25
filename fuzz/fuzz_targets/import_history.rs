@@ -33,10 +33,10 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let mut session = EditSession::new(doc);
-    let header = session.export_history();
+    let header = session.revision().export_history();
     let mut bytes = header[..header_len()].to_vec();
     bytes.extend_from_slice(data);
-    if session.import_history(&bytes).is_err() {
+    if session.revision_mut().import_history(&bytes).is_err() {
         return;
     }
     let _ = session.to_incremental_bytes(&SaveOptions::identity());

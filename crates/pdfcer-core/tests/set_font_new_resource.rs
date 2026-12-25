@@ -215,11 +215,14 @@ fn undoing_the_restyle_also_removes_the_font_it_added() {
     s.text_mut()
         .format_text(&request("Helvetica"), &FormatOptions::default())
         .expect("standard-14");
-    assert!(!s.dirty_set().is_empty(), "the restyle did something");
+    assert!(
+        !s.revision().dirty_set().is_empty(),
+        "the restyle did something"
+    );
 
     s.undo().expect("the restyle is on the undo stack");
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "after undo nothing may differ from the base revision — including the \
          font object the restyle created"
     );

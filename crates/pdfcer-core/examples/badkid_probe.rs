@@ -113,7 +113,7 @@ const MAX_CUT_TARGETS: usize = 4;
 /// named, so a stale list would only ever drive the `AnnotationNotFound`
 /// refusal and the probe would measure nothing.
 fn annotation_ids(session: &EditSession) -> Vec<ObjId> {
-    let Ok(slots) = session.page_slots() else {
+    let Ok(slots) = session.revision().page_slots() else {
         return Vec::new();
     };
     let graph = session.graph();
@@ -131,7 +131,7 @@ fn annotation_ids(session: &EditSession) -> Vec<ObjId> {
 /// The annotation ids on one page in `/Annots` order — the index space
 /// `cut_selection` addresses.
 fn page_annotation_ids(session: &EditSession, page_index: usize) -> Vec<ObjId> {
-    let Ok(slots) = session.page_slots() else {
+    let Ok(slots) = session.revision().page_slots() else {
         return Vec::new();
     };
     let Some(slot) = slots.get(page_index) else {
@@ -204,7 +204,11 @@ fn main() {
 
     println!(
         "loaded: {} page(s), annotations visible: {:?}",
-        session.page_slots().map(|s| s.len()).unwrap_or(0),
+        session
+            .revision()
+            .page_slots()
+            .map(|s| s.len())
+            .unwrap_or(0),
         annotation_ids(&session)
     );
     observe(&session, "after load");
@@ -276,7 +280,11 @@ fn main() {
                 observe(&session, "after delete_dimension");
             }
             _ => {
-                let page_count = session.page_slots().map(|s| s.len()).unwrap_or(0);
+                let page_count = session
+                    .revision()
+                    .page_slots()
+                    .map(|s| s.len())
+                    .unwrap_or(0);
                 if page_count == 0 {
                     println!("step {step}: op={op} param={param} cut_selection -- no pages");
                     continue;

@@ -3,7 +3,7 @@
 //! (ISO 14289-1 §7.1 ¶8), and the `pdfuaid` identification (ISO 14289-1 §5,
 //! ISO 14289-2 §5).
 
-use super::{CommandKind, EditError, EditSession, InfoField, PermissionBit};
+use super::{CommandKind, EditError, EditSession, InfoField, OutputMut, PermissionBit};
 use crate::preflight::{PdfuaPart, PdfuaReport};
 use pdfcer_metadata::xmp_rewrite::Policy;
 use pdfcer_preflight::verbs::ua_title::{self, Source, TitleHost};
@@ -34,6 +34,54 @@ pub struct DocTitleOutcome {
 }
 
 impl EditSession {
+    /// [`validate_pdfua`](crate::preflight::validate_pdfua) on the session as it stands. The header row
+    /// (veraPDF 6.1-1) reads file bytes, which an edited session has none
+    /// of; a save keeps the opened file's header, so that row is answered
+    /// from the opened file.
+    #[must_use]
+    pub fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
+        ua_title::validate(&self.core, part)
+    }
+
+    /// The gate every content or catalog edit passes: the `ModifyContents`
+    /// permission, then the certification check.
+    pub(super) fn check_content_edit(&self) -> Result<(), EditError> {
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
+            return Err(EditError::DocumentEncrypted);
+        }
+        self.check_certification()?;
+        Ok(())
+    }
+}
+
+impl TitleHost for EditSession {
+    type Error = EditError;
+
+    fn check_metadata_edit(&self) -> Result<(), EditError> {
+        EditSession::check_content_edit(self)
+    }
+    fn info_title(&self) -> Option<String> {
+        self.revision().info_text(InfoField::Title).map(|t| t.text)
+    }
+    fn set_info_title(&mut self, title: &str) -> Result<(), EditError> {
+        self.set_info_field(InfoField::Title, Some(title))
+            .map(|_| ())
+    }
+    fn xmp_policy(&self) -> Policy {
+        Policy {
+            languages: self.xmp_sync.languages,
+            authors: self.xmp_sync.authors,
+        }
+    }
+    fn grouped<R>(&mut self, kind: CommandKind, f: impl FnOnce(&mut Self) -> R) -> R {
+        EditSession::grouped(self, kind, f)
+    }
+    fn undo_top_serial(&self) -> u64 {
+        EditSession::undo_top_serial(self)
+    }
+}
+
+impl OutputMut<'_> {
     /// Make viewers show the document's title rather than its file name:
     /// `/ViewerPreferences /DisplayDocTitle true` (ISO 14289-1 §7.1 ¶10,
     /// ISO 14289-2 §8.11.2; Matterhorn 07-001/07-002), with the title it
@@ -63,7 +111,7 @@ impl EditSession {
     ///     include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec(),
     /// )?;
     /// let mut session = EditSession::new(doc);
-    /// let outcome = session.set_display_doc_title(Some("Quarterly report"))?;
+    /// let outcome = session.output_mut().set_display_doc_title(Some("Quarterly report"))?;
     /// assert_eq!(outcome.source, DocTitleSource::Supplied);
     /// # Ok(())
     /// # }
@@ -72,7 +120,7 @@ impl EditSession {
         &mut self,
         title: Option<&str>,
     ) -> Result<DocTitleOutcome, EditError> {
-        let done = ua_title::set_display_doc_title(self, title)?;
+        let done = ua_title::set_display_doc_title(self.session, title)?;
         Ok(DocTitleOutcome {
             changed: done.changed,
             source: match done.source {
@@ -83,11 +131,10 @@ impl EditSession {
             packet_created: done.packet_created,
         })
     }
-
     /// Claim PDF/UA conformance in the XMP metadata: `pdfuaid:part` (and,
     /// for PDF/UA-2, `pdfuaid:rev` `2024`), ISO 14289-1 §5 / ISO 14289-2 §5.
     ///
-    /// The claim is written only when [`Self::validate_pdfua`] finds nothing
+    /// The claim is written only when [`EditSession::validate_pdfua`] finds nothing
     /// failing but the identification itself (and, for PDF/UA-2, the file
     /// is PDF 2.0); anything else withholds it, so pdfcer never claims
     /// conformance for a file its checks show does not conform. Passing is
@@ -101,52 +148,6 @@ impl EditSession {
     /// finding; [`EditError::XmpPacketUnwritable`]; the encryption and
     /// certification refusals.
     pub fn write_pdfua_identification(&mut self, part: PdfuaPart) -> Result<bool, EditError> {
-        ua_title::write_pdfua_identification(self, part)
-    }
-
-    /// [`validate_pdfua`](crate::preflight::validate_pdfua) on the session as it stands. The header row
-    /// (veraPDF 6.1-1) reads file bytes, which an edited session has none
-    /// of; a save keeps the opened file's header, so that row is answered
-    /// from the opened file.
-    #[must_use]
-    pub fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
-        ua_title::validate(&self.core, part)
-    }
-
-    /// The gate every content or catalog edit passes: the `ModifyContents`
-    /// permission, then the certification check.
-    pub(super) fn check_content_edit(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        Ok(())
-    }
-}
-
-impl TitleHost for EditSession {
-    type Error = EditError;
-
-    fn check_metadata_edit(&self) -> Result<(), EditError> {
-        EditSession::check_content_edit(self)
-    }
-    fn info_title(&self) -> Option<String> {
-        self.info_text(InfoField::Title).map(|t| t.text)
-    }
-    fn set_info_title(&mut self, title: &str) -> Result<(), EditError> {
-        self.set_info_field(InfoField::Title, Some(title))
-            .map(|_| ())
-    }
-    fn xmp_policy(&self) -> Policy {
-        Policy {
-            languages: self.xmp_sync.languages,
-            authors: self.xmp_sync.authors,
-        }
-    }
-    fn grouped<R>(&mut self, kind: CommandKind, f: impl FnOnce(&mut Self) -> R) -> R {
-        EditSession::grouped(self, kind, f)
-    }
-    fn undo_top_serial(&self) -> u64 {
-        EditSession::undo_top_serial(self)
+        ua_title::write_pdfua_identification(self.session, part)
     }
 }

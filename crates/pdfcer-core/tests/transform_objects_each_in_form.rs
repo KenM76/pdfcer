@@ -139,5 +139,5 @@ fn a_refusal_on_one_leaf_changes_none() {
         .unwrap_err();
     assert!(matches!(empty, EditError::FormLeafOutOfRange { .. }));
     assert_eq!((bbox(&mut s, 0), bbox(&mut s, 1)), before);
-    assert!(s.undo_kind().is_none());
+    assert!(s.revision().undo_kind().is_none());
 }

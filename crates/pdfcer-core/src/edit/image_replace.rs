@@ -116,7 +116,7 @@ impl EditSession {
         let content = crate::text_edit::edit::splice(&stream.buf, &mut edits);
         let (command, _) =
             self.text_edit_command(kind, content_id, page, content, prior, &mut disclosures)?;
-        self.commit(command);
+        self.revision_mut().commit(command);
         Ok(name)
     }
 }

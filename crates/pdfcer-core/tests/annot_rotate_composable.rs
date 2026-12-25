@@ -324,7 +324,7 @@ fn the_rectangle_rule_used_is_named_and_all_three_are_reachable() {
 }
 
 fn first_annot(s: &EditSession) -> ObjId {
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     page_annotations(&s.graph(), slots[0].id)
         .first()
         .and_then(|a| a.id)
@@ -404,7 +404,7 @@ fn the_geometry_rule_composes_and_keeps_the_border_allowance() {
 fn the_rotation_angle_can_be_read_back_from_the_annotation() {
     let (mut s, id) = triangle();
 
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let before = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -418,7 +418,7 @@ fn the_rotation_angle_can_be_read_back_from_the_annotation() {
     s.annotations_mut()
         .rotate_annotation(id, ANCHOR, 37.5)
         .expect("rotate");
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let after = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -469,7 +469,7 @@ fn a_clockwise_rotation_reports_a_negative_angle_and_still_composes() {
         .rotate_annotation(id, ANCHOR, -30.0)
         .expect("rotate");
 
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let got = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -533,7 +533,7 @@ fn an_absolute_negative_target_is_reached_from_a_positive_start() {
         out.degrees
     );
 
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let got = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -606,7 +606,7 @@ fn setting_an_absolute_angle_twice_changes_nothing_the_second_time() {
         assert!((a - b).abs() < 1e-6, "{first:?} against {second:?}");
     }
 
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let got = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))

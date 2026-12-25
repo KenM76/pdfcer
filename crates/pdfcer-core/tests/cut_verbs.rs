@@ -57,7 +57,7 @@ fn session(rel: &str) -> EditSession {
 }
 
 fn annot_count(s: &EditSession) -> usize {
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let page = slots.first().expect("a page").id;
     pdfcer_annot::annot::page_annotations(&s.graph(), page).len()
 }

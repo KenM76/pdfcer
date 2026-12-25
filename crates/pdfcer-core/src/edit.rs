@@ -196,9 +196,16 @@ mod fonts;
 mod history;
 mod host_hooks;
 mod layers;
+pub use layers::{LayersMut, LayersView};
 mod ocr_bates;
 mod page_content;
 mod read;
+mod revision;
+mod settings;
+pub use settings::{SessionSettings, SessionSettingsMut};
+mod output;
+pub use output::{Output, OutputMut};
+pub use revision::{Revision, RevisionMut};
 mod refusals;
 mod save;
 mod undo_fold;
@@ -378,7 +385,7 @@ pub struct OcrPageLayer<'a> {
 ///
 /// let (out, report) = save_incremental(
 ///     session.document(),
-///     &session.dirty_set(),
+///     &session.revision().dirty_set(),
 ///     &SaveOptions::identity(),
 /// )?;
 /// assert_eq!(out, bytes);
@@ -1427,7 +1434,7 @@ mod tests {
     fn a_fresh_session_is_unmodified_and_has_no_history() {
         let s = session(pdf_with_info());
         assert!(!s.is_modified());
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
         assert!(!s.can_undo());
         assert!(!s.can_redo());
     }
@@ -1440,10 +1447,10 @@ mod tests {
         let mut s = session(pdf_with_info());
         s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
         assert!(s.is_modified());
-        assert_eq!(s.dirty_set().len(), 1);
+        assert_eq!(s.revision().dirty_set().len(), 1);
 
         s.undo();
-        let dirty = s.dirty_set();
+        let dirty = s.revision().dirty_set();
         assert!(dirty.is_empty(), "dirty set must be structurally empty");
         assert_eq!(dirty.len(), 0);
         assert!(!dirty.changes_content());
@@ -1457,7 +1464,10 @@ mod tests {
         s.undo();
         assert_eq!(s.redo(), Some(CommandKind::SetInfoField(InfoField::Title)));
         assert!(s.is_modified());
-        assert_eq!(s.info_text(InfoField::Title).unwrap().text, "Changed");
+        assert_eq!(
+            s.revision().info_text(InfoField::Title).unwrap().text,
+            "Changed"
+        );
     }
 
     #[test]
@@ -1480,7 +1490,7 @@ mod tests {
         s.set_info_field(InfoField::Author, Some("Two")).unwrap();
         s.set_info_field(InfoField::Subject, Some("Three")).unwrap();
         assert_eq!(s.undo_depth(), 3);
-        assert_eq!(s.dirty_set().len(), 1);
+        assert_eq!(s.revision().dirty_set().len(), 1);
     }
 
     #[test]
@@ -1490,7 +1500,7 @@ mod tests {
         s.set_info_field(InfoField::Author, Some("Two")).unwrap();
         s.undo(); // author gone; title still changed
         assert!(s.is_modified());
-        assert_eq!(s.dirty_set().len(), 1);
+        assert_eq!(s.revision().dirty_set().len(), 1);
         s.undo(); // back to base
         assert!(!s.is_modified());
     }
@@ -1525,7 +1535,7 @@ mod tests {
         assert!(s.info_id().is_none());
         s.set_info_field(InfoField::Title, Some("Fresh")).unwrap();
 
-        let dirty = s.dirty_set();
+        let dirty = s.revision().dirty_set();
         assert_eq!(dirty.len(), 1, "one created object");
         assert!(dirty.changes_content());
         assert!(
@@ -1548,7 +1558,7 @@ mod tests {
         s.set_info_field(InfoField::Title, Some("Fresh")).unwrap();
         s.undo();
         assert!(s.info_id().is_none(), "the trailer reference must be gone");
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
         assert!(!s.is_modified());
     }
 
@@ -1787,10 +1797,14 @@ mod tests {
             "the sibling must keep the inherited size"
         );
         assert!(
-            !s.dirty_set().contains(pages_node),
+            !s.revision().dirty_set().contains(pages_node),
             "the ancestor Pages node must not be rewritten (§5)"
         );
-        assert_eq!(s.dirty_set().len(), 1, "exactly one object changed");
+        assert_eq!(
+            s.revision().dirty_set().len(),
+            1,
+            "exactly one object changed"
+        );
     }
 
     #[test]
@@ -1861,7 +1875,7 @@ mod tests {
             !s.is_modified(),
             "back to the base size must net to nothing"
         );
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
     }
 
     #[test]
@@ -2028,7 +2042,10 @@ mod tests {
         assert_eq!(pages[0].crop_box, rect(10.0, 10.0, 50.0, 50.0));
         assert_eq!(pages[1].crop_box, rect(0.0, 0.0, 200.0, 100.0));
         assert_eq!(s.value(ObjId::new(2, 0)).cloned(), pages_node);
-        assert_eq!(s.undo_kind(), Some(CommandKind::SetCropBoxes { count: 1 }));
+        assert_eq!(
+            s.revision().undo_kind(),
+            Some(CommandKind::SetCropBoxes { count: 1 })
+        );
     }
 
     #[test]
@@ -2137,8 +2154,11 @@ mod tests {
         assert_eq!(pages[0].crop_box, big);
         assert_eq!(pages[1].crop_box, rect(10.0, 10.0, 100.0, 100.0));
         // One command, one write per page carrying both entries.
-        assert_eq!(s.undo_kind(), Some(CommandKind::ResizePages { count: 2 }));
-        assert_eq!(s.dirty_set().len(), 2);
+        assert_eq!(
+            s.revision().undo_kind(),
+            Some(CommandKind::ResizePages { count: 2 })
+        );
+        assert_eq!(s.revision().dirty_set().len(), 2);
         s.undo();
         assert!(!s.is_modified());
     }
@@ -2192,16 +2212,22 @@ mod tests {
                 CropFollow::WhenItMatched,
             )
             .unwrap();
-        assert_eq!(s.undo_kinds().collect::<Vec<_>>(), [resize, crop]);
-        assert_eq!(s.undo_kinds().len(), s.undo_depth());
-        assert_eq!(s.redo_kinds().count(), 0);
+        assert_eq!(
+            s.revision().undo_kinds().collect::<Vec<_>>(),
+            [resize, crop]
+        );
+        assert_eq!(s.revision().undo_kinds().len(), s.undo_depth());
+        assert_eq!(s.revision().redo_kinds().count(), 0);
         s.undo();
-        assert_eq!(s.undo_kinds().collect::<Vec<_>>(), [crop]);
-        assert_eq!(s.redo_kinds().collect::<Vec<_>>(), [resize]);
+        assert_eq!(s.revision().undo_kinds().collect::<Vec<_>>(), [crop]);
+        assert_eq!(s.revision().redo_kinds().collect::<Vec<_>>(), [resize]);
         s.undo();
-        assert_eq!(s.redo_kinds().collect::<Vec<_>>(), [crop, resize]);
-        assert_eq!(s.redo_depth(), 2);
-        assert_eq!(s.redo_kinds().next(), s.redo_kind());
+        assert_eq!(
+            s.revision().redo_kinds().collect::<Vec<_>>(),
+            [crop, resize]
+        );
+        assert_eq!(s.revision().redo_depth(), 2);
+        assert_eq!(s.revision().redo_kinds().next(), s.revision().redo_kind());
     }
 
     #[test]
@@ -2353,12 +2379,12 @@ mod tests {
             .unwrap();
         assert!(s.can_undo());
         assert_eq!(
-            s.undo_kind(),
+            s.revision().undo_kind(),
             Some(CommandKind::SetMediaBox { page_index: 0 })
         );
         assert_eq!(s.undo(), Some(CommandKind::SetMediaBox { page_index: 0 }));
         assert!(!s.is_modified());
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
         assert_eq!(
             s.pages().unwrap()[0].media_box,
             page_tree::Rect::from_corners(0.0, 0.0, 200.0, 100.0)
@@ -2381,8 +2407,11 @@ mod tests {
             .unwrap();
 
         assert_eq!(changes.len(), 2);
-        assert_eq!(s.dirty_set().len(), 2, "both pages rewritten");
-        assert_eq!(s.undo_kind(), Some(CommandKind::SetMediaBoxes { count: 2 }));
+        assert_eq!(s.revision().dirty_set().len(), 2, "both pages rewritten");
+        assert_eq!(
+            s.revision().undo_kind(),
+            Some(CommandKind::SetMediaBoxes { count: 2 })
+        );
         // ONE undo puts the whole set back.
         assert!(s.undo().is_some());
         assert!(!s.is_modified());
@@ -2402,9 +2431,12 @@ mod tests {
                 page_tree::Rect::from_corners(0.0, 0.0, 842.0, 1191.0),
             )
             .unwrap();
-        assert!(!s.dirty_set().contains(ObjId::new(2, 0)));
+        assert!(!s.revision().dirty_set().contains(ObjId::new(2, 0)));
         for id in [ObjId::new(3, 0), ObjId::new(4, 0)] {
-            assert!(s.dirty_set().contains(id), "page {id} must be rewritten");
+            assert!(
+                s.revision().dirty_set().contains(id),
+                "page {id} must be rewritten"
+            );
         }
     }
 
@@ -2463,7 +2495,7 @@ mod tests {
 
         // Minimal diff: the page's own content stream is untouched and
         // wrapped, not rewritten.
-        assert!(!s.dirty_set().contains(ObjId::new(4, 0)));
+        assert!(!s.revision().dirty_set().contains(ObjId::new(4, 0)));
         let pd = dict_of(&s, ObjId::new(3, 0));
         let contents = pd.get(b"Contents").unwrap().as_array().unwrap().to_vec();
         assert_eq!(contents.len(), 3);
@@ -2639,7 +2671,7 @@ mod tests {
                 },
             )
             .unwrap();
-        let before = s.undo_kind();
+        let before = s.revision().undo_kind();
         let err = s
             .page_ops_mut()
             .scale_pages(&[0], &ScaleRequest::new(306.0, 396.0))
@@ -2651,7 +2683,7 @@ mod tests {
                 count: 1
             }
         ));
-        assert_eq!(s.undo_kind(), before, "nothing was committed");
+        assert_eq!(s.revision().undo_kind(), before, "nothing was committed");
     }
 
     #[test]
@@ -2671,7 +2703,7 @@ mod tests {
             changes.iter().map(|c| c.page_index).collect::<Vec<_>>(),
             vec![0, 1]
         );
-        assert_eq!(s.dirty_set().len(), 2);
+        assert_eq!(s.revision().dirty_set().len(), 2);
     }
 
     #[test]
@@ -2694,7 +2726,7 @@ mod tests {
             EditError::PageOutOfRange { index: 9, count: 2 }
         ));
         assert!(!s.is_modified(), "page 0 must NOT have been resized");
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
 
         // Same for a degenerate rectangle: refused once, up front.
         let err = s
@@ -2732,8 +2764,11 @@ mod tests {
         assert_eq!(changes[0].entry, MediaBoxEntry::BaseSpellingKept);
         assert_eq!(changes[1].entry, MediaBoxEntry::ExplicitWritten);
         // Only the page that needed a write is in the command's count.
-        assert_eq!(s.undo_kind(), Some(CommandKind::SetMediaBoxes { count: 1 }));
-        assert_eq!(s.dirty_set().len(), 1);
+        assert_eq!(
+            s.revision().undo_kind(),
+            Some(CommandKind::SetMediaBoxes { count: 1 })
+        );
+        assert_eq!(s.revision().dirty_set().len(), 1);
     }
 
     #[test]
@@ -2808,9 +2843,9 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
-        assert_eq!(s.dirty_set().len(), 1);
+        assert_eq!(s.revision().dirty_set().len(), 1);
         assert_eq!(
-            s.info_text(InfoField::Title).unwrap().text,
+            s.revision().info_text(InfoField::Title).unwrap().text,
             format!("v{}", MAX_UNDO_DEPTH + 9)
         );
     }
@@ -2820,13 +2855,13 @@ mod tests {
         let mut s = session(pdf_with_info());
         s.page_ops_mut().set_page_rotation(0, 90).unwrap();
         assert_eq!(
-            s.undo_kind(),
+            s.revision().undo_kind(),
             Some(CommandKind::SetPageRotation {
                 page_index: 0,
                 degrees: 90
             })
         );
-        assert_eq!(s.undo(), s.redo_kind());
+        assert_eq!(s.undo(), s.revision().redo_kind());
         assert!(s.redo().is_some());
         assert!(s.redo().is_none());
     }
@@ -3323,8 +3358,8 @@ mod tests {
             QuadPointOrder::Counterclockwise,
         ] {
             let mut s = session(pdf_without_info());
-            s.set_quad_point_order(order);
-            assert_eq!(s.quad_point_order(), order);
+            s.settings_mut().set_quad_point_order(order);
+            assert_eq!(s.settings().quad_point_order(), order);
             let annot_id = s.annotations_mut().add_markup(0, &spec).unwrap();
             let Some(Object::Dict(annot)) = s.value(annot_id) else {
                 panic!("annot");
@@ -4178,7 +4213,7 @@ endstream",
             )
             .unwrap();
         assert_eq!(s.undo_depth(), depth + 1, "one entry for the whole restyle");
-        assert_eq!(s.undo_kind(), Some(CommandKind::SetMarkupStyle));
+        assert_eq!(s.revision().undo_kind(), Some(CommandKind::SetMarkupStyle));
         assert!(s.undo().is_some());
         assert_eq!(s.value(annot_id).cloned(), before);
     }
@@ -4190,7 +4225,7 @@ endstream",
         // a minimal-diff violation with no upside.
         let mut s = session(pdf_without_info());
         let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
-        let dirty_before: Vec<ObjId> = s.dirty_set().iter().collect();
+        let dirty_before: Vec<ObjId> = s.revision().dirty_set().iter().collect();
 
         s.annotations_mut()
             .set_markup_style(
@@ -4205,7 +4240,7 @@ endstream",
         // The restyle added no object to the dirty set beyond the two it
         // owns (annotation + its own appearance), both of which the add
         // had already dirtied.
-        let dirty_after: Vec<ObjId> = s.dirty_set().iter().collect();
+        let dirty_after: Vec<ObjId> = s.revision().dirty_set().iter().collect();
         assert_eq!(
             dirty_before.len(),
             dirty_after.len(),
@@ -4362,10 +4397,10 @@ endstream",
     fn undo_of_authoring_removes_everything_and_empties_the_dirty_set() {
         let mut s = session(pdf_without_info());
         s.annotations_mut().add_markup(0, &square_spec()).unwrap();
-        assert!(!s.dirty_set().is_empty());
+        assert!(!s.revision().dirty_set().is_empty());
         s.undo();
         assert!(!s.is_modified(), "undo of authoring nets to nothing");
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
         // The page's /Annots patch is gone too (the page reads through to
         // the base, which had no /Annots).
         let Some(Object::Dict(page)) = s.value(ObjId::new(3, 0)) else {
@@ -4495,10 +4530,10 @@ endstream",
                 },
             )
             .unwrap();
-        assert!(!s.dirty_set().is_empty());
+        assert!(!s.revision().dirty_set().is_empty());
         s.undo();
         assert!(!s.is_modified(), "undo of authoring nets to nothing");
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
         let Some(Object::Dict(page)) = s.value(ObjId::new(3, 0)) else {
             panic!("page missing");
         };
@@ -4908,7 +4943,8 @@ endstream",
         // genuinely disagree on this file, which is what makes it a fair
         // test of the setting rather than a test that it compiles.
         let mut s = session(tab_fixture("/Tabs /W", ""));
-        s.set_widget_tab_tail(WidgetTabTail::RowOrder);
+        s.settings_mut()
+            .set_widget_tab_tail(WidgetTabTail::RowOrder);
         let seq = s.page_ops().page_tab_sequence(0).unwrap();
         assert_eq!(seq.order, ids(&[5, 4, 6, 7]));
         assert!(
@@ -5138,7 +5174,7 @@ endstream",
             "",
         );
         let mut s = session(bytes);
-        s.set_tab_row_tolerance(0.6);
+        s.settings_mut().set_tab_row_tolerance(0.6);
         let seq = s.page_ops().page_tab_sequence(0).unwrap();
         // Tops 210 and 209 are 1.0 apart — two rows at a 0.6 tolerance. The
         // hidden one at 209.5 is within 0.6 of BOTH and would have chained
@@ -5187,7 +5223,7 @@ endstream",
             s.page_ops().page_tab_sequence(0).unwrap().order,
             ids(&[4, 5])
         );
-        s.set_tab_row_tolerance(3.0);
+        s.settings_mut().set_tab_row_tolerance(3.0);
         // Loose: one row, read left to right, so 5 comes first.
         let seq = s.page_ops().page_tab_sequence(0).unwrap();
         assert_eq!(seq.order, ids(&[5, 4]));
@@ -5199,12 +5235,12 @@ endstream",
 
         // Out of range is clamped, and a non-finite value is ignored rather
         // than poisoning every later comparison with a NaN.
-        s.set_tab_row_tolerance(-5.0);
-        assert!((s.tab_row_tolerance() - MIN_TAB_ROW_TOLERANCE).abs() < f64::EPSILON);
-        s.set_tab_row_tolerance(1_000.0);
-        assert!((s.tab_row_tolerance() - MAX_TAB_ROW_TOLERANCE).abs() < f64::EPSILON);
-        s.set_tab_row_tolerance(f64::NAN);
-        assert!((s.tab_row_tolerance() - MAX_TAB_ROW_TOLERANCE).abs() < f64::EPSILON);
+        s.settings_mut().set_tab_row_tolerance(-5.0);
+        assert!((s.settings().tab_row_tolerance() - MIN_TAB_ROW_TOLERANCE).abs() < f64::EPSILON);
+        s.settings_mut().set_tab_row_tolerance(1_000.0);
+        assert!((s.settings().tab_row_tolerance() - MAX_TAB_ROW_TOLERANCE).abs() < f64::EPSILON);
+        s.settings_mut().set_tab_row_tolerance(f64::NAN);
+        assert!((s.settings().tab_row_tolerance() - MAX_TAB_ROW_TOLERANCE).abs() < f64::EPSILON);
     }
 
     #[test]
@@ -5261,7 +5297,10 @@ endstream",
             vec![Some(id(4)), Some(id(5)), Some(id(6)), Some(id(7))]
         );
         assert!(!s.can_undo());
-        assert!(s.dirty_set().is_empty(), "undo leaves nothing to save");
+        assert!(
+            s.revision().dirty_set().is_empty(),
+            "undo leaves nothing to save"
+        );
     }
 
     #[test]
@@ -5274,7 +5313,7 @@ endstream",
         s.annotations_mut()
             .reorder_annotations(0, &[id(7), id(6), id(5), id(4)])
             .unwrap();
-        let dirty = s.dirty_set();
+        let dirty = s.revision().dirty_set();
         assert_eq!(dirty.len(), 1, "only the page dictionary changed");
         let after: Vec<Option<Object>> = (4..=7).map(|n| s.value(id(n)).cloned()).collect();
         assert_eq!(before, after, "annotation objects are untouched");
@@ -5637,7 +5676,7 @@ endstream",
             .unwrap();
         assert!(!out.array_copied);
         assert_eq!(out.moved, 4);
-        let dirty = s.dirty_set();
+        let dirty = s.revision().dirty_set();
         assert_eq!(dirty.len(), 1, "only the array object changed");
         let Some(Object::Dict(p)) = s.value(id(3)) else {
             panic!("page");
@@ -6143,7 +6182,7 @@ endstream",
         assert!(s.is_modified());
         s.undo();
         assert!(!s.is_modified(), "fill undo nets to nothing");
-        assert!(s.dirty_set().is_empty());
+        assert!(s.revision().dirty_set().is_empty());
     }
 
     #[test]
@@ -7506,7 +7545,7 @@ mod text_edit_session_tests {
             .unwrap();
         // Exactly ONE undo entry, labelled as a text edit.
         assert_eq!(session.undo_depth(), 1);
-        assert_eq!(session.undo_kind(), Some(CommandKind::EditText));
+        assert_eq!(session.revision().undo_kind(), Some(CommandKind::EditText));
         assert!(session.is_modified());
         assert_eq!(
             report.glyph_source,
@@ -7551,7 +7590,7 @@ mod text_edit_session_tests {
         // Exactly ONE undo entry, labelled ReflowBlock with the line counts.
         assert_eq!(session.undo_depth(), 1);
         assert_eq!(
-            session.undo_kind(),
+            session.revision().undo_kind(),
             Some(CommandKind::ReflowBlock {
                 lines_before: 3,
                 lines_after: 1,
@@ -7723,7 +7762,10 @@ mod text_edit_session_tests {
             )
             .unwrap();
         assert_eq!(session.undo_depth(), 1);
-        assert_eq!(session.undo_kind(), Some(CommandKind::FormatText));
+        assert_eq!(
+            session.revision().undo_kind(),
+            Some(CommandKind::FormatText)
+        );
         assert_eq!(report.fill_space, Some("k")); // parity-plus: CMYK stored as k
         // The stored device space appears in the appended revision.
         let saved = save(&session);
@@ -7784,7 +7826,10 @@ mod text_edit_session_tests {
                 .format_text(&req, &FormatOptions::default())
                 .expect("a 19.1 control alone is a real formatting operation");
             assert_eq!(session.undo_depth(), 1);
-            assert_eq!(session.undo_kind(), Some(CommandKind::FormatText));
+            assert_eq!(
+                session.revision().undo_kind(),
+                Some(CommandKind::FormatText)
+            );
 
             // …and it rides the existing one-command-per-edit undo
             // semantics: no new CommandKind was needed (decision 019 §1.2).

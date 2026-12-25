@@ -490,7 +490,7 @@ fn only_the_touched_objects_are_written() {
     // Two rewrites (font dict for /BaseFont, descriptor for the rest)
     // and one free entry (the program).
     assert_eq!(
-        s.dirty_set().len(),
+        s.revision().dirty_set().len(),
         3,
         "font dict + descriptor + freed program"
     );
@@ -544,12 +544,14 @@ fn an_encrypted_document_is_refused_before_anything_changes() {
     let owner = Document::from_bytes_with_password(source.to_vec(), Some(b"ownerpw"))
         .expect("fixture opens with the corpus owner password");
     let (plain, _) = EditSession::new(owner)
+        .output_mut()
         .remove_encryption(&pdfcer_model::writer::SaveOptions::default())
         .expect("decrypts");
     let mut settings =
         crate::edit::EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec());
     settings.permissions = vec![pdfcer_model::crypto::PermissionBit::Print];
     let (restricted, _) = EditSession::new(Document::from_bytes(plain).expect("plain"))
+        .output()
         .set_encryption(&settings, &pdfcer_model::writer::SaveOptions::default())
         .expect("re-encrypts print-only");
     let doc = Document::from_bytes_with_password(restricted, Some(b"userpw")).expect("opens");

@@ -75,7 +75,7 @@ fn a_leaf_pastes_as_page_content_where_and_as_large_as_it_was_drawn() {
     let drawn = leaf_bbox(&mut s, 0);
     let clip = s.objects_mut().copy_objects_in_form(0, &[0, 1]).unwrap();
     assert_eq!(clip.items.len(), 2);
-    assert!(s.undo_kind().is_none(), "copy commits nothing");
+    assert!(s.revision().undo_kind().is_none(), "copy commits nothing");
 
     let before = s.objects_mut().page_objects(0).unwrap().objects.len();
     s.objects_mut()

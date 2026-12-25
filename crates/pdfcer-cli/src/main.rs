@@ -553,6 +553,8 @@ use render_export::*;
 use viewer_preview::ViewerPreview;
 mod navigation;
 use navigation::*;
+mod layers_cmd;
+use layers_cmd::*;
 mod listing;
 use listing::*;
 mod hand_sig_cmd;

@@ -468,7 +468,7 @@ fn a_multi_node_move_is_one_command_and_one_undo_restores_every_node() {
 #[test]
 fn a_refused_batch_leaves_the_session_untouched() {
     let mut s = edit_session();
-    let dirty_before = s.dirty_set().len();
+    let dirty_before = s.revision().dirty_set().len();
 
     assert!(
         s.nodes_mut().move_nodes(0, 0, &[]).is_err(),
@@ -492,7 +492,7 @@ fn a_refused_batch_leaves_the_session_untouched() {
     );
 
     assert_eq!(
-        s.dirty_set().len(),
+        s.revision().dirty_set().len(),
         dirty_before,
         "a refused move must not dirty an object",
     );

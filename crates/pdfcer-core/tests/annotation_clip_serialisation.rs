@@ -354,6 +354,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
 
     let mut destination = session("minimal.pdf");
     let before = destination
+        .revision()
         .page_slots()
         .expect("slots")
         .first()
@@ -365,7 +366,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1);
 
-    let slots = destination.page_slots().expect("slots");
+    let slots = destination.revision().page_slots().expect("slots");
     let page = slots.first().expect("a page").id;
     let placed = pdfcer_annot::annot::page_annotations(&destination.graph(), page);
     assert_eq!(placed.len(), before + 1, "it landed");
@@ -429,7 +430,7 @@ fn a_ce_dimension_survives_the_clip_file() {
         )
         .expect("dimension");
 
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let page = slots.first().expect("page").id;
     let index = pdfcer_annot::annot::page_annotations(&s.graph(), page)
         .iter()
@@ -510,7 +511,7 @@ fn a_sticky_note_survives_a_copy_and_a_paste() {
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1, "it was PLACED, not refused");
 
-    let slots = destination.page_slots().expect("slots");
+    let slots = destination.revision().page_slots().expect("slots");
     let page = slots.first().expect("page").id;
     let placed = pdfcer_annot::annot::page_annotations(&destination.graph(), page);
     let id = placed.last().and_then(|a| a.id).expect("an id");
@@ -624,7 +625,7 @@ fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
         .paste_objects(0, &wired, Matrix::IDENTITY)
         .expect("paste");
 
-    let slots = destination.page_slots().expect("slots");
+    let slots = destination.revision().page_slots().expect("slots");
     let page = slots.first().expect("page").id;
     let placed = pdfcer_annot::annot::page_annotations(&destination.graph(), page);
     let id = placed.last().and_then(|a| a.id).expect("an id");
@@ -717,7 +718,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
         )
         .expect("ce dimension");
 
-    let slots = source.page_slots().expect("slots");
+    let slots = source.revision().page_slots().expect("slots");
     let page = slots.first().expect("page").id;
     let index = pdfcer_annot::annot::page_annotations(&source.graph(), page)
         .iter()
@@ -809,7 +810,7 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
             },
         )
         .expect("ce dimension");
-    let slots = source.page_slots().expect("slots");
+    let slots = source.revision().page_slots().expect("slots");
     let page = slots.first().expect("page").id;
     let index = pdfcer_annot::annot::page_annotations(&source.graph(), page)
         .iter()

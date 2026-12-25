@@ -174,10 +174,13 @@ fn a_genuinely_foreign_appearance_is_still_refused() {
         .expect("fixture parses"),
     );
     let id = {
-        pdfcer_annot::annot::page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
-            .first()
-            .and_then(|a| a.id)
-            .expect("the fixture's annotation")
+        pdfcer_annot::annot::page_annotations(
+            &s.graph(),
+            s.revision().page_slots().expect("slots")[0].id,
+        )
+        .first()
+        .and_then(|a| a.id)
+        .expect("the fixture's annotation")
     };
 
     let mut s = s;

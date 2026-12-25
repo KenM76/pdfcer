@@ -112,7 +112,7 @@ fn labels_are_numbered_in_order_and_sit_at_the_displayed_bottom_right() {
     assert_eq!((out.first, out.next), (7, 10));
     assert_eq!(out.first_label, "ACME-0007");
     assert_eq!(out.last_label, "ACME-0009");
-    assert_eq!(s.undo_kind(), Some(CommandKind::StampBates));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::StampBates));
 
     let runs = saved_runs(&s);
     // Baseline = margin + Helvetica's descender (207/1000 of 10 pt).
@@ -200,7 +200,11 @@ fn refusals_happen_before_anything_is_written() {
         s.stamp_bates(&none, 1).unwrap_err(),
         EditError::Bates(BatesError::NoPages)
     ));
-    assert_eq!(s.undo_kind(), None, "a refusal committed something");
+    assert_eq!(
+        s.revision().undo_kind(),
+        None,
+        "a refusal committed something"
+    );
 }
 
 #[test]
@@ -236,7 +240,7 @@ fn removal_restores_each_page_to_its_own_content() {
     let out = s.remove_bates(None).expect("removes");
     assert_eq!(out.pages, vec![0, 1, 2]);
     assert_eq!(out.labels, ["ACME-0001", "ACME-0002", "ACME-0003"]);
-    assert_eq!(s.undo_kind(), Some(CommandKind::RemoveBates));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::RemoveBates));
     for (i, runs) in saved_runs(&s).iter().enumerate() {
         assert!(
             runs.iter().all(|r| !r.text.starts_with("ACME-")),
@@ -281,7 +285,7 @@ fn a_twice_stamped_page_loses_both_sets() {
 fn nothing_to_remove_commits_nothing() {
     let mut s = session();
     assert_eq!(s.remove_bates(None).expect("ok"), Default::default());
-    assert_eq!(s.undo_kind(), None);
+    assert_eq!(s.revision().undo_kind(), None);
     assert!(matches!(
         s.remove_bates(Some(&[3])).unwrap_err(),
         EditError::PageOutOfRange { index: 3, count: 3 }

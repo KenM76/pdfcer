@@ -61,7 +61,7 @@ impl RegionHost for EditSession {
         id: ObjId,
         policy: LayerContentPolicy,
     ) -> Result<crate::edit::LayerDeleteOutcome, EditError> {
-        EditSession::delete_layer(self, id, policy)
+        self.layers_mut().delete_layer(id, policy)
     }
 
     fn flatten_form_fields(&mut self) -> Result<crate::edit::FlattenOutcome, EditError> {
@@ -81,7 +81,7 @@ impl RegionHost for EditSession {
     }
 
     fn first_page_id(&self) -> Result<Option<ObjId>, PageOpError> {
-        let slots = self.page_slots().map_err(PageOpError::from)?;
+        let slots = self.revision().page_slots().map_err(PageOpError::from)?;
         Ok(slots.first().map(|slot| slot.id))
     }
 

@@ -230,7 +230,7 @@ fn nothing_from_an_uninserted_page_comes_across() {
         !contains(&bytes, b"/SigFlags"),
         "no signature field was carried, so no /SigFlags"
     );
-    assert_eq!(session.page_slots().expect("pages").len(), 2);
+    assert_eq!(session.revision().page_slots().expect("pages").len(), 2);
 }
 
 #[test]
@@ -284,7 +284,7 @@ fn one_undo_reverts_the_pages_and_the_fields() {
         .expect("insert");
     assert!(session.undo().is_some());
     assert_eq!(names(&session), ["Person.Other"]);
-    assert_eq!(session.page_slots().expect("pages").len(), 1);
+    assert_eq!(session.revision().page_slots().expect("pages").len(), 1);
 }
 
 #[test]

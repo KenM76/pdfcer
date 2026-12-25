@@ -980,6 +980,7 @@ fn what_pdfcer_encrypts_it_reopens_under_both_passwords() {
     let session = EditSession::new(plain);
     let settings = EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec());
     let (bytes, report) = session
+        .output()
         .set_encryption(&settings, &SaveOptions::default())
         .expect("encrypt on save");
     assert!(
@@ -1022,6 +1023,7 @@ fn an_empty_user_password_makes_a_no_prompt_document() {
     let mut settings = EncryptionSettings::new(Vec::new(), b"ownerpw".to_vec());
     settings.permissions = vec![PermissionBit::Print, PermissionBit::AccessibilityExtract];
     let (bytes, _) = session
+        .output()
         .set_encryption(&settings, &SaveOptions::default())
         .expect("encrypt with empty user password");
 
@@ -1044,6 +1046,7 @@ fn an_empty_user_password_makes_a_no_prompt_document() {
 fn remove_encryption_is_owner_only() {
     // Make an encrypted document first.
     let (encrypted, _) = EditSession::new(plain_source())
+        .output()
         .set_encryption(
             &EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec()),
             &SaveOptions::default(),
@@ -1054,7 +1057,10 @@ fn remove_encryption_is_owner_only() {
     let as_user =
         Document::from_bytes_with_password(encrypted.clone(), Some(b"userpw")).expect("user opens");
     let mut user_session = EditSession::new(as_user);
-    match user_session.remove_encryption(&SaveOptions::default()) {
+    match user_session
+        .output_mut()
+        .remove_encryption(&SaveOptions::default())
+    {
         Err(EncryptError::NotOwner { opened_as }) => assert_eq!(opened_as, AuthKind::User),
         other => panic!("expected NotOwner, got {other:?}"),
     }
@@ -1064,6 +1070,7 @@ fn remove_encryption_is_owner_only() {
         Document::from_bytes_with_password(encrypted, Some(b"ownerpw")).expect("owner opens");
     let mut owner_session = EditSession::new(as_owner);
     let (plain_bytes, _) = owner_session
+        .output_mut()
         .remove_encryption(&SaveOptions::default())
         .expect("owner removes encryption");
     let reopened = Document::from_bytes(plain_bytes).expect("plaintext opens with no password");
@@ -1077,6 +1084,7 @@ fn remove_encryption_is_owner_only() {
 #[test]
 fn set_encryption_refuses_an_already_encrypted_document() {
     let (encrypted, _) = EditSession::new(plain_source())
+        .output()
         .set_encryption(
             &EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec()),
             &SaveOptions::default(),
@@ -1085,7 +1093,7 @@ fn set_encryption_refuses_an_already_encrypted_document() {
     let doc = Document::from_bytes_with_password(encrypted, Some(b"ownerpw")).expect("owner opens");
     let session = EditSession::new(doc);
     assert!(matches!(
-        session.set_encryption(
+        session.output().set_encryption(
             &EncryptionSettings::new(b"a".to_vec(), b"b".to_vec()),
             &SaveOptions::default()
         ),
@@ -1098,6 +1106,7 @@ fn set_encryption_refuses_an_already_encrypted_document() {
 #[test]
 fn set_permissions_rekeys_owner_only() {
     let (encrypted, _) = EditSession::new(plain_source())
+        .output()
         .set_encryption(
             &EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec()),
             &SaveOptions::default(),
@@ -1108,6 +1117,7 @@ fn set_permissions_rekeys_owner_only() {
     let mut settings = EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec());
     settings.permissions = vec![PermissionBit::Print]; // print only
     let (rekeyed, _) = session
+        .output_mut()
         .set_permissions(&settings, &SaveOptions::default())
         .expect("owner re-keys permissions");
     let reopened =
@@ -1127,6 +1137,7 @@ fn an_encrypted_session_gates_a_content_edit_on_its_permissions() {
     let mut settings = EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec());
     settings.permissions = vec![PermissionBit::Print];
     let (encrypted, _) = EditSession::new(plain_source())
+        .output()
         .set_encryption(&settings, &SaveOptions::default())
         .expect("encrypt");
     let req = AddTextRequest::new(0, (72.0, 72.0), "permitted");
@@ -1164,6 +1175,7 @@ fn an_encrypted_session_gates_a_content_edit_on_its_permissions() {
 fn a_wrong_password_at_r6_names_the_a13_ambiguity() {
     use pdfcer_model::document::DocError;
     let (encrypted, _) = EditSession::new(plain_source())
+        .output()
         .set_encryption(
             &EncryptionSettings::new(b"userpw".to_vec(), b"ownerpw".to_vec()),
             &SaveOptions::default(),

@@ -23,6 +23,6 @@ impl XfaHost for EditSession {
     }
 
     fn page_count(&self) -> usize {
-        self.page_slots().map_or(0, |s| s.len())
+        self.revision().page_slots().map_or(0, |s| s.len())
     }
 }

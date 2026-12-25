@@ -320,6 +320,7 @@ fn a_markup_on_a_hidden_layer_gives_nothing() {
     let mut s = session();
     let id = s.annotations_mut().add_markup(0, &square(0.0)).unwrap();
     let layer = s
+        .layers_mut()
         .add_layer("Notes", &pdfcer_core::edit::LayerEdit::new())
         .unwrap();
     s.annotations_mut()

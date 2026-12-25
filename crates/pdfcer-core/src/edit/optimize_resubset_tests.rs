@@ -170,7 +170,7 @@ fn text_drawn_after_planning_makes_the_plan_stale() {
         pdfcer_model::object::Name::from(b"Length"),
         Object::Integer(data.len() as i64),
     );
-    s.commit(crate::edit::Command {
+    s.revision_mut().commit(crate::edit::Command {
         kind: crate::edit::CommandKind::Optimize { count: 1 },
         objects: vec![crate::edit::ObjectWrite {
             id: id(4),

@@ -51,7 +51,7 @@ fn source() -> (EditSession, DimensionId) {
 
 fn copy(s: &EditSession, id: DimensionId) -> ObjectClip {
     let annot = annot_of(s, id);
-    let page = s.page_slots().unwrap()[0].id;
+    let page = s.revision().page_slots().unwrap()[0].id;
     let annots = pdfcer_annot::annot::page_annotations(&s.graph(), page);
     let index = annots.iter().position(|a| a.id == Some(annot)).unwrap();
     let clip = s.annotations().copy_annotations(0, &[index]).unwrap();

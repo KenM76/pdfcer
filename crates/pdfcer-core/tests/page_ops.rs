@@ -393,7 +393,7 @@ fn delete_then_undo_saves_a_byte_identical_file() {
     assert!(s.is_modified());
     s.undo();
     assert!(!s.is_modified(), "an undone delete is not a change");
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
     assert_eq!(save_incremental(&s), source);
     assert_eq!(s.pages().unwrap().len(), 3);
 }

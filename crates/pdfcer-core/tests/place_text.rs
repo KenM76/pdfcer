@@ -201,7 +201,7 @@ fn the_whole_import_is_one_undo_entry() {
     assert!(s.undo().is_some());
     assert_eq!(s.pages().expect("page tree").len(), 1);
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "undoing the import must leave the document as it was found"
     );
 }
@@ -247,7 +247,7 @@ fn an_unencodable_character_refuses_the_whole_import_and_names_every_one() {
     // The refusal happened before anything existed.
     assert_eq!(s.pages().expect("page tree").len(), before);
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "a refusal must not touch the session"
     );
     assert!(s.undo().is_none());

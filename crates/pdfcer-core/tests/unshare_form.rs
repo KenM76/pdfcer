@@ -173,7 +173,7 @@ fn undo_restores_the_sharing() {
         "undo must put the page back to naming the shared form"
     );
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "undo must restore the byte-identical original"
     );
 }
@@ -209,7 +209,7 @@ fn a_form_reached_only_through_another_form_is_refused() {
         "expected FormNestedInAnotherForm, got {err:?}"
     );
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "a refused unshare must change nothing"
     );
 }
@@ -231,5 +231,5 @@ fn a_form_that_is_not_on_the_page_is_refused_differently() {
         matches!(err, EditError::FormNotOnPage { .. }),
         "expected FormNotOnPage, got {err:?}"
     );
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 }

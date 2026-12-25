@@ -102,11 +102,12 @@ fn layer(read: &pdfcer_core::layers::Layers, id: u32) -> &pdfcer_core::layers::L
 fn a_rename_writes_only_the_group() {
     let mut s = fixture("basic-layers.pdf");
     let out = s
+        .layers_mut()
         .set_layer_properties(ObjId::new(4, 0), &LayerEdit::new().name("Welds"))
         .unwrap();
     assert!(out.changed);
     assert_eq!(layer(&read_layers(&s.graph()), 4).name, "Welds");
-    assert_eq!(s.dirty_set().len(), 1);
+    assert_eq!(s.revision().dirty_set().len(), 1);
     assert_eq!(
         s.undo(),
         Some(CommandKind::SetLayerProperties {
@@ -121,12 +122,14 @@ fn a_rename_writes_only_the_group() {
 #[test]
 fn visibility_is_written_against_the_base_state() {
     let mut s = fixture("basic-layers.pdf");
-    s.set_layer_properties(
-        ObjId::new(4, 0),
-        &LayerEdit::new().visible_by_default(false),
-    )
-    .unwrap();
-    s.set_layer_properties(ObjId::new(5, 0), &LayerEdit::new().visible_by_default(true))
+    s.layers_mut()
+        .set_layer_properties(
+            ObjId::new(4, 0),
+            &LayerEdit::new().visible_by_default(false),
+        )
+        .unwrap();
+    s.layers_mut()
+        .set_layer_properties(ObjId::new(5, 0), &LayerEdit::new().visible_by_default(true))
         .unwrap();
     let read = read_layers(&s.graph());
     assert!(!layer(&read, 4).visible_by_default);
@@ -141,13 +144,15 @@ fn visibility_is_written_against_the_base_state() {
 #[test]
 fn an_off_base_state_shows_through_on() {
     let mut s = fixture("basestate-off.pdf");
-    s.set_layer_properties(ObjId::new(6, 0), &LayerEdit::new().visible_by_default(true))
+    s.layers_mut()
+        .set_layer_properties(ObjId::new(6, 0), &LayerEdit::new().visible_by_default(true))
         .unwrap();
-    s.set_layer_properties(
-        ObjId::new(5, 0),
-        &LayerEdit::new().visible_by_default(false),
-    )
-    .unwrap();
+    s.layers_mut()
+        .set_layer_properties(
+            ObjId::new(5, 0),
+            &LayerEdit::new().visible_by_default(false),
+        )
+        .unwrap();
     let read = read_layers(&s.graph());
     assert!(layer(&read, 6).visible_by_default);
     assert!(!layer(&read, 5).visible_by_default);
@@ -160,9 +165,11 @@ fn an_off_base_state_shows_through_on() {
 #[test]
 fn lock_and_unlock() {
     let mut s = fixture("radio-locked.pdf");
-    s.set_layer_properties(ObjId::new(4, 0), &LayerEdit::new().locked(false))
+    s.layers_mut()
+        .set_layer_properties(ObjId::new(4, 0), &LayerEdit::new().locked(false))
         .unwrap();
-    s.set_layer_properties(ObjId::new(7, 0), &LayerEdit::new().locked(true))
+    s.layers_mut()
+        .set_layer_properties(ObjId::new(7, 0), &LayerEdit::new().locked(true))
         .unwrap();
     let read = read_layers(&s.graph());
     assert!(!layer(&read, 4).locked);
@@ -176,7 +183,8 @@ fn lock_and_unlock() {
 fn print_state_writes_usage_and_an_auto_state_entry() {
     let mut s = fixture("basic-layers.pdf");
     let id = ObjId::new(4, 0);
-    s.set_layer_properties(id, &LayerEdit::new().print(LayerOutputState::Never))
+    s.layers_mut()
+        .set_layer_properties(id, &LayerEdit::new().print(LayerOutputState::Never))
         .unwrap();
     let g = dict(&s, id);
     let usage = g.get(b"Usage").and_then(Object::as_dict).expect("/Usage");
@@ -203,11 +211,15 @@ fn print_state_writes_usage_and_an_auto_state_entry() {
     );
     assert_eq!(members(&s, e, b"OCGs"), vec![id]);
 
-    s.set_layer_properties(id, &LayerEdit::new().print(LayerOutputState::WhenVisible))
+    s.layers_mut()
+        .set_layer_properties(id, &LayerEdit::new().print(LayerOutputState::WhenVisible))
         .unwrap();
     assert!(dict(&s, id).get(b"Usage").is_none());
     assert!(default_config(&s).get(b"AS").is_none());
-    assert!(s.dirty_set().is_empty(), "the round trip left a net change");
+    assert!(
+        s.revision().dirty_set().is_empty(),
+        "the round trip left a net change"
+    );
 }
 
 /// Export writes the Export pair and leaves an existing Print entry alone.
@@ -215,13 +227,14 @@ fn print_state_writes_usage_and_an_auto_state_entry() {
 fn export_state_is_independent_of_print() {
     let mut s = fixture("basic-layers.pdf");
     let id = ObjId::new(6, 0);
-    s.set_layer_properties(
-        id,
-        &LayerEdit::new()
-            .print(LayerOutputState::Always)
-            .export(LayerOutputState::Never),
-    )
-    .unwrap();
+    s.layers_mut()
+        .set_layer_properties(
+            id,
+            &LayerEdit::new()
+                .print(LayerOutputState::Always)
+                .export(LayerOutputState::Never),
+        )
+        .unwrap();
     let d = default_config(&s);
     let entries = d.get(b"AS").and_then(Object::as_array).expect("/AS");
     assert_eq!(entries.len(), 2);
@@ -238,10 +251,12 @@ fn export_state_is_independent_of_print() {
 fn intent_is_written() {
     let mut s = fixture("basic-layers.pdf");
     let id = ObjId::new(4, 0);
-    s.set_layer_properties(id, &LayerEdit::new().intent(LayerIntent::Design))
+    s.layers_mut()
+        .set_layer_properties(id, &LayerEdit::new().intent(LayerIntent::Design))
         .unwrap();
     assert!(!layer(&read_layers(&s.graph()), 4).intent_view);
-    s.set_layer_properties(id, &LayerEdit::new().intent(LayerIntent::Both))
+    s.layers_mut()
+        .set_layer_properties(id, &LayerEdit::new().intent(LayerIntent::Both))
         .unwrap();
     assert!(layer(&read_layers(&s.graph()), 4).intent_view);
     assert_eq!(
@@ -258,6 +273,7 @@ fn intent_is_written() {
 fn a_no_op_records_nothing() {
     let mut s = fixture("basic-layers.pdf");
     let out = s
+        .layers_mut()
         .set_layer_properties(
             ObjId::new(4, 0),
             &LayerEdit::new()
@@ -276,10 +292,11 @@ fn a_no_op_records_nothing() {
 #[test]
 fn indirect_objects_are_edited_in_place() {
     let mut s = indirect_session();
-    s.set_layer_properties(ObjId::new(6, 0), &LayerEdit::new().visible_by_default(true))
+    s.layers_mut()
+        .set_layer_properties(ObjId::new(6, 0), &LayerEdit::new().visible_by_default(true))
         .unwrap();
     assert!(layer(&read_layers(&s.graph()), 6).visible_by_default);
-    assert_eq!(s.dirty_set().len(), 1);
+    assert_eq!(s.revision().dirty_set().len(), 1);
     assert_eq!(resolved(&s, ObjId::new(5, 0)), Object::Array(Vec::new()));
     assert_eq!(
         dict(&s, ObjId::new(4, 0)).get(b"OFF"),
@@ -292,11 +309,13 @@ fn indirect_objects_are_edited_in_place() {
 fn refusals() {
     let mut s = fixture("basic-layers.pdf");
     assert!(matches!(
-        s.set_layer_properties(ObjId::new(2, 0), &LayerEdit::new().locked(true)),
+        s.layers_mut()
+            .set_layer_properties(ObjId::new(2, 0), &LayerEdit::new().locked(true)),
         Err(EditError::LayerNotFound { .. })
     ));
     assert!(matches!(
-        s.set_layer_properties(ObjId::new(4, 0), &LayerEdit::new().name("")),
+        s.layers_mut()
+            .set_layer_properties(ObjId::new(4, 0), &LayerEdit::new().name("")),
         Err(EditError::EmptyLayerName)
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -308,7 +327,10 @@ fn refusals() {
 fn add_layer_appends_to_ocgs_and_order() {
     let mut s = fixture("basic-layers.pdf");
     let before = read_layers(&s.graph()).layers.len();
-    let id = s.add_layer("Welds", &LayerEdit::new()).unwrap();
+    let id = s
+        .layers_mut()
+        .add_layer("Welds", &LayerEdit::new())
+        .unwrap();
     let read = read_layers(&s.graph());
     assert_eq!(read.layers.len(), before + 1);
     let l = layer(&read, id.num);
@@ -328,7 +350,10 @@ fn add_layer_to_a_document_without_layers() {
         "<< /Type /Pages /Kids [] /Count 0 >>",
     ]);
     let mut s = EditSession::new(Document::from_bytes(bytes).expect("parses"));
-    let id = s.add_layer("Notes", &LayerEdit::new()).unwrap();
+    let id = s
+        .layers_mut()
+        .add_layer("Notes", &LayerEdit::new())
+        .unwrap();
     let read = read_layers(&s.graph());
     assert_eq!(read.layers.len(), 1);
     assert!(layer(&read, id.num).visible_by_default);
@@ -341,9 +366,11 @@ fn add_layer_to_a_document_without_layers() {
 fn add_layer_applies_the_other_options() {
     let mut s = fixture("basestate-off.pdf");
     let shown = s
+        .layers_mut()
         .add_layer("Shown", &LayerEdit::new().locked(true))
         .unwrap();
     let hidden = s
+        .layers_mut()
         .add_layer(
             "Hidden",
             &LayerEdit::new()
@@ -374,7 +401,7 @@ fn add_layer_edits_indirect_arrays_in_place() {
         "<< /Type /OCG /Name (Old) >>",
     ]);
     let mut s = EditSession::new(Document::from_bytes(bytes).expect("parses"));
-    let id = s.add_layer("New", &LayerEdit::new()).unwrap();
+    let id = s.layers_mut().add_layer("New", &LayerEdit::new()).unwrap();
     let expect = Object::Array(vec![
         Object::Reference(ObjId::new(5, 0)),
         Object::Reference(id),
@@ -382,7 +409,7 @@ fn add_layer_edits_indirect_arrays_in_place() {
     assert_eq!(resolved(&s, ObjId::new(3, 0)), expect);
     assert_eq!(resolved(&s, ObjId::new(4, 0)), expect);
     // The new group plus the two arrays; the catalog is not rewritten.
-    assert_eq!(s.dirty_set().len(), 3);
+    assert_eq!(s.revision().dirty_set().len(), 3);
 }
 
 /// An empty name is refused before anything is allocated.
@@ -390,7 +417,7 @@ fn add_layer_edits_indirect_arrays_in_place() {
 fn add_layer_refuses_an_empty_name() {
     let mut s = fixture("basic-layers.pdf");
     assert!(matches!(
-        s.add_layer("", &LayerEdit::new()),
+        s.layers_mut().add_layer("", &LayerEdit::new()),
         Err(EditError::EmptyLayerName)
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -418,6 +445,7 @@ fn delete_layer_unwraps_its_sections() {
     let mut s = fixture("painted-layers.pdf");
     let l2 = ObjId::new(5, 0);
     let outcome = s
+        .layers_mut()
         .delete_layer(l2, LayerContentPolicy::KeepUnlayered)
         .expect("deletes");
     assert!(outcome.changed);
@@ -459,7 +487,10 @@ fn delete_layer_unwraps_its_sections() {
 fn delete_layer_refuses_a_membership_member() {
     let mut s = fixture("ocmd-membership.pdf");
     for (layer, ocmd) in [(4, 10), (5, 12)] {
-        match s.delete_layer(ObjId::new(layer, 0), LayerContentPolicy::KeepUnlayered) {
+        match s
+            .layers_mut()
+            .delete_layer(ObjId::new(layer, 0), LayerContentPolicy::KeepUnlayered)
+        {
             Err(EditError::LayerInMembership { layer: l, ocmd: m }) => {
                 assert_eq!(l, ObjId::new(layer, 0));
                 assert_eq!(m.num, ocmd);
@@ -468,7 +499,8 @@ fn delete_layer_refuses_a_membership_member() {
         }
     }
     assert!(matches!(
-        s.delete_layer(ObjId::new(7, 0), LayerContentPolicy::KeepUnlayered),
+        s.layers_mut()
+            .delete_layer(ObjId::new(7, 0), LayerContentPolicy::KeepUnlayered),
         Err(EditError::LayerNotFound { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -493,6 +525,7 @@ fn saved_stream(s: &EditSession, num: u32) -> String {
 fn delete_layer_remove_content_paints_nothing() {
     let mut s = fixture("painted-layers.pdf");
     let outcome = s
+        .layers_mut()
         .delete_layer(ObjId::new(5, 0), LayerContentPolicy::RemoveContent)
         .expect("deletes");
     assert_eq!((outcome.sections, outcome.paints), (1, 2));
@@ -510,6 +543,7 @@ fn delete_layer_remove_content_paints_nothing() {
 fn delete_layer_remove_content_keeps_a_clip() {
     let mut s = fixture("painted-layers.pdf");
     let outcome = s
+        .layers_mut()
         .delete_layer(ObjId::new(6, 0), LayerContentPolicy::RemoveContent)
         .expect("deletes");
     assert_eq!((outcome.sections, outcome.paints), (1, 0));
@@ -547,6 +581,7 @@ fn delete_layer_remove_content_removes_text_calls_and_annotations() {
         "Square",
     );
     let outcome = s
+        .layers_mut()
         .delete_layer(ObjId::new(4, 0), LayerContentPolicy::RemoveContent)
         .expect("deletes");
     assert_eq!(
@@ -572,7 +607,8 @@ fn delete_layer_remove_content_refuses_moving_text() {
         "Square",
     );
     assert!(matches!(
-        s.delete_layer(ObjId::new(4, 0), LayerContentPolicy::RemoveContent),
+        s.layers_mut()
+            .delete_layer(ObjId::new(4, 0), LayerContentPolicy::RemoveContent),
         Err(EditError::LayerContentNotRewritable { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -582,7 +618,10 @@ fn delete_layer_remove_content_refuses_moving_text() {
 #[test]
 fn delete_layer_remove_content_refuses_a_widget() {
     let mut s = remove_session("0 0 1 1 re f", "Widget");
-    match s.delete_layer(ObjId::new(4, 0), LayerContentPolicy::RemoveContent) {
+    match s
+        .layers_mut()
+        .delete_layer(ObjId::new(4, 0), LayerContentPolicy::RemoveContent)
+    {
         Err(EditError::LayerHasWidget { layer, annot }) => {
             assert_eq!((layer.num, annot.num), (4, 6));
         }
@@ -646,16 +685,16 @@ fn shape<G: pdfcer_model::graph::ObjectGraph + ?Sized>(g: &G) -> String {
 fn add_layer_folder_at_the_top_level() {
     let mut s = order_session();
     assert_eq!(shape(&s.graph()), "A (Parts: B C) D{E}");
-    let out = s.add_layer_folder(&[], 1, "New").unwrap();
+    let out = s.layers_mut().add_layer_folder(&[], 1, "New").unwrap();
     assert_eq!(shape(&s.graph()), "A (New:) (Parts: B C) D{E}");
     assert!(out.changed);
     assert_eq!(out.path, vec![1]);
     assert!(out.follows_layer);
-    assert_eq!(s.dirty_set().len(), 1);
+    assert_eq!(s.revision().dirty_set().len(), 1);
     assert_eq!(s.undo(), Some(CommandKind::EditLayerOrder));
     assert_eq!(shape(&s.graph()), "A (Parts: B C) D{E}");
 
-    let first = s.add_layer_folder(&[], 0, "Top").unwrap();
+    let first = s.layers_mut().add_layer_folder(&[], 0, "Top").unwrap();
     assert!(!first.follows_layer);
     assert_eq!(shape(&s.graph()), "(Top:) A (Parts: B C) D{E}");
 }
@@ -664,9 +703,9 @@ fn add_layer_folder_at_the_top_level() {
 #[test]
 fn add_layer_folder_inside_a_folder() {
     let mut s = order_session();
-    s.add_layer_folder(&[1], 2, "Sub").unwrap();
+    s.layers_mut().add_layer_folder(&[1], 2, "Sub").unwrap();
     assert_eq!(shape(&s.graph()), "A (Parts: B C (Sub:)) D{E}");
-    assert_eq!(s.dirty_set().len(), 1);
+    assert_eq!(s.revision().dirty_set().len(), 1);
     assert!(matches!(
         resolved(&s, ObjId::new(8, 0)),
         Object::Array(a) if a.len() == 4
@@ -678,18 +717,25 @@ fn add_layer_folder_inside_a_folder() {
 #[test]
 fn rename_layer_folder() {
     let mut s = order_session();
-    s.rename_layer_folder(&[1], "Sheet metal").unwrap();
+    s.layers_mut()
+        .rename_layer_folder(&[1], "Sheet metal")
+        .unwrap();
     assert_eq!(shape(&s.graph()), "A (Sheet metal: B C) D{E}");
-    assert_eq!(s.dirty_set().len(), 1);
+    assert_eq!(s.revision().dirty_set().len(), 1);
     assert!(matches!(
-        s.rename_layer_folder(&[0], "X"),
+        s.layers_mut().rename_layer_folder(&[0], "X"),
         Err(EditError::NotALayerFolder { .. })
     ));
     assert!(matches!(
-        s.rename_layer_folder(&[1], ""),
+        s.layers_mut().rename_layer_folder(&[1], ""),
         Err(EditError::EmptyLayerName)
     ));
-    assert!(!s.rename_layer_folder(&[1], "Sheet metal").unwrap().changed);
+    assert!(
+        !s.layers_mut()
+            .rename_layer_folder(&[1], "Sheet metal")
+            .unwrap()
+            .changed
+    );
 }
 
 /// Removing a folder lifts its entries into its place; no layer goes.
@@ -697,13 +743,13 @@ fn rename_layer_folder() {
 fn delete_layer_folder_lifts_its_entries() {
     let mut s = order_session();
     let layers = read_layers(&s.graph()).layers.len();
-    let out = s.delete_layer_folder(&[1]).unwrap();
+    let out = s.layers_mut().delete_layer_folder(&[1]).unwrap();
     assert_eq!(shape(&s.graph()), "A B C D{E}");
     assert_eq!(out.path, vec![1]);
     assert_eq!(read_layers(&s.graph()).layers.len(), layers);
-    assert_eq!(s.dirty_set().len(), 1);
+    assert_eq!(s.revision().dirty_set().len(), 1);
     assert!(matches!(
-        s.delete_layer_folder(&[0]),
+        s.layers_mut().delete_layer_folder(&[0]),
         Err(EditError::NotALayerFolder { .. })
     ));
 }
@@ -713,7 +759,7 @@ fn delete_layer_folder_lifts_its_entries() {
 #[test]
 fn move_layer_node_cases() {
     let mut s = order_session();
-    s.move_layer_node(&[0], &[0], 0).unwrap();
+    s.layers_mut().move_layer_node(&[0], &[0], 0).unwrap();
     assert_eq!(shape(&s.graph()), "(Parts: A B C) D{E}");
     assert_eq!(
         resolved(&s, ObjId::new(3, 0))
@@ -723,15 +769,15 @@ fn move_layer_node_cases() {
     );
     s.undo();
 
-    s.move_layer_node(&[2], &[], 0).unwrap();
+    s.layers_mut().move_layer_node(&[2], &[], 0).unwrap();
     assert_eq!(shape(&s.graph()), "D{E} A (Parts: B C)");
     s.undo();
 
-    s.move_layer_node(&[0], &[0, 0], 0).unwrap();
+    s.layers_mut().move_layer_node(&[0], &[0, 0], 0).unwrap();
     assert_eq!(shape(&s.graph()), "(Parts: B{A} C) D{E}");
     s.undo();
 
-    let out = s.move_layer_node(&[2, 0], &[], 0).unwrap();
+    let out = s.layers_mut().move_layer_node(&[2, 0], &[], 0).unwrap();
     assert_eq!(shape(&s.graph()), "E A (Parts: B C) D");
     assert_eq!(out.path, vec![0]);
     // D's emptied sublayer array is removed, not left as `[]`.
@@ -750,25 +796,25 @@ fn move_layer_node_cases() {
 fn layer_order_refusals() {
     let mut s = order_session();
     assert!(matches!(
-        s.add_layer_folder(&[0], 0, "X"),
+        s.layers_mut().add_layer_folder(&[0], 0, "X"),
         Err(EditError::LayerOrderInexpressible)
     ));
     // Read after the folder is taken out, `[1, 0]` is D's sublayer E: a
     // folder as E's first sublayer is inexpressible too.
     assert!(matches!(
-        s.move_layer_node(&[1], &[1, 0], 0),
+        s.layers_mut().move_layer_node(&[1], &[1, 0], 0),
         Err(EditError::LayerOrderInexpressible)
     ));
     assert!(matches!(
-        s.add_layer_folder(&[7], 0, "X"),
+        s.layers_mut().add_layer_folder(&[7], 0, "X"),
         Err(EditError::LayerOrderPathNotFound { .. })
     ));
     assert!(matches!(
-        s.add_layer_folder(&[], 9, "X"),
+        s.layers_mut().add_layer_folder(&[], 9, "X"),
         Err(EditError::LayerOrderPathNotFound { .. })
     ));
     assert!(matches!(
-        s.move_layer_node(&[], &[], 0),
+        s.layers_mut().move_layer_node(&[], &[], 0),
         Err(EditError::LayerOrderPathNotFound { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -779,14 +825,14 @@ fn layer_order_refusals() {
 #[test]
 fn layer_order_edit_round_trips() {
     let mut s = order_session();
-    s.move_layer_node(&[0], &[0], 1).unwrap();
+    s.layers_mut().move_layer_node(&[0], &[0], 1).unwrap();
     let (bytes, _) = s
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("incremental save");
     let doc = Document::from_bytes(bytes).expect("reopens");
     let view = doc.view();
     assert_eq!(shape(view.graph()), "(Parts: B A C) D{E}");
-    assert_eq!(s.dirty_set().len(), 2);
+    assert_eq!(s.revision().dirty_set().len(), 2);
 }
 
 /// Layers Welds (4) and Holes (9); object 7 is a membership dictionary on
@@ -897,7 +943,7 @@ fn set_annotation_layer_round_trips() {
     s.annotations_mut()
         .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(9, 0)))
         .unwrap();
-    assert_eq!(s.dirty_set().len(), 2);
+    assert_eq!(s.revision().dirty_set().len(), 2);
     let (bytes, _) = s
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("incremental save");
@@ -949,6 +995,7 @@ fn set_objects_layer_puts_splits_and_clears() {
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None]);
 
     let c = s
+        .layers_mut()
         .set_objects_layer(0, &[2], Some(ObjId::new(9, 0)))
         .unwrap();
     assert_eq!((c.moved, c.unchanged, c.binding_added), (1, 0, true));
@@ -956,12 +1003,13 @@ fn set_objects_layer_puts_splits_and_clears() {
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), Some(9)]);
 
     let c = s
+        .layers_mut()
         .set_objects_layer(0, &[0], Some(ObjId::new(9, 0)))
         .unwrap();
     assert_eq!((c.moved, c.binding_added), (1, false), "reuses /OC1");
     assert_eq!(layers_of(&mut s), [Some(9), Some(4), Some(9)]);
 
-    s.set_objects_layer(0, &[1], None).unwrap();
+    s.layers_mut().set_objects_layer(0, &[1], None).unwrap();
     assert_eq!(layers_of(&mut s), [Some(9), None, Some(9)]);
 
     assert_eq!(s.undo_depth(), 3);
@@ -976,10 +1024,11 @@ fn set_objects_layer_puts_splits_and_clears() {
 fn set_objects_layer_no_op() {
     let mut s = content_session(THREE_PATHS);
     let c = s
+        .layers_mut()
         .set_objects_layer(0, &[0, 1], Some(ObjId::new(4, 0)))
         .unwrap();
     assert_eq!((c.moved, c.unchanged), (0, 2));
-    let c = s.set_objects_layer(0, &[2], None).unwrap();
+    let c = s.layers_mut().set_objects_layer(0, &[2], None).unwrap();
     assert_eq!((c.moved, c.unchanged), (0, 1));
     assert_eq!(s.undo_depth(), 0);
 }
@@ -990,12 +1039,12 @@ fn set_objects_layer_no_op() {
 fn set_objects_layer_respects_nesting() {
     let mut s =
         content_session("/P << /MCID 0 >> BDC /OC /L1 BDC 0 0 m 1 1 l S 2 2 m 3 3 l S EMC EMC");
-    s.set_objects_layer(0, &[0], None).unwrap();
+    s.layers_mut().set_objects_layer(0, &[0], None).unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(4)]);
 
     let mut s = content_session("/OC /L1 BDC /P << /MCID 0 >> BDC 0 0 m 1 1 l S EMC EMC");
     assert!(matches!(
-        s.set_objects_layer(0, &[0], None),
+        s.layers_mut().set_objects_layer(0, &[0], None),
         Err(EditError::VectorEdit(
             pdfcer_core::vector::VectorEditError::LayerSectionHoldsTaggedContent { .. }
         ))
@@ -1004,7 +1053,7 @@ fn set_objects_layer_respects_nesting() {
     // A text object that opens a section it does not close.
     let mut s = content_session("/OC /L1 BDC BT /P << /MCID 0 >> BDC 0 0 Td (a) Tj ET EMC EMC");
     assert!(matches!(
-        s.set_objects_layer(0, &[0], None),
+        s.layers_mut().set_objects_layer(0, &[0], None),
         Err(EditError::VectorEdit(
             pdfcer_core::vector::VectorEditError::LayerSpanUnbalanced { .. }
         ))
@@ -1012,7 +1061,8 @@ fn set_objects_layer_respects_nesting() {
 
     let mut s = content_session("/OC /L1 BDC q 0 0 m 1 1 l S Q EMC");
     assert!(matches!(
-        s.set_objects_layer(0, &[0], Some(ObjId::new(9, 0))),
+        s.layers_mut()
+            .set_objects_layer(0, &[0], Some(ObjId::new(9, 0))),
         Err(EditError::VectorEdit(
             pdfcer_core::vector::VectorEditError::LayerSectionCrossesNesting { .. }
         ))
@@ -1024,18 +1074,21 @@ fn set_objects_layer_respects_nesting() {
 fn set_objects_layer_refusals() {
     let mut s = content_session("0 0 m 1 1 l S q 1 0 0 1 0 0 cm /Im Do Q");
     assert!(matches!(
-        s.set_objects_layer(0, &[0], Some(ObjId::new(7, 0))),
+        s.layers_mut()
+            .set_objects_layer(0, &[0], Some(ObjId::new(7, 0))),
         Err(EditError::LayerNotFound { .. })
     ));
     assert!(matches!(
-        s.set_objects_layer(0, &[0, 5], Some(ObjId::new(9, 0))),
+        s.layers_mut()
+            .set_objects_layer(0, &[0, 5], Some(ObjId::new(9, 0))),
         Err(EditError::VectorEdit(
             pdfcer_core::vector::VectorEditError::ObjectOutOfRange { index: 5, .. }
         ))
     ));
     // The image's own /OC can only be intersected by a section.
     assert!(matches!(
-        s.set_objects_layer(0, &[1], Some(ObjId::new(9, 0))),
+        s.layers_mut()
+            .set_objects_layer(0, &[1], Some(ObjId::new(9, 0))),
         Err(EditError::LayerContentNotRewritable { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -1046,7 +1099,8 @@ fn set_objects_layer_refusals() {
 #[test]
 fn set_objects_layer_round_trips() {
     let mut s = content_session(THREE_PATHS);
-    s.set_objects_layer(0, &[0, 2], Some(ObjId::new(9, 0)))
+    s.layers_mut()
+        .set_objects_layer(0, &[0, 2], Some(ObjId::new(9, 0)))
         .unwrap();
     let (bytes, _) = s
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -1079,7 +1133,7 @@ fn add_text_on_a_layer() {
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
     assert_eq!(s.undo_depth(), 1);
-    assert_eq!(s.undo_kind(), Some(CommandKind::AddText));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddText));
     let props = s
         .graph()
         .resolve(&Object::Reference(ObjId::new(3, 0)))
@@ -1093,7 +1147,7 @@ fn add_text_on_a_layer() {
     assert_eq!(props, Some(holes()));
     s.undo().unwrap();
     assert_eq!(layers_of(&mut s), [None]);
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 }
 
 /// A layer the page already names reuses the name and adds no binding.
@@ -1131,7 +1185,7 @@ fn add_text_refuses_an_unregistered_layer() {
             if matches!(inner.downcast_ref::<EditError>(), Some(EditError::LayerNotFound { .. }))
     ));
     assert_eq!(s.undo_depth(), 0);
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
     // The one-shot route has no session to hold the writes.
     let doc = Document::from_bytes(
         s.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -1177,7 +1231,7 @@ fn add_image_on_a_layer() {
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
     assert_eq!(s.undo_depth(), 1);
-    assert_eq!(s.undo_kind(), Some(CommandKind::AddImage));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddImage));
     assert!(matches!(
         s.add_image(&pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(ObjId::new(7, 0))),
         Err(EditError::LayerNotFound { .. })
@@ -1221,12 +1275,12 @@ fn add_markup_annotation_on_a_layer() {
     );
     assert_eq!(s.undo_depth(), 1);
     assert!(matches!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         Some(CommandKind::AddAnnotation { .. })
     ));
-    assert!(!s.dirty_set().contains(ObjId::new(5, 0)));
+    assert!(!s.revision().dirty_set().contains(ObjId::new(5, 0)));
     s.undo().unwrap();
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 }
 
 /// Drawn as content, the shape's objects are on the layer.
@@ -1280,7 +1334,10 @@ fn merge_layers_rebinds_without_rewriting_content() {
     let mut s = fixture("painted-layers.pdf");
     let original = saved_stream(&s, 8);
     let (visible, hidden, nested) = (ObjId::new(4, 0), ObjId::new(5, 0), ObjId::new(7, 0));
-    let outcome = s.merge_layers(visible, &[hidden, nested]).unwrap();
+    let outcome = s
+        .layers_mut()
+        .merge_layers(visible, &[hidden, nested])
+        .unwrap();
     assert!(outcome.changed);
     assert_eq!((outcome.layers, outcome.bindings), (2, 2));
     let said = outcome.disclosures.join("\n");
@@ -1288,7 +1345,7 @@ fn merge_layers_rebinds_without_rewriting_content() {
         said.contains("\"Hidden Box\"") && said.contains("\"Visible Box\""),
         "{said}"
     );
-    assert!(!s.dirty_set().contains(ObjId::new(8, 0)));
+    assert!(!s.revision().dirty_set().contains(ObjId::new(8, 0)));
     assert_eq!(saved_stream(&s, 8), original);
 
     let page = dict(&s, ObjId::new(3, 0));
@@ -1319,7 +1376,7 @@ fn merge_layers_rebinds_without_rewriting_content() {
     assert_eq!(members(&s, &d, b"OFF"), [ObjId::new(6, 0)]);
 
     assert_eq!(s.undo(), Some(CommandKind::MergeLayers { target: visible }));
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 }
 
 /// An image XObject's `/OC` follows the merge, and the page objects drawn
@@ -1327,7 +1384,10 @@ fn merge_layers_rebinds_without_rewriting_content() {
 #[test]
 fn merge_layers_retargets_xobject_oc() {
     let mut s = content_session(THREE_PATHS);
-    let outcome = s.merge_layers(holes(), &[ObjId::new(4, 0)]).unwrap();
+    let outcome = s
+        .layers_mut()
+        .merge_layers(holes(), &[ObjId::new(4, 0)])
+        .unwrap();
     assert_eq!((outcome.bindings, outcome.xobjects), (1, 1));
     assert_eq!(layers_of(&mut s), [Some(9), Some(9), None]);
     assert_eq!(
@@ -1346,7 +1406,10 @@ fn merge_layers_retargets_annotation_oc() {
         .annotations_mut()
         .add_markup_with(0, &square(), &on_holes())
         .unwrap();
-    let outcome = s.merge_layers(ObjId::new(4, 0), &[holes()]).unwrap();
+    let outcome = s
+        .layers_mut()
+        .merge_layers(ObjId::new(4, 0), &[holes()])
+        .unwrap();
     assert_eq!(outcome.annotations, 1);
     assert_eq!(
         dict(&s, id).get(b"OC").and_then(Object::as_reference),
@@ -1361,7 +1424,7 @@ fn merge_layers_retargets_annotation_oc() {
 fn merge_layers_retargets_membership() {
     let mut s = fixture("ocmd-membership.pdf");
     let a = ObjId::new(4, 0);
-    let outcome = s.merge_layers(a, &[ObjId::new(5, 0)]).unwrap();
+    let outcome = s.layers_mut().merge_layers(a, &[ObjId::new(5, 0)]).unwrap();
     assert_eq!(outcome.memberships, 1);
     assert_eq!(
         dict(&s, ObjId::new(12, 0))
@@ -1369,8 +1432,8 @@ fn merge_layers_retargets_membership() {
             .and_then(Object::as_reference),
         Some(a)
     );
-    assert!(!s.dirty_set().contains(ObjId::new(10, 0)));
-    assert!(!s.dirty_set().contains(ObjId::new(22, 0)));
+    assert!(!s.revision().dirty_set().contains(ObjId::new(10, 0)));
+    assert!(!s.revision().dirty_set().contains(ObjId::new(22, 0)));
 }
 
 /// Merging a layer into itself writes nothing; an unregistered layer is
@@ -1379,10 +1442,11 @@ fn merge_layers_retargets_membership() {
 fn merge_layers_no_op_and_refusal() {
     let mut s = fixture("painted-layers.pdf");
     let visible = ObjId::new(4, 0);
-    let outcome = s.merge_layers(visible, &[visible]).unwrap();
+    let outcome = s.layers_mut().merge_layers(visible, &[visible]).unwrap();
     assert!(!outcome.changed);
     assert!(matches!(
-        s.merge_layers(visible, &[ObjId::new(5, 0), ObjId::new(3, 0)]),
+        s.layers_mut()
+            .merge_layers(visible, &[ObjId::new(5, 0), ObjId::new(3, 0)]),
         Err(EditError::LayerNotFound { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -1403,7 +1467,7 @@ fn dict_or_stream(s: &EditSession, id: ObjId) -> Dict {
 #[test]
 fn flatten_layers_refuses_hidden_layers_by_default() {
     let mut s = fixture("painted-layers.pdf");
-    match s.flatten_layers(HiddenLayerPolicy::default()) {
+    match s.layers_mut().flatten_layers(HiddenLayerPolicy::default()) {
         Err(EditError::HiddenLayersNeedPolicy { layers }) => {
             assert_eq!(layers, [ObjId::new(5, 0), ObjId::new(6, 0)]);
         }
@@ -1421,6 +1485,7 @@ fn flatten_layers_remove_keeps_what_the_page_showed() {
     let mut s = fixture("painted-layers.pdf");
     let original = saved_stream(&s, 8);
     let outcome = s
+        .layers_mut()
         .flatten_layers(HiddenLayerPolicy::Remove)
         .expect("flattens");
     assert!(outcome.changed);
@@ -1453,13 +1518,19 @@ fn flatten_layers_remove_keeps_what_the_page_showed() {
 #[test]
 fn flatten_layers_show_keeps_hidden_content() {
     let mut s = fixture("painted-layers.pdf");
-    let outcome = s.flatten_layers(HiddenLayerPolicy::Show).expect("flattens");
+    let outcome = s
+        .layers_mut()
+        .flatten_layers(HiddenLayerPolicy::Show)
+        .expect("flattens");
     assert_eq!((outcome.layers, outcome.paints), (4, 0));
     let content = saved_stream(&s, 8);
     assert!(!content.contains("BDC"), "{content}");
     assert!(content.contains("400 60 120 120 re f"), "{content}");
     assert!(content.contains("400 220 120 120 re f"), "{content}");
-    let again = s.flatten_layers(HiddenLayerPolicy::Refuse).expect("no-op");
+    let again = s
+        .layers_mut()
+        .flatten_layers(HiddenLayerPolicy::Refuse)
+        .expect("no-op");
     assert!(!again.changed);
     assert_eq!(s.undo_depth(), 1);
 }
@@ -1470,19 +1541,22 @@ fn flatten_layers_show_keeps_hidden_content() {
 fn flatten_layers_rolls_back_a_refusal() {
     let mut s = fixture("ocmd-membership.pdf");
     for id in [4, 5] {
-        s.set_layer_properties(
-            ObjId::new(id, 0),
-            &LayerEdit::new().visible_by_default(false),
-        )
-        .unwrap();
+        s.layers_mut()
+            .set_layer_properties(
+                ObjId::new(id, 0),
+                &LayerEdit::new().visible_by_default(false),
+            )
+            .unwrap();
     }
-    s.add_layer("Extra", &LayerEdit::new()).unwrap();
-    let redo = s.add_layer("Redo", &LayerEdit::new()).unwrap();
+    s.layers_mut()
+        .add_layer("Extra", &LayerEdit::new())
+        .unwrap();
+    let redo = s.layers_mut().add_layer("Redo", &LayerEdit::new()).unwrap();
     s.undo();
     let depth = s.undo_depth();
     let layers = read_layers(&s.graph()).layers.len();
     assert!(matches!(
-        s.flatten_layers(HiddenLayerPolicy::Show),
+        s.layers_mut().flatten_layers(HiddenLayerPolicy::Show),
         Err(EditError::LayerInMembership { .. })
     ));
     assert_eq!(s.undo_depth(), depth);
@@ -1518,11 +1592,12 @@ fn output_states_and_intent_read_back_as_written() {
             LayerIntent::View,
         ),
     ] {
-        s.set_layer_properties(
-            id,
-            &LayerEdit::new().print(print).export(export).intent(intent),
-        )
-        .unwrap();
+        s.layers_mut()
+            .set_layer_properties(
+                id,
+                &LayerEdit::new().print(print).export(export).intent(intent),
+            )
+            .unwrap();
         let l = layer(&read_layers(&s.graph()), 4).clone();
         assert_eq!(
             (l.print, l.export, l.intent_kind),
@@ -1567,13 +1642,15 @@ fn flatten_layers_at_full_undo_depth_is_one_entry() {
     let id = read_layers(&s.graph()).layers[0].id;
     for i in 0..pdfcer_core::edit::MAX_UNDO_DEPTH {
         let name = if i % 2 == 0 { "A" } else { "B" };
-        s.set_layer_properties(id, &LayerEdit::new().name(name))
+        s.layers_mut()
+            .set_layer_properties(id, &LayerEdit::new().name(name))
             .unwrap();
     }
     let original = saved_stream(&s, 8);
-    s.flatten_layers(HiddenLayerPolicy::Remove)
+    s.layers_mut()
+        .flatten_layers(HiddenLayerPolicy::Remove)
         .expect("flattens");
-    assert_eq!(s.undo_kind(), Some(CommandKind::FlattenLayers));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::FlattenLayers));
     s.undo();
     assert_eq!(saved_stream(&s, 8), original);
     assert_eq!(read_layers(&s.graph()).layers.len(), 4);

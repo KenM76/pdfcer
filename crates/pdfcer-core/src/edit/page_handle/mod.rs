@@ -6,7 +6,7 @@
 //! fixes them to [`EditSession`] and supplies the host.
 //!
 //! Named `page_ops` because `EditSession::pages()` is the page-tree query
-//! every caller already uses; it stays on the session, with `page_slots()`.
+//! every caller already uses; it stays on the session, beside `revision().page_slots()`.
 
 use crate::edit::*;
 use pdfcer_pageops::verbs::page_handle as handle;

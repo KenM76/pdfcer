@@ -71,12 +71,12 @@ fn to_page_1() -> LinkTarget {
 #[test]
 fn a_page_link_without_border_reads_back_and_is_one_undo() {
     let mut s = session();
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let id = s
         .links_mut()
         .add_link(0, area(), &to_page_1(), None)
         .expect("link");
-    assert_eq!(s.undo_kinds().len(), depth + 1);
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!(
         key(&s, id, b"Border"),
         Some(Object::Array(vec![
@@ -187,7 +187,7 @@ fn a_named_target_is_written_in_its_own_namespace() {
 #[test]
 fn bad_input_is_refused_and_nothing_changes() {
     let mut s = session();
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     for (uri, why) in [
         ("", "empty"),
         ("https://e.com/caf\u{e9}", "ASCII"),
@@ -235,7 +235,7 @@ fn bad_input_is_refused_and_nothing_changes() {
             .unwrap_err(),
         EditError::PageOutOfRange { .. }
     ));
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 }
 
 #[test]

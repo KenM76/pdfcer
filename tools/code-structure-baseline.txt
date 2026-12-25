@@ -5,10 +5,10 @@ file pdfcer-cli/src/annot_edit.rs | 1903
 file pdfcer-cli/src/arg_types.rs | 1771
 file pdfcer-cli/src/cli.rs | 16055
 file pdfcer-cli/src/dimension.rs | 3066
-file pdfcer-cli/src/dispatch.rs | 5192
+file pdfcer-cli/src/dispatch.rs | 5189
 file pdfcer-cli/src/extract.rs | 2701
 file pdfcer-cli/src/field_edit.rs | 3176
-file pdfcer-cli/src/listing.rs | 2688
+file pdfcer-cli/src/listing.rs | 2141
 file pdfcer-cli/src/navigation.rs | 2073
 file pdfcer-cli/src/objects.rs | 1552
 file pdfcer-cli/src/page_edit.rs | 908
@@ -125,7 +125,7 @@ fn pdfcer-cli/src/dimension.rs::cmd_dimension_vertex | 121
 fn pdfcer-cli/src/dimension.rs::cmd_group_set_scale | 131
 fn pdfcer-cli/src/dimension.rs::cmd_group_style | 104
 fn pdfcer-cli/src/dimension.rs::cmd_ink_edit | 237
-fn pdfcer-cli/src/dispatch.rs::run | 5178
+fn pdfcer-cli/src/dispatch.rs::run | 5175
 fn pdfcer-cli/src/edit_common.rs::cmd_round_trip | 300
 fn pdfcer-cli/src/extract.rs::cmd_export_docx | 124
 fn pdfcer-cli/src/extract.rs::cmd_extract_text | 172
@@ -159,7 +159,7 @@ fn pdfcer-cli/src/listing.rs::cmd_list_attachments | 101
 fn pdfcer-cli/src/listing.rs::cmd_list_fonts | 213
 fn pdfcer-cli/src/listing.rs::cmd_list_layers | 179
 fn pdfcer-cli/src/listing.rs::cmd_list_signatures | 89
-fn pdfcer-cli/src/listing.rs::cmd_verify_signatures | 231
+fn pdfcer-cli/src/listing.rs::cmd_verify_signatures | 230
 fn pdfcer-cli/src/navigation.rs::cmd_add_bookmark | 121
 fn pdfcer-cli/src/navigation.rs::cmd_adopt_widget | 146
 fn pdfcer-cli/src/navigation.rs::cmd_edit_bookmark | 90
@@ -442,7 +442,7 @@ fn pdfcer-vector/src/verbs/markup_style.rs::dropped_properties | 82
 fn pdfcer-vector/src/verbs/markup_style.rs::set_markup_style | 87
 fn pdfcer-vector/src/verbs/resize.rs::resize_annotation | 466
 type pdfcer-3d::Ctx | 64
-type pdfcer-core::EditSession | 254
+type pdfcer-core::EditSession | 218
 type pdfcer-render::Interpreter | 90
 type pdfcer-text-edit::EditableTextModel | 51
 type pdfcer-xfa::Painter | 76

@@ -244,7 +244,7 @@ fn undo_notifies_before_apply_then_each_write_then_structure() {
 #[test]
 fn an_edit_session_commit_pushes_one_entry_and_clears_redo() {
     let mut s = EditSession::new(fixture("annot/blend-mode-square.pdf"));
-    let slot = s.page_slots().expect("slots")[0].id;
+    let slot = s.revision().page_slots().expect("slots")[0].id;
     assert!(!page_annotations(&s.graph(), slot).is_empty());
     let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let paste = |s: &mut EditSession| {

@@ -140,7 +140,7 @@ fn an_unrelated_edit_leaves_the_3d_objects_byte_identical() {
         .expect("set title");
     let (bytes, _) = save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("full rewrite");
@@ -184,7 +184,7 @@ mod embed {
     fn saved(session: &EditSession) -> Vec<u8> {
         save_full(
             session.document(),
-            &session.dirty_set(),
+            &session.revision().dirty_set(),
             &SaveOptions::identity(),
         )
         .expect("full rewrite")

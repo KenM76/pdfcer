@@ -276,7 +276,7 @@ fn a_second_add_merges_and_promotes_shape_a_to_shape_b() {
 
     // THE `/ANNOTS` RETARGET. The page must name the promoted widget, and
     // must NOT still name the field dictionary.
-    let page_id = s.page_slots().expect("pages")[0].id;
+    let page_id = s.revision().page_slots().expect("pages")[0].id;
     let annots: Vec<ObjId> = dict_of(&s, page_id)
         .get(b"Annots")
         .map(|o| s.graph().resolve(o).clone())
@@ -329,7 +329,7 @@ fn the_promotion_keeps_the_original_widgets_position_in_annots() {
             .declining_tooltip(),
         )
         .expect("merge onto the first field");
-    let page_id = s.page_slots().expect("pages")[0].id;
+    let page_id = s.revision().page_slots().expect("pages")[0].id;
     let annots: Vec<ObjId> = dict_of(&s, page_id)
         .get(b"Annots")
         .map(|o| s.graph().resolve(o).clone())
@@ -474,7 +474,8 @@ fn a_merge_adds_no_new_entry_to_the_fields_array() {
 
     // And it reopens as one field with two widgets.
     let doc = Document::load(&fixture("dimension/plain-base.pdf")).expect("reload base");
-    let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (bytes, _) =
+        save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
     let reopened = EditSession::new(Document::from_bytes(bytes).expect("reopen"));
     let f = field(&reopened, "Ref");
     assert_eq!(form(&reopened).fields.len(), 1);
@@ -838,7 +839,8 @@ fn authoring_a_field_leaves_the_javascript_carriers_intact() {
     // A FULL rewrite, deliberately: an incremental save keeps the base bytes,
     // so every carrier would still be findable in the file whether or not the
     // new revision preserved it. Only a full rewrite actually tests re-emission.
-    let (saved, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (saved, _) =
+        save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
 
     for c in untouched {
         assert!(
@@ -883,7 +885,8 @@ fn creating_the_acroform_from_scratch_preserves_the_catalogs_other_entries() {
         .add_text_field(&NewTextField::new(0, "First", r1()).declining_tooltip())
         .expect("create a form from nothing");
     let doc = Document::load(&fixture("dimension/plain-base.pdf")).expect("reload");
-    let (saved, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (saved, _) =
+        save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
 
     // The catalog gained `/AcroForm` and kept `/Pages`.
     let graph_src = String::from_utf8_lossy(&saved);
@@ -1218,7 +1221,7 @@ fn an_untagged_page_discloses_neither() {
 fn tabs_declared_on_an_ancestor_still_counts() {
     let mut s = session("forms/tagged-struct-tabs.pdf");
     // Move `/Tabs` off the page and onto the page-tree node.
-    let page_id = s.page_slots().expect("pages")[0].id;
+    let page_id = s.revision().page_slots().expect("pages")[0].id;
     let parent = dict_of(&s, page_id)
         .get(b"Parent")
         .and_then(Object::as_reference)

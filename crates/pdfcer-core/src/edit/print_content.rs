@@ -67,7 +67,7 @@ impl EditSession {
             });
         }
         if !objects.is_empty() {
-            self.commit(Command {
+            self.revision_mut().commit(Command {
                 kind: CommandKind::ClearPageContent,
                 objects,
                 removals: Vec::new(),

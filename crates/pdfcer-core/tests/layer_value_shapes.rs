@@ -65,7 +65,7 @@ fn default_config(s: &EditSession) -> Dict {
 }
 
 fn dirty(s: &EditSession) -> Vec<u32> {
-    s.dirty_set().iter().map(|i| i.num).collect()
+    s.revision().dirty_set().iter().map(|i| i.num).collect()
 }
 
 /// Every link of a chain stays a link; the edit lands at the chain's end and
@@ -94,6 +94,7 @@ fn chained_values_are_edited_at_the_chain_end() {
     ]);
     let links: Vec<Object> = (3..=11).map(|n| stored(&s, n)).collect();
     let out = s
+        .layers_mut()
         .set_layer_properties(
             id(12),
             &LayerEdit::new().visible_by_default(false).locked(true),
@@ -106,7 +107,7 @@ fn chained_values_are_edited_at_the_chain_end() {
     assert_eq!(dirty(&s), vec![16, 18]);
     assert_eq!((3..=11).map(|n| stored(&s, n)).collect::<Vec<_>>(), links);
 
-    let new = s.add_layer("C", &LayerEdit::new()).unwrap();
+    let new = s.layers_mut().add_layer("C", &LayerEdit::new()).unwrap();
     assert_eq!(read_layers(&s.graph()).layers.len(), 3);
     assert_eq!(refs(&s, &stored(&s, 14)), vec![id(12), id(13), new]);
     assert_eq!(refs(&s, &stored(&s, 15)), vec![id(12), id(13), new]);
@@ -125,7 +126,8 @@ fn a_cyclic_chain_reads_as_absent() {
         "<< /Type /OCG /Name (A) >>",
     ]);
     assert!(layer(&read_layers(&s.graph()), 5).visible_by_default);
-    s.set_layer_properties(id(5), &LayerEdit::new().visible_by_default(false))
+    s.layers_mut()
+        .set_layer_properties(id(5), &LayerEdit::new().visible_by_default(false))
         .unwrap();
     assert!(!layer(&read_layers(&s.graph()), 5).visible_by_default);
     assert_eq!(stored(&s, 3), Object::Reference(id(4)));
@@ -144,7 +146,8 @@ fn a_shared_array_is_copied_before_a_change() {
         "<< /Type /OCG /Name (A) >>",
         "<< /Type /OCG /Name (B) >>",
     ]);
-    s.set_layer_properties(id(6), &LayerEdit::new().locked(true))
+    s.layers_mut()
+        .set_layer_properties(id(6), &LayerEdit::new().locked(true))
         .unwrap();
     let read = read_layers(&s.graph());
     assert!(layer(&read, 6).locked && !layer(&read, 6).visible_by_default);
@@ -168,9 +171,11 @@ fn shared_usage_dictionaries_are_copied_before_a_change() {
         "<< /Type /OCG /Name (C) /Usage << /Print 5 0 R >> >>",
     ]);
     let (usage, print) = (stored(&s, 4), stored(&s, 5));
-    s.set_layer_properties(id(6), &LayerEdit::new().print(LayerOutputState::Never))
+    s.layers_mut()
+        .set_layer_properties(id(6), &LayerEdit::new().print(LayerOutputState::Never))
         .unwrap();
-    s.set_layer_properties(id(8), &LayerEdit::new().print(LayerOutputState::Never))
+    s.layers_mut()
+        .set_layer_properties(id(8), &LayerEdit::new().print(LayerOutputState::Never))
         .unwrap();
     let read = read_layers(&s.graph());
     assert_eq!(layer(&read, 6).print, Some(LayerOutputState::Never));
@@ -194,11 +199,13 @@ fn a_layer_in_both_arrays_follows_the_base_state() {
         ]);
         assert_eq!(layer(&read_layers(&s.graph()), 4).visible_by_default, shown);
         let same = s
+            .layers_mut()
             .set_layer_properties(id(4), &LayerEdit::new().visible_by_default(shown))
             .unwrap();
         assert!(!same.changed, "{base}: a no-op wrote");
-        assert!(s.dirty_set().is_empty());
-        s.set_layer_properties(id(4), &LayerEdit::new().visible_by_default(!shown))
+        assert!(s.revision().dirty_set().is_empty());
+        s.layers_mut()
+            .set_layer_properties(id(4), &LayerEdit::new().visible_by_default(!shown))
             .unwrap();
         assert_eq!(
             layer(&read_layers(&s.graph()), 4).visible_by_default,
@@ -250,7 +257,8 @@ fn a_print_edit_lists_the_layer_under_a_matching_application() {
         "<< /Event /Print /Category [/View] /OCGs [] >>",
         "<< /Type /OCG /Name (A) >>",
     ]);
-    s.set_layer_properties(id(5), &LayerEdit::new().print(LayerOutputState::Never))
+    s.layers_mut()
+        .set_layer_properties(id(5), &LayerEdit::new().print(LayerOutputState::Never))
         .unwrap();
     assert_eq!(
         layer(&read_layers(&s.graph()), 5).print,
@@ -288,20 +296,32 @@ fn no_nulls_and_no_churn() {
         .locked(false)
         .print(LayerOutputState::Never)
         .export(LayerOutputState::WhenVisible);
-    assert!(!s.set_layer_properties(id(4), &same).unwrap().changed);
+    assert!(
+        !s.layers_mut()
+            .set_layer_properties(id(4), &same)
+            .unwrap()
+            .changed
+    );
     let b_same = LayerEdit::new()
         .print(LayerOutputState::WhenVisible)
         .locked(false);
-    assert!(!s.set_layer_properties(id(5), &b_same).unwrap().changed);
-    assert!(s.dirty_set().is_empty());
+    assert!(
+        !s.layers_mut()
+            .set_layer_properties(id(5), &b_same)
+            .unwrap()
+            .changed
+    );
+    assert!(s.revision().dirty_set().is_empty());
     assert_eq!(s.undo_depth(), 0);
 
-    s.set_layer_properties(
-        id(4),
-        &LayerEdit::new().print(LayerOutputState::WhenVisible),
-    )
-    .unwrap();
-    s.set_layer_properties(id(5), &LayerEdit::new().visible_by_default(false))
+    s.layers_mut()
+        .set_layer_properties(
+            id(4),
+            &LayerEdit::new().print(LayerOutputState::WhenVisible),
+        )
+        .unwrap();
+    s.layers_mut()
+        .set_layer_properties(id(5), &LayerEdit::new().visible_by_default(false))
         .unwrap();
     assert_eq!(dirty(&s), vec![3, 4]);
     for n in [3, 4] {
@@ -325,7 +345,7 @@ fn add_layer_with_no_usable_order() {
             "/NotAnArray",
             "<< /Type /OCG /Name (A) >>",
         ]);
-        let new = s.add_layer("B", &LayerEdit::new()).unwrap();
+        let new = s.layers_mut().add_layer("B", &LayerEdit::new()).unwrap();
         let d = default_config(&s);
         assert_eq!(refs(&s, d.get(b"Order").unwrap()), vec![new], "{order}");
         assert!(
@@ -354,7 +374,8 @@ fn a_nameless_layer_is_not_given_a_name() {
         let l = layer(&read, n);
         assert!(!l.name_declared && l.name.is_empty(), "{n}");
         let before = stored(&s, n);
-        s.set_layer_properties(id(n), &LayerEdit::new().locked(true))
+        s.layers_mut()
+            .set_layer_properties(id(n), &LayerEdit::new().locked(true))
             .unwrap();
         assert_eq!(stored(&s, n), before);
         assert!(layer(&read_layers(&s.graph()), n).locked);

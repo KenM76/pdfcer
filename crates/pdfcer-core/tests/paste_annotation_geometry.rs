@@ -81,7 +81,7 @@ fn paste_link(by_reference: bool, dx: f64, dy: f64) -> (EditSession, Vec<f64>, O
         .paste_objects(0, &clip, Matrix::translate(dx, dy))
         .expect("paste");
     assert_eq!(outcome.annotations_pasted, 1);
-    let page = s.page_slots().expect("slots")[0].id;
+    let page = s.revision().page_slots().expect("slots")[0].id;
     let placed = pdfcer_annot::annot::page_annotations(&s.graph(), page);
     assert_eq!(placed.len(), 2, "the source and the paste");
     let id: ObjId = placed.last().and_then(|a| a.id).expect("an id");
@@ -135,7 +135,7 @@ fn a_referenced_quads_array_is_moved_where_it_is_written() {
 fn undoing_the_paste_leaves_the_source_link_alone() {
     let (mut s, _, _) = paste_link(false, 10.0, 10.0);
     assert!(s.undo().is_some());
-    let page = s.page_slots().expect("slots")[0].id;
+    let page = s.revision().page_slots().expect("slots")[0].id;
     let graph = s.graph();
     let placed = pdfcer_annot::annot::page_annotations(&graph, page);
     assert_eq!(placed.len(), 1);

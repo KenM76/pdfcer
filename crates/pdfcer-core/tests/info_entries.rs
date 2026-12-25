@@ -152,7 +152,14 @@ fn a_title_reads_back_from_info_and_dc_title_after_save_and_reopen() {
     );
 
     let mut reopened = session(&saved);
-    assert_eq!(reopened.info_text(InfoField::Title).unwrap().text, "New");
+    assert_eq!(
+        reopened
+            .revision()
+            .info_text(InfoField::Title)
+            .unwrap()
+            .text,
+        "New"
+    );
     // Setting the same value again proves the reopened packet says it too.
     let again = reopened
         .set_info_field(InfoField::Title, Some("New"))

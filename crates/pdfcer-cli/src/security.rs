@@ -107,11 +107,11 @@ pub(crate) fn cmd_encrypt(args: &EncryptCliArgs<'_>) -> u8 {
     let mut settings = EncryptionSettings::new(user, owner);
     settings.permissions = permissions;
     settings.encrypt_metadata = args.encrypt_metadata;
-
+    let save = SaveOptions::identity();
     let result = if args.rekey {
-        session.set_permissions(&settings, &SaveOptions::identity())
+        session.output_mut().set_permissions(&settings, &save)
     } else {
-        session.set_encryption(&settings, &SaveOptions::identity())
+        session.output().set_encryption(&settings, &save)
     };
     let (bytes, _report) = match result {
         Ok(pair) => pair,
@@ -168,7 +168,10 @@ pub(crate) fn cmd_remove_encryption(input: &Path, output: &Path) -> u8 {
         }
     };
     let mut session = EditSession::new(doc);
-    let (bytes, _report) = match session.remove_encryption(&SaveOptions::identity()) {
+    let (bytes, _report) = match session
+        .output_mut()
+        .remove_encryption(&SaveOptions::identity())
+    {
         Ok(pair) => pair,
         Err(err) => {
             eprintln!("pdfcer: remove-encryption refused: {err}");

@@ -286,7 +286,7 @@ fn a_non_finite_angle_is_refused_by_name() {
 #[test]
 fn a_widget_is_refused_and_the_message_names_the_mk_r_mechanism() {
     let mut s = session("forms/demo-form.pdf");
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let id = page_annotations(&s.graph(), slots[0].id)
         .iter()
         .find_map(|a| a.id)
@@ -305,7 +305,7 @@ fn a_widget_is_refused_and_the_message_names_the_mk_r_mechanism() {
 #[test]
 fn rect_differences_are_left_alone_and_reported() {
     let mut s = session("annot/rect-differences-square.pdf");
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let id = page_annotations(&s.graph(), slots[0].id)
         .first()
         .and_then(|a| a.id)
@@ -339,7 +339,7 @@ fn rect_differences_are_left_alone_and_reported() {
 #[test]
 fn a_producers_existing_matrix_survives_the_rotation() {
     let mut s = session("annot/placement-matrix-scale.pdf");
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let id = page_annotations(&s.graph(), slots[0].id)
         .first()
         .and_then(|a| a.id)

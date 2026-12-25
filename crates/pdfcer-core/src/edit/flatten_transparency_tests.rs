@@ -142,7 +142,7 @@ fn overlay_switches_off_the_page_and_leaves_the_rest() {
     assert!(in_content(&s, 1), "page 2 shares the state and keeps it");
     assert_eq!(s.undo_depth(), 1);
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         Some(CommandKind::FlattenTransparency { pages: 1 })
     );
 

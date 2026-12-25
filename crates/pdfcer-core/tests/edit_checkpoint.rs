@@ -32,10 +32,10 @@ fn a_refused_second_verb_rolls_back_the_first() {
     replace(&mut s, "alpha", "gamma");
     s.undo();
     let before = bytes(&s);
-    let (undo, redo) = (s.undo_depth(), s.redo_depth());
+    let (undo, redo) = (s.undo_depth(), s.revision().redo_depth());
     assert_eq!(redo, 1);
 
-    let cp = s.checkpoint();
+    let cp = s.revision().checkpoint();
     replace(&mut s, "beta", "delta");
     assert!(
         s.text_mut()
@@ -45,12 +45,12 @@ fn a_refused_second_verb_rolls_back_the_first() {
             )
             .is_err()
     );
-    let out = s.rollback(cp).unwrap();
+    let out = s.revision_mut().rollback(cp).unwrap();
 
     assert_eq!(out.undone, 1);
     assert_eq!(out.history_lost, 0);
     assert_eq!(bytes(&s), before);
-    assert_eq!((s.undo_depth(), s.redo_depth()), (undo, redo));
+    assert_eq!((s.undo_depth(), s.revision().redo_depth()), (undo, redo));
     s.redo();
     assert!(String::from_utf8_lossy(&bytes(&s)).contains("gamma"));
 }
@@ -59,10 +59,10 @@ fn a_refused_second_verb_rolls_back_the_first() {
 #[test]
 fn no_redo_entry_is_left() {
     let mut s = session();
-    let cp = s.checkpoint();
+    let cp = s.revision().checkpoint();
     replace(&mut s, "alpha", "gamma");
     replace(&mut s, "beta", "delta");
-    assert_eq!(s.rollback(cp).unwrap().undone, 2);
+    assert_eq!(s.revision_mut().rollback(cp).unwrap().undone, 2);
     assert!(!s.can_redo());
     assert!(!s.can_undo());
 }
@@ -73,11 +73,11 @@ fn a_folded_gesture_rolls_back_as_one() {
     let mut s = session();
     replace(&mut s, "alpha", "gamma");
     let before = bytes(&s);
-    let cp = s.checkpoint();
+    let cp = s.revision().checkpoint();
     replace(&mut s, "beta", "delta");
     replace(&mut s, "gamma", "omega");
     assert!(s.coalesce_last(2, pdfcer_core::edit::CommandKind::EditText));
-    assert_eq!(s.rollback(cp).unwrap().undone, 1);
+    assert_eq!(s.revision_mut().rollback(cp).unwrap().undone, 1);
     assert_eq!(bytes(&s), before);
     assert_eq!(s.undo_depth(), 1);
 }
@@ -88,7 +88,9 @@ fn another_sessions_checkpoint_is_refused() {
     let mut s = session();
     replace(&mut s, "alpha", "gamma");
     assert_eq!(
-        s.rollback(other.checkpoint()).unwrap_err(),
+        s.revision_mut()
+            .rollback(other.revision().checkpoint())
+            .unwrap_err(),
         CheckpointError::ForeignSession
     );
     assert_eq!(s.undo_depth(), 1);
@@ -100,11 +102,14 @@ fn another_sessions_checkpoint_is_refused() {
 fn history_changed_under_the_checkpoint_is_refused() {
     let mut s = session();
     replace(&mut s, "alpha", "gamma");
-    let cp = s.checkpoint();
+    let cp = s.revision().checkpoint();
     s.undo();
     replace(&mut s, "beta", "delta");
     let held = bytes(&s);
-    assert_eq!(s.rollback(cp).unwrap_err(), CheckpointError::HistoryChanged);
+    assert_eq!(
+        s.revision_mut().rollback(cp).unwrap_err(),
+        CheckpointError::HistoryChanged
+    );
     assert_eq!(bytes(&s), held);
     assert_eq!(s.undo_depth(), 1);
 }
@@ -120,12 +125,12 @@ fn a_rollback_at_full_depth_restores_the_evicted_history() {
         replace(&mut s, words[i % 2], words[(i + 1) % 2]);
     }
     let before = bytes(&s);
-    let cp = s.checkpoint();
+    let cp = s.revision().checkpoint();
     for _ in 0..3 {
         replace(&mut s, "beta", "delta");
         replace(&mut s, "delta", "beta");
     }
-    let out = s.rollback(cp).unwrap();
+    let out = s.revision_mut().rollback(cp).unwrap();
     assert_eq!((out.undone, out.history_lost), (6, 0));
     assert_eq!(bytes(&s), before);
     assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
@@ -138,13 +143,13 @@ fn a_rollback_at_full_depth_restores_the_evicted_history() {
 fn a_gesture_longer_than_the_bound_is_refused() {
     let mut s = session();
     replace(&mut s, "alpha", "gamma");
-    let cp = s.checkpoint();
+    let cp = s.revision().checkpoint();
     let words = ["beta", "delta"];
     for i in 0..MAX_UNDO_DEPTH + 1 {
         replace(&mut s, words[i % 2], words[(i + 1) % 2]);
     }
     assert_eq!(
-        s.rollback(cp).unwrap_err(),
+        s.revision_mut().rollback(cp).unwrap_err(),
         CheckpointError::GestureEvicted { evicted: 1 }
     );
 }

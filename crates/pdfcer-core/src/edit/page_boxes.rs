@@ -57,7 +57,10 @@ mod tests {
             order,
             [(0, PageBox::Crop), (0, PageBox::Art), (2, PageBox::Trim)]
         );
-        assert_eq!(s.undo_kind(), Some(CommandKind::SetPageBoxes { count: 2 }));
+        assert_eq!(
+            s.revision().undo_kind(),
+            Some(CommandKind::SetPageBoxes { count: 2 })
+        );
         assert_eq!(
             s.pages().unwrap()[0].crop_box,
             rect(36.0, 36.0, 576.0, 756.0)

@@ -224,7 +224,7 @@ fn close(a: f64, b: f64) -> bool {
 fn the_read_model_exposes_vertices_line_and_ink_list() {
     let (s, id) = with_markup(&polygon(QUAD.to_vec()));
     let doc = reload(&s);
-    let slots = s.page_slots().unwrap();
+    let slots = s.revision().page_slots().unwrap();
     let annots = page_annotations(&doc.view(), slots[0].id);
     let a = annots
         .iter()
@@ -717,7 +717,7 @@ fn undo_restores_vertices_rect_and_appearance_on_the_same_object() {
         .insert_annotation_vertex(id, 3, Point::new(50.0, 150.0))
         .unwrap();
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         Some(CommandKind::ReshapeAnnotation {
             edit: VertexEditKind::Inserted
         })

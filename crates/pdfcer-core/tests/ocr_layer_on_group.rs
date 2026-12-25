@@ -53,7 +53,10 @@ fn stream_text(s: &EditSession, id: ObjId) -> String {
 #[test]
 fn the_layer_is_written_on_the_group_and_reports_it() {
     let mut s = session();
-    let group = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
+    let group = s
+        .layers_mut()
+        .add_layer("OCR text", &LayerEdit::new())
+        .unwrap();
     add(&mut s, &OcrLayerOptions::new().on_layer(group)).unwrap();
 
     let layers = s.find_ocr_layers().unwrap();
@@ -74,7 +77,10 @@ fn the_layer_is_written_on_the_group_and_reports_it() {
 #[test]
 fn a_rerun_on_the_group_replaces_the_layer() {
     let mut s = session();
-    let group = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
+    let group = s
+        .layers_mut()
+        .add_layer("OCR text", &LayerEdit::new())
+        .unwrap();
     let opts = OcrLayerOptions::new().on_layer(group);
     add(&mut s, &opts).unwrap();
     add(&mut s, &opts).unwrap();
@@ -86,8 +92,13 @@ fn a_rerun_on_the_group_replaces_the_layer() {
 #[test]
 fn a_group_still_drawn_on_is_not_reported_empty() {
     let mut s = session();
-    let group = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
-    s.set_objects_layer(0, &[0], Some(group)).unwrap();
+    let group = s
+        .layers_mut()
+        .add_layer("OCR text", &LayerEdit::new())
+        .unwrap();
+    s.layers_mut()
+        .set_objects_layer(0, &[0], Some(group))
+        .unwrap();
     add(&mut s, &OcrLayerOptions::new().on_layer(group)).unwrap();
     let layers = s.find_ocr_layers().unwrap();
     let outcome = s.remove_ocr_layer(&layers[0]).unwrap();
@@ -152,10 +163,21 @@ fn add_regions(s: &mut EditSession, opts: &OcrLayerOptions) {
 fn removal_names_each_region_group_and_whether_it_emptied() {
     use pdfcer_ocr::layout::RegionGroup;
     let mut s = session();
-    let whole = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
-    let tables = s.add_layer("OCR tables", &LayerEdit::new()).unwrap();
-    let titles = s.add_layer("OCR titles", &LayerEdit::new()).unwrap();
-    s.set_objects_layer(0, &[0], Some(titles)).unwrap();
+    let whole = s
+        .layers_mut()
+        .add_layer("OCR text", &LayerEdit::new())
+        .unwrap();
+    let tables = s
+        .layers_mut()
+        .add_layer("OCR tables", &LayerEdit::new())
+        .unwrap();
+    let titles = s
+        .layers_mut()
+        .add_layer("OCR titles", &LayerEdit::new())
+        .unwrap();
+    s.layers_mut()
+        .set_objects_layer(0, &[0], Some(titles))
+        .unwrap();
     let opts = OcrLayerOptions::new()
         .on_layer(whole)
         .on_region_layer(RegionGroup::Table, tables)
@@ -185,7 +207,10 @@ fn removal_names_each_region_group_and_whether_it_emptied() {
 fn a_region_group_without_a_whole_layer_group_is_not_reported_as_the_layer_group() {
     use pdfcer_ocr::layout::RegionGroup;
     let mut s = session();
-    let tables = s.add_layer("OCR tables", &LayerEdit::new()).unwrap();
+    let tables = s
+        .layers_mut()
+        .add_layer("OCR tables", &LayerEdit::new())
+        .unwrap();
     add_regions(
         &mut s,
         &OcrLayerOptions::new().on_region_layer(RegionGroup::Table, tables),

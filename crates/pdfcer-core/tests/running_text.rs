@@ -91,7 +91,10 @@ fn a_footer_fills_its_tokens_per_page_as_a_footer_artifact() {
     let out = s.stamp_running_text(&footer).expect("stamps");
     assert_eq!(out.pages, vec![0, 1, 2]);
     assert_eq!(out.first_label, "Page 1 of 3");
-    assert_eq!(s.undo_kind(), Some(CommandKind::StampRunningText));
+    assert_eq!(
+        s.revision().undo_kind(),
+        Some(CommandKind::StampRunningText)
+    );
     let runs = saved_runs(&s);
     for (i, page) in runs.iter().enumerate() {
         let run = find(page, "Page ");
@@ -140,5 +143,5 @@ fn a_bad_request_is_refused_before_anything_is_written() {
         s.stamp_running_text(&t),
         Err(EditError::RunningText(RunningTextError::NoPages))
     ));
-    assert_eq!(s.undo_kind(), None);
+    assert_eq!(s.revision().undo_kind(), None);
 }

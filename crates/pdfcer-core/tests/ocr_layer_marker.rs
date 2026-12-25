@@ -200,7 +200,7 @@ fn removing_a_layer_takes_its_text_and_font_out() {
     let font_name = layer.font_names[0].clone();
 
     s.remove_ocr_layer(layer).expect("removed");
-    assert_eq!(s.undo_kind(), Some(CommandKind::RemoveOcrLayer));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::RemoveOcrLayer));
     assert!(s.find_ocr_layers().expect("walks").is_empty());
 
     let bytes = save(&s);
@@ -243,7 +243,7 @@ fn a_stale_reference_is_refused() {
         matches!(err, OcrLayerError::LayerNotFound { .. }),
         "{err:?}"
     );
-    assert_eq!(s.undo_kind(), Some(CommandKind::AddOcrLayer));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddOcrLayer));
 }
 
 #[test]

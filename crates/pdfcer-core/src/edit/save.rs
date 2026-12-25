@@ -3,26 +3,6 @@
 use super::*;
 
 impl EditSession {
-    /// Compute the dirty set: **what currently differs from the base
-    /// revision**, right now, at save time.
-    ///
-    /// This is the function §11.1 is about, computed by
-    /// [`pdfcer_session::save::dirty_set`]. It never consults the undo
-    /// history; it compares values. An object edited and then undone
-    /// holds a value equal to the base's and is skipped, so it does not
-    /// appear in the update section — which is what makes
-    /// *edit → undo → save* produce a byte-identical file.
-    ///
-    /// Equality uses `Object`'s derived `PartialEq`, and that is correct
-    /// **here specifically**: both sides come from the same retained
-    /// buffer, so a `Stream`'s `ByteSpan` is comparable rather than
-    /// misleading (see [`pdfcer_model::object::equivalent_across_buffers`] for
-    /// the cross-buffer case, which this is not).
-    #[must_use]
-    pub fn dirty_set(&self) -> DirtySet {
-        pdfcer_session::save::dirty_set(&self.core)
-    }
-
     /// Save an incremental update (§7.5.6) and return the bytes.
     ///
     /// pdfcer's default save mode. The dirty set is computed at save time
@@ -78,29 +58,6 @@ impl EditSession {
         pdfcer_session::save::to_full_bytes(&self.core, options)
     }
 
-    /// [`Self::to_full_bytes`], also dropping every §7.5.7 object stream that
-    /// holds an edited or removed object and promoting its other objects to
-    /// file level.
-    ///
-    /// An ordinary full rewrite copies object streams verbatim, so the
-    /// previous value of an edited compressed object survives inside its old
-    /// container. Use this when that value must not survive — after
-    /// [`Self::purge_password_values`]. Objects in untouched containers are
-    /// still copied byte-identical.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::to_full_bytes`].
-    pub fn to_full_bytes_decomposing_containers(
-        &self,
-        options: &SaveOptions,
-    ) -> Result<(Vec<u8>, SaveReport, ContainerDecomposition), WriteError> {
-        if self.redaction_pending {
-            return Err(WriteError::RedactionPending);
-        }
-        pdfcer_redact::verbs::session_state::full_bytes_decomposing_containers(&self.core, options)
-    }
-
     /// Serialise the current session to one full revision, reload it, and run
     /// the redaction removal over it — the non-mutating core shared by the
     /// eager [`apply_redactions`](Self::apply_redactions), the deferred
@@ -118,6 +75,53 @@ impl EditSession {
             &self.core,
             options,
             &self.redact_options,
+        )
+    }
+}
+
+impl Revision<'_> {
+    /// Compute the dirty set: **what currently differs from the base
+    /// revision**, right now, at save time.
+    ///
+    /// This is the function §11.1 is about, computed by
+    /// [`pdfcer_session::save::dirty_set`]. It never consults the undo
+    /// history; it compares values. An object edited and then undone
+    /// holds a value equal to the base's and is skipped, so it does not
+    /// appear in the update section — which is what makes
+    /// *edit → undo → save* produce a byte-identical file.
+    ///
+    /// Equality uses `Object`'s derived `PartialEq`, and that is correct
+    /// **here specifically**: both sides come from the same retained
+    /// buffer, so a `Stream`'s `ByteSpan` is comparable rather than
+    /// misleading (see [`pdfcer_model::object::equivalent_across_buffers`] for
+    /// the cross-buffer case, which this is not).
+    #[must_use]
+    pub fn dirty_set(&self) -> DirtySet {
+        pdfcer_session::save::dirty_set(&self.session.core)
+    }
+    /// [`EditSession::to_full_bytes`], also dropping every §7.5.7 object stream that
+    /// holds an edited or removed object and promoting its other objects to
+    /// file level.
+    ///
+    /// An ordinary full rewrite copies object streams verbatim, so the
+    /// previous value of an edited compressed object survives inside its old
+    /// container. Use this when that value must not survive — after
+    /// [`EditSession::purge_password_values`]. Objects in untouched containers are
+    /// still copied byte-identical.
+    ///
+    /// # Errors
+    ///
+    /// As [`EditSession::to_full_bytes`].
+    pub fn to_full_bytes_decomposing_containers(
+        &self,
+        options: &SaveOptions,
+    ) -> Result<(Vec<u8>, SaveReport, ContainerDecomposition), WriteError> {
+        if self.session.redaction_pending {
+            return Err(WriteError::RedactionPending);
+        }
+        pdfcer_redact::verbs::session_state::full_bytes_decomposing_containers(
+            &self.session.core,
+            options,
         )
     }
 }

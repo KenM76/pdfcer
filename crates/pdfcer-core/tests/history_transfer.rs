@@ -43,14 +43,17 @@ fn edited() -> EditSession {
 fn the_history_arrives_whole_and_saves_identically() {
     let mut a = edited();
     let mut b = session(&base());
-    let out = b.import_history(&a.export_history()).unwrap();
+    let out = b
+        .revision_mut()
+        .import_history(&a.revision().export_history())
+        .unwrap();
     assert_eq!((out.undo_steps, out.redo_steps), (2, 1));
     assert_eq!(
-        b.undo_kinds().collect::<Vec<_>>(),
-        a.undo_kinds().collect::<Vec<_>>()
+        b.revision().undo_kinds().collect::<Vec<_>>(),
+        a.revision().undo_kinds().collect::<Vec<_>>()
     );
     assert_eq!(
-        b.redo_kind(),
+        b.revision().redo_kind(),
         Some(CommandKind::RotatePages {
             count: 1,
             delta: 90
@@ -71,13 +74,13 @@ fn the_history_arrives_whole_and_saves_identically() {
 
 #[test]
 fn a_refusal_changes_nothing() {
-    let history = edited().export_history();
+    let history = edited().revision().export_history();
 
     let mut other_base = base();
     other_base.extend_from_slice(b"\n% another revision\n");
     let mut wrong = session(&other_base);
     assert_eq!(
-        wrong.import_history(&history),
+        wrong.revision_mut().import_history(&history),
         Err(HistoryError::BaseMismatch)
     );
 
@@ -86,39 +89,48 @@ fn a_refusal_changes_nothing() {
         .unwrap();
     let before = saved(&busy);
     assert_eq!(
-        busy.import_history(&history),
+        busy.revision_mut().import_history(&history),
         Err(HistoryError::SessionNotPristine)
     );
     assert_eq!(saved(&busy), before);
 
     let mut fresh = session(&base());
     assert_eq!(
-        fresh.import_history(b"%PDF-1.7"),
+        fresh.revision_mut().import_history(b"%PDF-1.7"),
         Err(HistoryError::NotAHistory)
     );
     for cut in [history.len() - 1, history.len() / 2, 11] {
-        let err = fresh.import_history(&history[..cut]).unwrap_err();
+        let err = fresh
+            .revision_mut()
+            .import_history(&history[..cut])
+            .unwrap_err();
         assert!(
             matches!(err, HistoryError::Malformed { .. }),
             "{cut}: {err:?}"
         );
     }
     assert!(!fresh.can_undo());
-    assert!(fresh.import_history(&history).is_ok(), "still pristine");
+    assert!(
+        fresh.revision_mut().import_history(&history).is_ok(),
+        "still pristine"
+    );
 }
 
 #[test]
 fn an_unknown_command_is_refused_by_name() {
     let mut s = session(&base());
     s.set_info_field(InfoField::Title, Some("x")).unwrap();
-    let history = s.export_history();
+    let history = s.revision().export_history();
     let at = history
         .windows(12)
         .position(|w| w == b"SetInfoField")
         .unwrap();
     let mut renamed = history.clone();
     renamed[at..at + 12].copy_from_slice(b"SetInfoFiele");
-    let err = session(&base()).import_history(&renamed).unwrap_err();
+    let err = session(&base())
+        .revision_mut()
+        .import_history(&renamed)
+        .unwrap_err();
     assert_eq!(
         err,
         HistoryError::UnknownCommand {

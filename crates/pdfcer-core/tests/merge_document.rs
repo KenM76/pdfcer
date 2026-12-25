@@ -219,7 +219,7 @@ fn a_merged_form_arrives_fillable_not_as_orphaned_boxes() {
 fn one_undo_reverses_the_whole_merge_pages_and_fields_together() {
     let src = synthetic_acroform();
     let mut session = blank_session();
-    let pages_before = session.page_slots().expect("pages").len();
+    let pages_before = session.revision().page_slots().expect("pages").len();
     let bytes_before = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save")
@@ -236,7 +236,7 @@ fn one_undo_reverses_the_whole_merge_pages_and_fields_together() {
         "the merge must be exactly ONE undo entry"
     );
     assert_eq!(
-        session.page_slots().expect("pages").len(),
+        session.revision().page_slots().expect("pages").len(),
         pages_before,
         "the pages must be gone"
     );
@@ -558,11 +558,11 @@ fn the_undo_entry_says_merge_not_insert() {
         .expect("merge");
     assert!(
         matches!(
-            session.undo_kind(),
+            session.revision().undo_kind(),
             Some(pdfcer_core::edit::CommandKind::MergeDocument { count: 1 })
         ),
         "the undo entry must name the merge and its page count, got {:?}",
-        session.undo_kind()
+        session.revision().undo_kind()
     );
 }
 
@@ -789,7 +789,7 @@ fn carried_bookmarks_point_at_the_pages_that_actually_arrived() {
     );
 
     let mut session = blank_session();
-    let target_pages = session.page_slots().expect("pages").len();
+    let target_pages = session.revision().page_slots().expect("pages").len();
     assert_eq!(target_pages, 1, "premise: the target has one page");
     session
         .page_ops_mut()

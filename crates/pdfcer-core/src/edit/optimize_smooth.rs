@@ -32,7 +32,7 @@ impl EditSession {
             Vec::new(),
             &mut disclosures,
         )?;
-        self.commit(command);
+        self.revision_mut().commit(command);
         Ok(())
     }
 }

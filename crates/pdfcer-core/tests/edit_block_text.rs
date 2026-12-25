@@ -129,7 +129,7 @@ fn one_undo_restores_the_original_bytes() {
         .edit_block_text(TAGGED, 0, LONGER, &BlockEditOptions::new())
         .expect("edit");
     assert_ne!(full_bytes(&s), original);
-    assert_eq!(s.undo_kinds().len(), 1, "one undo entry");
+    assert_eq!(s.revision().undo_kinds().len(), 1, "one undo entry");
     assert!(matches!(
         s.undo(),
         Some(CommandKind::EditBlockText {
@@ -187,7 +187,7 @@ fn an_unencodable_character_refuses_the_whole_edit_by_name() {
     assert!(matches!(err, BlockEditError::Text(_)), "{err:?}");
     let msg = err.to_string();
     assert!(msg.contains('\u{3A9}') && msg.contains('\u{3042}'), "{msg}");
-    assert_eq!(s.undo_kinds().len(), 0);
+    assert_eq!(s.revision().undo_kinds().len(), 0);
     assert_eq!(full_bytes(&s), original, "the session is unchanged");
 }
 

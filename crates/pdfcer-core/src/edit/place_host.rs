@@ -39,7 +39,7 @@ impl PlaceHost for EditSession {
     }
 
     fn page_slots(&self) -> Result<Vec<PageSlot>, EditError> {
-        Ok(EditSession::page_slots(self)?)
+        Ok(self.revision().page_slots()?)
     }
 
     fn free_xobject_name(&self, page_id: ObjId, slots: &[PageSlot]) -> Vec<u8> {

@@ -674,7 +674,13 @@ fn the_predicate_and_the_refusal_agree() {
 
 /// The dash `page_annotations` reports for annotation `id`.
 fn read_dash(s: &EditSession, id: ObjId) -> Option<BorderDash> {
-    let page = s.page_slots().expect("slots").first().expect("a page").id;
+    let page = s
+        .revision()
+        .page_slots()
+        .expect("slots")
+        .first()
+        .expect("a page")
+        .id;
     pdfcer_annot::annot::page_annotations(&s.graph(), page)
         .into_iter()
         .find(|a| a.id == Some(id))

@@ -143,7 +143,7 @@ fn alpha_in_a_form_without_resources_is_refused_but_width_works() {
         matches!(err, EditError::FormInheritsResources { .. }),
         "{err:?}"
     );
-    assert!(s.undo_kind().is_none(), "nothing committed");
+    assert!(s.revision().undo_kind().is_none(), "nothing committed");
 
     let width = StrokeStyle {
         width: Some(2.0),
@@ -174,7 +174,7 @@ fn a_selection_across_two_forms_is_refused_whole() {
         matches!(err, EditError::FormLeafOutOfRange { .. }),
         "{err:?}"
     );
-    assert!(s.undo_kind().is_none());
+    assert!(s.revision().undo_kind().is_none());
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn nothing_to_set_changes_nothing() {
         .set_object_stroke_style_in_form(0, &[2], &StrokeStyle::default())
         .unwrap();
     assert_eq!(out.paint.refused.len(), 1);
-    assert!(s.undo_kind().is_none());
+    assert!(s.revision().undo_kind().is_none());
 }
 
 /// The request's own case: a Line markup flattened into the page becomes a

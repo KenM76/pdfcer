@@ -177,16 +177,16 @@ fn without_a_language_or_title_those_fixups_refuse_and_the_claim_is_withheld() {
 fn a_malformed_language_tag_is_refused_and_writes_nothing() {
     let mut s = session(TAGGED, &[]);
     for bad in ["en_US", "", "englishlanguage", "en-"] {
-        let err = s.set_document_language(bad).unwrap_err();
+        let err = s.output_mut().set_document_language(bad).unwrap_err();
         assert!(
             matches!(err, EditError::LanguageTagMalformed { .. }),
             "{bad}: {err:?}"
         );
     }
     assert_eq!(s.undo_depth(), 0);
-    assert!(s.set_document_language("de-CH").unwrap());
+    assert!(s.output_mut().set_document_language("de-CH").unwrap());
     assert_eq!(s.document_language().as_deref(), Some("de-CH"));
-    assert!(!s.set_document_language("de-CH").unwrap());
+    assert!(!s.output_mut().set_document_language("de-CH").unwrap());
     assert_eq!(s.undo(), Some(CommandKind::SetDocumentLanguage));
     assert_eq!(s.document_language(), None);
 }
@@ -195,11 +195,11 @@ fn a_malformed_language_tag_is_refused_and_writes_nothing() {
 fn display_doc_title_never_invents_a_title() {
     let mut s = session(TAGGED, &[]);
     assert!(matches!(
-        s.set_display_doc_title(None),
+        s.output_mut().set_display_doc_title(None),
         Err(EditError::DocumentTitleMissing)
     ));
     assert!(matches!(
-        s.set_display_doc_title(Some("   ")),
+        s.output_mut().set_display_doc_title(Some("   ")),
         Err(EditError::DocumentTitleMissing)
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -215,7 +215,7 @@ fn display_doc_title_uses_an_existing_dc_title_and_edits_only_the_catalog() {
     ];
     let original = bytes(TAGGED, &over);
     let mut s = EditSession::new(Document::from_bytes(original.clone()).unwrap());
-    let outcome = s.set_display_doc_title(None).unwrap();
+    let outcome = s.output_mut().set_display_doc_title(None).unwrap();
     assert_eq!(outcome.source, DocTitleSource::Existing);
     assert!(outcome.changed && !outcome.packet_created);
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
@@ -233,13 +233,19 @@ fn display_doc_title_uses_an_existing_dc_title_and_edits_only_the_catalog() {
 #[test]
 fn a_supplied_title_creates_the_packet_and_the_info_title() {
     let mut s = session(TAGGED, &[]);
-    let outcome = s.set_display_doc_title(Some("Quarterly")).unwrap();
+    let outcome = s
+        .output_mut()
+        .set_display_doc_title(Some("Quarterly"))
+        .unwrap();
     assert_eq!(outcome.source, DocTitleSource::Supplied);
     assert!(outcome.packet_created);
     let packet = pdfcer_preflight::claim::catalog_xmp(&s.view()).unwrap();
     assert!(String::from_utf8_lossy(&packet).contains("Quarterly"));
     assert_eq!(
-        s.info_text(crate::edit::InfoField::Title).unwrap().text,
+        s.revision()
+            .info_text(crate::edit::InfoField::Title)
+            .unwrap()
+            .text,
         "Quarterly"
     );
     assert_eq!(s.undo_depth(), 1);
@@ -253,10 +259,12 @@ fn a_supplied_title_creates_the_packet_and_the_info_title() {
 #[test]
 fn identification_is_withheld_while_content_is_untagged() {
     let mut s = session(&format!("0 0 1 1 re f {TAGGED}"), &[]);
-    s.set_document_language("en").unwrap();
-    s.set_display_doc_title(Some("A square")).unwrap();
+    s.output_mut().set_document_language("en").unwrap();
+    s.output_mut()
+        .set_display_doc_title(Some("A square"))
+        .unwrap();
     let depth = s.undo_depth();
-    match s.write_pdfua_identification(PdfuaPart::Ua1) {
+    match s.output_mut().write_pdfua_identification(PdfuaPart::Ua1) {
         Err(EditError::PdfuaIdentificationWithheld { part: 1, reasons }) => {
             assert!(
                 reasons.iter().any(|r| r.starts_with("PUI-01-005")),
@@ -267,14 +275,22 @@ fn identification_is_withheld_while_content_is_untagged() {
     }
     assert_eq!(s.undo_depth(), depth);
     s.mark_untagged_as_artifacts(&[]).unwrap();
-    match s.write_pdfua_identification(PdfuaPart::Ua2) {
+    match s.output_mut().write_pdfua_identification(PdfuaPart::Ua2) {
         Err(EditError::PdfuaIdentificationWithheld { reasons, .. }) => {
             assert!(reasons.iter().any(|r| r.contains("PDF 2.0")), "{reasons:?}");
         }
         other => panic!("a PDF 1.7 file must not claim PDF/UA-2: {other:?}"),
     }
-    assert!(s.write_pdfua_identification(PdfuaPart::Ua1).unwrap());
-    assert!(!s.write_pdfua_identification(PdfuaPart::Ua1).unwrap());
+    assert!(
+        s.output_mut()
+            .write_pdfua_identification(PdfuaPart::Ua1)
+            .unwrap()
+    );
+    assert!(
+        !s.output_mut()
+            .write_pdfua_identification(PdfuaPart::Ua1)
+            .unwrap()
+    );
     let packet = pdfcer_preflight::claim::catalog_xmp(&s.view()).unwrap();
     let text = String::from_utf8_lossy(&packet).into_owned();
     assert!(text.contains(">1</pdfuaid:part>"), "{text}");
@@ -284,9 +300,15 @@ fn identification_is_withheld_while_content_is_untagged() {
 #[test]
 fn ua2_identification_carries_rev_2024() {
     let mut s = session_for(PdfuaPart::Ua2, TAGGED);
-    s.set_document_language("en").unwrap();
-    s.set_display_doc_title(Some("A square")).unwrap();
-    assert!(s.write_pdfua_identification(PdfuaPart::Ua2).unwrap());
+    s.output_mut().set_document_language("en").unwrap();
+    s.output_mut()
+        .set_display_doc_title(Some("A square"))
+        .unwrap();
+    assert!(
+        s.output_mut()
+            .write_pdfua_identification(PdfuaPart::Ua2)
+            .unwrap()
+    );
     let packet = pdfcer_preflight::claim::catalog_xmp(&s.view()).unwrap();
     let text = String::from_utf8_lossy(&packet).into_owned();
     assert!(text.contains(">2</pdfuaid:part>"), "{text}");
@@ -474,13 +496,22 @@ fn tab_order_sets_structure_order_on_annotated_pages_only() {
                 /Contents 4 0 R /StructParents 0 /Annots [10 0 R] >>";
     let annot = "<< /Type /Annot /Subtype /Square /Rect [0 0 5 5] >>";
     let mut s = session(TAGGED, &[(3, page.to_owned()), (10, annot.to_owned())]);
-    assert_eq!(s.set_pdfua_tab_order(PdfuaPart::Ua1).unwrap(), vec![0]);
+    assert_eq!(
+        s.output_mut().set_pdfua_tab_order(PdfuaPart::Ua1).unwrap(),
+        vec![0]
+    );
     assert_eq!(s.undo_depth(), 1);
-    assert!(s.set_pdfua_tab_order(PdfuaPart::Ua1).unwrap().is_empty());
+    assert!(
+        s.output_mut()
+            .set_pdfua_tab_order(PdfuaPart::Ua1)
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(s.undo(), Some(CommandKind::SetPdfuaTabOrder));
     let mut plain = session(TAGGED, &[]);
     assert!(
         plain
+            .output_mut()
             .set_pdfua_tab_order(PdfuaPart::Ua1)
             .unwrap()
             .is_empty()

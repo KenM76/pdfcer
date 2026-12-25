@@ -87,7 +87,10 @@ fn an_ocr_rerun_replaces_the_added_text() {
 #[test]
 fn added_text_on_a_group_keeps_the_marker_outermost() {
     let mut s = EditSession::new(plain());
-    let group = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
+    let group = s
+        .layers_mut()
+        .add_layer("OCR text", &LayerEdit::new())
+        .unwrap();
     s.text_mut()
         .add_text(&missed_word().on_layer(group))
         .unwrap();

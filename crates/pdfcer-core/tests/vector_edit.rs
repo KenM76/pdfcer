@@ -154,7 +154,7 @@ fn move_object_relocates_only_that_object_and_only_the_content_stream() {
     assert_eq!(first_start(line), Point::new(50.0, 50.0));
 
     s.objects_mut().move_object(0, idx, 30.0, -20.0).unwrap();
-    assert_eq!(s.undo_kind(), Some(CommandKind::MoveObject));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::MoveObject));
 
     let out = save(&s);
     // R46 content-identity: exactly the one content stream changed.
@@ -234,7 +234,7 @@ fn delete_object_removes_it_and_leaves_the_rest_verbatim() {
     let mut s = session(&base);
     // Delete object 0 (the stroked line).
     s.objects_mut().delete_object(0, 0).unwrap();
-    assert_eq!(s.undo_kind(), Some(CommandKind::DeleteObject));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::DeleteObject));
 
     let out = save(&s);
     assert_only_the_named_objects_changed(&base, &out, &[cid]);
@@ -304,7 +304,7 @@ fn move_node_relocates_one_anchor_only() {
     s.nodes_mut()
         .move_node(0, 0, 1, Point::new(200.0, 100.0))
         .unwrap();
-    assert_eq!(s.undo_kind(), Some(CommandKind::MoveNode));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::MoveNode));
 
     let out = save(&s);
     assert_only_the_named_objects_changed(&base, &out, &[cid]);

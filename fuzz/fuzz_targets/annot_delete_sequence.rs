@@ -283,7 +283,7 @@ const MAX_CUT_TARGETS: usize = 4;
 /// stale list would only ever exercise the `AnnotationNotFound` refusal —
 /// which is the failure mode the sibling target records having had to fix.
 fn annotation_ids(session: &EditSession) -> Vec<ObjId> {
-    let Ok(slots) = session.page_slots() else {
+    let Ok(slots) = session.revision().page_slots() else {
         return Vec::new();
     };
     let graph = session.graph();
@@ -306,7 +306,7 @@ fn annotation_ids(session: &EditSession) -> Vec<ObjId> {
 /// The annotation ids on one page, in `/Annots` order — the index space
 /// `cut_selection` addresses.
 fn page_annotation_ids(session: &EditSession, page_index: usize) -> Vec<ObjId> {
-    let Ok(slots) = session.page_slots() else {
+    let Ok(slots) = session.revision().page_slots() else {
         return Vec::new();
     };
     let Some(slot) = slots.get(page_index) else {
@@ -466,7 +466,11 @@ fuzz_target!(|data: &[u8]| {
             // decomposition per iteration would spend the whole budget
             // re-parsing content streams `vector_decompose` already fuzzes.
             _ => {
-                let page_count = session.page_slots().map(|s| s.len()).unwrap_or(0);
+                let page_count = session
+                    .revision()
+                    .page_slots()
+                    .map(|s| s.len())
+                    .unwrap_or(0);
                 if page_count == 0 {
                     continue;
                 }

@@ -73,7 +73,7 @@ pub(crate) fn cmd_set_page_labels(a: &SetPageLabelsArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let count = match session.page_slots() {
+    let count = match session.revision().page_slots() {
         Ok(slots) => slots.len(),
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", a.input.display());

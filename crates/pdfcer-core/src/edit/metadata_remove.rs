@@ -20,6 +20,7 @@ impl MetadataRemoveHost for EditSession {
                 .map_err(text),
             Target::Attachment(key) => self.attachments_mut().detach_file(key).map_err(text),
             Target::Layer(id) => self
+                .layers_mut()
                 .delete_layer(*id, LayerContentPolicy::RemoveContent)
                 .map(drop)
                 .map_err(text),

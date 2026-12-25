@@ -57,7 +57,7 @@ fn doc() -> Document {
 fn saved(session: &EditSession) -> Document {
     let bytes = save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("full rewrite")

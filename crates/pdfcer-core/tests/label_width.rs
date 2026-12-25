@@ -100,7 +100,11 @@ fn a_footer_wider_than_a_narrow_page_is_refused_at_every_alignment() {
             }
         );
         assert!(e.to_string().contains("page 1"), "{e}");
-        assert_eq!(s.undo_kind(), None, "{align:?} committed something");
+        assert_eq!(
+            s.revision().undo_kind(),
+            None,
+            "{align:?} committed something"
+        );
     }
 }
 
@@ -109,7 +113,10 @@ fn the_same_footer_on_a_letter_page_stamps() {
     for align in ALIGNS {
         let mut s = pages(&[(612, 792, 0)]);
         s.stamp_running_text(&footer(FORTY, align)).expect("fits");
-        assert_eq!(s.undo_kind(), Some(CommandKind::StampRunningText));
+        assert_eq!(
+            s.revision().undo_kind(),
+            Some(CommandKind::StampRunningText)
+        );
     }
 }
 
@@ -125,7 +132,7 @@ fn the_first_page_that_overflows_is_named_with_its_filled_line() {
         panic!("{e:?}");
     };
     assert_eq!(*line, format!("{FORTY} 2"));
-    assert_eq!(s.undo_kind(), None);
+    assert_eq!(s.revision().undo_kind(), None);
 }
 
 #[test]
@@ -136,7 +143,7 @@ fn a_rotated_page_is_measured_across_its_displayed_width() {
         .stamp_running_text(&footer(FORTY, RunningTextAlign::Center))
         .unwrap_err();
     assert_eq!(too_wide_page(&e), 1);
-    assert_eq!(s.undo_kind(), None);
+    assert_eq!(s.revision().undo_kind(), None);
 }
 
 #[test]
@@ -151,11 +158,11 @@ fn bates_labels_get_the_same_checks() {
         let e = s.stamp_bates(&bates(position), 1).unwrap_err();
         assert_eq!(too_wide_page(&e), 1, "{position:?}");
         assert!(e.to_string().contains("page 1"), "{e}");
-        assert_eq!(s.undo_kind(), None);
+        assert_eq!(s.revision().undo_kind(), None);
 
         let mut wide = pages(&[(612, 792, 0)]);
         wide.stamp_bates(&bates(position), 1).expect("fits");
-        assert_eq!(wide.undo_kind(), Some(CommandKind::StampBates));
+        assert_eq!(wide.revision().undo_kind(), Some(CommandKind::StampBates));
     }
 
     let mut two = pages(&[(612, 792, 0), (120, 300, 0)]);
@@ -167,12 +174,12 @@ fn bates_labels_get_the_same_checks() {
         panic!("{e:?}");
     };
     assert_eq!(*label, format!("{}000002", &FORTY[..34]));
-    assert_eq!(two.undo_kind(), None);
+    assert_eq!(two.revision().undo_kind(), None);
 
     let mut rotated = pages(&[(300, 120, 90)]);
     let e = rotated
         .stamp_bates(&bates(BatesPosition::TopCenter), 1)
         .unwrap_err();
     assert_eq!(too_wide_page(&e), 1);
-    assert_eq!(rotated.undo_kind(), None);
+    assert_eq!(rotated.revision().undo_kind(), None);
 }

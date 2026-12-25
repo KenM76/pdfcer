@@ -63,7 +63,7 @@ fn placed(spec: &ThreeDSpec) -> (EditSession, ObjId) {
 fn saved(session: &EditSession) -> Vec<u8> {
     save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("full rewrite")

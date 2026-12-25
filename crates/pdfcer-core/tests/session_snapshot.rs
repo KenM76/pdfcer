@@ -71,7 +71,7 @@ fn stamp(s: &mut EditSession, text: &str) {
 fn a_snapshot_sees_unsaved_edits_and_not_later_ones() {
     let mut s = session();
     stamp(&mut s, "Before");
-    let snap = s.snapshot();
+    let snap = s.revision().snapshot();
     stamp(&mut s, "After");
 
     let seen = texts(&snap);
@@ -87,7 +87,7 @@ fn a_snapshot_sees_unsaved_edits_and_not_later_ones() {
 #[test]
 fn edits_to_a_snapshot_do_not_reach_the_original() {
     let mut s = session();
-    let mut snap = s.snapshot();
+    let mut snap = s.revision().snapshot();
     stamp(&mut snap, "Fork");
     assert!(!texts(&s).iter().any(|t| t == "Fork"));
     assert!(texts(&snap).iter().any(|t| t == "Fork"));

@@ -189,20 +189,20 @@ fn the_encryption_writers_refuse_while_a_redaction_is_staged() {
     // The redaction guard fires FIRST, before AlreadyEncrypted/NotEncrypted, so
     // all three refuse by name on this (unencrypted) staged session.
     assert!(matches!(
-        session.set_encryption(&settings, &opts),
+        session.output().set_encryption(&settings, &opts),
         Err(EncryptError::RedactionPending)
     ));
     assert!(matches!(
-        session.set_permissions(&settings, &opts),
+        session.output_mut().set_permissions(&settings, &opts),
         Err(EncryptError::RedactionPending)
     ));
     assert!(matches!(
-        session.remove_encryption(&opts),
+        session.output_mut().remove_encryption(&opts),
         Err(EncryptError::RedactionPending)
     ));
 
     // Cancel, and the guard lifts (set_encryption now reaches its real logic and
     // succeeds on the unencrypted doc).
     session.redaction_mut().cancel_pending_redaction();
-    assert!(session.set_encryption(&settings, &opts).is_ok());
+    assert!(session.output().set_encryption(&settings, &opts).is_ok());
 }

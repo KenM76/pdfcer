@@ -93,11 +93,11 @@ fn a_new_label_keeps_size_colour_comment_and_identity() {
 #[test]
 fn a_relabel_is_one_undo() {
     let (mut s, id) = placed();
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     s.annotations_mut()
         .set_stamp_label(id, "VOID")
         .expect("relabel");
-    assert_eq!(s.undo_kinds().len(), depth + 1);
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!(s.undo(), Some(CommandKind::SetTextAnnotStyle));
     assert_eq!(label_and_size(&s, id).0, "CHECKED");
 }
@@ -158,12 +158,12 @@ fn clear_restores_the_stamp_names_default_words() {
 #[test]
 fn a_blank_label_is_refused_and_nothing_changes() {
     let (mut s, id) = placed();
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     for blank in ["", "   "] {
         let err = s.annotations_mut().set_stamp_label(id, blank).unwrap_err();
         assert!(matches!(err, EditError::StampLabelEmpty { .. }), "{err:?}");
     }
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 }
 
 #[test]

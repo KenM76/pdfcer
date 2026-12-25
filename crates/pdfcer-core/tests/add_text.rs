@@ -254,22 +254,22 @@ fn session_add_text_is_one_undoable_command_that_restores_the_original() {
     assert_eq!(report.base_font, "Helvetica");
 
     // One undo-able command of the AddText kind.
-    assert_eq!(session.undo_kind(), Some(CommandKind::AddText));
+    assert_eq!(session.revision().undo_kind(), Some(CommandKind::AddText));
     // Before undo, the save-time diff is non-empty (page dict + 2 new objects).
-    assert!(!session.dirty_set().is_empty());
+    assert!(!session.revision().dirty_set().is_empty());
 
     // Undo removes the created objects and restores the page dict to its base
     // value -> the diff is empty -> a save would be byte-identical.
     assert_eq!(session.undo(), Some(CommandKind::AddText));
     assert!(
-        session.dirty_set().is_empty(),
+        session.revision().dirty_set().is_empty(),
         "undo must restore the byte-identical original (empty dirty set)"
     );
-    assert!(!session.dirty_set().changes_content());
+    assert!(!session.revision().dirty_set().changes_content());
 
     // Redo re-applies the same command.
     assert_eq!(session.redo(), Some(CommandKind::AddText));
-    assert!(!session.dirty_set().is_empty());
+    assert!(!session.revision().dirty_set().is_empty());
 }
 
 // ===================================================================
@@ -451,15 +451,15 @@ fn boxed_session_add_is_one_undoable_command_restoring_the_original() {
     assert!(report.wrapped_lines.unwrap() >= 2, "it wrapped");
 
     // The SAME single undo-able AddText command as the point path.
-    assert_eq!(session.undo_kind(), Some(CommandKind::AddText));
-    assert!(!session.dirty_set().is_empty());
+    assert_eq!(session.revision().undo_kind(), Some(CommandKind::AddText));
+    assert!(!session.revision().dirty_set().is_empty());
     assert_eq!(session.undo(), Some(CommandKind::AddText));
     assert!(
-        session.dirty_set().is_empty(),
+        session.revision().dirty_set().is_empty(),
         "undo restores the byte-identical original (empty dirty set)"
     );
     assert_eq!(session.redo(), Some(CommandKind::AddText));
-    assert!(!session.dirty_set().is_empty());
+    assert!(!session.revision().dirty_set().is_empty());
 }
 
 #[test]

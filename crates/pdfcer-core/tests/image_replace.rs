@@ -92,11 +92,11 @@ fn close(a: f64, b: f64) -> bool {
 fn a_stretched_replacement_keeps_the_ctm_and_the_stacking() {
     let mut s = session();
     let before = reopened(&s);
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let out = s
         .replace_image(0, 1, &picture("rgb8.png"), ImageFit::Stretch)
         .unwrap();
-    assert_eq!(s.undo_kinds().len(), depth + 1);
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!(out.replaced, Some(OLD_IMAGE));
     assert!(!out.disclosures.letterboxed);
 
@@ -161,7 +161,7 @@ fn an_inline_image_becomes_an_xobject() {
 #[test]
 fn paths_forms_and_bad_indices_are_refused() {
     let mut s = session();
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let img = picture("rgb8.png");
     for (index, want) in [(0, "path"), (3, "form")] {
         let err = s
@@ -177,5 +177,5 @@ fn paths_forms_and_bad_indices_are_refused() {
         s.replace_image(5, 1, &img, ImageFit::Contain).unwrap_err(),
         EditError::PageOutOfRange { .. }
     ));
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 }

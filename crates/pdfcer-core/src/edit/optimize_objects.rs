@@ -48,6 +48,7 @@ impl EditSession {
         for item in own {
             let result = match item.object {
                 DiscardObject::FlattenLayers => self
+                    .layers_mut()
                     .delete_layer(item.owner, LayerContentPolicy::KeepUnlayered)
                     .map(drop),
                 DiscardObject::SmoothLines => self.smooth_page(item.owner, smooth_tolerance),

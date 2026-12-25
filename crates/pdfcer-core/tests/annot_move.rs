@@ -64,7 +64,7 @@ fn session(rel: &str) -> EditSession {
 }
 
 fn annot_id_at(s: &EditSession, index: usize) -> ObjId {
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     page_annotations(&s.graph(), slots[0].id)
         .get(index)
         .and_then(|a| a.id)

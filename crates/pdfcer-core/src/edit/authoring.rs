@@ -13,114 +13,6 @@ impl EditSession {
             })
     }
 
-    /// Set the `/QuadPoints` corner order this session authors text markup in
-    /// (§12.5.6.10, ambiguity `QP-A1`).
-    ///
-    /// # Why it exists
-    ///
-    /// `Settings::quad_point_order` must be read by something (R83,
-    /// `tools/check-settings-consumed.py`): the session passes the operator's
-    /// choice to `annot_author::build_appearance_with` rather than the
-    /// default. A setting that does nothing breaks its promise silently.
-    ///
-    /// # What it changes, and what it deliberately does not
-    ///
-    /// Only the `/QuadPoints` ARRAY in the annotation dictionary. The baked
-    /// `/AP` content stream is byte-identical under both orders — the quads
-    /// are drawn from the same four corners either way — so switching this
-    /// cannot change how the markup looks in a reader that honours the
-    /// appearance. It changes what a consumer that **re-derives geometry from
-    /// `/QuadPoints`** sees, which is precisely the population the ambiguity is
-    /// about.
-    ///
-    /// The two orders differ only in the last two corners: reading order ends
-    /// `LL, LR`, the counterclockwise walk §12.5.6.10 describes ends `LR, LL`.
-    /// Getting it wrong draws a bow-tie, because swapping the bottom pair
-    /// crosses the edges.
-    ///
-    /// # Existing annotations are NOT rewritten
-    ///
-    /// This governs what the session AUTHORS from now on. It does not sweep
-    /// the document — a preference change is not an edit, and rewriting every
-    /// markup annotation in a file because one moved is exactly the kind of
-    /// unrequested normalisation `ARCHITECTURE.md` §5 forbids. A markup
-    /// annotation restyled through [`annotations_mut().set_markup_style`](crate::edit::EditSession::annotations_mut) IS regenerated
-    /// and picks up the current order at that point, which is correct: that
-    /// call is already rewriting the keys authoring owns.
-    pub const fn set_quad_point_order(&mut self, order: QuadPointOrder) {
-        self.quad_point_order = order;
-    }
-
-    /// Choose which reading of `/Tabs /W`'s second pass
-    /// [`page_ops().page_tab_sequence`](crate::edit::EditSession::page_ops) applies — spec ambiguity `TAB-A1`.
-    ///
-    /// ISO 32000-2 describes that pass twice and differently: Table 31 says
-    /// the non-widget tail follows in `/Annots` order, §12.5.1 says it
-    /// follows in row order. See [`WidgetTabTail`] for the measurement of
-    /// the errata channels and why the default is Table 31's.
-    ///
-    /// **Setting this never suppresses the disclosure.** A `/W` page's
-    /// [`TabSequence::notes`] names the contradiction and the reading
-    /// applied whichever way this is set — the operator is choosing a
-    /// reading, not choosing to stop being told there are two.
-    pub const fn set_widget_tab_tail(&mut self, tail: WidgetTabTail) {
-        self.widget_tab_tail = tail;
-    }
-
-    /// Which reading of `/Tabs /W`'s second pass this session applies.
-    #[must_use]
-    pub const fn widget_tab_tail(&self) -> WidgetTabTail {
-        self.widget_tab_tail
-    }
-
-    /// Choose whether `/DS` or `/DA` supplies the font, size and colour of
-    /// a rich-text run that sets none itself, when drawing a rich-text
-    /// field's appearance — spec ambiguity RT-A6, which ISO 32000-1 leaves
-    /// open. A run's own style wins under either. See
-    /// [`RichStylePrecedence`].
-    pub const fn set_rich_style_precedence(&mut self, precedence: RichStylePrecedence) {
-        self.rich_style_precedence = precedence;
-    }
-
-    /// Which of `/DS` and `/DA` this session's rich-text appearances put
-    /// first.
-    #[must_use]
-    pub const fn rich_style_precedence(&self) -> RichStylePrecedence {
-        self.rich_style_precedence
-    }
-
-    /// Set how far apart two annotations' leading edges may be and still
-    /// count as one row (or column) under `/Tabs /R` or `/C`, in points.
-    ///
-    /// Clamped to [`MIN_TAB_ROW_TOLERANCE`]..=[`MAX_TAB_ROW_TOLERANCE`]; a
-    /// non-finite value leaves the current tolerance alone rather than
-    /// poisoning every subsequent comparison with a `NaN` that makes no two
-    /// annotations ever share a row.
-    ///
-    /// §12.5.1 states no tolerance at all, which is why this is adjustable
-    /// rather than a constant: the number is pdfcer's, so an operator whose
-    /// forms disagree with it needs somewhere to say so. Whatever it is set
-    /// to is named in the [`TabSequence::notes`] of every row- or
-    /// column-ordered page.
-    pub const fn set_tab_row_tolerance(&mut self, points: f64) {
-        if points.is_finite() {
-            self.tab_row_tolerance = points.clamp(MIN_TAB_ROW_TOLERANCE, MAX_TAB_ROW_TOLERANCE);
-        }
-    }
-
-    /// The row/column grouping tolerance this session derives tab order
-    /// with, in points.
-    #[must_use]
-    pub const fn tab_row_tolerance(&self) -> f64 {
-        self.tab_row_tolerance
-    }
-
-    /// The `/QuadPoints` corner order this session is authoring in.
-    #[must_use]
-    pub const fn quad_point_order(&self) -> QuadPointOrder {
-        self.quad_point_order
-    }
-
     /// A read view of the document **as the operator currently has it**:
     /// the base revision with every unsaved edit applied.
     ///
@@ -675,5 +567,112 @@ impl EditSession {
             img,
             objects,
         )?)
+    }
+}
+
+impl SessionSettings<'_> {
+    /// The `/QuadPoints` corner order this session is authoring in.
+    #[must_use]
+    pub const fn quad_point_order(&self) -> QuadPointOrder {
+        self.session.quad_point_order
+    }
+    /// Which reading of `/Tabs /W`'s second pass this session applies.
+    #[must_use]
+    pub const fn widget_tab_tail(&self) -> WidgetTabTail {
+        self.session.widget_tab_tail
+    }
+    /// Which of `/DS` and `/DA` this session's rich-text appearances put
+    /// first.
+    #[must_use]
+    pub const fn rich_style_precedence(&self) -> RichStylePrecedence {
+        self.session.rich_style_precedence
+    }
+    /// The row/column grouping tolerance this session derives tab order
+    /// with, in points.
+    #[must_use]
+    pub const fn tab_row_tolerance(&self) -> f64 {
+        self.session.tab_row_tolerance
+    }
+}
+
+impl SessionSettingsMut<'_> {
+    /// Set the `/QuadPoints` corner order this session authors text markup in
+    /// (§12.5.6.10, ambiguity `QP-A1`).
+    ///
+    /// # Why it exists
+    ///
+    /// `Settings::quad_point_order` must be read by something (R83,
+    /// `tools/check-settings-consumed.py`): the session passes the operator's
+    /// choice to `annot_author::build_appearance_with` rather than the
+    /// default. A setting that does nothing breaks its promise silently.
+    ///
+    /// # What it changes, and what it deliberately does not
+    ///
+    /// Only the `/QuadPoints` ARRAY in the annotation dictionary. The baked
+    /// `/AP` content stream is byte-identical under both orders — the quads
+    /// are drawn from the same four corners either way — so switching this
+    /// cannot change how the markup looks in a reader that honours the
+    /// appearance. It changes what a consumer that **re-derives geometry from
+    /// `/QuadPoints`** sees, which is precisely the population the ambiguity is
+    /// about.
+    ///
+    /// The two orders differ only in the last two corners: reading order ends
+    /// `LL, LR`, the counterclockwise walk §12.5.6.10 describes ends `LR, LL`.
+    /// Getting it wrong draws a bow-tie, because swapping the bottom pair
+    /// crosses the edges.
+    ///
+    /// # Existing annotations are NOT rewritten
+    ///
+    /// This governs what the session AUTHORS from now on. It does not sweep
+    /// the document — a preference change is not an edit, and rewriting every
+    /// markup annotation in a file because one moved is exactly the kind of
+    /// unrequested normalisation `ARCHITECTURE.md` §5 forbids. A markup
+    /// annotation restyled through [`annotations_mut().set_markup_style`](crate::edit::EditSession::annotations_mut) IS regenerated
+    /// and picks up the current order at that point, which is correct: that
+    /// call is already rewriting the keys authoring owns.
+    pub const fn set_quad_point_order(&mut self, order: QuadPointOrder) {
+        self.session.quad_point_order = order;
+    }
+    /// Choose which reading of `/Tabs /W`'s second pass
+    /// [`page_ops().page_tab_sequence`](crate::edit::EditSession::page_ops) applies — spec ambiguity `TAB-A1`.
+    ///
+    /// ISO 32000-2 describes that pass twice and differently: Table 31 says
+    /// the non-widget tail follows in `/Annots` order, §12.5.1 says it
+    /// follows in row order. See [`WidgetTabTail`] for the measurement of
+    /// the errata channels and why the default is Table 31's.
+    ///
+    /// **Setting this never suppresses the disclosure.** A `/W` page's
+    /// [`TabSequence::notes`] names the contradiction and the reading
+    /// applied whichever way this is set — the operator is choosing a
+    /// reading, not choosing to stop being told there are two.
+    pub const fn set_widget_tab_tail(&mut self, tail: WidgetTabTail) {
+        self.session.widget_tab_tail = tail;
+    }
+    /// Choose whether `/DS` or `/DA` supplies the font, size and colour of
+    /// a rich-text run that sets none itself, when drawing a rich-text
+    /// field's appearance — spec ambiguity RT-A6, which ISO 32000-1 leaves
+    /// open. A run's own style wins under either. See
+    /// [`RichStylePrecedence`].
+    pub const fn set_rich_style_precedence(&mut self, precedence: RichStylePrecedence) {
+        self.session.rich_style_precedence = precedence;
+    }
+    /// Set how far apart two annotations' leading edges may be and still
+    /// count as one row (or column) under `/Tabs /R` or `/C`, in points.
+    ///
+    /// Clamped to [`MIN_TAB_ROW_TOLERANCE`]..=[`MAX_TAB_ROW_TOLERANCE`]; a
+    /// non-finite value leaves the current tolerance alone rather than
+    /// poisoning every subsequent comparison with a `NaN` that makes no two
+    /// annotations ever share a row.
+    ///
+    /// §12.5.1 states no tolerance at all, which is why this is adjustable
+    /// rather than a constant: the number is pdfcer's, so an operator whose
+    /// forms disagree with it needs somewhere to say so. Whatever it is set
+    /// to is named in the [`TabSequence::notes`] of every row- or
+    /// column-ordered page.
+    pub const fn set_tab_row_tolerance(&mut self, points: f64) {
+        if points.is_finite() {
+            self.session.tab_row_tolerance =
+                points.clamp(MIN_TAB_ROW_TOLERANCE, MAX_TAB_ROW_TOLERANCE);
+        }
     }
 }

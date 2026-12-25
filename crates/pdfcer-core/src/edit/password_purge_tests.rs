@@ -73,7 +73,8 @@ fn purge_session(bytes: Vec<u8>) -> EditSession {
 }
 
 fn full(s: &EditSession) -> Vec<u8> {
-    s.to_full_bytes_decomposing_containers(&SaveOptions::identity())
+    s.revision()
+        .to_full_bytes_decomposing_containers(&SaveOptions::identity())
         .unwrap()
         .0
 }
@@ -190,6 +191,7 @@ fn a_value_compressed_in_an_object_stream_needs_the_decomposing_save() {
         "fixture premise: the stale container survives"
     );
     let (bytes, _, dec) = s
+        .revision()
         .to_full_bytes_decomposing_containers(&SaveOptions::identity())
         .unwrap();
     assert_eq!(dec.containers, 1);

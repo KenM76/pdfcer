@@ -431,7 +431,7 @@ fn disagreeing() -> Document {
 fn the_style_string_wins_over_the_default_appearance_by_default() {
     let mut s = EditSession::new(disagreeing());
     assert_eq!(
-        s.rich_style_precedence(),
+        s.settings().rich_style_precedence(),
         RichStylePrecedence::RichStyleFirst
     );
     s.regenerate_appearances().unwrap();
@@ -448,7 +448,8 @@ fn the_style_string_wins_over_the_default_appearance_by_default() {
 #[test]
 fn the_default_appearance_can_be_put_first() {
     let mut s = EditSession::new(disagreeing());
-    s.set_rich_style_precedence(RichStylePrecedence::DefaultAppearanceFirst);
+    s.settings_mut()
+        .set_rich_style_precedence(RichStylePrecedence::DefaultAppearanceFirst);
     s.regenerate_appearances().unwrap();
     let (content, _) = normal_ap(&s);
     let x = content.find("(x) Tj").expect(&content);

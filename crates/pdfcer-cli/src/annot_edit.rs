@@ -489,7 +489,7 @@ pub(crate) fn locate_page(
         );
         return Err(exit::EDIT_REFUSED);
     }
-    let slots = session.page_slots().map_err(|err| {
+    let slots = session.revision().page_slots().map_err(|err| {
         eprintln!("pdfcer: {}: {err}", input.display());
         exit::RUNTIME_ERROR
     })?;

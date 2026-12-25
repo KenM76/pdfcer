@@ -89,7 +89,7 @@ fn square_with_flags(flags: AnnotFlags) -> (EditSession, ObjId) {
 
 /// The annotation's `/Contents`, read back out of the graph.
 fn contents(s: &EditSession, id: ObjId) -> Option<String> {
-    let annots = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id);
+    let annots = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id);
     annots
         .into_iter()
         .find(|a| a.id == Some(id))

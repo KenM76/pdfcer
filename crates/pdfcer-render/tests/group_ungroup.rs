@@ -101,7 +101,7 @@ fn grouping_then_ungrouping_changes_no_pixel() {
 
     let made = s.objects_mut().group_objects(0, &[4, 0, 3, 1, 0]).unwrap();
     assert_eq!((made.index, made.members), (1, 4));
-    assert_eq!(s.undo_kind(), Some(CommandKind::GroupObjects));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::GroupObjects));
     let model = s.objects_mut().page_objects(0).unwrap();
     assert_eq!(model.objects.len(), 3);
     let VectorObject::Image(group) = &model.objects[1] else {
@@ -152,7 +152,7 @@ fn an_imported_form_ungroups_under_its_matrix_clip_and_resources() {
     assert_eq!(out.renamed, 1, "the form's /GS1 is not the page's");
     assert_eq!(out.indices.start, 1);
     assert_same(&before, &pixels(&s), "imported form ungrouped");
-    assert_eq!(s.undo_kind(), Some(CommandKind::UngroupForm));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::UngroupForm));
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn a_group_inside_a_group_changes_no_pixel_and_dissolves_level_by_level() {
     assert_eq!((made.container, made.members), (outer.form, 3));
     assert_eq!((made.invocations, made.pages), (1, 1));
     assert!(made.disclosures.is_empty(), "{:?}", made.disclosures);
-    assert_eq!(s.undo_kind(), Some(CommandKind::GroupObjects));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::GroupObjects));
     assert!(is_group_form(&s.graph(), made.group));
     assert_same(&before, &pixels(&s), "grouped inside a group");
 
@@ -250,7 +250,7 @@ fn a_group_inside_a_group_changes_no_pixel_and_dissolves_level_by_level() {
     let out = s.objects_mut().ungroup_form_in_form(0, leaf).unwrap();
     assert_eq!((out.form, out.container), (deeper.group, Some(made.group)));
     assert!(!out.clipped, "a pdfcer group ungroups without a clip");
-    assert_eq!(s.undo_kind(), Some(CommandKind::UngroupForm));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::UngroupForm));
     assert_same(&before, &pixels(&s), "inner level dissolved");
 
     let leaf = leaves_in(&mut s, made.group)[0];

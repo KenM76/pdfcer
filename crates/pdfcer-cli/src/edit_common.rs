@@ -528,7 +528,7 @@ pub(crate) fn save_edited(
         ProducerArg::Set => ProducerPolicy::Set,
         ProducerArg::Preserve => ProducerPolicy::Preserve,
     }));
-    let changed = session.dirty_set().len();
+    let changed = session.revision().dirty_set().len();
 
     let saved = match mode {
         SaveMode::Incremental => session.to_incremental_bytes(&eol(SaveOptions::identity())),

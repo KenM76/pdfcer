@@ -294,7 +294,7 @@ fn a_reorder_writes_no_count_bearing_object_that_did_not_change() {
         .move_outline_item(CH1, OutlinePlacement::After { sibling: CH2 })
         .expect("reorder");
 
-    let dirty = s.dirty_set();
+    let dirty = s.revision().dirty_set();
     // The root DOES change: its /First and /Last swapped ends.
     assert!(dirty.contains(ROOT), "the root's /First and /Last moved");
     // The sections never moved and never changed parent. Nothing about them
@@ -361,7 +361,7 @@ fn an_ancestor_common_to_both_branches_is_not_rewritten() {
     assert_eq!(report.to_parent, SEC12);
     assert_eq!(report.visible_items, 1, "a leaf carries only itself");
 
-    let dirty = s.dirty_set();
+    let dirty = s.revision().dirty_set();
     assert!(
         !dirty.contains(ROOT),
         "the root's links did not move and its two count deltas cancel: it must \
@@ -637,7 +637,7 @@ fn a_bookmark_cannot_be_moved_into_its_own_subtree() {
         other => panic!("wrong error: {other:?}"),
     }
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "a refusal must leave the session byte-for-byte untouched"
     );
 }
@@ -685,7 +685,7 @@ fn a_destination_outside_the_outline_is_refused() {
         ),
         Err(EditError::OutlineItemNotFound { id: 2 })
     ));
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 }
 
 // ---------------------------------------------------------------------------
@@ -710,7 +710,7 @@ fn moving_a_bookmark_to_where_it_already_is_writes_nothing() {
             .expect("a redundant move is not an error");
         assert!(!report.moved, "{placement:?} is where Chapter 1 already is");
         assert!(
-            s.dirty_set().is_empty(),
+            s.revision().dirty_set().is_empty(),
             "{placement:?} produced a dirty object"
         );
         assert!(
@@ -738,11 +738,14 @@ fn undoing_a_move_restores_the_file_byte_for_byte() {
     s.outline_mut()
         .move_outline_item(CH2, OutlinePlacement::FirstChild { parent: Some(CH1) })
         .expect("move");
-    assert!(!s.dirty_set().is_empty(), "the move did something");
+    assert!(
+        !s.revision().dirty_set().is_empty(),
+        "the move did something"
+    );
 
     s.undo().expect("the move is on the undo stack");
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "after undo, nothing differs from the base revision"
     );
     let (bytes, _) = s
@@ -769,7 +772,7 @@ fn two_moves_undo_in_order() {
     s.undo().expect("undo the re-parent");
     s.undo().expect("undo the reorder");
     assert_eq!(shape(&reload(&s)), before);
-    assert!(s.dirty_set().is_empty());
+    assert!(s.revision().dirty_set().is_empty());
 }
 
 // ---------------------------------------------------------------------------
@@ -849,7 +852,10 @@ fn expanding_a_leaf_or_an_already_open_item_does_nothing() {
             .expect("already open"),
         "Chapter 1 is open already"
     );
-    assert!(s.dirty_set().is_empty(), "neither call may write anything");
+    assert!(
+        s.revision().dirty_set().is_empty(),
+        "neither call may write anything"
+    );
 }
 
 /// The root's `/Count` is the *other* quantity and cannot be negative, so it
@@ -925,7 +931,7 @@ fn a_cycle_is_refused_at_the_full_depth_of_the_walk() {
         );
     }
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "every one of those was a refusal; none may have written anything"
     );
 }

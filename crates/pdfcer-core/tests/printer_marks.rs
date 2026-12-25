@@ -76,7 +76,7 @@ fn pages_grow_past_the_trim_and_keep_their_boxes_and_content() {
     assert_eq!(out.trim_assumed, vec![1]);
     // Page 0: the 9 pt bleed widens the 6 pt offset; band = 9 + 18.
     assert_eq!(out.grown_by, 27.0);
-    assert_eq!(s.undo_kind(), Some(CommandKind::AddPrinterMarks));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddPrinterMarks));
 
     let doc = saved(&s);
     let pages = page_tree::pages(&doc).expect("walks");
@@ -159,7 +159,7 @@ fn a_bad_request_is_refused_before_anything_is_written() {
         s.add_printer_marks(&m),
         Err(EditError::PrinterMarks(PrinterMarksError::NoPages))
     ));
-    assert_eq!(s.undo_kind(), None);
+    assert_eq!(s.revision().undo_kind(), None);
 }
 
 #[test]
@@ -320,7 +320,10 @@ fn clear_page_content_empties_pages_and_keeps_only_chosen_annotations() {
         .clear_page_content(|subtype| subtype == b"Widget")
         .expect("cleared");
     assert_eq!(removed, 1);
-    assert_eq!(s.undo_kind(), Some(CommandKind::ClearPageContent));
+    assert_eq!(
+        s.revision().undo_kind(),
+        Some(CommandKind::ClearPageContent)
+    );
     assert!(page_text(&saved(&page_with_annots())).contains("Hello"));
     let doc = saved(&s);
     assert!(!page_text(&doc).contains("Hello"), "content gone");
@@ -345,5 +348,9 @@ fn clear_page_content_on_an_empty_page_records_nothing() {
     s.clear_page_content(|_| true).expect("first clear");
     s.clear_page_content(|_| true).expect("second clear");
     assert_eq!(s.undo(), Some(CommandKind::ClearPageContent));
-    assert_eq!(s.undo_kind(), None, "the second clear changed nothing");
+    assert_eq!(
+        s.revision().undo_kind(),
+        None,
+        "the second clear changed nothing"
+    );
 }

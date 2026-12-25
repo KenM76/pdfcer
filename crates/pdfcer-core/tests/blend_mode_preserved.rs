@@ -63,7 +63,7 @@ fn darken_square() -> (EditSession, ObjId) {
     let s = EditSession::new(
         Document::load(&fixture("annot/blend-mode-square.pdf")).expect("load the fixture"),
     );
-    let id = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+    let id = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id)
         .first()
         .and_then(|a| a.id)
         .expect("the fixture's one annotation");
@@ -132,7 +132,7 @@ fn a_reshape_keeps_the_files_blend_mode() {
     let mut s = EditSession::new(
         Document::load(&fixture("annot/blend-mode-polygon.pdf")).expect("load the fixture"),
     );
-    let id = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+    let id = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id)
         .first()
         .and_then(|a| a.id)
         .expect("the fixture's one annotation");
@@ -200,7 +200,7 @@ fn a_restyle_does_not_retype_a_highlights_own_blend_mode() {
     let mut s = EditSession::new(
         Document::load(&fixture("annot/blend-mode-highlight.pdf")).expect("load the fixture"),
     );
-    let id = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+    let id = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id)
         .first()
         .and_then(|a| a.id)
         .expect("the fixture's one annotation");
@@ -243,7 +243,7 @@ fn a_resize_does_not_retype_a_highlights_own_blend_mode() {
     let mut s = EditSession::new(
         Document::load(&fixture("annot/blend-mode-highlight.pdf")).expect("load the fixture"),
     );
-    let id = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+    let id = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id)
         .first()
         .and_then(|a| a.id)
         .expect("the fixture's one annotation");
@@ -320,7 +320,7 @@ fn copy_paste_first(s: &mut EditSession) -> ObjId {
         depth + 1,
         "carrying the blend mode must not cost the paste a second undo step"
     );
-    page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+    page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id)
         .last()
         .and_then(|a| a.id)
         .expect("the pasted annotation")
@@ -354,9 +354,10 @@ fn a_paste_does_not_retype_a_highlights_own_blend_mode() {
 #[test]
 fn undoing_a_paste_removes_the_mark_and_its_blend_mode_together() {
     let (mut s, _) = darken_square();
-    let before = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id).len();
+    let before =
+        page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id).len();
     copy_paste_first(&mut s);
     s.undo().expect("undo");
-    let after = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id).len();
+    let after = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id).len();
     assert_eq!(after, before);
 }

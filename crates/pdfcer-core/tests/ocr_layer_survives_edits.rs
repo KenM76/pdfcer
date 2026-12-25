@@ -101,8 +101,13 @@ fn moving_an_object_keeps_the_layer() {
 #[test]
 fn putting_the_layer_on_an_optional_content_group_keeps_the_layer() {
     let mut s = layered();
-    let group = s.add_layer("OCR text", &LayerEdit::new()).unwrap();
-    s.set_objects_layer(0, &[1], Some(group)).unwrap();
+    let group = s
+        .layers_mut()
+        .add_layer("OCR text", &LayerEdit::new())
+        .unwrap();
+    s.layers_mut()
+        .set_objects_layer(0, &[1], Some(group))
+        .unwrap();
     assert_layer_survives(s, "INVOICE", "Original");
 }
 

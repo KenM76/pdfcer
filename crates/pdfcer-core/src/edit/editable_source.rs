@@ -120,7 +120,7 @@ impl EditSession {
             }
         }
         if !objects.is_empty() || !removals.is_empty() {
-            self.commit(Command {
+            self.revision_mut().commit(Command {
                 kind: CommandKind::ImportEditable,
                 objects,
                 removals,

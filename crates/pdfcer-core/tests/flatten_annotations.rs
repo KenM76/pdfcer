@@ -98,7 +98,7 @@ fn dict(doc: &Document, n: u32) -> Dict {
 
 fn annots_left(doc: Document) -> Vec<u32> {
     let s = EditSession::new(doc);
-    let slots = s.page_slots().unwrap();
+    let slots = s.revision().page_slots().unwrap();
     page_annotations(&s.graph(), slots[0].id)
         .iter()
         .filter_map(|a| a.id.map(|i| i.num))
@@ -186,7 +186,7 @@ fn a_ca_annotation_is_burned_inside_a_transparency_group_at_that_alpha() {
         .flatten_annotations(0, Some(&[id(8)]))
         .unwrap();
     let g = s.graph();
-    let slots = s.page_slots().unwrap();
+    let slots = s.revision().page_slots().unwrap();
     let page = g.resolved(slots[0].id).as_dict().cloned().unwrap();
     let res = page
         .get(b"Resources".as_slice())
@@ -240,7 +240,7 @@ fn an_oc_annotation_stays_on_its_layer() {
         .unwrap();
     assert_eq!(out.layered, 1);
     let g = s.graph();
-    let slots = s.page_slots().unwrap();
+    let slots = s.revision().page_slots().unwrap();
     let page = g.resolved(slots[0].id).as_dict().cloned().unwrap();
     let xobjs = page
         .get(b"Resources".as_slice())

@@ -564,7 +564,8 @@ fn flatten_clears_the_fields_array_in_the_saved_bytes() {
     let mut s = session("demo-form.pdf");
     s.forms_mut().flatten_fields(None).expect("flatten");
     let doc = Document::load(&fixture("demo-form.pdf")).expect("reload for the writer");
-    let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (bytes, _) =
+        save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
 
     let text = String::from_utf8_lossy(&bytes);
     let at = text.find("/AcroForm").expect("the form dict survives");
@@ -637,7 +638,8 @@ fn renaming_a_grouping_node_renames_its_whole_subtree() {
     // The byte-level half. `/T (Location)` must be IN THE FILE, not merely in
     // the projection — and `Address` must be gone from it.
     let doc = Document::load(&fixture("nested-form.pdf")).expect("reload for the writer");
-    let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (bytes, _) =
+        save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
     let text = String::from_utf8_lossy(&bytes);
     assert!(
         text.contains("/T (Location)"),
@@ -671,7 +673,8 @@ fn a_renamed_partial_name_is_written_as_a_text_string() {
         );
 
         let doc = Document::load(&fixture("nested-form.pdf")).expect("reload for the writer");
-        let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+        let (bytes, _) =
+            save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
         let mut literal = b"/T (".to_vec();
         literal.extend_from_slice(&encoded);
         assert!(
@@ -803,7 +806,8 @@ fn moving_a_widget_writes_the_new_rect_into_the_file() {
     );
 
     let doc = Document::load(&fixture("demo-form.pdf")).expect("reload for the writer");
-    let (bytes, _) = save_full(&doc, &s.dirty_set(), &SaveOptions::identity()).expect("save");
+    let (bytes, _) =
+        save_full(&doc, &s.revision().dirty_set(), &SaveOptions::identity()).expect("save");
     let text = String::from_utf8_lossy(&bytes);
     // The writer always emits a `.` for a Real (`serialize.rs`: "Object::Real(4.0)
     // emits `4.0`, not `4`", so a re-parse yields Real rather than Integer). The
@@ -833,7 +837,7 @@ fn a_move_rewrites_one_object_and_leaves_the_appearance_alone() {
         .move_widget("FullName", 0, 5.0, 5.0)
         .expect("move applies");
 
-    let dirty = s.dirty_set();
+    let dirty = s.revision().dirty_set();
     assert_eq!(
         dirty.len(),
         1,

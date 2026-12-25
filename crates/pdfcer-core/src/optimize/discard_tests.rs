@@ -93,7 +93,7 @@ fn apply_removes_them_as_one_undo_and_undo_restores_them() {
     assert!(present(&s).is_empty(), "{:?}", present(&s));
     assert_eq!(s.undo_depth(), 1);
     assert_eq!(
-        s.undo_kinds().next(),
+        s.revision().undo_kinds().next(),
         Some(crate::edit::CommandKind::Optimize { count: 4 })
     );
     s.undo();

@@ -14,12 +14,12 @@
 
 use sha2::{Digest, Sha256};
 
-use super::EditSession;
+use super::{Revision, RevisionMut};
 pub use pdfcer_session::history_transfer::{HistoryError, HistoryImport};
 
-impl EditSession {
+impl Revision<'_> {
     /// **The session's unsaved edits and undo/redo history, as bytes** another
-    /// process can restore with [`import_history`](Self::import_history) onto
+    /// process can restore with [`import_history`](RevisionMut::import_history) onto
     /// a session opened from the same base bytes.
     ///
     /// The bytes do not include the base document. They do include every
@@ -31,14 +31,16 @@ impl EditSession {
     #[must_use]
     pub fn export_history(&self) -> Vec<u8> {
         pdfcer_session::history_transfer::export(
-            &self.core,
-            &Sha256::digest(self.core.base.bytes()),
-            self.redacted,
-            self.redaction_pending,
+            &self.session.core,
+            &Sha256::digest(self.session.core.base.bytes()),
+            self.session.redacted,
+            self.session.redaction_pending,
         )
     }
+}
 
-    /// **Restore a history from [`export_history`](Self::export_history)**
+impl RevisionMut<'_> {
+    /// **Restore a history from [`export_history`](Revision::export_history)**
     /// onto this session, which must be freshly opened from the same base
     /// bytes. Afterwards the session is the exporter's: same content, same
     /// unsaved state, same undo and redo steps, and the same
@@ -53,16 +55,21 @@ impl EditSession {
     /// Nothing changes on refusal.
     pub fn import_history(&mut self, bytes: &[u8]) -> Result<HistoryImport, HistoryError> {
         use pdfcer_session::history_transfer as ht;
-        if !ht::is_pristine(&self.core, self.redacted, self.redaction_pending) {
+        if !ht::is_pristine(
+            &self.session.core,
+            self.session.redacted,
+            self.session.redaction_pending,
+        ) {
             return Err(HistoryError::SessionNotPristine);
         }
-        let digest = Sha256::digest(self.core.base.bytes());
-        let decoded = ht::decode(&self.core, &digest, bytes)?;
-        let (report, redacted, pending) = ht::install(&mut self.core, decoded);
-        self.redacted = redacted;
-        self.redaction_pending = pending;
-        self.page_memo.clear();
+        let digest = Sha256::digest(self.session.core.base.bytes());
+        let decoded = ht::decode(&self.session.core, &digest, bytes)?;
+        let (report, redacted, pending) = ht::install(&mut self.session.core, decoded);
+        self.session.redacted = redacted;
+        self.session.redaction_pending = pending;
+        self.session.page_memo.clear();
         *self
+            .session
             .text_walk_cache
             .get_mut()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;

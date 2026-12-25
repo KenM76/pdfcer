@@ -83,7 +83,7 @@ fn clip_of_squares(n: usize, rich: bool) -> ObjectClip {
                 .expect("author"),
         );
     }
-    let all = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id);
+    let all = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id);
     let idx: Vec<usize> = ids
         .iter()
         .map(|id| {
@@ -215,7 +215,7 @@ fn a_copied_reply_is_counted_and_disclosed_on_paste() {
         .add_reply(parent, &MarkupNote::new("a reply").by("Ken"))
         .expect("reply")
         .reply_id;
-    let all = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id);
+    let all = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id);
     let idx: Vec<usize> = [parent, reply]
         .iter()
         .map(|id| all.iter().position(|a| a.id == Some(*id)).expect("on page"))

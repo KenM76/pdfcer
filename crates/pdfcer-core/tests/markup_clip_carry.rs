@@ -89,7 +89,7 @@ fn dash_of(s: &EditSession, id: ObjId) -> Option<Vec<f64>> {
 
 /// The annotations on page 0, newest last.
 fn annots(s: &EditSession) -> Vec<Annotation> {
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     page_annotations(&s.graph(), slots[0].id)
 }
 

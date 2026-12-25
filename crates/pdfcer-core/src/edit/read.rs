@@ -108,32 +108,6 @@ impl EditSession {
         }
     }
 
-    /// The current raw bytes of a document-information field, or `None`
-    /// if it is absent. Reflects unsaved edits.
-    #[must_use]
-    pub fn info_bytes(&self, field: InfoField) -> Option<Vec<u8>> {
-        let id = self.info_id()?;
-        let Some(Object::Dict(dict)) = self.value(id) else {
-            return None;
-        };
-        match dict.get(field.key()) {
-            Some(Object::String(bytes)) => Some(bytes.clone()),
-            _ => None,
-        }
-    }
-
-    /// The current value of a document-information field as displayable
-    /// text, or `None` if it is absent. Reflects unsaved edits.
-    ///
-    /// Check [`InfoText::exact`] before writing the text back: a
-    /// non-exact decode means re-encoding would change the bytes, so a
-    /// front end must only save the field if the operator actually edited
-    /// it. See [`decode_text_string`].
-    #[must_use]
-    pub fn info_text(&self, field: InfoField) -> Option<InfoText> {
-        self.info_bytes(field).as_deref().map(decode_text_string)
-    }
-
     /// The document's pages in document order, **as the operator
     /// currently has them** — every unsaved structural and rotation edit
     /// applied.
@@ -154,22 +128,6 @@ impl EditSession {
     /// page tree as currently edited.
     pub fn pages(&self) -> Result<Vec<Page>, PageTreeError> {
         page_tree::pages_in(&self.graph())
-    }
-
-    /// The document's pages as **structural slots** — parent node, index
-    /// within it, ancestor chain, inherited raw attributes.
-    ///
-    /// What every structural operation actually needs, and deliberately
-    /// separate from [`EditSession::pages`]: resolving a page's
-    /// appearance can fail on a damaged file
-    /// ([`PageTreeError::MissingRequired`]), and a page with no
-    /// `MediaBox` anywhere is still a page that can be deleted.
-    ///
-    /// # Errors
-    ///
-    /// [`PageTreeError`] — structural damage or a guard violation.
-    pub fn page_slots(&self) -> Result<Vec<page_tree::PageSlot>, PageTreeError> {
-        page_tree::page_slots(&self.graph())
     }
 }
 
@@ -219,5 +177,51 @@ impl ObjectGraph for SessionGraph<'_> {
 
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
         ObjectGraph::stream_raw(self.session, stream)
+    }
+}
+
+impl Revision<'_> {
+    /// The current raw bytes of a document-information field, or `None`
+    /// if it is absent. Reflects unsaved edits.
+    #[must_use]
+    pub fn info_bytes(&self, field: InfoField) -> Option<Vec<u8>> {
+        let id = self.session.info_id()?;
+        let Some(Object::Dict(dict)) = self.session.value(id) else {
+            return None;
+        };
+        match dict.get(field.key()) {
+            Some(Object::String(bytes)) => Some(bytes.clone()),
+            _ => None,
+        }
+    }
+    /// The current value of a document-information field as displayable
+    /// text, or `None` if it is absent. Reflects unsaved edits.
+    ///
+    /// Check [`InfoText::exact`] before writing the text back: a
+    /// non-exact decode means re-encoding would change the bytes, so a
+    /// front end must only save the field if the operator actually edited
+    /// it. See [`decode_text_string`].
+    #[must_use]
+    pub fn info_text(&self, field: InfoField) -> Option<InfoText> {
+        self.session
+            .revision()
+            .info_bytes(field)
+            .as_deref()
+            .map(decode_text_string)
+    }
+    /// The document's pages as **structural slots** — parent node, index
+    /// within it, ancestor chain, inherited raw attributes.
+    ///
+    /// What every structural operation actually needs, and deliberately
+    /// separate from [`EditSession::pages`]: resolving a page's
+    /// appearance can fail on a damaged file
+    /// ([`PageTreeError::MissingRequired`]), and a page with no
+    /// `MediaBox` anywhere is still a page that can be deleted.
+    ///
+    /// # Errors
+    ///
+    /// [`PageTreeError`] — structural damage or a guard violation.
+    pub fn page_slots(&self) -> Result<Vec<page_tree::PageSlot>, PageTreeError> {
+        page_tree::page_slots(&self.session.graph())
     }
 }

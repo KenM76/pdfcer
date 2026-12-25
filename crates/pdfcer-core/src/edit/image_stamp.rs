@@ -70,7 +70,7 @@ impl AnnotationsMut<'_> {
                     after: Some(Object::Dict(annot)),
                 });
                 objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
-                s.commit(Command {
+                s.revision_mut().commit(Command {
                     kind: CommandKind::AddAnnotation {
                         kind: AnnotKind::Stamp,
                     },

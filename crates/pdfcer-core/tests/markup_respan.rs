@@ -134,7 +134,7 @@ fn every_text_markup_kind_respans() {
 fn a_respan_is_one_undo_and_undo_restores_the_old_span() {
     let (mut s, id) = highlighted(TextMarkupKind::Highlight);
     let old = numbers(&s, id, b"QuadPoints");
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     s.annotations_mut()
         .respan_text_markup(
             id,
@@ -142,7 +142,7 @@ fn a_respan_is_one_undo_and_undo_restores_the_old_span() {
             Some("D:20261007120000Z"),
         )
         .expect("respan");
-    assert_eq!(s.undo_kinds().len(), depth + 1);
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!(
         key(&s, id, b"M"),
         Some(Object::String(b"D:20261007120000Z".to_vec()))
@@ -154,7 +154,7 @@ fn a_respan_is_one_undo_and_undo_restores_the_old_span() {
 #[test]
 fn empty_and_non_finite_quads_are_refused_and_nothing_changes() {
     let (mut s, id) = highlighted(TextMarkupKind::Highlight);
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let err = s
         .annotations_mut()
         .respan_text_markup(id, &[], None)
@@ -168,7 +168,7 @@ fn empty_and_non_finite_quads_are_refused_and_nothing_changes() {
         matches!(err, EditError::AnnotationVertexNotPlaceable { .. }),
         "{err:?}"
     );
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 }
 
 #[test]

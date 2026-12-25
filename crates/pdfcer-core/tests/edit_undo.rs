@@ -905,7 +905,7 @@ fn undo_kinds_identify_what_would_be_reversed() {
         .unwrap();
     s.page_ops_mut().set_page_rotation(2, 90).unwrap();
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         Some(CommandKind::SetPageRotation {
             page_index: 2,
             degrees: 90
@@ -913,11 +913,11 @@ fn undo_kinds_identify_what_would_be_reversed() {
     );
     s.undo();
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         Some(CommandKind::SetInfoField(InfoField::Keywords))
     );
     s.undo();
-    assert_eq!(s.undo_kind(), None);
+    assert_eq!(s.revision().undo_kind(), None);
 }
 
 #[test]

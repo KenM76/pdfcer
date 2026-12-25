@@ -83,7 +83,7 @@ fn text(bytes: &[u8]) -> String {
 
 fn no_annotations_or_form(doc: &Document) {
     let session = EditSession::new(doc.clone());
-    let slots = session.page_slots().unwrap();
+    let slots = session.revision().page_slots().unwrap();
     let graph = session.graph();
     assert!(page_annotations(&graph, slots[0].id).is_empty());
     let root = graph.resolve(doc.trailer().get(b"Root").unwrap());
@@ -253,6 +253,7 @@ fn encrypted(permissions: Vec<PermissionBit>) -> Vec<u8> {
     let mut settings = EncryptionSettings::new(b"u".to_vec(), b"o".to_vec());
     settings.permissions = permissions;
     session
+        .output()
         .set_encryption(&settings, &SaveOptions::default())
         .unwrap()
         .0

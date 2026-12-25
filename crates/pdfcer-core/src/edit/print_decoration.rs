@@ -84,7 +84,7 @@ impl EditSession {
     /// other readers rely on.
     #[must_use]
     pub fn fork_for_print(&self) -> EditSession {
-        self.snapshot()
+        self.revision().snapshot()
     }
 
     /// [`Self::fork_for_print`] then [`Self::decorate_for_print`] on the

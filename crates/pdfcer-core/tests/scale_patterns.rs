@@ -167,9 +167,9 @@ fn a_page_sharing_the_pattern_and_not_scaled_keeps_the_original() {
     let (held, original) = pattern_of(&s, ObjId::new(4, 0), b"P0");
     assert_eq!(held, Object::Reference(ObjId::new(5, 0)));
     assert_eq!(matrix(&original), SHADING_MATRIX);
-    assert!(!s.dirty_set().contains(ObjId::new(5, 0)));
+    assert!(!s.revision().dirty_set().contains(ObjId::new(5, 0)));
     assert!(
-        !s.dirty_set().contains(ObjId::new(2, 0)),
+        !s.revision().dirty_set().contains(ObjId::new(2, 0)),
         "the shared resources are untouched"
     );
 }
@@ -180,5 +180,5 @@ fn an_unreadable_pattern_matrix_is_left_unchanged() {
     assert_eq!(report.patterns_unchanged, 1);
     let (held, _) = pattern_of(&s, ObjId::new(3, 0), b"Bad");
     assert_eq!(held, Object::Reference(ObjId::new(7, 0)));
-    assert!(!s.dirty_set().contains(ObjId::new(7, 0)));
+    assert!(!s.revision().dirty_set().contains(ObjId::new(7, 0)));
 }

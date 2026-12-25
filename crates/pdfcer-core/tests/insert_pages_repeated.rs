@@ -68,7 +68,10 @@ fn a_repeated_page_is_inserted_as_separate_copies() {
         .insert_pages(&src.view(), &[0, 0, 0], InsertPosition::End)
         .expect("insert");
 
-    let slots = session.page_slots().expect("the page tree walks");
+    let slots = session
+        .revision()
+        .page_slots()
+        .expect("the page tree walks");
     assert_eq!(slots.len(), 7);
     let ids: BTreeSet<_> = slots.iter().map(|s| s.id).collect();
     assert_eq!(ids.len(), 7, "every page is its own object");
@@ -103,8 +106,8 @@ fn repeated_copies_save_reload_and_undo() {
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::default())
         .expect("save");
     let reloaded = EditSession::new(Document::from_bytes(bytes).expect("reload"));
-    assert_eq!(reloaded.page_slots().expect("walks").len(), 4);
+    assert_eq!(reloaded.revision().page_slots().expect("walks").len(), 4);
 
     assert!(session.undo().is_some());
-    assert_eq!(session.page_slots().expect("walks").len(), 1);
+    assert_eq!(session.revision().page_slots().expect("walks").len(), 1);
 }

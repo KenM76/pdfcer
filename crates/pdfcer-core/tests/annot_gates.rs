@@ -80,7 +80,7 @@ const ANCHOR: (f64, f64) = (100.0, 100.0);
 
 /// The annotation's current `/F`, read back through the model.
 fn current_flags(s: &EditSession, id: ObjId) -> AnnotFlags {
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -102,7 +102,7 @@ fn set_locked(s: &mut EditSession, id: ObjId) {
         .set_annotation_flags(id, AnnotFlags(existing.0 | AnnotFlags::LOCKED))
         .expect("set the Locked flag");
 
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let locked = page_annotations(&s.graph(), slots[0].id)
         .into_iter()
         .find(|a| a.id == Some(id))
@@ -250,7 +250,7 @@ fn every_verb_that_documents_an_encryption_refusal_performs_it() {
         );
     };
     let mut s = EditSession::new(doc);
-    let slots = s.page_slots().expect("slots");
+    let slots = s.revision().page_slots().expect("slots");
     let Some(id) = page_annotations(&s.graph(), slots[0].id)
         .first()
         .and_then(|a| a.id)

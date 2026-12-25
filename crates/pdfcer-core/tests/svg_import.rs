@@ -90,7 +90,7 @@ fn a_plain_svg_places_as_a_form_xobject_of_vector_operators() {
         !content.contains(" Do\n"),
         "no image or nested form is invoked: {content}"
     );
-    assert_eq!(s.undo_kind(), Some(CommandKind::AddSvg));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddSvg));
     assert!((placed.scale_x - 1.0).abs() < 1e-9 && (placed.scale_y - 1.0).abs() < 1e-9);
     assert!(!placed.distorted);
 }
@@ -399,6 +399,7 @@ fn a_svg_stamp_goes_on_the_named_layer() {
     let svg = svg_import::import(PLAIN.as_bytes()).expect("imports");
     let mut s = session();
     let layer = s
+        .layers_mut()
         .add_layer("Stamps", &LayerEdit::default())
         .expect("add_layer");
     let options = MarkupOptions {

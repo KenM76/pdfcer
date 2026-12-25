@@ -37,7 +37,7 @@ fn session(rel: &str) -> EditSession {
 }
 
 fn page_count(s: &EditSession) -> usize {
-    s.page_slots().expect("slots").len()
+    s.revision().page_slots().expect("slots").len()
 }
 
 /// Copying a page leaves the source untouched and produces an openable PDF.

@@ -819,7 +819,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
 
     // Resolve (page, index) to an id, as `move-annotation` does.
     let annot_id = {
-        let slots = match session.page_slots() {
+        let slots = match session.revision().page_slots() {
             Ok(slots) => slots,
             Err(err) => {
                 eprintln!("pdfcer: {}: {err}", args.input.display());
@@ -1101,7 +1101,7 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
 
     // Resolve (page, index) to an id, as `annotation-vertex` does.
     let annot_id = {
-        let slots = match session.page_slots() {
+        let slots = match session.revision().page_slots() {
             Ok(slots) => slots,
             Err(err) => {
                 eprintln!("pdfcer: {}: {err}", args.input.display());

@@ -289,7 +289,7 @@ fn an_empty_note_is_not_the_same_as_no_note() {
 #[test]
 fn a_widget_is_refused_and_the_message_names_the_field_verb() {
     let mut s = session("forms/demo-form.pdf");
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let id = page_annotations(&s.graph(), slots[0].id)
         .iter()
         .find_map(|a| a.id)

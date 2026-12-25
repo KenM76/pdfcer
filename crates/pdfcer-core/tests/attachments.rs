@@ -442,7 +442,7 @@ fn an_attached_file_survives_a_save_and_reads_back() {
 
     let (bytes, _) = save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("save");
@@ -499,7 +499,7 @@ fn attaching_preserves_the_attachments_already_present() {
         .expect("attach");
     let (bytes, _) = save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("save");
@@ -551,7 +551,7 @@ fn a_multi_node_name_tree_is_refused_rather_than_damaged() {
     // And nothing may have been staged: a refusal that half-wrote is worse
     // than one that wrote nothing.
     assert!(
-        session.dirty_set().is_empty(),
+        session.revision().dirty_set().is_empty(),
         "a refused attach must leave the session untouched"
     );
 }
@@ -585,7 +585,7 @@ fn detaching_frees_the_stream_and_not_only_the_name_tree_entry() {
         .expect("detach must succeed");
     let (bytes, _) = save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("save");
@@ -623,7 +623,7 @@ fn detaching_an_unknown_name_is_refused() {
         "refused for the right reason: got {err:?}"
     );
     assert!(
-        session.dirty_set().is_empty(),
+        session.revision().dirty_set().is_empty(),
         "a refused detach must change nothing"
     );
 }
@@ -655,7 +655,7 @@ fn attachments_inserted_out_of_order_are_written_in_sorted_key_order() {
     }
     let (bytes, _) = save_full(
         session.document(),
-        &session.dirty_set(),
+        &session.revision().dirty_set(),
         &SaveOptions::identity(),
     )
     .expect("save");

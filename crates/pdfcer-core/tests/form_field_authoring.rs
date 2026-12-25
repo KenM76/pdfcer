@@ -134,7 +134,7 @@ fn the_field_is_registered_annotated_and_given_an_appearance() {
     );
 
     // Page /Annots.
-    let page_id = s.page_slots().unwrap()[0].id;
+    let page_id = s.revision().page_slots().unwrap()[0].id;
     let page = graph.resolved(page_id).as_dict().unwrap().clone();
     let annots = match page.get(b"Annots") {
         Some(Object::Array(a)) => a.clone(),

@@ -11,7 +11,7 @@ impl EditSession {
     /// `false`.
     #[must_use]
     pub fn is_modified(&self) -> bool {
-        !self.dirty_set().is_empty()
+        !self.revision().dirty_set().is_empty()
     }
 
     /// Whether there is a command to undo.
@@ -24,41 +24,6 @@ impl EditSession {
     #[must_use]
     pub fn can_redo(&self) -> bool {
         !self.core.redo.is_empty()
-    }
-
-    /// What [`EditSession::undo`] would undo, without doing it — for a
-    /// front end that labels its Undo control with the operation name.
-    #[must_use]
-    pub fn undo_kind(&self) -> Option<CommandKind> {
-        self.core.undo.last().map(|c| c.kind)
-    }
-
-    /// What [`EditSession::redo`] would redo, without doing it.
-    #[must_use]
-    pub fn redo_kind(&self) -> Option<CommandKind> {
-        self.core.redo.last().map(|c| c.kind)
-    }
-
-    /// Every undoable command, newest first: the first item is what
-    /// [`EditSession::undo`] undoes next, the `n`th is reached by `n` undos.
-    /// Its length is [`EditSession::undo_depth`].
-    ///
-    /// ```
-    /// # use pdfcer_core::edit::{CommandKind, EditSession};
-    /// # fn history(session: &EditSession) {
-    /// let steps: Vec<CommandKind> = session.undo_kinds().collect();
-    /// assert_eq!(steps.first().copied(), session.undo_kind());
-    /// # }
-    /// ```
-    pub fn undo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind> + '_ {
-        self.core.undo.iter().rev().map(|c| c.kind)
-    }
-
-    /// Every redoable command, newest first, as [`EditSession::undo_kinds`]
-    /// is for undo. Its length is [`EditSession::redo_depth`]; any new edit
-    /// empties it.
-    pub fn redo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind> + '_ {
-        self.core.redo.iter().rev().map(|c| c.kind)
     }
 
     /// Undo the most recent command, returning what was undone.
@@ -81,12 +46,6 @@ impl EditSession {
     #[must_use]
     pub fn undo_depth(&self) -> usize {
         self.core.undo.len()
-    }
-
-    /// How many undone commands can be redone.
-    #[must_use]
-    pub fn redo_depth(&self) -> usize {
-        self.core.redo.len()
     }
 
     /// Fold the last `count` committed commands into **one undo entry**
@@ -185,11 +144,6 @@ impl EditSession {
         into.append(&mut self.structure_notes);
     }
 
-    /// Record `command` on the undo stack and apply it to the overlay.
-    pub(super) fn commit(&mut self, command: Command) {
-        apply::commit(self, command);
-    }
-
     /// Whether the unsaved edits include a **structural** change — a page
     /// added, removed, or moved.
     ///
@@ -200,5 +154,51 @@ impl EditSession {
     #[must_use]
     pub fn changes_structure(&self) -> bool {
         pdfcer_session::save::changes_structure(&self.core)
+    }
+}
+
+impl<'a> Revision<'a> {
+    /// What [`EditSession::undo`] would undo, without doing it — for a
+    /// front end that labels its Undo control with the operation name.
+    #[must_use]
+    pub fn undo_kind(&self) -> Option<CommandKind> {
+        self.session.core.undo.last().map(|c| c.kind)
+    }
+    /// What [`EditSession::redo`] would redo, without doing it.
+    #[must_use]
+    pub fn redo_kind(&self) -> Option<CommandKind> {
+        self.session.core.redo.last().map(|c| c.kind)
+    }
+    /// Every undoable command, newest first: the first item is what
+    /// [`EditSession::undo`] undoes next, the `n`th is reached by `n` undos.
+    /// Its length is [`EditSession::undo_depth`].
+    ///
+    /// ```
+    /// # use pdfcer_core::edit::{CommandKind, EditSession};
+    /// # fn history(session: &EditSession) {
+    /// let steps: Vec<CommandKind> = session.revision().undo_kinds().collect();
+    /// assert_eq!(steps.first().copied(), session.revision().undo_kind());
+    /// # }
+    /// ```
+    pub fn undo_kinds(self) -> impl ExactSizeIterator<Item = CommandKind> + 'a {
+        self.session.core.undo.iter().rev().map(|c| c.kind)
+    }
+    /// Every redoable command, newest first, as [`EditSession::undo_kinds`]
+    /// is for undo. Its length is [`EditSession::redo_depth`]; any new edit
+    /// empties it.
+    pub fn redo_kinds(self) -> impl ExactSizeIterator<Item = CommandKind> + 'a {
+        self.session.core.redo.iter().rev().map(|c| c.kind)
+    }
+    /// How many undone commands can be redone.
+    #[must_use]
+    pub fn redo_depth(&self) -> usize {
+        self.session.core.redo.len()
+    }
+}
+
+impl RevisionMut<'_> {
+    /// Record `command` on the undo stack and apply it to the overlay.
+    pub(super) fn commit(&mut self, command: Command) {
+        apply::commit(self.session, command);
     }
 }

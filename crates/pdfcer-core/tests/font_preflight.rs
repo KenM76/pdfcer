@@ -277,7 +277,7 @@ fn the_preflight_stages_nothing() {
         "a &self query must not stage or commit a command"
     );
     assert!(
-        session.dirty_set().is_empty(),
+        session.revision().dirty_set().is_empty(),
         "…and must not mark a single object dirty"
     );
 }

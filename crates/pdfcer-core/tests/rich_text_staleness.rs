@@ -57,7 +57,7 @@ fn fixture(rel: &str) -> PathBuf {
 
 fn session(rel: &str) -> (EditSession, ObjId) {
     let s = EditSession::new(Document::load(&fixture(rel)).expect("fixture parses"));
-    let id = page_annotations(&s.graph(), s.page_slots().expect("slots")[0].id)
+    let id = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id)
         .first()
         .and_then(|a| a.id)
         .expect("the fixture's one annotation");

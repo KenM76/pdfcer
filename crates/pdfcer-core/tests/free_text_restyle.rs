@@ -75,7 +75,7 @@ fn a_foreign_text_box_is_refused_and_left_unchanged() {
         matches!(err, EditError::FreeTextAppearanceForeign { id } if id == ID),
         "{err:?}"
     );
-    assert!(s.undo_kind().is_none(), "nothing committed");
+    assert!(s.revision().undo_kind().is_none(), "nothing committed");
     assert_eq!(saved(&s).1, "0 0 1 rg 0 0 100 70 re f\n");
 }
 
@@ -106,7 +106,7 @@ fn rich_text_is_refused_then_dropped_when_asked() {
         matches!(err, EditError::FreeTextIsRichText { id } if id == ID),
         "{err:?}"
     );
-    assert!(s.undo_kind().is_none());
+    assert!(s.revision().undo_kind().is_none());
 
     let change = s
         .annotations_mut()

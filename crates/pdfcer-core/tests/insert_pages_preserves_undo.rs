@@ -138,7 +138,11 @@ fn doc_with_pages(marker: &str, count: usize) -> Document {
 }
 
 fn page_count(session: &EditSession) -> usize {
-    session.page_slots().expect("page tree walks").len()
+    session
+        .revision()
+        .page_slots()
+        .expect("page tree walks")
+        .len()
 }
 
 /// THE PROPERTY THE REPORT WAS ABOUT.
@@ -227,7 +231,7 @@ fn the_inserted_pages_content_stream_is_copied_and_repointed() {
         .insert_pages(&src_view, &[0], InsertPosition::End)
         .expect("insert succeeds");
 
-    let slots = session.page_slots().expect("page tree walks");
+    let slots = session.revision().page_slots().expect("page tree walks");
     let inserted = slots.last().expect("a last page");
     let page = session
         .value(inserted.id)

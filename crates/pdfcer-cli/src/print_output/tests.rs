@@ -175,7 +175,7 @@ fn fields_only_without_decoration_keeps_the_scope_and_the_file() {
         .fields_only_scope(&mut session, CommentsArg::FieldsOnly)
         .unwrap();
     assert_eq!(scope, CommentsArg::FieldsOnly);
-    assert_eq!(session.undo_kind(), None);
+    assert_eq!(session.revision().undo_kind(), None);
     let marked = PrintOutput {
         marks: vec![MarkArg::All],
         ..PrintOutput::default()
@@ -184,5 +184,5 @@ fn fields_only_without_decoration_keeps_the_scope_and_the_file() {
         .fields_only_scope(&mut session, CommentsArg::Markups)
         .unwrap();
     assert_eq!(scope, CommentsArg::Markups, "only fields-only is rewritten");
-    assert_eq!(session.undo_kind(), None);
+    assert_eq!(session.revision().undo_kind(), None);
 }

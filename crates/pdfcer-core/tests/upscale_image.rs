@@ -106,9 +106,9 @@ fn an_rgb_scan_doubles_its_pixels_and_keeps_its_place() {
         &samples,
     );
     let (before, ..) = saved_scan(&s);
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let out = s.upscale_image(0, 0, twice()).unwrap();
-    assert_eq!(s.undo_kinds().len(), depth + 1);
+    assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!((out.old_size, out.new_size), ((4, 2), (8, 4)));
     assert_eq!(out.replaced, SCAN);
     assert_eq!(out.old_stream_bytes, samples.len());
@@ -148,7 +148,7 @@ fn a_bilevel_scan_stays_one_bit() {
 #[test]
 fn what_cannot_be_enlarged_is_refused_and_changes_nothing() {
     let mut s = session(2, 1, "/BitsPerComponent 8 /ColorSpace /DeviceGray", &[0, 9]);
-    let depth = s.undo_kinds().len();
+    let depth = s.revision().undo_kinds().len();
     let reason = |r: Result<_, EditError>| match r {
         Err(EditError::ImageUpscaleUnsupported { reason }) => reason,
         other => panic!("{other:?}"),
@@ -160,7 +160,7 @@ fn what_cannot_be_enlarged_is_refused_and_changes_nothing() {
         s.upscale_image(0, 2, twice()),
         Err(EditError::ReplaceImageOnOther { kind: "path", .. })
     ));
-    assert_eq!(s.undo_kinds().len(), depth);
+    assert_eq!(s.revision().undo_kinds().len(), depth);
 
     // 8192x8192 doubled is 2^28 pixels, over the 2^27 ceiling.
     let mut big = session(
@@ -187,7 +187,7 @@ fn a_run_over_pages_folds_into_one_undo() {
     s.upscale_image(0, 0, twice()).unwrap();
     assert!(s.coalesce_last_same(2, CommandKind::UpscaleImage));
     assert_eq!(
-        s.undo_kinds().collect::<Vec<_>>(),
+        s.revision().undo_kinds().collect::<Vec<_>>(),
         [CommandKind::UpscaleImage]
     );
 }

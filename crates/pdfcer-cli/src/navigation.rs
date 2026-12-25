@@ -378,9 +378,9 @@ pub(crate) fn cmd_tab_order(input: &Path, pages_spec: &str, row_tolerance: Optio
     let (settings, settings_report) =
         pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
-    session.set_widget_tab_tail(settings.widget_tab_tail);
-    session.set_tab_row_tolerance(row_tolerance.unwrap_or(settings.tab_row_tolerance));
-
+    let mut prefs = session.settings_mut();
+    prefs.set_widget_tab_tail(settings.widget_tab_tail);
+    prefs.set_tab_row_tolerance(row_tolerance.unwrap_or(settings.tab_row_tolerance));
     let (mut visited, mut skipped, mut pinned) = (0usize, 0usize, 0usize);
     let (mut derived_pages, mut not_derived_pages) = (0usize, 0usize);
 
@@ -1313,7 +1313,7 @@ pub(crate) fn cmd_adopt_widget(
     // Resolved inside a block so the session borrow ends before the mutable
     // call below.
     let widget_id = {
-        let slots = match session.page_slots() {
+        let slots = match session.revision().page_slots() {
             Ok(slots) => slots,
             Err(err) => {
                 eprintln!("pdfcer: {}: {err}", input.display());

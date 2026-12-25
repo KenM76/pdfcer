@@ -435,7 +435,7 @@ fn an_unknown_parent_is_refused_rather_than_re_parented() {
     }
     // A page object is a real object that is emphatically not an outline
     // item — the near-miss case a `contains_key` check could wave through.
-    let page = s.page_slots().expect("pages must read")[0].id;
+    let page = s.revision().page_slots().expect("pages must read")[0].id;
     match s.outline_mut().add_outline_item(Some(page), "Orphan", None) {
         Err(EditError::OutlineItemNotFound { .. }) => {}
         other => panic!("a page must not be accepted as a parent, got {other:?}"),

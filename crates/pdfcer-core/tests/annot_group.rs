@@ -79,7 +79,10 @@ fn members_join_and_one_undo_releases_them() {
         .group_annotations(id(6), &[id(7), id(10), id(7)])
         .unwrap();
     assert_eq!((out.primary, out.members), (id(6), vec![id(7), id(10)]));
-    assert_eq!(s.undo_kind(), Some(CommandKind::GroupAnnotations));
+    assert_eq!(
+        s.revision().undo_kind(),
+        Some(CommandKind::GroupAnnotations)
+    );
     assert_eq!(link(&s, 7), (Some(id(6)), true));
     assert_eq!(link(&s, 10), (Some(id(6)), true));
     assert_eq!(link(&s, 9), (Some(id(6)), false), "the reply stays a reply");
@@ -108,7 +111,10 @@ fn ungrouping_by_any_member_releases_the_group_and_not_the_replies() {
         .unwrap();
     let out = s.annotations_mut().ungroup_annotations(id(10)).unwrap();
     assert_eq!((out.primary, out.members), (id(6), vec![id(7), id(10)]));
-    assert_eq!(s.undo_kind(), Some(CommandKind::UngroupAnnotations));
+    assert_eq!(
+        s.revision().undo_kind(),
+        Some(CommandKind::UngroupAnnotations)
+    );
     assert_eq!(link(&s, 7), (None, false));
     assert_eq!(link(&s, 10), (None, false));
     assert_eq!(link(&s, 9), (Some(id(6)), false));
@@ -184,7 +190,10 @@ fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
     assert_eq!(out.disclosures.len(), 1, "{:?}", out.disclosures);
     assert!(out.disclosures[0].contains("2 earlier group(s)"));
     assert_eq!(s.undo_depth(), depth + 1);
-    assert_eq!(s.undo_kind(), Some(CommandKind::GroupAnnotations));
+    assert_eq!(
+        s.revision().undo_kind(),
+        Some(CommandKind::GroupAnnotations)
+    );
     for n in [7, 12, 13, 14] {
         assert_eq!(link(&s, n), (Some(id(6)), true), "annotation {n}");
     }

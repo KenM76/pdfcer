@@ -155,7 +155,7 @@ fn alias_renames_every_space_and_refuses_a_devicen_naming_both() {
             Object::Reference(ObjId::new(5, 0)),
         ])
     );
-    assert_eq!(s.undo_kind(), Some(CommandKind::AliasInk));
+    assert_eq!(s.revision().undo_kind(), Some(CommandKind::AliasInk));
 }
 
 #[test]

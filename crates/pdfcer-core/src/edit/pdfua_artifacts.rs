@@ -72,7 +72,7 @@ impl ArtifactHost for EditSession {
             Vec::new(),
             disclosures,
         )?;
-        self.commit(command);
+        self.revision_mut().commit(command);
         Ok(())
     }
 }

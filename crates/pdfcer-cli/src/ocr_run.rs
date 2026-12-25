@@ -424,6 +424,7 @@ fn region_layers(
         let id = match existing {
             Some(id) => id,
             None => session
+                .layers_mut()
                 .add_layer(&name, &pdfcer_core::edit::LayerEdit::new())
                 .map_err(|err| {
                     eprintln!("pdfcer: ocr: --region-layers: {name}: {err}");

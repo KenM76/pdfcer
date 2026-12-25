@@ -129,7 +129,7 @@ fn square() -> MarkupSpec {
 /// depend on. `/BS` `/W` is 3.0 and `/RD` is `[2 4 2 4]`.
 fn rd_fixture() -> (EditSession, ObjId) {
     let s = session("annot/rect-differences-square.pdf");
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let id = page_annotations(&s.graph(), slots[0].id)
         .first()
         .and_then(|a| a.id)
@@ -400,7 +400,7 @@ fn a_negative_factor_mirrors_and_normalises_the_rect() {
 #[test]
 fn a_widget_is_refused_and_the_message_names_the_right_verb() {
     let mut s = session("forms/demo-form.pdf");
-    let slots = s.page_slots().expect("page slots");
+    let slots = s.revision().page_slots().expect("page slots");
     let id = page_annotations(&s.graph(), slots[0].id)
         .iter()
         .find_map(|a| a.id)

@@ -286,7 +286,7 @@ fn opacity_out_of_range_is_refused() {
         );
     }
     assert_eq!(
-        s.undo_kinds().len(),
+        s.revision().undo_kinds().len(),
         1,
         "only the placement is on the stack"
     );

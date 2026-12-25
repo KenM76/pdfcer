@@ -66,7 +66,7 @@ fn main() {
         .is_some();
     println!("target has /AcroForm afterwards: {has_acroform}");
 
-    let pages = session.page_slots().expect("pages");
+    let pages = session.revision().page_slots().expect("pages");
     let inserted = pages.last().expect("at least one page");
     let Object::Dict(page) = view.resolved(inserted.id) else {
         panic!("page is not a dict")

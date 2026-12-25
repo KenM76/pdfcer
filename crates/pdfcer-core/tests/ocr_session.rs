@@ -171,7 +171,7 @@ fn session_ocr_sees_an_edit_made_earlier_in_the_session() {
     let req = pdfcer_core::text_edit::AddTextRequest::new(0, (72.0, 600.0), "EDITED-FIRST");
     s.text_mut().add_text(&req).expect("the text is added");
     assert!(
-        !s.dirty_set().is_empty(),
+        !s.revision().dirty_set().is_empty(),
         "the session must be dirty for this test to mean anything"
     );
 
@@ -232,13 +232,13 @@ fn a_multi_page_run_is_one_undo_entry() {
     assert!(page_text(&bytes, 1).contains("PAGETWO"));
 
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         Some(CommandKind::AddOcrLayer),
         "the run must be one AddOcrLayer command"
     );
     assert_eq!(s.undo(), Some(CommandKind::AddOcrLayer));
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         None,
         "★ ONE undo must remove the WHOLE run -- a second entry here means \
          the verb committed per page"
@@ -356,7 +356,7 @@ fn a_refused_run_leaves_no_trace() {
     );
 
     assert_eq!(
-        s.undo_kind(),
+        s.revision().undo_kind(),
         None,
         "★ a refused run must not leave an undo entry"
     );
@@ -380,9 +380,9 @@ fn an_empty_request_commits_nothing() {
         .add_ocr_layer(&[], &OcrLayerOptions::new())
         .expect("an empty run is not an error");
     assert!(reports.is_empty());
-    assert_eq!(s.undo_kind(), None, "no undo entry for a no-op");
+    assert_eq!(s.revision().undo_kind(), None, "no undo entry for a no-op");
     assert!(
-        s.dirty_set().is_empty(),
+        s.revision().dirty_set().is_empty(),
         "an empty run must not dirty the session"
     );
 }

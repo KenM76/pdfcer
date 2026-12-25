@@ -110,5 +110,5 @@ fn bad_selections_and_a_singular_matrix_change_nothing() {
         .transform_objects_in_form(0, &[0], Matrix::scale(0.0, 1.0), id)
         .unwrap_err();
     assert!(matches!(err, EditError::VectorEdit(_)), "{err:?}");
-    assert!(s.undo_kind().is_none());
+    assert!(s.revision().undo_kind().is_none());
 }

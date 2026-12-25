@@ -149,7 +149,7 @@ pub(crate) fn apply_rich_style_precedence(
         },
         RichStylePrecedenceArg::to_core,
     );
-    session.set_rich_style_precedence(precedence);
+    session.settings_mut().set_rich_style_precedence(precedence);
 }
 
 /// Applies one `NAME=VALUE`, choosing the fill path from the field's type.
@@ -343,37 +343,21 @@ invalidates every signature; pass --invalidate-signatures to do it anyway.",
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };
-    let (bytes, _report, decomposition) =
-        match session.to_full_bytes_decomposing_containers(&SaveOptions::default()) {
-            Ok(saved) => saved,
-            Err(err) => {
-                eprintln!("pdfcer: save refused: {err}");
-                return exit::SAVE_REFUSED;
-            }
-        };
+    let (bytes, _report, decomposition) = match session
+        .revision()
+        .to_full_bytes_decomposing_containers(&SaveOptions::default())
+    {
+        Ok(saved) => saved,
+        Err(err) => {
+            eprintln!("pdfcer: save refused: {err}");
+            return exit::SAVE_REFUSED;
+        }
+    };
     if let Err(err) = write_output(output, &bytes) {
         eprintln!("pdfcer: {}: {err}", output.display());
         return exit::IO_ERROR;
     }
-    for name in &outcome.fields_purged {
-        println!(
-            "purged field={} read_only={}",
-            sanitize_token(name),
-            u8::from(outcome.read_only_purged.contains(name))
-        );
-    }
-    for name in &outcome.inherited_not_removed {
-        eprintln!(
-            "pdfcer: field \"{name}\": its value is inherited from a parent field, which may hold \
-other fields' values too, so it was not removed and is still in the output."
-        );
-    }
-    if !outcome.read_only_purged.is_empty() {
-        eprintln!(
-            "pdfcer: {} read-only password field(s) were purged as well.",
-            outcome.read_only_purged.len()
-        );
-    }
+    report_purged(&outcome);
     let rescan = scan_stored_password_values(&bytes, open_document_bytes);
     let remaining = rescan.stored.len();
     println!(
@@ -398,6 +382,30 @@ password-values on it to see which fields.",
         return exit::EDIT_REFUSED;
     }
     exit::SUCCESS
+}
+
+/// Name each purged field, each inherited value left in place, and the
+/// read-only fields purged along with the rest.
+fn report_purged(outcome: &pdfcer_core::edit::PasswordPurgeOutcome) {
+    for name in &outcome.fields_purged {
+        println!(
+            "purged field={} read_only={}",
+            sanitize_token(name),
+            u8::from(outcome.read_only_purged.contains(name))
+        );
+    }
+    for name in &outcome.inherited_not_removed {
+        eprintln!(
+            "pdfcer: field \"{name}\": its value is inherited from a parent field, which may hold \
+other fields' values too, so it was not removed and is still in the output."
+        );
+    }
+    if !outcome.read_only_purged.is_empty() {
+        eprintln!(
+            "pdfcer: {} read-only password field(s) were purged as well.",
+            outcome.read_only_purged.len()
+        );
+    }
 }
 
 /// After an incremental fill of a password field, state which of the filled

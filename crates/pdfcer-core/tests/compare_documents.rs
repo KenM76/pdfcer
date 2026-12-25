@@ -347,7 +347,10 @@ mod undo {
         let r = mark_changes(&mut s, &report, &ResultOptions::default()).expect("marks");
         assert!(r.annotations >= 3 && r.summary.is_some());
         assert_eq!(s.undo_depth(), 1);
-        assert_eq!(s.undo_kinds().next(), Some(CommandKind::MarkComparison));
+        assert_eq!(
+            s.revision().undo_kinds().next(),
+            Some(CommandKind::MarkComparison)
+        );
         assert_eq!(page_count(&s), 2);
         assert_eq!(s.undo(), Some(CommandKind::MarkComparison));
         assert_eq!(page_count(&s), 1);
@@ -365,7 +368,10 @@ mod undo {
         .expect("marks");
         assert_eq!(r.annotations, 3);
         assert_eq!(s.undo_depth(), 1);
-        assert_eq!(s.undo_kinds().next(), Some(CommandKind::MarkComparison));
+        assert_eq!(
+            s.revision().undo_kinds().next(),
+            Some(CommandKind::MarkComparison)
+        );
     }
 
     #[test]
@@ -415,7 +421,7 @@ mod undo {
         let many: Vec<RegionMark> = (0..40).map(|_| region()).collect();
         mark_comparison(&mut s, Some(&many), &report, &ResultOptions::default()).expect("marks");
         assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
-        let kinds: Vec<CommandKind> = s.undo_kinds().collect();
+        let kinds: Vec<CommandKind> = s.revision().undo_kinds().collect();
         assert_eq!(kinds[0], CommandKind::MarkComparison);
         assert!(
             kinds[1..]

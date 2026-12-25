@@ -69,7 +69,7 @@ fn orphaned_session() -> Option<(EditSession, usize, usize)> {
 /// carries its own `/T`.
 fn widgets(session: &EditSession) -> (Vec<ObjId>, Vec<ObjId>) {
     let view = session.view();
-    let slots = session.page_slots().expect("pages");
+    let slots = session.revision().page_slots().expect("pages");
     let last = slots.last().expect("a page");
     let Object::Dict(page) = view.resolved(last.id) else {
         panic!("page is not a dict")
@@ -461,7 +461,7 @@ fn adopting_the_same_widget_twice_is_refused() {
 #[test]
 fn a_non_widget_is_refused() {
     let (mut session, ..) = synthetic_orphaned_session();
-    let page = session.page_slots().expect("pages")[0].id;
+    let page = session.revision().page_slots().expect("pages")[0].id;
     match session.forms_mut().adopt_widget(page, Some("NotAField")) {
         Err(EditError::NotAWidget { id }) => assert_eq!(id, page.num),
         other => panic!("a page must be refused, got {other:?}"),

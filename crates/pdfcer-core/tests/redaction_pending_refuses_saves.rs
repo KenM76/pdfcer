@@ -48,7 +48,7 @@ fn the_three_write_paths_refuse_while_a_redaction_is_pending() {
         Err(WriteError::RedactionPending)
     ));
     assert!(matches!(
-        s.to_full_bytes_decomposing_containers(&o),
+        s.revision().to_full_bytes_decomposing_containers(&o),
         Err(WriteError::RedactionPending)
     ));
 }
@@ -81,7 +81,11 @@ fn cancelling_the_pending_redaction_lifts_every_refusal() {
     let o = SaveOptions::default();
     assert!(s.to_incremental_bytes(&o).is_ok());
     assert!(s.to_full_bytes(&o).is_ok());
-    assert!(s.to_full_bytes_decomposing_containers(&o).is_ok());
+    assert!(
+        s.revision()
+            .to_full_bytes_decomposing_containers(&o)
+            .is_ok()
+    );
     let plan = s.plan_optimize(&OptimizeSettings::new()).unwrap();
     assert!(s.save_optimized(&plan, &o, &RebuildOptions::none()).is_ok());
     assert!(s.to_print_ready_bytes(FreeTextC::default()).is_ok());

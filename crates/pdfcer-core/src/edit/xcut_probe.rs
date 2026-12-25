@@ -9,11 +9,12 @@ use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
 impl EditSession {
     /// Replace object `id`'s value as one command.
     pub(crate) fn xcut_put_object(&mut self, id: ObjId, value: Object) {
-        self.commit(Command {
+        let before = self.core.state.get(&id).cloned();
+        self.revision_mut().commit(Command {
             kind: CommandKind::PasteObjects,
             objects: vec![ObjectWrite {
                 id,
-                before: self.core.state.get(&id).cloned(),
+                before,
                 after: Some(value),
             }],
             removals: Vec::new(),
