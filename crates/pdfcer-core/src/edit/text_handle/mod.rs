@@ -20,13 +20,9 @@ pub use format::set_format;
 
 use crate::edit::*;
 
-/// Read-only text queries and previews on an [`EditSession`].
-///
-/// A `Copy` borrow; obtain it with [`EditSession::text`].
-#[derive(Debug, Clone, Copy)]
-pub struct TextEdits<'a> {
-    pub(in crate::edit) session: &'a EditSession,
-}
+/// Read-only text queries and previews on an [`EditSession`]; the generic
+/// handle in `pdfcer-text-edit` over the session.
+pub type TextEdits<'a> = pdfcer_text_edit::verbs::handle::TextEdits<'a, EditSession>;
 
 /// Text edits on an [`EditSession`]: each verb commits one undoable
 /// command, exactly as the session verb it replaced.

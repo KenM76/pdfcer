@@ -45,6 +45,14 @@ impl TextHost for EditSession {
         EditSession::page_text_walk(self, page)
     }
 
+    fn form_edit_check(
+        &self,
+        req: &crate::text_edit::EditRequest,
+        object: u32,
+    ) -> Result<(), crate::text_edit::EditError> {
+        self.form_preview_plan(req, object).map(|_| ())
+    }
+
     fn take_structure_notes(&mut self, into: &mut Vec<String>) {
         EditSession::take_structure_notes(self, into);
     }
