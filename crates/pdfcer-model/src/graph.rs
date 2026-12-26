@@ -190,6 +190,36 @@ pub trait ObjectGraph: Send + Sync {
         NULL
     }
 
+    /// Whether the file defines object `id` but it could not be loaded
+    /// ([`LoadAnomaly::ObjectUnreadable`](crate::document::LoadAnomaly::ObjectUnreadable)).
+    ///
+    /// A reference to an object the file does not define is not unreadable:
+    /// ISO 32000-1 §7.3.10 reads it as null. The default is `false`, for a
+    /// graph that holds every object it has.
+    fn unreadable_object(&self, id: ObjId) -> bool {
+        let _ = id;
+        false
+    }
+
+    /// Whether following `obj`'s reference chain meets an unreadable object
+    /// ([`ObjectGraph::unreadable_object`]) or runs past [`MAX_RESOLVE_DEPTH`].
+    ///
+    /// [`ObjectGraph::resolve`] reads both as null; this tells them apart
+    /// from a dangling reference (§7.3.10), which stays `false`.
+    fn unreadable_in_chain(&self, obj: &Object) -> bool {
+        let mut current = obj;
+        for _ in 0..MAX_RESOLVE_DEPTH {
+            match current {
+                Object::Reference(id) => match self.value(*id) {
+                    Some(next) => current = next,
+                    None => return self.unreadable_object(*id),
+                },
+                _ => return false,
+            }
+        }
+        true
+    }
+
     /// The document catalog (§7.7.2) — the dictionary the trailer's
     /// `/Root` points at — or `None` if the file has no usable one.
     ///
@@ -231,6 +261,10 @@ impl ObjectGraph for crate::document::Document {
 
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]> {
         stream.data_span.slice(self.bytes())
+    }
+
+    fn unreadable_object(&self, id: ObjId) -> bool {
+        self.unreadable.contains(&id)
     }
 }
 
@@ -286,6 +320,20 @@ mod tests {
         assert_eq!(g.resolved(ObjId::new(4, 0)), &Object::Null);
         let cyclic = Object::Reference(ObjId::new(4, 0));
         assert_eq!(g.resolve(&cyclic), &Object::Null);
+    }
+
+    #[test]
+    fn a_chain_past_the_depth_limit_is_unreadable_and_a_dangling_one_is_not() {
+        let mut g = graph();
+        for n in 10..50 {
+            g.objects
+                .insert(ObjId::new(n, 0), Object::Reference(ObjId::new(n + 1, 0)));
+        }
+        g.objects.insert(ObjId::new(50, 0), Object::Integer(1));
+        assert!(g.unreadable_in_chain(&Object::Reference(ObjId::new(10, 0))));
+        assert!(!g.unreadable_in_chain(&Object::Reference(ObjId::new(40, 0))));
+        assert!(!g.unreadable_in_chain(&Object::Reference(ObjId::new(99, 0))));
+        assert!(!g.unreadable_in_chain(&Object::Integer(3)));
     }
 
     #[test]

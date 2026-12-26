@@ -396,6 +396,10 @@ impl ObjectGraph for DocumentView<'_> {
     fn stream_raw(&self, stream: &crate::object::Stream) -> Option<&[u8]> {
         self.slice(stream.data_span)
     }
+
+    fn unreadable_object(&self, id: ObjId) -> bool {
+        self.graph.unreadable_object(id)
+    }
 }
 
 impl std::fmt::Debug for DocumentView<'_> {
