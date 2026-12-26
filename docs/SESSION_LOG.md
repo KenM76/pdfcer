@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2005th filing) — `Pass 946.2` shipped: forms and page-stamping verbs onto feature handles (decision 236)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 946.2` shipped, merge `78c80f48` (`74cdcc0e`, `0c88506e`): 12 verbs moved to `forms()` / `forms_mut()` / `page_ops_mut()`; 56 forwarders; `FormsHost::plan_adopt_preview` added. Core production lines 13,305 (from 13,715). Tests failed 0; clippy and gates clean.
+- **Speed mode:** one worker A/B, 36 cases, 0 mismatches; `stamp_running_text` and `add_printer_marks` not covered (print-only); `cargo deny` not run. Doctests on `fill_refusal` / `deletion_refusal` dropped (small loss).
+- Redact, sign, attach: nothing left to move. GUI rows (12) appended to `note_X166_editsession_facade_handles.md`.
+- Edited: `ROADMAP.md` (Shipped; Next up retitled `946.3`), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next: `946.3` in flight.
+
 ## 2026-12-25 (2004th filing) — `Pass 946.1` shipped: objects and annotations verbs onto feature handles (decision 236)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
