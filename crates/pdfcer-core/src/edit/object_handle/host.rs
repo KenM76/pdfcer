@@ -22,6 +22,10 @@ impl ObjectHost for EditSession {
         self.page_content_and_objects_memo(page)
     }
 
+    fn page_generation(&mut self, page: &Page) -> u64 {
+        self.page_memo.generation(&self.core, page)
+    }
+
     fn page_edit_command_with(
         &mut self,
         kind: CommandKind,

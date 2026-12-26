@@ -439,7 +439,7 @@ impl AddTextRequest {
 
     /// Mark the new text as the hand signature for the signature field
     /// `field` (fully qualified name), findable again with
-    /// `EditSession::hand_signatures`.
+    /// `ObjectsMut::hand_signatures`.
     #[must_use]
     pub fn with_hand_signature(mut self, field: impl Into<String>) -> Self {
         self.hand_signature = Some(field.into());

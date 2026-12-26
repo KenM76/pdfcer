@@ -17,8 +17,7 @@ use crate::{
     content_snap_geometry, markup_snap_geometry,
 };
 
-/// Every snap target on page `page_id`; `pdfcer_core`'s
-/// `EditSession::page_snap_geometry` documents the sources and their order.
+/// Every snap target on page `page_id`; `Objects::page_snap_geometry` documents the sources and their order.
 #[must_use]
 pub fn page_snap_geometry(
     core: &SessionCore,

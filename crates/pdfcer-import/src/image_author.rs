@@ -104,7 +104,7 @@ impl<'a> NewImage<'a> {
 
     /// Mark the image as the hand signature for signature field `field`
     /// (`crate::hand_sig`): it is written inside a `/pdfc_HandSig`
-    /// marked-content sequence that `EditSession::hand_signatures` finds
+    /// marked-content sequence that `ObjectsMut::hand_signatures` finds
     /// again after save and reopen. The field itself is not touched.
     #[must_use]
     pub fn as_hand_signature(mut self, field: impl Into<String>) -> Self {

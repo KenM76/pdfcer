@@ -40,7 +40,9 @@ impl PrintReadyHost for EditSession {
     }
 
     fn bake_missing_appearances(&mut self, free_text_c: FreeTextC) -> Result<usize, EditError> {
-        Ok(Self::bake_missing_appearances(self, free_text_c)?
+        Ok(self
+            .annotations_mut()
+            .bake_missing_appearances(free_text_c)?
             .baked
             .len())
     }
@@ -79,7 +81,7 @@ impl EditSession {
     /// 3D poster, form fields, media, and locked or action-carrying
     /// annotations. A markup annotation or form field with no look gets the
     /// one pdfcer would draw (`free_text_c` as for
-    /// [`Self::bake_missing_appearances`]); that is reported.
+    /// `annotations_mut().bake_missing_appearances`); that is reported.
     ///
     /// The copy has no `/Annots`, `/AcroForm` or `/Perms`, and is rebuilt from
     /// scratch without object streams or anything unreachable, so an embedded

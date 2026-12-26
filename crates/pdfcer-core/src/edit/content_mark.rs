@@ -14,61 +14,16 @@ use pdfcer_text_edit::verbs::content_mark as cm;
 pub use cm::{AddedContentSnapshot, ContentMarks};
 
 impl EditSession {
-    /// The hand signatures still painting on page `page_index` in the edited
-    /// state, in content order ([`pdfcer_vector::hand_sig`]).
-    ///
-    /// A page with no content has none. A field signed by more than one
-    /// verb call, or by one call that wrote several streams, appears once
-    /// per sequence.
-    ///
-    /// ```
-    /// use pdfcer_forms::annot_author::{Color, MarkupSpec};
-    /// use pdfcer_model::document::Document;
-    /// use pdfcer_core::edit::{EditSession, MarkupOptions};
-    /// use pdfcer_model::page_tree::Rect;
-    ///
-    /// let bytes = std::fs::read(concat!(
-    ///     env!("CARGO_MANIFEST_DIR"),
-    ///     "/../../fixtures/synthetic/hello.pdf"
-    /// ))?;
-    /// let mut s = EditSession::new(Document::from_bytes(bytes)?);
-    /// let spec = MarkupSpec::Ink {
-    ///     strokes: vec![vec![(100.0, 100.0), (150.0, 120.0), (200.0, 100.0)]],
-    ///     color: Color::Rgb(0.0, 0.0, 0.5),
-    ///     width: 1.5,
-    /// };
-    /// let options = MarkupOptions {
-    ///     hand_signature: Some("Approver.Signature".to_owned()),
-    ///     ..MarkupOptions::default()
-    /// };
-    /// s.annotations_mut().add_markup_as_content(0, &spec, &options)?;
-    /// let found = s.hand_signatures(0)?;
-    /// assert_eq!(found[0].field, "Approver.Signature");
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::PageOutOfRange`] for an unknown page;
-    /// [`EditError::VectorEditContent`] if the content cannot be decoded.
+    /// Moved: [`ObjectsMut::hand_signatures`](crate::edit::ObjectsMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.objects_mut().hand_signatures(..); forwarder: gui"
+    )]
     pub fn hand_signatures(
         &mut self,
         page_index: usize,
     ) -> Result<Vec<pdfcer_vector::hand_sig::HandSignatureMark>, EditError> {
-        let pages = self.pages()?;
-        let count = pages.len();
-        let page = pages
-            .get(page_index)
-            .ok_or(EditError::PageOutOfRange {
-                index: page_index,
-                count,
-            })?
-            .clone();
-        if page.contents.is_empty() {
-            return Ok(Vec::new());
-        }
-        let (stream, objects) = self.page_content_and_objects(&page)?;
-        Ok(pdfcer_vector::hand_sig::marks_in(&stream, &objects))
+        self.objects_mut().hand_signatures(page_index)
     }
 
     /// Run the add verb `add`, then put what it added to page `page_index`

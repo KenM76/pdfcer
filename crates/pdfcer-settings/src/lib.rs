@@ -739,7 +739,7 @@ pub struct Settings {
     /// What a FreeText annotation's `/C` paints when it has no `/AP` and
     /// no `/IC`: ISO 32000-1 §12.5.6.6 does not say whether `/C` is the
     /// box fill or the border. Read by the renderer's geometry drawing
-    /// and by `EditSession::bake_missing_appearances`, so both agree. Key
+    /// and by `AnnotationsMut::bake_missing_appearances`, so both agree. Key
     /// `free_text_c`.
     pub free_text_c: FreeTextC,
     /// Whether a rich-text field's `/DS` or `/DA` supplies the font, size

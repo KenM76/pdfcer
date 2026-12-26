@@ -88,7 +88,10 @@ fn build(objects: &[Vec<u8>]) -> Vec<u8> {
 /// Every candidate at `(x, y)`, tolerance 3, with `hidden` switched off.
 fn at_with(s: &mut EditSession, x: f64, y: f64, hidden: &BTreeSet<ObjId>) -> Vec<SnapCandidate> {
     let model = s.objects_mut().page_objects(0).unwrap();
-    let all = s.page_snap_geometry(0, Some(&model), hidden).unwrap();
+    let all = s
+        .objects()
+        .page_snap_geometry(0, Some(&model), hidden)
+        .unwrap();
     let cfg = SnapConfig::new(3.0).with_axes(false);
     snap_candidates_with_markups(Point::new(x, y), &cfg, Some(&model), &all)
 }
