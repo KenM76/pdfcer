@@ -109,10 +109,16 @@ pub struct RegionReport {
     /// (`f64` could not hold the composed `cm`); counted again in the
     /// glyph and path totals.
     pub unplaced_removed: u64,
-    /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`) shows
-    /// text or images outside the region; the group is kept whole (a
-    /// residual).
+    /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`) still
+    /// shows text or images outside the region because pdfcer could not read
+    /// the group (a residual).
     pub soft_masks_kept: u64,
+    /// `gs` operations whose soft-mask group crossed the edge and was cut
+    /// in a copy, like a form XObject.
+    pub soft_masks_cut: u64,
+    /// Text shows removed whole because their `/Font` resource is missing,
+    /// so they could not be shown to lie wholly inside the region.
+    pub unmeasured_text_removed: u64,
     /// Tiling patterns kept on the page whose cell shows text or images
     /// (a residual: a cell is never cut).
     pub pattern_cells_kept: u64,
@@ -154,6 +160,8 @@ impl RegionReport {
             shadings_uncut: 0,
             unplaced_removed: 0,
             soft_masks_kept: 0,
+            soft_masks_cut: 0,
+            unmeasured_text_removed: 0,
             pattern_cells_kept: 0,
             type3_procs_kept: 0,
             boxes_clamped: 0,

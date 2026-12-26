@@ -37,9 +37,15 @@
 //!
 //! # What is not cut
 //!
-//! Soft-mask groups (`/ExtGState /SMask /G`), tiling-pattern cells and
-//! Type 3 glyph procedures are kept whole. When one of them shows text or
-//! an image anywhere outside the rectangle the report says so
+//! A soft-mask group (`/ExtGState /SMask /G`) crossing the edge is cut in a
+//! copy ([`RegionReport::soft_masks_cut`]). A text show whose `/Font`
+//! resource is missing cannot be measured; it is removed unless its origin
+//! lies inside by more than one em per byte of its string
+//! ([`RegionReport::unmeasured_text_removed`]).
+//!
+//! A soft-mask group pdfcer cannot read, tiling-pattern cells and Type 3
+//! glyph procedures are kept whole. When one of them shows text or an
+//! image anywhere outside the rectangle the report says so
 //! ([`RegionReport::soft_masks_kept`], [`RegionReport::pattern_cells_kept`],
 //! [`RegionReport::type3_procs_kept`]) and [`RegionReport::has_residuals`]
 //! is true.
@@ -379,6 +385,15 @@ fn absorb(report: &mut RegionReport, r: &RedactionReport) -> Result<(), RegionEr
     report.shadings_cut = r.shadings_cut;
     report.shadings_uncut = r.shadings_intersecting;
     report.unplaced_removed = r.unplaced_removed;
+    report.soft_masks_cut = r.soft_masks_redacted;
+    report.unmeasured_text_removed = r.unmeasured_text_removed;
+    if r.unmeasured_text_removed > 0 {
+        report.notes.push(format!(
+            "{} text show(s) whose font resource is missing were removed: their extent \
+             cannot be measured, so they could not be shown to lie wholly inside the region",
+            r.unmeasured_text_removed
+        ));
+    }
     // The bands lie outside the new MediaBox, so their unmarked interior is
     // by design; the redactor's "no visible mark" warning would mislead.
     let straddling = report.forms_kept_straddling > 0;
@@ -387,8 +402,10 @@ fn absorb(report: &mut RegionReport, r: &RedactionReport) -> Result<(), RegionEr
             .iter()
             .filter(|n| straddling || !n.contains("form XObject overlaps"))
             .filter(|n| !n.contains("left TRANSPARENT"))
-            // The region census below reports soft masks against the region.
-            .filter(|n| !n.contains("/SMask /G) show"))
+            // The region census below reports soft masks against the region,
+            // and the note above words missing-font removal for it.
+            .filter(|n| !n.contains("/SMask /G) over"))
+            .filter(|n| !n.contains("font resource is missing"))
             .cloned(),
     );
     Ok(())
@@ -409,8 +426,8 @@ fn census_outside(
     report.type3_procs_kept = c.type3_procs;
     if c.soft_masks > 0 {
         report.notes.push(format!(
-            "{} soft mask(s) (/ExtGState /SMask /G) show text or images outside the region; \
-             pdfcer does not cut inside a soft-mask group, so that content is still in the file",
+            "{} soft mask(s) (/ExtGState /SMask /G) show text or images outside the region \
+             and could not be read, so that content is still in the file",
             c.soft_masks
         ));
     }

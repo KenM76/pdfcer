@@ -302,7 +302,6 @@ fn pdfcer-pkix/src/trust_chain.rs::evaluate | 107
 fn pdfcer-print/src/imposition.rs::plan_poster | 102
 fn pdfcer-print/src/lib.rs::printer_caps_for | 83
 fn pdfcer-redact/src/image.rs::decode | 81
-fn pdfcer-redact/src/image.rs::image_use_census | 99
 fn pdfcer-redact/src/image.rs::plan_page | 195
 fn pdfcer-redact/src/image.rs::rewrite_dict | 100
 fn pdfcer-redact/src/lib.rs::apply_redactions_with | 571
