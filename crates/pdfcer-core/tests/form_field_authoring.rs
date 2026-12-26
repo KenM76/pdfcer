@@ -1767,14 +1767,14 @@ fn promote_inline_dr_fonts_makes_an_inline_font_indirect() {
         panic!("setup: fixture's /Helv is inline");
     };
     let depth = s.undo_depth();
-    assert_eq!(s.promote_inline_dr_fonts().unwrap(), 1);
+    assert_eq!(s.forms_mut().promote_inline_dr_fonts().unwrap(), 1);
     let Some(Object::Reference(id)) = dr_fonts(&s).get(b"Helv").cloned() else {
         panic!("/Helv was not made indirect");
     };
     assert_eq!(s.graph().resolved(id).as_dict(), Some(&before));
     assert_eq!(s.undo_depth(), depth + 1);
 
-    assert_eq!(s.promote_inline_dr_fonts().unwrap(), 0);
+    assert_eq!(s.forms_mut().promote_inline_dr_fonts().unwrap(), 0);
     assert_eq!(s.undo_depth(), depth + 1, "nothing inline commits nothing");
 
     let (saved, _) = s
@@ -1821,7 +1821,7 @@ fn promote_inline_dr_fonts_writes_only_the_object_holding_the_fonts() {
         ),
     ]);
     let mut s = EditSession::new(Document::from_bytes(base.clone()).unwrap());
-    assert_eq!(s.promote_inline_dr_fonts().unwrap(), 1);
+    assert_eq!(s.forms_mut().promote_inline_dr_fonts().unwrap(), 1);
     let fonts = dr_fonts(&s);
     assert_eq!(
         fonts.get(b"TiRo"),

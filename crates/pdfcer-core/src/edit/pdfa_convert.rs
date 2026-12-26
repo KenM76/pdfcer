@@ -84,7 +84,7 @@ impl PdfaHost for EditSession {
         &mut self,
         request: &pdfcer_fontsub::font_embed_missing::EmbedRequest,
     ) -> Result<pdfcer_fontsub::font_embed_missing::EmbedPlan, EditError> {
-        EditSession::embed_fonts(self, request)
+        self.fonts_mut().embed_fonts(request)
     }
     fn flatten_every_page(
         &mut self,

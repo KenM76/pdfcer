@@ -193,6 +193,7 @@ fn a_font_object_change_reaches_the_next_preview() {
     let mut s = session("textedit/subset_missing.pdf");
     assert!(preview(&mut s, "cat", "caz").is_err(), "the subset lacks z");
     let plan = s
+        .fonts_mut()
         .unembed_fonts(&pdfcer_fontsub::font_unembed::UnembedRequest::all_removable())
         .expect("unembed");
     assert!(s.is_modified(), "{plan:?}");

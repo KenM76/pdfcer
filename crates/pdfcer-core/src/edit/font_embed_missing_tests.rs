@@ -43,7 +43,7 @@ fn a_bare_standard_14_font_is_synthesised() {
         "../../../../fixtures/synthetic/embed/embed-std14-bare.pdf"
     ));
     let req = EmbedRequest::all_missing().with_font("Helvetica", donor(FontMatch::Alias));
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert_eq!(plan.missing_before, 1);
     assert_eq!(plan.targets.len(), 1, "blocked: {:?}", plan.blocked);
     let t = &plan.targets[0];
@@ -84,8 +84,8 @@ fn an_explicit_encoding_decides_the_widths_and_is_not_overwritten() {
     ));
     let req = EmbedRequest::all_missing().with_font("Helvetica", donor(FontMatch::Alias));
 
-    let bare_plan = bare.embed_preview(&req);
-    let enc_plan = enc.embed_preview(&req);
+    let bare_plan = bare.fonts().embed_preview(&req);
+    let enc_plan = enc.fonts().embed_preview(&req);
     assert!(bare_plan.targets[0].encoding_written);
     assert!(
         !enc_plan.targets[0].encoding_written,
@@ -93,7 +93,7 @@ fn an_explicit_encoding_decides_the_widths_and_is_not_overwritten() {
     );
 
     // Commit the WinAnsi one and read the widths back.
-    enc.embed_fonts(&req).expect("embeds");
+    enc.fonts_mut().embed_fonts(&req).expect("embeds");
     let font = enc
         .value(enc_plan.targets[0].id)
         .and_then(Object::as_dict)
@@ -152,7 +152,7 @@ fn attaching_writes_two_objects_and_touches_nothing_else() {
     let source = include_bytes!("../../../../fixtures/synthetic/embed/embed-attach.pdf");
     let mut s = session(source);
     let req = EmbedRequest::all_missing().with_font("pdfceMissing", donor(FontMatch::Exact));
-    let plan = s.embed_fonts(&req).expect("embeds");
+    let plan = s.fonts_mut().embed_fonts(&req).expect("embeds");
     assert_eq!(plan.targets.len(), 1);
     let t = &plan.targets[0];
     assert_eq!(t.shape, EmbedShape::Attach);
@@ -195,7 +195,7 @@ fn undo_restores_the_original_document() {
     let source = include_bytes!("../../../../fixtures/synthetic/embed/embed-attach.pdf");
     let mut s = session(source);
     let req = EmbedRequest::all_missing().with_font("pdfceMissing", donor(FontMatch::Exact));
-    s.embed_fonts(&req).expect("embeds");
+    s.fonts_mut().embed_fonts(&req).expect("embeds");
     assert!(s.is_modified());
     s.undo();
     let (bytes, report) = s
@@ -219,7 +219,7 @@ fn with_no_donor_every_font_is_refused_by_name() {
     let s = session(include_bytes!(
         "../../../../fixtures/synthetic/embed/embed-std14-bare.pdf"
     ));
-    let plan = s.embed_preview(&EmbedRequest::all_missing());
+    let plan = s.fonts().embed_preview(&EmbedRequest::all_missing());
     assert!(plan.targets.is_empty());
     assert_eq!(plan.blocked.len(), 1);
     assert_eq!(plan.blocked[0].blocker, EmbedBlocker::NoSourceFont);
@@ -242,7 +242,7 @@ fn partial_success_is_reported_per_font() {
     let req = EmbedRequest::all_missing()
         .with_font("pdfceAttach", donor(FontMatch::Exact))
         .with_font("Helvetica", donor(FontMatch::Alias));
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert_eq!(plan.missing_before, 4, "attach, std14, composite, type3");
     assert_eq!(plan.targets.len(), 2);
     let tokens = plan.blocker_counts();
@@ -268,7 +268,7 @@ fn partial_success_is_reported_per_font() {
         "Identity-H is what makes the codes glyph indices"
     );
 
-    let applied = s.embed_fonts(&req).expect("embeds the two that resolve");
+    let applied = s.fonts_mut().embed_fonts(&req).expect("embeds the two that resolve");
     assert_eq!(applied.targets.len(), 2);
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -296,7 +296,7 @@ fn a_shared_descriptor_blocks_both_fonts() {
     let req = EmbedRequest::all_missing()
         .with_font("pdfceSharedA", donor(FontMatch::Exact))
         .with_font("pdfceSharedB", donor(FontMatch::Exact));
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert!(
         plan.targets.is_empty(),
         "one descriptor cannot name two different programs"
@@ -341,7 +341,7 @@ fn the_symbolic_guard_fires_on_cmap_mapping_and_stands_aside_for_name_mapping() 
     for inferred in [FontMatch::Alias, FontMatch::Bundled] {
         let s = session(cmap_mapped);
         let req = EmbedRequest::all_missing().with_font("pdfceSymbolic", donor(inferred));
-        let plan = s.embed_preview(&req);
+        let plan = s.fonts().embed_preview(&req);
         assert!(plan.targets.is_empty());
         assert_eq!(
             plan.blocked[0].blocker,
@@ -354,7 +354,7 @@ fn the_symbolic_guard_fires_on_cmap_mapping_and_stands_aside_for_name_mapping() 
     // fonts being unembeddable.
     let s = session(cmap_mapped);
     let req = EmbedRequest::all_missing().with_font("pdfceSymbolic", donor(FontMatch::Exact));
-    assert_eq!(s.embed_preview(&req).targets.len(), 1);
+    assert_eq!(s.fonts().embed_preview(&req).targets.len(), 1);
 
     // -- allowed: pdfcer writes the name table, so selection is by name.
     // A bare-CFF donor keeps the dictionary Type 1-flavour (Table 126's
@@ -369,7 +369,7 @@ fn the_symbolic_guard_fires_on_cmap_mapping_and_stands_aside_for_name_mapping() 
     );
     let s = session(name_mapped);
     let req = EmbedRequest::all_missing().with_font("ZapfDingbats", cff);
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert_eq!(plan.targets.len(), 1, "blocked: {:?}", plan.blocked);
     let t = &plan.targets[0];
     assert_eq!(t.program_key, ProgramKey::FontFile3);
@@ -383,7 +383,7 @@ fn the_symbolic_guard_fires_on_cmap_mapping_and_stands_aside_for_name_mapping() 
     let s = session(name_mapped);
     let req = EmbedRequest::all_missing().with_font("ZapfDingbats", donor(FontMatch::Exact));
     assert_eq!(
-        s.embed_preview(&req).blocked[0].blocker,
+        s.fonts().embed_preview(&req).blocked[0].blocker,
         EmbedBlocker::EncodingNotSpellable
     );
 }
@@ -407,7 +407,7 @@ fn a_donor_whose_licence_forbids_embedding_is_refused() {
             FontMatch::Exact,
         ),
     );
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert!(plan.targets.is_empty());
     assert_eq!(
         plan.blocked[0].blocker,
@@ -419,7 +419,7 @@ fn a_donor_whose_licence_forbids_embedding_is_refused() {
     // The positive control.
     let s = session(fixture);
     let ok = EmbedRequest::all_missing().with_font("pdfceMissing", donor(FontMatch::Exact));
-    assert_eq!(s.embed_preview(&ok).targets.len(), 1);
+    assert_eq!(s.fonts().embed_preview(&ok).targets.len(), 1);
 }
 
 /// A font with no width table and no standard-14 identity is refused:
@@ -431,7 +431,7 @@ fn a_font_with_no_metric_source_is_refused() {
         "../../../../fixtures/synthetic/embed/embed-nometrics.pdf"
     ));
     let req = EmbedRequest::all_missing().with_font("pdfceNoMetrics", donor(FontMatch::Exact));
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert!(plan.targets.is_empty());
     assert_eq!(plan.blocked[0].blocker, EmbedBlocker::NoMetricSource);
 }
@@ -463,7 +463,7 @@ fn a_donor_that_is_not_an_embeddable_program_is_refused_by_kind() {
             "pdfceMissing",
             SuppliedFont::new(bytes, "x", "x", FontMatch::Exact),
         );
-        assert_eq!(s.embed_preview(&req).blocked[0].blocker, want);
+        assert_eq!(s.fonts().embed_preview(&req).blocked[0].blocker, want);
     }
 }
 
@@ -510,7 +510,7 @@ fn the_written_objects_match_tables_122_and_127() {
         "../../../../fixtures/synthetic/embed/embed-std14-bare.pdf"
     ));
     let req = EmbedRequest::all_missing().with_font("Helvetica", donor(FontMatch::Alias));
-    let plan = s.embed_fonts(&req).expect("embeds");
+    let plan = s.fonts_mut().embed_fonts(&req).expect("embeds");
     let font = s
         .value(plan.targets[0].id)
         .and_then(Object::as_dict)
@@ -577,9 +577,9 @@ fn a_pdfa_document_is_not_gated() {
     let s = session(include_bytes!(
         "../../../../fixtures/synthetic/embed/embed-attach.pdf"
     ));
-    assert!(s.embed_refusal().is_none());
+    assert!(s.fonts().embed_refusal().is_none());
     assert_eq!(
-        s.embed_preview(&EmbedRequest::all_missing()).pdfa,
+        s.fonts().embed_preview(&EmbedRequest::all_missing()).pdfa,
         PdfaClaim::None
     );
 }
@@ -610,7 +610,7 @@ fn a_created_object_never_collides_with_the_cross_reference_stream() {
         "../../../../fixtures/synthetic/embed/embed-xrefstream-outside-size.pdf"
     ));
     let req = EmbedRequest::all_missing().with_font("Helvetica", donor(FontMatch::Alias));
-    let plan = s.embed_fonts(&req).expect("embeds");
+    let plan = s.fonts_mut().embed_fonts(&req).expect("embeds");
     assert_eq!(plan.targets.len(), 1);
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -643,7 +643,7 @@ fn a_name_that_matches_nothing_is_reported() {
     let mut req = EmbedRequest::named(["pdfceMissing", "NoSuchFont"]);
     req.supplied
         .insert("pdfceMissing".to_owned(), donor(FontMatch::Exact));
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
     assert_eq!(plan.targets.len(), 1);
     assert_eq!(plan.unmatched, vec!["NoSuchFont".to_owned()]);
 }
@@ -665,7 +665,7 @@ fn fonts_outside_an_explicit_selection_are_counted_but_unexplained() {
     ));
     let req =
         EmbedRequest::named(["pdfceAttach"]).with_font("pdfceAttach", donor(FontMatch::Exact));
-    let plan = s.embed_preview(&req);
+    let plan = s.fonts().embed_preview(&req);
 
     assert_eq!(plan.targets.len(), 1, "the one font named is embedded");
     assert!(
@@ -702,7 +702,7 @@ fn all_missing_leaves_nothing_unexplained() {
     ));
     // No donors at all: every missing font is refused, which is the
     // strongest form of "each one got a reason".
-    let plan = s.embed_preview(&EmbedRequest::all_missing());
+    let plan = s.fonts().embed_preview(&EmbedRequest::all_missing());
     assert!(plan.missing_after() > 0, "nothing can be embedded");
     assert_eq!(plan.unexplained_missing(), 0);
     assert_eq!(plan.explained_missing(), plan.missing_after());

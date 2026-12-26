@@ -1520,6 +1520,7 @@ pub(crate) fn cmd_add_caret(a: &AddCaretArgs<'_>) -> u8 {
             .map(|id| format!("caret={}", id.num))
     } else {
         session
+            .annotations_mut()
             .add_replace_text(page_index, &spec, &struck, &options)
             .map(|r| format!("caret={} strikeout={}", r.caret_id.num, r.strike_out_id.num))
     };

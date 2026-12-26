@@ -396,7 +396,7 @@ pub(crate) fn cmd_promote_dr_fonts(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let promoted = match session.promote_inline_dr_fonts() {
+    let promoted = match session.forms_mut().promote_inline_dr_fonts() {
         Ok(n) => n,
         Err(err) => return report_edit_error(input, &err),
     };

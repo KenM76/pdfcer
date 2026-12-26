@@ -69,7 +69,7 @@ fn every_removable_font_goes_in_one_undo_entry_and_the_file_shrinks() {
     assert!(!has(&out, b"/FontFile"), "a program survived");
     s.undo();
     assert!(
-        s.unembed_preview(&UnembedRequest::all_removable())
+        s.fonts().unembed_preview(&UnembedRequest::all_removable())
             .targets
             .len()
             == fonts.targets.len()
@@ -159,7 +159,7 @@ fn fonts_unembedded_after_planning_make_the_plan_stale() {
         .optimize()
         .plan_optimize(&unembed(UnembedRequest::all_removable()))
         .unwrap();
-    s.unembed_fonts(&UnembedRequest::all_removable()).unwrap();
+    s.fonts_mut().unembed_fonts(&UnembedRequest::all_removable()).unwrap();
     let undo = s.core.undo.len();
     assert!(matches!(
         s.optimize_mut().apply_optimize(&plan),
@@ -171,7 +171,7 @@ fn fonts_unembedded_after_planning_make_the_plan_stale() {
 #[test]
 fn a_shared_program_is_disclosed_as_staying() {
     let s = open("unembed/unembed-shared-program.pdf");
-    let mut first = s.unembed_preview(&UnembedRequest::all_removable());
+    let mut first = s.fonts().unembed_preview(&UnembedRequest::all_removable());
     let Some(t) = first.targets.pop() else {
         panic!("fixture has no removable font");
     };
