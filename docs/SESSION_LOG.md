@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2017th filing) — `Pass 957.0` shipped (pdfcraft `X189` + `X190`)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 957.0` SHIPPED: `34523ac7` (`pdfcer-model`: `ObjectGraph::unreadable_object` / `unreadable_in_chain`) and `10d286ac` (`pdfcer-forms`: `AcroForm::cut_short`, `Field::raw_value`; `pdfcer-password-history`: unreadable-revision accounting, `MAX_VALUE_BYTES` 64 MiB, `MAX_VALUE_ELEMENTS` 64), merged `957ee6ac` into `p946`. The scan counts a revision unreadable when the catalog or `/AcroForm` will not load, the form read was cut short, or a value will not load or decode; stream, array, name values count as stored; empty or BOM-only values do not. A dangling reference stays null (§7.3.10).
+- 9,021 tests passed, 0 failed (model, forms, password-history, 17 direct dependents of forms); every new test shown failing with its part removed; gates green (engineer-reported).
+- CLI: `fill-field`'s existing disclosure now reports unreadable revisions; no new flag. GUI untouched. `FEATURES.md` password-values row updated (path now `pdfcer_attach::password_history`, `xc: none` tag added); boxes unchanged.
+- Edited: `ROADMAP.md` (Next up item to Shipped, head), `FEATURES.md`, `NEXT_SESSION.md`, this log. Decisions: none (next free 237; Pass `958.0`).
+
+**For next session:** engineer writes the reply to pdfcraft; resume `EditSession` facade crating (decision 236).
+
 ## 2026-12-26 (2016th filing) — `Pass 957.0` filed OPEN (pdfcraft `X189` + `X190`)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
