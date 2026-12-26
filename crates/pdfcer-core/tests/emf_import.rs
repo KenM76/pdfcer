@@ -163,7 +163,10 @@ fn a_filled_outlined_rectangle_is_vector_operators_in_a_form() {
     let (w, h) = emf.natural_size_pt();
     assert!((w - 283.4646).abs() < 1e-3 && (h - 141.7323).abs() < 1e-3);
     let (_, mut s) = session();
-    let placed = s.add_emf(0, at(50.0, 50.0, (w, h)), &emf).unwrap();
+    let placed = s
+        .import_mut()
+        .add_emf(0, at(50.0, 50.0, (w, h)), &emf)
+        .unwrap();
     assert!(!placed.distorted, "the aspect is kept");
     let content = stream_text(&s, placed.form_id);
     for op in ["1 0 0 rg\n", "0 0 1 RG\n", "re\n", "B*\n"] {
@@ -194,7 +197,10 @@ fn undo_removes_the_whole_placement_in_one_step() {
     let (_, mut s) = session();
     let page = s.pages().unwrap()[0].id;
     let before = s.value(page).cloned();
-    let placed = s.add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf).unwrap();
+    let placed = s
+        .import_mut()
+        .add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf)
+        .unwrap();
     s.undo().unwrap();
     assert!(s.value(placed.form_id).is_none());
     assert!(s.value(placed.content_id.unwrap()).is_none());
@@ -205,7 +211,10 @@ fn undo_removes_the_whole_placement_in_one_step() {
 fn an_incremental_save_keeps_every_original_byte() {
     let emf = emf_import::import(&filled_rectangle().finish()).unwrap();
     let (original, mut s) = session();
-    let placed = s.add_emf(0, at(10.0, 10.0, (100.0, 50.0)), &emf).unwrap();
+    let placed = s
+        .import_mut()
+        .add_emf(0, at(10.0, 10.0, (100.0, 50.0)), &emf)
+        .unwrap();
     let out = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(out.starts_with(&original), "original bytes verbatim");
     let appended = String::from_utf8_lossy(&out[original.len()..]).into_owned();
@@ -318,7 +327,10 @@ fn text_is_real_text_in_a_disclosed_substitute_face() {
     );
     assert_eq!(n.characters_replaced, 1, "the snowman is not WinAnsi");
     let (_, mut s) = session();
-    let placed = s.add_emf(0, at(0.0, 0.0, (200.0, 100.0)), &emf).unwrap();
+    let placed = s
+        .import_mut()
+        .add_emf(0, at(0.0, 0.0, (200.0, 100.0)), &emf)
+        .unwrap();
     let content = stream_text(&s, placed.form_id);
     assert!(content.contains("BT\n/F1 1 Tf"), "{content}");
     assert!(
@@ -364,7 +376,10 @@ fn a_bitmap_becomes_an_image_xobject() {
     let emf = emf_import::import(&bytes).unwrap();
     assert_eq!(emf.image_count(), 1, "{}", emf.notes().summary());
     let (_, mut s) = session();
-    let placed = s.add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf).unwrap();
+    let placed = s
+        .import_mut()
+        .add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf)
+        .unwrap();
     assert!(placed.objects_written >= 1);
     let content = stream_text(&s, placed.form_id);
     assert!(content.contains("/Im1 Do\n"), "{content}");
@@ -378,7 +393,10 @@ fn a_clip_narrows_with_w_n() {
         .finish();
     let emf = emf_import::import(&bytes).unwrap();
     let (_, mut s) = session();
-    let placed = s.add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf).unwrap();
+    let placed = s
+        .import_mut()
+        .add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf)
+        .unwrap();
     let content = stream_text(&s, placed.form_id);
     assert!(content.contains("W n\n"), "{content}");
 }
@@ -415,7 +433,10 @@ fn the_stamp_variant_is_a_stamp_whose_appearance_is_the_form() {
 fn a_degenerate_rectangle_is_refused() {
     let emf = emf_import::import(&filled_rectangle().finish()).unwrap();
     let (_, mut s) = session();
-    let err = s.add_emf(0, at(0.0, 0.0, (0.0, 10.0)), &emf).unwrap_err();
+    let err = s
+        .import_mut()
+        .add_emf(0, at(0.0, 0.0, (0.0, 10.0)), &emf)
+        .unwrap_err();
     assert!(
         matches!(err, EditError::ImageRectDegenerate { .. }),
         "{err:?}"

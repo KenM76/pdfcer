@@ -67,6 +67,7 @@ fn a_plain_svg_places_as_a_form_xobject_of_vector_operators() {
     );
     let mut s = session();
     let placed = s
+        .import_mut()
         .add_svg(0, rect(50.0, 50.0, 200.0, 100.0), &svg)
         .expect("add_svg");
     let Some(Object::Stream(form)) = s.value(placed.form_id) else {
@@ -102,6 +103,7 @@ fn undo_removes_the_whole_placement_in_one_step() {
     let page = s.pages().expect("pages")[0].id;
     let page_before = s.value(page).cloned();
     let placed = s
+        .import_mut()
         .add_svg(0, rect(0.0, 0.0, 100.0, 50.0), &svg)
         .expect("add_svg");
     assert_ne!(
@@ -128,6 +130,7 @@ fn a_filter_places_and_is_named_in_the_outcome() {
     let svg = svg_import::import(src.as_bytes()).expect("imports");
     let mut s = session();
     let placed = s
+        .import_mut()
         .add_svg(0, rect(0.0, 0.0, 100.0, 100.0), &svg)
         .expect("add_svg");
     assert_eq!(placed.notes.skipped.get(&SvgFeature::Filter), Some(&1));
@@ -154,6 +157,7 @@ fn text_and_external_images_are_skipped_and_counted_never_fetched() {
     );
     let mut s = session();
     let placed = s
+        .import_mut()
         .add_svg(0, rect(0.0, 0.0, 100.0, 100.0), &svg)
         .expect("add_svg");
     assert!(
@@ -177,6 +181,7 @@ fn an_embedded_png_becomes_an_image_xobject() {
     assert!(svg.notes().is_empty(), "{}", svg.notes().summary());
     let mut s = session();
     let placed = s
+        .import_mut()
         .add_svg(0, rect(0.0, 0.0, 100.0, 100.0), &svg)
         .expect("add_svg");
     let Some(Object::Stream(form)) = s.value(placed.form_id) else {
@@ -211,6 +216,7 @@ fn a_stretched_placement_reports_distortion() {
     let svg = svg_import::import(PLAIN.as_bytes()).expect("imports");
     let mut s = session();
     let placed = s
+        .import_mut()
         .add_svg(0, rect(0.0, 0.0, 200.0, 200.0), &svg)
         .expect("add_svg");
     assert!(placed.distorted);
@@ -224,12 +230,12 @@ fn a_degenerate_rectangle_is_refused() {
     let mut s = session();
     for r in [rect(0.0, 0.0, 0.0, 10.0), rect(0.0, 0.0, f64::NAN, 10.0)] {
         assert!(matches!(
-            s.add_svg(0, r, &svg),
+            s.import_mut().add_svg(0, r, &svg),
             Err(EditError::ImageRectDegenerate { .. })
         ));
     }
     assert!(matches!(
-        s.add_svg(9, rect(0.0, 0.0, 10.0, 10.0), &svg),
+        s.import_mut().add_svg(9, rect(0.0, 0.0, 10.0, 10.0), &svg),
         Err(EditError::PageOutOfRange { .. })
     ));
 }

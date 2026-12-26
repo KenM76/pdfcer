@@ -100,7 +100,7 @@ fn upscale_page(
     let page = page_index + 1;
     let object = match a.object {
         Some(object) => object,
-        None => match session.page_scan_image(page_index)? {
+        None => match session.deskew_mut().page_scan_image(page_index)? {
             Some(object) => object,
             None => {
                 println!("page {page}: skipped (no image)");
@@ -113,7 +113,9 @@ fn upscale_page(
         println!(": would enlarge by {}", upscale.factor());
         return Ok(true);
     }
-    let out = session.upscale_image(page_index, object, upscale)?;
+    let out = session
+        .deskew_mut()
+        .upscale_image(page_index, object, upscale)?;
     println!(
         ": {}x{} -> {}x{}: enlarged image_obj={} replaced={} stream_bytes={}->{}",
         out.old_size.0,

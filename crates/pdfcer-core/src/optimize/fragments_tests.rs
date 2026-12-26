@@ -91,7 +91,7 @@ fn expected() -> Vec<u8> {
 #[test]
 fn the_plan_lists_the_page_and_measures_it() {
     let s = session(sample(false, "", 0.0));
-    let plan = s.plan_optimize(&only(fragments())).unwrap();
+    let plan = s.optimize().plan_optimize(&only(fragments())).unwrap();
     let [item] = plan.discard_objects.as_slice() else {
         panic!("{:?}", plan.discard_objects);
     };
@@ -104,8 +104,8 @@ fn the_plan_lists_the_page_and_measures_it() {
 fn the_strips_become_one_image_drawn_in_their_place() {
     let mut s = session(sample(false, "", 0.0));
     let before = content(&s);
-    let plan = s.plan_optimize(&only(fragments())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(fragments())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let after = content(&s);
     assert_eq!(after.matches(" Do").count(), 1, "{after}");
     assert!(after.contains("q 40 0 0 200 0 0 cm /"), "{after}");
@@ -117,21 +117,21 @@ fn the_strips_become_one_image_drawn_in_their_place() {
 #[test]
 fn strips_drawn_bottom_first_still_merge_top_row_first() {
     let mut s = session(sample(true, "", 0.0));
-    let plan = s.plan_optimize(&only(fragments())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(fragments())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert_eq!(merged_samples(&s), expected());
 }
 
 #[test]
 fn a_gap_splits_the_run_and_a_soft_mask_refuses_it() {
     let s = session(sample(false, "", 5.0));
-    let plan = s.plan_optimize(&only(fragments())).unwrap();
+    let plan = s.optimize().plan_optimize(&only(fragments())).unwrap();
     assert_eq!(
         plan.discard_objects[0].location,
         "page 1: 19 strips into 1 image (16x38)"
     );
     let s = session(sample(false, "/SMask 4 0 R ", 0.0));
-    let plan = s.plan_optimize(&only(fragments())).unwrap();
+    let plan = s.optimize().plan_optimize(&only(fragments())).unwrap();
     assert!(plan.discard_objects.is_empty());
 }
 
@@ -140,8 +140,8 @@ fn the_saved_file_drops_the_strips_even_with_recompression() {
     let mut s = session(sample(false, "", 0.0));
     let mut settings = only(fragments());
     settings.streams = StreamAction::Recompress { level: 9 };
-    let plan = s.plan_optimize(&settings).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let text = saved_text(&mut s, &plan);
     assert_eq!(text.matches("/Subtype /Image").count(), 1);
     assert!(!text.contains(&"A".repeat(32)), "a strip survived");
@@ -161,7 +161,8 @@ fn inherited_or_shared_resources_refuse_the_merge() {
     inherited[2] = format!("{head} >>").into_bytes();
     let s = session(build(&inherited));
     assert!(
-        s.plan_optimize(&only(fragments()))
+        s.optimize()
+            .plan_optimize(&only(fragments()))
             .unwrap()
             .discard_objects
             .is_empty()
@@ -178,7 +179,8 @@ fn inherited_or_shared_resources_refuse_the_merge() {
     shared[0] = format!("<< /Type /Catalog /Pages 2 0 R /Extra {id} 0 R >>").into_bytes();
     let s = session(build(&shared));
     assert!(
-        s.plan_optimize(&only(fragments()))
+        s.optimize()
+            .plan_optimize(&only(fragments()))
             .unwrap()
             .discard_objects
             .is_empty()
@@ -186,7 +188,8 @@ fn inherited_or_shared_resources_refuse_the_merge() {
     shared[0] = b"<< /Type /Catalog /Pages 2 0 R >>".to_vec();
     let s = session(build(&shared));
     assert_eq!(
-        s.plan_optimize(&only(fragments()))
+        s.optimize()
+            .plan_optimize(&only(fragments()))
             .unwrap()
             .discard_objects
             .len(),
@@ -197,8 +200,8 @@ fn inherited_or_shared_resources_refuse_the_merge() {
 #[test]
 fn undo_restores_the_strips_and_their_names() {
     let mut s = session(sample(false, "", 0.0));
-    let plan = s.plan_optimize(&only(fragments())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(fragments())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     s.undo();
     let view = s.view();
     let page = pdfcer_model::page_tree::pages_in(&view).unwrap().remove(0);

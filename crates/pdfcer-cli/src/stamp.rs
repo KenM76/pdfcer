@@ -47,10 +47,12 @@ pub(crate) fn cmd_place_stamp(
     let (src, target) = (source_index, page.saturating_sub(1));
     let placed = if as_content {
         session
+            .import_mut()
             .place_page_content(&source_doc.view(), src, target, rect)
             .map(Placed::from)
     } else {
         session
+            .import_mut()
             .place_page_artwork(&source_doc.view(), src, target, rect)
             .map(Placed::from)
     };
@@ -125,8 +127,8 @@ impl Placed {
     }
 }
 
-impl From<pdfcer_core::edit::PlacedArtwork> for Placed {
-    fn from(p: pdfcer_core::edit::PlacedArtwork) -> Self {
+impl From<pdfcer_import::verbs::place_artwork::StampedPage> for Placed {
+    fn from(p: pdfcer_import::verbs::place_artwork::StampedPage) -> Self {
         Self {
             obj: p.annot_id,
             form: p.form_id,
@@ -135,7 +137,7 @@ impl From<pdfcer_core::edit::PlacedArtwork> for Placed {
             scale_y: p.scale_y,
             distorted: p.distorted,
             objects_imported: p.objects_imported,
-            resources_renamed: p.resources_renamed,
+            resources_renamed: 0,
             annots_ignored: p.source_annotations_ignored,
             widgets_ignored: p.source_widgets_ignored,
             group_carried: p.transparency_group_carried,

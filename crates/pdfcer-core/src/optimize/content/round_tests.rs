@@ -121,7 +121,7 @@ fn two_page_doc() -> Vec<u8> {
 fn round_plan(doc: Vec<u8>) -> crate::optimize::OptimizePlan {
     let mut settings = OptimizeSettings::new();
     settings.content = Some(ContentPatch::parse("content(round=0.01)").unwrap());
-    session(doc).plan_optimize(&settings).unwrap()
+    session(doc).optimize().plan_optimize(&settings).unwrap()
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn a_plan_rounds_every_page_stream_and_marks_them_lossy() {
     let mut settings = OptimizeSettings::new();
     settings.content = Some(ContentPatch::parse("content(round=0.01)").unwrap());
     let mut s = session(two_page_doc());
-    let plan = s.plan_optimize(&settings).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
     for n in [4, 5, 7] {
         let c = plan.changes.iter().find(|c| c.id == id(n)).unwrap();
         assert!(c.lossy, "{n}");
@@ -143,7 +143,7 @@ fn a_plan_rounds_every_page_stream_and_marks_them_lossy() {
             .iter()
             .any(|k| matches!(k.reason, SkipReason::Content(_)))
     );
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
 }
 
 /// One page drawing `[4 5]`, 4 being `first`; 5 draws `body`.

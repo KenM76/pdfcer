@@ -27,7 +27,7 @@ fn plan(merge: bool) -> (EditSession, OptimizePlan) {
         RebuildOptions::none()
     };
     let session = EditSession::new(Document::from_bytes(twins()).unwrap());
-    let plan = session.plan_optimize(&settings).unwrap();
+    let plan = session.optimize().plan_optimize(&settings).unwrap();
     (session, plan)
 }
 
@@ -60,8 +60,9 @@ fn without_merge_duplicates_each_copy_is_measured_alone() {
 #[test]
 fn the_rebuilt_file_keeps_one_image() {
     let (mut s, p) = plan(true);
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let OptimizedFile::Smaller(bytes) = s
+        .optimize()
         .save_optimized(&p, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap()
         .0

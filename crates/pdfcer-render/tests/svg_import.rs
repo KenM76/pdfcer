@@ -49,7 +49,10 @@ fn place(svg: &str) -> Vec<u8> {
         urx: 200.0,
         ury: 100.0,
     };
-    session.add_svg(0, rect, &imported).expect("add_svg");
+    session
+        .import_mut()
+        .add_svg(0, rect, &imported)
+        .expect("add_svg");
     session
         .to_full_bytes(&SaveOptions::default())
         .expect("save")

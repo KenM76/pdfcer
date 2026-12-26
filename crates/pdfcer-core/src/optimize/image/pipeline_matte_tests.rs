@@ -38,7 +38,7 @@ fn a_matte_mask_is_resampled_to_its_parents_new_size() {
     assert_eq!(mask.settings.method, parent.settings.method);
     assert_eq!(mask.resampled_with, Some(ObjId::new(5, 0)));
     assert_eq!(parent.resampled_with, None);
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let hundred = (Some(Object::Integer(100)), Some(Object::Integer(100)));
     assert_eq!(size_of(&s, 5), hundred);
     assert_eq!(size_of(&s, 6), hundred);
@@ -116,7 +116,7 @@ fn one_half_of_a_pair_is_never_written_alone() {
         Some(ObjId::new(6, 0))
     );
     p.writes.retain(|w| w.id.num != 6);
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let full = (Some(Object::Integer(300)), Some(Object::Integer(300)));
     assert_eq!(size_of(&s, 5), full);
 }

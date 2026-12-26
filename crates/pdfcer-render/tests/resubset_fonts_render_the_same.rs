@@ -63,13 +63,14 @@ fn cut_draws_the_same(name: &str, fonts: usize, kept: u32) {
     );
     let mut settings = OptimizeSettings::new();
     settings.resubset = Some(ResubsetFonts::new(&GLYPH_ZERO_RESUBSETTER));
-    let plan = s.plan_optimize(&settings).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
     let cut = plan.resubset.as_ref().expect("a re-subset plan");
     assert_eq!(cut.targets.len(), 1, "{name}: refused {:?}", cut.refused);
     let t = &cut.targets[0];
     assert_eq!((t.fonts.len(), t.glyphs_kept), (fonts, kept), "{name}");
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     let OptimizedFile::Smaller(bytes) = file else {
@@ -121,9 +122,10 @@ fn cut_bytes(name: &str) -> Vec<u8> {
     let mut s = EditSession::new(Document::from_bytes(fixture(name)).unwrap());
     let mut settings = OptimizeSettings::new();
     settings.resubset = Some(ResubsetFonts::new(&GLYPH_ZERO_RESUBSETTER));
-    let plan = s.plan_optimize(&settings).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     let OptimizedFile::Smaller(bytes) = file else {
@@ -144,7 +146,7 @@ fn plan_pair(merge: bool) -> (EditSession, pdfcer_core::optimize::OptimizePlan) 
     }
     let mut settings = OptimizeSettings::new();
     settings.resubset = Some(request);
-    let plan = s.plan_optimize(&settings).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
     (s, plan)
 }
 
@@ -162,9 +164,10 @@ fn a_face_held_twice_merges_into_one_program() {
     assert_eq!((t.merged.len(), t.fonts.len()), (1, 2), "{t:?}");
     assert_eq!(t.glyphs_kept, 3, "notdef, A and C");
     let gone = t.merged[0];
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert!(s.value(gone).is_none(), "the merged-away copy is deleted");
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     let OptimizedFile::Smaller(bytes) = file else {

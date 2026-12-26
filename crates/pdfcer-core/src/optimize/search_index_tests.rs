@@ -41,7 +41,7 @@ fn only_the_index_goes_and_the_other_applications_data_stays() {
         "<< /SearchIndex 5 0 R /Other << /LastModified (D:20260101) /Private (KEEP-ME) >> >>",
         "",
     ));
-    let plan = s.plan_optimize(&only(index())).unwrap();
+    let plan = s.optimize().plan_optimize(&only(index())).unwrap();
     let [item] = plan.discard_objects.as_slice() else {
         panic!("{:?}", plan.discard_objects);
     };
@@ -51,7 +51,7 @@ fn only_the_index_goes_and_the_other_applications_data_stays() {
     );
     assert!(item.bytes > 0);
     assert!(plan.notes.iter().any(|n| n.contains("search index goes")));
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let cat = dict(&s, 1);
     let piece = cat.get(b"PieceInfo").and_then(Object::as_dict).unwrap();
     assert!(piece.get(b"SearchIndex").is_none() && piece.get(b"Other").is_some());
@@ -65,8 +65,8 @@ fn only_the_index_goes_and_the_other_applications_data_stays() {
 #[test]
 fn an_indirect_piece_info_left_empty_goes() {
     let mut s = session(sample("7 0 R", "<< /SearchIndex 5 0 R >>"));
-    let plan = s.plan_optimize(&only(index())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(index())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert!(dict(&s, 1).get(b"PieceInfo").is_none());
     for gone in [5, 6, 7] {
         assert!(s.view().value(id(gone)).is_none(), "object {gone} survived");
@@ -80,8 +80,8 @@ fn an_indirect_piece_info_shared_with_others_keeps_them() {
         "7 0 R",
         "<< /SearchIndex 5 0 R /Other << /Private (KEEP-ME) >> >>",
     ));
-    let plan = s.plan_optimize(&only(index())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(index())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let piece = dict(&s, 7);
     assert!(piece.get(b"SearchIndex").is_none() && piece.get(b"Other").is_some());
 }
@@ -90,7 +90,8 @@ fn an_indirect_piece_info_shared_with_others_keeps_them() {
 fn nothing_to_list_without_an_index_or_after_piece_info_goes() {
     let s = session(sample("<< /Other << /Private (KEEP-ME) >> >>", ""));
     assert!(
-        s.plan_optimize(&only(index()))
+        s.optimize()
+            .plan_optimize(&only(index()))
             .unwrap()
             .discard_objects
             .is_empty()
@@ -98,7 +99,7 @@ fn nothing_to_list_without_an_index_or_after_piece_info_goes() {
 
     let mut s = session(sample("<< /SearchIndex 5 0 R >>", ""));
     let both = index().with(MetadataKind::PieceInfo);
-    let plan = s.plan_optimize(&only(both)).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(both)).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert!(dict(&s, 1).get(b"PieceInfo").is_none());
 }

@@ -49,7 +49,7 @@ fn form(extra: &str, content: &[u8]) -> Vec<u8> {
 fn rounding(bytes: Vec<u8>, n: u32) -> (u64, Option<Unrounded>) {
     let mut settings = OptimizeSettings::new();
     settings.content = Some(ContentPatch::parse("content(round=0.01)").unwrap());
-    let plan = session(bytes).plan_optimize(&settings).unwrap();
+    let plan = session(bytes).optimize().plan_optimize(&settings).unwrap();
     let c = plan
         .changes
         .iter()

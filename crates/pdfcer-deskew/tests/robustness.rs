@@ -59,6 +59,10 @@ impl DeskewHost for Host {
         }
     }
 
+    fn largest_page_image(&mut self, page_index: usize) -> Result<Option<usize>, DeskewFault> {
+        Ok(pdfcer_deskew::largest_image(&self.objects(page_index)?.1))
+    }
+
     fn page_resources(&mut self, page_index: usize) -> Result<Dict, DeskewFault> {
         Ok(self.objects(page_index)?.0)
     }

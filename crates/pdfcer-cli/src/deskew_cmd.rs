@@ -124,7 +124,7 @@ fn deskew_page(
     let page = page_index + 1;
     let object = match a.object {
         Some(object) => object,
-        None => match session.page_scan_image(page_index)? {
+        None => match session.deskew_mut().page_scan_image(page_index)? {
             Some(object) => object,
             None => {
                 println!("page {page}: skipped (no image)");
@@ -138,7 +138,7 @@ fn deskew_page(
             print!(": angle={angle:+.2} (given)");
             angle
         }
-        None => match session.detect_image_skew(page_index, object)? {
+        None => match session.deskew_mut().detect_image_skew(page_index, object)? {
             None => {
                 println!(": skipped (too little ink to measure)");
                 return Ok(PageResult::Skipped);
@@ -164,7 +164,9 @@ fn deskew_page(
         println!(": would correct");
         return Ok(PageResult::Corrected);
     }
-    let out = session.deskew_image_with(page_index, object, angle, a.encoding)?;
+    let out = session
+        .deskew_mut()
+        .deskew_image_with(page_index, object, angle, a.encoding)?;
     println!(
         ": corrected image_obj={} replaced={}{} stream_bytes={}->{}",
         out.image_id.num,

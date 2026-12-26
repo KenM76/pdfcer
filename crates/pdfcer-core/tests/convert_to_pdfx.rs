@@ -159,6 +159,7 @@ fn convert(bytes: Vec<u8>, level: PdfxLevel) -> (EditSession, PdfxConversionRepo
     let mut s = EditSession::new(Document::from_bytes(bytes).expect("loads"));
     let fake = Fake::default();
     let report = s
+        .preflight_mut()
         .convert_to_pdfx(level, &conversion(), &fake, &Mock)
         .expect("converts");
     (s, report, fake.calls.get())
@@ -303,6 +304,7 @@ fn keep_partial_keeps_the_steps_without_the_claim() {
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).expect("loads"));
     let report = s
+        .preflight_mut()
         .convert_to_pdfx(
             PdfxLevel::X4,
             &conversion().with_keep_partial(true),

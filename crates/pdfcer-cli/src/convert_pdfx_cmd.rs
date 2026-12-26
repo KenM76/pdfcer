@@ -85,7 +85,12 @@ pub(crate) fn cmd_convert_pdfx(
     };
     let flattener = pdfcer_emf::RecordingFlattener::new();
     let converter = pdfcer_render::convert_colours::IcccerConverter::new();
-    let report = match session.convert_to_pdfx(args.level, &conversion, &flattener, &converter) {
+    let report = match session.preflight_mut().convert_to_pdfx(
+        args.level,
+        &conversion,
+        &flattener,
+        &converter,
+    ) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

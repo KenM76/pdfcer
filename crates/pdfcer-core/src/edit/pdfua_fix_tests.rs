@@ -101,7 +101,7 @@ fn fix_pdfua_makes_a_fixable_file_pass_and_claims_it_in_one_undo() {
         let options = FixPdfuaOptions::default()
             .with_lang("en-US")
             .with_title("A square");
-        let report = s.fix_pdfua(part, &options).unwrap();
+        let report = s.preflight_mut().fix_pdfua(part, &options).unwrap();
         assert!(
             !report.validation.fails(),
             "{:?}",
@@ -133,8 +133,11 @@ fn a_second_run_changes_nothing() {
     let options = FixPdfuaOptions::default()
         .with_lang("en-US")
         .with_title("A square");
-    s.fix_pdfua(PdfuaPart::Ua1, &options).unwrap();
+    s.preflight_mut()
+        .fix_pdfua(PdfuaPart::Ua1, &options)
+        .unwrap();
     let again = s
+        .preflight_mut()
         .fix_pdfua(PdfuaPart::Ua1, &FixPdfuaOptions::default())
         .unwrap();
     for r in &again.results {
@@ -147,6 +150,7 @@ fn a_second_run_changes_nothing() {
 fn without_a_language_or_title_those_fixups_refuse_and_the_claim_is_withheld() {
     let mut s = session(TAGGED, &[]);
     let report = s
+        .preflight_mut()
         .fix_pdfua(PdfuaPart::Ua1, &FixPdfuaOptions::default())
         .unwrap();
     let outcome = |f: PdfuaFixup| report.results.iter().find(|r| r.fixup == f).unwrap();
@@ -185,10 +189,10 @@ fn a_malformed_language_tag_is_refused_and_writes_nothing() {
     }
     assert_eq!(s.undo_depth(), 0);
     assert!(s.output_mut().set_document_language("de-CH").unwrap());
-    assert_eq!(s.document_language().as_deref(), Some("de-CH"));
+    assert_eq!(s.preflight().document_language().as_deref(), Some("de-CH"));
     assert!(!s.output_mut().set_document_language("de-CH").unwrap());
     assert_eq!(s.undo(), Some(CommandKind::SetDocumentLanguage));
-    assert_eq!(s.document_language(), None);
+    assert_eq!(s.preflight().document_language(), None);
 }
 
 #[test]
@@ -274,7 +278,7 @@ fn identification_is_withheld_while_content_is_untagged() {
         other => panic!("{other:?}"),
     }
     assert_eq!(s.undo_depth(), depth);
-    s.mark_untagged_as_artifacts(&[]).unwrap();
+    s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     match s.output_mut().write_pdfua_identification(PdfuaPart::Ua2) {
         Err(EditError::PdfuaIdentificationWithheld { reasons, .. }) => {
             assert!(reasons.iter().any(|r| r.contains("PDF 2.0")), "{reasons:?}");
@@ -320,7 +324,7 @@ fn ua2_identification_carries_rev_2024() {
 fn artifacts_wrap_around_tagged_content_and_whole_text_objects() {
     let content = format!("0 0 1 1 re f BT 1 0 0 1 5 5 Tm (x) Tj ET {TAGGED} q 2 2 1 1 re S Q");
     let mut s = session(&content, &[]);
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 2);
     assert_eq!(report.items, 3);
     assert_eq!(report.marked, vec![(0, 3)]);
@@ -350,7 +354,7 @@ fn artifacts_refuse_an_untagged_document_and_skip_untagged_pages() {
     let untagged = "<< /Type /Catalog /Pages 2 0 R >>";
     let mut s = session("0 0 1 1 re f", &[(1, untagged.to_owned())]);
     assert!(matches!(
-        s.mark_untagged_as_artifacts(&[]),
+        s.preflight_mut().mark_untagged_as_artifacts(&[]),
         Err(EditError::DocumentNotTagged)
     ));
     let page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> \
@@ -359,12 +363,12 @@ fn artifacts_refuse_an_untagged_document_and_skip_untagged_pages() {
         "0 0 1 1 re f",
         &[(3, page.to_owned()), (7, "<< /S /Figure >>".into())],
     );
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 0);
     assert_eq!(report.skipped.len(), 1);
     assert_eq!(s.undo_depth(), 0);
     assert!(matches!(
-        s.mark_untagged_as_artifacts(&[4]),
+        s.preflight_mut().mark_untagged_as_artifacts(&[4]),
         Err(EditError::PageOutOfRange { index: 4, count: 1 })
     ));
 }
@@ -372,14 +376,14 @@ fn artifacts_refuse_an_untagged_document_and_skip_untagged_pages() {
 #[test]
 fn artifacts_skip_an_unbalanced_page_and_leave_unclaimed_mcids() {
     let mut s = session("q 0 0 1 1 re f", &[]);
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.skipped.len(), 1, "{report:?}");
     assert_eq!(s.undo_depth(), 0);
     let mut s = session(
         &format!("/P << /MCID 7 >> BDC 0 0 1 1 re f EMC {TAGGED}"),
         &[],
     );
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 0);
     assert!(
         report.disclosures.iter().any(|d| d.contains("/MCID")),
@@ -413,7 +417,7 @@ fn artifacts_never_wrap_a_form_chain_too_deep_to_read() {
         over.push((n, stream(&dict, &body)));
     }
     let mut s = session("/F Do", &over);
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 0, "{report:?}");
     assert!(
         report
@@ -454,12 +458,12 @@ fn artifacts_never_wrap_an_image_that_has_a_struct_parent() {
             (11, form.clone()),
         ];
         let mut s = session(&content, &over);
-        let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+        let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
         assert_eq!(report.sequences, 0, "{content}: {report:?}");
         assert!(!page_content(&saved(&s)).contains("/Artifact"), "{content}");
         let over = [(3, page.to_owned()), (10, image("")), (11, form.clone())];
         let mut s = session(&content, &over);
-        let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+        let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
         assert_eq!(report.sequences, 1, "{content}: {report:?}");
         assert!(page_content(&saved(&s)).contains("/Artifact"), "{content}");
     }
@@ -480,12 +484,12 @@ fn artifacts_disclose_a_form_they_could_not_read() {
         (10, form("0 0 1 1 re f (unterminated")),
     ];
     let mut s = session(&content, &over);
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 0, "{report:?}");
     assert!(unread(&report), "{report:?}");
     let over = [(3, page.to_owned()), (10, form("0 0 1 1 re f"))];
     let mut s = session(&content, &over);
-    let report = s.mark_untagged_as_artifacts(&[]).unwrap();
+    let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 1, "{report:?}");
     assert!(!unread(&report), "{report:?}");
 }

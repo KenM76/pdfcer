@@ -40,8 +40,9 @@ pub(super) const GREY_1: &str = "/ColorSpace /DeviceGray /BitsPerComponent 1";
 /// Applies `plan`, saves, and returns object 5's dictionary and the
 /// samples the shipped CCITT decoder reads back.
 pub(super) fn saved(mut s: EditSession, p: &OptimizePlan) -> (Dict, Vec<u8>) {
-    s.apply_optimize(p).unwrap();
+    s.optimize_mut().apply_optimize(p).unwrap();
     let OptimizedFile::Smaller(bytes) = s
+        .optimize()
         .save_optimized(p, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap()
         .0

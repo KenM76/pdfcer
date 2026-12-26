@@ -480,7 +480,7 @@ fn an_opted_in_rc4_document_signs_and_a_later_edit_keeps_the_signature() {
         );
 
         let mut s = EditSession::new(open(&original));
-        s.set_rc4_append(Rc4Append::Preserve);
+        s.output_mut().set_rc4_append(Rc4Append::Preserve);
         let (signed, report) = s
             .signing_mut()
             .sign(
@@ -493,7 +493,7 @@ fn an_opted_in_rc4_document_signs_and_a_later_edit_keeps_the_signature() {
         assert_eq!(&signed[..original.len()], &original[..], "{name}: appends");
 
         let mut s = EditSession::new(open(&signed));
-        s.set_rc4_append(Rc4Append::Preserve);
+        s.output_mut().set_rc4_append(Rc4Append::Preserve);
         s.text_mut().add_text(&text()).expect("opted in");
         let (edited, save) = s.to_incremental_bytes(&SaveOptions::default()).unwrap();
         assert!(save.rc4_keystream_reused.is_some(), "{name}: disclosed");

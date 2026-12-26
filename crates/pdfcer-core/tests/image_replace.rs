@@ -94,6 +94,7 @@ fn a_stretched_replacement_keeps_the_ctm_and_the_stacking() {
     let before = reopened(&s);
     let depth = s.revision().undo_kinds().len();
     let out = s
+        .deskew_mut()
         .replace_image(0, 1, &picture("rgb8.png"), ImageFit::Stretch)
         .unwrap();
     assert_eq!(s.revision().undo_kinds().len(), depth + 1);
@@ -122,6 +123,7 @@ fn contain_centres_a_different_aspect_inside_the_old_extent() {
     let mut s = session();
     // A square picture in a 60 × 40 image: 40 × 40, centred horizontally.
     let out = s
+        .deskew_mut()
         .replace_image(0, 1, &picture("icon32.png"), ImageFit::Contain)
         .unwrap();
     assert!(out.disclosures.letterboxed);
@@ -134,7 +136,8 @@ fn contain_centres_a_different_aspect_inside_the_old_extent() {
         "{b:?}"
     );
     // The same picture filling the rotated placement's 40 × 60 extent.
-    s.replace_image(0, 4, &picture("icon32.png"), ImageFit::Contain)
+    s.deskew_mut()
+        .replace_image(0, 4, &picture("icon32.png"), ImageFit::Contain)
         .unwrap();
     let b = image(&reopened(&s), 4).page_bbox;
     assert!(
@@ -149,6 +152,7 @@ fn contain_centres_a_different_aspect_inside_the_old_extent() {
 fn an_inline_image_becomes_an_xobject() {
     let mut s = session();
     let out = s
+        .deskew_mut()
         .replace_image(0, 2, &picture("gray8.png"), ImageFit::Stretch)
         .unwrap();
     assert_eq!(out.replaced, None);
@@ -165,6 +169,7 @@ fn paths_forms_and_bad_indices_are_refused() {
     let img = picture("rgb8.png");
     for (index, want) in [(0, "path"), (3, "form")] {
         let err = s
+            .deskew_mut()
             .replace_image(0, index, &img, ImageFit::Contain)
             .unwrap_err();
         assert!(
@@ -172,9 +177,15 @@ fn paths_forms_and_bad_indices_are_refused() {
             "{err:?}"
         );
     }
-    assert!(s.replace_image(0, 99, &img, ImageFit::Contain).is_err());
+    assert!(
+        s.deskew_mut()
+            .replace_image(0, 99, &img, ImageFit::Contain)
+            .is_err()
+    );
     assert!(matches!(
-        s.replace_image(5, 1, &img, ImageFit::Contain).unwrap_err(),
+        s.deskew_mut()
+            .replace_image(5, 1, &img, ImageFit::Contain)
+            .unwrap_err(),
         EditError::PageOutOfRange { .. }
     ));
     assert_eq!(s.revision().undo_kinds().len(), depth);

@@ -49,7 +49,7 @@ fn quality_of(p: &OptimizePlan) -> JpegQuality {
 /// The applied image's samples, decoded.
 fn written(s: crate::edit::EditSession, p: &OptimizePlan) -> Vec<u8> {
     let mut s = s;
-    s.apply_optimize(p).unwrap();
+    s.optimize_mut().apply_optimize(p).unwrap();
     let Some(Object::Stream(st)) = s.value(ObjId::new(5, 0)).cloned() else {
         panic!()
     };

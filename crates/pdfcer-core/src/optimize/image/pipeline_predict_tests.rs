@@ -37,7 +37,7 @@ fn ramp(n: usize, bytes_per: usize) -> Vec<u8> {
 }
 
 fn applied(mut s: EditSession, p: &OptimizePlan) -> (Dict, Vec<u8>, u64) {
-    s.apply_optimize(p).unwrap();
+    s.optimize_mut().apply_optimize(p).unwrap();
     let Some(Object::Stream(st)) = s.value(ObjId::new(5, 0)).cloned() else {
         panic!()
     };

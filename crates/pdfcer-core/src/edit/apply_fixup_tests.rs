@@ -98,7 +98,9 @@ fn all_scope_is_one_undo_step_that_undo_takes_back() {
     let mut s = session(two_pages());
     let depth = s.undo_depth();
     let fixup = Fixup::FixHairlines { min_width_pt: 0.25 };
-    let r = s.apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
+    let r = s
+        .preflight_mut()
+        .apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
     assert_eq!(r.steps.len(), 1);
     assert_eq!(r.steps[0].outcome, FixupOutcome::Applied);
     assert_eq!(r.steps[0].count, 2);
@@ -125,7 +127,9 @@ fn a_finding_scope_reaches_only_its_own_page() {
         .unwrap()
         .clone();
     let fixup = Fixup::FixHairlines { min_width_pt: 0.25 };
-    let r = s.apply_fixup(&fixup, &FixupScope::Finding(&second), &FixupTools::new());
+    let r =
+        s.preflight_mut()
+            .apply_fixup(&fixup, &FixupScope::Finding(&second), &FixupTools::new());
     assert_eq!(r.steps[0].count, 1);
     assert_eq!((hairlines_on(&mut s, 0), hairlines_on(&mut s, 1)), (1, 0));
 }
@@ -139,7 +143,9 @@ fn a_rule_scope_with_no_violation_runs_nothing_and_says_so() {
         findings: &[],
     };
     let fixup = Fixup::FixHairlines { min_width_pt: 0.25 };
-    let r = s.apply_fixup(&fixup, &scope, &FixupTools::new());
+    let r = s
+        .preflight_mut()
+        .apply_fixup(&fixup, &scope, &FixupTools::new());
     assert_eq!(r.steps[0].outcome, FixupOutcome::Unavailable);
     assert_eq!(r.steps[0].rule_ids, vec!["absent".to_owned()]);
     assert!(r.steps[0].not_done[0].contains("no violation"));
@@ -163,7 +169,9 @@ fn missing_engines_and_profiles_are_reported_unavailable() {
         })
         .unwrap(),
     ] {
-        let r = s.apply_fixup(&fixup, &FixupScope::All, &tools);
+        let r = s
+            .preflight_mut()
+            .apply_fixup(&fixup, &FixupScope::All, &tools);
         assert_eq!(r.steps[0].outcome, FixupOutcome::Unavailable, "{fixup:?}");
         assert!(!r.steps[0].not_done.is_empty(), "{fixup:?}");
         assert_eq!(r.undo_entries, 0);
@@ -174,7 +182,9 @@ fn missing_engines_and_profiles_are_reported_unavailable() {
 fn a_spot_conversion_with_no_spot_is_nothing_to_do() {
     let mut s = session(two_pages());
     let fixup = Fixup::SpotToProcess { keep: Vec::new() };
-    let r = s.apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
+    let r = s
+        .preflight_mut()
+        .apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
     assert_eq!(r.steps[0].outcome, FixupOutcome::NothingToDo);
     assert_eq!(r.undo_entries, 0);
 }
@@ -205,7 +215,7 @@ fn image_above_ppi_finds_the_image_and_the_downsample_clears_it() {
             method: ResampleMethod::Bicubic
         }
     );
-    let r = s.apply_fixup(
+    let r = s.preflight_mut().apply_fixup(
         &fixup,
         &FixupScope::Finding(&before.findings[0]),
         &FixupTools::new(),
@@ -236,7 +246,9 @@ fn image_below_ppi_and_a_high_ceiling_leave_the_image_alone() {
         to_ppi: 300,
         method: ResampleMethod::Bicubic,
     };
-    let r = s.apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
+    let r = s
+        .preflight_mut()
+        .apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
     assert_eq!(
         r.steps[0].outcome,
         FixupOutcome::NothingToDo,
@@ -253,7 +265,9 @@ fn a_profile_run_is_one_undo_step_and_names_unfixed_rules() {
     let p = profile(vec![hairline_rule(), no_fix]);
     let report = preflight::run(&s.view(), &p);
     let depth = s.undo_depth();
-    let r = s.apply_profile_fixups(&p, &report, &FixupTools::new(), true);
+    let r = s
+        .preflight_mut()
+        .apply_profile_fixups(&p, &report, &FixupTools::new(), true);
     assert_eq!(r.steps.len(), 2, "{}", r.to_text());
     assert_eq!(r.steps[0].fixup, "fix-hairlines");
     assert_eq!(r.steps[0].rule_ids, vec!["hairline".to_owned()]);
@@ -266,7 +280,9 @@ fn a_profile_run_is_one_undo_step_and_names_unfixed_rules() {
     assert_eq!(s.undo(), Some(CommandKind::ApplyFixup));
     assert_eq!(hairlines_on(&mut s, 1), 1);
 
-    let unsuggested = s.apply_profile_fixups(&p, &report, &FixupTools::new(), false);
+    let unsuggested =
+        s.preflight_mut()
+            .apply_profile_fixups(&p, &report, &FixupTools::new(), false);
     assert!(unsuggested.steps.iter().all(|st| st.fixup == "none"));
     assert_eq!(unsuggested.undo_entries, 0);
 }
@@ -285,7 +301,9 @@ fn a_fixup_two_rules_name_runs_once_for_both() {
     hair.fixups.push(fixup);
     let p = profile(vec![thin, hair]);
     let report = preflight::run(&s.view(), &p);
-    let r = s.apply_profile_fixups(&p, &report, &FixupTools::new(), false);
+    let r = s
+        .preflight_mut()
+        .apply_profile_fixups(&p, &report, &FixupTools::new(), false);
     assert_eq!(r.steps.len(), 1);
     assert_eq!(
         r.steps[0].rule_ids,
@@ -301,7 +319,9 @@ fn one_pdfua_part_runs_alone_and_is_one_undo_step() {
         options: FixPdfuaOptions::default().with_lang("en-CA"),
         step: Some(PdfuaFixup::Language),
     };
-    let r = s.apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
+    let r = s
+        .preflight_mut()
+        .apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
     assert_eq!(r.steps[0].outcome, FixupOutcome::Applied, "{}", r.to_text());
     assert!(r.steps[0].changed[0].starts_with("language: "));
     assert_eq!(r.undo_entries, 1);
@@ -397,7 +417,9 @@ fn a_resample_that_would_grow_the_stream_is_kept_and_listed() {
         to_ppi: 150,
         method: ResampleMethod::Bicubic,
     };
-    let r = s.apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
+    let r = s
+        .preflight_mut()
+        .apply_fixup(&fixup, &FixupScope::All, &FixupTools::new());
     let text = r.to_text();
     assert_eq!(r.steps[0].count, 0, "{text}");
     assert!(r.steps[0].not_done[0].contains("not smaller"), "{text}");

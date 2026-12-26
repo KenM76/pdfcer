@@ -53,7 +53,10 @@ pub(crate) fn cmd_replace_image(a: &ReplaceImageArgs<'_>) -> u8 {
     } else {
         ImageFit::Contain
     };
-    let out = match session.replace_image(page_index, a.object, &img, fit) {
+    let out = match session
+        .deskew_mut()
+        .replace_image(page_index, a.object, &img, fit)
+    {
         Ok(out) => out,
         Err(err) => return report_edit_error(a.input, &err),
     };

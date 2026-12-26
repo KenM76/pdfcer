@@ -106,6 +106,7 @@ fn the_page_draws_the_form_and_gains_no_annotation() {
     assert!(!before.is_empty() && !before[0].is_empty());
 
     let placed = session
+        .import_mut()
         .place_page_content(&src.view(), 0, 0, rect(100.0, 100.0, 200.0, 100.0))
         .unwrap();
 
@@ -139,6 +140,7 @@ fn a_source_f1_and_the_targets_f1_keep_their_own_fonts() {
     let src = source("0 0 144 72");
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_content(&src.view(), 0, 0, rect(0.0, 0.0, 144.0, 72.0))
         .unwrap();
     assert_eq!(placed.resources_renamed, 0);
@@ -163,6 +165,7 @@ fn the_crop_box_origin_maps_onto_the_rect() {
     let src = source("50 20 194 92");
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_content(&src.view(), 0, 0, rect(300.0, 400.0, 144.0, 72.0))
         .unwrap();
     assert!(!placed.distorted);
@@ -177,6 +180,7 @@ fn undo_removes_the_whole_placement_in_one_step() {
     let mut session = target();
     let before = page_dict(&session);
     let placed = session
+        .import_mut()
         .place_page_content(&src.view(), 0, 0, rect(10.0, 10.0, 144.0, 72.0))
         .unwrap();
     session.undo().expect("one undo");
@@ -191,6 +195,7 @@ fn a_degenerate_rect_is_refused_before_anything_is_written() {
     let src = source("0 0 144 72");
     let mut session = target();
     let err = session
+        .import_mut()
         .place_page_content(&src.view(), 0, 0, rect(10.0, 10.0, 0.0, 50.0))
         .unwrap_err();
     assert!(
@@ -205,6 +210,7 @@ fn a_missing_source_page_is_named_as_the_sources() {
     let src = source("0 0 144 72");
     let mut session = target();
     let err = session
+        .import_mut()
         .place_page_content(&src.view(), 3, 0, rect(10.0, 10.0, 50.0, 50.0))
         .unwrap_err();
     assert!(

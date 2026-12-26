@@ -133,7 +133,10 @@ fn a_plain_document_converts_to_every_level_and_is_claimed() {
         let mut s = session(plain());
         let before = validate_pdfa(&s.view(), level).verdict();
         assert_eq!(before, PdfaVerdict::Fails);
-        let report = s.convert_to_pdfa(level, &conversion()).expect("converts");
+        let report = s
+            .pdfa_mut()
+            .convert_to_pdfa(level, &conversion())
+            .expect("converts");
         assert!(report.claimed, "{level:?}: {:?}", failures(&report));
         assert_ne!(report.after, PdfaVerdict::Fails);
         assert!(s.view().trailer_entry(b"ID").is_some(), "FS-3");
@@ -161,6 +164,7 @@ fn a_plain_document_converts_to_every_level_and_is_claimed() {
 fn forbidden_actions_are_removed_and_listed() {
     let mut s = session(scripted());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion())
         .expect("converts");
     assert!(report.claimed, "{:?}", failures(&report));
@@ -186,6 +190,7 @@ fn a_failing_result_is_not_claimed_and_changes_nothing() {
     let bytes = build(&[], "", font);
     let mut s = session(bytes);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion())
         .expect("runs");
     assert!(!report.claimed);
@@ -195,7 +200,10 @@ fn a_failing_result_is_not_claimed_and_changes_nothing() {
 
     let mut s = session(build(&[], "", font));
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A2b, &keep)
+        .expect("runs");
     assert!(!report.claimed && report.kept_partial);
     assert!(s.view().trailer_entry(b"ID").is_some(), "steps kept");
     assert!(catalog(&s).get(b"Metadata").is_none(), "no claim");
@@ -214,6 +222,7 @@ fn a_signed_document_is_refused_unless_allowed() {
     );
     let mut s = session(bytes.clone());
     let err = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion())
         .expect_err("refused");
     assert!(matches!(
@@ -224,6 +233,7 @@ fn a_signed_document_is_refused_unless_allowed() {
 
     let mut s = session(bytes);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_allow_signed(true))
         .expect("converts");
     assert!(report.disclosures.iter().any(|d| d.contains("signature")));
@@ -235,7 +245,10 @@ fn an_unusable_profile_is_disclosed_and_not_embedded() {
     v4[8] = 4;
     let mut s = session(plain());
     let c = PdfaConversion::new().with_output_profile(v4);
-    let report = s.convert_to_pdfa(PdfaLevel::A1b, &c).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A1b, &c)
+        .expect("runs");
     assert!(
         report
             .disclosures
@@ -252,6 +265,7 @@ fn an_incremental_save_appends_only_and_holds() {
     let source = plain();
     let mut s = session(source.clone());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion())
         .expect("converts");
     assert!(report.claimed);
@@ -303,7 +317,10 @@ fn need_appearances_is_resolved_by_generating_and_disclosed() {
         "the fixture trips IA-11"
     );
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A2b, &keep)
+        .expect("runs");
     assert!(
         report
             .steps
@@ -388,7 +405,7 @@ fn annotation_flags_and_appearances_are_settled_and_disclosed() {
             );
         }
         let keep = conversion().with_keep_partial(true);
-        let report = s.convert_to_pdfa(level, &keep).expect("runs");
+        let report = s.pdfa_mut().convert_to_pdfa(level, &keep).expect("runs");
         for row in rows {
             assert!(
                 !trips(failures(&report), row),
@@ -469,7 +486,10 @@ fn forbidden_annotations_are_burned_or_deleted_and_translucency_removed_at_1b() 
         );
     }
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A1b, &keep)
+        .expect("runs");
     for row in ["IA-1", "IA-3"] {
         assert!(
             !trips(failures(&report), row),
@@ -491,6 +511,7 @@ fn forbidden_annotations_are_burned_or_deleted_and_translucency_removed_at_1b() 
 fn a_subtype_permitted_at_2b_is_kept() {
     let mut s = session(forbidden_annotations());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_keep_partial(true))
         .expect("runs");
     assert!(
@@ -528,6 +549,7 @@ fn a_missing_markup_appearance_is_generated_and_disclosed() {
         "the fixture trips IA-7: {before:?}"
     );
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_keep_partial(true))
         .expect("runs");
     assert!(!trips(failures(&report), "IA-7"), "{:?}", failures(&report));
@@ -574,6 +596,7 @@ fn attachment_keys_are_supplied_at_3b_and_disclosed() {
         );
     }
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A3b, &conversion().with_keep_partial(true))
         .expect("runs");
     for row in rows {
@@ -602,6 +625,7 @@ fn attachment_keys_are_supplied_at_3b_and_disclosed() {
 fn at_2b_only_the_file_names_are_supplied() {
     let mut s = session(attached());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_keep_partial(true))
         .expect("runs");
     assert!(!trips(failures(&report), "EO-3"), "{:?}", failures(&report));
@@ -613,6 +637,7 @@ fn at_2b_only_the_file_names_are_supplied() {
 fn a_1b_attachment_is_kept_and_refused_by_default() {
     let mut s = session(attached());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A1b, &conversion())
         .expect("runs");
     assert!(!report.claimed);
@@ -631,6 +656,7 @@ fn a_1b_attachment_is_kept_and_refused_by_default() {
 fn removing_attachments_clears_eo_1_and_2_at_1b() {
     let mut s = session(attached());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(
             PdfaLevel::A1b,
             &conversion()
@@ -659,6 +685,7 @@ fn removing_attachments_clears_eo_1_and_2_at_1b() {
 fn removing_attachments_at_2b_drops_a_non_pdf_file() {
     let mut s = session(attached());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(
             PdfaLevel::A2b,
             &conversion()
@@ -694,6 +721,7 @@ fn xfa_form(needs: bool) -> Vec<u8> {
 fn a_static_xfa_form_keeps_its_acroform_and_loses_the_xfa() {
     let mut s = session(xfa_form(false));
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion())
         .expect("runs");
     for row in ["IA-13", "IA-14"] {
@@ -722,6 +750,7 @@ fn a_static_xfa_form_keeps_its_acroform_and_loses_the_xfa() {
 fn a_dynamic_xfa_form_is_disclosed_and_left_for_the_validation() {
     let mut s = session(xfa_form(true));
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion())
         .expect("runs");
     assert!(!report.claimed);
@@ -787,6 +816,7 @@ fn at_1b_transparency_is_flattened_and_the_claim_written() {
     );
     let flattener = Opaque::default();
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa_using(
             PdfaLevel::A1b,
             &conversion(),
@@ -818,6 +848,7 @@ fn at_2b_the_flattener_is_not_used() {
     let mut s = session(translucent());
     let flattener = Opaque::default();
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa_using(
             PdfaLevel::A2b,
             &conversion(),
@@ -837,6 +868,7 @@ fn at_2b_the_flattener_is_not_used() {
 fn without_a_flattener_1b_transparency_still_fails() {
     let mut s = session(translucent());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A1b, &conversion())
         .expect("runs");
     assert!(report.flatten.is_none());
@@ -857,6 +889,7 @@ fn remove_signatures_strips_a_certified_document_and_claims() {
     );
     let mut s = session(bytes);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A2b, &conversion().with_remove_signatures(true))
         .expect("converts");
     assert!(report.claimed, "{:?}", report.disclosures);
@@ -939,7 +972,10 @@ fn widgets_without_an_appearance_get_one_and_are_disclosed() {
     let ia12_before = before.iter().filter(|f| f.contains("IA-12:")).count();
     assert_eq!(ia12_before, 6, "every widget trips IA-12: {before:?}");
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A1b, &keep)
+        .expect("runs");
     let widget = |n: u32| {
         s.value(ObjId::new(n, 0))
             .and_then(Object::as_dict)
@@ -1025,7 +1061,10 @@ fn a_lone_radio_takes_its_on_state_from_the_field_value() {
     );
     let mut s = session(bytes);
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A2b, &keep)
+        .expect("runs");
     let widget = |n: u32| {
         s.value(ObjId::new(n, 0))
             .and_then(Object::as_dict)
@@ -1077,7 +1116,10 @@ fn a_direct_widget_is_moved_into_an_object_and_given_an_appearance() {
             .count()
     };
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A1b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A1b, &keep)
+        .expect("runs");
     let page = s
         .value(pdfcer_model::object::ObjId::new(3, 0))
         .and_then(Object::as_dict)
@@ -1123,7 +1165,10 @@ fn a_callout_with_a_malformed_cl_gets_its_box_as_an_appearance() {
     );
     let mut s = session(bytes);
     let keep = conversion().with_keep_partial(true);
-    let report = s.convert_to_pdfa(PdfaLevel::A2b, &keep).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(PdfaLevel::A2b, &keep)
+        .expect("runs");
     let annot = s
         .value(pdfcer_model::object::ObjId::new(5, 0))
         .and_then(Object::as_dict)
@@ -1168,6 +1213,7 @@ fn an_inline_file_specification_is_moved_and_settled_at_3b() {
         );
     }
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A3b, &conversion().with_keep_partial(true))
         .expect("runs");
     for row in rows {
@@ -1209,6 +1255,7 @@ fn associated_inline() -> Vec<u8> {
 fn an_inline_file_specification_is_removed_at_1b() {
     let mut s = session(associated_inline());
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(
             PdfaLevel::A1b,
             &conversion()

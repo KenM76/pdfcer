@@ -84,7 +84,9 @@ fn place_svg(
         }
     } else {
         match args.markup.layer(args.input, &session) {
-            Ok(layer) => session.add_svg_on_layer(page_index, rect, &svg, layer),
+            Ok(layer) => session
+                .import_mut()
+                .add_svg_on_layer(page_index, rect, &svg, layer),
             Err(code) => return code,
         }
     };

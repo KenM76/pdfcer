@@ -72,7 +72,7 @@ pub(super) fn plan(bytes: Vec<u8>, actions: &[(&str, Option<u32>)]) -> (EditSess
         }
     }
     let session = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let plan = session.plan_optimize(&settings).unwrap();
+    let plan = session.optimize().plan_optimize(&settings).unwrap();
     (session, plan)
 }
 
@@ -177,7 +177,7 @@ fn a_palette_image_takes_the_nearest_index_and_never_blends() {
         &[("image(ppi=72,method=lanczos)", None)],
     );
     assert!(p.changes.iter().any(|c| c.id.num == 5));
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let Some(Object::Stream(st)) = s.value(ObjId::new(5, 0)).cloned() else {
         panic!()
     };
@@ -204,8 +204,9 @@ fn min_saving_keeps_an_image_that_shrinks_too_little() {
 fn a_saved_file_carries_the_new_size_and_every_other_object_unchanged() {
     let original = doc(AT_100, &[grey("")]);
     let (mut s, p) = plan(original.clone(), &[("image(ppi=72)", None)]);
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let OptimizedFile::Smaller(bytes) = s
+        .optimize()
         .save_optimized(
             &p,
             &SaveOptions::default(),

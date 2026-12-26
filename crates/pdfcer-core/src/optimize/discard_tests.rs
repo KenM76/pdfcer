@@ -52,28 +52,38 @@ fn present(s: &crate::edit::EditSession) -> Vec<MetadataKind> {
 fn a_plan_lists_only_the_selected_kinds() {
     let s = session(sample());
     assert!(
-        s.plan_optimize(&only(DiscardOptions::none()))
+        s.optimize()
+            .plan_optimize(&only(DiscardOptions::none()))
             .unwrap()
             .discard
             .is_empty()
     );
     let thumbs = s
+        .optimize()
         .plan_optimize(&only(DiscardOptions::none().with(MetadataKind::Thumbnail)))
         .unwrap();
     assert_eq!(kinds(&thumbs), [MetadataKind::Thumbnail]);
     let info = s
+        .optimize()
         .plan_optimize(&only(DiscardOptions::none().with(MetadataKind::InfoEntry)))
         .unwrap();
     assert_eq!(kinds(&info), [MetadataKind::InfoEntry; 2]);
-    let standard = s.plan_optimize(&Preset::Standard.settings()).unwrap();
+    let standard = s
+        .optimize()
+        .plan_optimize(&Preset::Standard.settings())
+        .unwrap();
     assert_eq!(kinds(&standard), [MetadataKind::Thumbnail]);
-    let screen = s.plan_optimize(&Preset::Screen.settings()).unwrap();
+    let screen = s
+        .optimize()
+        .plan_optimize(&Preset::Screen.settings())
+        .unwrap();
     assert_eq!(
         kinds(&screen),
         [MetadataKind::PieceInfo, MetadataKind::Thumbnail]
     );
     assert!(
-        s.plan_optimize(&Preset::Archive.settings())
+        s.optimize()
+            .plan_optimize(&Preset::Archive.settings())
             .unwrap()
             .discard
             .is_empty()
@@ -88,8 +98,8 @@ fn apply_removes_them_as_one_undo_and_undo_restores_them() {
         .with(MetadataKind::Thumbnail)
         .with(MetadataKind::PieceInfo)
         .with(MetadataKind::InfoEntry);
-    let plan = s.plan_optimize(&only(all)).unwrap();
-    assert_eq!(s.apply_optimize(&plan).unwrap(), 4);
+    let plan = s.optimize().plan_optimize(&only(all)).unwrap();
+    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 4);
     assert!(present(&s).is_empty(), "{:?}", present(&s));
     assert_eq!(s.undo_depth(), 1);
     assert_eq!(
@@ -105,9 +115,10 @@ fn the_saved_file_no_longer_holds_the_discarded_data() {
     let mut s = session(sample());
     let mut settings = Preset::Standard.settings();
     settings.discard = settings.discard.with(MetadataKind::PieceInfo);
-    let plan = s.plan_optimize(&settings).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap();
     let OptimizedFile::Smaller(bytes) = file else {
