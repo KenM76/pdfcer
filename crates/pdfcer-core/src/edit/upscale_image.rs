@@ -21,6 +21,7 @@ impl EditSession {
         object_index: usize,
         upscale: Upscale,
     ) -> Result<ImageUpscale, EditError> {
-        self.deskew_mut().upscale_image(page_index, object_index, upscale)
+        self.deskew_mut()
+            .upscale_image(page_index, object_index, upscale)
     }
 }

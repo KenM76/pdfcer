@@ -27,7 +27,8 @@ impl EditSession {
         flattener: &dyn TransparencyFlattener,
         converter: &dyn ColourConverter,
     ) -> Result<PdfxConversionReport, EditError> {
-        self.preflight_mut().convert_to_pdfx(level, conversion, flattener, converter)
+        self.preflight_mut()
+            .convert_to_pdfx(level, conversion, flattener, converter)
     }
 }
 

@@ -6,8 +6,8 @@ use pdfcer_import::image_import::ImportedImage;
 use pdfcer_ocr::upscale::Upscale;
 use pdfcer_samples::SkewEstimate;
 
-use crate::encode::DeskewEncoding;
 use crate::deskew::ImageDeskew;
+use crate::encode::DeskewEncoding;
 use crate::host::DeskewHost;
 use crate::replace::{ImageReplaceHost, ImageReplaceOutcome};
 use crate::upscale::ImageUpscale;
@@ -112,7 +112,13 @@ impl<H: DeskewHost> DeskewMut<'_, H> {
         angle_degrees: f64,
         encoding: DeskewEncoding,
     ) -> Result<ImageDeskew, H::Error> {
-        crate::deskew::deskew_image_with(self.session, page_index, object_index, angle_degrees, encoding)
+        crate::deskew::deskew_image_with(
+            self.session,
+            page_index,
+            object_index,
+            angle_degrees,
+            encoding,
+        )
     }
 
     /// **Enlarge a placed image's samples** by `upscale`'s factor and

@@ -45,7 +45,8 @@ impl EditSession {
         conversion: &PdfaConversion,
         engines: PdfaEngines<'_>,
     ) -> Result<PdfaConversionReport, EditError> {
-        self.pdfa_mut().convert_to_pdfa_using(level, conversion, engines)
+        self.pdfa_mut()
+            .convert_to_pdfa_using(level, conversion, engines)
     }
 }
 

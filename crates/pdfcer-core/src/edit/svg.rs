@@ -37,7 +37,8 @@ impl EditSession {
         svg: &ImportedSvg,
         layer: Option<ObjId>,
     ) -> Result<PlacedSvg, EditError> {
-        self.import_mut().add_svg_on_layer(page_index, rect, svg, layer)
+        self.import_mut()
+            .add_svg_on_layer(page_index, rect, svg, layer)
     }
 
     fn stamp_svg(

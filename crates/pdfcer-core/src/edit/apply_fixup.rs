@@ -3,9 +3,7 @@
 //! lives in `pdfcer_preflight::verbs::fixup_plan`.
 
 use super::EditSession;
-use crate::preflight::{
-    Fixup, FixupReport, FixupScope, FixupTools, PreflightReport, Profile,
-};
+use crate::preflight::{Fixup, FixupReport, FixupScope, FixupTools, PreflightReport, Profile};
 pub(super) use pdfcer_preflight::verbs::fixup_plan::Reach;
 
 /// Read-only preflight verbs.
@@ -51,7 +49,8 @@ impl EditSession {
         tools: &FixupTools<'_>,
         suggest: bool,
     ) -> FixupReport {
-        self.preflight_mut().apply_profile_fixups(profile, report, tools, suggest)
+        self.preflight_mut()
+            .apply_profile_fixups(profile, report, tools, suggest)
     }
 }
 

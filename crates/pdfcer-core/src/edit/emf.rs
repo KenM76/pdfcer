@@ -45,7 +45,8 @@ impl EditSession {
         emf: &ImportedEmf,
         layer: Option<ObjId>,
     ) -> Result<PlacedEmf, EditError> {
-        self.import_mut().add_emf_on_layer(page_index, rect, emf, layer)
+        self.import_mut()
+            .add_emf_on_layer(page_index, rect, emf, layer)
     }
 
     fn stamp_emf(

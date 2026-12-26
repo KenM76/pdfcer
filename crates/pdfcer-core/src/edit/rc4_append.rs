@@ -78,7 +78,11 @@ impl super::Output<'_> {
     /// ```
     #[must_use]
     pub fn encryption_refusal_cause(&self) -> Option<EncryptedRefusal> {
-        self.session.core.base.encryption().map(|e| e.refusal_cause())
+        self.session
+            .core
+            .base
+            .encryption()
+            .map(|e| e.refusal_cause())
     }
 }
 

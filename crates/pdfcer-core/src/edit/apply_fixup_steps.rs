@@ -4,8 +4,7 @@ use super::apply_fixup::Reach;
 use super::{CommandKind, EditSession, FixPdfuaOptions, PdfuaFixup, PdfuaFixupResult};
 use crate::optimize::ResampleMethod;
 use crate::preflight::{
-    FixPdfuaReport, FixupStep, PdfuaPart, PdfxConversion, PdfxConversionReport,
-    PdfxLevel,
+    FixPdfuaReport, FixupStep, PdfuaPart, PdfxConversion, PdfxConversionReport, PdfxLevel,
 };
 use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertScope, InkEditReport, InkList,

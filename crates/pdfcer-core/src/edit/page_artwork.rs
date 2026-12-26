@@ -126,6 +126,7 @@ impl EditSession {
         page_index: usize,
         rect: Rect,
     ) -> Result<PlacedPageContent, EditError> {
-        self.import_mut().place_page_content(source, source_page, page_index, rect)
+        self.import_mut()
+            .place_page_content(source, source_page, page_index, rect)
     }
 }

@@ -1,8 +1,8 @@
 //! The preflight feature handles: [`Preflight`] reads (PDF/UA validation,
 //! document language); [`PreflightMut`] fixes up, converts and marks.
 
-use pdfcer_prepress::ColourConverter;
 use crate::pdfx_conversion::{PdfxConversion, PdfxConversionReport};
+use pdfcer_prepress::ColourConverter;
 use pdfcer_session::apply::SessionHost;
 use pdfcer_session::fold;
 use pdfcer_session::kind::CommandKind;
@@ -252,7 +252,10 @@ impl<H: PdfxHost> PreflightMut<'_, H> {
 
 /// Run `body` on the host and fold what it committed into one undo entry
 /// (none when the host already folds into an open group).
-fn fixup_run<H: FixupHost>(host: &mut H, body: impl FnOnce(&mut H) -> Vec<FixupStep>) -> FixupReport {
+fn fixup_run<H: FixupHost>(
+    host: &mut H,
+    body: impl FnOnce(&mut H) -> Vec<FixupStep>,
+) -> FixupReport {
     let start = host.undo_top_serial();
     let nested = host.in_undo_group();
     let steps = body(host);

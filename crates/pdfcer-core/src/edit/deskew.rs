@@ -39,7 +39,8 @@ impl EditSession {
         page_index: usize,
         object_index: usize,
     ) -> Result<Option<SkewEstimate>, EditError> {
-        self.deskew_mut().detect_image_skew(page_index, object_index)
+        self.deskew_mut()
+            .detect_image_skew(page_index, object_index)
     }
 
     /// Moved: [`DeskewMut::deskew_image`](crate::edit::DeskewMut).
@@ -53,7 +54,8 @@ impl EditSession {
         object_index: usize,
         angle_degrees: f64,
     ) -> Result<ImageDeskew, EditError> {
-        self.deskew_mut().deskew_image(page_index, object_index, angle_degrees)
+        self.deskew_mut()
+            .deskew_image(page_index, object_index, angle_degrees)
     }
 
     /// Moved: [`DeskewMut::deskew_image_with`](crate::edit::DeskewMut).
@@ -68,7 +70,8 @@ impl EditSession {
         angle_degrees: f64,
         encoding: DeskewEncoding,
     ) -> Result<ImageDeskew, EditError> {
-        self.deskew_mut().deskew_image_with(page_index, object_index, angle_degrees, encoding)
+        self.deskew_mut()
+            .deskew_image_with(page_index, object_index, angle_degrees, encoding)
     }
 }
 

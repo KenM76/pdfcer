@@ -18,6 +18,7 @@ impl EditSession {
         max_bytes: u64,
         options: &SaveOptions,
     ) -> Result<BudgetFit, BudgetError> {
-        self.optimize_mut().optimize_to_budget(settings, max_bytes, options)
+        self.optimize_mut()
+            .optimize_to_budget(settings, max_bytes, options)
     }
 }

@@ -22,7 +22,8 @@ impl EditSession {
         image: &ImportedImage,
         fit: ImageFit,
     ) -> Result<ImageReplaceOutcome, EditError> {
-        self.deskew_mut().replace_image(page_index, object_index, image, fit)
+        self.deskew_mut()
+            .replace_image(page_index, object_index, image, fit)
     }
 
     /// The image placement `object_index` on `page_index`, after the gates
