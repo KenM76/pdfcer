@@ -197,7 +197,7 @@ fn a_number_format_draws_formatted_and_leaves_v_unchanged() {
         "1234.56",
         r#"AFNumber_Format(2,0,0,0,"$",true);"#,
     ));
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.formatted, 1);
     assert_eq!(out.display.unformatted, 0);
     assert_eq!(drawn(&normal_ap(&s)).strings(), ["$1,234.56"]);
@@ -225,7 +225,7 @@ fn the_view_time_synthesizer_draws_the_same_formatted_text() {
 #[test]
 fn without_the_format_action_the_stored_value_is_drawn() {
     let mut s = session("/FT /Tx /V (1234.56)");
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.formatted, 0);
     assert_eq!(drawn(&normal_ap(&s)).strings(), ["1234.56"]);
 }
@@ -233,7 +233,7 @@ fn without_the_format_action_the_stored_value_is_drawn() {
 #[test]
 fn a_percent_format_draws_a_percentage() {
     let mut s = session(&text_field("0.085", "AFPercent_Format(1,0);"));
-    s.regenerate_appearances().unwrap();
+    s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(drawn(&normal_ap(&s)).strings(), ["8.5%"]);
 }
 
@@ -243,21 +243,21 @@ fn a_date_format_draws_the_date_in_its_pattern() {
         "D:20260314120000",
         r#"AFDate_FormatEx("yyyy-mm-dd");"#,
     ));
-    s.regenerate_appearances().unwrap();
+    s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(drawn(&normal_ap(&s)).strings(), ["2026-03-14"]);
 }
 
 #[test]
 fn a_special_format_draws_a_zip_plus_four() {
     let mut s = session(&text_field("123456789", "AFSpecial_Format(1);"));
-    s.regenerate_appearances().unwrap();
+    s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(drawn(&normal_ap(&s)).strings(), ["12345-6789"]);
 }
 
 #[test]
 fn a_custom_format_script_draws_v_and_is_reported() {
     let mut s = session(&text_field("1234.56", "customFormat();"));
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.unformatted, 1);
     assert_eq!(out.display.formatted, 0);
     assert_eq!(drawn(&normal_ap(&s)).strings(), ["1234.56"]);
@@ -269,12 +269,12 @@ fn a_custom_format_script_draws_v_and_is_reported() {
 fn a_red_negative_style_draws_the_value_in_red() {
     // negStyle 1: red, minus sign kept (no parentheses).
     let mut s = session(&text_field("-5", r#"AFNumber_Format(2,0,1,0,"",true);"#));
-    s.regenerate_appearances().unwrap();
+    s.forms_mut().regenerate_appearances().unwrap();
     let d = drawn(&normal_ap(&s));
     assert_eq!(d.strings(), ["-5.00"]);
     assert!(d.red, "not drawn red");
     let mut plain = session(&text_field("5", r#"AFNumber_Format(2,0,1,0,"",true);"#));
-    plain.regenerate_appearances().unwrap();
+    plain.forms_mut().regenerate_appearances().unwrap();
     assert!(!drawn(&normal_ap(&plain)).red, "a positive value drawn red");
 }
 
@@ -288,7 +288,7 @@ fn list(extra: &str) -> String {
 
 fn regen(field: &str) -> (Drawn, pdfcer_forms::field_display::DisplayCounts) {
     let mut s = session(field);
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     (drawn(&normal_ap(&s)), out.display)
 }
 

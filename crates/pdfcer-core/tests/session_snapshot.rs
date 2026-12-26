@@ -63,7 +63,8 @@ fn texts(s: &EditSession) -> Vec<String> {
 }
 
 fn stamp(s: &mut EditSession, text: &str) {
-    s.stamp_running_text(&RunningText::new(RunningTextKind::Header, text))
+    s.page_ops_mut()
+        .stamp_running_text(&RunningText::new(RunningTextKind::Header, text))
         .expect("stamp");
 }
 

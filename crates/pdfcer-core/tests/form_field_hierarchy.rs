@@ -477,7 +477,7 @@ fn well_formed_fixtures_report_no_inline_field_roots() {
 fn flattening_a_grouping_nodes_last_child_removes_the_node() {
     let mut s = session("nested-form.pdf");
     // Give the fields appearances so flatten has something to burn.
-    s.regenerate_appearances().expect("regen");
+    s.forms_mut().regenerate_appearances().expect("regen");
 
     // Flatten ONLY the two fields under `Address`, leaving `Personal.Name`.
     // `Address` therefore empties and must go; `Personal` still has `Name`
@@ -510,7 +510,7 @@ fn flattening_a_grouping_nodes_last_child_removes_the_node() {
 #[test]
 fn flattening_every_field_empties_the_whole_tree() {
     let mut s = session("nested-form.pdf");
-    s.regenerate_appearances().expect("regen");
+    s.forms_mut().regenerate_appearances().expect("regen");
     s.forms_mut()
         .flatten_fields(None)
         .expect("flatten everything");
@@ -1387,7 +1387,7 @@ fn deleting_a_group_undoes_as_a_single_command() {
 #[test]
 fn a_second_flatten_on_the_same_page_keeps_the_first_burn() {
     let mut s = session("nested-form.pdf");
-    s.regenerate_appearances().expect("regen");
+    s.forms_mut().regenerate_appearances().expect("regen");
     s.forms_mut()
         .flatten_fields(Some(&["Personal.Address.Zip"]))
         .expect("flatten Zip");

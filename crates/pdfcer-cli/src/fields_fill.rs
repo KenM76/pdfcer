@@ -339,7 +339,7 @@ invalidates every signature; pass --invalidate-signatures to do it anyway.",
         );
         return exit::EDIT_REFUSED;
     }
-    let outcome = match session.purge_password_values() {
+    let outcome = match session.forms_mut().purge_password_values() {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };

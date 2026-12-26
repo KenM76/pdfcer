@@ -80,7 +80,10 @@ fn too_wide_page(e: &EditError) -> usize {
 fn a_footer_wider_than_a_narrow_page_is_refused_at_every_alignment() {
     for align in ALIGNS {
         let mut s = pages(&[(120, 300, 0)]);
-        let e = s.stamp_running_text(&footer(FORTY, align)).unwrap_err();
+        let e = s
+            .page_ops_mut()
+            .stamp_running_text(&footer(FORTY, align))
+            .unwrap_err();
         assert_eq!(too_wide_page(&e), 1, "{align:?}");
         let room = if align == RunningTextAlign::Center {
             "120"
@@ -112,7 +115,9 @@ fn a_footer_wider_than_a_narrow_page_is_refused_at_every_alignment() {
 fn the_same_footer_on_a_letter_page_stamps() {
     for align in ALIGNS {
         let mut s = pages(&[(612, 792, 0)]);
-        s.stamp_running_text(&footer(FORTY, align)).expect("fits");
+        s.page_ops_mut()
+            .stamp_running_text(&footer(FORTY, align))
+            .expect("fits");
         assert_eq!(
             s.revision().undo_kind(),
             Some(CommandKind::StampRunningText)
@@ -125,6 +130,7 @@ fn the_first_page_that_overflows_is_named_with_its_filled_line() {
     let mut s = pages(&[(612, 792, 0), (120, 300, 0)]);
     let line = format!("{FORTY} {{page}}");
     let e = s
+        .page_ops_mut()
         .stamp_running_text(&footer(&line, RunningTextAlign::Center))
         .unwrap_err();
     assert_eq!(too_wide_page(&e), 2);
@@ -140,6 +146,7 @@ fn a_rotated_page_is_measured_across_its_displayed_width() {
     // 300 wide in user space, 120 wide as displayed.
     let mut s = pages(&[(300, 120, 90)]);
     let e = s
+        .page_ops_mut()
         .stamp_running_text(&footer(FORTY, RunningTextAlign::Center))
         .unwrap_err();
     assert_eq!(too_wide_page(&e), 1);
@@ -155,18 +162,24 @@ fn bates_labels_get_the_same_checks() {
     ];
     for position in positions {
         let mut s = pages(&[(120, 300, 0)]);
-        let e = s.stamp_bates(&bates(position), 1).unwrap_err();
+        let e = s
+            .page_ops_mut()
+            .stamp_bates(&bates(position), 1)
+            .unwrap_err();
         assert_eq!(too_wide_page(&e), 1, "{position:?}");
         assert!(e.to_string().contains("page 1"), "{e}");
         assert_eq!(s.revision().undo_kind(), None);
 
         let mut wide = pages(&[(612, 792, 0)]);
-        wide.stamp_bates(&bates(position), 1).expect("fits");
+        wide.page_ops_mut()
+            .stamp_bates(&bates(position), 1)
+            .expect("fits");
         assert_eq!(wide.revision().undo_kind(), Some(CommandKind::StampBates));
     }
 
     let mut two = pages(&[(612, 792, 0), (120, 300, 0)]);
     let e = two
+        .page_ops_mut()
         .stamp_bates(&bates(BatesPosition::BottomCenter), 1)
         .unwrap_err();
     assert_eq!(too_wide_page(&e), 2);
@@ -178,6 +191,7 @@ fn bates_labels_get_the_same_checks() {
 
     let mut rotated = pages(&[(300, 120, 90)]);
     let e = rotated
+        .page_ops_mut()
         .stamp_bates(&bates(BatesPosition::TopCenter), 1)
         .unwrap_err();
     assert_eq!(too_wide_page(&e), 1);

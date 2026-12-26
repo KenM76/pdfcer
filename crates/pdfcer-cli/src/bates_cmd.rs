@@ -83,14 +83,14 @@ pub(crate) fn cmd_bates_stamp(args: &BatesArgs<'_>) -> u8 {
             }
         };
         let removed = if args.replace {
-            match session.remove_bates(stamp.pages.as_deref()) {
+            match session.page_ops_mut().remove_bates(stamp.pages.as_deref()) {
                 Ok(r) => r.labels.len(),
                 Err(err) => return report_edit_error(input, &err),
             }
         } else {
             0
         };
-        let outcome = match session.stamp_bates(&stamp, next) {
+        let outcome = match session.page_ops_mut().stamp_bates(&stamp, next) {
             Ok(o) => o,
             Err(err) => return report_edit_error(input, &err),
         };
@@ -184,7 +184,7 @@ pub(crate) fn cmd_bates_remove(inputs: &[PathBuf], out_dir: &Path, pages: &str) 
                 return exit::EDIT_REFUSED;
             }
         };
-        let removal = match session.remove_bates(Some(&selected)) {
+        let removal = match session.page_ops_mut().remove_bates(Some(&selected)) {
             Ok(r) => r,
             Err(err) => return report_edit_error(input, &err),
         };

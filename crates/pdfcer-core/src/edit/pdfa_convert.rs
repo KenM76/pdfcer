@@ -294,7 +294,7 @@ impl PdfaHost for EditSession {
         })
     }
     fn regenerate_appearances(&mut self) -> Result<super::RegenOutcome, EditError> {
-        EditSession::regenerate_appearances(self)
+        self.forms_mut().regenerate_appearances()
     }
     fn settle_pdfa_widgets(&mut self, report: &mut PdfaConversionReport) -> Result<(), EditError> {
         EditSession::settle_pdfa_widgets(self, report)

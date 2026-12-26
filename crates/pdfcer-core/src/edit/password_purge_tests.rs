@@ -163,7 +163,7 @@ fn base_in_object_stream() -> Vec<u8> {
 #[test]
 fn purging_then_saving_full_leaves_no_value_in_the_bytes() {
     let mut s = purge_session(base(Some("hunter2")));
-    let out = s.purge_password_values().unwrap();
+    let out = s.forms_mut().purge_password_values().unwrap();
     assert_eq!(out.fields_purged, vec!["pin".to_owned()]);
     assert!(out.read_only_purged.is_empty());
     let bytes = full(&s);
@@ -176,7 +176,7 @@ fn purging_then_saving_full_leaves_no_value_in_the_bytes() {
 #[test]
 fn a_superseded_appearance_drawing_the_value_is_removed() {
     let mut s = purge_session(base_with_value_appearance());
-    let out = s.purge_password_values().unwrap();
+    let out = s.forms_mut().purge_password_values().unwrap();
     assert_eq!(out.appearance_objects_removed, 1);
     assert!(!contains(&full(&s), b"hunter2"));
 }
@@ -184,7 +184,7 @@ fn a_superseded_appearance_drawing_the_value_is_removed() {
 #[test]
 fn a_value_compressed_in_an_object_stream_needs_the_decomposing_save() {
     let mut s = purge_session(base_in_object_stream());
-    s.purge_password_values().unwrap();
+    s.forms_mut().purge_password_values().unwrap();
     let plain = s.to_full_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(
         contains(&plain, b"hunter2"),
@@ -212,7 +212,7 @@ fn a_full_rewrite_drops_the_value_an_earlier_revision_stored() {
 #[test]
 fn undo_restores_the_purged_value() {
     let mut s = purge_session(base(Some("hunter2")));
-    s.purge_password_values().unwrap();
+    s.forms_mut().purge_password_values().unwrap();
     assert!(s.undo().is_some());
     assert!(contains(&full(&s), b"hunter2"));
 }
@@ -223,7 +223,7 @@ fn a_read_only_password_field_is_purged_and_named() {
         .unwrap()
         .replace("/Ff 8192", "/Ff 8193");
     let mut s = purge_session(text.into_bytes());
-    let out = s.purge_password_values().unwrap();
+    let out = s.forms_mut().purge_password_values().unwrap();
     assert_eq!(out.fields_purged, vec!["pin".to_owned()]);
     assert_eq!(out.read_only_purged, vec!["pin".to_owned()]);
     assert!(!contains(&full(&s), b"hunter2"));
@@ -232,7 +232,7 @@ fn a_read_only_password_field_is_purged_and_named() {
 #[test]
 fn nothing_to_purge_commits_nothing() {
     let mut s = purge_session(base(None));
-    let out = s.purge_password_values().unwrap();
+    let out = s.forms_mut().purge_password_values().unwrap();
     assert!(!out.changed());
     assert!(s.undo().is_none());
 }

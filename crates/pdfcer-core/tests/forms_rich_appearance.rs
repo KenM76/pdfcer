@@ -261,7 +261,7 @@ fn an_unreadable_stored_rv_is_drawn_plain_and_counted() {
         "</span>".repeat(40)
     );
     let mut s = EditSession::new(doc(RICH, &format!("/V (plain) /RV ({deep})")));
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.rich_unreadable, 1);
     assert_eq!(out.display.rich_text, 0);
     assert!(normal_ap(&s).0.contains("(plain) Tj"));
@@ -280,7 +280,7 @@ fn an_undecodable_rv_stream_is_drawn_plain_and_counted() {
     rv.extend_from_slice(garbage);
     rv.extend_from_slice(b"\nendstream");
     let mut s = EditSession::new(doc_with(RICH, "/V (plain) /RV 6 0 R", &[], &[rv]));
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.rich_unreadable, 1);
     assert_eq!(out.display.rich_text, 0);
     assert!(normal_ap(&s).0.contains("(plain) Tj"));
@@ -328,7 +328,7 @@ fn regeneration_and_the_view_draw_the_stored_rich_text() {
         let id = field(&s).widgets[0].id;
         String::from_utf8_lossy(&form.appearance(&view, id).unwrap().content).into_owned()
     };
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.rich_text, 1);
     let (content, _) = normal_ap(&s);
     assert!(content.contains("/RtHelveticaBold 10 Tf"), "{content}");
@@ -407,7 +407,7 @@ fn a_stream_rv_is_decoded_and_drawn() {
     let fixture = || doc_with(RICH, "/V (S) /RV 6 0 R", &[], std::slice::from_ref(&stream));
     let mut s = EditSession::new(fixture());
     assert_eq!(field(&s).rich_value.as_deref(), Some(&rv[..]));
-    let out = s.regenerate_appearances().unwrap();
+    let out = s.forms_mut().regenerate_appearances().unwrap();
     assert_eq!(out.display.rich_text, 1);
     let (content, _) = normal_ap(&s);
     assert_eq!(font_at(&content, "(S) Tj"), "RtHelveticaBold");
@@ -434,7 +434,7 @@ fn the_style_string_wins_over_the_default_appearance_by_default() {
         s.settings().rich_style_precedence(),
         RichStylePrecedence::RichStyleFirst
     );
-    s.regenerate_appearances().unwrap();
+    s.forms_mut().regenerate_appearances().unwrap();
     let (content, _) = normal_ap(&s);
     let x = content.find("(x) Tj").expect(&content);
     assert!(content[..x].contains("/RtCourier 14 Tf"), "{content}");
@@ -450,7 +450,7 @@ fn the_default_appearance_can_be_put_first() {
     let mut s = EditSession::new(disagreeing());
     s.settings_mut()
         .set_rich_style_precedence(RichStylePrecedence::DefaultAppearanceFirst);
-    s.regenerate_appearances().unwrap();
+    s.forms_mut().regenerate_appearances().unwrap();
     let (content, _) = normal_ap(&s);
     let x = content.find("(x) Tj").expect(&content);
     assert!(content[..x].contains("/Helv 10 Tf"), "{content}");

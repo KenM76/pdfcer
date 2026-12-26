@@ -221,7 +221,8 @@ const ROUTES: &[Route] = &[
         .expect("add_image");
     }),
     ("stamp_bates", |s| {
-        s.stamp_bates(&BatesStamp::new(BatesNumbering::new("ACME-", 4, "")), 1)
+        s.page_ops_mut()
+            .stamp_bates(&BatesStamp::new(BatesNumbering::new("ACME-", 4, "")), 1)
             .expect("stamp_bates");
     }),
     ("paste_objects", |s| {
@@ -457,7 +458,7 @@ fn replacing_the_ocr_layer_keeps_one_wrapper() {
 fn removing_bates_restores_the_original_contents() {
     let mut s = session();
     ROUTES[3].1(&mut s);
-    s.remove_bates(None).expect("removes");
+    s.page_ops_mut().remove_bates(None).expect("removes");
     let ids: Vec<u32> = contents(&saved(&s)).iter().map(|(id, _)| id.num).collect();
     assert_eq!(ids, [4, 5]);
 }
