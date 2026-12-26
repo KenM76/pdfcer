@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2014th filing) — `v0.202.0` release in progress: version bump `f68ebede`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `f68ebede` ("chore: bump version to 0.202.0"; parent `6d33d1fa`, the 2013th filing): `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; every 0.201.0 workspace version string becomes 0.202.0.
+- Ships `Pass 955.0` and `Pass 956.0` (pdfcraft `X191`). Release plan: OneDrive `pdfcer1` gets 0.202.0, `pdfcer2` keeps 0.201.0.
+- `tools/run-gates.sh`: green except three worktree-only artefacts (pre-push hook path is absolute in the release worktree; `cargo fmt --all` and `check-fmt-excluded` cannot resolve `vendor/ocrcer-core` from a nested worktree). `rustfmt --edition 2024 --check` over every tracked `.rs` file: clean.
+- Edited: `ROADMAP.md` (Next up head only), `NEXT_SESSION.md` ("Release IN PROGRESS" line), this log. `FEATURES.md`: no change. Decisions: none (next free 237). Next free Pass `957.0`.
+
+**For next session:** push, CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive slot `pdfcer1`.
+
 ## 2026-12-26 (2013th filing) — `Pass 956.0` shipped: soft-mask content and missing-font text now removed under a redaction mark
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

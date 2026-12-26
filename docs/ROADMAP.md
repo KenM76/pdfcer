@@ -1068,7 +1068,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2013th filing; NEWEST): `Pass 956.0` SHIPPED (`fc5678cd`, `a98da7c9`, `ed2411cd`; merged `1ca2ed97`). Nothing in flight from pdfcraft; the release is next.** Next free Pass `957.0`; decision `237`. Engineer-reported; git, CI not checked from here (no shell).
+> **Head (2014th filing; NEWEST): `v0.202.0` RELEASE IN PROGRESS. Version bump `f68ebede` ("chore: bump version to 0.202.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on top of `6d33d1fa` (the 2013th filing). Ships `Pass 955.0` and `Pass 956.0` (pdfcraft `X191`: region export and redaction remove content they cannot place or do not walk; soft-mask text and images under a redaction mark truly removed).** Release plan: OneDrive `pdfcer1` gets 0.202.0, `pdfcer2` keeps 0.201.0. Gates: `tools/run-gates.sh` green except three worktree-only artefacts (pre-push hook path absolute in the release worktree; `cargo fmt --all` and `check-fmt-excluded` cannot resolve `vendor/ocrcer-core` from a nested worktree); `rustfmt --edition 2024 --check` over every tracked `.rs` file clean. Still to do: push, CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish. Next free Pass `957.0`; decision `237`. Engineer-reported; git, CI not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 
