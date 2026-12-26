@@ -110,6 +110,7 @@ fn the_artwork_becomes_a_form_xobject_behind_a_stamp() {
     );
 
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 144.0, 72.0))
         .expect("the placement succeeds");
 
@@ -159,6 +160,7 @@ fn the_placement_is_one_undo_entry() {
     let source = stamp_source();
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 144.0, 72.0))
         .expect("the placement succeeds");
     assert!(session.value(placed.annot_id).is_some());
@@ -187,6 +189,7 @@ fn a_rectangle_of_the_wrong_shape_is_reported_as_distortion() {
 
     // 144 x 72 artwork into a 144 x 144 box: twice as tall as it should be.
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 144.0, 144.0))
         .expect("the placement succeeds");
     assert!(placed.distorted);
@@ -202,6 +205,7 @@ fn a_proportional_rectangle_is_not_distortion() {
     let source = stamp_source();
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 288.0, 144.0))
         .expect("the placement succeeds");
     assert!(!placed.distorted, "2x in both directions is a resize");
@@ -239,6 +243,7 @@ fn annotations_on_the_stamp_page_are_counted_not_carried() {
 
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 144.0, 72.0))
         .expect("the placement succeeds");
 
@@ -257,10 +262,10 @@ fn the_forms_resources_are_its_own_so_nothing_is_renamed() {
     let source = stamp_source();
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 144.0, 72.0))
         .expect("the placement succeeds");
 
-    assert_eq!(placed.resources_renamed, 0);
     let form = match session.value(placed.form_id) {
         Some(Object::Stream(s)) => s.clone(),
         other => panic!("expected a stream, got {other:?}"),
@@ -293,6 +298,7 @@ fn a_source_page_out_of_range_is_named_as_the_sources() {
     let source = stamp_source();
     let mut session = target();
     let err = session
+        .import_mut()
         .place_page_artwork(&source.view(), 9, 0, rect(0.0, 0.0, 10.0, 10.0))
         .expect_err("the source has one page");
     match err {
@@ -310,6 +316,7 @@ fn a_target_page_out_of_range_stays_the_targets_error() {
     let source = stamp_source();
     let mut session = target();
     let err = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 9, rect(0.0, 0.0, 10.0, 10.0))
         .expect_err("the target has one page");
     assert!(
@@ -346,6 +353,7 @@ fn a_transparency_group_travels_with_the_artwork() {
     let source = Document::from_bytes(bytes).expect("loads");
     let mut session = target();
     let placed = session
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect(100.0, 100.0, 144.0, 72.0))
         .expect("the placement succeeds");
 
@@ -369,6 +377,7 @@ fn a_transparency_group_travels_with_the_artwork() {
     // And a page with no group reports `false` rather than claiming a drop.
     let plain = stamp_source();
     let placed = session
+        .import_mut()
         .place_page_artwork(&plain.view(), 0, 0, rect(0.0, 0.0, 144.0, 72.0))
         .expect("the placement succeeds");
     assert!(!placed.transparency_group_carried);

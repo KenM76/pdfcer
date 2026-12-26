@@ -4,8 +4,7 @@ use super::apply_fixup::Reach;
 use super::{CommandKind, EditSession, FixPdfuaOptions, PdfuaFixup, PdfuaFixupResult};
 use crate::optimize::ResampleMethod;
 use crate::preflight::{
-    FixPdfuaReport, Fixup, FixupStep, FixupTools, PdfuaPart, PdfxConversion, PdfxConversionReport,
-    PdfxLevel,
+    FixPdfuaReport, FixupStep, PdfuaPart, PdfxConversion, PdfxConversionReport, PdfxLevel,
 };
 use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertScope, InkEditReport, InkList,
@@ -14,20 +13,7 @@ use crate::prepress::{
 use pdfcer_preflight::transparency::{
     FlattenOptions, FlattenTransparencyReport, TransparencyFlattener,
 };
-use pdfcer_preflight::verbs::fixup_steps::{self as steps, FixupHost, HairlineOutcome};
-
-impl EditSession {
-    /// Run `fixup` over `reach`.
-    pub(super) fn fixup_step(
-        &mut self,
-        fixup: &Fixup,
-        reach: &Reach,
-        tools: &FixupTools<'_>,
-        rule: Option<&str>,
-    ) -> FixupStep {
-        steps::fixup_step(self, fixup, reach, tools, rule)
-    }
-}
+use pdfcer_preflight::verbs::fixup_steps::{FixupHost, HairlineOutcome};
 
 fn text<T, E: std::fmt::Display>(r: Result<T, E>) -> Result<T, String> {
     r.map_err(|e| e.to_string())
@@ -82,7 +68,7 @@ impl FixupHost for EditSession {
         flattener: &dyn TransparencyFlattener,
         converter: &dyn ColourConverter,
     ) -> Result<PdfxConversionReport, String> {
-        text(EditSession::convert_to_pdfx(
+        text(pdfcer_preflight::verbs::pdfx_convert::convert_to_pdfx(
             self, level, conversion, flattener, converter,
         ))
     }
@@ -94,7 +80,9 @@ impl FixupHost for EditSession {
         part: PdfuaPart,
         options: &FixPdfuaOptions,
     ) -> Result<FixPdfuaReport, String> {
-        text(EditSession::fix_pdfua(self, part, options))
+        text(pdfcer_preflight::verbs::pdfua_fix::fix_pdfua(
+            self, part, options,
+        ))
     }
     fn run_pdfua_one(
         &mut self,

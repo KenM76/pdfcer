@@ -82,21 +82,44 @@ impl EditSession {
         verbs::info_entries(&self.core)
     }
 
-    /// Set how `/Info` edits treat the XMP packet. Session setting; not
-    /// saved in the document.
+    /// Moved: `session.settings_mut().set_xmp_sync(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.settings_mut().set_xmp_sync(..); forwarder: gui"
+    )]
     pub const fn set_xmp_sync(&mut self, options: XmpSyncOptions) {
-        self.xmp_sync = options;
+        self.settings_mut().set_xmp_sync(options)
     }
 
-    /// How `/Info` edits treat the XMP packet.
+    /// Moved: `session.settings().xmp_sync()`.
     #[must_use]
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.settings().xmp_sync(); forwarder: gui"
+    )]
     pub const fn xmp_sync(&self) -> XmpSyncOptions {
-        self.xmp_sync
+        self.settings().xmp_sync()
     }
 
     /// The `/Info` object id from the **working** trailer, so a
     /// just-created dictionary is visible immediately.
     pub(super) fn info_id(&self) -> Option<ObjId> {
         verbs::info_id(&self.core)
+    }
+}
+
+impl super::SessionSettings<'_> {
+    /// How `/Info` edits treat the XMP packet.
+    #[must_use]
+    pub const fn xmp_sync(&self) -> XmpSyncOptions {
+        self.session.xmp_sync
+    }
+}
+
+impl super::SessionSettingsMut<'_> {
+    /// Set how `/Info` edits treat the XMP packet. Session setting; not
+    /// saved in the document.
+    pub const fn set_xmp_sync(&mut self, options: XmpSyncOptions) {
+        self.session.xmp_sync = options;
     }
 }

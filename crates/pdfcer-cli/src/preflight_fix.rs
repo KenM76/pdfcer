@@ -104,7 +104,9 @@ fn run_fixups(
     if let Some(icc) = icc {
         tools = tools.with_icc_profile(icc);
     }
-    session.apply_profile_fixups(profile, report, &tools, suggested)
+    session
+        .preflight_mut()
+        .apply_profile_fixups(profile, report, &tools, suggested)
 }
 
 /// Check the saved file and report what still stands.

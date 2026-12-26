@@ -73,7 +73,10 @@ const ALL_THREE: [DiscardObject; 3] = [
 #[test]
 fn each_class_is_listed_by_page_catalog_structure_and_action() {
     let s = session(sample());
-    let plan = s.plan_optimize(&only(discarding(&ALL_THREE))).unwrap();
+    let plan = s
+        .optimize()
+        .plan_optimize(&only(discarding(&ALL_THREE)))
+        .unwrap();
     let places: Vec<(&str, DiscardObject)> = plan
         .discard_objects
         .iter()
@@ -105,9 +108,10 @@ fn each_class_is_listed_by_page_catalog_structure_and_action() {
 fn one_class_leaves_the_others_alone() {
     let mut s = session(sample());
     let plan = s
+        .optimize()
         .plan_optimize(&only(discarding(&[DiscardObject::ThreeDModels])))
         .unwrap();
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert_eq!(annots(&s), [id(5), id(6), id(7), id(10), id(11)]);
     assert!(dict(&s, 10).get(b"A").is_none(), "the 3D view action went");
     assert!(dict(&s, 7).get(b"A").is_some(), "the rendition stays");
@@ -117,8 +121,11 @@ fn one_class_leaves_the_others_alone() {
 #[test]
 fn everything_goes_and_undo_restores_it() {
     let mut s = session(sample());
-    let plan = s.plan_optimize(&only(discarding(&ALL_THREE))).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s
+        .optimize()
+        .plan_optimize(&only(discarding(&ALL_THREE)))
+        .unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert_eq!(annots(&s), [id(5), id(10), id(11)]);
     let cat = dict(&s, 1);
     assert!(cat.get(b"AcroForm").is_none());
@@ -142,9 +149,13 @@ fn everything_goes_and_undo_restores_it() {
 #[test]
 fn the_saved_file_holds_none_of_them() {
     let mut s = session(sample());
-    let plan = s.plan_optimize(&only(discarding(&ALL_THREE))).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s
+        .optimize()
+        .plan_optimize(&only(discarding(&ALL_THREE)))
+        .unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     let bytes = match file {
@@ -171,7 +182,7 @@ fn a_comment_discard_in_the_same_run_does_not_stale_the_list() {
     let mut s = session(sample());
     let mut options = discarding(&[DiscardObject::FormFields]);
     options = options.with(MetadataKind::Comment);
-    let plan = s.plan_optimize(&only(options)).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(options)).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert_eq!(annots(&s), [id(7), id(8), id(9), id(10), id(11)]);
 }

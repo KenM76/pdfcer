@@ -107,7 +107,7 @@ fn an_rgb_scan_doubles_its_pixels_and_keeps_its_place() {
     );
     let (before, ..) = saved_scan(&s);
     let depth = s.revision().undo_kinds().len();
-    let out = s.upscale_image(0, 0, twice()).unwrap();
+    let out = s.deskew_mut().upscale_image(0, 0, twice()).unwrap();
     assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!((out.old_size, out.new_size), ((4, 2), (8, 4)));
     assert_eq!(out.replaced, SCAN);
@@ -138,7 +138,7 @@ fn a_bilevel_scan_stays_one_bit() {
         "/BitsPerComponent 1 /ColorSpace /DeviceGray",
         &[0x00, 0xFF, 0x00, 0xFF],
     );
-    let out = s.upscale_image(0, 0, twice()).unwrap();
+    let out = s.deskew_mut().upscale_image(0, 0, twice()).unwrap();
     assert_eq!(out.new_size, (32, 4));
     let (_, dict, pixels) = saved_scan(&s);
     assert_eq!(get(&dict, b"BitsPerComponent"), Some(&Object::Integer(1)));
@@ -153,11 +153,11 @@ fn what_cannot_be_enlarged_is_refused_and_changes_nothing() {
         Err(EditError::ImageUpscaleUnsupported { reason }) => reason,
         other => panic!("{other:?}"),
     };
-    assert!(reason(s.upscale_image(0, 1, twice())).contains("inline"));
+    assert!(reason(s.deskew_mut().upscale_image(0, 1, twice())).contains("inline"));
     let one = Upscale::new(1.0, UpscaleFilter::Bicubic).unwrap();
-    assert!(reason(s.upscale_image(0, 0, one)).contains("factor of 1"));
+    assert!(reason(s.deskew_mut().upscale_image(0, 0, one)).contains("factor of 1"));
     assert!(matches!(
-        s.upscale_image(0, 2, twice()),
+        s.deskew_mut().upscale_image(0, 2, twice()),
         Err(EditError::ReplaceImageOnOther { kind: "path", .. })
     ));
     assert_eq!(s.revision().undo_kinds().len(), depth);
@@ -169,7 +169,7 @@ fn what_cannot_be_enlarged_is_refused_and_changes_nothing() {
         "/BitsPerComponent 1 /ColorSpace /DeviceGray",
         &vec![0u8; 8192 * 8192 / 8],
     );
-    assert!(reason(big.upscale_image(0, 0, twice())).contains("would exceed"));
+    assert!(reason(big.deskew_mut().upscale_image(0, 0, twice())).contains("would exceed"));
 
     let mut masked = session(
         2,
@@ -177,14 +177,14 @@ fn what_cannot_be_enlarged_is_refused_and_changes_nothing() {
         "/BitsPerComponent 8 /ColorSpace /DeviceGray /SMask 6 0 R",
         &[0, 9],
     );
-    assert!(reason(masked.upscale_image(0, 0, twice())).contains("/SMask"));
+    assert!(reason(masked.deskew_mut().upscale_image(0, 0, twice())).contains("/SMask"));
 }
 
 #[test]
 fn a_run_over_pages_folds_into_one_undo() {
     let mut s = session(2, 1, "/BitsPerComponent 8 /ColorSpace /DeviceGray", &[0, 9]);
-    s.upscale_image(0, 0, twice()).unwrap();
-    s.upscale_image(0, 0, twice()).unwrap();
+    s.deskew_mut().upscale_image(0, 0, twice()).unwrap();
+    s.deskew_mut().upscale_image(0, 0, twice()).unwrap();
     assert!(s.coalesce_last_same(2, CommandKind::UpscaleImage));
     assert_eq!(
         s.revision().undo_kinds().collect::<Vec<_>>(),

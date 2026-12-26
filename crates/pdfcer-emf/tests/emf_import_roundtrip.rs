@@ -72,7 +72,7 @@ fn round_trip(resources: &str, content: &str) -> (Pixmap, Pixmap, String) {
         urx: 100.0,
         ury: 80.0,
     };
-    s.add_emf(0, rect, &imported).unwrap();
+    s.import_mut().add_emf(0, rect, &imported).unwrap();
     let out = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     (render(original), render(out), imported.notes().summary())
 }

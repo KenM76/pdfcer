@@ -190,7 +190,7 @@ pub(crate) fn cmd_set_info(args: &SetInfoArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    session.set_xmp_sync(args.xmp);
+    session.settings_mut().set_xmp_sync(args.xmp);
     let had_info = session.document().trailer().get(b"Info").is_some();
     let mut tally = XmpTally::default();
     let mut info_edits = 0usize;

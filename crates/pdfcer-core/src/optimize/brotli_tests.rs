@@ -36,13 +36,14 @@ fn brotli(quality: u8) -> OptimizeSettings {
 /// Plan and apply `settings`, returning the session and its plan.
 fn run(bytes: Vec<u8>, settings: &OptimizeSettings) -> (EditSession, OptimizePlan) {
     let mut s = session(bytes);
-    let plan = s.plan_optimize(settings).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(settings).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     (s, plan)
 }
 
 fn saved(s: &EditSession, plan: &OptimizePlan) -> Document {
     let (file, _) = s
+        .optimize()
         .save_optimized(plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     let bytes = match file {
@@ -206,7 +207,7 @@ fn a_brotli_stream_is_decoded_by_recompress_rather_than_refused() {
     ]);
     let mut settings = OptimizeSettings::new();
     settings.streams = StreamAction::Recompress { level: 9 };
-    let plan = session(bytes).plan_optimize(&settings).unwrap();
+    let plan = session(bytes).optimize().plan_optimize(&settings).unwrap();
     let skip = plan.skipped.iter().find(|k| k.id == id(4));
     assert!(
         !matches!(

@@ -128,9 +128,9 @@ fn ops(c: &ContentStream, name: &[u8]) -> usize {
 fn apply_and_measure(bytes: Vec<u8>, tol: f64) -> (EditSession, ContentStream, ContentStream) {
     let mut s = session(bytes);
     let before = content(&s);
-    let plan = s.plan_optimize(&smooth(tol)).unwrap();
+    let plan = s.optimize().plan_optimize(&smooth(tol)).unwrap();
     assert_eq!(plan.discard_objects.len(), 1, "{:?}", plan.discard_objects);
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let after = content(&s);
     let (old, new) = (traced(&before), traced(&after));
     let moved = farthest(&old, &new).max(farthest(&new, &old));
@@ -141,7 +141,10 @@ fn apply_and_measure(bytes: Vec<u8>, tol: f64) -> (EditSession, ContentStream, C
 #[test]
 fn an_arc_becomes_a_few_curves_within_the_tolerance() {
     let bytes = sample("", &arc(150.0, 150.0, 100.0, 0.0, 180.0, 90, "m"), "");
-    let plan = session(bytes.clone()).plan_optimize(&smooth(0.1)).unwrap();
+    let plan = session(bytes.clone())
+        .optimize()
+        .plan_optimize(&smooth(0.1))
+        .unwrap();
     let item = &plan.discard_objects[0];
     assert!(
         item.location.starts_with("page 1: 90 line segments into "),
@@ -193,6 +196,7 @@ fn a_straight_run_becomes_one_line() {
         path.push_str(&format!("{} {} l\n", 10 + 20 * i, 10 + 10 * i));
     }
     let plan = session(sample("", &path, ""))
+        .optimize()
         .plan_optimize(&smooth(0.1))
         .unwrap();
     let location = &plan.discard_objects[0].location;
@@ -212,7 +216,10 @@ fn the_tolerance_is_in_page_points_under_a_scaled_ctm() {
 fn dashed_lines_and_bad_tolerances_are_left() {
     let path = arc(150.0, 150.0, 100.0, 0.0, 180.0, 90, "m");
     let none = |bytes: Vec<u8>, tol: f64| {
-        let plan = session(bytes).plan_optimize(&smooth(tol)).unwrap();
+        let plan = session(bytes)
+            .optimize()
+            .plan_optimize(&smooth(tol))
+            .unwrap();
         assert!(
             plan.discard_objects.is_empty(),
             "{:?}",
@@ -225,6 +232,7 @@ fn dashed_lines_and_bad_tolerances_are_left() {
     none(sample("", &path, ""), f64::NAN);
     // A dash undone by `Q` smooths again.
     let plan = session(sample("q [3 2] 0 d Q\n", &path, ""))
+        .optimize()
         .plan_optimize(&smooth(0.1))
         .unwrap();
     assert_eq!(plan.discard_objects.len(), 1);

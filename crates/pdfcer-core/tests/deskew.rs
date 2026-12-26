@@ -128,7 +128,11 @@ fn xobject_of(objs: &[VectorObject], i: usize) -> Option<ObjId> {
 }
 
 fn measured(s: &mut EditSession) -> f64 {
-    s.detect_image_skew(0, 2).unwrap().unwrap().angle_degrees
+    s.deskew_mut()
+        .detect_image_skew(0, 2)
+        .unwrap()
+        .unwrap()
+        .angle_degrees
 }
 
 #[test]
@@ -148,7 +152,7 @@ fn a_raster_skew_is_measured_with_its_sign() {
 #[test]
 fn the_scan_is_the_largest_image() {
     let mut s = grey_session(2.0);
-    assert_eq!(s.page_scan_image(0).unwrap(), Some(2));
+    assert_eq!(s.deskew_mut().page_scan_image(0).unwrap(), Some(2));
 }
 
 #[test]
@@ -156,7 +160,7 @@ fn a_skewed_scan_is_straightened_as_a_new_xobject() {
     let mut s = grey_session(2.0);
     assert!((measured(&mut s) - 2.0).abs() < 0.1);
     let depth = s.revision().undo_kinds().len();
-    let out = s.deskew_image(0, 2, 2.0).unwrap();
+    let out = s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
     assert_eq!(s.revision().undo_kinds().len(), depth + 1);
     assert_eq!(out.replaced, SCAN);
     assert!(out.notes[0].contains("resampled"), "{:?}", out.notes);
@@ -203,7 +207,7 @@ fn a_bilevel_scan_is_measured_and_straightened() {
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
     assert!((measured(&mut s) + 1.5).abs() < 0.1);
-    s.deskew_image(0, 2, -1.5).unwrap();
+    s.deskew_mut().deskew_image(0, 2, -1.5).unwrap();
     let after = measured(&mut s);
     assert!(after.abs() < 0.1, "still skewed by {after}");
 }
@@ -225,7 +229,7 @@ fn an_image_mask_and_an_indexed_image_are_straightened() {
     ] {
         let mut s = EditSession::new(Document::from_bytes(fixture(dict, &samples)).unwrap());
         assert!((measured(&mut s) - 3.0).abs() < 0.1, "{dict}");
-        s.deskew_image(0, 2, 3.0).unwrap();
+        s.deskew_mut().deskew_image(0, 2, 3.0).unwrap();
         assert!(measured(&mut s).abs() < 0.1, "{dict}");
     }
 }
@@ -241,13 +245,13 @@ fn reason(result: Result<impl std::fmt::Debug, EditError>) -> String {
 fn what_cannot_be_deskewed_is_refused_and_changes_nothing() {
     let mut s = grey_session(2.0);
     let depth = s.revision().undo_kinds().len();
-    assert!(reason(s.deskew_image(0, 3, 1.0)).contains("inline"));
-    assert!(reason(s.detect_image_skew(0, 3)).contains("inline"));
-    assert!(reason(s.deskew_image(0, 2, MAX_SKEW_DEGREES + 1.0)).contains("outside"));
-    assert!(reason(s.deskew_image(0, 2, f64::NAN)).contains("outside"));
-    assert!(reason(s.deskew_image(0, 2, 0.0)).contains("nothing to correct"));
+    assert!(reason(s.deskew_mut().deskew_image(0, 3, 1.0)).contains("inline"));
+    assert!(reason(s.deskew_mut().detect_image_skew(0, 3)).contains("inline"));
+    assert!(reason(s.deskew_mut().deskew_image(0, 2, MAX_SKEW_DEGREES + 1.0)).contains("outside"));
+    assert!(reason(s.deskew_mut().deskew_image(0, 2, f64::NAN)).contains("outside"));
+    assert!(reason(s.deskew_mut().deskew_image(0, 2, 0.0)).contains("nothing to correct"));
     assert!(matches!(
-        s.deskew_image(0, 1, 1.0),
+        s.deskew_mut().deskew_image(0, 1, 1.0),
         Err(EditError::ReplaceImageOnOther { kind: "path", .. })
     ));
     assert_eq!(s.revision().undo_kinds().len(), depth);
@@ -257,7 +261,7 @@ fn what_cannot_be_deskewed_is_refused_and_changes_nothing() {
         &skewed_grey(2.0),
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    assert!(reason(s.deskew_image(0, 2, 2.0)).contains("/SMask"));
+    assert!(reason(s.deskew_mut().deskew_image(0, 2, 2.0)).contains("/SMask"));
 }
 
 #[test]
@@ -267,13 +271,13 @@ fn a_blank_image_has_no_measurable_skew() {
         &vec![PAPER; (W * H) as usize],
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    assert_eq!(s.detect_image_skew(0, 2).unwrap(), None);
+    assert_eq!(s.deskew_mut().detect_image_skew(0, 2).unwrap(), None);
 }
 
 #[test]
 fn the_view_measures_what_the_session_measures() {
     let mut s = grey_session(2.0);
-    let session_skew = s.detect_image_skew(0, 2).unwrap().unwrap();
+    let session_skew = s.deskew_mut().detect_image_skew(0, 2).unwrap().unwrap();
     let doc = Document::from_bytes(fixture(
         "/BitsPerComponent 8 /ColorSpace /DeviceGray",
         &skewed_grey(2.0),
@@ -286,7 +290,7 @@ fn the_view_measures_what_the_session_measures() {
     }
     // The session view reads the session's edits: after the correction it
     // measures the new, straight image.
-    s.deskew_image(0, 2, 2.0).unwrap();
+    s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
     let after = deskew::detect_image_skew(&s.view(), 0, 2).unwrap().unwrap();
     assert!(after.angle_degrees.abs() < 0.15, "{after:?}");
 }
@@ -311,8 +315,8 @@ fn the_view_refuses_what_the_session_refuses() {
 #[test]
 fn a_run_of_one_kind_folds_and_a_mixed_run_does_not() {
     let mut s = grey_session(2.0);
-    s.deskew_image(0, 2, 2.0).unwrap();
-    s.deskew_image(0, 2, 1.0).unwrap();
+    s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
+    s.deskew_mut().deskew_image(0, 2, 1.0).unwrap();
     let kinds: Vec<CommandKind> = s.revision().undo_kinds().collect();
     assert!(!s.coalesce_last_same(2, CommandKind::ReplaceImage));
     assert!(
@@ -369,7 +373,7 @@ fn a_jpeg_scan_stays_jpeg_and_the_original_is_dropped() {
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
     let depth = s.revision().undo_kinds().len();
-    let out = s.deskew_image(0, 2, 2.0).unwrap();
+    let out = s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
     assert_eq!(s.revision().undo_kinds().len(), depth + 1, "one undo entry");
     let (_, image) = saved_image(&s, out.image_id);
     assert_eq!(filter_of(&image), Some(&b"DCTDecode"[..]));
@@ -412,7 +416,7 @@ fn a_fax_scan_stays_one_bit_group_4() {
          /DecodeParms << /K -1 /Columns {W} /Rows {H} >>"
     );
     let mut s = EditSession::new(Document::from_bytes(fixture(&dict, &g4)).unwrap());
-    let out = s.deskew_image(0, 2, 2.0).unwrap();
+    let out = s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
     let (_, image) = saved_image(&s, out.image_id);
     assert_eq!(filter_of(&image), Some(&b"CCITTFaxDecode"[..]));
     assert_eq!(
@@ -444,7 +448,7 @@ fn a_flate_scan_is_never_larger_than_plain_flate_and_predicted_when_that_wins() 
             &packed,
         );
         let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
-        let out = s.deskew_image(0, 2, 2.0).unwrap();
+        let out = s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
         let (doc, image) = saved_image(&s, out.image_id);
         assert_eq!(filter_of(&image), Some(&b"FlateDecode"[..]));
         let predictor = image
@@ -471,6 +475,7 @@ fn the_encoding_can_be_chosen() {
     use pdfcer_core::edit::DeskewEncoding;
     let mut s = grey_session(2.0);
     let out = s
+        .deskew_mut()
         .deskew_image_with(0, 2, 2.0, DeskewEncoding::Dct { quality: 60 })
         .unwrap();
     assert_eq!(
@@ -490,6 +495,7 @@ fn the_encoding_can_be_chosen() {
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
     let out = s
+        .deskew_mut()
         .deskew_image_with(0, 2, 2.0, DeskewEncoding::Flate)
         .unwrap();
     assert_eq!(
@@ -504,6 +510,7 @@ fn the_encoding_can_be_chosen() {
     );
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
     let out = s
+        .deskew_mut()
         .deskew_image_with(0, 2, 2.0, DeskewEncoding::Dct { quality: 80 })
         .unwrap();
     assert_eq!(

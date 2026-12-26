@@ -60,7 +60,7 @@ pub(crate) fn cmd_fix_pdfua(a: &FixPdfuaArgs<'_>) -> u8 {
     if let Some(title) = a.title {
         options = options.with_title(title);
     }
-    let report = match session.fix_pdfua(part, &options) {
+    let report = match session.preflight_mut().fix_pdfua(part, &options) {
         Ok(r) => r,
         Err(err) => return report_edit_error(a.input, &err),
     };

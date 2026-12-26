@@ -17,6 +17,15 @@ use pdfcer_model::view::DocumentView;
 impl PlaceHost for EditSession {
     type Error = EditError;
 
+    fn on_layer_if<T>(
+        &mut self,
+        page_index: usize,
+        layer: Option<ObjId>,
+        add: impl FnOnce(&mut Self) -> Result<T, EditError>,
+    ) -> Result<T, EditError> {
+        EditSession::on_layer_if(self, page_index, layer, add)
+    }
+
     fn check_gate(&self, gate: PlaceGate) -> Result<(), EditError> {
         let bit = match gate {
             PlaceGate::Content | PlaceGate::ArtworkStamp => PermissionBit::ModifyContents,

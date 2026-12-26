@@ -71,7 +71,7 @@ fn owners(plan: &OptimizePlan, object: DiscardObject) -> Vec<u32> {
 #[test]
 fn each_class_lists_the_objects_carrying_it_each_measured() {
     let s = session(sample());
-    let plan = s.plan_optimize(&only(both())).unwrap();
+    let plan = s.optimize().plan_optimize(&only(both())).unwrap();
     assert_eq!(owners(&plan, DiscardObject::FormActions), [1, 5, 10, 16]);
     assert_eq!(owners(&plan, DiscardObject::ExternalReferences), [6, 8, 12]);
     for item in &plan.discard_objects {
@@ -80,7 +80,7 @@ fn each_class_lists_the_objects_carrying_it_each_measured() {
     let button = plan.discard_objects.iter().find(|i| i.owner == id(5));
     assert_eq!(button.unwrap().location, "object 5 0: SubmitForm");
     let forms = DiscardOptions::none().with_object(DiscardObject::FormActions);
-    let plan = s.plan_optimize(&only(forms)).unwrap();
+    let plan = s.optimize().plan_optimize(&only(forms)).unwrap();
     assert!(owners(&plan, DiscardObject::ExternalReferences).is_empty());
     assert!(
         plan.notes
@@ -95,8 +95,8 @@ fn each_class_lists_the_objects_carrying_it_each_measured() {
 fn a_removed_action_is_spliced_out_and_what_follows_it_still_runs() {
     let mut s = session(sample());
     let catalog_before = dict(&s, 1);
-    let plan = s.plan_optimize(&only(both())).unwrap();
-    assert_eq!(s.apply_optimize(&plan).unwrap(), 7);
+    let plan = s.optimize().plan_optimize(&only(both())).unwrap();
+    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 7);
 
     // The button runs its script, then the named action, as before.
     let button = dict(&s, 5);
@@ -145,9 +145,10 @@ fn a_removed_action_is_spliced_out_and_what_follows_it_still_runs() {
 #[test]
 fn the_saved_file_holds_none_of_the_discarded_actions() {
     let mut s = session(sample());
-    let plan = s.plan_optimize(&only(both())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(both())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     let bytes = match file {
@@ -173,6 +174,6 @@ fn a_go_to_embedded_without_a_file_targets_this_file_and_stays() {
     let text = String::from_utf8_lossy(&sample()).replace("/GoToE /F (root.pdf) ", "/GoToE ");
     let s = session(text.into_bytes());
     let external = DiscardOptions::none().with_object(DiscardObject::ExternalReferences);
-    let plan = s.plan_optimize(&only(external)).unwrap();
+    let plan = s.optimize().plan_optimize(&only(external)).unwrap();
     assert_eq!(owners(&plan, DiscardObject::ExternalReferences), [6, 8]);
 }

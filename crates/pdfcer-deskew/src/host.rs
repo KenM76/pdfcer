@@ -46,6 +46,9 @@ pub trait DeskewHost: SessionHost + Sized {
         object_index: usize,
     ) -> Result<ImageObject, Self::Error>;
 
+    /// The index of the page's largest placed image, or `None`.
+    fn largest_page_image(&mut self, page_index: usize) -> Result<Option<usize>, Self::Error>;
+
     /// Page `page_index`'s inherited `/Resources`, empty when it has none.
     ///
     /// # Errors

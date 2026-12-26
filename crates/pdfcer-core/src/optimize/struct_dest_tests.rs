@@ -47,9 +47,9 @@ fn sample() -> Vec<u8> {
 fn untag(bytes: Vec<u8>) -> (EditSession, String) {
     let mut s = session(bytes);
     let tags = DiscardOptions::none().with_object(DiscardObject::Tags);
-    let plan = s.plan_optimize(&only(tags)).unwrap();
+    let plan = s.optimize().plan_optimize(&only(tags)).unwrap();
     let location = plan.discard_objects[0].location.clone();
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     (s, location)
 }
 

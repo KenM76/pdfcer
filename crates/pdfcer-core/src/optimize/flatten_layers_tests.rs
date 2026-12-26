@@ -56,7 +56,7 @@ fn layer_count(s: &crate::edit::EditSession) -> usize {
 #[test]
 fn only_the_visible_layer_is_listed() {
     let s = session(sample());
-    let plan = s.plan_optimize(&only(flatten())).unwrap();
+    let plan = s.optimize().plan_optimize(&only(flatten())).unwrap();
     let places: Vec<&str> = plan
         .discard_objects
         .iter()
@@ -74,8 +74,8 @@ fn only_the_visible_layer_is_listed() {
 #[test]
 fn the_visible_layer_merges_and_the_hidden_one_stays_a_layer() {
     let mut s = session(sample());
-    let plan = s.plan_optimize(&only(flatten())).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(flatten())).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert_eq!(layer_count(&s), 1);
     let text = saved_text(&mut s, &plan);
     assert!(
@@ -90,8 +90,8 @@ fn the_visible_layer_merges_and_the_hidden_one_stays_a_layer() {
 fn with_hidden_layers_discarded_no_layer_is_left() {
     let mut s = session(sample());
     let options = flatten().with(MetadataKind::HiddenLayer);
-    let plan = s.plan_optimize(&only(options)).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&only(options)).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     assert_eq!(layer_count(&s), 0);
     let text = saved_text(&mut s, &plan);
     assert!(text.contains("0 0 m 10 10 l S") && !text.contains("1 1 m 9 9 l S"));
@@ -104,8 +104,8 @@ fn with_hidden_layers_discarded_no_layer_is_left() {
 fn a_layer_in_a_membership_dictionary_refuses_the_run_and_writes_nothing() {
     let mut s = session(sample_with("/M 7 0 R "));
     let before = dict(&s, 1);
-    let plan = s.plan_optimize(&only(flatten())).unwrap();
-    let err = s.apply_optimize(&plan).unwrap_err();
+    let plan = s.optimize().plan_optimize(&only(flatten())).unwrap();
+    let err = s.optimize_mut().apply_optimize(&plan).unwrap_err();
     assert!(
         matches!(err, OptimizeError::ObjectDiscardFailed { .. }),
         "{err}"
@@ -119,13 +119,14 @@ fn a_recompression_planned_for_the_flattened_content_does_not_undo_it() {
     let mut s = session(fixture("", 50));
     let mut settings = only(flatten());
     settings.streams = StreamAction::Recompress { level: 9 };
-    let plan = s.plan_optimize(&settings).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
     assert!(
         plan.changes.iter().any(|c| c.id == super::tests::id(4)),
         "the content stream is planned for recompression"
     );
-    s.apply_optimize(&plan).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(
             &plan,
             &pdfcer_model::writer::SaveOptions::default(),

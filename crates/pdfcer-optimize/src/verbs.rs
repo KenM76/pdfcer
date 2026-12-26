@@ -26,6 +26,7 @@ pub mod discard_objects;
 pub mod fixup_downsample;
 pub mod fold;
 pub mod gate;
+pub mod handle;
 pub mod live;
 pub mod matte;
 pub mod merge_fragments;

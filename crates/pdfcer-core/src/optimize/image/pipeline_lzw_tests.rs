@@ -45,8 +45,9 @@ fn an_image_is_written_as_lzw_with_the_flate_size_beside_it() {
         "{flate} vs {}",
         c.after_bytes
     );
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let OptimizedFile::Smaller(bytes) = s
+        .optimize()
         .save_optimized(&p, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap()
         .0

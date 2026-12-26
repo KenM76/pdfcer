@@ -48,7 +48,7 @@ fn jpeg(samples: &[u8], components: u8, quality: u8) -> Vec<u8> {
 }
 
 fn applied(mut s: EditSession, p: &OptimizePlan, n: u32) -> (Dict, Vec<u8>) {
-    s.apply_optimize(p).unwrap();
+    s.optimize_mut().apply_optimize(p).unwrap();
     let Some(Object::Stream(st)) = s.value(ObjId::new(n, 0)).cloned() else {
         panic!()
     };

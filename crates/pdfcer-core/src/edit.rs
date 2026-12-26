@@ -98,7 +98,12 @@ pub use node_handle::NodesMut;
 mod outline_handle;
 pub use outline_handle::{OutlineItems, OutlineItemsMut};
 mod attach_handle;
+pub use apply_fixup::{Preflight, PreflightMut};
 pub use attach_handle::{Attachments, AttachmentsMut};
+pub use deskew::DeskewMut;
+pub use emf::ImportMut;
+pub use optimize::{OptimizeMut, OptimizeView};
+pub use pdfa_convert::PdfaMut;
 pub use three_d_handle::ThreeDMut;
 mod text_handle;
 pub use pdfcer_annot::annot_change::{

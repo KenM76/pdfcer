@@ -677,6 +677,7 @@ fn place_sheet(
                 .map_err(engine)?;
         }
         target
+            .import_mut()
             .place_page_content(&source.view(), item.source, index, pdf(item.rect))
             .map_err(engine)?;
     }
@@ -706,6 +707,7 @@ fn place_strokes(
     let imported = pdfcer_import::svg_import::import(svg.as_bytes()).map_err(engine)?;
     let whole = PdfRect::from_corners(0.0, 0.0, media.0, media.1);
     target
+        .import_mut()
         .add_svg(index, whole, &imported)
         .map(|_| ())
         .map_err(engine)

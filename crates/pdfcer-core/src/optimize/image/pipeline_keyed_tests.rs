@@ -37,7 +37,7 @@ fn a_keyed_image_is_resampled_by_nearest_pixel_and_keeps_its_key() {
     assert_eq!((img.size_after, img.bpc), ((100, 100), (4, 4)));
     assert_eq!(img.settings.method.value, ResampleMethod::Subsample);
     assert_eq!(img.settings.method.source, SettingSource::BuiltIn);
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let Some(Object::Stream(st)) = s.value(ObjId::new(5, 0)).cloned() else {
         panic!()
     };

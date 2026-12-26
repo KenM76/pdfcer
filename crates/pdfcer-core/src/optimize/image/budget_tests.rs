@@ -42,6 +42,7 @@ fn session() -> EditSession {
 fn fit(settings: &OptimizeSettings, max: u64) -> (EditSession, BudgetFit) {
     let mut s = session();
     let fit = s
+        .optimize_mut()
         .optimize_to_budget(settings, max, &SaveOptions::default())
         .unwrap();
     (s, fit)
@@ -51,9 +52,10 @@ fn fit(settings: &OptimizeSettings, max: u64) -> (EditSession, BudgetFit) {
 fn size_at(step: usize) -> u64 {
     let mut s = session();
     let settings = step_settings(&OptimizeSettings::new(), step);
-    let plan = s.plan_optimize(&settings).unwrap();
-    s.apply_optimize(&plan).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
+    s.optimize_mut().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &settings.structure)
         .unwrap();
     budget::written_len(&file)

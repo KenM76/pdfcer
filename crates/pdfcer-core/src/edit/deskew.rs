@@ -11,89 +11,58 @@ use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::DocumentView;
 use pdfcer_samples::SkewEstimate;
 
+/// Placed-image deskew, upscale and replace verbs.
+pub type DeskewMut<'a> = pdfcer_deskew::DeskewMut<'a, EditSession>;
+
 impl EditSession {
-    /// The index into [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut) of the page's largest image by
-    /// area on the page — on a scanned page, the scan. `None` when the page
-    /// draws no image (form XObjects are not counted).
-    ///
-    /// # Errors
-    ///
-    /// As [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut).
-    pub fn page_scan_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
-        Ok(pdfcer_deskew::largest_image(
-            &*self.objects_mut().page_objects(page_index)?,
-        ))
+    /// The placed-image deskew, upscale and replace verbs.
+    pub const fn deskew_mut(&mut self) -> DeskewMut<'_> {
+        DeskewMut::new(self)
     }
 
-    /// **Measure the skew** of the image `object_index` on `page_index`
-    /// (an index into [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut)), in the image's own sample
-    /// grid. Read-only.
-    ///
-    /// Returns `Ok(None)` when the image holds too little ink to measure.
-    /// The angle is relative to the image's rows; an image placed rotated
-    /// on the page is measured before that rotation.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::deskew_image`], except the angle checks.
+    /// Moved: [`DeskewMut::page_scan_image`](crate::edit::DeskewMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.deskew_mut().page_scan_image(..); forwarder: gui"
+    )]
+    pub fn page_scan_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
+        self.deskew_mut().page_scan_image(page_index)
+    }
+
+    /// Moved: [`DeskewMut::detect_image_skew`](crate::edit::DeskewMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.deskew_mut().detect_image_skew(..); forwarder: gui"
+    )]
     pub fn detect_image_skew(
         &mut self,
         page_index: usize,
         object_index: usize,
     ) -> Result<Option<SkewEstimate>, EditError> {
-        pdfcer_deskew::detect_image_skew(self, page_index, object_index)
+        self.deskew_mut()
+            .detect_image_skew(page_index, object_index)
     }
 
-    /// **Straighten a placed image**: rotate its samples `angle_degrees`
-    /// clockwise as displayed about the image centre — the correction for a
-    /// skew [`Self::detect_image_skew`] measured as `angle_degrees` — one
-    /// undo entry ([`CommandKind::DeskewImage`]).
-    ///
-    /// The result is a **new** image XObject of the same size, colour space,
-    /// `/Decode` and bit depth, encoded as [`DeskewEncoding::SameFamily`]
-    /// ([`Self::deskew_image_with`] chooses otherwise), drawn by a `Do` that
-    /// replaces this placement's own; the CTM in force is unchanged, so the
-    /// image stays where it was on the page. Other placements of the old
-    /// XObject keep drawing it; when there are none, it is unbound from the
-    /// page and deleted in the same undo entry
-    /// ([`ImageDeskew::replaced_dropped`]). Corners the rotation uncovers
-    /// take the image's background value ([`crate::deskew`]).
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::DeskewUnsupported`] for an inline image, an image with
-    ///   `/SMask`, `/Mask` or embedded alpha, an image whose samples cannot
-    ///   be decoded, a non-finite angle, one beyond ±[`MAX_SKEW_DEGREES`](pdfcer_samples::MAX_SKEW_DEGREES), or
-    ///   one smaller than [`MIN_DESKEW_DEGREES`].
-    /// - [`EditError::ReplaceImageOnOther`] when the object is a path, text
-    ///   or a form XObject.
-    /// - [`crate::vector::VectorEditError::ObjectOutOfRange`],
-    ///   [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
-    ///   [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`],
-    ///   [`EditError::ObjectNumbersExhausted`].
+    /// Moved: [`DeskewMut::deskew_image`](crate::edit::DeskewMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.deskew_mut().deskew_image(..); forwarder: gui"
+    )]
     pub fn deskew_image(
         &mut self,
         page_index: usize,
         object_index: usize,
         angle_degrees: f64,
     ) -> Result<ImageDeskew, EditError> {
-        self.deskew_image_with(
-            page_index,
-            object_index,
-            angle_degrees,
-            DeskewEncoding::SameFamily,
-        )
+        self.deskew_mut()
+            .deskew_image(page_index, object_index, angle_degrees)
     }
 
-    /// [`Self::deskew_image`], encoding the new image as `encoding` asks.
-    /// A forced [`DeskewEncoding::Dct`] on an image JPEG cannot hold is
-    /// written `FlateDecode`, with a note saying so.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::deskew_image`].
+    /// Moved: [`DeskewMut::deskew_image_with`](crate::edit::DeskewMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.deskew_mut().deskew_image_with(..); forwarder: gui"
+    )]
     pub fn deskew_image_with(
         &mut self,
         page_index: usize,
@@ -101,7 +70,8 @@ impl EditSession {
         angle_degrees: f64,
         encoding: DeskewEncoding,
     ) -> Result<ImageDeskew, EditError> {
-        pdfcer_deskew::deskew_image_with(self, page_index, object_index, angle_degrees, encoding)
+        self.deskew_mut()
+            .deskew_image_with(page_index, object_index, angle_degrees, encoding)
     }
 }
 
@@ -158,6 +128,12 @@ impl DeskewHost for EditSession {
         object_index: usize,
     ) -> Result<ImageObject, EditError> {
         Self::editable_placed_image(self, page_index, object_index)
+    }
+
+    fn largest_page_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
+        Ok(pdfcer_deskew::largest_image(
+            &*self.objects_mut().page_objects(page_index)?,
+        ))
     }
 
     fn page_resources(&mut self, page_index: usize) -> Result<Dict, EditError> {

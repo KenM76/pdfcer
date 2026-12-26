@@ -290,7 +290,7 @@ fn a_signed_document_leaves_the_packet_unless_told() {
     let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
     assert_eq!(out.xmp, skipped("dc:title", XmpSkip::Signed));
     let mut s = session(&bytes);
-    s.set_xmp_sync(XmpSyncOptions {
+    s.settings_mut().set_xmp_sync(XmpSyncOptions {
         signed: SignedPacket::Update,
         ..XmpSyncOptions::default()
     });
@@ -305,7 +305,7 @@ fn no_packet_off_and_unreadable_are_reported() {
     assert_eq!(out.xmp, XmpSync::NoPacket);
 
     let mut s = session(&pdf(Some(&packet("Old", "")), false));
-    s.set_xmp_sync(XmpSyncOptions {
+    s.settings_mut().set_xmp_sync(XmpSyncOptions {
         mirror: XmpMirror::Never,
         ..XmpSyncOptions::default()
     });

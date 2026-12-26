@@ -61,7 +61,9 @@ pub(crate) fn cmd_add_emf(args: &AddEmfArgs<'_>) -> u8 {
         }
     } else {
         match args.markup.layer(args.input, &session) {
-            Ok(layer) => session.add_emf_on_layer(page_index, rect, &emf, layer),
+            Ok(layer) => session
+                .import_mut()
+                .add_emf_on_layer(page_index, rect, &emf, layer),
             Err(code) => return code,
         }
     };

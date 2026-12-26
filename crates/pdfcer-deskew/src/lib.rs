@@ -20,6 +20,7 @@
 
 mod deskew;
 mod encode;
+mod handle;
 mod host;
 mod orphan;
 mod placed;
@@ -31,6 +32,7 @@ pub use deskew::{
     largest_image,
 };
 pub use encode::DeskewEncoding;
+pub use handle::DeskewMut;
 pub use host::{DeskewFault, DeskewHost};
 pub use orphan::drop_replaced_image;
 pub use placed::{PlacedFault, placed_image, view_detect_image_skew, view_page_scan_image};

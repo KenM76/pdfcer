@@ -4,7 +4,8 @@
 use super::{CommandKind, EditError, EditSession, OutputMut, PageTabs};
 use crate::preflight::{PdfuaPart, PdfuaReport};
 use pdfcer_model::object::Object;
-use pdfcer_preflight::verbs::pdfua_fix::{self as pdfua, ArtifactSummary, PdfuaFixHost};
+use pdfcer_preflight::verbs::pdfua_fix::{ArtifactSummary, PdfuaFixHost};
+use pdfcer_preflight::verbs::ua_artifacts as artifacts;
 use pdfcer_preflight::verbs::ua_title::{self, TitleOutcome};
 
 pub use pdfcer_preflight::{
@@ -12,48 +13,27 @@ pub use pdfcer_preflight::{
 };
 
 impl EditSession {
-    /// The catalog's `/Lang`, decoded, when it is a string.
+    /// Moved: [`Preflight::document_language`](crate::edit::Preflight).
     #[must_use]
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.preflight().document_language(..); forwarder: gui"
+    )]
     pub fn document_language(&self) -> Option<String> {
-        ua_title::document_language(&self.core)
+        self.preflight().document_language()
     }
 
-    /// Run every PDF/UA fixup in order, as one undo step, then re-validate:
-    /// language, title, tab order, artifacts, identification. A fixup that
-    /// is refused or skipped is recorded and the rest still run; the
-    /// identification is written only when nothing else fails (see
-    /// [`Self::write_pdfua_identification`]).
-    ///
-    /// # Errors
-    ///
-    /// Only the encryption and certification refusals; every fixup's own
-    /// refusal lands in the report.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use pdfcer_model::document::Document;
-    /// use pdfcer_core::edit::{EditSession, FixPdfuaOptions};
-    /// use pdfcer_core::preflight::PdfuaPart;
-    ///
-    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-    /// let doc = Document::from_bytes(
-    ///     include_bytes!("../../../../fixtures/synthetic/hello.pdf").to_vec(),
-    /// )?;
-    /// let mut session = EditSession::new(doc);
-    /// let options = FixPdfuaOptions::default().with_lang("en-US");
-    /// let report = session.fix_pdfua(PdfuaPart::Ua1, &options)?;
-    /// // An untagged file is not made conformant, so no claim is written.
-    /// assert!(!report.identified());
-    /// # Ok(())
-    /// # }
-    /// ```
+    /// Moved: [`PreflightMut::fix_pdfua`](crate::edit::PreflightMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.preflight_mut().fix_pdfua(..); forwarder: gui"
+    )]
     pub fn fix_pdfua(
         &mut self,
         part: PdfuaPart,
         options: &FixPdfuaOptions,
     ) -> Result<FixPdfuaReport, EditError> {
-        pdfua::fix_pdfua(self, part, options)
+        self.preflight_mut().fix_pdfua(part, options)
     }
 }
 
@@ -67,7 +47,7 @@ impl PdfuaFixHost for EditSession {
         self.output_mut().set_document_language(tag)
     }
     fn document_language(&self) -> Option<String> {
-        EditSession::document_language(self)
+        ua_title::document_language(&self.core)
     }
     fn set_pdfua_tab_order(&mut self, part: PdfuaPart) -> Result<Vec<usize>, EditError> {
         self.output_mut().set_pdfua_tab_order(part)
@@ -76,7 +56,7 @@ impl PdfuaFixHost for EditSession {
         ua_title::set_display_doc_title(self, title)
     }
     fn mark_untagged_as_artifacts(&mut self) -> Result<ArtifactSummary, EditError> {
-        let report = EditSession::mark_untagged_as_artifacts(self, &[])?;
+        let report = artifacts::mark_untagged_as_artifacts(self, &[])?;
         let mut summary = ArtifactSummary::default();
         summary.sequences = report.sequences;
         summary.items = report.items;
@@ -89,7 +69,7 @@ impl PdfuaFixHost for EditSession {
         self.output_mut().write_pdfua_identification(part)
     }
     fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
-        EditSession::validate_pdfua(self, part)
+        ua_title::validate(&self.core, part)
     }
 }
 

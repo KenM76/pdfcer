@@ -81,7 +81,9 @@ fn assert_on_layer(s: &mut EditSession) {
 #[test]
 fn an_emf_drawing_is_placed_on_the_layer() {
     let mut s = session();
-    s.add_emf_on_layer(0, RECT, &emf(), Some(LAYER)).unwrap();
+    s.import_mut()
+        .add_emf_on_layer(0, RECT, &emf(), Some(LAYER))
+        .unwrap();
     assert_on_layer(&mut s);
 }
 
@@ -93,8 +95,10 @@ fn save(s: &EditSession) -> Vec<u8> {
 fn no_layer_is_exactly_the_plain_add() {
     let mut a = session();
     let mut b = session();
-    a.add_emf(0, RECT, &emf()).unwrap();
-    b.add_emf_on_layer(0, RECT, &emf(), None).unwrap();
+    a.import_mut().add_emf(0, RECT, &emf()).unwrap();
+    b.import_mut()
+        .add_emf_on_layer(0, RECT, &emf(), None)
+        .unwrap();
     assert_eq!(save(&a), save(&b));
 }
 
@@ -102,7 +106,8 @@ fn no_layer_is_exactly_the_plain_add() {
 fn an_unregistered_layer_is_refused_before_any_write() {
     let mut s = session();
     assert!(matches!(
-        s.add_emf_on_layer(0, RECT, &emf(), Some(ObjId::new(99, 0))),
+        s.import_mut()
+            .add_emf_on_layer(0, RECT, &emf(), Some(ObjId::new(99, 0))),
         Err(EditError::LayerNotFound { .. })
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -122,7 +127,9 @@ mod svg {
     #[test]
     fn an_svg_drawing_is_placed_on_the_layer() {
         let mut s = session();
-        s.add_svg_on_layer(0, RECT, &svg(), Some(LAYER)).unwrap();
+        s.import_mut()
+            .add_svg_on_layer(0, RECT, &svg(), Some(LAYER))
+            .unwrap();
         assert_on_layer(&mut s);
     }
 
@@ -130,8 +137,10 @@ mod svg {
     fn no_layer_is_exactly_the_plain_add() {
         let mut a = session();
         let mut b = session();
-        a.add_svg(0, RECT, &svg()).unwrap();
-        b.add_svg_on_layer(0, RECT, &svg(), None).unwrap();
+        a.import_mut().add_svg(0, RECT, &svg()).unwrap();
+        b.import_mut()
+            .add_svg_on_layer(0, RECT, &svg(), None)
+            .unwrap();
         assert_eq!(save(&a), save(&b));
     }
 
@@ -139,7 +148,8 @@ mod svg {
     fn an_unregistered_layer_is_refused_before_any_write() {
         let mut s = session();
         assert!(matches!(
-            s.add_svg_on_layer(0, RECT, &svg(), Some(ObjId::new(99, 0))),
+            s.import_mut()
+                .add_svg_on_layer(0, RECT, &svg(), Some(ObjId::new(99, 0))),
             Err(EditError::LayerNotFound { .. })
         ));
         assert_eq!(s.undo_depth(), 0);

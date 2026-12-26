@@ -30,6 +30,7 @@ fn unembed(request: UnembedRequest) -> OptimizeSettings {
 
 fn written(s: &EditSession, plan: &crate::optimize::OptimizePlan) -> Vec<u8> {
     let (file, _) = s
+        .optimize()
         .save_optimized(plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
     match file {
@@ -47,6 +48,7 @@ fn every_removable_font_goes_in_one_undo_entry_and_the_file_shrinks() {
     let mut s = open("text/subset-simple-embedded.pdf");
     let original = s.core.base.bytes().len();
     let plan = s
+        .optimize()
         .plan_optimize(&unembed(UnembedRequest::all_removable()))
         .unwrap();
     let fonts = plan.unembed.as_ref().unwrap();
@@ -59,7 +61,7 @@ fn every_removable_font_goes_in_one_undo_entry_and_the_file_shrinks() {
         plan.notes
     );
     let undo_before = s.core.undo.len();
-    let n = s.apply_optimize(&plan).unwrap();
+    let n = s.optimize_mut().apply_optimize(&plan).unwrap();
     assert!(n >= fonts.targets.len());
     assert_eq!(s.core.undo.len(), undo_before + 1, "one gesture, one entry");
     let out = written(&s, &plan);
@@ -86,7 +88,7 @@ fn a_freed_program_is_not_also_recompressed() {
         },
         action: StreamAction::Recompress { level: 9 },
     });
-    let plan = s.plan_optimize(&settings).unwrap();
+    let plan = s.optimize().plan_optimize(&settings).unwrap();
     let freed: Vec<_> = plan
         .unembed
         .as_ref()
@@ -112,6 +114,7 @@ fn a_freed_program_is_not_also_recompressed() {
 fn a_pdfa_document_keeps_its_fonts_and_says_why() {
     let s = open("unembed/unembed-pdfa.pdf");
     let plan = s
+        .optimize()
         .plan_optimize(&unembed(UnembedRequest::all_removable()))
         .unwrap();
     assert!(plan.unembed.is_none());
@@ -126,7 +129,10 @@ fn a_pdfa_document_keeps_its_fonts_and_says_why() {
 #[test]
 fn no_request_plans_no_fonts() {
     let s = open("text/subset-simple-embedded.pdf");
-    let plan = s.plan_optimize(&OptimizeSettings::new()).unwrap();
+    let plan = s
+        .optimize()
+        .plan_optimize(&OptimizeSettings::new())
+        .unwrap();
     assert!(plan.unembed.is_none());
     assert!(!plan.removes_content());
 }
@@ -135,6 +141,7 @@ fn no_request_plans_no_fonts() {
 fn a_name_matching_nothing_is_noted() {
     let s = open("text/subset-simple-embedded.pdf");
     let plan = s
+        .optimize()
         .plan_optimize(&unembed(UnembedRequest::named(["NoSuchFont"])))
         .unwrap();
     assert!(plan.unembed.as_ref().unwrap().is_empty());
@@ -149,12 +156,13 @@ fn a_name_matching_nothing_is_noted() {
 fn fonts_unembedded_after_planning_make_the_plan_stale() {
     let mut s = open("text/subset-simple-embedded.pdf");
     let plan = s
+        .optimize()
         .plan_optimize(&unembed(UnembedRequest::all_removable()))
         .unwrap();
     s.unembed_fonts(&UnembedRequest::all_removable()).unwrap();
     let undo = s.core.undo.len();
     assert!(matches!(
-        s.apply_optimize(&plan),
+        s.optimize_mut().apply_optimize(&plan),
         Err(OptimizeError::StalePlan { .. })
     ));
     assert_eq!(s.core.undo.len(), undo, "nothing committed");
@@ -168,6 +176,7 @@ fn a_shared_program_is_disclosed_as_staying() {
         panic!("fixture has no removable font");
     };
     let plan = s
+        .optimize()
         .plan_optimize(&unembed(UnembedRequest::objects([t.id])))
         .unwrap();
     let fonts = plan.unembed.as_ref().unwrap();

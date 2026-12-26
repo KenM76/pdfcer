@@ -21,6 +21,7 @@ pub mod fixup_plan;
 pub mod fixup_steps;
 pub mod flatten;
 pub mod hairline_fix;
+pub mod handle;
 pub mod pdfa_actions;
 pub mod pdfa_annots;
 pub mod pdfa_claim;

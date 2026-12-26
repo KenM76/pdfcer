@@ -73,7 +73,10 @@ fn convert(level: PdfaLevel, cmyk: Vec<u8>) -> (EditSession, PdfaConversionRepor
         .with_output_profile(fixture("swap-rg.icc"))
         .with_default_profile(cmyk)
         .with_time(1_700_000_000);
-    let report = s.convert_to_pdfa(level, &conversion).expect("runs");
+    let report = s
+        .pdfa_mut()
+        .convert_to_pdfa(level, &conversion)
+        .expect("runs");
     (s, report)
 }
 
@@ -252,6 +255,7 @@ fn at_1b_device_rgb_is_converted_to_a_cmyk_intent() {
     let mut s = EditSession::new(Document::from_bytes(rgb_under_cmyk_intent()).expect("loads"));
     let conversion = PdfaConversion::new().with_time(1_700_000_000);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa_using(
             PdfaLevel::A1b,
             &conversion,
@@ -280,6 +284,7 @@ fn without_a_converter_device_rgb_is_left_and_disclosed() {
     let mut s = EditSession::new(Document::from_bytes(rgb_under_cmyk_intent()).expect("loads"));
     let conversion = PdfaConversion::new().with_time(1_700_000_000);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa(PdfaLevel::A1b, &conversion)
         .expect("runs");
     assert!(has_rule(&report, "PAI-CS-4"));
@@ -315,6 +320,7 @@ fn device_cmyk_without_a_cmyk_profile_is_disclosed_not_converted() {
         .with_output_profile(fixture("swap-rg.icc"))
         .with_time(1_700_000_000);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa_using(
             PdfaLevel::A1b,
             &conversion,
@@ -380,6 +386,7 @@ fn at_1b_device_cmyk_is_read_through_the_supplied_profile_and_converted() {
         .with_default_profile(fixture("dest-cmyk.icc"))
         .with_time(1_700_000_000);
     let report = s
+        .pdfa_mut()
         .convert_to_pdfa_using(
             PdfaLevel::A1b,
             &conversion,

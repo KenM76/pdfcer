@@ -22,14 +22,14 @@ fn rotate_refused(s: &mut EditSession) -> Option<EncryptedRefusal> {
         s.page_ops_mut().rotate_pages(&[0], 90),
         Err(EditError::DocumentEncrypted)
     ));
-    s.encryption_refusal_cause()
+    s.output().encryption_refusal_cause()
 }
 
 #[test]
 fn rc4_and_permission_refusals_of_one_verb_report_different_causes() {
     let mut rc4 = session("enc-rc4-128.pdf", Some(b"ownerpw"));
     assert_eq!(
-        rc4.encryption_refusal(&[PermissionBit::Assemble]),
+        rc4.output().encryption_refusal(&[PermissionBit::Assemble]),
         Some(EncryptedRefusal::Rc4NotAllowed)
     );
     assert_eq!(
@@ -39,7 +39,9 @@ fn rc4_and_permission_refusals_of_one_verb_report_different_causes() {
 
     let mut denied = session("enc-emptyuser-print-only.pdf", None);
     assert_eq!(
-        denied.encryption_refusal(&[PermissionBit::Assemble]),
+        denied
+            .output()
+            .encryption_refusal(&[PermissionBit::Assemble]),
         Some(EncryptedRefusal::PermissionDenied)
     );
     assert_eq!(
@@ -51,8 +53,11 @@ fn rc4_and_permission_refusals_of_one_verb_report_different_causes() {
 #[test]
 fn allowing_rc4_lifts_the_rc4_refusal() {
     let mut s = session("enc-rc4-128.pdf", Some(b"ownerpw"));
-    s.set_rc4_append(Rc4Append::Preserve);
-    assert_eq!(s.encryption_refusal(&[PermissionBit::Assemble]), None);
+    s.output_mut().set_rc4_append(Rc4Append::Preserve);
+    assert_eq!(
+        s.output().encryption_refusal(&[PermissionBit::Assemble]),
+        None
+    );
     s.page_ops_mut()
         .rotate_pages(&[0], 90)
         .expect("rotate under Preserve");
@@ -66,6 +71,10 @@ fn a_plain_document_has_no_refusal() {
     ))
     .expect("fixture");
     let s = EditSession::new(Document::from_bytes(bytes).expect("opens"));
-    assert_eq!(s.encryption_refusal(&[PermissionBit::ModifyContents]), None);
-    assert_eq!(s.encryption_refusal_cause(), None);
+    assert_eq!(
+        s.output()
+            .encryption_refusal(&[PermissionBit::ModifyContents]),
+        None
+    );
+    assert_eq!(s.output().encryption_refusal_cause(), None);
 }

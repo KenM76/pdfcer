@@ -37,8 +37,9 @@ fn an_image_is_written_as_brotli_with_the_extension_and_version_2() {
     assert_eq!(img.raises_version, Some(PDF_2_0));
     assert!(p.uses_brotli());
     assert!(p.notes.iter().any(|n| n.contains("Brotli extension")));
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let OptimizedFile::Smaller(bytes) = s
+        .optimize()
         .save_optimized(&p, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap()
         .0

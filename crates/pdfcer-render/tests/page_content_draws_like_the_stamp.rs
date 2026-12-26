@@ -59,10 +59,12 @@ fn content_placement_renders_as_the_stamp_does() {
 
     let mut stamped = target();
     stamped
+        .import_mut()
         .place_page_artwork(&source.view(), 0, 0, rect)
         .unwrap();
     let mut drawn = target();
     let placed = drawn
+        .import_mut()
         .place_page_content(&source.view(), 0, 0, rect)
         .unwrap();
     assert!(placed.distorted);

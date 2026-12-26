@@ -36,9 +36,10 @@ fn jbig2_in_a_pdf_1_3_document_raises_the_catalog_version() {
     let img = p.changes.iter().find(|c| c.id.num == 5).unwrap();
     assert_eq!(img.image.as_ref().unwrap().raises_version, Some(PDF_1_4));
     assert_eq!(p.version_raise(), Some(PDF_1_4));
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     assert_eq!(s.view().version(), PDF_1_4);
     let OptimizedFile::Smaller(bytes) = s
+        .optimize()
         .save_optimized(&p, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap()
         .0
@@ -110,7 +111,7 @@ fn a_document_at_the_needed_version_is_not_raised() {
         &[("image(encode=jbig2)", None)],
     );
     assert_eq!(p.version_raise(), None);
-    s.apply_optimize(&p).unwrap();
+    s.optimize_mut().apply_optimize(&p).unwrap();
     let root = s.view().version();
     assert_eq!(root, PdfVersion { major: 1, minor: 7 });
     let catalog = s.value(ObjId::new(1, 0)).and_then(Object::as_dict).unwrap();
@@ -132,7 +133,7 @@ fn jbig2_above_the_compatibility_target_is_skipped_not_raised() {
     settings.streams = StreamAction::parse("image(encode=jbig2)").unwrap();
     settings.compatibility = Some(PdfVersion { major: 1, minor: 3 });
     let s = crate::edit::EditSession::new(Document::from_bytes(pdf_1_3()).unwrap());
-    let p = s.plan_optimize(&settings).unwrap();
+    let p = s.optimize().plan_optimize(&settings).unwrap();
     let why = skip(&p, 5).unwrap();
     assert!(matches!(
         why,
