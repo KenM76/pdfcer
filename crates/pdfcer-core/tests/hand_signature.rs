@@ -126,7 +126,8 @@ fn add(s: &mut EditSession, verb: Verb, field: &str) {
         }
         Verb::Image => {
             let img = image();
-            s.add_image(&NewImage::new(0, IMAGE_RECT, &img).as_hand_signature(field))
+            s.import_mut()
+                .add_image(&NewImage::new(0, IMAGE_RECT, &img).as_hand_signature(field))
                 .unwrap();
         }
     }
@@ -332,7 +333,8 @@ fn an_empty_field_name_is_refused() {
     ));
     let img = image();
     assert!(matches!(
-        s.add_image(&NewImage::new(0, IMAGE_RECT, &img).as_hand_signature("")),
+        s.import_mut()
+            .add_image(&NewImage::new(0, IMAGE_RECT, &img).as_hand_signature("")),
         Err(EditError::HandSignature(HandSignatureError::EmptyFieldName))
     ));
     assert_eq!(s.undo_depth(), 0);
@@ -374,12 +376,13 @@ fn a_layer_and_a_hand_signature_nest() {
         .add_text(&text().on_layer(layer).with_hand_signature(FIELD))
         .unwrap();
     let img = image();
-    s.add_image(
-        &NewImage::new(0, IMAGE_RECT, &img)
-            .on_layer(layer)
-            .as_hand_signature(FIELD),
-    )
-    .unwrap();
+    s.import_mut()
+        .add_image(
+            &NewImage::new(0, IMAGE_RECT, &img)
+                .on_layer(layer)
+                .as_hand_signature(FIELD),
+        )
+        .unwrap();
     assert_eq!(s.undo_depth(), 3);
     let on_layer: Vec<Option<ObjId>> = s
         .objects_mut()

@@ -32,6 +32,37 @@ impl<H: PageHost> PageOpsMut<'_, H> {
         Ok(crate::verbs::add_printer_marks(self.session, marks)?)
     }
 
+    /// **Clear page content**: remove every page's `/Contents` and every
+    /// annotation whose `/Subtype` name `keep_annotation` rejects. Returns
+    /// how many annotations were removed.
+    ///
+    /// A page with no `/Contents` is empty (ISO 32000-1 §7.7.3.3 Table 30),
+    /// so a shell can print "form fields only" with print-time decoration:
+    /// clear with a widgets-only predicate, then `decorate_for_print`, then
+    /// render with page content on. The decoration is then the only page
+    /// content and the kept annotations the only annotations. `/Resources`
+    /// and the page boxes are kept, and a removed annotation is only
+    /// unlinked from `/Annots`.
+    ///
+    /// Meant for a session that is printed and then dropped. One
+    /// `CommandKind::ClearPageContent` undo entry; nothing is recorded when
+    /// no page changes.
+    ///
+    /// # Errors
+    ///
+    /// The [`Self::stamp_running_text`] session refusals (encrypted against
+    /// content changes, certified, hidden objects), checked before any
+    /// write, and a page-tree read failure.
+    pub fn clear_page_content(
+        &mut self,
+        keep_annotation: impl Fn(&[u8]) -> bool,
+    ) -> Result<usize, H::Error> {
+        Ok(crate::verbs::clear_page_content(
+            self.session,
+            keep_annotation,
+        )?)
+    }
+
     /// **Stamp a header or footer line** on the selected pages, as page
     /// content marked `/Artifact << /Type /Pagination /Subtype /Header >>`
     /// (or `/Footer`; ISO 32000-1 §14.8.2.2 Table 330).

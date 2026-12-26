@@ -97,7 +97,10 @@ fn unsharing_re_points_only_the_named_page() {
         "the fixture must start SHARED, or this test proves nothing"
     );
 
-    let report = s.unshare_form(0, before_0).expect("unshare succeeds");
+    let report = s
+        .objects_mut()
+        .unshare_form(0, before_0)
+        .expect("unshare succeeds");
     assert_eq!(report.original, before_0);
     assert_ne!(report.copy, before_0, "a copy is a different object");
     assert_eq!(report.references_moved, 1);
@@ -132,7 +135,10 @@ fn an_inherited_resources_dict_is_privatised_before_re_pointing() {
     let before_0 = fm0_of(&s, 0);
     assert_eq!(before_0, fm0_of(&s, 1), "shared to begin with");
 
-    let report = s.unshare_form(0, before_0).expect("unshare succeeds");
+    let report = s
+        .objects_mut()
+        .unshare_form(0, before_0)
+        .expect("unshare succeeds");
 
     assert_eq!(fm0_of(&s, 0), report.copy);
     assert_eq!(
@@ -163,7 +169,9 @@ fn undo_restores_the_sharing() {
     let mut s = session("shared-across-two-pages.pdf");
     let before = fm0_of(&s, 0);
 
-    s.unshare_form(0, before).expect("unshare succeeds");
+    s.objects_mut()
+        .unshare_form(0, before)
+        .expect("unshare succeeds");
     assert_ne!(fm0_of(&s, 0), before);
 
     assert_eq!(s.undo(), Some(CommandKind::UnshareForm));
@@ -202,6 +210,7 @@ fn a_form_reached_only_through_another_form_is_refused() {
         .expect("the leaf is inside a form");
 
     let err = s
+        .objects_mut()
         .unshare_form(0, inner)
         .expect_err("a nested invocation must be refused");
     assert!(
@@ -225,6 +234,7 @@ fn a_form_that_is_not_on_the_page_is_refused_differently() {
     let absent = ObjId::new(9999, 0);
 
     let err = s
+        .objects_mut()
         .unshare_form(0, absent)
         .expect_err("an absent form must be refused");
     assert!(

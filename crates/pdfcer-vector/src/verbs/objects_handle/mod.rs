@@ -19,6 +19,9 @@ mod restack;
 mod snap;
 mod stroke_style;
 mod transform;
+mod unshare;
+
+pub use unshare::UnshareFormReport;
 
 use pdfcer_annot::style::Color;
 

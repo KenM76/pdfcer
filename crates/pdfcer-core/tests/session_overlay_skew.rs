@@ -101,17 +101,18 @@ fn page_text(s: &mut EditSession, page_index: usize) -> String {
 
 fn place_image(s: &mut EditSession, page_index: usize) {
     let img = imported("rgb8.png");
-    s.add_image(&NewImage::new(
-        page_index,
-        Rect {
-            llx: 50.0,
-            lly: 50.0,
-            urx: 150.0,
-            ury: 150.0,
-        },
-        &img,
-    ))
-    .unwrap();
+    s.import_mut()
+        .add_image(&NewImage::new(
+            page_index,
+            Rect {
+                llx: 50.0,
+                lly: 50.0,
+                urx: 150.0,
+                ury: 150.0,
+            },
+            &img,
+        ))
+        .unwrap();
 }
 
 // -------------------------------------------------------------------------

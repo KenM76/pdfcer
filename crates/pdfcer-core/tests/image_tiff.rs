@@ -327,6 +327,7 @@ fn a_single_strip_deflate_tiff_reaches_the_document_byte_identical() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(20.0, 20.0, 140.0, 100.0), &img))
         .expect("place the TIFF");
     let pdf = saved(&mut s);
@@ -473,6 +474,7 @@ fn unassociated_alpha_becomes_a_soft_mask() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
         .expect("place the RGBA TIFF");
     let mask_id = out.soft_mask_id.expect("a soft-mask object was written");
@@ -593,7 +595,8 @@ fn placing_a_tiff_carries_its_import_notes_into_the_disclosures() {
     let mut s = session();
     let mut place = |name: &str| {
         let img = imported(name);
-        s.add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
+        s.import_mut()
+            .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
             .unwrap_or_else(|e| panic!("place {name}: {e}"))
             .disclosures
     };
@@ -635,6 +638,7 @@ fn a_declared_resolution_is_reported_and_not_applied() {
     // …but the placement uses the caller's rectangle, not that.
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
         .expect("place the TIFF");
     assert!((out.placed_rect.urx - out.placed_rect.llx - 120.0).abs() < 1e-6);

@@ -327,20 +327,7 @@ pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 
 use pdfcer_text_edit::literal_find::{find_matches, find_pattern_matches};
 
-/// What [`EditSession::unshare_form`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UnshareFormReport {
-    /// The form that was shared, and still is by every other invocation site.
-    pub original: ObjId,
-    /// The private copy this page now names.
-    pub copy: ObjId,
-    /// How many `/XObject` names on this page were re-pointed.
-    ///
-    /// Usually 1. Greater than 1 when the page invoked the same form under
-    /// several names — all of them move, because the unit of this operation is
-    /// the PAGE (see the verb's docs for why splitting them is not offered).
-    pub references_moved: usize,
-}
+pub use pdfcer_vector::verbs::objects_handle::UnshareFormReport;
 
 /// One page's recognised words, paired with the page they belong to — the
 /// unit [`EditSession::add_ocr_layer`] takes a slice of.

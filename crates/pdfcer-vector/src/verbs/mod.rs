@@ -34,6 +34,7 @@ pub mod page_snap;
 pub mod paint;
 pub mod paste;
 pub mod paste_annot;
+pub mod paste_dimension;
 pub mod paste_dimension_carry;
 pub mod region;
 pub mod resize;

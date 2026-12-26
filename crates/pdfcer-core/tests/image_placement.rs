@@ -242,6 +242,7 @@ fn a_jpegs_bytes_survive_byte_identical_into_dctdecode() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(50.0, 50.0, 200.0, 200.0), &img))
         .expect("place the JPEG");
     let pdf = saved(&mut s);
@@ -293,6 +294,7 @@ fn a_pngs_idat_is_reused_verbatim_under_predictor_15() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
         .expect("place the PNG");
     let pdf = saved(&mut s);
@@ -329,6 +331,7 @@ fn the_passthrough_stream_decodes_to_the_original_pixels() {
     let img = image_import::import(&source).unwrap();
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
         .unwrap();
     let pdf = saved(&mut s);
@@ -377,6 +380,7 @@ fn a_pngs_alpha_becomes_an_smask() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(10.0, 10.0, 130.0, 90.0), &img))
         .expect("place the transparent PNG");
     let smask_id = out.soft_mask_id.expect("an /SMask object was created");
@@ -445,6 +449,7 @@ fn a_single_transparent_colour_becomes_a_colour_key_mask() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(
@@ -476,6 +481,7 @@ fn palette_transparency_keeps_the_indexed_image_verbatim() {
     let img = image_import::import(&source).unwrap();
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     let pdf = saved(&mut s);
@@ -495,6 +501,7 @@ fn an_indexed_png_writes_an_indexed_colour_space() {
     let img = imported("indexed8.png");
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     let pdf = saved(&mut s);
@@ -524,6 +531,7 @@ fn stretch_places_the_image_in_exactly_the_rectangle_asked_for() {
     let mut s = session();
     let r = rect(100.0, 200.0, 250.0, 280.0);
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, r, &img).stretching())
         .unwrap();
     assert_eq!(out.placed_rect, r);
@@ -565,6 +573,7 @@ fn contain_preserves_the_aspect_ratio_and_centres() {
     // A 300 × 100 box: height is the binding constraint, so the image is
     // 150 × 100 and gets 75 points of slack on each side.
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 300.0, 100.0), &img))
         .unwrap();
     let p = out.placed_rect;
@@ -592,6 +601,7 @@ fn a_matching_rectangle_reports_no_letterboxing() {
     let img = imported("rgb8.png");
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 150.0, 100.0), &img))
         .unwrap();
     assert!(!out.disclosures.letterboxed);
@@ -616,6 +626,7 @@ fn an_exif_orientation_turns_the_placement_not_the_pixels() {
     // A square box: `Contain` fits the DISPLAYED 4 × 6 shape, so the result
     // is taller than wide.
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 120.0), &img))
         .unwrap();
     let p = out.placed_rect;
@@ -648,7 +659,7 @@ fn a_degenerate_rectangle_is_refused() {
     let mut s = session();
     for r in [rect(10.0, 10.0, 10.0, 50.0), rect(10.0, 10.0, 50.0, 10.0)] {
         assert!(matches!(
-            s.add_image(&NewImage::new(0, r, &img)),
+            s.import_mut().add_image(&NewImage::new(0, r, &img)),
             Err(EditError::ImageRectDegenerate { .. })
         ));
     }
@@ -660,7 +671,8 @@ fn a_page_out_of_range_is_refused_by_index() {
     let img = imported("rgb8.png");
     let mut s = session();
     assert!(matches!(
-        s.add_image(&NewImage::new(7, rect(0.0, 0.0, 10.0, 10.0), &img)),
+        s.import_mut()
+            .add_image(&NewImage::new(7, rect(0.0, 0.0, 10.0, 10.0), &img)),
         Err(EditError::PageOutOfRange { index: 7, count: 1 })
     ));
 }
@@ -681,6 +693,7 @@ fn the_image_is_named_invoked_and_the_original_content_is_untouched() {
     let img = imported("rgb8.png");
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
 
@@ -749,6 +762,7 @@ fn the_document_round_trips_and_the_image_decodes() {
         let img = imported(name);
         let mut s = session();
         let out = s
+            .import_mut()
             .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 80.0), &img))
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         let pdf = saved(&mut s);
@@ -768,7 +782,8 @@ fn undoing_a_placement_reproduces_the_input_byte_for_byte() {
     let before = std::fs::read(fixture("dimension/plain-base.pdf")).unwrap();
     let img = imported("rgba8.png");
     let mut s = session();
-    s.add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
+    s.import_mut()
+        .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(s.is_modified());
 
@@ -794,9 +809,11 @@ fn two_images_on_one_page_get_distinct_names() {
     let b = imported("gray8.png");
     let mut s = session();
     let first = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &a))
         .unwrap();
     let second = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(100.0, 0.0, 160.0, 40.0), &b))
         .unwrap();
     assert_ne!(first.resource_name, second.resource_name);
@@ -830,6 +847,7 @@ fn an_inherited_resource_dictionary_is_materialised_onto_the_page() {
     let mut s = EditSession::new(doc);
     let img = imported("rgb8.png");
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     let xobj = page_xobjects(&s, 0);
@@ -899,6 +917,7 @@ fn a_cmyk_jpeg_is_embedded_unchanged_and_its_polarity_is_named() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(out.disclosures.cmyk_polarity_unverifiable);
@@ -920,6 +939,7 @@ fn a_bmp_discloses_its_recompression_and_its_ignored_fourth_byte() {
     let img = imported("rgb32.bmp");
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert_eq!(
@@ -943,6 +963,7 @@ fn a_feature_newer_than_the_document_is_disclosed() {
     let mut s = EditSession::new(doc);
     let img = imported("gray16.png");
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     let (feature, doc_version) = out
@@ -965,6 +986,7 @@ fn a_modern_document_reports_no_version_mismatch() {
     let img = imported("gray16.png");
     let mut s = session(); // %PDF-1.7
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(out.disclosures.version_ahead_of_document.is_none());
@@ -979,6 +1001,7 @@ fn the_effective_resolution_is_reported() {
     let mut s = session();
     // 6 px across 6 points = 72 dpi exactly.
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 6.0, 4.0), &img).stretching())
         .unwrap();
     let (dx, dy) = out.disclosures.effective_dpi;
@@ -988,6 +1011,7 @@ fn the_effective_resolution_is_reported() {
 
     // Twice the size is half the resolution.
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 12.0, 8.0), &img).stretching())
         .unwrap();
     assert!((out.disclosures.effective_dpi.0 - 36.0).abs() < 1e-9);
@@ -1003,6 +1027,7 @@ fn a_tagged_document_is_disclosed() {
     let mut s = EditSession::new(doc);
     let img = imported("rgb8.png");
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(out.disclosures.tagged_document);
@@ -1017,7 +1042,8 @@ fn a_certified_document_refuses_placement() {
     let mut s = EditSession::new(doc);
     let img = imported("rgb8.png");
     assert!(matches!(
-        s.add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img)),
+        s.import_mut()
+            .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img)),
         Err(EditError::CertificationForbidsChange { .. })
     ));
     assert!(!s.is_modified());
@@ -1033,6 +1059,7 @@ fn an_ordinary_placement_with_nothing_to_say_says_nothing() {
     // Exactly 72 dpi, exact aspect ratio, no transparency, no profile, a
     // modern untagged document: there is genuinely nothing to disclose.
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 6.0, 4.0), &img))
         .unwrap();
     assert!(
@@ -1098,6 +1125,7 @@ fn authored_resources_carry_the_pdfcer_prefix() {
     let img = imported("rgb8.png");
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(
@@ -1156,6 +1184,7 @@ fn lossless_on_a_jpeg_decodes_and_stores_the_samples() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert!(out.disclosures.lossless_from_lossy);
@@ -1178,6 +1207,7 @@ fn lossless_on_a_cmyk_jpeg_keeps_devicecmyk_and_does_not_invert() {
     let img = imported_as("cmyk.jpg", ImageCompression::Lossless);
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     let pdf = saved(&mut s);
@@ -1210,6 +1240,7 @@ fn lossless_on_an_already_lossless_source_keeps_the_original_bytes() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
     assert_ne!(
@@ -1529,6 +1560,7 @@ fn re_encoding_a_cmyk_jpeg_keeps_its_ink_polarity() {
     // closed.
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &re))
         .unwrap();
     let pdf = saved(&mut s);
@@ -1612,12 +1644,15 @@ fn passthrough_is_still_byte_identical_after_the_encoder_exists() {
     let recoded = imported_as("rgb8.png", ImageCompression::Jpeg { quality: 60 });
     let mut s = session();
     let a = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &jpeg))
         .unwrap();
     let b = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(100.0, 0.0, 160.0, 40.0), &recoded))
         .unwrap();
     let c = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(200.0, 0.0, 260.0, 40.0), &png))
         .unwrap();
     let pdf = saved(&mut s);
@@ -1677,6 +1712,7 @@ fn re_encoding_a_jpeg_names_the_compounding_generation_loss() {
     // reads it.
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &from_lossy))
         .unwrap();
     assert!(out.disclosures.jpeg_from_lossy);
@@ -1771,6 +1807,7 @@ fn a_soft_mask_survives_the_jpeg_re_encode_unchanged() {
 
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &recoded))
         .unwrap();
     let pdf = saved(&mut s);
@@ -1832,9 +1869,11 @@ fn two_images_on_one_page_can_use_different_policies() {
     let lossless = imported_as("rgb.jpg", ImageCompression::Lossless);
     let mut s = session();
     let a = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &verbatim))
         .unwrap();
     let b = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(100.0, 0.0, 160.0, 40.0), &lossless))
         .unwrap();
     let pdf = saved(&mut s);
@@ -1886,6 +1925,7 @@ fn lossless_stores_exactly_what_the_passthrough_placement_decodes_to() {
         let verbatim = imported(name);
         let mut s = session();
         let out = s
+            .import_mut()
             .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &verbatim))
             .unwrap();
         let pdf = saved(&mut s);
@@ -1921,6 +1961,7 @@ fn lossless_keeps_the_exif_orientation() {
     assert_eq!(img.notes.exif_orientation, Some(6));
     let mut s = session();
     let out = s
+        .import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 120.0, 120.0), &img))
         .unwrap();
     assert_eq!(out.disclosures.exif_orientation_applied, Some(6));
@@ -1986,7 +2027,7 @@ fn the_pure_dpi_preview_equals_what_the_outcome_reports() {
         let preview_soft = spec.below_screen_resolution();
 
         let mut s = session();
-        let out = s.add_image(&spec).expect("placement succeeds");
+        let out = s.import_mut().add_image(&spec).expect("placement succeeds");
 
         assert_eq!(
             preview, out.disclosures.effective_dpi,

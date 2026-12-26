@@ -24,7 +24,7 @@ impl PasteHost for EditSession {
         >,
         anchored: &mut PastedAnchors,
     ) -> Result<(), EditError> {
-        EditSession::paste_clip_dimension(
+        pdfcer_vector::verbs::paste_dimension::paste_clip_dimension(
             self,
             page_index,
             annotation,

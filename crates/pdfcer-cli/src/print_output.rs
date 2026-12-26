@@ -193,7 +193,7 @@ impl PrintOutput {
             return Ok(comments);
         }
         let scope = comments.to_scope();
-        session.clear_page_content(|subtype| {
+        session.page_ops_mut().clear_page_content(|subtype| {
             scope.paints_class(pdfcer_render::AnnotationClass::of_subtype(subtype))
         })?;
         Ok(CommentsArg::Document)

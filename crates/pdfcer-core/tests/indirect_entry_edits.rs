@@ -105,17 +105,18 @@ fn adding_an_image_keeps_the_images_an_indirect_xobject_dict_already_holds() {
     ]);
     let bytes = std::fs::read(fixture("images/rgba8.png")).expect("image fixture");
     let img = pdfcer_import::image_import::import(&bytes).expect("imports");
-    s.add_image(&NewImage::new(
-        0,
-        Rect {
-            llx: 10.0,
-            lly: 10.0,
-            urx: 110.0,
-            ury: 90.0,
-        },
-        &img,
-    ))
-    .expect("places");
+    s.import_mut()
+        .add_image(&NewImage::new(
+            0,
+            Rect {
+                llx: 10.0,
+                lly: 10.0,
+                urx: 110.0,
+                ury: 90.0,
+            },
+            &img,
+        ))
+        .expect("places");
 
     let page = obj_dict(&s, 3);
     let res = dict_of(&s, page.get(b"Resources").unwrap());

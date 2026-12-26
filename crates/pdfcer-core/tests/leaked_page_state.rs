@@ -213,12 +213,13 @@ const ROUTES: &[Route] = &[
     }),
     ("add_image", |s| {
         let image = tiny_image();
-        s.add_image(&NewImage::new(
-            0,
-            Rect::from_corners(10.0, 10.0, 110.0, 110.0),
-            &image,
-        ))
-        .expect("add_image");
+        s.import_mut()
+            .add_image(&NewImage::new(
+                0,
+                Rect::from_corners(10.0, 10.0, 110.0, 110.0),
+                &image,
+            ))
+            .expect("add_image");
     }),
     ("stamp_bates", |s| {
         s.page_ops_mut()

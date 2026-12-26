@@ -321,6 +321,7 @@ fn page_text(doc: &Document) -> String {
 fn clear_page_content_empties_pages_and_keeps_only_chosen_annotations() {
     let mut s = page_with_annots();
     let removed = s
+        .page_ops_mut()
         .clear_page_content(|subtype| subtype == b"Widget")
         .expect("cleared");
     assert_eq!(removed, 1);
@@ -350,8 +351,12 @@ fn clear_page_content_empties_pages_and_keeps_only_chosen_annotations() {
 #[test]
 fn clear_page_content_on_an_empty_page_records_nothing() {
     let mut s = page_with_annots();
-    s.clear_page_content(|_| true).expect("first clear");
-    s.clear_page_content(|_| true).expect("second clear");
+    s.page_ops_mut()
+        .clear_page_content(|_| true)
+        .expect("first clear");
+    s.page_ops_mut()
+        .clear_page_content(|_| true)
+        .expect("second clear");
     assert_eq!(s.undo(), Some(CommandKind::ClearPageContent));
     assert_eq!(
         s.revision().undo_kind(),

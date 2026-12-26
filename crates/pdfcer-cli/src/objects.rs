@@ -773,7 +773,10 @@ pub(crate) fn cmd_unshare_form(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let report = match session.unshare_form(page_index, pdfcer_model::object::ObjId::new(form, 0)) {
+    let report = match session
+        .objects_mut()
+        .unshare_form(page_index, pdfcer_model::object::ObjId::new(form, 0))
+    {
         Ok(report) => report,
         Err(err) => return report_edit_error(input, &err),
     };
