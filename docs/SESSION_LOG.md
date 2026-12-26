@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2004th filing) — `Pass 946.1` shipped: objects and annotations verbs onto feature handles (decision 236)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 946.1` shipped, merge `2a97f7cb` (`0ae06e82`, `ad5fcad2`, `6215a78d`): four verbs moved to `objects()` / `objects_mut()` / `annotations_mut()`; 44 forwarders; `ObjectHost::page_generation` added. Core production lines 13,715 (`check-crate-size` measure; not comparable with 946.0's 14,190). Tests failed 0; clippy clean.
+- **Speed mode:** operator 2026-12-25 asked for bigger, less-checked batches ("we can put things back"); no per-feature A/B, no noise run. The 184-case `bake-appearances` A/B is weak (cases that baked anything not counted).
+- `add_image` not moved (vector -> import layering edge); GUI rows appended to `note_X166_editsession_facade_handles.md`.
+- Edited: `ROADMAP.md` (Shipped; Next up retitled `946.2` / `946.3`), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next: `946.2` in flight, then `946.3`.
+
 ## 2026-12-25 (2003rd filing) — `Pass 946.0` shipped: EditSession facade handles + deprecated forwarders (decision 236)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

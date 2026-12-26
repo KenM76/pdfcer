@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 946.1 — objects and annotations verbs move onto feature handles; old names become deprecated forwarders — SHIPPED merge `2a97f7cb`, 2026-12-25 (2004th filing; decision 236; facade redesign, no capability)
+
+**Verdict.** Additive plus deprecations, no behaviour change. Moved: `page_snap_geometry` -> `objects().page_snap_geometry`; `hand_signatures` -> `objects_mut().hand_signatures`; `page_content_generation` -> `objects_mut().page_content_generation`; `bake_missing_appearances` -> `annotations_mut().bake_missing_appearances`. Old names stay as one-line deprecated forwarders (`check-forwarders`: 44 = 40 + 4). `ObjectHost` gained a required `page_generation(&mut self, &Page) -> u64` (core implements). No new dependencies. `xc: none "facade restructure, no behaviour change"`; `FEATURES.md` untouched.
+- **Commits** (engineer-reported): `0ae06e82` move + docs + in-repo caller migration; `ad5fcad2` rustfmt; `6215a78d` schedule forwarders; merge `2a97f7cb` (conflicts resolved; forwarders' `since` corrected 0.201.0 -> 0.202.0 in the merge).
+- **Not moved:** `add_image` (needs a new vector -> import layering edge, a departure from the plan, which named `objects_mut`; owed, folded into `946.2`/`946.3` scoping). ce dimensions had no public `EditSession` verbs left. Private annotation helpers stay in core as host impls. `docs/core-api` §1.32 table.
+- **Numbers:** core production lines **13,715** at `2a97f7cb` (`check-crate-size` measure; the `946.0` filing's 14,190 was a different count, so no delta is claimed).
+- **Speed mode:** operator asked 2026-12-25 for bigger, less-checked batches ("we can put things back"); this Pass ran with no per-feature A/B and no noise run; merge-time gates kept.
+- **Verification** (engineer-reported; this role checked no git): A/B on `bake-appearances` 184 cases (annot + dimension fixtures, incremental and full), 0 mismatches, WEAK (how many cases actually baked anything was not counted); the other three verbs have no CLI route, covered by tests. Merged tree: clippy `--workspace --all-targets --all-features -D warnings` clean; tests failed 0 (`pdfcer-core` 686 + 3,768, `pdfcer-cli` 137 + 1,240, `pdfcer-vector` 144, `pdfcer-layers` 20 + 20, others).
+- **GUI:** 946.1 rows appended to `D:/Dev/FeatureRequests/pdfcer-gui/note_X166_editsession_facade_handles.md` before merge (GUI call counts 1, 1, 7, 1).
+
 ### Pass 946.0 — revision, settings, layers and output handles on `EditSession`; the old verbs become deprecated forwarders — SHIPPED commits `18deb70f` + `f5874594`, 2026-12-25 (2003rd filing; decision 236; facade redesign, no capability)
 
 **Verdict.** Additive API plus deprecations, no behaviour change. New accessors `revision()` / `revision_mut()`, `settings()` / `settings_mut()` (`SessionSettings` / `SessionSettingsMut`), `layers()` / `layers_mut()` (generic `LayersView` / `LayersMut` in `pdfcer-layers` over a new `LayersHost`), `output()` / `output_mut()` (`output()` added beyond plan because `set_encryption` takes `&self`). 40 old verbs are one-line `#[deprecated(since = "0.202.0")]` forwarders (`check-forwarders`: 40 = 30 tagged gui + 10 engine). `commit` became `pub(super)` on `revision_mut()` with no forwarder (never public). No new dependencies. `xc: none "facade restructure, no behaviour change"`; `FEATURES.md` untouched.
@@ -3512,10 +3522,10 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **API effect:** none (paths, names, `EditError` variants unchanged).
 - **Accept when:** A/B harness identical; public-API diff for core empty apart from struct -> alias, feature crates additions only; new test `error_variant_identity` (each moved error maps to the same variant); `check-crate-layering.py` reports no new edges; wasm32 `cargo check` passes on core and render; `cargo tree -p pdfcer-core` / `-p pdfcer-render` show no GUI deps; fuzz build, render parity, read-only GUI check and full gates pass.
 
-### Pass 946.1 / 946.2 / 946.3 — the 150 `edit/*` EditSession verbs move to handles
+### Pass 946.2 / 946.3 — the remaining `edit/*` EditSession verbs move to handles
 
-- **Status (2003rd filing):** `946.0` shipped. `946.1` is IN FLIGHT: verbs moved so far `page_snap_geometry`, `hand_signatures`, `page_content_generation`, `bake_missing_appearances`. Left on the session for `946.3`: `set_rc4_append`, `set_xmp_sync`, `document_language`, `convert_to_pdfa*`, `convert_to_pdfx`, `validate_pdfua`, `fix_pdfua`.
-- **Batches:** `946.1` vector, objects, annot, dimension; `946.2` forms, redact, sign, pageops, attach; `946.3` preflight, pdfa, optimize, import, deskew, xfa, threed, outline.
+- **Status (2004th filing):** `946.0` and `946.1` shipped. `946.2` is IN FLIGHT (speed mode, operator 2026-12-25: bigger, less-checked batches). Left on the session for `946.3`: `set_rc4_append`, `set_xmp_sync`, `document_language`, `convert_to_pdfa*`, `convert_to_pdfx`, `validate_pdfua`, `fix_pdfua`. Still owed from `946.1`: `add_image` (needs a vector -> import layering edge).
+- **Batches:** (`946.1` shipped: vector, objects, annot, dimension); `946.2` forms, redact, sign, pageops, attach; `946.3` preflight, pdfa, optimize, import, deskew, xfa, threed, outline.
 - **Scope:** public verbs move to their feature crate's handle, with deprecated forwarders; private and `pub(crate)` helpers become Host methods or stay in core; Host impls stay in core; large bodies (`pdfa_convert.rs`, `redact_handle/search.rs`) move into their crate's `verbs` module.
 - **GUI:** per-batch appendix to the `946.0` note, filed before the batch merges.
 - **API effect:** additive plus deprecations.
