@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 951.0 — text-editing mutating handle moves out of `pdfcer-core` into `pdfcer-text-edit` over a host trait — SHIPPED commits `425e45a8` + `5f33e4f1`, 2026-12-26 (2007th filing; crating, speed mode; no capability, no public-path change)
+
+**Verdict.** Relocation, no behaviour change. `TextEditsMut<'a, H>` and a new trait `TextMutHost` now live in `crates/pdfcer-text-edit/src/verbs/handle/edits/`. Core implements `TextMutHost` for `EditSession` and keeps `TextEditsMut<'a>` as a type alias, so every public path and signature is unchanged: no public `EditSession` method moved, no forwarders, no GUI note. `TextMutHost` has `type Error: From<ObjectEditError>` (`pdfcer-edit-error` depends on text-edit) and `type Position` for `place_text` (text-edit cannot depend on `pdfcer-pageops`). No new dependencies, no new layering edge. `FEATURES.md` untouched.
+- **Commits** (engineer-reported; fast-forwarded onto the main line, no merge commit): `425e45a8` the move; `5f33e4f1` `docs/core-api` note that `TextEditsMut` is generic over `TextMutHost` + index line count.
+- **Not moved:** redact search (`edit/redact_handle/search.rs`) stays in core: it already delegates to text-edit, which depends on `pdfcer-redact`; moving it needs the redaction handle moved first. Redaction code untouched.
+- **Numbers:** core production lines **11,141** (`check-crate-size` measure; 12,462 at `946.3` = -1,321).
+- **Speed mode:** one worker A/B, 45 cases base vs head release CLI (edit-text, format-text, add-text, place-text, reflow, edit-block-text, find-text, four text-run commands, redact-mark incl. refusals and a non-PDF input), 0 mismatches. **Caveats:** the text-run cases exit 1/2 on both builds, so their success paths are covered by tests only. **OPEN QUESTION:** `redact-mark --search secret` and `--search nomatch` produced the same output hash; not investigated (no redaction code changed). Check it.
+- **Small loss:** some moved doc examples are now `ignore` (text-edit cannot depend on core).
+- **Verification** (engineer-reported; this role checked no git): tests `--all-features` 0 failed: `pdfcer-text-edit` 194 + 38 doc (4 ignored), `pdfcer-core` 686 + 3,768 + 1 + 25, `pdfcer-cli` 137 + 1,240; workspace clippy `-D warnings`, rustfmt, rustdoc broken links, wasm32 check of `pdfcer-text-edit`, and every `tools/check-*` in `ci.yml` clean. `cargo tree` / `cargo deny` not run (no manifest change).
+
 ### Pass 946.3 — preflight, PDF/A, optimize, import and deskew verbs move onto feature handles; old names become deprecated forwarders — SHIPPED merge `f471f5e4`, 2026-12-25 (2006th filing; decision 236; facade redesign, no capability; completes the 946.x move series)
 
 **Verdict.** Additive plus deprecations, no behaviour change. Moved: optimize -> `OptimizeView` / `OptimizeMut`; deskew, upscale, replace-image -> `DeskewMut`; EMF / SVG / page-artwork placing -> `ImportMut`; preflight fixup, PDF/UA, PDF/X -> `Preflight` / `PreflightMut`; PDF/A conversion -> `PdfaMut`; xmp-sync and RC4-append settings -> the settings / output handles. Old names are deprecated forwarders (`check-forwarders`: **87**, from 56). Two narrow host methods added: `DeskewHost::largest_page_image`, `PlaceHost::on_layer_if`. No new crate dependencies. `xc: none "facade restructure, no behaviour change"`; `FEATURES.md` untouched.
@@ -3550,7 +3560,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ### Pass 947.x — forwarder removal, one feature per GUI reply
 
-- **Status (2006th filing):** NEXT, but GATED on the GUI: nothing starts until a `reply_X166_migrated_<handle>.md` arrives.
+- **Status (2007th filing):** NEXT, but GATED on the GUI: nothing starts until a `reply_X166_migrated_<handle>.md` arrives. `Pass 951.0` shipped meanwhile (crating, no forwarders); `Pass 952.0` (parallel small-files move) is IN FLIGHT and reserved.
 - **Scope:** delete a feature's forwarders only after `reply_X166_migrated_<handle>.md` arrives (decision 234 item 3a); never on a timer. Each removal lowers the `EditSession` baseline entry. Final step: delete the type entry once at or under 50; delete the `edit.rs` file entry once under 800 (already after `945.1`); set `edit_session_method_budget` to 49.
 - **API effect:** breaking, only for paths the GUI has reported migrated.
 - **Accept when:** a read-only deprecation grep over the GUI tree finds 0 and the GUI builds with zero warnings from core paths.

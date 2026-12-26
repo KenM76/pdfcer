@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2007th filing) — `Pass 951.0` shipped: text-editing mutating handle moves into `pdfcer-text-edit` (crating, speed mode)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 951.0` shipped, commits `425e45a8` (move) + `5f33e4f1` (core-api note), fast-forwarded: `TextEditsMut<'a, H>` + `TextMutHost` in `pdfcer-text-edit`; core implements the trait and keeps an alias, so no public path or method changed. Core production lines 11,141 (from 12,462). No new dependency or edge. Redact search stays in core (needs the redaction handle moved first).
+- **Speed mode:** 45-case A/B, 0 mismatches; text-run success paths covered by tests only. Tests `--all-features` 0 failed; clippy, rustfmt, rustdoc links, wasm32 and all `tools/check-*` clean; `cargo tree` / `cargo deny` not run. Some moved doctests now `ignore`.
+- **Open question:** `redact-mark --search secret` and `--search nomatch` gave the same output hash; not investigated.
+- Edited: `ROADMAP.md` (Shipped; 947.x status notes 952.0 in flight), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next free `953.0` (`952.0` reserved).
+
 ## 2026-12-25 (2006th filing) — `Pass 946.3` shipped: preflight, PDF/A, optimize, import and deskew verbs onto feature handles (decision 236)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
