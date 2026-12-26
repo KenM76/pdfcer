@@ -269,7 +269,7 @@ fn fixup_run<H: FixupHost>(
     let undo_entries = if nested {
         0
     } else {
-        fold::coalesce_top(&mut host.core_mut().undo, own, CommandKind::ApplyFixup);
+        fold::coalesce(host, own, CommandKind::ApplyFixup);
         own.min(1)
     };
     FixupReport::new(steps, undo_entries)
