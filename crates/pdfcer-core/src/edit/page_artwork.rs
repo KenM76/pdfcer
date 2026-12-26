@@ -85,6 +85,10 @@ impl EditSession {
     /// - [`EditError::PageTree`] — the source's page tree will not walk.
     /// - [`EditError::VectorEditContent`] — the source page's content streams
     ///   will not decode.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.import_mut().place_page_artwork(..); forwarder: gui"
+    )]
     pub fn place_page_artwork(
         &mut self,
         source: &DocumentView<'_>,
@@ -92,13 +96,9 @@ impl EditSession {
         page_index: usize,
         rect: Rect,
     ) -> Result<PlacedArtwork, EditError> {
-        let p = pdfcer_import::verbs::place_artwork::stamp_page_artwork(
-            self,
-            source,
-            source_page,
-            page_index,
-            rect,
-        )?;
+        let p = self
+            .import_mut()
+            .place_page_artwork(source, source_page, page_index, rect)?;
         Ok(PlacedArtwork {
             annot_id: p.annot_id,
             form_id: p.form_id,
@@ -114,28 +114,11 @@ impl EditSession {
         })
     }
 
-    /// Place one page of `source` into page `page_index`'s **content**: the
-    /// same form XObject [`Self::place_page_artwork`] builds, drawn by a new
-    /// content stream `q a 0 0 d e f cm /Name Do Q` appended to `/Contents`
-    /// (§7.8.2) instead of becoming a stamp's appearance. One undo entry
-    /// (`CommandKind::PlacePageContent`). Additive: the page's existing
-    /// content streams stay byte-verbatim, and the form's own `/Resources`
-    /// keep its names apart from the page's.
-    ///
-    /// The `cm` maps the source page's crop box onto `rect` with independent
-    /// factors, as the stamp's §12.5.5 mapping does, so the result draws the
-    /// same and [`PlacedPageContent::distorted`] discloses a stretch.
-    /// Annotations and widgets on the source page are counted, not carried.
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::ImageRectDegenerate`] — `rect` has no area.
-    /// - [`EditError::DocumentEncrypted`], the certification gate and
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`], as every
-    ///   content-authoring verb.
-    /// - The source-page errors of [`Self::place_page_artwork`]:
-    ///   [`EditError::PageOutOfRange`], [`EditError::SourcePageOutOfRange`],
-    ///   [`EditError::PageTree`], [`EditError::VectorEditContent`].
+    /// Moved: [`ImportMut::place_page_content`](crate::edit::ImportMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.import_mut().place_page_content(..); forwarder: gui"
+    )]
     pub fn place_page_content(
         &mut self,
         source: &DocumentView<'_>,
@@ -143,12 +126,6 @@ impl EditSession {
         page_index: usize,
         rect: Rect,
     ) -> Result<PlacedPageContent, EditError> {
-        pdfcer_import::verbs::place_artwork::place_page_content(
-            self,
-            source,
-            source_page,
-            page_index,
-            rect,
-        )
+        self.import_mut().place_page_content(source, source_page, page_index, rect)
     }
 }

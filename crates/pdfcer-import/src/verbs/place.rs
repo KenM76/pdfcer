@@ -75,6 +75,19 @@ pub trait PlaceHost: SessionHost + Sized {
     /// The host's error; the verbs' own refusals convert into it.
     type Error: From<PlaceFault> + From<pdfcer_model::page_tree::PageTreeError>;
 
+    /// Run \`add\`, then put what it added to page \`page_index\` on \`layer\`
+    /// when there is one.
+    ///
+    /// # Errors
+    ///
+    /// \`add\`'s, and the host's refusal of an unknown layer.
+    fn on_layer_if<T>(
+        &mut self,
+        page_index: usize,
+        layer: Option<ObjId>,
+        add: impl FnOnce(&mut Self) -> Result<T, Self::Error>,
+    ) -> Result<T, Self::Error>;
+
     /// Refuse when `gate` forbids a write.
     fn check_gate(&self, gate: PlaceGate) -> Result<(), Self::Error>;
     /// The document's page slots in order.

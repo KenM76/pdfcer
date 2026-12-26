@@ -100,6 +100,7 @@ pub use outline_handle::{OutlineItems, OutlineItemsMut};
 mod attach_handle;
 pub use attach_handle::{Attachments, AttachmentsMut};
 pub use deskew::DeskewMut;
+pub use emf::ImportMut;
 pub use optimize::{OptimizeMut, OptimizeView};
 pub use three_d_handle::ThreeDMut;
 mod text_handle;
