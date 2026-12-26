@@ -99,11 +99,7 @@ where
         if query.is_empty() {
             return Ok(Vec::new());
         }
-        self.mark_redactions_by_search_styled(
-            query,
-            options,
-            &RedactAppearance::default(),
-        )
+        self.mark_redactions_by_search_styled(query, options, &RedactAppearance::default())
     }
 
     /// `redaction_mut().mark_redactions_by_search_with`, with the mark
@@ -125,10 +121,7 @@ where
         appearance: &RedactAppearance,
     ) -> Result<Vec<ObjId>, H::Error> {
         let this = &mut *self.inner.session;
-        Ok(
-            crate::verbs::redact_mark::mark_by_search(this, query, options, appearance)?
-                .created,
-        )
+        Ok(crate::verbs::redact_mark::mark_by_search(this, query, options, appearance)?.created)
     }
 
     /// `redaction_mut().mark_redactions_by_search_with`, **plus what the scan
@@ -203,11 +196,7 @@ where
         query: &str,
         options: &TextSearchOptions,
     ) -> Result<RedactionMarking, H::Error> {
-        self.search_and_mark_redactions_styled(
-            query,
-            options,
-            &RedactAppearance::default(),
-        )
+        self.search_and_mark_redactions_styled(query, options, &RedactAppearance::default())
     }
 
     /// `redaction_mut().search_and_mark_redactions` with an explicit mark
@@ -296,10 +285,10 @@ where
         case_insensitive: bool,
     ) -> Result<RedactionMarking, H::Error> {
         self.search_and_mark_redactions_by_pattern_styled(
-                pattern,
-                case_insensitive,
-                &RedactAppearance::default(),
-            )
+            pattern,
+            case_insensitive,
+            &RedactAppearance::default(),
+        )
     }
 
     /// `redaction_mut().search_and_mark_redactions_by_pattern` with an explicit
