@@ -10,40 +10,11 @@ use pdfcer_model::object::{ObjId, Object};
 const XOBJECT_PREFIX: &str = "pdfcerIm";
 
 impl EditSession {
-    /// **Replace the pixels of a placed image**, keeping where it is drawn,
-    /// its size and its stacking order — one undo entry
-    /// ([`CommandKind::ReplaceImage`]).
-    ///
-    /// `object_index` indexes [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut). The image's `Do` (or
-    /// its whole inline `BI … EI`, §8.9.7) is replaced by a `Do` of a new
-    /// image XObject at the same point in the content stream, so the CTM in
-    /// force — position, size, rotation, clip, opacity and layer — is the
-    /// one the old image had. An image occupies the unit square under that
-    /// CTM (ISO 32000-1 §8.9.4), so the new image is fitted to the same
-    /// unit square:
-    ///
-    /// - [`ImageFit::Stretch`] fills it exactly, distorting a different
-    ///   aspect ratio;
-    /// - [`ImageFit::Contain`] keeps the new image's displayed aspect ratio,
-    ///   measured against the old image's extent on the page, and centres
-    ///   it. The image is then drawn under an extra `q … cm … Q`.
-    ///
-    /// The source's EXIF orientation is applied as [`Self::add_image`]
-    /// applies it. Only this placement changes: other placements of the old
-    /// XObject keep drawing it, and its bytes remain in an incremental save
-    /// (redaction is the verb that removes content from a file).
-    ///
-    /// # Errors
-    ///
-    /// - [`EditError::ReplaceImageOnOther`] when the object is a path, text
-    ///   or a form XObject.
-    /// - [`EditError::ImageRectDegenerate`] when the old image's extent has
-    ///   no area.
-    /// - [`crate::vector::VectorEditError::ObjectOutOfRange`],
-    ///   [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
-    ///   [`EditError::DocumentEncrypted`],
-    ///   [`EditError::CertificationForbidsChange`],
-    ///   [`EditError::ObjectCreationWouldExposeHiddenObjects`].
+    /// Moved: [`DeskewMut::replace_image`](crate::edit::DeskewMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.deskew_mut().replace_image(..); forwarder: gui"
+    )]
     pub fn replace_image(
         &mut self,
         page_index: usize,
@@ -51,7 +22,7 @@ impl EditSession {
         image: &ImportedImage,
         fit: ImageFit,
     ) -> Result<ImageReplaceOutcome, EditError> {
-        pdfcer_deskew::replace_image(self, page_index, object_index, image, fit)
+        self.deskew_mut().replace_image(page_index, object_index, image, fit)
     }
 
     /// The image placement `object_index` on `page_index`, after the gates
