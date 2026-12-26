@@ -71,8 +71,8 @@ pub use annot_handle::{AnnotationShapes, AnnotationShapesMut, Annotations, Annot
 mod dimension_handle;
 pub use dimension_handle::{Dimensions, DimensionsMut};
 mod form_handle;
-pub use form_handle::{Forms, FormsMut};
 pub use fonts::{Fonts, FontsMut};
+pub use form_handle::{Forms, FormsMut};
 pub use pdfcer_forms::field_action::{
     ButtonAction, ButtonActionChange, ButtonActionState, CalcOrderChange, FdfOptions,
     FieldScriptChange, HideDisclosure, NamedAction, PageView, ResetScope, SubmitDisclosure,

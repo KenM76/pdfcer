@@ -268,7 +268,10 @@ fn partial_success_is_reported_per_font() {
         "Identity-H is what makes the codes glyph indices"
     );
 
-    let applied = s.fonts_mut().embed_fonts(&req).expect("embeds the two that resolve");
+    let applied = s
+        .fonts_mut()
+        .embed_fonts(&req)
+        .expect("embeds the two that resolve");
     assert_eq!(applied.targets.len(), 2);
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::identity())

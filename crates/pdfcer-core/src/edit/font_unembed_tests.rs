@@ -42,7 +42,9 @@ fn keeping_the_subset_tag_leaves_the_name_alone() {
     let s = session(include_bytes!(
         "../../../../fixtures/synthetic/text/subset-simple-embedded.pdf"
     ));
-    let plan = s.fonts().unembed_preview(&UnembedRequest::all_removable().keeping_subset_tag());
+    let plan = s
+        .fonts()
+        .unembed_preview(&UnembedRequest::all_removable().keeping_subset_tag());
     assert_eq!(plan.targets.len(), 1);
     assert_eq!(plan.targets[0].rename, None);
     assert!(!plan.renames_any());
@@ -134,7 +136,9 @@ fn a_simple_font_with_malformed_differences_is_kept() {
             ),
             (6, "<< /Length 4 >>\nstream\nabcd\nendstream"),
         ]);
-        EditSession::new(doc).fonts().unembed_preview(&UnembedRequest::all_removable())
+        EditSession::new(doc)
+            .fonts()
+            .unembed_preview(&UnembedRequest::all_removable())
     };
     assert_eq!(plan_for("[32 /space]").targets.len(), 1);
     for shape in [
@@ -266,7 +270,8 @@ fn a_form_default_resource_font_unembeds() {
     assert_eq!(plan.targets.len(), 1);
     assert!(plan.targets[0].pages.is_empty(), "no page names it");
     let done = s
-        .fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     assert_eq!(done.targets.len(), 1);
     assert!(s.is_modified());
@@ -281,7 +286,8 @@ fn charset_and_cidset_go_with_the_program() {
         "../../../../fixtures/synthetic/unembed/unembed-charset-cidset.pdf"
     ));
     let plan = s
-        .fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     let t = &plan.targets[0];
     assert!(t.char_set_removed);
@@ -354,7 +360,8 @@ fn an_inline_descriptor_unembeds_through_the_font_dictionary() {
         "../../../../fixtures/synthetic/unembed/unembed-inline-descriptor.pdf"
     ));
     let plan = s
-        .fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     assert_eq!(plan.targets.len(), 1);
     assert_eq!(plan.targets[0].descriptor_id, None);
@@ -386,7 +393,11 @@ fn a_pdfa_document_is_disclosed_not_refused() {
     );
     assert!(plan.pdfa.breaks_conformance());
     assert!(s.fonts().unembed_refusal().is_none());
-    assert!(s.fonts_mut().unembed_fonts(&UnembedRequest::all_removable()).is_ok());
+    assert!(
+        s.fonts_mut()
+            .unembed_fonts(&UnembedRequest::all_removable())
+            .is_ok()
+    );
 }
 
 /// The shortest name §9.6.4 can tag still renames, to one character.
@@ -407,7 +418,9 @@ fn selection_by_name_takes_either_spelling_and_reports_a_miss() {
         "../../../../fixtures/synthetic/text/subset-simple-embedded.pdf"
     ));
     for spelling in ["SUBSET+pdfceSubsetDemo", "pdfceSubsetDemo"] {
-        let plan = s.fonts().unembed_preview(&UnembedRequest::named([spelling]));
+        let plan = s
+            .fonts()
+            .unembed_preview(&UnembedRequest::named([spelling]));
         assert_eq!(plan.targets.len(), 1, "{spelling} selects the font");
         assert!(plan.unmatched.is_empty());
     }
@@ -424,7 +437,9 @@ fn an_explicit_selection_does_not_report_unrelated_fonts() {
     let s = session(include_bytes!(
         "../../../../fixtures/synthetic/unembed/unembed-shared-program.pdf"
     ));
-    let named = s.fonts().unembed_preview(&UnembedRequest::named(["AAAAAA+pdfceShared"]));
+    let named = s
+        .fonts()
+        .unembed_preview(&UnembedRequest::named(["AAAAAA+pdfceShared"]));
     assert!(named.blocked.is_empty());
     let all = s.fonts().unembed_preview(&UnembedRequest::all_removable());
     assert_eq!(all.blocked.len(), 1, "AllRemovable names the other font");
@@ -437,7 +452,9 @@ fn naming_a_blocked_font_refuses_it_by_name() {
     let s = session(include_bytes!(
         "../../../../fixtures/synthetic/unembed/unembed-shared-program.pdf"
     ));
-    let plan = s.fonts().unembed_preview(&UnembedRequest::named(["BBBBBB+pdfceShared"]));
+    let plan = s
+        .fonts()
+        .unembed_preview(&UnembedRequest::named(["BBBBBB+pdfceShared"]));
     assert!(plan.targets.is_empty());
     assert_eq!(plan.blocked.len(), 1);
     assert_eq!(plan.blocked[0].blocker.token(), "unknown-symbolic-builtin");
@@ -450,7 +467,8 @@ fn a_plan_with_no_target_is_an_error_not_a_silent_success() {
         "../../../../fixtures/synthetic/text/cidfonttype2-nocmap-embedded.pdf"
     ));
     let err = s
-        .fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect_err("nothing could go");
     assert!(matches!(
         err,
@@ -466,7 +484,8 @@ fn a_plan_with_no_target_is_an_error_not_a_silent_success() {
 fn undo_restores_the_document_byte_for_byte() {
     let source = include_bytes!("../../../../fixtures/synthetic/text/subset-simple-embedded.pdf");
     let mut s = session(source);
-    s.fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+    s.fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     assert!(s.is_modified());
     assert!(s.undo().is_some());
@@ -485,7 +504,8 @@ fn only_the_touched_objects_are_written() {
     let source = include_bytes!("../../../../fixtures/synthetic/text/subset-simple-embedded.pdf");
     let mut s = session(source);
     let plan = s
-        .fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     // Two rewrites (font dict for /BaseFont, descriptor for the rest)
     // and one free entry (the program).
@@ -514,7 +534,8 @@ fn a_full_rewrite_is_smaller_by_roughly_the_program() {
     let source = include_bytes!("../../../../fixtures/synthetic/text/subset-simple-embedded.pdf");
     let mut s = session(source);
     let plan = s
-        .fonts_mut().unembed_fonts(&UnembedRequest::all_removable())
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     let (bytes, _) = s
         .to_full_bytes(&pdfcer_model::writer::SaveOptions::default())
@@ -557,7 +578,8 @@ fn an_encrypted_document_is_refused_before_anything_changes() {
     let doc = Document::from_bytes_with_password(restricted, Some(b"userpw")).expect("opens");
     let mut s = EditSession::new(doc);
     assert!(
-        !s.fonts().unembed_preview(&UnembedRequest::all_removable())
+        !s.fonts()
+            .unembed_preview(&UnembedRequest::all_removable())
             .targets
             .is_empty()
     );
@@ -566,7 +588,8 @@ fn an_encrypted_document_is_refused_before_anything_changes() {
         Some(crate::edit::EditError::DocumentEncrypted)
     ));
     assert!(matches!(
-        s.fonts_mut().unembed_fonts(&UnembedRequest::all_removable()),
+        s.fonts_mut()
+            .unembed_fonts(&UnembedRequest::all_removable()),
         Err(crate::edit::EditError::DocumentEncrypted)
     ));
     assert!(!s.is_modified(), "nothing was mutated before the refusal");
