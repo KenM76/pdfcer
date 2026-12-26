@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2013th filing) — `Pass 956.0` shipped: soft-mask content and missing-font text now removed under a redaction mark
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 956.0` shipped: `fc5678cd` (soft-mask scrub, missing-font text), `a98da7c9` (region-export residual count), `ed2411cd` (function split); merged `1ca2ed97`. Unreadable masks stay disclosed residuals (non-zero exit). Counter `unmeasured_text_removed`. Region bands grow to cover soft-mask extents.
+- **Verification:** 6,092 tests passed across redact, region, vector, core, cli; each fix sabotaged (5, 1, 2, 1, 1 failing). A/B over 425 fixtures: six differences, all region export; `redact-apply` / `redact-offpage` byte-identical; `find-text` 0 matches in 80 redacted outputs.
+- **Known, not fixed:** `extract-region` exits 0 with residuals; position after a kept fontless show is a guess.
+- Edited: `ROADMAP.md` (Shipped, Next up head, item removed, `955.0` known-gap wording), `docs/history/roadmap-superseded-heads.md` (old head appended), `FEATURES.md` (Redaction apply, Region export), `NEXT_SESSION.md`, this log. Decisions: none. Next free `957.0`.
+
 ## 2026-12-26 (2012th filing) — `Pass 955.0` shipped (`X191`); `Pass 956.0` filed in flight
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

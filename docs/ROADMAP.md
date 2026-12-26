@@ -116,15 +116,26 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 956.0 — redaction removes text and images inside soft-mask groups under a mark; text with a missing font resource is removed when near a mark or unplaceable — SHIPPED commits `fc5678cd` + `a98da7c9` + `ed2411cd`, merged `1ca2ed97`, 2026-12-26 (2013th filing; correctness; opened on discovery during `955.0`)
+
+**Verdict.** Closes the two `955.0` known gaps. Redaction and region export now remove, not disclose, the content they previously reported.
+- **Soft masks (redaction):** `/ExtGState /SMask /G` content under a mark is walked at group `/Matrix` x CTM at the setting `gs` (ISO 32000-2 §11.6.5.2, §11.6.6, Tables 58, 144); same depth/cycle guard as forms. An unreadable mask (too deep, cyclic, undecodable) stays a disclosed residual and the CLI exits non-zero. Shared masks follow the form-XObject policy: a marked use gets a patched copy under a new name; the original is emptied only when every counted use was copied (the use counter now counts soft masks; an over-count keeps the original).
+- **Missing `/Font` resource:** on a page with any mark, a text show is removed when a generous square around its origin (string length x at most 1 em per byte) touches a mark or the origin cannot be placed; kept only when clearly clear of every mark. Region export removes it unless that square is wholly inside. Counter `unmeasured_text_removed`, printed by the CLI.
+- **Region export:** bands grow to cover every soft mask's extent (a mask outside the page box was uncut). `a98da7c9`: the residual count treats a soft mask as kept only if it still shows text or images. `ed2411cd`: function split for the 80-line gate.
+- **Tests:** 6,092 passed across redact, region, vector, core, cli (engineer-reported). Each fix sabotaged and seen failing (5, 1, 2, 1, 1 tests). The `955.0` soft-mask tests now expect scrubbed, not disclosed.
+- **A/B over 425 fixtures** (engineer-reported): six differences, all region export (three soft-mask fixtures now cut; three fixtures naming a font absent from the file now have that text removed). `redact-apply` and `redact-offpage` byte-identical everywhere (no fixture has a soft mask or fontless text under a mark). `find-text` for the redacted word: 0 matches in all 80 redacted outputs.
+- **Known, not fixed:** `extract-region` exits 0 when it reports residuals (unchanged); text position after a kept fontless show on the same line is a guess.
+- **Delivered:** `FEATURES.md` Redaction apply and Region export rows updated (boxes unchanged: core [x], cli [x], gui as before); both keep `xc: none "export/redaction verb; no new ObjectKind"`. Cross-cutting cells `pass:956.0` are now driven. No decision minted.
+
 ### Pass 955.0 — region export and redaction never keep content they cannot place, and report carriers they do not walk — SHIPPED commit `03cb01ac`, merged `5547409f`, 2026-12-26 (2012th filing; `X191`; correctness)
 
 **Verdict.** Claims in `X191` checked against the code: a non-finite glyph survives as inside, TRUE (paths, images and form XObjects had the same gap); `mark_bands` drops the whole drawn extent on one overflow, FALSE (`Bounds::union_point` already ignores non-finite corners); a hairline crossing is removed, TRUE and already held; soft masks not walked, patterns and Type 3 only in the proof, TRUE.
 - **Region export:** unplaced glyphs, paths, images and forms are removed and counted (`RegionReport::unplaced_removed`, with a note). Soft-mask groups, tiling cells and Type 3 procs showing text or images outside the rect are residuals (`soft_masks_kept`, `pattern_cells_kept`, `type3_procs_kept`, notes; `has_residuals()` true). `extract_region` docs and `docs/core-api` say callers must check `has_residuals()`. Per-side band growth (`grow_to_drawn`, defensive, direct test).
-- **Redaction:** on a page with a redaction region, unplaced content is removed whole and counted (`RedactionReport::unplaced_removed`). Soft-mask group text or images under a mark are **disclosed, not removed** (`soft_masks` carrier `DisclosedNotScrubbed`, `soft_masks_unredacted`, `has_disclosed_residuals()`; CLI non-zero exit without `--acknowledge-residuals`); closed by `Pass 956.0`.
+- **Redaction:** on a page with a redaction region, unplaced content is removed whole and counted (`RedactionReport::unplaced_removed`). Soft-mask group text or images under a mark were **disclosed, not removed** here; `Pass 956.0` now removes them.
 - **CLI:** `extract-region` and `redact-apply` print the new counters.
 - **Tests:** 12 new (8 `region_export_unwalked`, 4 `redaction_unplaced`); each fix sabotaged and seen failing (the image test was first vacuous, a re-encoded image under a new name passed a `/Im1 Do` check; tightened to require no image drawn and the sample bytes gone).
 - **Verification** (engineer-reported; this role checked no git): merged tree workspace clippy `--all-targets --all-features -D warnings` 0 findings; full workspace tests `--all-features` green; rustfmt and all gates green. A/B `redact-apply`, `redact-offpage`, `extract-region` over all 425 fixture and synthetic PDFs: all 426 output PDFs byte-identical, exit codes identical; printed output differs only by the new counter lines and two fixtures now correctly reporting residuals (`fontinfo/softmask-group.pdf`, `type3/self_recursive.pdf`).
-- **Known, not fixed here:** text whose font resource is missing is kept by both paths (`Pass 956.0`); the off-page scan still skips objects it cannot place (policy unchanged); in soft masks only text and images count as showing; the Type 3 count is per font and can over-report.
+- **Known, not fixed here:** text whose font resource is missing was kept by both paths (closed by `Pass 956.0`); the off-page scan still skips objects it cannot place (policy unchanged); in soft masks only text and images count as showing; the Type 3 count is per font and can over-report.
 - **Delivered:** `FEATURES.md` Region export (core [x], cli [x], gui unchanged) and Redaction apply (core [x], cli [x]) rows updated; both carry `xc: none "export/redaction verb; no new ObjectKind"`. Cross-cutting cells left `pass:955.0` at filing are now driven. No decision minted.
 
 ### Pass 953.0 — font embed/unembed, DR font promotion and Replace Text move onto feature handles — SHIPPED commits `ac86d97b` + `71db124c` + `6ca978e9`, merged `7a50d0ad`, 2026-12-26 (2010th filing; crating, speed mode; no capability)
@@ -1057,20 +1068,9 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2012th filing; NEWEST): `Pass 955.0` SHIPPED (`X191`, `03cb01ac`, merged `5547409f`); `Pass 956.0` FILED and IN FLIGHT (opened on discovery during 955.0).** Next free Pass `957.0`; decision `237`. Pass ID `956.0` grep-checked unused across `docs/` before filing. `FEATURES.md`: Region export and Redaction apply rows updated, no box ticked beyond what shipped. Engineer-reported; git, CI not checked from here (no shell).
+> **Head (2013th filing; NEWEST): `Pass 956.0` SHIPPED (`fc5678cd`, `a98da7c9`, `ed2411cd`; merged `1ca2ed97`). Nothing in flight from pdfcraft; the release is next.** Next free Pass `957.0`; decision `237`. Engineer-reported; git, CI not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
-
-### Pass 956.0 — redaction scrubs text and images inside soft-mask groups under a mark; text with a missing font resource is removed when under or unplaceable — IN FLIGHT (2012th filing; correctness; opened on discovery during `955.0`; engine crates `pdfcer-redact`, `pdfcer-region`, `pdfcer-vector`; `pdfcer-cli` output)
-
-**Scope:**
-1. **Soft-mask groups.** Redaction truly removes text and images in a soft-mask group (`/ExtGState /SMask /G`) under a mark, walking the group with the `gs` CTM x group `/Matrix`. A shared group is cloned then patched, per the existing form-XObject redaction policy, so an unmarked page keeps its text. Depth and cycle guard. Replaces `955.0`'s disclosure (`soft_masks` carrier `DisclosedNotScrubbed`, `soft_masks_unredacted`) for the cases it can scrub.
-2. **Missing font resource.** A text show whose `/Font` resource is missing is removed when under or touching a mark, or unplaceable, and kept when clearly outside by a generous bound; in redaction and in region export. `955.0` keeps it today.
-3. Counted and printed by the CLI.
-
-**Acceptance (each test shown FAILING with its fix removed):** `SECRET` in a soft-mask group under a mark is absent from every decoded output stream; a shared group on an unmarked page keeps its text; missing-font text under a mark is gone, far away is kept; the region-export equivalents.
-
-**Cross-cutting cells (`xc:`):** ObjectKind text, image x Op redact, region-export; `pass:956.0` until shipped. **Delivered at filing:** nothing; no decision minted.
 
 
 ### Pass 945.x scope reference (shared by `945.3`-`945.5`; all shipped)

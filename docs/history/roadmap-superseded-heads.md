@@ -2,6 +2,8 @@
 
 Moved verbatim out of `docs/ROADMAP.md` `## Next up`, where they sat after the newest item. History: search, do not read.
 
+> **Superseded head (2012th filing; NEWEST): `Pass 955.0` SHIPPED (`X191`, `03cb01ac`, merged `5547409f`); `Pass 956.0` FILED and IN FLIGHT (opened on discovery during 955.0).** Shipped in the 2013th filing.
+
 > **Superseded head (2011th filing): `Pass 955.0` FILED and IN FLIGHT (`X191`).** Shipped in the 2012th filing; entry at the top of *Shipped*.
 
 > **Superseded head (2000th filing): `v0.201.0` RELEASE IN PROGRESS; the release now tags on top of the 2000th filing (addendum to `Pass 949.0`: `26f8fe8a` documents `ScaleWork::new`, which `b732508e` widened to `pub(super)` undocumented, failing `check-public-fns-documented` in `run-gates.sh`; the worker's pre-merge gate set omitted that gate).** Previous head (1999th), version bump `d7d30b87`: Engineer-reported: "chore: bump version to 0.201.0" changes `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`; parent `60fa4b6d` (the 1998th filing). The fuzz lockfile also drops the four core edges `pdfcer-3d-annot`, `pdfcer-color`, `pdfcer-function`, `pdfcer-pkix`, which `Pass 950.0` moved to core dev-dependencies. Ships `Pass 945.4`, `949.0` (`G355`) and `950.0` (`G356`). OneDrive: `pdfcer2` gets 0.201.0, `pdfcer1` keeps 0.200.0. Package, smoke, OneDrive, GitHub not yet done; a later filing records publication. `FEATURES.md`: no change. Next free Pass `951.0`; decision `237`. Git, CI, GitHub and OneDrive not checked from here (no shell).
