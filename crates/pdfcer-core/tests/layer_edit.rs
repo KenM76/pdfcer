@@ -1226,14 +1226,17 @@ fn add_image_on_a_layer() {
     };
     let mut s = content_session(ONE_PATH);
     let original = saved_stream(&s, 5);
-    s.add_image(&pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(holes()))
+    s.import_mut()
+        .add_image(&pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(holes()))
         .unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
     assert_eq!(s.undo_depth(), 1);
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddImage));
     assert!(matches!(
-        s.add_image(&pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(ObjId::new(7, 0))),
+        s.import_mut().add_image(
+            &pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(ObjId::new(7, 0))
+        ),
         Err(EditError::LayerNotFound { .. })
     ));
     assert_eq!(s.undo_depth(), 1);

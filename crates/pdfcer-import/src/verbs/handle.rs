@@ -5,12 +5,14 @@ use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::view::DocumentView;
 
+use super::image_add::{self, ImageAddHost};
 use super::place::PlaceHost;
 use super::place_artwork::{self, PlacedPageContent, StampedPage};
 use super::place_emf::{self, PlacedEmf};
 #[cfg(feature = "svg")]
 use super::place_svg::{self, PlacedSvg};
 use crate::emf_import::ImportedEmf;
+use crate::image_author::{ImageAuthorOutcome, NewImage};
 #[cfg(feature = "svg")]
 use crate::svg_import::ImportedSvg;
 
@@ -180,5 +182,93 @@ impl<H: PlaceHost> ImportMut<'_, H> {
         self.session.on_layer_if(page_index, layer, |s| {
             place_svg::add_svg(s, page_index, rect, svg)
         })
+    }
+}
+
+impl<H: ImageAddHost> ImportMut<'_, H> {
+    /// Place a raster image on a page as an image XObject (§8.9.5).
+    ///
+    /// # What one call writes
+    ///
+    /// Three or four new objects and exactly one patch to the page
+    /// dictionary, all as ONE undo entry (`CommandKind::AddImage`):
+    ///
+    /// 1. the **image XObject** — a stream whose dictionary is Table 89's
+    ///    required set (`/Subtype /Image`, `/Width`, `/Height`,
+    ///    `/ColorSpace`, `/BitsPerComponent`) plus `/Filter` and, where the
+    ///    filter needs them, `/DecodeParms`;
+    /// 2. optionally an **`/SMask`** image, when the source carried
+    ///    transparency only a soft mask can express;
+    /// 3. the **content stream** `q a b c d e f cm /Name Do Q`, appended to
+    ///    the page's `/Contents` array (§7.8.2);
+    /// 4. the **page dictionary**, with `/Contents` extended and
+    ///    `/Resources` `/XObject` given the new name.
+    ///
+    /// # The one page-dictionary write, and why it is one
+    ///
+    /// `/Contents` and `/Resources` are two entries of the same object.
+    /// Written as two `ObjectWrite`s they would not compose — each is
+    /// built from the same pre-command state, so applying them in order
+    /// **overwrites** rather than merges and the last one wins, silently
+    /// losing the objects the page then fails to reference. The rule is
+    /// **at most one `ObjectWrite` per object id per command**, which is why
+    /// the mutation helpers used here take `&mut Dict`.
+    ///
+    /// # Round-trip discipline (R46, `ARCHITECTURE.md` §5)
+    ///
+    /// **Nothing existing is rewritten.** The page's original content
+    /// streams are not re-serialized, not re-compressed, and not touched:
+    /// a new stream is appended to `/Contents` and the page dictionary
+    /// re-pointed. Under the default incremental save the output is the
+    /// input plus an update section; under a full rewrite every untouched
+    /// object is re-emitted byte-identical. This is deliberately more
+    /// minimal-diff than splicing the `cm`/`Do` into the existing stream
+    /// would be, and it is what keeps the content-identity gate unperturbed
+    /// by a feature that adds page content.
+    ///
+    /// # Placement geometry (§8.9.4)
+    ///
+    /// An image XObject is defined on the **unit square**: *"the unit
+    /// square of user space, bounded by user coordinates (0, 0) and (1, 1),
+    /// corresponds to the boundary of the image in image space."* So the
+    /// whole of placement is one `cm` matrix, and this method composes it
+    /// from three factors, in this order applied to a point:
+    ///
+    /// ```text
+    ///   unit square  --O-->  oriented square  --S-->  size  --T-->  position
+    /// ```
+    ///
+    /// where `O` is the EXIF orientation
+    /// ([`Orientation::unit_square_matrix`](pdfcer_import::image_import::Orientation::unit_square_matrix)),
+    /// `S` scales to the placed width and height, and `T` translates to the
+    /// placed lower-left corner. In PDF's row-vector convention
+    /// (§8.3 Table 57, `x' = a*x + c*y + e`) the composite `O × S × T` is:
+    ///
+    /// ```text
+    ///   a = oa*w      b = ob*h      c = oc*w
+    ///   d = od*h      e = oe*w + x  f = of*h + y
+    /// ```
+    ///
+    /// For the ordinary case (`O` = identity) that collapses to
+    /// `w 0 0 h x y cm` — exactly the form §8.9.4's own example uses.
+    ///
+    /// # Errors
+    ///
+    /// - `EditError::ImageRectDegenerate` — a rectangle with no area.
+    /// - `EditError::PageOutOfRange` — no such page.
+    /// - `EditError::DocumentEncrypted` — pdfcer does not author into an
+    ///   encrypted document.
+    /// - `EditError::CertificationForbidsChange` — a certified document.
+    ///   Placing an image changes what the page renders, so this takes the
+    ///   **strict** gate that page operations and flatten take, not the
+    ///   permissive `/P >= 2` fill gate.
+    /// - `EditError::ObjectCreationWouldExposeHiddenObjects`,
+    ///   `EditError::ObjectNumbersExhausted`, `EditError::PageTree`,
+    ///   `EditError::NotADictionary`.
+    /// - `EditError::LayerNotFound` — `NewImage::layer` is not registered.
+    /// - `EditError::HandSignature` — `NewImage::hand_signature` names no
+    ///   field.
+    pub fn add_image(&mut self, spec: &NewImage<'_>) -> Result<ImageAuthorOutcome, H::Error> {
+        image_add::add_image(self.session, spec)
     }
 }

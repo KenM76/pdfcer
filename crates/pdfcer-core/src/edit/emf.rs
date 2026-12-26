@@ -19,6 +19,18 @@ impl EditSession {
         ImportMut::new(self)
     }
 
+    /// Moved: [`ImportMut::add_image`](crate::edit::ImportMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.import_mut().add_image(..); forwarder: gui"
+    )]
+    pub fn add_image(
+        &mut self,
+        spec: &pdfcer_import::image_author::NewImage<'_>,
+    ) -> Result<pdfcer_import::image_author::ImageAuthorOutcome, EditError> {
+        self.import_mut().add_image(spec)
+    }
+
     /// Moved: [`ImportMut::add_emf`](crate::edit::ImportMut).
     #[deprecated(
         since = "0.202.0",

@@ -125,7 +125,7 @@ pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
         // could still round its way into a spurious letterboxed= report.
         spec = spec.stretching();
     }
-    let placed = match session.add_image(&spec) {
+    let placed = match session.import_mut().add_image(&spec) {
         Ok(outcome) => outcome,
         Err(err) => return report_edit_error(args.input, &err),
     };

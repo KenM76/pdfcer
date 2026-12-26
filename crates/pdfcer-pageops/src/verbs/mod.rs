@@ -5,6 +5,7 @@
 //! Workspace-internal: call the `EditSession` verbs instead.
 
 mod boxes;
+mod clear_content;
 mod clipboard;
 mod delete;
 mod dimension_merge;
@@ -27,6 +28,7 @@ mod tab_order;
 mod tabs;
 
 pub use boxes::{resize_pages, set_crop_boxes, set_media_box, set_media_boxes};
+pub use clear_content::clear_page_content;
 pub use clipboard::{copy_pages, cut_pages, paste_pages};
 pub use delete::delete_pages_with_labels;
 pub use fields_carry::{

@@ -215,17 +215,18 @@ fn add_image_survives_an_indirect_array_contents() {
     let mut s = session(indirect_array_page());
     assert!(s.pages().is_ok(), "the fixture itself must be readable");
 
-    s.add_image(&NewImage::new(
-        0,
-        Rect {
-            llx: 10.0,
-            lly: 10.0,
-            urx: 110.0,
-            ury: 110.0,
-        },
-        &image,
-    ))
-    .expect("add_image");
+    s.import_mut()
+        .add_image(&NewImage::new(
+            0,
+            Rect {
+                llx: 10.0,
+                lly: 10.0,
+                urx: 110.0,
+                ury: 110.0,
+            },
+            &image,
+        ))
+        .expect("add_image");
 
     assert_page_tree_walks(&mut s, "add_image / indirect array");
 
@@ -262,17 +263,18 @@ fn add_image_survives_every_other_contents_shape() {
         ("absent", no_contents_page()),
     ] {
         let mut s = session(bytes);
-        s.add_image(&NewImage::new(
-            0,
-            Rect {
-                llx: 10.0,
-                lly: 10.0,
-                urx: 110.0,
-                ury: 110.0,
-            },
-            &image,
-        ))
-        .unwrap_or_else(|e| panic!("{what}: add_image: {e}"));
+        s.import_mut()
+            .add_image(&NewImage::new(
+                0,
+                Rect {
+                    llx: 10.0,
+                    lly: 10.0,
+                    urx: 110.0,
+                    ury: 110.0,
+                },
+                &image,
+            ))
+            .unwrap_or_else(|e| panic!("{what}: add_image: {e}"));
         assert_page_tree_walks(&mut s, what);
 
         let out = s
@@ -341,17 +343,18 @@ fn two_appends_in_one_session_stay_flat() {
     let image = tiny_image();
     let mut s = session(indirect_array_page());
     for _ in 0..2 {
-        s.add_image(&NewImage::new(
-            0,
-            Rect {
-                llx: 10.0,
-                lly: 10.0,
-                urx: 110.0,
-                ury: 110.0,
-            },
-            &image,
-        ))
-        .expect("add_image");
+        s.import_mut()
+            .add_image(&NewImage::new(
+                0,
+                Rect {
+                    llx: 10.0,
+                    lly: 10.0,
+                    urx: 110.0,
+                    ury: 110.0,
+                },
+                &image,
+            ))
+            .expect("add_image");
     }
     assert_page_tree_walks(&mut s, "two appends");
 

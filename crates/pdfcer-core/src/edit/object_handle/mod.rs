@@ -36,6 +36,19 @@ impl EditSession {
         Objects::new(self)
     }
 
+    /// Moved: [`ObjectsMut::unshare_form`](crate::edit::ObjectsMut).
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.objects_mut().unshare_form(..); forwarder: gui"
+    )]
+    pub fn unshare_form(
+        &mut self,
+        page_index: usize,
+        form: ObjId,
+    ) -> Result<UnshareFormReport, EditError> {
+        self.objects_mut().unshare_form(page_index, form)
+    }
+
     /// The objects edits of this session.
     pub const fn objects_mut(&mut self) -> ObjectsMut<'_> {
         ObjectsMut::new(self)

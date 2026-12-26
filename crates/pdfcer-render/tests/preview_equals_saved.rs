@@ -1131,17 +1131,18 @@ fn add_image_with_smask_preview_equals_saved() {
     let bytes = std::fs::read(fixture("images", "rgba8.png")).expect("fixture reads");
     let img = image_import::import(&bytes).expect("rgba8.png imports");
     let mut s = session("addtext", "plain.pdf");
-    s.add_image(&NewImage::new(
-        0,
-        Rect {
-            llx: 100.0,
-            lly: 500.0,
-            urx: 280.0,
-            ury: 620.0,
-        },
-        &img,
-    ))
-    .expect("add_image applies");
+    s.import_mut()
+        .add_image(&NewImage::new(
+            0,
+            Rect {
+                llx: 100.0,
+                lly: 500.0,
+                urx: 280.0,
+                ury: 620.0,
+            },
+            &img,
+        ))
+        .expect("add_image applies");
     check("add-image (/SMask)", &s, 0, Visible::Yes);
 }
 
@@ -1159,17 +1160,18 @@ fn add_image_with_colour_key_mask_preview_equals_saved() {
     let bytes = std::fs::read(fixture("images", "rgb-trns.png")).expect("fixture reads");
     let img = image_import::import(&bytes).expect("rgb-trns.png imports");
     let mut s = session("addtext", "plain.pdf");
-    s.add_image(&NewImage::new(
-        0,
-        Rect {
-            llx: 100.0,
-            lly: 500.0,
-            urx: 280.0,
-            ury: 620.0,
-        },
-        &img,
-    ))
-    .expect("add_image applies");
+    s.import_mut()
+        .add_image(&NewImage::new(
+            0,
+            Rect {
+                llx: 100.0,
+                lly: 500.0,
+                urx: 280.0,
+                ury: 620.0,
+            },
+            &img,
+        ))
+        .expect("add_image applies");
     check("add-image (colour-key /Mask)", &s, 0, Visible::Yes);
 }
 

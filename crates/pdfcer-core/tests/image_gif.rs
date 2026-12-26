@@ -123,6 +123,7 @@ fn placing_an_animated_transparent_gif_discloses_both() {
     ] {
         let img = imported(name);
         let out = s
+            .import_mut()
             .add_image(&NewImage::new(0, rect(10.0, 10.0, 90.0, 90.0), &img))
             .unwrap_or_else(|e| panic!("place {name}: {e}"));
         let d = &out.disclosures;
