@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2012th filing) — `Pass 955.0` shipped (`X191`); `Pass 956.0` filed in flight
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 955.0` shipped, commit `03cb01ac`, merged `5547409f`. Unplaceable glyphs, paths, images and forms removed and counted in region export and redaction (`unplaced_removed`); soft-mask, tiling and Type 3 carriers reported as residuals in region export (`has_residuals()`), soft-mask content under a redaction mark disclosed not removed. CLI prints the counters. 12 new tests, each sabotaged. Claims verdicts: non-finite glyph survives TRUE; `mark_bands` drops whole extent FALSE; hairline removed TRUE (held); soft masks not walked TRUE.
+- **Verification:** workspace clippy 0, workspace tests green, gates green; A/B over 425 fixtures, 426 outputs byte-identical, two fixtures newly report residuals.
+- `Pass 956.0` filed IN FLIGHT: soft-mask scrub under a mark (shared groups cloned then patched) and missing-font text removal, redaction and region export.
+- Edited: `ROADMAP.md` (Shipped, Next up head and item), `NEXT_SESSION.md`, `FEATURES.md` (Region export, Redaction apply rows, `xc: none`), this log. Decisions: none new. Next free `957.0`.
+
 ## 2026-12-26 (2011th filing) — `Pass 955.0` filed (pdfcraft `X191`): region export and redaction must not return `Ok` with outside content silently present
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
