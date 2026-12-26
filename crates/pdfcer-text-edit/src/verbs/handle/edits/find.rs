@@ -1,9 +1,20 @@
 //! Finding text on the document's pages.
 
-use super::TextEditsMut;
-use crate::edit::*;
+use super::{TextEditsMut, TextMutHost};
+use crate::literal_find;
+use crate::scan::TextScanFault;
+use crate::search::{TextMatch, TextSearch, TextSearchOptions, WordBoundary};
+use pdfcer_session::apply::SessionHost;
 
-impl TextEditsMut<'_> {
+fn scan(
+    host: &impl SessionHost,
+    matcher: &dyn Fn(&str) -> Vec<(usize, usize)>,
+    whole_word: Option<WordBoundary>,
+) -> Result<TextSearch, TextScanFault> {
+    crate::scan::scan_text_matches(&host.core().view(), matcher, whole_word)
+}
+
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// **Find every occurrence of `needle` in the document's page text**,
     /// with the on-page geometry of each hit. Changes nothing.
     ///
@@ -55,7 +66,7 @@ impl TextEditsMut<'_> {
     /// does not ask for.
     ///
     /// Note this returns `Vec` rather than `Result` and swallows that
-    /// error into an empty result; [`text_mut().find_text_with`](crate::edit::EditSession::text_mut) has the
+    /// error into an empty result; `text_mut().find_text_with` has the
     /// same shape and the same reason (a Find bar has nowhere to put an
     /// error, and "no hits" is the honest thing to show for a document
     /// whose text will not come out).
@@ -63,7 +74,7 @@ impl TextEditsMut<'_> {
     /// # Match modes
     ///
     /// Substring by default, case-sensitive unless the flag says
-    /// otherwise. [`text_mut().find_text_with`](crate::edit::EditSession::text_mut) is the same search with
+    /// otherwise. `text_mut().find_text_with` is the same search with
     /// the full [`TextSearchOptions`], and is where **whole-word**
     /// matching lives.
     ///
@@ -74,7 +85,7 @@ impl TextEditsMut<'_> {
     /// ASCII digit and `?` matches any single character.** Searching for a
     /// literal `?` therefore matches every character on the page.
     ///
-    /// [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut) — the verb a front end
+    /// `redaction_mut().mark_redactions_by_search` — the verb a front end
     /// naturally pairs with this one behind a *"redact every hit"* control
     /// — matches **literally**, so the two disagree for any query
     /// containing `#` or `?`: the search highlights hits the redaction
@@ -98,8 +109,7 @@ impl TextEditsMut<'_> {
     /// `find_text` therefore passes `with_wildcards(true)`: its results
     /// are byte-identical to what they have always been.
     pub fn find_text(&mut self, needle: &str, case_insensitive: bool) -> Vec<TextMatch> {
-        let this = &mut *self.session;
-        this.text_mut().find_text_with(
+        self.find_text_with(
             needle,
             &TextSearchOptions::default()
                 .with_case_insensitive(case_insensitive)
@@ -107,7 +117,7 @@ impl TextEditsMut<'_> {
         )
     }
 
-    /// [`text_mut().find_text`](crate::edit::EditSession::text_mut), with the full [`TextSearchOptions`] —
+    /// `text_mut().find_text`, with the full [`TextSearchOptions`] —
     /// **whole-word matching** in particular. Changes nothing.
     ///
     /// `find_text(needle, flag)` is exactly
@@ -137,7 +147,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Inherited limits
     ///
-    /// Everything [`text_mut().find_text`](crate::edit::EditSession::text_mut) documents still holds and is
+    /// Everything `text_mut().find_text` documents still holds and is
     /// not repeated here: page content text only (not fields, annotations,
     /// bookmarks or attachments), glyph-backed runs only, and **matching
     /// is per text run**, so a needle the producer split across two runs
@@ -145,7 +155,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
     /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
@@ -161,11 +171,10 @@ impl TextEditsMut<'_> {
     /// # }
     /// ```
     pub fn find_text_with(&mut self, needle: &str, options: &TextSearchOptions) -> Vec<TextMatch> {
-        let this = &mut *self.session;
-        this.text_mut().search_text(needle, options).matches
+        self.search_text(needle, options).matches
     }
 
-    /// [`text_mut().find_text_with`](crate::edit::EditSession::text_mut), **plus what the search could not
+    /// `text_mut().find_text_with`, **plus what the search could not
     /// read** — the same hits and the extraction diagnostics that produced
     /// them, in one [`TextSearch`].
     ///
@@ -193,7 +202,7 @@ impl TextEditsMut<'_> {
     /// invocation is the commit, so the CLI **prints** it on the way past.
     ///
     /// It is a separate method rather than a flag on
-    /// [`text_mut().find_text`](crate::edit::EditSession::text_mut) because the diagnostics are not free —
+    /// `text_mut().find_text` because the diagnostics are not free —
     /// they are the whole-document extraction's, and a caller that wants
     /// only hits should not be made to hold a `TextDiagnostics` it will
     /// drop. Both paths run the identical scan; this one simply does not
@@ -201,7 +210,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
     /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
@@ -218,7 +227,6 @@ impl TextEditsMut<'_> {
     /// # }
     /// ```
     pub fn search_text(&mut self, needle: &str, options: &TextSearchOptions) -> TextSearch {
-        let this = &mut *self.session;
         if needle.is_empty() {
             return TextSearch::default();
         }
@@ -231,13 +239,15 @@ impl TextEditsMut<'_> {
         // metacharacters escaped; it is a different function, and keeping
         // them separate is what makes "no wildcards" mean it.
         if options.wildcards {
-            this.scan_text_matches(
-                &|text| find_pattern_matches(text, &n, case_insensitive),
+            scan(
+                self.session,
+                &|text| literal_find::find_pattern_matches(text, &n, case_insensitive),
                 options.boundary_rule(),
             )
         } else {
-            this.scan_text_matches(
-                &|text| find_matches(text, &n, case_insensitive),
+            scan(
+                self.session,
+                &|text| literal_find::find_matches(text, &n, case_insensitive),
                 options.boundary_rule(),
             )
         }

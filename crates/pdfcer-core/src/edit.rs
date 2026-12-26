@@ -36,13 +36,11 @@ mod bake_appearances;
 mod flatten_transparency;
 mod text_capability;
 pub use bake_appearances::{BakeAppearancesOutcome, BakedAppearance, SkippedAppearance};
-mod format_batch;
 pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
 /// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
 /// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
 pub type AnnotationBatchOutcome<R> =
     pdfcer_vector::verbs::annot_handle::AnnotationBatchOutcome<R, EditError>;
-mod block_text;
 mod checkpoint;
 mod claims;
 pub(crate) mod compare_marks;
@@ -59,7 +57,6 @@ mod pdfa_signatures;
 mod pdfa_widgets;
 mod pdfa_xfa;
 mod pdfx_convert;
-mod recognised_block;
 pub use history_transfer::{HistoryError, HistoryImport};
 pub use pdfcer_forms::verbs::regroup::WidgetRegroup;
 mod content_mark;
@@ -223,7 +220,7 @@ mod image_replace;
 pub use image_replace::ImageReplaceOutcome;
 mod text_form_reshape;
 pub use pdfcer_forms::verbs::turn_widget::WidgetTurn;
-pub use text_form_reshape::FormTextOutcome;
+pub use pdfcer_text_edit::verbs::run_format::FormTextOutcome;
 mod image_stamp;
 mod page_artwork;
 mod rc4_append;
@@ -324,8 +321,6 @@ pub use pdfcer_encrypt::{EncryptError, EncryptionSettings};
 /// [`EditSession::encryption_refusal_cause`] and words the remedy itself.
 pub use pdfcer_edit_error::EditError;
 pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
-
-use pdfcer_text_edit::literal_find::{find_matches, find_pattern_matches};
 
 /// What [`EditSession::unshare_form`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

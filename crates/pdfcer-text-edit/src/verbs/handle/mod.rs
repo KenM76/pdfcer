@@ -26,3 +26,7 @@ impl<'a, H> TextEdits<'a, H> {
         Self { session }
     }
 }
+
+mod edits;
+
+pub use edits::{TextEditsMut, TextMutHost};

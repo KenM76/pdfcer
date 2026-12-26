@@ -1,13 +1,12 @@
 //! Adding new text to a page, and placing text on new pages.
 
-use super::TextEditsMut;
-use crate::edit::*;
+use super::{TextEditsMut, TextMutHost};
 
-impl TextEditsMut<'_> {
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// Add a NEW single-line text run at operator coordinates as one undo-able
     /// command — the session-integrated sibling of the
-    /// free-function [`add_text`](crate::text_edit::add_text), reusing the
-    /// shared [`plan_add_text`](crate::text_edit::addtext::plan_add_text)
+    /// free-function [`add_text`](crate::add_text), reusing the
+    /// shared [`plan_add_text`](crate::addtext::plan_add_text)
     /// planner so the two never drift.
     ///
     /// Synthesizes a fresh `BT…ET` run and APPENDS it as a new content stream
@@ -27,21 +26,21 @@ impl TextEditsMut<'_> {
     ///
     /// # Errors
     ///
-    /// The same [`AddTextError`](crate::text_edit::AddTextError) the free
+    /// The same [`AddTextError`](crate::AddTextError) the free
     /// function raises — a named font refusal (R71), an out-of-range page,
     /// empty text, an invalid size, encryption, or an object-creation/`/Size`
-    /// conflict; [`AddTextError::Layer`](crate::text_edit::AddTextError::Layer)
-    /// or [`AddTextError::HandSignature`](crate::text_edit::AddTextError::HandSignature)
-    /// when [`AddTextRequest::layer`](crate::text_edit::AddTextRequest::layer)
-    /// or [`AddTextRequest::hand_signature`](crate::text_edit::AddTextRequest::hand_signature)
+    /// conflict; [`AddTextError::Layer`](crate::AddTextError::Layer)
+    /// or [`AddTextError::HandSignature`](crate::AddTextError::HandSignature)
+    /// when [`AddTextRequest::layer`](crate::AddTextRequest::layer)
+    /// or [`AddTextRequest::hand_signature`](crate::AddTextRequest::hand_signature)
     /// cannot be honoured. A refusal happens BEFORE any mutation (rule 4): the session is
-    /// left untouched, because [`plan_add_text`](crate::text_edit::addtext::plan_add_text)
+    /// left untouched, because [`plan_add_text`](crate::addtext::plan_add_text)
     /// returns `Err` before any `commit`.
     pub fn add_text(
         &mut self,
-        req: &crate::text_edit::AddTextRequest,
-    ) -> Result<crate::text_edit::AddTextReport, crate::text_edit::AddTextError> {
-        pdfcer_text_edit::verbs::add::add_text(self.session, req)
+        req: &crate::AddTextRequest,
+    ) -> Result<crate::AddTextReport, crate::AddTextError> {
+        crate::verbs::add::add_text(self.session, req)
     }
 
     /// **Import a plain-text document**: create as many pages as `text` needs,
@@ -59,13 +58,13 @@ impl TextEditsMut<'_> {
     ///   §9.4.4 AFM advances through the ONE greedy breaker
     ///   ([`pdfcer_fonts::linebreak::greedy_pack`]);
     /// - the pages are created by building a scaffold document of blank pages
-    ///   and splicing them in with [`page_ops_mut().insert_pages`](crate::edit::EditSession::page_ops_mut), so `/Count`
+    ///   and splicing them in with `page_ops_mut().insert_pages`, so `/Count`
     ///   propagation, object renumbering and stream re-staging are the code
     ///   that already does those;
     /// - the fold is [`EditSession::coalesce_last`].
     ///
     /// There is no second wrapper, no second emitter and no second splice. The
-    /// module documentation on [`crate::text_edit::placetext`] carries the
+    /// module documentation on [`crate::placetext`] carries the
     /// reasoning, the sanitisation rules and the spec citations.
     ///
     /// # The undo entry, and the one case where there is more than one
@@ -86,9 +85,9 @@ impl TextEditsMut<'_> {
     /// `position` places them relative to the pages already open, so an import
     /// **appends into the current document** rather than demanding an empty
     /// one. It does need at least one existing page to splice beside —
-    /// [`page_ops_mut().insert_pages`](crate::edit::EditSession::page_ops_mut) resolves its insertion point from a sibling slot
+    /// `page_ops_mut().insert_pages` resolves its insertion point from a sibling slot
     /// — and says so by name
-    /// ([`PlaceTextError::NoPageToInsertBeside`](crate::text_edit::PlaceTextError::NoPageToInsertBeside))
+    /// ([`PlaceTextError::NoPageToInsertBeside`](crate::PlaceTextError::NoPageToInsertBeside))
     /// rather than creating a page-less document.
     ///
     /// The created pages are
@@ -97,7 +96,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Disclosure (rule 4)
     ///
-    /// The returned [`PlaceTextReport`](crate::text_edit::PlaceTextReport)
+    /// The returned [`PlaceTextReport`](crate::PlaceTextReport)
     /// carries every judgement the import made — pages created, blank pages
     /// kept, characters placed, whitespace normalised, tabs collapsed (and
     /// therefore indentation lost), form feeds honoured as page breaks,
@@ -108,17 +107,17 @@ impl TextEditsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`PlaceTextError`](crate::text_edit::PlaceTextError): empty or
+    /// [`PlaceTextError`](crate::PlaceTextError): empty or
     /// whitespace-only text, an invalid size, margins that leave no column, a
     /// column too short for one line, a character the face cannot encode under
-    /// the default [`Unmappable::Refuse`](crate::text_edit::Unmappable::Refuse)
+    /// the default [`Unmappable::Refuse`](crate::Unmappable::Refuse)
     /// policy, a page-less document, or a failure from the underlying insert /
     /// add. **Every refusal happens before any page exists**: the whole plan is
     /// computed, and can refuse, without touching the session.
     ///
     /// # Examples
     ///
-    /// ```no_run
+    /// ```ignore
     /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::EditSession;
     /// use pdfcer_core::pageops::InsertPosition;
@@ -137,24 +136,15 @@ impl TextEditsMut<'_> {
     pub fn place_text(
         &mut self,
         text: &str,
-        template: &crate::text_edit::PageTemplate,
-        position: crate::pageops::InsertPosition,
-    ) -> Result<crate::text_edit::PlaceTextReport, crate::text_edit::PlaceTextError> {
-        pdfcer_text_edit::verbs::add::place_text(
+        template: &crate::PageTemplate,
+        position: H::Position,
+    ) -> Result<crate::PlaceTextReport, crate::PlaceTextError> {
+        crate::verbs::add::place_text(
             self.session,
             text,
             template,
-            |session| {
-                let existing = session.pages().map_err(EditError::PageTree)?.len();
-                Ok((existing, position.slot(existing)))
-            },
-            |session, scaffold, pages| {
-                let view = DocumentView::new(scaffold, scaffold.bytes(), scaffold.version());
-                session
-                    .page_ops_mut()
-                    .insert_pages(&view, pages, position)?;
-                Ok(())
-            },
+            |session| session.page_slot(position),
+            |session, scaffold, pages| session.insert_scaffold_pages(scaffold, pages, position),
         )
     }
 }

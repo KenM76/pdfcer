@@ -1,23 +1,22 @@
 //! Text-run surgery: delete, split, move, resize and merge runs.
 
-use super::TextEditsMut;
-use crate::edit::*;
+use super::{TextEditsMut, TextMutHost};
 
-impl TextEditsMut<'_> {
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// **Delete ONE text run** — one show operator — out of a text object,
     /// leaving every other run inside the same `BT`…`ET` byte-verbatim. A CAD
     /// exporter may put every label on a sheet in one text object, so
     /// object-granular deletion cannot remove "a label".
     ///
-    /// `run_index` is into [`TextObject::runs`](crate::vector::TextObject::runs)
+    /// `run_index` is into [`TextObject::runs`](pdfcer_vector::TextObject::runs)
     /// in content order — the same numbering the hit test returns.
     ///
     /// # Errors
     ///
     /// [`EditError::VectorEdit`] — including
-    /// [`TextRunOutOfRange`](crate::vector::VectorEditError::TextRunOutOfRange)
+    /// [`TextRunOutOfRange`](pdfcer_vector::VectorEditError::TextRunOutOfRange)
     /// and
-    /// [`DeleteWouldMoveNextRun`](crate::vector::VectorEditError::DeleteWouldMoveNextRun),
+    /// [`DeleteWouldMoveNextRun`](pdfcer_vector::VectorEditError::DeleteWouldMoveNextRun),
     /// the §9.4.2 guard: a following run with no positioning operator of its own
     /// starts where this one ends, so removing this one would slide it (remedy:
     /// delete the later run first) — plus the non-text-target refusal,
@@ -30,14 +29,14 @@ impl TextEditsMut<'_> {
         page_index: usize,
         object_index: usize,
         run_index: usize,
-    ) -> Result<Vec<String>, EditError> {
+    ) -> Result<Vec<String>, H::Error> {
         pdfcer_vector::verbs::text_runs::delete_text_run(
             &mut *self.session,
             page_index,
             object_index,
             run_index,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// **Cut the text object at `object_index` into several**, so each piece
@@ -47,14 +46,14 @@ impl TextEditsMut<'_> {
     /// every run to its predecessor.
     ///
     /// `before_runs` names the runs to start a new text object AT, indexed into
-    /// [`TextObject::runs`](crate::vector::TextObject::runs) in content order;
+    /// [`TextObject::runs`](pdfcer_vector::TextObject::runs) in content order;
     /// [`Self::text_object_split_plan`] computes them for the bulk granularities.
     ///
     /// `ET BT <the run's own Tm>` is inserted before each named run and nothing
     /// else changes: `BT` resets only the text and line matrices (§9.4.1 Table
     /// 107), and everything else a text object depends on is graphics state
     /// (§9.3). Reasoning on
-    /// [`plan_split_text_object`](crate::vector::plan_split_text_object).
+    /// [`plan_split_text_object`](pdfcer_vector::plan_split_text_object).
     ///
     /// **Indices shift:** a split at `n` points leaves the original at
     /// `object_index`, puts the pieces at `object_index + 1 ..= object_index + n`,
@@ -68,13 +67,13 @@ impl TextEditsMut<'_> {
     /// # Errors
     ///
     /// [`EditError::VectorEdit`] wrapping
-    /// [`EmptySplit`](crate::vector::VectorEditError::EmptySplit),
-    /// [`TextRunOutOfRange`](crate::vector::VectorEditError::TextRunOutOfRange),
-    /// [`SplitAtObjectStart`](crate::vector::VectorEditError::SplitAtObjectStart),
-    /// [`SplitRunInheritsPosition`](crate::vector::VectorEditError::SplitRunInheritsPosition),
-    /// [`SplitAtLineShowOperator`](crate::vector::VectorEditError::SplitAtLineShowOperator)
+    /// [`EmptySplit`](pdfcer_vector::VectorEditError::EmptySplit),
+    /// [`TextRunOutOfRange`](pdfcer_vector::VectorEditError::TextRunOutOfRange),
+    /// [`SplitAtObjectStart`](pdfcer_vector::VectorEditError::SplitAtObjectStart),
+    /// [`SplitRunInheritsPosition`](pdfcer_vector::VectorEditError::SplitRunInheritsPosition),
+    /// [`SplitAtLineShowOperator`](pdfcer_vector::VectorEditError::SplitAtLineShowOperator)
     /// or
-    /// [`SplitInsideMarkedContent`](crate::vector::VectorEditError::SplitInsideMarkedContent);
+    /// [`SplitInsideMarkedContent`](pdfcer_vector::VectorEditError::SplitInsideMarkedContent);
     /// plus the non-text-target refusal, [`EditError::PageOutOfRange`],
     /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`],
     /// [`EditError::DocumentEncrypted`],
@@ -83,7 +82,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Returns
     ///
-    /// The [disclosures](crate::vector::PlannedEdit::disclosures) — empty: the
+    /// The [disclosures](pdfcer_vector::PlannedEdit::disclosures) — empty: the
     /// surgery infers nothing. The line inference is disclosed by
     /// [`Self::text_object_split_plan`].
     pub fn split_text_object(
@@ -91,14 +90,14 @@ impl TextEditsMut<'_> {
         page_index: usize,
         object_index: usize,
         before_runs: &[usize],
-    ) -> Result<Vec<String>, EditError> {
+    ) -> Result<Vec<String>, H::Error> {
         pdfcer_vector::verbs::text_runs::split_text_object(
             &mut *self.session,
             page_index,
             object_index,
             before_runs,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// Whether [`Self::split_text_object`] would refuse to cut before
@@ -109,11 +108,11 @@ impl TextEditsMut<'_> {
     /// Runs the split's own planner against the page's current content, so
     /// it answers every refusal the press would give, including the two that
     /// need the content stream:
-    /// [`SplitAtLineShowOperator`](crate::vector::VectorEditError::SplitAtLineShowOperator)
+    /// [`SplitAtLineShowOperator`](pdfcer_vector::VectorEditError::SplitAtLineShowOperator)
     /// and
-    /// [`SplitInsideMarkedContent`](crate::vector::VectorEditError::SplitInsideMarkedContent).
+    /// [`SplitInsideMarkedContent`](pdfcer_vector::VectorEditError::SplitInsideMarkedContent).
     /// No cuts at all answers
-    /// [`EmptySplit`](crate::vector::VectorEditError::EmptySplit).
+    /// [`EmptySplit`](pdfcer_vector::VectorEditError::EmptySplit).
     ///
     /// # Returns
     ///
@@ -134,14 +133,14 @@ impl TextEditsMut<'_> {
         page_index: usize,
         object_index: usize,
         before_runs: &[usize],
-    ) -> Result<Option<crate::vector::VectorEditError>, EditError> {
+    ) -> Result<Option<pdfcer_vector::VectorEditError>, H::Error> {
         pdfcer_vector::verbs::text_runs::text_object_split_refusal(
             &mut *self.session,
             page_index,
             object_index,
             before_runs,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// Where a bulk [`Self::split_text_object`] would cut, and what pdfcer
@@ -149,58 +148,58 @@ impl TextEditsMut<'_> {
     ///
     /// Returns the ascending run indices to pass to
     /// [`Self::split_text_object`], paired with the disclosures owed.
-    /// [`SplitGranularity::Line`](crate::vector::SplitGranularity::Line) is an
+    /// [`SplitGranularity::Line`](pdfcer_vector::SplitGranularity::Line) is an
     /// **inference** — an untagged stream does not say where its lines are
     /// (§14.8), so runs are grouped by baseline — and is disclosed here, where
     /// the guess is made (rule 4).
-    /// [`SplitGranularity::Run`](crate::vector::SplitGranularity::Run) infers
+    /// [`SplitGranularity::Run`](pdfcer_vector::SplitGranularity::Run) infers
     /// nothing and discloses nothing.
     ///
     /// # Errors
     ///
     /// [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
     /// [`EditError::VectorEditContent`], or [`EditError::VectorEdit`] wrapping
-    /// [`ObjectOutOfRange`](crate::vector::VectorEditError::ObjectOutOfRange)
+    /// [`ObjectOutOfRange`](pdfcer_vector::VectorEditError::ObjectOutOfRange)
     /// / the non-text-target refusal. Nothing is mutated on any path.
     pub fn text_object_split_plan(
         &mut self,
         page_index: usize,
         object_index: usize,
-        granularity: crate::vector::SplitGranularity,
-    ) -> Result<(Vec<usize>, Vec<String>), EditError> {
+        granularity: pdfcer_vector::SplitGranularity,
+    ) -> Result<(Vec<usize>, Vec<String>), H::Error> {
         pdfcer_vector::verbs::text_runs::text_object_split_plan(
             &mut *self.session,
             page_index,
             object_index,
             granularity,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// **Move ONE text run** — one show operator — inside a text object by a
     /// page-space `(dx, dy)`, leaving every other run inside the same `BT`…`ET`
     /// byte-verbatim and in place.
     ///
-    /// `run_index` is into [`TextObject::runs`](crate::vector::TextObject::runs)
+    /// `run_index` is into [`TextObject::runs`](pdfcer_vector::TextObject::runs)
     /// in content order — the numbering [`Self::delete_text_run`] and
-    /// [`hit_test_text_runs`](crate::vector::hit_test_text_runs) use. Nothing
-    /// renumbers. `dx`/`dy` are page-space, as for [`nodes_mut().move_subpath`](crate::edit::EditSession::nodes_mut);
+    /// [`hit_test_text_runs`](pdfcer_vector::hit_test_text_runs) use. Nothing
+    /// renumbers. `dx`/`dy` are page-space, as for [`nodes_mut().move_subpath`];
     /// composing through the CTM and text matrix is this verb's job. Text on a CAD
     /// title block is **pdf dimensions** (rule 15): this moves it, never
     /// re-measures it. Pre-check with
-    /// [`text_run_move_refusal`](crate::vector::text_run_move_refusal), the guard
+    /// [`text_run_move_refusal`](pdfcer_vector::text_run_move_refusal), the guard
     /// this verb runs (`R221`).
     ///
     /// # Errors
     ///
     /// [`EditError::VectorEdit`] wrapping
-    /// [`TextRunOutOfRange`](crate::vector::VectorEditError::TextRunOutOfRange),
-    /// [`TextRunHasNoPositionOfItsOwn`](crate::vector::VectorEditError::TextRunHasNoPositionOfItsOwn)
+    /// [`TextRunOutOfRange`](pdfcer_vector::VectorEditError::TextRunOutOfRange),
+    /// [`TextRunHasNoPositionOfItsOwn`](pdfcer_vector::VectorEditError::TextRunHasNoPositionOfItsOwn)
     /// (the run's origin is the previous run's advance, §9.4.2),
-    /// [`MoveWouldMoveNextRun`](crate::vector::VectorEditError::MoveWouldMoveNextRun)
+    /// [`MoveWouldMoveNextRun`](pdfcer_vector::VectorEditError::MoveWouldMoveNextRun)
     /// (the next run's is this one's),
-    /// [`DegenerateCtm`](crate::vector::VectorEditError::DegenerateCtm) or
-    /// [`DegenerateTextMatrix`](crate::vector::VectorEditError::DegenerateTextMatrix);
+    /// [`DegenerateCtm`](pdfcer_vector::VectorEditError::DegenerateCtm) or
+    /// [`DegenerateTextMatrix`](pdfcer_vector::VectorEditError::DegenerateTextMatrix);
     /// plus the non-text-target refusal, [`EditError::PageOutOfRange`],
     /// [`EditError::VectorEditNoContents`], [`EditError::VectorEditContent`],
     /// [`EditError::DocumentEncrypted`],
@@ -209,7 +208,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Returns
     ///
-    /// The [disclosures](crate::vector::PlannedEdit::disclosures) owed — empty
+    /// The [disclosures](pdfcer_vector::PlannedEdit::disclosures) owed — empty
     /// when existing operands could be adjusted, otherwise one sentence per
     /// inserted positioning operator. The caller must surface them (rule 4).
     pub fn move_text_run(
@@ -219,7 +218,7 @@ impl TextEditsMut<'_> {
         run_index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<Vec<String>, EditError> {
+    ) -> Result<Vec<String>, H::Error> {
         pdfcer_vector::verbs::text_runs::move_text_run(
             &mut *self.session,
             page_index,
@@ -228,7 +227,7 @@ impl TextEditsMut<'_> {
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// **Set a text run's width** on the page, in points, by adjusting its
@@ -236,7 +235,7 @@ impl TextEditsMut<'_> {
     ///
     /// The run's origin stays where it is, and nothing after it moves: the
     /// change in advance is pinned with a compensating `TJ` number
-    /// ([`FollowerDisposition::Pin`](crate::text_edit::FollowerDisposition::Pin)),
+    /// ([`FollowerDisposition::Pin`](crate::FollowerDisposition::Pin)),
     /// so a successor that inherits its origin from this run's end is not
     /// dragged along. Every other text-state value, **including the render
     /// mode**, is left as it was, so an OCR word at `3 Tr` stays invisible.
@@ -251,19 +250,19 @@ impl TextEditsMut<'_> {
     /// already on the run is replaced, never compounded.
     ///
     /// Pre-check with
-    /// [`text_run_width_refusal`](crate::vector::text_run_width_refusal), the
+    /// [`text_run_width_refusal`](pdfcer_vector::text_run_width_refusal), the
     /// guard this verb runs first. One undo entry, `CommandKind::FormatText`.
     ///
     /// # Errors
     ///
-    /// [`FormatError::BadTargetWidth`](crate::text_edit::FormatError::BadTargetWidth)
+    /// [`FormatError::BadTargetWidth`](crate::FormatError::BadTargetWidth)
     /// for a width that is not a finite number above 0;
-    /// [`FormatError::TextRun`](crate::text_edit::FormatError::TextRun) for an
+    /// [`FormatError::TextRun`](crate::FormatError::TextRun) for an
     /// object or run out of range, a non-text object, or a run with no
     /// baseline length;
-    /// [`FormatError::NoAdvanceWidth`](crate::text_edit::FormatError::NoAdvanceWidth)
+    /// [`FormatError::NoAdvanceWidth`](crate::FormatError::NoAdvanceWidth)
     /// when the font gives the run no width to scale;
-    /// [`FormatError::WidthFitKerned`](crate::text_edit::FormatError::WidthFitKerned)
+    /// [`FormatError::WidthFitKerned`](crate::FormatError::WidthFitKerned)
     /// for a `TJ` with position adjustments; plus what
     /// [`Self::format_text`] raises. Every refusal happens before any
     /// mutation.
@@ -278,14 +277,14 @@ impl TextEditsMut<'_> {
         object_index: usize,
         run_index: usize,
         width_pts: f64,
-    ) -> Result<crate::text_edit::FormatReport, crate::text_edit::FormatError> {
-        pdfcer_text_edit::verbs::run_format::set_text_run_width(
+    ) -> Result<crate::FormatReport, crate::FormatError> {
+        crate::verbs::run_format::set_text_run_width(
             &mut *self.session,
             page_index,
             object_index,
             run_index,
             width_pts,
-            text_form_reshape::map_refusal,
+            H::format_refusal,
         )
     }
 
@@ -295,32 +294,32 @@ impl TextEditsMut<'_> {
     /// and searches as one.
     ///
     /// The first run's operator is replaced by one carrying every run's
-    /// characters, with [`MergeOptions::separator`](crate::text_edit::MergeOptions::separator)
+    /// characters, with [`MergeOptions::separator`](crate::MergeOptions::separator)
     /// between each pair; the other runs' operators are removed. The
     /// positioning and state operators between them stay, so nothing after
     /// the merge moves. The merged run keeps the first run's state, including
     /// its render mode (an OCR word stays invisible at `3 Tr`).
     ///
-    /// Under [`MergeFit::Span`](crate::text_edit::MergeFit::Span), the default,
+    /// Under [`MergeFit::Span`](crate::MergeFit::Span), the default,
     /// `Tz` is set so the merged run reaches from the first run's origin to the
-    /// last run's end; under [`MergeFit::Natural`](crate::text_edit::MergeFit::Natural)
+    /// last run's end; under [`MergeFit::Natural`](crate::MergeFit::Natural)
     /// it keeps the first run's `Tz`.
     ///
     /// `object_index` and `runs` use [`Self::move_text_run`]'s numbering;
     /// `runs` must be consecutive and ascending. **Runs after the last merged
     /// run renumber down by `runs.len() - 1`.** Page objects only. Pre-check
-    /// with [`text_merge_refusal`](crate::vector::text_merge_refusal). One
+    /// with [`text_merge_refusal`](pdfcer_vector::text_merge_refusal). One
     /// undo entry, `CommandKind::MergeTextRuns`.
     ///
     /// # Errors
     ///
-    /// [`FormatError::TextRun`](crate::text_edit::FormatError::TextRun) for
+    /// [`FormatError::TextRun`](crate::FormatError::TextRun) for
     /// the structural refusals (`MergeNeedsTwoRuns`, `TextRunOutOfRange`,
     /// `MergeRunsNotContiguous`, `MergeWouldMoveNextRun`, an object out of
     /// range or not text); `MergeStateDiffers`, `MergeLineShowOperator`,
     /// `MergeCrossesMarkedContent`, `MergeCompositeFont`,
     /// `MergeRunsOutOfOrder` and `MergePositionUnknown`;
-    /// [`FormatError::Refused`](crate::text_edit::FormatError::Refused) when
+    /// [`FormatError::Refused`](crate::FormatError::Refused) when
     /// the font cannot show the separator. Every refusal happens before any
     /// mutation.
     pub fn merge_text_runs(
@@ -328,15 +327,15 @@ impl TextEditsMut<'_> {
         page_index: usize,
         object_index: usize,
         runs: &[usize],
-        opts: &crate::text_edit::MergeOptions,
-    ) -> Result<crate::text_edit::MergeReport, crate::text_edit::FormatError> {
-        pdfcer_text_edit::verbs::run_format::merge_text_runs(
+        opts: &crate::MergeOptions,
+    ) -> Result<crate::MergeReport, crate::FormatError> {
+        crate::verbs::run_format::merge_text_runs(
             &mut *self.session,
             page_index,
             object_index,
             runs,
             opts,
-            text_form_reshape::map_refusal,
+            H::format_refusal,
         )
     }
 
@@ -351,23 +350,23 @@ impl TextEditsMut<'_> {
     ///
     /// - an `Inherited` run in the set is moved by the run before it, and is
     ///   refused only if that run is NOT in the set
-    ///   ([`TextRunHasNoPositionOfItsOwn`](crate::vector::VectorEditError::TextRunHasNoPositionOfItsOwn));
-    /// - [`MoveWouldMoveNextRun`](crate::vector::VectorEditError::MoveWouldMoveNextRun)
+    ///   ([`TextRunHasNoPositionOfItsOwn`](pdfcer_vector::VectorEditError::TextRunHasNoPositionOfItsOwn));
+    /// - [`MoveWouldMoveNextRun`](pdfcer_vector::VectorEditError::MoveWouldMoveNextRun)
     ///   fires only when an `Inherited` successor is NOT in the set.
     ///
     /// `runs` are indices into
-    /// [`TextObject::runs`](crate::vector::TextObject::runs), in any order;
+    /// [`TextObject::runs`](pdfcer_vector::TextObject::runs), in any order;
     /// duplicates are ignored. Nothing renumbers. `dx`/`dy` are page-space.
     /// Pre-check with
-    /// [`text_run_move_refusal_of_set`](crate::vector::text_run_move_refusal_of_set),
+    /// [`text_run_move_refusal_of_set`](pdfcer_vector::text_run_move_refusal_of_set),
     /// the guard this verb runs.
     ///
     /// # Errors
     ///
     /// As [`Self::move_text_run`], plus
-    /// [`EmptyTextRunMove`](crate::vector::VectorEditError::EmptyTextRunMove)
+    /// [`EmptyTextRunMove`](pdfcer_vector::VectorEditError::EmptyTextRunMove)
     /// for an empty set and
-    /// [`MalformedOperand`](crate::vector::VectorEditError::MalformedOperand)
+    /// [`MalformedOperand`](pdfcer_vector::VectorEditError::MalformedOperand)
     /// for a wrong-arity `Tm` the move depends on. Every refusal happens
     /// before any mutation.
     ///
@@ -383,7 +382,7 @@ impl TextEditsMut<'_> {
         runs: &[usize],
         dx: f64,
         dy: f64,
-    ) -> Result<Vec<String>, EditError> {
+    ) -> Result<Vec<String>, H::Error> {
         pdfcer_vector::verbs::text_runs::move_text_runs(
             &mut *self.session,
             page_index,
@@ -392,6 +391,6 @@ impl TextEditsMut<'_> {
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 }

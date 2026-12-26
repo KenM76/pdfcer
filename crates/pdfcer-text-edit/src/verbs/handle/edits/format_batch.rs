@@ -1,14 +1,11 @@
 //! [`EditSession::format_texts`]: many format requests as one command
 //! (request G227).
 
-use super::TextEditsMut;
-#[cfg(doc)]
-use super::{EditSession, MAX_UNDO_DEPTH};
-use crate::text_edit::{FormatBatch, FormatBatchError, FormatOptions, FormatRequest};
-#[cfg(doc)]
-use crate::text_edit::{FormatError, FormatReport};
+use super::{TextEditsMut, TextMutHost};
 
-impl TextEditsMut<'_> {
+use crate::{FormatBatch, FormatBatchError, FormatOptions, FormatRequest};
+
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// Apply many [`Self::format_text`] requests as **one command and one
     /// undo entry**: the result is the same as calling `format_text` for each
     /// request in descending pinned-span order.
@@ -35,7 +32,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Example
     ///
-    /// ```no_run
+    /// ```ignore
     /// # use pdfcer_core::{edit::EditSession};
     /// # use pdfcer_model::document::Document;
     /// # use pdfcer_model::span::ByteSpan;
@@ -58,6 +55,6 @@ impl TextEditsMut<'_> {
         reqs: &[FormatRequest],
         opts: &FormatOptions,
     ) -> Result<FormatBatch, FormatBatchError> {
-        pdfcer_text_edit::verbs::format_batch::format_texts(self.session, reqs, opts)
+        crate::verbs::format_batch::format_texts(self.session, reqs, opts)
     }
 }

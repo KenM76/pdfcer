@@ -1,21 +1,22 @@
 //! Replace a recognised block's whole text: [`EditSession::edit_block_text`],
 //! its preview, and the point-to-block lookup a shell starts from.
 
-use super::TextEditsMut;
-use crate::text_edit::{BlockEditError, BlockEditOptions, BlockEditReport};
+use super::{TextEditsMut, TextMutHost};
 
-impl TextEditsMut<'_> {
+use crate::{BlockEditError, BlockEditOptions, BlockEditReport};
+
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// **Replace block `block_index`'s whole text with `text` and re-wrap
     /// it** — one undo entry (`CommandKind::EditBlockText`).
     ///
     /// Blocks are numbered as [`Self::reflow_block`] numbers them; use
-    /// [`TextEdits::block_at_point`](crate::edit::TextEdits) to find one under a click. `\n` in `text` is
+    /// [`TextEdits::block_at_point`] to find one under a click. `\n` in `text` is
     /// a paragraph break; other whitespace runs become single word gaps.
     ///
     /// The text is set in the block's **first** run's font, size, text state
     /// and colours, encoded as an [`Self::edit_text`] of that run would be
     /// (codes allocated and glyphs added as needed, a same-face sibling under
-    /// [`EditOptions::with_sibling_fonts`](crate::text_edit::EditOptions::with_sibling_fonts)),
+    /// [`EditOptions::with_sibling_fonts`](crate::EditOptions::with_sibling_fonts)),
     /// and packed greedily at the block's width (or
     /// [`BlockEditOptions::wrap_width`]) under its detected alignment and
     /// leading. The first line keeps its origin; later lines step down by the
@@ -30,7 +31,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Errors
     ///
-    /// - [`BlockEditError::Text`] with [`EditError::Unencodable`](crate::text_edit::EditError)
+    /// - [`BlockEditError::Text`] with [`EditError::Unencodable`](crate::EditError)
     ///   naming **every** character the first run's font cannot take.
     /// - [`BlockEditError::Block`] when the block cannot be rewritten (bad
     ///   index, rotated or shared text, a form XObject, an unbalanced
@@ -43,7 +44,7 @@ impl TextEditsMut<'_> {
         text: &str,
         opts: &BlockEditOptions,
     ) -> Result<BlockEditReport, BlockEditError> {
-        pdfcer_text_edit::verbs::block::edit_block_text(
+        crate::verbs::block::edit_block_text(
             &mut *self.session,
             page_index,
             block_index,

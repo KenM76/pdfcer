@@ -107,22 +107,6 @@ impl EditSession {
         .map_err(EditError::from)
     }
 
-    /// The shared scan behind `find_text` and the find-and-mark redaction
-    /// path, over the SESSION's view rather than the base revision so page
-    /// indices agree with `page_slots`. See
-    /// [`pdfcer_text_edit::scan::scan_text_matches`].
-    pub(super) fn scan_text_matches(
-        &mut self,
-        matcher: &dyn Fn(&str) -> Vec<(usize, usize)>,
-        whole_word: Option<WordBoundary>,
-    ) -> Result<TextSearch, EditError> {
-        Ok(pdfcer_text_edit::scan::scan_text_matches(
-            &self.view(),
-            matcher,
-            whole_word,
-        )?)
-    }
-
     /// The effective `/Rotate` of page `page_index`; 0 past the end, where
     /// the caller reports the range error.
     pub(super) fn page_rotation_at(&self, page_index: usize) -> Result<u16, EditError> {

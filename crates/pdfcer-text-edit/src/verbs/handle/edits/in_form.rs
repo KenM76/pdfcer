@@ -1,9 +1,9 @@
 //! Text-run surgery inside a form XObject.
 
-use super::TextEditsMut;
-use crate::edit::*;
+use super::{TextEditsMut, TextMutHost};
+use pdfcer_vector::FormSurgeryOutcome;
 
-impl TextEditsMut<'_> {
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// **Move one text run inside a form XObject** — the form-scoped twin of
     /// [`Self::move_text_run`].
     ///
@@ -22,7 +22,7 @@ impl TextEditsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`nodes_mut().move_node_in_form`](crate::edit::EditSession::nodes_mut), plus every refusal
+    /// As [`nodes_mut().move_node_in_form`], plus every refusal
     /// [`Self::move_text_run`] raises.
     pub fn move_text_run_in_form(
         &mut self,
@@ -31,7 +31,7 @@ impl TextEditsMut<'_> {
         run_index: usize,
         dx: f64,
         dy: f64,
-    ) -> Result<FormSurgeryOutcome, EditError> {
+    ) -> Result<FormSurgeryOutcome, H::Error> {
         pdfcer_vector::verbs::text_runs::move_text_run_in_form(
             &mut *self.session,
             page_index,
@@ -40,7 +40,7 @@ impl TextEditsMut<'_> {
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// [`Self::move_text_runs`] for a text object inside a form XObject — the
@@ -57,7 +57,7 @@ impl TextEditsMut<'_> {
         runs: &[usize],
         dx: f64,
         dy: f64,
-    ) -> Result<FormSurgeryOutcome, EditError> {
+    ) -> Result<FormSurgeryOutcome, H::Error> {
         pdfcer_vector::verbs::text_runs::move_text_runs_in_form(
             &mut *self.session,
             page_index,
@@ -66,7 +66,7 @@ impl TextEditsMut<'_> {
             dx,
             dy,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 
     /// **Delete one text run inside a form XObject** — the form-scoped twin of
@@ -85,25 +85,25 @@ impl TextEditsMut<'_> {
     /// same content is inside a title block (`R245`).
     ///
     /// Deleting inside a shared form removes the run from **every page the
-    /// form is drawn on** — see [`objects_mut().delete_objects_in_form`](crate::edit::EditSession::objects_mut) for why that
+    /// form is drawn on** — see [`objects_mut().delete_objects_in_form`] for why that
     /// is the one to put a count in front of.
     ///
     /// # Errors
     ///
-    /// As [`nodes_mut().move_node_in_form`](crate::edit::EditSession::nodes_mut), plus every refusal
+    /// As [`nodes_mut().move_node_in_form`], plus every refusal
     /// [`Self::delete_text_run`] raises.
     pub fn delete_text_run_in_form(
         &mut self,
         page_index: usize,
         leaf_index: usize,
         run_index: usize,
-    ) -> Result<FormSurgeryOutcome, EditError> {
+    ) -> Result<FormSurgeryOutcome, H::Error> {
         pdfcer_vector::verbs::text_runs::delete_text_run_in_form(
             &mut *self.session,
             page_index,
             leaf_index,
             run_index,
         )
-        .map_err(EditError::from)
+        .map_err(Into::into)
     }
 }

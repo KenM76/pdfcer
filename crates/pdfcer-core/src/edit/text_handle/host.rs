@@ -3,9 +3,10 @@
 //! content marks an add carries.
 
 use crate::edit::content_mark::{AddedContentSnapshot, ContentMarks};
-use crate::edit::{EditError, EditSession};
+use crate::edit::{DocumentView, EditError, EditSession};
 use crate::text_edit::{AddTextError, AddTextRequest};
 use pdfcer_model::page_tree::Page;
+use pdfcer_text_edit::verbs::handle::TextMutHost;
 use pdfcer_text_edit::verbs::host::{TextHost, TextWalk};
 
 fn marks_of(req: &AddTextRequest) -> ContentMarks<'_> {
@@ -66,5 +67,33 @@ fn marking_error(e: EditError) -> crate::text_edit::AddTextError {
         AddTextError::HandSignature(pdfcer_edit_error::session_error(e))
     } else {
         AddTextError::Layer(pdfcer_edit_error::session_error(e))
+    }
+}
+
+impl TextMutHost for EditSession {
+    type Error = EditError;
+    type Position = crate::pageops::InsertPosition;
+
+    fn format_refusal(e: pdfcer_vector::verbs::ObjectEditError) -> crate::text_edit::FormatError {
+        super::super::text_form_reshape::map_refusal(e)
+    }
+
+    fn page_slot(
+        &self,
+        position: Self::Position,
+    ) -> Result<(usize, usize), crate::text_edit::PlaceTextError> {
+        let existing = self.pages().map_err(EditError::PageTree)?.len();
+        Ok((existing, position.slot(existing)))
+    }
+
+    fn insert_scaffold_pages(
+        &mut self,
+        scaffold: &pdfcer_model::document::Document,
+        pages: &[usize],
+        position: Self::Position,
+    ) -> Result<(), crate::text_edit::PlaceTextError> {
+        let view = DocumentView::new(scaffold, scaffold.bytes(), scaffold.version());
+        self.page_ops_mut().insert_pages(&view, pages, position)?;
+        Ok(())
     }
 }

@@ -5,14 +5,8 @@
 //! The accessors are `text`/`text_mut` because no existing `EditSession`
 //! method uses either name.
 
-mod add;
-mod find;
 mod format;
 mod host;
-mod in_form;
-mod preview;
-mod replace;
-mod runs;
 #[cfg(test)]
 mod span_tests;
 
@@ -28,10 +22,7 @@ pub type TextEdits<'a> = pdfcer_text_edit::verbs::handle::TextEdits<'a, EditSess
 /// command, exactly as the session verb it replaced.
 ///
 /// Obtain it with [`EditSession::text_mut`].
-#[derive(Debug)]
-pub struct TextEditsMut<'a> {
-    pub(in crate::edit) session: &'a mut EditSession,
-}
+pub type TextEditsMut<'a> = pdfcer_text_edit::verbs::handle::TextEditsMut<'a, EditSession>;
 
 impl EditSession {
     /// The text queries and previews of this session.
@@ -41,6 +32,6 @@ impl EditSession {
 
     /// The text edits of this session.
     pub fn text_mut(&mut self) -> TextEditsMut<'_> {
-        TextEditsMut { session: self }
+        TextEditsMut::new(self)
     }
 }

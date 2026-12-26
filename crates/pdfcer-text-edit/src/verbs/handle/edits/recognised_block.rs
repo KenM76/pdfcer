@@ -2,16 +2,17 @@
 //! words off the scan: [`EditSession::edit_recognised_block_text`], its
 //! preview, and the point-to-block lookup.
 
-use super::TextEditsMut;
-use crate::text_edit::{BlockEditError, EditOptions, RecognisedBlockEditReport};
+use super::{TextEditsMut, TextMutHost};
 
-impl TextEditsMut<'_> {
+use crate::{BlockEditError, EditOptions, RecognisedBlockEditReport};
+
+impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// **Edit recognised block `block_index`'s words in place** — one undo
     /// entry (`CommandKind::EditRecognisedText`).
     ///
     /// `text` is split on whitespace (line breaks carry no meaning) and
     /// diffed by word against the block's words
-    /// ([`RecognisedBlockHit::words`](crate::text_edit::RecognisedBlockHit::words)):
+    /// ([`RecognisedBlockHit::words`](crate::RecognisedBlockHit::words)):
     ///
     /// - a **kept** word keeps its codes and position, byte for byte;
     /// - a **replaced** word's new text starts at the old word's first glyph
@@ -47,7 +48,7 @@ impl TextEditsMut<'_> {
         text: &str,
         opts: &EditOptions,
     ) -> Result<RecognisedBlockEditReport, BlockEditError> {
-        pdfcer_text_edit::verbs::block::edit_recognised_block_text(
+        crate::verbs::block::edit_recognised_block_text(
             &mut *self.session,
             page_index,
             block_index,

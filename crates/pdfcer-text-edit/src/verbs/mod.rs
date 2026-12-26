@@ -1,7 +1,7 @@
 //! Text-edit verb bodies over the session base (decision 230).
 //!
 //! Workspace-internal: `pdfcer_core::edit::TextEdits` and `TextEditsMut` are
-//! the public surface, and each method there is a one-line delegator. A
+//! the public surface (aliases of the generic handles in [`handle`]). A
 //! verb takes the [`SessionCore`](pdfcer_session::session::SessionCore) (read
 //! only) or any [`SessionHost`](pdfcer_session::apply::SessionHost), so the
 //! wrapper's commit hooks run exactly as when the body lived in core.
