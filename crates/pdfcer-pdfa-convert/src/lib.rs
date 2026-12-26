@@ -18,8 +18,10 @@
 
 mod conversion;
 mod convert;
+mod handle;
 mod steps;
 
 pub use conversion::{PdfaConversion, PdfaConversionReport, PdfaEngines, RemovedAction};
 pub use convert::{PdfaHost, convert_to_pdfa_using};
+pub use handle::PdfaMut;
 pub use steps::PageAnnotation;

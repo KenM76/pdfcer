@@ -102,6 +102,7 @@ pub use attach_handle::{Attachments, AttachmentsMut};
 pub use deskew::DeskewMut;
 pub use apply_fixup::{Preflight, PreflightMut};
 pub use emf::ImportMut;
+pub use pdfa_convert::PdfaMut;
 pub use optimize::{OptimizeMut, OptimizeView};
 pub use three_d_handle::ThreeDMut;
 mod text_handle;
