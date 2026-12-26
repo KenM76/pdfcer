@@ -93,11 +93,7 @@ impl<'a> Surgeon<'a> {
             child.operation(&op, &stream.buf);
         }
         child.marked_close_all();
-        let showing = child.glyphs_removed > 0
-            || child.gaps.unmeasured > 0
-            || !child.image_hits.is_empty()
-            || !child.forms.images.is_empty()
-            || child.gaps.soft_masks + child.gaps.soft_masks_showing > 0;
+        let showing = child.shows_over_region();
         let view = self.doc.view();
         let image_hits: Vec<ImageHit> = child
             .image_hits
@@ -152,6 +148,16 @@ impl<'a> Surgeon<'a> {
             }),
             _ => None,
         }
+    }
+
+    /// Whether this (group) surgeon met a region with text or images, or
+    /// with a soft mask it could not walk.
+    fn shows_over_region(&self) -> bool {
+        self.glyphs_removed > 0
+            || self.gaps.unmeasured > 0
+            || !self.image_hits.is_empty()
+            || !self.forms.images.is_empty()
+            || self.gaps.soft_masks + self.gaps.soft_masks_showing > 0
     }
 
     /// An `/ExtGState` name unused by this content's resources and by the
