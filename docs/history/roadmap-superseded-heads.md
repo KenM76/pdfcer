@@ -2,7 +2,9 @@
 
 Moved verbatim out of `docs/ROADMAP.md` `## Next up`, where they sat after the newest item. History: search, do not read.
 
-> **Superseded head (2012th filing; NEWEST): `Pass 955.0` SHIPPED (`X191`, `03cb01ac`, merged `5547409f`); `Pass 956.0` FILED and IN FLIGHT (opened on discovery during 955.0).** Shipped in the 2013th filing.
+> **Superseded head (2014th filing; NEWEST): `v0.202.0` RELEASE IN PROGRESS.** Bump `f68ebede` on `6d33d1fa`; ships `Pass 955.0` and `Pass 956.0`; OneDrive `pdfcer1` gets 0.202.0, `pdfcer2` keeps 0.201.0; gates green except three worktree-only artefacts. Published in the 2015th filing; entry at the top of *Shipped*.
+
+> **Superseded head (2012th filing): `Pass 955.0` SHIPPED (`X191`, `03cb01ac`, merged `5547409f`); `Pass 956.0` FILED and IN FLIGHT (opened on discovery during 955.0).** Shipped in the 2013th filing.
 
 > **Superseded head (2011th filing): `Pass 955.0` FILED and IN FLIGHT (`X191`).** Shipped in the 2012th filing; entry at the top of *Shipped*.
 

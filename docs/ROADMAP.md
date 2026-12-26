@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.202.0` PUBLISHED, 2026-12-26 (2015th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.202.0` is on `37d72782` (the 2014th filing; bump `f68ebede`), contained in `origin/main`. **CI:** success at `37d72782`.
+- **Carries** (`v0.201.0..v0.202.0`): `Pass 955.0`, `956.0` (pdfcraft `X191`), and the facade moves `945.5`, `946.0`-`946.3`, `951.0`-`954.0`. `pdfcer-core` is about 8,850 production lines (about 14,100 at `v0.201.0`).
+- **Portable:** `D:\builds\pdfcer-20261226-1603-f68ebed`. Fresh-folder smoke: `--version` 0.202.0; `rotate --degrees 90` on `fixtures/synthetic/addtext/inherited-resources.pdf` exit 0.
+- **GitHub release** "pdfcer 0.202.0": 8 assets: `pdfcer-v0.202.0-windows-x64.zip` (35,690,017 B) + `.sha256`; the three OCR add-ons (`ocrcer`, `ocrs`, `tesseract`) + `.sha256`, reused byte-identical from `v0.201.0` (no model or packaging file changed since).
+- **OneDrive:** `pdfcer1` = 0.202.0 (was 0.200.0); `pdfcer2` = 0.201.0, kept as the previous version; its `pdfcer.exe` reports 0.202.0. The next release writes `pdfcer2`.
+- **`verify-release.py`:** every check ok except "working tree clean" (uncommitted agent-memory files only) and the CI checks, run before CI finished and since green.
+- **crates.io: NOT published**, per decision 231. `FEATURES.md`: no change. No release in flight.
+
 ### Pass 956.0 — redaction removes text and images inside soft-mask groups under a mark; text with a missing font resource is removed when near a mark or unplaceable — SHIPPED commits `fc5678cd` + `a98da7c9` + `ed2411cd`, merged `1ca2ed97`, 2026-12-26 (2013th filing; correctness; opened on discovery during `955.0`)
 
 **Verdict.** Closes the two `955.0` known gaps. Redaction and region export now remove, not disclose, the content they previously reported.
@@ -1068,7 +1078,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2014th filing; NEWEST): `v0.202.0` RELEASE IN PROGRESS. Version bump `f68ebede` ("chore: bump version to 0.202.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on top of `6d33d1fa` (the 2013th filing). Ships `Pass 955.0` and `Pass 956.0` (pdfcraft `X191`: region export and redaction remove content they cannot place or do not walk; soft-mask text and images under a redaction mark truly removed).** Release plan: OneDrive `pdfcer1` gets 0.202.0, `pdfcer2` keeps 0.201.0. Gates: `tools/run-gates.sh` green except three worktree-only artefacts (pre-push hook path absolute in the release worktree; `cargo fmt --all` and `check-fmt-excluded` cannot resolve `vendor/ocrcer-core` from a nested worktree); `rustfmt --edition 2024 --check` over every tracked `.rs` file clean. Still to do: push, CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish. Next free Pass `957.0`; decision `237`. Engineer-reported; git, CI not checked from here (no shell).
+> **Head (2015th filing; NEWEST): `v0.202.0` PUBLISHED (see *Shipped*); no release in flight. Next: resume the `EditSession` facade crating (decision 236); `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `957.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 

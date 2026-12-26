@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2015th filing) — `v0.202.0` published
+
+**Filed (engineer-reported; no shell here, git/CI/GitHub/OneDrive not checked):**
+- `v0.202.0` published, annotated tag on `37d72782` (the 2014th filing, on bump `f68ebede`), in `origin/main`; CI success there. GitHub release: 8 assets (portable zip 35,690,017 B + `.sha256`; three OCR add-ons reused byte-identical from `v0.201.0` + `.sha256` each).
+- Fresh-folder smoke (`D:\builds\pdfcer-20261226-1603-f68ebed`): `--version` 0.202.0, `rotate --degrees 90` exit 0. OneDrive `pdfcer1` = 0.202.0 (was 0.200.0), `pdfcer2` = 0.201.0; deployed exe reports 0.202.0.
+- `verify-release.py`: all ok except "working tree clean" (uncommitted agent-memory files) and CI checks run before CI finished, now green.
+- Carries `955.0`, `956.0`, the `945.5`-`953.0` facade moves; core about 8,850 production lines (about 14,100 at `v0.201.0`).
+- Edited: `ROADMAP.md` (Shipped entry, Next up head), `docs/history/roadmap-superseded-heads.md`, `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 237; Pass `957.0`).
+
+**For next session:** resume `EditSession` facade crating (decision 236); `947.x` stays gated on GUI migration replies; next release writes `pdfcer2`.
+
 ## 2026-12-26 (2014th filing) — `v0.202.0` release in progress: version bump `f68ebede`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
