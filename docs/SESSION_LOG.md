@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2010th filing) — `Pass 953.0` shipped: font embed/unembed, DR promotion, Replace Text onto feature handles (crating, speed mode)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 953.0` shipped, commits `ac86d97b` + `71db124c` + `6ca978e9`, merged `7a50d0ad` (one conflict, `tools/code-structure-baseline.txt` `EditSession` 165 vs 159, kept 159). Font verbs onto new `Fonts` / `FontsMut` (`pdfcer-fontsub` `verbs/handle.rs`; core `fonts()` / `fonts_mut()`); DR promotion onto `FormsMut`; Replace Text onto `AnnotationsMut`. Eight deprecated forwarders (count 98); GUI appendix in `note_X166_editsession_facade_handles.md`. core-api 178 verbs, section 1.44. No new deps.
+- **Numbers:** core production lines **8,852** (from 9,157 after 954.0).
+- **Verification:** 128-case A/B 0 mismatches (not driven: PDF/A conversion with embed-fonts; encrypted/certified refusal fixtures); 6,304 tests 0 failed; clippy, rustfmt, rustdoc, wasm32, `cargo tree`, `cargo deny` clean; merged-pair workspace clippy 0 findings, workspace tests on the merged pair: green.
+- Edited: `ROADMAP.md` (Shipped; 953.0 reserved note removed), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next free `955.0`.
+
+## 2026-12-26 (2009th filing) — `Pass 954.0` shipped: redaction search verbs move into `pdfcer-text-edit` (crating, speed mode)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 954.0` shipped, commits `dc7794a5` (move) + `aab2a997` (baseline lowered) + `2e358cd2` (rustfmt), fast-forwarded: generic `RedactionsMut<'a, H>` in `pdfcer_text_edit::verbs::redact_handle`, bounded `H: RedactHost`; core newtypes stay and wrap it (inherent impls elsewhere forbid aliases). No public path, method or call syntax changed; no forwarders, no GUI note; one doctest now `ignore`; no new deps.
+- **Tool fix `3ab6a201`:** `check-crate-size.py` skips `*_tests/` directories (was overstating core by 1,298). **Core figures in the 951.0 / 952.0 entries are on the old basis**; corrected-basis core after 954.0 = **9,157**. `pdfcer-text-edit` 44,908 lines (guide 40,000).
+- **Redaction care:** 27-case A/B, 0 mismatches; `redact-apply` output sha256 identical for all seven matching cases and `find-text` on each returns `matches=0`; zero-mark apply refuses identically (exit 9). Tests 0 failed; clippy, rustfmt, rustdoc, wasm32, `cargo tree` and all named gates clean.
+- Edited: `ROADMAP.md` (Shipped; 947.x status), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next free `955.0`.
+
 ## 2026-12-26 (2008th filing) — `Pass 952.0` shipped: small feature verbs move out of `pdfcer-core` (crating, speed mode)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
