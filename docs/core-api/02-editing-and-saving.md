@@ -391,6 +391,10 @@ handle. FreeText annotation verbs stay on `annotations_mut()` (§1.15).
   `text_object_split_plan_in_form`), and `find_text`, `find_text_with`,
   `search_text` (§1.17).
 
+`TextEditsMut<'_>` is `pdfcer_text_edit::verbs::handle::TextEditsMut<'_, EditSession>`;
+the handle is generic over the `TextMutHost` trait, which `EditSession` implements
+(its `Error` is `EditError`). The public path `edit::TextEditsMut` is unchanged.
+
 The names `text`/`text_mut` collide with no existing `EditSession` method.
 Names, arguments, returns and errors are unchanged. The old
 `EditSession::<verb>` spellings remain as `#[deprecated]` forwarders until
