@@ -1513,13 +1513,13 @@ pub(crate) fn cmd_add_caret(a: &AddCaretArgs<'_>) -> u8 {
         ..Default::default()
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
+    let mut annotations = session.annotations_mut();
     let result = if struck.is_empty() {
-        session
-            .annotations_mut()
+        annotations
             .add_caret_annotation(page_index, &spec, &options)
             .map(|id| format!("caret={}", id.num))
     } else {
-        session
+        annotations
             .add_replace_text(page_index, &spec, &struck, &options)
             .map(|r| format!("caret={} strikeout={}", r.caret_id.num, r.strike_out_id.num))
     };

@@ -139,6 +139,7 @@ fn replace_text_groups_a_strikeout_under_the_caret() {
         ..Default::default()
     };
     let added = s
+        .annotations_mut()
         .add_replace_text(0, &CaretSpec::new(RECT), &struck(), &options)
         .unwrap();
     let doc = saved(&s);
@@ -170,13 +171,14 @@ fn replace_text_groups_a_strikeout_under_the_caret() {
 fn one_undo_removes_both_halves_of_a_replace_text() {
     let mut s = session();
     let before = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
-    s.add_replace_text(
-        0,
-        &CaretSpec::new(RECT),
-        &struck(),
-        &MarkupOptions::default(),
-    )
-    .unwrap();
+    s.annotations_mut()
+        .add_replace_text(
+            0,
+            &CaretSpec::new(RECT),
+            &struck(),
+            &MarkupOptions::default(),
+        )
+        .unwrap();
     assert!(s.undo().is_some());
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
@@ -188,6 +190,7 @@ fn one_undo_removes_both_halves_of_a_replace_text() {
 fn empty_struck_quads_and_a_bad_page_are_refused_by_name() {
     let mut s = session();
     let err = s
+        .annotations_mut()
         .add_replace_text(0, &CaretSpec::new(RECT), &[], &MarkupOptions::default())
         .unwrap_err();
     assert!(matches!(err, EditError::EmptyGeometry), "{err:?}");

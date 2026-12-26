@@ -72,28 +72,11 @@ impl EditSession {
         Ok((staged.annot_id, staged.annot, staged.ap_write))
     }
 
-    /// Author a **Replace Text** edit: a `/Caret` at `caret.rect` and a
-    /// `/StrikeOut` over `struck`, grouped (§12.5.6.2, Table 170) so a reader
-    /// shows, moves and deletes them as one comment. One undo entry.
-    ///
-    /// The standard says nothing about this pairing; the shape is what
-    /// Acrobat writes, so Acrobat groups it back into one Replace Text
-    /// comment:
-    ///
-    /// - the **caret is the group's primary** and carries `options.note`
-    ///   (`/Contents` = the replacement text, `/T`, `/M`) and `/IT /Replace`;
-    /// - the **strikeout is subordinate**: `/IRT` → the caret, `/RT /Group`,
-    ///   `/IT /StrikeOutTextEdit`, and no note of its own (a group member's
-    ///   `/Contents` and `/T` are ignored in favour of the primary's).
-    ///
-    /// Both use `caret.color` and `options.opacity`. `options.note` of
-    /// `None` authors a replacement with no text. Page content is not
-    /// changed.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::EmptyGeometry`] when `struck` is empty, then the guards
-    /// of [`annotations_mut().add_file_attachment_annotation`](crate::edit::EditSession::annotations_mut).
+    /// Deprecated: use `session.annotations_mut().add_replace_text(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.annotations_mut().add_replace_text(..); forwarder: gui"
+    )]
     pub fn add_replace_text(
         &mut self,
         page_index: usize,
@@ -101,17 +84,8 @@ impl EditSession {
         struck: &[annot_author::Quad],
         options: &MarkupOptions,
     ) -> Result<ReplaceTextAdded, EditError> {
-        options.validate()?;
-        validate_geometry(&review_markup::replace_text_strike_spec(caret, struck))?;
-        self.on_layer_if(page_index, options.layer, |s| {
-            Ok(review_markup::add_replace_text(
-                s,
-                page_index,
-                caret,
-                struck,
-                &options.as_author_options(),
-            )?)
-        })
+        self.annotations_mut()
+            .add_replace_text(page_index, caret, struck, options)
     }
 
     /// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its

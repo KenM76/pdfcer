@@ -81,7 +81,10 @@ impl pdfcer_fontsub::verbs::session::FontSubHost for EditSession {
     type Error = EditError;
 
     fn font_rewrite_refusal(&self) -> Option<EditError> {
-        self.unembed_refusal()
+        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
+            return Some(EditError::DocumentEncrypted);
+        }
+        self.check_certification().err()
     }
 
     fn font_verb_error(error: pdfcer_fontsub::verbs::session::FontVerbError) -> EditError {

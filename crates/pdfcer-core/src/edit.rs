@@ -71,6 +71,7 @@ pub use annot_handle::{AnnotationShapes, AnnotationShapesMut, Annotations, Annot
 mod dimension_handle;
 pub use dimension_handle::{Dimensions, DimensionsMut};
 mod form_handle;
+pub use fonts::{Fonts, FontsMut};
 pub use form_handle::{Forms, FormsMut};
 pub use pdfcer_forms::field_action::{
     ButtonAction, ButtonActionChange, ButtonActionState, CalcOrderChange, FdfOptions,
@@ -156,7 +157,6 @@ use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::RegeneratedMarkup;
 use pdfcer_vector::verbs::markup_style;
 use pdfcer_vector::verbs::paste;
-use pdfcer_vector::verbs::review_markup;
 mod apply_fixup;
 mod apply_fixup_steps;
 mod hairlines;
@@ -299,7 +299,6 @@ pub use pdfcer_forms::verbs::author_spec::{
 pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
 
 mod markup_author;
-use markup_author::validate_geometry;
 pub use pdfcer_forms::verbs::markup_author::MarkupNoteChange;
 pub use pdfcer_vector::annot_outcome::{
     AdoptOutcome, AnnotationReshape, AppearanceWrite, DroppedProperty, InkEdit, InkForecast,

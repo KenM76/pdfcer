@@ -20,7 +20,7 @@ impl EditSession {
         if planned.is_empty() {
             return Ok(0);
         }
-        match self.unembed_fonts(request) {
+        match self.fonts_mut().unembed_fonts(request) {
             Ok(done) => {
                 fold.absorb(self);
                 Ok(done.targets.len())

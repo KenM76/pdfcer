@@ -445,9 +445,11 @@ fn main() {
             "cidset-names-pagetree.pdf",
             false,
             |s| {
-                show(s.unembed_fonts(&UnembedRequest::all_removable()), |p| {
-                    format!("Ok(targets={})", p.targets.len())
-                })
+                show(
+                    s.fonts_mut()
+                        .unembed_fonts(&UnembedRequest::all_removable()),
+                    |p| format!("Ok(targets={})", p.targets.len()),
+                )
             },
         ),
         run(
@@ -455,9 +457,11 @@ fn main() {
             "cidset-control.pdf",
             true,
             |s| {
-                show(s.unembed_fonts(&UnembedRequest::all_removable()), |p| {
-                    format!("Ok(targets={})", p.targets.len())
-                })
+                show(
+                    s.fonts_mut()
+                        .unembed_fonts(&UnembedRequest::all_removable()),
+                    |p| format!("Ok(targets={})", p.targets.len()),
+                )
             },
         ),
     ];

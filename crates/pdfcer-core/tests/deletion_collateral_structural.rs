@@ -387,7 +387,9 @@ fn detaching_an_ordinary_attachment_still_works() {
 #[test]
 fn unembedding_does_not_free_a_cidset_that_is_not_a_stream() {
     let mut s = session("cidset-names-pagetree.pdf");
-    let _ = s.unembed_fonts(&UnembedRequest::all_removable());
+    let _ = s
+        .fonts_mut()
+        .unembed_fonts(&UnembedRequest::all_removable());
     assert_document_survived(&s, "unembed_fonts /CIDSet");
 }
 
@@ -396,6 +398,7 @@ fn unembedding_does_not_free_a_cidset_that_is_not_a_stream() {
 fn unembedding_an_ordinary_font_still_works() {
     let mut s = session("cidset-control.pdf");
     let outcome = s
+        .fonts_mut()
         .unembed_fonts(&UnembedRequest::all_removable())
         .expect("an ordinary embedded font");
     assert!(

@@ -69,7 +69,7 @@ pub(crate) fn cmd_unembed_font(args: &UnembedArgs<'_>) -> u8 {
 
     // The plan is computed ONCE and printed before anything is decided, so
     // the dry run and the apply are looking at the same evidence.
-    let plan = session.unembed_preview(&request);
+    let plan = session.fonts().unembed_preview(&request);
 
     println!("unembed-font {}", args.input.display());
     for t in &plan.targets {
@@ -246,7 +246,7 @@ to perform this.",
         return exit::SUCCESS;
     }
 
-    let applied = match session.unembed_fonts(&request) {
+    let applied = match session.fonts_mut().unembed_fonts(&request) {
         Ok(applied) => applied,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.input.display());
@@ -377,7 +377,7 @@ pdfcer's own standard-14 substitutes."
 
     // Computed ONCE and printed before anything is decided, so the dry run
     // and the apply are looking at the same evidence.
-    let plan = session.embed_preview(&request);
+    let plan = session.fonts().embed_preview(&request);
 
     println!("embed-font {}", args.input.display());
     println!(
@@ -551,7 +551,7 @@ to perform this.",
         return exit::SUCCESS;
     }
 
-    let applied = match session.embed_fonts(&request) {
+    let applied = match session.fonts_mut().embed_fonts(&request) {
         Ok(applied) => applied,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.input.display());

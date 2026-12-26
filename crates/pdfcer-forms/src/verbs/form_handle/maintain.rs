@@ -5,6 +5,33 @@ use super::prelude::*;
 use super::{FormsHost, FormsMut};
 
 impl<H: FormsHost> FormsMut<'_, H> {
+    /// Move every inline font dictionary in `/AcroForm /DR /Font` into its
+    /// own indirect object and point the entry at it. Returns how many moved.
+    ///
+    /// Acrobat draws nothing for a filled text field whose `/DA` font resolves
+    /// to an inline `/DR` dictionary (pdfceGUI G068, measured), although
+    /// §12.7.3 Table 224 permits one. Fields pdfcer authors get indirect fonts
+    /// already; this repairs a form saved before that, or by another producer.
+    ///
+    /// Only the promoted entries change: each key keeps its name, and each new
+    /// object holds exactly the dictionary the entry held, so every `/DA`
+    /// resolves to the same font. Entries that are already references are left
+    /// alone. The write lands on whichever object holds `/DR /Font` (the font
+    /// dictionary itself when indirect, else `/DR`, the `/AcroForm` or the
+    /// catalog). ONE undoable command; nothing inline commits nothing and
+    /// returns 0.
+    ///
+    /// # Errors
+    ///
+    /// The fill guards (encrypted document, an enforced certification,
+    /// hidden-object exposure), object-number exhaustion, and a catalog or
+    /// `/AcroForm` that is not a dictionary.
+    pub fn promote_inline_dr_fonts(&mut self) -> Result<usize, <H as FormsHost>::Error> {
+        Ok(crate::verbs::dr_promote::promote_inline_dr_fonts(
+            self.session,
+        )?)
+    }
+
     /// Remove every stored Password-field value from the document
     /// (ISO 32000-1 §12.7.4.3 Table 228 bit 14: a reader "should never store
     /// the value of the text field in the PDF file").

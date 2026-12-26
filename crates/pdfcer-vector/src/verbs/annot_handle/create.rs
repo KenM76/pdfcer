@@ -387,4 +387,48 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
                 .map_err(H::Error::from)
         })
     }
+
+    /// Author a **Replace Text** edit: a `/Caret` at `caret.rect` and a
+    /// `/StrikeOut` over `struck`, grouped (§12.5.6.2, Table 170) so a reader
+    /// shows, moves and deletes them as one comment. One undo entry.
+    ///
+    /// The standard says nothing about this pairing; the shape is what
+    /// Acrobat writes, so Acrobat groups it back into one Replace Text
+    /// comment:
+    ///
+    /// - the **caret is the group's primary** and carries `options.note`
+    ///   (`/Contents` = the replacement text, `/T`, `/M`) and `/IT /Replace`;
+    /// - the **strikeout is subordinate**: `/IRT` → the caret, `/RT /Group`,
+    ///   `/IT /StrikeOutTextEdit`, and no note of its own (a group member's
+    ///   `/Contents` and `/T` are ignored in favour of the primary's).
+    ///
+    /// Both use `caret.color` and `options.opacity`. `options.note` of
+    /// `None` authors a replacement with no text. Page content is not
+    /// changed.
+    ///
+    /// # Errors
+    ///
+    /// [`MarkupAuthorFault::EmptyGeometry`] when `struck` is empty, then the
+    /// guards of [`Self::add_file_attachment_annotation`].
+    pub fn add_replace_text(
+        &mut self,
+        page_index: usize,
+        caret: &CaretSpec,
+        struck: &[annot_author::Quad],
+        options: &MarkupOptions,
+    ) -> Result<crate::annot_review::ReplaceTextAdded, H::Error> {
+        options.validate()?;
+        ma::validate_geometry(&crate::verbs::review_markup::replace_text_strike_spec(
+            caret, struck,
+        ))?;
+        self.session.on_layer_if(page_index, options.layer, |s| {
+            Ok(crate::verbs::review_markup::add_replace_text(
+                s,
+                page_index,
+                caret,
+                struck,
+                &options.as_author_options(),
+            )?)
+        })
+    }
 }
