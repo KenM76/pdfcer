@@ -34,13 +34,14 @@ pub struct DocTitleOutcome {
 }
 
 impl EditSession {
-    /// [`validate_pdfua`](crate::preflight::validate_pdfua) on the session as it stands. The header row
-    /// (veraPDF 6.1-1) reads file bytes, which an edited session has none
-    /// of; a save keeps the opened file's header, so that row is answered
-    /// from the opened file.
+    /// Moved: [`Preflight::validate_pdfua`](crate::edit::Preflight).
     #[must_use]
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.preflight().validate_pdfua(..); forwarder: gui"
+    )]
     pub fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
-        ua_title::validate(&self.core, part)
+        self.preflight().validate_pdfua(part)
     }
 
     /// The gate every content or catalog edit passes: the `ModifyContents`
