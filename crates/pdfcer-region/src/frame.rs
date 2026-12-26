@@ -5,7 +5,7 @@ use pdfcer_forms::annot_author::{Quad, RedactSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_pageops::PageOpError;
-use pdfcer_redact::offpage::{BAND_MARGIN, scan_page};
+use pdfcer_redact::offpage::{BAND_MARGIN, grow_to_drawn, scan_page};
 
 use super::{RegionError, RegionHost};
 
@@ -15,22 +15,13 @@ pub(super) fn mark_bands<H: RegionHost>(doc: Document, rect: Rect) -> Result<Vec
     let pages = page_tree::pages(&doc).map_err(PageOpError::from)?;
     let page = pages.first().ok_or(PageOpError::NoPages)?;
     let scan = scan_page(&doc.view(), page, 0, 0.0)?;
-    let mut outer = Rect {
+    let outer = Rect {
         llx: rect.llx.min(page.media_box.llx),
         lly: rect.lly.min(page.media_box.lly),
         urx: rect.urx.max(page.media_box.urx),
         ury: rect.ury.max(page.media_box.ury),
     };
-    let d = scan.drawn;
-    if [d.min.x, d.min.y, d.max.x, d.max.y]
-        .iter()
-        .all(|v| v.is_finite())
-    {
-        outer.llx = outer.llx.min(d.min.x);
-        outer.lly = outer.lly.min(d.min.y);
-        outer.urx = outer.urx.max(d.max.x);
-        outer.ury = outer.ury.max(d.max.y);
-    }
+    let outer = grow_to_drawn(outer, &scan.drawn);
     let mut session = H::open(doc);
     for band in bands(rect, outer) {
         let spec = RedactSpec {

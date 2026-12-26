@@ -138,6 +138,11 @@ fn print_report(r: &RegionReport) {
         r.shadings_cut,
         r.shadings_uncut
     );
+    println!(
+        "unplaced_removed={} kept_whole: soft_masks={} pattern_cells={} \
+         type3_procs={}",
+        r.unplaced_removed, r.soft_masks_kept, r.pattern_cells_kept, r.type3_procs_kept
+    );
     println!("residuals={}", if r.has_residuals() { "yes" } else { "no" });
     for note in &r.notes {
         println!("note: {note}");

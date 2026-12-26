@@ -907,6 +907,8 @@ pub(crate) struct Cut {
     pub dropped_whole: bool,
     /// A clip-marked object: the original construction was kept as a clip.
     pub clip_kept: bool,
+    /// Dropped whole because a point could not be placed (`crate::gaps`).
+    pub unplaced: bool,
 }
 
 /// `bytes` without trailing PDF whitespace (§7.2.2), so a re-emitted
@@ -998,8 +1000,11 @@ pub(crate) fn cut_path(
     regions: &[RegionBox],
     original: &[u8],
 ) -> Option<Cut> {
-    let (bx0, by0, bx1, by1) = record.page_bbox()?;
     let original = trim_ws(original);
+    if !regions.is_empty() && crate::gaps::path_unplaced(record) {
+        return Some(crate::gaps::drop_whole(record, original, true));
+    }
+    let (bx0, by0, bx1, by1) = record.page_bbox()?;
     let bbox = Rect {
         x0: bx0,
         y0: by0,
@@ -1036,15 +1041,7 @@ pub(crate) fn cut_path(
     let mut cut = Cut::default();
     let Some(inv) = invert(record.ctm) else {
         // Zero-area placement touching a region: drop it whole.
-        cut.dropped_whole = true;
-        if let Some(clip) = record.clip {
-            cut.bytes.extend_from_slice(original);
-            cut.bytes.extend_from_slice(b" ");
-            cut.bytes.extend_from_slice(clip);
-            cut.bytes.extend_from_slice(b" n\n");
-            cut.clip_kept = true;
-        }
-        return Some(cut);
+        return Some(crate::gaps::drop_whole(record, original, false));
     };
     let whole_inside = hit.iter().any(|r| r.contains_rect(bbox));
     let mut out = Vec::new();

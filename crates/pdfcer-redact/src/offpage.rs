@@ -384,7 +384,7 @@ pub fn scan_document(
 /// paths, wasteful for images, and confusing in the report.
 #[must_use]
 pub fn offpage_bands(scan: &PageScan, tolerance: f64) -> Vec<Rect> {
-    if scan.objects.is_empty() || !is_finite(&scan.drawn) {
+    if scan.objects.is_empty() {
         return Vec::new();
     }
     // THE BANDS CARRY THE SAME TOLERANCE THE SCAN DOES, and leaving them
@@ -408,11 +408,12 @@ pub fn offpage_bands(scan: &PageScan, tolerance: f64) -> Vec<Rect> {
         urx: scan.page_box.urx + tol,
         ury: scan.page_box.ury + tol,
     };
+    let d = grow_to_drawn(p, &scan.drawn);
     let outer = Rect {
-        llx: p.llx.min(scan.drawn.min.x) - BAND_MARGIN,
-        lly: p.lly.min(scan.drawn.min.y) - BAND_MARGIN,
-        urx: p.urx.max(scan.drawn.max.x) + BAND_MARGIN,
-        ury: p.ury.max(scan.drawn.max.y) + BAND_MARGIN,
+        llx: d.llx - BAND_MARGIN,
+        lly: d.lly - BAND_MARGIN,
+        urx: d.urx + BAND_MARGIN,
+        ury: d.ury + BAND_MARGIN,
     };
     let mut bands = Vec::new();
     let mut push = |r: Rect| {
@@ -499,6 +500,23 @@ fn text_of(obj: &VectorObject) -> Option<String> {
         None
     } else {
         Some(trimmed.chars().take(120).collect())
+    }
+}
+
+/// `r` grown to cover `drawn`, each side on its own. A side of `drawn` that
+/// is not finite (content whose position overflowed, or nothing drawn)
+/// leaves that side of `r` unchanged; the redaction surgery removes content
+/// it cannot place on any page that carries a band.
+#[must_use]
+pub fn grow_to_drawn(r: Rect, drawn: &Bounds) -> Rect {
+    let side = |v: f64, keep: f64, pick: fn(f64, f64) -> f64| {
+        if v.is_finite() { pick(keep, v) } else { keep }
+    };
+    Rect {
+        llx: side(drawn.min.x, r.llx, f64::min),
+        lly: side(drawn.min.y, r.lly, f64::min),
+        urx: side(drawn.max.x, r.urx, f64::max),
+        ury: side(drawn.max.y, r.ury, f64::max),
     }
 }
 
