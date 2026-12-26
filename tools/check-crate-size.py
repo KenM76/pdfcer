@@ -5,7 +5,7 @@ Size is a prompt to look, not a reason to split: a crate is split when it
 holds things that do not belong together, which tools/check-crate-layering.py
 enforces. This report lists every crate over GUIDE_LINES production Rust lines
 (each `src/` file up to its first `#[cfg(test)]`, skipping `tests.rs`,
-`*_tests.rs` and `tests/`, `benches/`, `examples/` directories; deprecated
+`*_tests.rs` and `tests/`, `*_tests/`, `benches/`, `examples/` directories; deprecated
 forwarders are not counted, decision 234 item 3a).
 
 Usage: check-crate-size.py [--root DIR]
@@ -63,7 +63,7 @@ def measure(root: Path) -> dict[str, int]:
         total = 0
         for path in sorted((crate / "src").rglob("*.rs")):
             rel = path.relative_to(crate / "src")
-            if any(part in SKIP_DIRS for part in rel.parts[:-1]):
+            if any(part in SKIP_DIRS or part.endswith("_tests") for part in rel.parts[:-1]):
                 continue
             if path.name == "tests.rs" or path.name.endswith("_tests.rs"):
                 continue
