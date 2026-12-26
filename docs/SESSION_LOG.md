@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2008th filing) — `Pass 952.0` shipped: small feature verbs move out of `pdfcer-core` (crating, speed mode)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 952.0` shipped, commits `7bdfd8c6` (move) + `e64e714b` (core-api rows, `unshare-form` CLI file split, baseline lowered), merged by `474ba762` (one `edit.rs` conflict: kept the `UnshareFormReport` re-export, dropped an import `951.0` made unused). Moved: `clear_page_content` -> `page_ops_mut()`, `add_image` -> `import_mut()` (no new edge), `unshare_form` -> `objects_mut()`, ce dimension paste body -> `pdfcer_vector::verbs::paste_dimension`; deprecated forwarders `since = "0.202.0"`; dead `check_page_stamp` deleted. Core production lines 10,752 (from 11,141 = -389).
+- **Left in core with reasons** (ROADMAP): six thin host impls, `image_replace`, `set_pdfua_tab_order`, `import_editable`, two delegators.
+- **Speed mode:** 30-case A/B, 0 mismatches; `import-editable` / `export-editable` not covered. Merged tree: clippy 0 findings, tests 0 failed, all named gates clean; `cargo tree` / `cargo deny` clean (worker). GUI appendix filed (call sites 1 / 7 / 1).
+- **`2007th` open question CLOSED:** `redact-mark --search ABC` vs `zzqnomatch` on `composite-editable.pdf` differ (`marks_created=0` for the latter); the `secret` / `nomatch` hash match was both-matched-nothing.
+- Edited: `ROADMAP.md` (Shipped; 946.3 owed note; 947.x status; 951.0 question marked closed), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next free `953.0`.
+
 ## 2026-12-26 (2007th filing) — `Pass 951.0` shipped: text-editing mutating handle moves into `pdfcer-text-edit` (crating, speed mode)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
