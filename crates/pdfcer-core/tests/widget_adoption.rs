@@ -947,7 +947,7 @@ fn the_preview_and_the_call_always_agree() {
             let Some((mut s, ..)) = orphaned_session() else {
                 return;
             };
-            let previewed = s.adopt_preview(*widget, name);
+            let previewed = s.forms().adopt_preview(*widget, name);
             let called = s.forms_mut().adopt_widget(*widget, name);
             match (&previewed, &called) {
                 (Ok(p), Ok(c)) => assert_eq!(
@@ -1002,8 +1002,8 @@ fn the_preview_writes_nothing() {
 
     let (named, bare) = widgets(&session);
     for w in named.iter().chain(bare.iter()) {
-        let _ = session.adopt_preview(*w, None);
-        let _ = session.adopt_preview(*w, Some("Whatever"));
+        let _ = session.forms().adopt_preview(*w, None);
+        let _ = session.forms().adopt_preview(*w, Some("Whatever"));
     }
 
     let after = session
@@ -1038,6 +1038,7 @@ fn the_preview_separates_the_two_widget_shapes_before_any_press() {
     // A merged field-widget: previewable with no name, and it hands back the
     // name that is in the FILE and not on screen.
     let out = session
+        .forms()
         .adopt_preview(named[0], None)
         .expect("a merged field-widget must preview clean");
     assert_eq!(out.name, "TextField");
@@ -1048,7 +1049,7 @@ fn the_preview_separates_the_two_widget_shapes_before_any_press() {
     // REQUIRED before the operator types.
     assert!(
         matches!(
-            session.adopt_preview(bare[0], None),
+            session.forms().adopt_preview(bare[0], None),
             Err(EditError::WidgetHasNoFieldIdentity { .. })
         ),
         "a bare kid must refuse in the preview, not only in the call"
@@ -1056,6 +1057,7 @@ fn the_preview_separates_the_two_widget_shapes_before_any_press() {
     // And with a name it previews clean, so the shell can label the row as
     // creating rather than restoring.
     let out = session
+        .forms()
         .adopt_preview(bare[0], Some("RadioA"))
         .expect("a named bare kid must preview clean");
     assert_eq!(out.name, "RadioA");
@@ -1075,9 +1077,15 @@ fn the_preview_doubles_as_the_refusal_predicate() {
     let (mut session, ..) = synthetic_orphaned_session();
     let (named, bare) = widgets(&session);
 
-    assert!(session.adopt_preview(named[0], None).err().is_none());
+    assert!(
+        session
+            .forms()
+            .adopt_preview(named[0], None)
+            .err()
+            .is_none()
+    );
     assert!(matches!(
-        session.adopt_preview(bare[0], None).err(),
+        session.forms().adopt_preview(bare[0], None).err(),
         Some(EditError::WidgetHasNoFieldIdentity { .. })
     ));
 
@@ -1087,11 +1095,14 @@ fn the_preview_doubles_as_the_refusal_predicate() {
         .adopt_widget(named[0], None)
         .expect("adopts");
     assert!(matches!(
-        session.adopt_preview(named[1], Some("TextField")).err(),
+        session
+            .forms()
+            .adopt_preview(named[1], Some("TextField"))
+            .err(),
         Some(EditError::FieldNameTaken { .. })
     ));
     assert!(matches!(
-        session.adopt_preview(named[0], None).err(),
+        session.forms().adopt_preview(named[0], None).err(),
         Some(EditError::WidgetAlreadyOwned { .. })
     ));
 }

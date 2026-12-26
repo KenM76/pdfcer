@@ -46,6 +46,16 @@ impl FormsHost for EditSession {
         let dr_fonts = self.dr_font_objects(&[])?;
         self.adopt_plan(widget, name, &dr_fonts)
     }
+
+    fn plan_adopt_preview(
+        &self,
+        widget: ObjId,
+        name: Option<&str>,
+    ) -> Result<AdoptOutcome, EditError> {
+        let dr_fonts = self.planned_dr_font_objects(&[])?;
+        self.adopt_plan(widget, name, &dr_fonts)
+            .map(|(outcome, _)| outcome)
+    }
 }
 
 impl EditSession {

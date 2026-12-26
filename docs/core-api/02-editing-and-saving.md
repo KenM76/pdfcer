@@ -5849,6 +5849,20 @@ as `#[deprecated]` forwarders until pdfcer-gui replies
 
 `set_objects_layer` is on `layers_mut()`; `PDF/A` and `PDF/X` conversions stay on `EditSession` (`convert_to_pdfa`, `convert_to_pdfx`). `set_encryption` takes `&self`, so it is on `output()`, not `output_mut()`.
 
+### 1.43 Form refusals and previews, and page stamping on their handles — `Pass 946.2`
+
+Twelve more verbs live on the feature handles (decision 236); names, arguments,
+returns and errors are unchanged, and the old `EditSession::<verb>` spellings
+stay as `#[deprecated]` forwarders. Redaction, signing and attachment verbs were
+already on `redaction()`/`redaction_mut()`, `signing()`/`signing_mut()` and
+`attachments()`/`attachments_mut()`.
+
+| Handle | Verbs |
+|---|---|
+| `forms()` | `reset_preview`, `adopt_preview`, `fill_refusal`, `flatten_refusal`, `deletion_refusal`, `rename_refusal` |
+| `forms_mut()` | `purge_password_values`, `regenerate_appearances` |
+| `page_ops_mut()` | `stamp_bates`, `remove_bates`, `stamp_running_text`, `add_printer_marks` |
+
 ## 2. Construction, and the session's three read views
 
 ```rust

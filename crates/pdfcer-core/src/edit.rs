@@ -1101,7 +1101,7 @@ mod tests {
     #[test]
     fn the_preview_agrees_with_the_reset_it_previews() {
         let mut session = EditSession::new(Document::from_bytes(reset_fixture()).unwrap());
-        let preview = session.reset_preview(None);
+        let preview = session.forms().reset_preview(None);
         let predicted_changes = preview.iter().filter(|r| r.would_change).count();
         let predicted_removed = preview
             .iter()
@@ -1146,6 +1146,7 @@ mod tests {
         ]);
         let mut session = EditSession::new(Document::from_bytes(bytes).unwrap());
         let predicted = session
+            .forms()
             .reset_preview(None)
             .iter()
             .filter(|r| r.would_change)
@@ -1166,7 +1167,7 @@ mod tests {
     #[test]
     fn the_preview_names_why_each_field_is_ineligible() {
         let session = EditSession::new(Document::from_bytes(reset_fixture()).unwrap());
-        let preview = session.reset_preview(None);
+        let preview = session.forms().reset_preview(None);
         let reason = |name: &str| {
             preview
                 .iter()
@@ -1187,7 +1188,7 @@ mod tests {
     fn already_at_default_is_distinguished_from_an_empty_value_with_a_key() {
         let mut session = EditSession::new(Document::from_bytes(reset_fixture()).unwrap());
         session.forms_mut().reset_form(None).expect("resets");
-        let preview = session.reset_preview(None);
+        let preview = session.forms().reset_preview(None);
         let row = |name: &str| {
             preview
                 .iter()
@@ -1208,6 +1209,7 @@ mod tests {
         let session = EditSession::new(Document::from_bytes(reset_fixture()).unwrap());
         assert!(
             session
+                .forms()
                 .reset_preview(None)
                 .iter()
                 .find(|r| r.field == "Drop")
@@ -1223,7 +1225,7 @@ mod tests {
     #[test]
     fn the_preview_reports_a_row_for_every_field_in_scope() {
         let session = EditSession::new(Document::from_bytes(reset_fixture()).unwrap());
-        let all = session.reset_preview(None);
+        let all = session.forms().reset_preview(None);
         let modelled = forms::parse_acroform(&session.graph())
             .expect("form")
             .fields
@@ -1231,7 +1233,7 @@ mod tests {
         assert_eq!(all.len(), modelled, "one row per field, none dropped");
 
         let only = vec!["Keep".to_owned()];
-        assert_eq!(session.reset_preview(Some(&only)).len(), 1);
+        assert_eq!(session.forms().reset_preview(Some(&only)).len(), 1);
     }
 
     /// **Both `shall` branches: a default is restored, and a field with
@@ -6583,7 +6585,7 @@ endstream",
             "",
         );
         let mut s = session(bytes);
-        let out = s.regenerate_appearances().unwrap();
+        let out = s.forms_mut().regenerate_appearances().unwrap();
         assert_eq!(out.regenerated, 1);
         assert!(out.need_appearances_cleared);
 

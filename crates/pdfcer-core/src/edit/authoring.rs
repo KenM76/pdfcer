@@ -237,79 +237,32 @@ impl EditSession {
         None
     }
 
-    /// What `forms_mut().reset_form` would do, without doing any of it.
-    ///
-    /// # Why this is in the core rather than in each shell
-    ///
-    /// Because both shells need it and they were each deciding it for
-    /// themselves. The CLI's dry run and the GUI's panel independently
-    /// re-derived which fields are eligible and what each would become —
-    /// two implementations of one rule, free to drift, with the drift
-    /// showing only as "the CLI says it will clear five fields and the GUI
-    /// says four". That is exactly the shape standing rule **R171** names:
-    /// read the value off the one place that owns it, never restate it.
-    ///
-    /// The rule is owned here because `forms_mut().reset_form` enforces it, and
-    /// a preview that disagreed with the act it previews would be worse than
-    /// no preview at all.
-    ///
-    /// Rows are returned for **every** field in scope, including ineligible
-    /// ones and ones already at their default. Filtering is the shell's
-    /// business; a preview that silently dropped rows could not be used to
-    /// explain why a field the operator expected to see is missing.
+    /// Deprecated: use `session.forms().reset_preview(..)`.
     #[must_use]
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.forms().reset_preview(..); forwarder: gui"
+    )]
     pub fn reset_preview(&self, only: Option<&[String]>) -> Vec<ResetPreviewRow> {
-        fv::reset_preview(&self.core, only)
+        self.forms().reset_preview(only)
     }
 
-    /// Remove every stored Password-field value from the document
-    /// (ISO 32000-1 §12.7.4.3 Table 228 bit 14: a reader "should never store
-    /// the value of the text field in the PDF file").
-    ///
-    /// For each Password text field whose own dictionary holds a non-empty
-    /// `/V`: removes `/V`, redraws every widget appearance empty, and removes
-    /// the superseded appearance objects when nothing live references them
-    /// (a full rewrite would otherwise keep them). Read-only fields are
-    /// purged too and named. One undoable command; a document with nothing
-    /// to purge commits nothing.
-    ///
-    /// This cleans the session only. An incremental save keeps every earlier
-    /// revision (§7.5.6), and an ordinary full rewrite copies object streams
-    /// verbatim with any stale copy inside them, so save with
-    /// [`Self::to_full_bytes_decomposing_containers`] and re-check the bytes
-    /// with [`pdfcer_attach::password_history::scan_stored_password_values`].
-    ///
-    /// # Errors
-    ///
-    /// The fill certification/encryption guards; an appearance failure as
-    /// [`forms_mut().fill_text_field`](crate::edit::EditSession::forms_mut).
+    /// Deprecated: use `session.forms_mut().purge_password_values(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.forms_mut().purge_password_values(..); forwarder: gui"
+    )]
     pub fn purge_password_values(&mut self) -> Result<PasswordPurgeOutcome, EditError> {
-        Ok(fv::password_purge::purge_password_values(self)?)
+        self.forms_mut().purge_password_values()
     }
 
-    /// Regenerate widget appearances that need it and clear
-    /// `/NeedAppearances` on pdfcer's own output (Pass 7.1, R51).
-    ///
-    /// A save-side operation: for every text/choice field that either has no
-    /// usable `/AP` or whose document sets `/NeedAppearances true`, the
-    /// widget appearance is rebuilt from the field's current `/V` through the
-    /// shared §12.7.3.3 generator, and the AcroForm's `/NeedAppearances` flag
-    /// is **removed** — pdfcer never emits a stale "appearances need
-    /// regenerating" assertion on a file it just regenerated (R51). Buttons
-    /// are untouched (their appearances are pre-authored state selections,
-    /// not generated). One undoable command.
-    ///
-    /// This is the one form operation that touches the `/AcroForm`
-    /// dictionary (to clear the flag); the JS carriers it also holds (`/CO`,
-    /// `/DR`, `/DA`) re-emit unchanged, and no `/JS` is stripped
-    /// (decision 009).
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::NoInteractiveForm`]; the shared fill guards;
-    /// [`EditError::VariableText`].
+    /// Deprecated: use `session.forms_mut().regenerate_appearances(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.forms_mut().regenerate_appearances(..); forwarder: gui"
+    )]
     pub fn regenerate_appearances(&mut self) -> Result<RegenOutcome, EditError> {
-        Ok(fv::regen::regenerate_appearances(self)?)
+        self.forms_mut().regenerate_appearances()
     }
 
     /// Allocate the next object number for a created object, advancing the
@@ -364,66 +317,17 @@ impl EditSession {
         )?)
     }
 
-    /// What `forms_mut().adopt_widget` **would** do, deciding nothing and writing
-    /// nothing. `&self`.
-    ///
-    /// # Why this exists: a control whose applicability is only knowable by
-    /// pressing it
-    ///
-    /// A merged field-widget adopts losslessly and recovers the field; a bare kid
-    /// refuses, and naming it creates a new, empty, typeless field. Without this
-    /// the two look alike until pressed.
-    ///
-    /// # What is worth knowing BEFORE the press rather than after
-    ///
-    /// Two of [`AdoptOutcome`]'s fields are not confirmations, they are
-    /// inputs to the decision:
-    ///
-    /// - [`AdoptOutcome::name`] — for a widget with its own `/T`, this is a
-    ///   name **the operator has never seen**. It is in the file, not on
-    ///   screen. A row that reads *"Register as `Address`"* is a decision;
-    ///   one that reads *"Register"* is a guess.
-    /// - [`AdoptOutcome::field_type`] `== None` — the registration will
-    ///   **succeed and the field still will not be fillable**, because `/FT`
-    ///   is inheritable (§12.7.3.1) and a top-level field has no ancestor
-    ///   left to inherit from. Reporting that afterwards tells an operator
-    ///   their successful action did not achieve what they wanted.
-    ///
-    /// [`AdoptOutcome::acroform_created`] is genuinely after-the-fact — a
-    /// consequence rather than a choice — and is returned only because the
-    /// struct is shared.
-    ///
-    /// # It subsumes a refusal predicate
-    ///
-    /// There is no separate `adopt_refusal(..) -> Option<EditError>` beside
-    /// [`Self::fill_refusal`] and `rename_refusal`: `adopt_preview(w, n).err()`
-    /// **is** the refusal predicate, and two entry points for one question is
-    /// a cost paid forever.
-    ///
-    /// # Errors
-    ///
-    /// Exactly `forms_mut().adopt_widget`'s, evaluated identically — the two
-    /// share one body ([`Self::adopt_plan`]) rather than agreeing by
-    /// inspection, so a preview that says "this will work" and a call that
-    /// then refuses is not a state this code can reach.
-    ///
-    /// # A CONSEQUENCE WORTH KNOWING BEFORE YOU PLACE A GUARD
-    ///
-    /// **Every refusal added to [`Self::adopt_plan`] becomes a BEFORE-THE-PRESS
-    /// signal for free**, because this is that function with the writes
-    /// dropped. That is not a happy accident; it is the point of sharing one
-    /// body. But it means the *placement* of a guard inside this crate decides
-    /// **which of a shell's surfaces has to explain it** — a refusal in the
-    /// plan arrives in a hover before a click, and the same refusal outside it
-    /// arrives in a status bar after one.
+    /// Deprecated: use `session.forms().adopt_preview(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.forms().adopt_preview(..); forwarder: gui"
+    )]
     pub fn adopt_preview(
         &self,
         widget: ObjId,
         name: Option<&str>,
     ) -> Result<AdoptOutcome, EditError> {
-        let dr_fonts = self.planned_dr_font_objects(&[])?;
-        self.adopt_plan(widget, name, &dr_fonts)
-            .map(|(outcome, _)| outcome)
+        self.forms().adopt_preview(widget, name)
     }
 
     /// The shared body of [`Self::adopt_widget`] and [`Self::adopt_preview`]

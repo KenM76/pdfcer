@@ -9,6 +9,7 @@ mod labels;
 mod page_boxes;
 mod read;
 mod scale;
+mod stamping;
 
 use pdfcer_annot::annot_change::PageTabs;
 use pdfcer_model::crypto::PermissionBit;

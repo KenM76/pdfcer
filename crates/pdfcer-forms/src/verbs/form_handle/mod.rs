@@ -12,6 +12,8 @@ mod delete;
 mod field_edit;
 mod field_set;
 mod fill;
+mod guards;
+mod maintain;
 mod read;
 mod regroup;
 mod reset;
@@ -74,6 +76,20 @@ pub trait FormsHost: FormHost {
         widget: ObjId,
         name: Option<&str>,
     ) -> Result<(AdoptOutcome, Vec<ObjectWrite>), <Self as FormsHost>::Error>;
+
+    /// What adopting `widget` as a top-level field named `name` would do,
+    /// by the same planner and guards as [`Self::plan_adopt_widget`], with
+    /// nothing staged and the host unchanged.
+    ///
+    /// # Errors
+    ///
+    /// The adoption planner's refusals, plus the encryption and
+    /// certification guards.
+    fn plan_adopt_preview(
+        &self,
+        widget: ObjId,
+        name: Option<&str>,
+    ) -> Result<AdoptOutcome, <Self as FormsHost>::Error>;
 }
 
 /// Read-only form-field queries; a `Copy` borrow of the host.

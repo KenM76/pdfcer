@@ -88,7 +88,10 @@ fn find<'a>(runs: &'a [TextRun], prefix: &str) -> &'a TextRun {
 fn a_footer_fills_its_tokens_per_page_as_a_footer_artifact() {
     let mut s = session();
     let footer = RunningText::new(RunningTextKind::Footer, "Page {page} of {pages}");
-    let out = s.stamp_running_text(&footer).expect("stamps");
+    let out = s
+        .page_ops_mut()
+        .stamp_running_text(&footer)
+        .expect("stamps");
     assert_eq!(out.pages, vec![0, 1, 2]);
     assert_eq!(out.first_label, "Page 1 of 3");
     assert_eq!(
@@ -114,7 +117,9 @@ fn a_left_header_sits_at_the_top_left_of_the_displayed_page() {
     let mut header = RunningText::new(RunningTextKind::Header, "DRAFT");
     header.align = RunningTextAlign::Left;
     header.pages = Some(vec![0]);
-    s.stamp_running_text(&header).expect("stamps");
+    s.page_ops_mut()
+        .stamp_running_text(&header)
+        .expect("stamps");
     let runs = saved_runs(&s);
     let run = find(&runs[0], "DRAFT");
     assert_eq!(run.artifact_subtype, Some(ArtifactSubtype::Header));
@@ -135,12 +140,12 @@ fn a_bad_request_is_refused_before_anything_is_written() {
     let mut t = RunningText::new(RunningTextKind::Footer, "x");
     t.pages = Some(vec![9]);
     assert!(matches!(
-        s.stamp_running_text(&t),
+        s.page_ops_mut().stamp_running_text(&t),
         Err(EditError::PageOutOfRange { index: 9, count: 3 })
     ));
     t.pages = Some(Vec::new());
     assert!(matches!(
-        s.stamp_running_text(&t),
+        s.page_ops_mut().stamp_running_text(&t),
         Err(EditError::RunningText(RunningTextError::NoPages))
     ));
     assert_eq!(s.revision().undo_kind(), None);

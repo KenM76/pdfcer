@@ -55,11 +55,13 @@ impl EditSession {
         let mut applied = 0;
         let result = (|| {
             for stamp in &decoration.running_text {
-                report.running_text.push(self.stamp_running_text(stamp)?);
+                report
+                    .running_text
+                    .push(self.page_ops_mut().stamp_running_text(stamp)?);
                 applied += 1;
             }
             if let Some(marks) = &decoration.marks {
-                report.marks = Some(self.add_printer_marks(marks)?);
+                report.marks = Some(self.page_ops_mut().add_printer_marks(marks)?);
             }
             Ok(())
         })();

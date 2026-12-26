@@ -107,7 +107,7 @@ fn near(a: f32, b: f32) -> bool {
 #[test]
 fn labels_are_numbered_in_order_and_sit_at_the_displayed_bottom_right() {
     let mut s = session();
-    let out = s.stamp_bates(&stamp(), 7).expect("stamps");
+    let out = s.page_ops_mut().stamp_bates(&stamp(), 7).expect("stamps");
     assert_eq!(out.pages, vec![0, 1, 2]);
     assert_eq!((out.first, out.next), (7, 10));
     assert_eq!(out.first_label, "ACME-0007");
@@ -134,7 +134,7 @@ fn labels_are_numbered_in_order_and_sit_at_the_displayed_bottom_right() {
 #[test]
 fn the_page_keeps_its_own_text_and_inherited_font() {
     let mut s = session();
-    s.stamp_bates(&stamp(), 1).expect("stamps");
+    s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
     for (i, runs) in saved_runs(&s).iter().enumerate() {
         let hello = runs
             .iter()
@@ -150,7 +150,7 @@ fn a_selection_is_numbered_in_document_order() {
     let mut req = stamp();
     req.pages = Some(vec![2, 0, 2]);
     req.position = BatesPosition::TopLeft;
-    let out = s.stamp_bates(&req, 1).expect("stamps");
+    let out = s.page_ops_mut().stamp_bates(&req, 1).expect("stamps");
     assert_eq!(out.pages, vec![0, 2]);
     let runs = saved_runs(&s);
     assert_eq!(label_end(&runs[0]).0, "ACME-0001");
@@ -170,6 +170,7 @@ fn a_selection_is_numbered_in_document_order() {
 fn refusals_happen_before_anything_is_written() {
     let mut s = session();
     let overflow = s
+        .page_ops_mut()
         .stamp_bates(&BatesStamp::new(BatesNumbering::new("", 2, "")), 98)
         .unwrap_err();
     assert!(matches!(
@@ -183,21 +184,21 @@ fn refusals_happen_before_anything_is_written() {
     let mut far = stamp();
     far.pages = Some(vec![3]);
     assert!(matches!(
-        s.stamp_bates(&far, 1).unwrap_err(),
+        s.page_ops_mut().stamp_bates(&far, 1).unwrap_err(),
         EditError::PageOutOfRange { index: 3, count: 3 }
     ));
 
     let mut negative = stamp();
     negative.margin = -1.0;
     assert!(matches!(
-        s.stamp_bates(&negative, 1).unwrap_err(),
+        s.page_ops_mut().stamp_bates(&negative, 1).unwrap_err(),
         EditError::Bates(BatesError::Geometry { .. })
     ));
 
     let mut none = stamp();
     none.pages = Some(Vec::new());
     assert!(matches!(
-        s.stamp_bates(&none, 1).unwrap_err(),
+        s.page_ops_mut().stamp_bates(&none, 1).unwrap_err(),
         EditError::Bates(BatesError::NoPages)
     ));
     assert_eq!(
@@ -210,7 +211,7 @@ fn refusals_happen_before_anything_is_written() {
 #[test]
 fn undo_removes_every_label() {
     let mut s = session();
-    s.stamp_bates(&stamp(), 1).expect("stamps");
+    s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
     assert_eq!(s.undo(), Some(CommandKind::StampBates));
     for runs in saved_runs(&s) {
         assert!(runs.iter().all(|r| !r.text.starts_with("ACME-")));
@@ -236,8 +237,8 @@ fn has_bates_font(page: &page_tree::Page) -> bool {
 #[test]
 fn removal_restores_each_page_to_its_own_content() {
     let mut s = session();
-    s.stamp_bates(&stamp(), 1).expect("stamps");
-    let out = s.remove_bates(None).expect("removes");
+    s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
+    let out = s.page_ops_mut().remove_bates(None).expect("removes");
     assert_eq!(out.pages, vec![0, 1, 2]);
     assert_eq!(out.labels, ["ACME-0001", "ACME-0002", "ACME-0003"]);
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::RemoveBates));
@@ -260,9 +261,11 @@ fn removal_restores_each_page_to_its_own_content() {
 #[test]
 fn a_twice_stamped_page_loses_both_sets() {
     let mut s = session();
-    s.stamp_bates(&stamp(), 1).expect("stamps");
-    s.stamp_bates(&stamp(), 50).expect("stamps again");
-    let out = s.remove_bates(Some(&[1])).expect("removes");
+    s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
+    s.page_ops_mut()
+        .stamp_bates(&stamp(), 50)
+        .expect("stamps again");
+    let out = s.page_ops_mut().remove_bates(Some(&[1])).expect("removes");
     assert_eq!(out.pages, vec![1]);
     assert_eq!(out.labels, ["ACME-0002", "ACME-0051"]);
     let pages = saved_pages(&s);
@@ -284,10 +287,13 @@ fn a_twice_stamped_page_loses_both_sets() {
 #[test]
 fn nothing_to_remove_commits_nothing() {
     let mut s = session();
-    assert_eq!(s.remove_bates(None).expect("ok"), Default::default());
+    assert_eq!(
+        s.page_ops_mut().remove_bates(None).expect("ok"),
+        Default::default()
+    );
     assert_eq!(s.revision().undo_kind(), None);
     assert!(matches!(
-        s.remove_bates(Some(&[3])).unwrap_err(),
+        s.page_ops_mut().remove_bates(Some(&[3])).unwrap_err(),
         EditError::PageOutOfRange { index: 3, count: 3 }
     ));
 }
@@ -295,8 +301,8 @@ fn nothing_to_remove_commits_nothing() {
 #[test]
 fn undoing_a_removal_brings_the_labels_back() {
     let mut s = session();
-    s.stamp_bates(&stamp(), 1).expect("stamps");
-    s.remove_bates(None).expect("removes");
+    s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
+    s.page_ops_mut().remove_bates(None).expect("removes");
     assert_eq!(s.undo(), Some(CommandKind::RemoveBates));
     assert_eq!(label_end(&saved_runs(&s)[2]).0, "ACME-0003");
 }

@@ -586,7 +586,7 @@ fn p3_permits_deleting_a_comment_and_still_refuses_deleting_a_field() {
          SPECIFICALLY for comment review into a read-only one",
     );
     assert!(
-        s.deletion_refusal().is_some(),
+        s.forms().deletion_refusal().is_some(),
         "field deletion takes the STRICT gate and must still refuse: /P 3 is \
          /P 2 plus annotations, and a form field is not an annotation change. \
          If this is None, the fix widened the wrong gate",
@@ -680,8 +680,11 @@ fn p2_refuses_deleting_a_comment() {
 #[test]
 fn the_three_refusal_queries_disagree_on_purpose() {
     let p3 = session("annot/certified-p3.pdf");
-    assert!(p3.fill_refusal().is_none(), "P>=2 permits filling");
-    assert!(p3.deletion_refusal().is_some(), "structural change refused");
+    assert!(p3.forms().fill_refusal().is_none(), "P>=2 permits filling");
+    assert!(
+        p3.forms().deletion_refusal().is_some(),
+        "structural change refused"
+    );
     assert!(
         p3.annotations().annotation_deletion_refusal().is_none(),
         "annotations permitted at P=3 — this row is the whole reason the \
@@ -689,8 +692,8 @@ fn the_three_refusal_queries_disagree_on_purpose() {
     );
 
     let p2 = session("annot/certified-p2-annot.pdf");
-    assert!(p2.fill_refusal().is_none());
-    assert!(p2.deletion_refusal().is_some());
+    assert!(p2.forms().fill_refusal().is_none());
+    assert!(p2.forms().deletion_refusal().is_some());
     assert!(
         p2.annotations().annotation_deletion_refusal().is_some(),
         "at P=2 the annotation query must agree with the strict one — \

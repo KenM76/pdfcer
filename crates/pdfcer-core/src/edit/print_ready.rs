@@ -49,7 +49,10 @@ impl PrintReadyHost for EditSession {
 
     fn regenerate_form_appearances(&mut self) -> Option<usize> {
         pdfcer_forms::forms::parse_acroform(&self.graph())?;
-        self.regenerate_appearances().ok().map(|r| r.regenerated)
+        self.forms_mut()
+            .regenerate_appearances()
+            .ok()
+            .map(|r| r.regenerated)
     }
 
     fn burn_of(&self, a: &Annotation, rotate: u16) -> Result<AnnotBurn, AnnotFlattenRefusalReason> {

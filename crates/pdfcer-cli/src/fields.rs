@@ -266,7 +266,7 @@ pub(crate) fn cmd_reset_form(
 
     // The preview comes from the core so the dry run and the GUI cannot
     // drift on which fields a reset touches.
-    let preview = session.reset_preview(only.map(<[String]>::as_ref));
+    let preview = session.forms().reset_preview(only.map(<[String]>::as_ref));
     if preview.is_empty() {
         eprintln!(
             "pdfcer: {}: the document has no interactive form",
@@ -432,7 +432,7 @@ pub(crate) fn cmd_regenerate_appearances(
         Err(code) => return code,
     };
     apply_rich_style_precedence(&mut session, rich_style_precedence);
-    let outcome = match session.regenerate_appearances() {
+    let outcome = match session.forms_mut().regenerate_appearances() {
         Ok(o) => o,
         Err(err) => return report_edit_error(input, &err),
     };

@@ -59,7 +59,7 @@ fn fill_refusal_reports_encryption_rather_than_letting_the_fill_discover_it() {
         Document::load(&fixture("encryption/enc-emptyuser-print-only.pdf")).expect("fixture loads");
     let session = EditSession::new(doc);
 
-    let refusal = session.fill_refusal();
+    let refusal = session.forms().fill_refusal();
     assert!(
         matches!(refusal, Some(EditError::DocumentEncrypted)),
         "fill_refusal must report DocumentEncrypted on an encrypted file; got \
@@ -83,7 +83,7 @@ fn fill_refusal_and_the_fill_itself_agree_on_every_fixture() {
         let doc = Document::load(&fixture(rel)).expect("fixture loads");
         let mut session = EditSession::new(doc);
 
-        let predicted = session.fill_refusal();
+        let predicted = session.forms().fill_refusal();
         // Attempt a fill against a field that may or may not exist; what is
         // being compared is the GUARD outcome, so a NoSuchField answer counts
         // as "the guards let it through".
@@ -135,7 +135,7 @@ fn flatten_refusal_reports_encryption_and_is_not_deletion_refusal() {
     let session = EditSession::new(doc);
     assert!(
         matches!(
-            session.flatten_refusal(),
+            session.forms().flatten_refusal(),
             Some(EditError::DocumentEncrypted)
         ),
         "flatten_refusal must report encryption"
@@ -151,7 +151,7 @@ fn flatten_refusal_and_flatten_itself_agree() {
     ] {
         let doc = Document::load(&fixture(rel)).expect("fixture loads");
         let mut session = EditSession::new(doc);
-        let predicted = session.flatten_refusal();
+        let predicted = session.forms().flatten_refusal();
         let actual = session.forms_mut().flatten_fields(None).err();
         if let Some(p) = &predicted {
             let a = actual
@@ -180,7 +180,7 @@ fn flatten_refusal_and_flatten_itself_agree() {
 fn deletion_refusal_matches_deletion_and_must_not_gain_the_flatten_guard() {
     let doc = Document::load(&fixture("forms/demo-form.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);
-    let predicted = session.deletion_refusal();
+    let predicted = session.forms().deletion_refusal();
     let actual = session
         .forms_mut()
         .delete_field("definitely-not-a-real-field")

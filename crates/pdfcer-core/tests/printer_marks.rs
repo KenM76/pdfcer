@@ -70,6 +70,7 @@ fn rect(llx: f64, lly: f64, urx: f64, ury: f64) -> Rect {
 fn pages_grow_past_the_trim_and_keep_their_boxes_and_content() {
     let mut s = session();
     let out = s
+        .page_ops_mut()
         .add_printer_marks(&PrinterMarks::all("job"))
         .expect("marks");
     assert_eq!(out.pages, vec![0, 1]);
@@ -115,7 +116,9 @@ fn pages_grow_past_the_trim_and_keep_their_boxes_and_content() {
 #[test]
 fn the_shared_content_stream_is_not_rewritten() {
     let mut s = session();
-    s.add_printer_marks(&PrinterMarks::all("")).expect("marks");
+    s.page_ops_mut()
+        .add_printer_marks(&PrinterMarks::all(""))
+        .expect("marks");
     let bytes = s
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save")
@@ -135,7 +138,7 @@ fn undo_restores_the_page() {
     let mut m = PrinterMarks::none("");
     m.trim = true;
     m.pages = Some(vec![0]);
-    s.add_printer_marks(&m).expect("marks");
+    s.page_ops_mut().add_printer_marks(&m).expect("marks");
     assert_eq!(s.undo(), Some(CommandKind::AddPrinterMarks));
     let pages = s.pages().expect("pages");
     assert_eq!(pages[0].media_box, rect(0.0, 0.0, 300.0, 200.0));
@@ -145,18 +148,18 @@ fn undo_restores_the_page() {
 fn a_bad_request_is_refused_before_anything_is_written() {
     let mut s = session();
     assert!(matches!(
-        s.add_printer_marks(&PrinterMarks::none("")),
+        s.page_ops_mut().add_printer_marks(&PrinterMarks::none("")),
         Err(EditError::PrinterMarks(PrinterMarksError::NoMarks))
     ));
     let mut m = PrinterMarks::all("");
     m.pages = Some(vec![2]);
     assert!(matches!(
-        s.add_printer_marks(&m),
+        s.page_ops_mut().add_printer_marks(&m),
         Err(EditError::PageOutOfRange { index: 2, count: 2 })
     ));
     m.pages = Some(Vec::new());
     assert!(matches!(
-        s.add_printer_marks(&m),
+        s.page_ops_mut().add_printer_marks(&m),
         Err(EditError::PrinterMarks(PrinterMarksError::NoPages))
     ));
     assert_eq!(s.revision().undo_kind(), None);
@@ -216,7 +219,8 @@ fn an_empty_decoration_adds_nothing() {
 #[test]
 fn a_print_fork_is_decorated_and_the_open_session_is_untouched() {
     let mut s = session();
-    s.stamp_running_text(&RunningText::new(RunningTextKind::Header, "Mine"))
+    s.page_ops_mut()
+        .stamp_running_text(&RunningText::new(RunningTextKind::Header, "Mine"))
         .expect("an edit made before printing");
     let before = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -335,7 +339,8 @@ fn clear_page_content_empties_pages_and_keeps_only_chosen_annotations() {
         .collect();
     assert_eq!(annots, vec![b"Widget".to_vec()]);
     // Decoration still lands on the emptied page, as its only content.
-    s.add_printer_marks(&PrinterMarks::all("job"))
+    s.page_ops_mut()
+        .add_printer_marks(&PrinterMarks::all("job"))
         .expect("marks");
     s.undo();
     assert_eq!(s.undo(), Some(CommandKind::ClearPageContent));

@@ -1355,7 +1355,7 @@ pub(crate) fn cmd_adopt_widget(
     // at a shell prompt, and worse — there is no row to grey out, so without
     // this the operator's only way to find out is to write a file.
     if dry_run {
-        match session.adopt_preview(widget_id, name) {
+        match session.forms().adopt_preview(widget_id, name) {
             Ok(o) => {
                 println!(
                     "adopt-widget {} page {page} index {index} DRY RUN; would_register={:?} type={} renamed={} acroform_created={}",

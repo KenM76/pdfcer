@@ -131,71 +131,28 @@ impl EditSession {
         pdfcer_ocr::verbs::remove_ocr_layer(self, layer)
     }
 
-    /// **Bates-number pages**: stamp `first`, `first + 1`, … on the selected
-    /// pages in document order, as page content.
-    ///
-    /// Each label is Helvetica (standard 14, not embedded) in black, placed by
-    /// [`pdfcer_pagemarks::bates::label_matrix`] so it reads upright at `stamp.position`
-    /// on the displayed page whatever its `/Rotate`. It is marked
-    /// `/Artifact << /Type /Pagination /Subtype /Bates >>` (ISO 32000-2
-    /// §14.8.2.2.2 Table 363), so text extraction and accessibility tools
-    /// can tell it from the page's own text.
-    ///
-    /// The page's existing content is wrapped, not rewritten, whenever it
-    /// could leave graphics state in effect ([`page_tree::OverlayAppend`]),
-    /// so a transformation the page leaves behind cannot move the label
-    /// (§8.4.2); each label stream is its own `q … Q`. Existing content
-    /// streams stay byte-identical. The font is added to the page's
-    /// `/Resources` under an unused name, materialising inherited resources
-    /// onto the page (§7.7.3.4).
-    ///
-    /// Lands as one [`CommandKind::StampBates`] undo entry. A page already
-    /// carrying a Bates label gets a second one; to replace a set, call
-    /// [`Self::remove_bates`] first.
-    ///
-    /// # Errors
-    ///
-    /// Checked before anything is written, so a refusal leaves the session
-    /// unchanged:
-    /// - [`EditError::DocumentEncrypted`], a certification forbidding page
-    ///   changes, or [`EditError::ObjectCreationWouldExposeHiddenObjects`];
-    /// - [`EditError::Bates`] for a bad numbering, margin or size, an empty
-    ///   page selection, a last number wider than the digit count, or a
-    ///   label wider than the room its position has on its page (displayed
-    ///   width less `margin`; the whole width when centred);
-    /// - [`EditError::PageOutOfRange`] for a page past the end.
+    /// Deprecated: use `session.page_ops_mut().stamp_bates(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.page_ops_mut().stamp_bates(..); forwarder: gui"
+    )]
     pub fn stamp_bates(
         &mut self,
         stamp: &pdfcer_pagemarks::bates::BatesStamp,
         first: u64,
     ) -> Result<pdfcer_pagemarks::bates::BatesOutcome, EditError> {
-        Ok(pdfcer_pageops::verbs::stamp_bates(self, stamp, first)?)
+        self.page_ops_mut().stamp_bates(stamp, first)
     }
 
-    /// **Remove Bates labels** that [`Self::stamp_bates`] wrote from the
-    /// selected pages (`None`: every page).
-    ///
-    /// A label is recognised only by the exact stream `stamp_bates` writes,
-    /// so another producer's Bates numbers, and text that merely looks like
-    /// one, are never touched. Every other `/Contents` entry is kept in
-    /// order, verbatim, except that an overlay wrapper left with nothing
-    /// after it is removed too ([`page_tree::remove_overlays`]). The
-    /// label's font resource entry is dropped when no remaining stream on the
-    /// page names it. The removed objects become unreferenced; an incremental
-    /// save still carries them in the earlier revision.
-    ///
-    /// Lands as one [`CommandKind::RemoveBates`] undo entry, or none when no
-    /// selected page carries a label (the result is then empty).
-    ///
-    /// # Errors
-    ///
-    /// Checked before anything is written: [`EditError::DocumentEncrypted`],
-    /// a certification forbidding page changes, or
-    /// [`EditError::PageOutOfRange`] for a page past the end.
+    /// Deprecated: use `session.page_ops_mut().remove_bates(..)`.
+    #[deprecated(
+        since = "0.202.0",
+        note = "use session.page_ops_mut().remove_bates(..); forwarder: gui"
+    )]
     pub fn remove_bates(
         &mut self,
         pages: Option<&[usize]>,
     ) -> Result<pdfcer_pagemarks::bates::BatesRemoval, EditError> {
-        Ok(pdfcer_pageops::verbs::remove_bates(self, pages)?)
+        self.page_ops_mut().remove_bates(pages)
     }
 }

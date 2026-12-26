@@ -61,14 +61,14 @@ fn a_p2_certified_form_permits_filling_and_refuses_deletion() {
     let s = session("forms/certified-p2-form.pdf");
 
     assert!(
-        s.fill_refusal().is_none(),
+        s.forms().fill_refusal().is_none(),
         "/P 2 means 'filling in forms and signing is permitted' (§12.8.4 \
          Table 254), so the FILL gate must let this through — if it does \
          not, this fixture no longer separates the two gates and every \
          assertion below it is testing something else",
     );
 
-    let refusal = s.deletion_refusal().expect(
+    let refusal = s.forms().deletion_refusal().expect(
         "/P 2 permits FILLING, not structural change. Deleting a field \
          restructures the form, which is exactly what a certification \
          signature freezes, so the STRICT gate must refuse it here. If this \
@@ -102,11 +102,11 @@ fn a_p2_certified_form_permits_filling_and_refuses_deletion() {
 fn a_p1_certified_document_refuses_both() {
     let s = session("addtext/certified-locked.pdf");
     assert!(
-        s.fill_refusal().is_some(),
+        s.forms().fill_refusal().is_some(),
         "/P 1 is 'no changes permitted', so even filling must refuse",
     );
     assert!(
-        s.deletion_refusal().is_some(),
+        s.forms().deletion_refusal().is_some(),
         "/P 1 must refuse deletion too — a gate that refuses at /P 2 but \
          permits at /P 1 would be inverted",
     );
@@ -122,11 +122,11 @@ fn a_p1_certified_document_refuses_both() {
 fn an_uncertified_form_permits_both_so_the_gate_is_not_always_on() {
     let s = session("forms/demo-form.pdf");
     assert!(
-        s.fill_refusal().is_none(),
+        s.forms().fill_refusal().is_none(),
         "an ordinary form has nothing to refuse filling",
     );
     assert!(
-        s.deletion_refusal().is_none(),
+        s.forms().deletion_refusal().is_none(),
         "an ordinary form has nothing to refuse deletion — if this refuses, \
          the gate is stuck on and the two tests above prove nothing",
     );
