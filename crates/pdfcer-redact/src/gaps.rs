@@ -37,6 +37,9 @@ pub(super) struct Gaps {
     pub soft_masks: u64,
     /// `gs` operations whose soft-mask group was redacted in a copy.
     pub soft_masks_redacted: u64,
+    /// Of those, the ones whose group showed text or images over a region
+    /// (what the region-export census reports; a cut path is not one).
+    pub soft_masks_showing: u64,
     /// Text shows with no resolvable font removed near or over a region.
     pub unmeasured: u64,
     /// The union of the page-space areas of every soft-mask group walked.
@@ -49,6 +52,7 @@ impl Gaps {
         self.unplaced += other.unplaced;
         self.soft_masks += other.soft_masks;
         self.soft_masks_redacted += other.soft_masks_redacted;
+        self.soft_masks_showing += other.soft_masks_showing;
         self.unmeasured += other.unmeasured;
         if let Some(b) = other.mask_reach {
             self.reach(b);

@@ -62,7 +62,7 @@ pub fn census(doc: &Document, p: &Page, keep: Rect) -> OutsideCensus {
         for op in stream.operations() {
             surgeon.operation(&op, &stream.buf);
         }
-        out.soft_masks = surgeon.gaps.soft_masks + surgeon.gaps.soft_masks_redacted;
+        out.soft_masks = surgeon.gaps.soft_masks + surgeon.gaps.soft_masks_showing;
     }
     let mut walk = Walk {
         doc,

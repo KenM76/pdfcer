@@ -93,6 +93,11 @@ impl<'a> Surgeon<'a> {
             child.operation(&op, &stream.buf);
         }
         child.marked_close_all();
+        let showing = child.glyphs_removed > 0
+            || child.gaps.unmeasured > 0
+            || !child.image_hits.is_empty()
+            || !child.forms.images.is_empty()
+            || child.gaps.soft_masks + child.gaps.soft_masks_showing > 0;
         let view = self.doc.view();
         let image_hits: Vec<ImageHit> = child
             .image_hits
@@ -112,6 +117,7 @@ impl<'a> Surgeon<'a> {
         let (start, end) = op.byte_range();
         self.edits.push(Edit { start, end, bytes });
         self.gaps.soft_masks_redacted += 1;
+        self.gaps.soft_masks_showing += u64::from(showing);
         self.forms.masks.push(MaskRewrite {
             name: fresh.clone(),
             state,

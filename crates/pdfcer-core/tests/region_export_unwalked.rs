@@ -182,6 +182,27 @@ fn a_soft_mask_group_showing_text_outside_is_cut() {
 }
 
 #[test]
+fn a_soft_mask_group_painting_only_a_straddling_path_is_cut_without_a_residual() {
+    let group = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 400 400] \
+         /Group << /S /Transparency /CS /DeviceGray >>",
+        "1 g 100 100 250 250 re f",
+    );
+    let (doc, report) = export(pdf(
+        &format!("{F1} /ExtGState << /GS1 6 0 R >>"),
+        "BT /F1 12 Tf 60 100 Td (INSIDE) Tj ET\nq /GS1 gs 60 60 100 100 re f Q",
+        &[
+            "<< /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 7 0 R >> >>".to_string(),
+            group,
+        ],
+    ));
+    assert!(!report.has_residuals(), "{report:?}");
+    assert_eq!(report.soft_masks_kept, 0, "{report:?}");
+    assert_eq!(report.soft_masks_cut, 1, "{report:?}");
+    assert!(contains(&all_stream_bytes(&doc), "INSIDE"));
+}
+
+#[test]
 fn a_soft_mask_group_showing_text_inside_is_kept() {
     let (doc, report) = export(soft_mask_fixture((70, 70)));
     assert_eq!(report.soft_masks_kept, 0, "{report:?}");
