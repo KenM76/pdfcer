@@ -991,7 +991,14 @@ pdfcer_forms::forms::parse_acroform<G: ObjectGraph + ?Sized>(graph: &G) -> Optio
 
 `AcroForm` (`forms.rs`) carries `fields`, `groups`, `need_appearances`,
 `sig_flags`, `signatures_exist`, `append_only`, `calc_order`, `xfa`,
-`inline_field_roots`, `default_appearance`, `quadding`. Navigation:
+`inline_field_roots`, `cut_short`, `default_appearance`, `quadding`.
+**`cut_short`** is `true` when `fields` may be incomplete: the walk stopped at
+`MAX_FIELD_TREE_DEPTH` (64) or `MAX_FORM_FIELDS` (500,000), or at a `/Fields`,
+field or `/Kids` object the file defines but could not load (or a reference
+chain past the resolve limit). A reference to an undefined object does not set
+it (§7.3.10: null). A disclosure of "no such field" must check it first. Each
+`Field` also carries `raw_value: Option<Object>`, the inherited `/V` as
+written (unresolved, undecoded; kept where `value` drops it). Navigation:
 `fillable_fields()` `forms.rs`, `field_by_name(fqn)`,
 `fields_named(fqn)`, `descendants_of(fqn)`.
 

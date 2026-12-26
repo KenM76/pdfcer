@@ -78,8 +78,8 @@
 //!   pdfcer policy — `5 0 obj 5 0 R endobj` is legal syntax and must
 //!   not loop).
 
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crate::linearization::{self, Linearization};
@@ -307,8 +307,11 @@ pub struct Document {
     /// file and for a recovered base, where the concept does not apply.
     hybrid: crate::xref::HybridPartition,
     /// Every contradiction pdfcer met while loading and decided rather than
-    /// refused (`Pass 283.0`). Empty for a file that says nothing twice.
+    /// refused. Empty for a file that says nothing twice.
     anomalies: Vec<LoadAnomaly>,
+    /// The objects of every [`LoadAnomaly::ObjectUnreadable`], for
+    /// [`ObjectGraph::unreadable_object`](crate::graph::ObjectGraph::unreadable_object).
+    pub(crate) unreadable: HashSet<ObjId>,
     /// `Some` when this document was loaded via **cross-reference
     /// recovery** (decision 013): the stored xref could not be parsed and
     /// the table was rebuilt by scanning. The writer reads this to force a
@@ -486,23 +489,11 @@ impl Document {
     /// Load a document from disk under explicit [`LoadOptions`] — the
     /// path-shaped twin of [`Document::from_bytes_with_options`].
     ///
-    /// # Why this exists as well as the bytes form
-    ///
-    /// `Pass 283.0` gave the loader a tolerant posture and gave the operator
-    /// the other choice, but shipped the choice on the **bytes** entry point
-    /// only. Every shell that opens a document opens a **file** — the GUI's
-    /// open-file action, the CLI's path argument — so taking the alternative
-    /// reading meant re-implementing [`Document::load`]'s `std::fs::read`
-    /// at each call site. An intervention route the intended caller can only
-    /// reach by rewriting the route beside it is not offered, it is merely
-    /// present.
-    ///
-    /// The operator's ruling this discharges: *"if the user can intervene in
-    /// a decision that should always be an option along with them not having
-    /// to intervene."* Re-loading the same path under
+    /// Every shell opens a file, so the tolerant-versus-strict choice is
+    /// offered on the path entry point too. Re-loading under
     /// [`LoadOptions::new().with_duplicate_keys(DuplicateKeyPolicy::KeepFirst)`]
-    /// is the whole intervention; see [`Document::load_anomalies`] for how a
-    /// shell learns there was a decision to intervene in.
+    /// is the operator's intervention; [`Document::load_anomalies`] tells a
+    /// shell there was a decision to intervene in.
     ///
     /// [`LoadOptions::new().with_duplicate_keys(DuplicateKeyPolicy::KeepFirst)`]: LoadOptions::with_duplicate_keys
     ///
@@ -735,8 +726,6 @@ impl Document {
         // rejected on re-parse and cost the whole document (the exact
         // failure this policy exists to close). Free entries resolve to
         // null, not to bytes; type-2 entries wait for phase 2 (module docs).
-        // THE CLEAN PATH IS LENIENT TOO SINCE `Pass 283.0`, and the
-        // comment above used to say the opposite.
         //
         // `RecoverFromEndstream` re-derives an extent ONLY when the stored
         // `/Length` cannot be used — absent, non-integer, unresolvable, past
@@ -788,8 +777,6 @@ impl Document {
                         // (`LoadOptions`), and either way it is recorded.
                         options.duplicate_keys,
                     );
-                    // ONE UNREADABLE OBJECT NO LONGER COSTS THE DOCUMENT.
-                    //
                     // §7.3.10 already says what a reference to an object that
                     // is not there means: it "shall be treated as a reference
                     // to the null object", and "shall not be considered an
@@ -906,6 +893,7 @@ impl Document {
             highest_object_number,
             suppressed_by_size,
             hybrid,
+            unreadable: unreadable_objects(&anomalies),
             anomalies,
             recovery,
             encryption,
@@ -2077,6 +2065,14 @@ pub(crate) struct ParseRepairs {
     pub missing_endobj: usize,
 }
 
+fn unreadable_objects(anomalies: &[LoadAnomaly]) -> HashSet<ObjId> {
+    let unreadable = |a: &LoadAnomaly| match a {
+        LoadAnomaly::ObjectUnreadable { object, .. } => Some(*object),
+        _ => None,
+    };
+    anomalies.iter().filter_map(unreadable).collect()
+}
+
 /// Parse a catalog `/Version` name (`1.7`, `2.0`) into a version pair.
 fn parse_version_name(name: &[u8]) -> Option<PdfVersion> {
     let text = std::str::from_utf8(name).ok()?;
@@ -2318,6 +2314,32 @@ mod tests {
     ///
     /// The strict refusal survives by name under [`LoadOptions::strict`], and
     /// the second half of this test is the old one unchanged.
+    #[test]
+    fn an_object_that_will_not_load_is_unreadable_and_an_undefined_one_is_not() {
+        use crate::graph::ObjectGraph;
+        let bytes = build_pdf(
+            &[
+                (1, "<< /Type /Catalog /Pages 2 0 R /X 4 0 R /Y 9 0 R >>"),
+                (2, "<< /Type /Pages /Kids [] /Count 0 >>"),
+                (3, "(three)"),
+                (4, "<< /Odd ) >>"),
+            ],
+            "",
+        );
+        let doc = Document::from_bytes(bytes).unwrap();
+        assert!(
+            doc.unreadable_object(ObjId::new(4, 0)),
+            "{:?}",
+            doc.load_anomalies()
+        );
+        // §7.3.10: an undefined object is null, not unreadable.
+        assert!(!doc.unreadable_object(ObjId::new(9, 0)));
+        assert!(!doc.unreadable_object(ObjId::new(3, 0)));
+        assert!(doc.unreadable_in_chain(&Object::Reference(ObjId::new(4, 0))));
+        assert!(!doc.unreadable_in_chain(&Object::Reference(ObjId::new(9, 0))));
+        assert!(doc.view().unreadable_object(ObjId::new(4, 0)));
+    }
+
     #[test]
     fn an_object_id_mismatch_is_recorded_by_default_and_refused_under_strict() {
         // Corrupt the xref so object 2's entry points at object 1's offset.

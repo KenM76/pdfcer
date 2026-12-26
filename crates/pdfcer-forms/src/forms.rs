@@ -816,6 +816,12 @@ pub struct Field {
     pub value: FieldValue,
     /// The resolved default value `/DV` (the reset-form target).
     pub default_value: FieldValue,
+    /// The `/V` the walk inherited (own, else nearest ancestor's) exactly as
+    /// written: not resolved, not decoded, and kept where [`Field::value`]
+    /// drops it (a name, array or stream on a text field). Test it with
+    /// `ObjectGraph::unreadable_in_chain` before resolving, since resolution
+    /// reads an object that would not load as null (§7.3.10).
+    pub raw_value: Option<Object>,
     /// The resolved `/DA` default-appearance string (raw bytes), or `None`
     /// (a variable-text field then falls back to the AcroForm `/DA`).
     pub default_appearance: Option<Vec<u8>>,
@@ -1137,6 +1143,13 @@ pub struct AcroForm {
     /// Normally `0`. A non-zero value means `fields.len()` understates the
     /// file's field count by exactly this much.
     pub inline_field_roots: usize,
+    /// Whether [`Self::fields`] may be incomplete because the walk stopped
+    /// short: at [`MAX_FIELD_TREE_DEPTH`] or [`MAX_FORM_FIELDS`], or at a
+    /// `/Fields`, field or `/Kids` object the file defines but that could
+    /// not be loaded (or whose reference chain runs past the resolve
+    /// limit). A dangling reference does not set it: §7.3.10 reads an
+    /// undefined object as null, so nothing was missed.
+    pub cut_short: bool,
 }
 
 impl AcroForm {
@@ -1224,6 +1237,7 @@ struct Inherited {
     field_type: Option<FieldType>,
     flags: Option<u32>,
     value: Option<Object>,
+    raw_value: Option<Object>,
     default_value: Option<Object>,
     default_appearance: Option<Vec<u8>>,
     quadding: Option<i64>,
@@ -1302,9 +1316,12 @@ pub fn parse_acroform<G: ObjectGraph + ?Sized>(graph: &G) -> Option<AcroForm> {
     let xfa = detect_xfa(graph, &acro);
 
     // Walk the root fields depth-first, resolving inheritance down /Kids.
-    let mut fields = Vec::new();
-    let mut groups: Vec<FieldGroupNode> = Vec::new();
-    let mut visited = HashSet::new();
+    let mut walk = Walk {
+        cut_short: acro
+            .get(b"Fields")
+            .is_some_and(|f| graph.unreadable_in_chain(f)),
+        ..Walk::default()
+    };
     let mut inline_field_roots = 0usize;
     if let Some(roots) = acro
         .get(b"Fields")
@@ -1343,23 +1360,14 @@ pub fn parse_acroform<G: ObjectGraph + ?Sized>(graph: &G) -> Option<AcroForm> {
             ..Inherited::default()
         };
         for id in root_ids {
-            walk_field(
-                graph,
-                id,
-                &root,
-                String::new(),
-                None,
-                0,
-                &mut visited,
-                &mut fields,
-                &mut groups,
-            );
+            walk_field(graph, id, &root, String::new(), None, 0, &mut walk);
         }
     }
 
     Some(AcroForm {
-        fields,
-        groups,
+        fields: walk.fields,
+        groups: walk.groups,
+        cut_short: walk.cut_short,
         inline_field_roots,
         need_appearances,
         sig_flags,
@@ -1392,14 +1400,24 @@ fn detect_xfa<G: ObjectGraph + ?Sized>(graph: &G, acro: &Dict) -> XfaPresence {
     }
 }
 
+/// What the field walk accumulates. `groups` is the field-name tree's
+/// interior, collected in the same walk so the two projections cannot
+/// disagree about what the tree is.
+#[derive(Default)]
+struct Walk {
+    visited: HashSet<ObjId>,
+    fields: Vec<Field>,
+    groups: Vec<FieldGroupNode>,
+    cut_short: bool,
+}
+
 /// One node of the field-tree DFS (§12.7.3.1).
 ///
 /// `inherited` is the nearest-ancestor context; `parent_fqn` is the
 /// ancestors' fully-qualified name so far; `parent_id` is the node this walk
-/// descended FROM (`None` at an `/AcroForm /Fields` root); `depth`/`visited`
-/// bound cycles and hostile trees; resolved terminal fields are pushed onto
-/// `out`.
-#[allow(clippy::too_many_arguments)]
+/// descended FROM (`None` at an `/AcroForm /Fields` root); `depth` and
+/// `walk.visited` bound cycles and hostile trees; a node skipped at a cap or
+/// because it would not load sets `walk.cut_short`.
 fn walk_field<G: ObjectGraph + ?Sized>(
     graph: &G,
     id: ObjId,
@@ -1407,22 +1425,18 @@ fn walk_field<G: ObjectGraph + ?Sized>(
     parent_fqn: String,
     parent_id: Option<ObjId>,
     depth: usize,
-    visited: &mut HashSet<ObjId>,
-    out: &mut Vec<Field>,
-    // The field-name tree's INTERIOR. Collected in the same walk rather than
-    // by a second traversal, so the two projections cannot disagree about
-    // what the tree is — and captured at the early return below, which is the
-    // only place a pure grouping node is known and then discarded.
-    groups: &mut Vec<FieldGroupNode>,
+    walk: &mut Walk,
 ) {
-    if out.len() >= MAX_FORM_FIELDS || depth >= MAX_FIELD_TREE_DEPTH {
+    if walk.fields.len() >= MAX_FORM_FIELDS || depth >= MAX_FIELD_TREE_DEPTH {
+        walk.cut_short = true;
         return;
     }
     // Cycle guard: a /Kids or /Parent loop must terminate (§7.3.10 posture).
-    if !visited.insert(id) {
+    if !walk.visited.insert(id) {
         return;
     }
     let Some(dict) = graph.resolved(id).as_dict().cloned() else {
+        walk.cut_short |= graph.unreadable_in_chain(&Object::Reference(id));
         return;
     };
 
@@ -1443,6 +1457,10 @@ fn walk_field<G: ObjectGraph + ?Sized>(
 
     let own_value = dict.get(b"V").map(|o| graph.resolve(o).clone());
     let value_obj = own_value.or_else(|| inherited.value.clone());
+    let raw_value = dict
+        .get(b"V")
+        .cloned()
+        .or_else(|| inherited.raw_value.clone());
     let own_dv = dict.get(b"DV").map(|o| graph.resolve(o).clone());
     let dv_obj = own_dv.or_else(|| inherited.default_value.clone());
 
@@ -1485,12 +1503,16 @@ fn walk_field<G: ObjectGraph + ?Sized>(
     // Classify /Kids: field children (each with its own /T) mean a
     // non-terminal node; /T-less widget children (or none) mean a terminal
     // field (§12.7.3.1 + the merge rule).
-    let kid_ids: Vec<ObjId> = dict
-        .get(b"Kids")
+    let kids = dict.get(b"Kids");
+    let kid_ids: Vec<ObjId> = kids
         .map(|o| graph.resolve(o))
         .and_then(Object::as_array)
         .map(|a| a.iter().filter_map(Object::as_reference).collect())
         .unwrap_or_default();
+    walk.cut_short |= kids.is_some_and(|k| graph.unreadable_in_chain(k))
+        || kid_ids
+            .iter()
+            .any(|k| graph.unreadable_in_chain(&Object::Reference(*k)));
 
     let child_fields: Vec<ObjId> = kid_ids
         .iter()
@@ -1502,6 +1524,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
         field_type,
         flags: Some(flags_word),
         value: value_obj.clone(),
+        raw_value: raw_value.clone(),
         default_value: dv_obj.clone(),
         default_appearance: da.clone(),
         quadding: q_code,
@@ -1516,20 +1539,9 @@ fn walk_field<G: ObjectGraph + ?Sized>(
     // kid, and a node that mixes them is both a non-terminal (for its child
     // fields) and a terminal with on-page presence (for its widget kids).
     //
-    // This code used to pick one: if ANY kid was a field it recursed and
-    // RETURNED, so a mixed node's own widgets were never modelled and the
-    // node itself never reached `out`. Its `/V` and its rectangle simply
-    // vanished from `list-fields`, from `regenerate-appearances`, from
-    // `export-data` and from `flatten` — while the page's `/Annots` still
-    // referenced the widget, so a viewer painted a field the form did not
-    // contain. Measured on `mixed-kids-form.pdf` before the fix:
-    // `list-fields` reported `Order.Qty` alone and `Order` not at all.
-    //
-    // No corpus file has the shape (Pass 7.0's census: no file nests fields
-    // at all), which is why it survived — and F1's merge can GENERATE it, by
-    // attaching a widget to a node that already has a child field. So the two
-    // classifications now both happen: recurse into the child fields, and
-    // fall through to model this node's own widget kids.
+    // So both happen: recurse into the child fields, and fall through to
+    // model this node's own widget kids (F1's merge can generate the shape,
+    // and `mixed-kids-form.pdf` holds it).
     let widget_kids: Vec<ObjId> = kid_ids
         .iter()
         .copied()
@@ -1544,9 +1556,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
             this_fqn.clone(),
             Some(id),
             depth + 1,
-            visited,
-            out,
-            groups,
+            walk,
         );
     }
 
@@ -1564,12 +1574,12 @@ fn walk_field<G: ObjectGraph + ?Sized>(
         // Bounded by the same `MAX_FORM_FIELDS` ceiling the terminal list is,
         // checked at the top of this function, so a pathological tree cannot
         // grow this list without bound either.
-        groups.push(FieldGroupNode {
+        walk.groups.push(FieldGroupNode {
             id,
             fully_qualified_name: this_fqn.clone(),
             partial_name: partial_name.clone(),
         });
-        visited.remove(&id);
+        walk.visited.remove(&id);
         return;
     }
 
@@ -1605,7 +1615,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
     let value = decode_value(field_type, button_kind, value_obj.as_ref());
     let default_value = decode_value(field_type, button_kind, dv_obj.as_ref());
 
-    out.push(Field {
+    walk.fields.push(Field {
         id,
         fully_qualified_name: this_fqn,
         partial_name,
@@ -1640,6 +1650,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
         flags,
         value,
         default_value,
+        raw_value,
         default_appearance: da,
         quadding: Quadding::from_code(q_code.unwrap_or(0)),
         own_quadding: own_q.map(Quadding::from_code),
@@ -1658,7 +1669,7 @@ fn walk_field<G: ObjectGraph + ?Sized>(
         parent: parent_id,
     });
 
-    visited.remove(&id);
+    walk.visited.remove(&id);
 }
 
 /// Whether a `/Kids` entry is a **child field** (its own `/T`, `/FT`, or
@@ -2171,24 +2182,11 @@ fn string_bytes(obj: &Object) -> Option<Vec<u8>> {
 /// `/SubmitForm`, or `/ImportData` (network) or `/Launch` (process); pdfcer
 /// recognizes and counts them but has **no JS/action dispatcher** to run them.
 ///
-/// # IT USED TO SCAN `/AA` ONLY, AND THAT MADE IT LIE
+/// # Every carrier is scanned, not `/AA` alone
 ///
-/// Until `Pass 133.0` every field on this struct was documented as counting
-/// *"`/AA` actions"*, and the scan behind it walked the field tree's `/AA`
-/// dictionaries and nothing else. **A widget's PRIMARY action lives in `/A`**
-/// (§12.5.2 Table 164) — `/AA` carries only the *additional* triggers. So a
-/// push button that submits a form to a web server was reported as
-/// `js_network_actions=0`, on a file Acrobat demonstrably submits from.
-/// Measured against a live local HTTP endpoint.
-///
-/// ⇢ **The failure mode is the one that matters for a security disclosure: a
-/// check that under-reports reads as a clean bill of health.** An operator
-/// asking pdfcer whether a document phones home got "no" about a document that
-/// does. Silence and safety are indistinguishable to the reader, which is why
-/// this is a defect of a different order from a missing feature.
-///
-/// Four carriers were missed, not one, and fixing only the reported one would
-/// have left three:
+/// A widget's primary action lives in `/A` (§12.5.2 Table 164); `/AA` holds
+/// only the additional triggers. A security disclosure that under-reports
+/// reads as a clean bill of health, so all four carriers are walked:
 ///
 /// | carrier | clause | what was missed |
 /// |---|---|---|
@@ -3996,6 +3994,7 @@ mod tests {
             flags: FieldFlags(FieldFlags::RADIO | FieldFlags::RADIOS_IN_UNISON),
             value: FieldValue::Absent,
             default_value: FieldValue::Absent,
+            raw_value: None,
             default_appearance: None,
             quadding: Quadding::Left,
             own_quadding: None,
@@ -4040,6 +4039,7 @@ mod tests {
             flags: FieldFlags(FieldFlags::RICH_TEXT),
             value: FieldValue::Absent,
             default_value: FieldValue::Absent,
+            raw_value: None,
             default_appearance: None,
             quadding: Quadding::Left,
             own_quadding: None,
@@ -4078,6 +4078,7 @@ mod tests {
             flags: FieldFlags(FieldFlags::RICH_TEXT),
             value: FieldValue::Absent,
             default_value: FieldValue::Absent,
+            raw_value: None,
             default_appearance: None,
             quadding: Quadding::Left,
             own_quadding: None,

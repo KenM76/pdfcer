@@ -744,8 +744,18 @@ pub trait ObjectGraph: Send + Sync {
     fn catalog_dict(&self) -> Option<&Dict>;                    //  provided
     fn catalog_id(&self) -> Option<ObjId>;                      //  provided
     fn stream_raw(&self, stream: &Stream) -> Option<&[u8]>;     //  provided, None
+    fn unreadable_object(&self, id: ObjId) -> bool;             //  provided, false
+    fn unreadable_in_chain(&self, obj: &Object) -> bool;        //  provided
 }
 ```
+
+`resolve` reads an object that would not load as null, the same as one that
+does not exist. `unreadable_object(id)` tells them apart: `true` when the file
+defines `id` but loading it failed (`LoadAnomaly::ObjectUnreadable`); `false`
+for an undefined object (§7.3.10: null, nothing missed). `unreadable_in_chain`
+follows a reference chain and is `true` when it ends at such an object or runs
+past the resolve depth limit. `Document` and `DocumentView` answer it; the
+`EditSession` graphs and custom implementors keep the default `false`.
 
 Implementors: `Document` (`graph.rs`), `DocumentView<'_>`
 (`view.rs`), and `EditSession`'s overlay views. The trait exists so
