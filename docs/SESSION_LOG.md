@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2016th filing) — `Pass 957.0` filed OPEN (pdfcraft `X189` + `X190`)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 957.0` filed under *Next up*, in flight: a worker delivers on branch `p957` from `e1bf9b51`. The stored-password scan must never report "clean" when it could not read what it was asked about. `X189`: `parse_acroform` stops silently at the depth cap (64) and field-count cap; the form gains `AcroForm::cut_short`, and `scan_stored_password_values` counts such a revision in `unreadable_revisions`. `X190`: the same flag for unloadable fields/kids/`/Fields` or a reference chain past `MAX_RESOLVE_DEPTH` (32); unloadable catalog or `/AcroForm` is unreadable; stream, array or name values count as stored; undecodable value is unreadable; empty or BOM-only is not stored; a dangling reference stays "no value" (ISO 32000-1 §7.3.10). New `ObjectGraph::unreadable_object` / `unreadable_in_chain`, `Field::raw_value`.
+- Engineer agrees with both requests. Acceptance: each test shown failing with its part of the fix removed. `xc: none` (read-only query).
+- Edited: `ROADMAP.md` (Next up item, head's next-free line), `NEXT_SESSION.md` (in-flight line), this log. `FEATURES.md`: no change. Decisions: none (next free 237; next Pass `958.0`).
+
+**For next session:** on delivery, ship `957.0` (tick no new rows unless the stored-password row exists; check `FEATURES.md` then).
+
 ## 2026-12-26 (2015th filing) — `v0.202.0` published
 
 **Filed (engineer-reported; no shell here, git/CI/GitHub/OneDrive not checked):**

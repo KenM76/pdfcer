@@ -1078,9 +1078,25 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2015th filing; NEWEST): `v0.202.0` PUBLISHED (see *Shipped*); no release in flight. Next: resume the `EditSession` facade crating (decision 236); `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `957.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2015th filing; NEWEST): `v0.202.0` PUBLISHED (see *Shipped*); no release in flight. Next: resume the `EditSession` facade crating (decision 236); `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `958.0` (`957.0` filed below, 2016th filing); decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
+
+### Pass 957.0 — the stored-password scan never reports "clean" when it could not read what it was asked about (pdfcraft `X189` + `X190`; correctness) — OPEN, filed 2016th filing
+
+- **Status:** IN FLIGHT. A worker is delivering on branch `p957` from `e1bf9b51`. Engineer agrees with both requests. IDs `957.0` and `958.0` grep-checked unused across `docs/` before filing.
+- **Requests:** `D:/Dev/FeatureRequests/pdfce_FeatureRequests/open/request_X189_form_read_reports_when_it_stops_short.md` and `.../request_X190_stored_password_scan_says_so_when_it_could_not_look.md`.
+- **Principle:** a correctness fix that errs toward "unreadable", never toward "clean". Crates: `pdfcer-model`, `pdfcer-forms`, `pdfcer-password-history`; core and CLI unaffected beyond whatever the CLI already prints from the scan.
+- **X189 (a read that stops short says so):** `pdfcer_forms::forms::parse_acroform` returns early at `MAX_FIELD_TREE_DEPTH` (64) and at `MAX_FORM_FIELDS` with no flag. The parsed form gains an indicator (planned name `AcroForm::cut_short`). `pdfcer_password_history::scan_stored_password_values` counts such a revision in `unreadable_revisions` and keeps what it found.
+- **X190 (a read that could not look says so):**
+  - The same indicator is set when a field, a kid or a `/Fields` object the file defines could not be loaded, or a reference chain passes `MAX_RESOLVE_DEPTH` (32).
+  - An unloadable catalog or `/AcroForm` counts the revision unreadable.
+  - A password value held as a stream, array or name counts as stored. An undecodable value counts the revision unreadable. An empty or BOM-only value is not stored.
+  - A dangling reference stays "no value" (ISO 32000-1 §7.3.10).
+  - New `ObjectGraph::unreadable_object` and `unreadable_in_chain` in `pdfcer-model`; new `Field::raw_value`.
+- **Accept when:** the X189 depth-cap and field-count-cap tests, X190's seven password-history tests and its one model test each pass, and each is shown failing with its part of the fix removed; the existing robustness tests pass; `cargo tree -p pdfcer-core` / `-p pdfcer-render` show no GUI deps; gates green.
+- **Cross-cutting (decision 228):** `xc: none "read-only query, no ObjectKind x Op cell"`.
+- **`FEATURES.md`:** no row edited at filing; boxes change at shipping.
 
 
 ### Pass 945.x scope reference (shared by `945.3`-`945.5`; all shipped)
