@@ -13,6 +13,13 @@
 //! a stream — is counted in `PasswordValueScan::unreadable_revisions` rather
 //! than guessed at.
 //!
+//! A revision that opens is still counted unreadable when its catalog or
+//! `/AcroForm` would not load, when the form read stopped short
+//! (`AcroForm::cut_short`), or when a password field's value could not be
+//! loaded or decoded: the scan never answers "no value" for something it
+//! could not look at. A dangling reference is not unreadable (§7.3.10: an
+//! undefined object is null).
+//!
 //! At most [`MAX_REVISIONS`] revisions are opened; the rest are counted in
 //! `unreadable_revisions`, so a file with a flood of `%%EOF` markers costs
 //! bounded work and is disclosed rather than silently skipped.
@@ -29,11 +36,23 @@
     clippy::unimplemented
 )]
 
-use pdfcer_forms::forms::{self, FieldFlags, FieldType, FieldValue};
+use pdfcer_forms::forms::{self, FieldFlags, FieldType};
 use pdfcer_model::document::{DocError, Document};
+use pdfcer_model::filters::{ReadStatus, StreamDecoder};
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Object, Stream};
 
 /// The most revisions [`scan_stored_password_values`] opens.
 pub const MAX_REVISIONS: usize = 1024;
+
+/// Decoded bytes one revision's scan reads from stream values in all
+/// (ARCHITECTURE §10: every decoder has a ceiling). Past it a stream value
+/// is unreadable, not empty.
+pub const MAX_VALUE_BYTES: usize = 64 << 20;
+
+/// Elements of an array `/V` that are read; a longer array that holds no
+/// value in its first elements counts its revision unreadable.
+pub const MAX_VALUE_ELEMENTS: usize = 64;
 
 /// One password field holding a stored `/V` in one revision.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -51,7 +70,10 @@ pub struct StoredPasswordValue {
 pub struct PasswordValueScan {
     /// How many revisions the file has (`%%EOF`-delimited, at least 1).
     pub revisions: usize,
-    /// Revisions whose prefix did not open; their fields are unknown.
+    /// Revisions the scan could not fully look at: the prefix did not open,
+    /// the catalog or `/AcroForm` would not load, the form read stopped
+    /// short, or a password field's value would not load or decode. Values
+    /// found in such a revision are still listed in [`Self::stored`].
     pub unreadable_revisions: usize,
     /// Every stored value found, in revision order.
     pub stored: Vec<StoredPasswordValue>,
@@ -141,22 +163,145 @@ where
             scan.unreadable_revisions = scan.unreadable_revisions.saturating_add(1);
             continue;
         };
-        let Some(form) = forms::parse_acroform(&doc) else {
-            continue;
-        };
-        for field in &form.fields {
-            let stored = field.field_type == Some(FieldType::Text)
-                && field.flags.has(FieldFlags::PASSWORD)
-                && matches!(&field.value, FieldValue::Text(t) if !t.is_empty());
-            if stored {
-                scan.stored.push(StoredPasswordValue {
-                    field: field.fully_qualified_name.clone(),
-                    revision,
-                });
-            }
-        }
+        scan_form(&doc, revision, &mut scan);
     }
     scan
+}
+
+/// Scan one opened revision's form into `scan`.
+fn scan_form(doc: &Document, revision: usize, scan: &mut PasswordValueScan) {
+    let unread = match forms::parse_acroform(doc) {
+        Some(form) => {
+            let mut unread = form.cut_short;
+            let mut budget = MAX_VALUE_BYTES;
+            let passwords = form.fields.iter().filter(|f| {
+                f.field_type == Some(FieldType::Text) && f.flags.has(FieldFlags::PASSWORD)
+            });
+            for field in passwords {
+                match stored_value(doc, field.raw_value.as_ref(), &mut budget) {
+                    Stored::Yes => scan.stored.push(StoredPasswordValue {
+                        field: field.fully_qualified_name.clone(),
+                        revision,
+                    }),
+                    Stored::No => {}
+                    Stored::Unreadable => unread = true,
+                }
+            }
+            unread
+        }
+        None => form_unreadable(doc),
+    };
+    if unread {
+        scan.unreadable_revisions = scan.unreadable_revisions.saturating_add(1);
+    }
+}
+
+/// `parse_acroform` found no form: a clean revision only when the catalog
+/// loaded and its `/AcroForm` is absent or dangling, not when it would not load.
+fn form_unreadable(doc: &Document) -> bool {
+    let Ok(catalog) = doc.catalog() else {
+        return true;
+    };
+    catalog
+        .get(b"AcroForm")
+        .is_some_and(|o| doc.unreadable_in_chain(o))
+}
+
+/// Whether one `/V` holds a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stored {
+    Yes,
+    No,
+    /// Could not be loaded or decoded, so the scan cannot say.
+    Unreadable,
+}
+
+/// A non-empty string, a name, a stream that decodes to text, or an array
+/// holding one of those (ISO 32000-1 §12.7.4.3 allows a text string or a
+/// text stream; the rest are malformed but still store something).
+fn stored_value(doc: &Document, raw: Option<&Object>, budget: &mut usize) -> Stored {
+    let Some(raw) = raw else {
+        return Stored::No;
+    };
+    if doc.unreadable_in_chain(raw) {
+        return Stored::Unreadable;
+    }
+    let Object::Array(items) = doc.resolve(raw) else {
+        return one_value(doc, doc.resolve(raw), budget);
+    };
+    let mut seen = if items.len() > MAX_VALUE_ELEMENTS {
+        Stored::Unreadable
+    } else {
+        Stored::No
+    };
+    for item in items.iter().take(MAX_VALUE_ELEMENTS) {
+        let found = if doc.unreadable_in_chain(item) {
+            Stored::Unreadable
+        } else {
+            one_value(doc, doc.resolve(item), budget)
+        };
+        match found {
+            Stored::Yes => return Stored::Yes,
+            Stored::Unreadable => seen = Stored::Unreadable,
+            Stored::No => {}
+        }
+    }
+    seen
+}
+
+fn one_value(doc: &Document, obj: &Object, budget: &mut usize) -> Stored {
+    match obj {
+        Object::String(bytes) => holds(bytes),
+        Object::Name(name) => holds(name.as_bytes()),
+        Object::Stream(stream) => stream_value(doc, stream, budget),
+        _ => Stored::No,
+    }
+}
+
+/// Decode only as far as needed to see whether the stream holds text, and
+/// never past `budget` bytes in all.
+fn stream_value(doc: &Document, stream: &Stream, budget: &mut usize) -> Stored {
+    let Some(raw) = ObjectGraph::stream_raw(doc, stream) else {
+        return Stored::Unreadable;
+    };
+    let Ok(mut decoder) = StreamDecoder::new(&stream.dict, raw) else {
+        return Stored::Unreadable;
+    };
+    let mut out = Vec::new();
+    loop {
+        if *budget == 0 {
+            return Stored::Unreadable;
+        }
+        let before = out.len();
+        let status = decoder.read(&mut out);
+        *budget = budget.saturating_sub(out.len().saturating_sub(before));
+        // Three bytes outlast any byte-order mark, so text already seen
+        // stays text whatever the rest of the stream does.
+        let seen = out.len() >= 3 && holds(&out) == Stored::Yes;
+        match status {
+            _ if seen => return Stored::Yes,
+            Ok(ReadStatus::More) => {}
+            Ok(ReadStatus::End) => return holds(&out),
+            Ok(_) => return Stored::Unreadable,
+            Err(_) => return Stored::Unreadable,
+        }
+    }
+}
+
+/// Text is present unless the bytes are empty or only a text-string
+/// byte-order mark (§7.9.2.2: UTF-16BE `FE FF`, and UTF-8 `EF BB BF` in
+/// ISO 32000-2). `FF FE` is not a PDF mark: it is two PDFDocEncoding
+/// characters, so it is text.
+fn holds(bytes: &[u8]) -> Stored {
+    let text = bytes
+        .strip_prefix(&[0xFE, 0xFF])
+        .or_else(|| bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]))
+        .unwrap_or(bytes);
+    if text.is_empty() {
+        Stored::No
+    } else {
+        Stored::Yes
+    }
 }
 
 #[cfg(test)]
