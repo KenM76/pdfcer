@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2011th filing) — `Pass 955.0` filed (pdfcraft `X191`): region export and redaction must not return `Ok` with outside content silently present
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 955.0` filed under *Next up*, IN FLIGHT. Source `X191` (read in full): `extract_region` can return `Ok` with content outside the rectangle when (1) a glyph or object box is non-finite (two `1e200` `cm` scales; `mark_bands` drops the whole drawn extent, NaN glyph boxes fail `RegionBox::intersects`), or (2) text/images sit in a soft-mask group, tiling cell or Type 3 proc, none of which the region or redaction path walks. Scope adds the same non-finite check in the shared redaction surgeon, the `has_residuals()` doc contract on `extract_region`, and CLI residual printing.
+- **Acceptance:** the request's three fixture cases plus a redaction-path non-finite glyph test, each shown failing with its fix removed. Cross-cutting cells ObjectKind text/image/path x region-export/redact stay `pass:955.0` until shipped.
+- Checked-and-holding per the request: composed `cm` at finite positions; hair-crossing glyphs.
+- Edited: `ROADMAP.md` (Next up head banner + item), `NEXT_SESSION.md` (In flight line, next free `956.0`), this log. `FEATURES.md`: untouched at filing, by instruction. Decisions: none new. Next free `956.0`.
+
 ## 2026-12-26 (2010th filing) — `Pass 953.0` shipped: font embed/unembed, DR promotion, Replace Text onto feature handles (crating, speed mode)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
