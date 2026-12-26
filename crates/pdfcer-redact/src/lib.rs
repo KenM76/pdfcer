@@ -95,14 +95,17 @@
     clippy::unimplemented
 )]
 mod decompose;
+mod gaps;
 mod geom;
 #[doc(hidden)]
 pub mod image;
 pub mod offpage;
+pub mod outside;
 mod overlay_trim;
 mod proof;
 #[doc(hidden)]
 pub mod quad_inset;
+mod shade;
 #[doc(hidden)]
 mod vector;
 pub mod verbs;
@@ -551,6 +554,17 @@ pub struct RedactionReport {
     /// removed under a retained mark and no overlay was drawn over it: the
     /// page shows the mark, not a false redaction.
     pub marks_retained: u64,
+    /// Glyphs, images and paths removed because their position could not be
+    /// computed: a composed `cm` overflowed `f64`, so the device box is not
+    /// finite. Such content cannot be shown to lie outside a region, so on a
+    /// page with a mark it is removed. Glyphs are also counted in
+    /// [`Self::glyphs_removed`], paths in [`Self::vector_paths_dropped`].
+    pub unplaced_removed: u64,
+    /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`,
+    /// ISO 32000-1 §11.6.5.2) shows text or images under a region. pdfcer
+    /// does not cut inside a soft-mask group, so this content was NOT
+    /// removed: the `soft_masks` carrier reads `DisclosedNotScrubbed`.
+    pub soft_masks_unredacted: u64,
     /// Per-carrier diligence status (§12.5.6.23's "all content" sweep).
     pub carriers: Vec<CarrierStatus>,
     /// The distinct redacted text strings, for the operator's review and
@@ -708,6 +722,8 @@ struct Surgeon<'a> {
     /// `(stream, MCID)` of every marked-content sequence with content
     /// removed inside it, for `redact_struct`.
     redacted_mcids: BTreeSet<(Option<ObjId>, i64)>,
+    /// Content not placed, and soft masks not cut ([`gaps`]).
+    gaps: gaps::Gaps,
 }
 
 /// The text-state fields saved/restored by `q`/`Q`, font included
@@ -763,6 +779,7 @@ struct SurgeryResult {
     replacement_text_stripped: u64,
     /// See [`Surgeon::redacted_mcids`].
     redacted_mcids: BTreeSet<(Option<ObjId>, i64)>,
+    gaps: gaps::Gaps,
 }
 
 impl<'a> Surgeon<'a> {
@@ -808,6 +825,7 @@ impl<'a> Surgeon<'a> {
             replacement_text_stripped: 0,
             stream_id: None,
             redacted_mcids: BTreeSet::new(),
+            gaps: gaps::Gaps::default(),
         }
     }
 
@@ -890,10 +908,8 @@ impl<'a> Surgeon<'a> {
             self.ctm.apply(0.0, 1.0),
             self.ctm.apply(1.0, 1.0),
         ];
-        let (min_x, min_y, max_x, max_y) = aabb(&corners);
-        self.regions
-            .iter()
-            .any(|r| r.intersects(min_x, min_y, max_x, max_y))
+        let b = aabb(&corners);
+        self.regions.iter().any(|r| gaps::meets(*r, b))
     }
 
     /// Set the text matrix and line matrix (`Td`/`TD`/`T*`/`Tm`).
@@ -1146,90 +1162,10 @@ impl<'a> Surgeon<'a> {
                 self.apply_clip();
                 self.path = PathRecord::default();
             }
-            // A shading paints the whole current clip. When the clip's box
-            // meets a region, a type 2–3 shading is cut by clipping the
-            // regions out; any other is an un-redacted residual.
-            b"sh" => {
-                let clip = self.clip_bbox.unwrap_or((
-                    f64::NEG_INFINITY,
-                    f64::NEG_INFINITY,
-                    f64::INFINITY,
-                    f64::INFINITY,
-                ));
-                let hit: Vec<RegionBox> = self
-                    .regions
-                    .iter()
-                    .filter(|r| {
-                        r.min_x < clip.2 && clip.0 < r.max_x && r.min_y < clip.3 && clip.1 < r.max_y
-                    })
-                    .copied()
-                    .collect();
-                if hit.is_empty() {
-                    return;
-                }
-                match self.cut_shading(op, buf, &hit) {
-                    Some(bytes) => {
-                        let (start, end) = op.byte_range();
-                        self.edits.push(Edit { start, end, bytes });
-                        self.shadings_cut += 1;
-                    }
-                    None => self.shadings_intersecting += 1,
-                }
-            }
+            b"sh" => self.shading_op(op, buf),
+            b"gs" => self.soft_mask_op(op),
             _ => {}
         }
-    }
-
-    /// The replacement for a type 2–3 `sh` whose clip meets `hit`: the
-    /// original operation inside `q … Q`, preceded by one even-odd clip per
-    /// region — an outer box (the clip box, or a large box when unclipped,
-    /// grown to cover the region) with the region as a hole, both mapped
-    /// into the current user space. Successive `W*` intersect (§8.5.4), so
-    /// the paint covers the current clip minus every region. `None` for
-    /// any other shading type, an unresolvable name, or a singular CTM.
-    fn cut_shading(
-        &self,
-        op: &crate::content::Operation<'_>,
-        buf: &[u8],
-        hit: &[RegionBox],
-    ) -> Option<Vec<u8>> {
-        let name = op.operands.first().and_then(|t| match &t.kind {
-            ContentTokenKind::Operand(o) => o.as_name(),
-            _ => None,
-        })?;
-        let shadings = self
-            .resources
-            .get(b"Shading")
-            .map(|o| self.doc.resolve(o))
-            .and_then(Object::as_dict)?;
-        let shading = match self.doc.resolve(shadings.get(name.as_bytes())?) {
-            Object::Dict(d) => d,
-            Object::Stream(st) => &st.dict,
-            _ => return None,
-        };
-        let kind = shading.get(b"ShadingType").and_then(Object::as_int)?;
-        if !matches!(kind, 2 | 3) {
-            return None;
-        }
-        let inv = vector::invert(self.ctm)?;
-        let (start, end) = op.byte_range();
-        let original = buf.get(start..end)?;
-        let (x0, y0, x1, y1) = self.clip_bbox.unwrap_or((-1.0e6, -1.0e6, 1.0e6, 1.0e6));
-        let mut out = b"q\n".to_vec();
-        for r in hit {
-            let outer = (
-                x0.min(r.min_x) - 1.0,
-                y0.min(r.min_y) - 1.0,
-                x1.max(r.max_x) + 1.0,
-                y1.max(r.max_y) + 1.0,
-            );
-            emit_box(&mut out, inv, outer);
-            emit_box(&mut out, inv, (r.min_x, r.min_y, r.max_x, r.max_y));
-            out.extend_from_slice(b"W* n\n");
-        }
-        out.extend_from_slice(original);
-        out.extend_from_slice(b"\nQ");
-        Some(out)
     }
 
     fn snapshot(&self) -> TextSnapshot {
@@ -1289,13 +1225,13 @@ impl<'a> Surgeon<'a> {
         };
         let end = op.operator.span.end();
         if self.path.dirty || end <= start {
-            // Count it only if it actually crosses a region.
-            if let Some((x0, y0, x1, y1)) = self.path.page_bbox()
-                && self
-                    .regions
+            // Count it only if it crosses a region, or cannot be placed.
+            let crosses = self.path.page_bbox().is_some_and(|(x0, y0, x1, y1)| {
+                self.regions
                     .iter()
                     .any(|r| r.min_x < x1 && x0 < r.max_x && r.min_y < y1 && y0 < r.max_y)
-            {
+            });
+            if crosses || !self.regions.is_empty() && gaps::path_unplaced(&self.path) {
                 self.vector_paths_intersecting += 1;
             }
             return;
@@ -1316,6 +1252,7 @@ impl<'a> Surgeon<'a> {
         if cut.clip_kept {
             self.vector_clips_kept += 1;
         }
+        self.gaps.unplaced += u64::from(cut.unplaced);
         self.edits.push(Edit {
             start,
             end,
@@ -1354,17 +1291,10 @@ impl<'a> Surgeon<'a> {
             trm.apply(0.0, GLYPH_BOX_ASCENT),
             trm.apply(w0, GLYPH_BOX_ASCENT),
         ];
-        let (min_x, min_y, max_x, max_y) = aabb(&corners);
-        // `Pass 286.0`: the INDEX of the first region this glyph lands in,
-        // not merely whether it lands in one. The index is what lets removed
-        // text be grouped per MARK instead of per show operator -- see
-        // `Surgeon::removed_by_region`. `position` rather than `any` is the
-        // whole change; the predicate is identical.
-        let hit = self
-            .regions
-            .iter()
-            .position(|r| r.intersects(min_x, min_y, max_x, max_y));
-        (tx, hit)
+        // The INDEX of the first region this glyph lands in, so removed text
+        // is grouped per mark (`Surgeon::removed_by_region`); a glyph that
+        // cannot be placed lands in `gaps::UNPLACED`.
+        (tx, gaps::hit(self.regions, aabb(&corners)))
     }
 
     /// `Tj`/`'`/`"`: a single show string. Build an advance-preserving
@@ -1508,7 +1438,7 @@ impl<'a> Surgeon<'a> {
                     .entry(region)
                     .or_default()
                     .push_str(&chars);
-                self.glyphs_removed += 1;
+                self.count_removed(region);
             } else {
                 // flush any pending removed run as a compensating advance
                 if removed_tx != 0.0 {
@@ -1663,6 +1593,7 @@ fn redact_page_content(
         estimated_fonts: surgeon.estimated_fonts,
         replacement_text_stripped: surgeon.replacement_text_stripped,
         redacted_mcids: surgeon.redacted_mcids,
+        gaps: surgeon.gaps,
     }
 }
 
@@ -2154,7 +2085,7 @@ pub fn apply_redactions_with(
                 .boxes
                 .iter()
                 .zip(red.box_marks.iter())
-                .filter(|(rb, _)| rb.intersects(bx0, by0, bx1, by1))
+                .filter(|(rb, _)| gaps::meets(**rb, (bx0, by0, bx1, by1)))
                 .map(|(_, m)| *m)
                 .collect();
             for mark in &touching {
@@ -2185,10 +2116,11 @@ pub fn apply_redactions_with(
         if red.redact_ids.is_empty() {
             continue; // every mark on this page was retained
         }
+        report.unplaced_removed += gaps::unplaced_images(all.iter().map(|t| t.2), &red.boxes);
         // Count this page's marked placements per image, for copy-on-write.
         for &(_, _, hit) in &all {
             if let ImageSource::XObject { id: Some(id), .. } = &hit.source
-                && (image::wholly_covered(hit.ctm, &red.boxes)
+                && (gaps::covers_whole(hit.ctm, &red.boxes)
                     || red.boxes.iter().any(|r| hit_covers(hit, *r)))
             {
                 *covered.entry(*id).or_insert(0) += 1;
@@ -2269,7 +2201,7 @@ pub fn apply_redactions_with(
             report.note(note);
         }
 
-        let result = redact_page_content(
+        let mut result = redact_page_content(
             doc,
             &page.resources,
             &red.boxes,
@@ -2297,7 +2229,7 @@ pub fn apply_redactions_with(
             };
             let bound = form::materialise(
                 doc,
-                result.form_rewrites,
+                std::mem::take(&mut result.form_rewrites),
                 &mut alloc_,
                 &mut dirty,
                 &mut forms_made,
@@ -2314,14 +2246,7 @@ pub fn apply_redactions_with(
                 report.note(note);
             }
         }
-        report.vector_paths_intersecting += result.vector_paths_intersecting;
-        report.vector_paths_cut += result.vector_paths_cut;
-        report.vector_paths_dropped += result.vector_paths_dropped;
-        report.vector_clips_kept += result.vector_clips_kept;
-        report.shadings_intersecting += result.shadings_intersecting;
-        report.shadings_cut += result.shadings_cut;
-        estimated_fonts.extend(result.estimated_fonts);
-        report.glyphs_removed += result.glyphs_removed;
+        estimated_fonts.extend(std::mem::take(&mut result.estimated_fonts));
         for (stream, mcid) in &result.redacted_mcids {
             struct_items.insert((red.page_id, *stream, *mcid));
         }
@@ -2332,34 +2257,7 @@ pub fn apply_redactions_with(
             ));
         }
         report.show_operators_edited += result.ops_edited;
-        // `Pass 286.0`: publish the text a MARK covered, not the text one
-        // show operator carried.
-        //
-        // `red.box_marks` maps region index -> the `/Redact` annotation that
-        // contributed that region, so several quads of one mark fold into one
-        // string. A producer drawing one glyph per `Tj` used to yield
-        // `["3", ".", "5", " ", "T", "Y", "P"]`; it now yields `["3.5 TYP"]`.
-        //
-        // ⚠ THREE CONSUMERS read this field and they are not independent:
-        // the consuming shell's absence proof greps the output for each
-        // entry; `carrier_info` and `residual_sweep` both derive matching
-        // evidence from it (`redaction_evidence`). Joining makes every one of
-        // them STRICTLY better -- longer strings match more precisely and
-        // clear the 4-character floor that single glyphs never could -- which
-        // is why this is safe to change under all three at once. A change
-        // that SPLIT entries would not be.
-        let mut per_mark: BTreeMap<ObjId, String> = BTreeMap::new();
-        for (region, text) in result.removed_by_region {
-            let Some(mark) = red.box_marks.get(region) else {
-                continue;
-            };
-            per_mark.entry(*mark).or_default().push_str(&text);
-        }
-        for (_, t) in per_mark {
-            if !t.is_empty() && !report.redacted_text.contains(&t) {
-                report.redacted_text.push(t);
-            }
-        }
+        gaps::fold(&mut report, &mut result, &red.box_marks);
 
         // Rewrite the FIRST content object with the redacted+overlay bytes;
         // empty the rest. (Content streams are File-provenance, never in an
@@ -2575,7 +2473,7 @@ pub fn apply_redactions_with(
         };
         form::retire_originals(doc, &forms_made, &uses, &mut alloc_, &mut dirty);
     }
-    form::disclose(form_tally, &mut report);
+    gaps::disclose(form_tally, &mut report);
     carrier_detect_disclose(doc, images_seen, &mut report);
     structure::strip_replacement_text(doc, &struct_items, &mut dirty, &mut report);
 

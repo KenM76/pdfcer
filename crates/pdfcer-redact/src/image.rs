@@ -1208,7 +1208,7 @@ pub(crate) fn plan_page(
             bx1 - bx0,
             by1 - by0
         );
-        let whole = wholly_covered(hit.ctm, regions);
+        let whole = crate::gaps::covers_whole(hit.ctm, regions);
         match &hit.source {
             ImageSource::Inline { params, data } => {
                 if whole {

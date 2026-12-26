@@ -31,6 +31,18 @@
 //! are destroyed. Content wholly inside keeps its exact position; its streams
 //! are re-serialized, annotations are burned into content, and a clipping
 //! path that crosses the edge is kept whole ([`RegionReport::clips_kept`]).
+//! Content whose position overflows `f64` (a composed `cm` too large to
+//! compute) cannot be shown to lie inside, so it is removed
+//! ([`RegionReport::unplaced_removed`]).
+//!
+//! # What is not cut
+//!
+//! Soft-mask groups (`/ExtGState /SMask /G`), tiling-pattern cells and
+//! Type 3 glyph procedures are kept whole. When one of them shows text or
+//! an image anywhere outside the rectangle the report says so
+//! ([`RegionReport::soft_masks_kept`], [`RegionReport::pattern_cells_kept`],
+//! [`RegionReport::type3_procs_kept`]) and [`RegionReport::has_residuals`]
+//! is true.
 
 #![forbid(unsafe_code)]
 #![deny(
@@ -58,12 +70,12 @@ use pdfcer_model::content::ContentError;
 use pdfcer_model::document::{DocError, Document};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
-use pdfcer_model::page_tree::Rect;
+use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_model::view::DocumentView;
 use pdfcer_model::writer::{SaveOptions, WriteError};
 use pdfcer_pageops::{AssembleOptions, OutlinePolicy, PageOpError, assemble};
 use pdfcer_redact::{
-    RedactError, RedactOptions, RedactionReport, ResidualScope, apply_redactions_with,
+    RedactError, RedactOptions, RedactionReport, ResidualScope, apply_redactions_with, outside,
 };
 use pdfcer_vector::annot_outcome::AnnotFlattenOutcome;
 use pdfcer_vector::verbs::region::frame::{frame as frame_page, strip_annots};
@@ -366,6 +378,7 @@ fn absorb(report: &mut RegionReport, r: &RedactionReport) -> Result<(), RegionEr
     report.images_removed = r.images_removed;
     report.shadings_cut = r.shadings_cut;
     report.shadings_uncut = r.shadings_intersecting;
+    report.unplaced_removed = r.unplaced_removed;
     // The bands lie outside the new MediaBox, so their unmarked interior is
     // by design; the redactor's "no visible mark" warning would mislead.
     let straddling = report.forms_kept_straddling > 0;
@@ -374,8 +387,48 @@ fn absorb(report: &mut RegionReport, r: &RedactionReport) -> Result<(), RegionEr
             .iter()
             .filter(|n| straddling || !n.contains("form XObject overlaps"))
             .filter(|n| !n.contains("left TRANSPARENT"))
+            // The region census below reports soft masks against the region.
+            .filter(|n| !n.contains("/SMask /G) show"))
             .cloned(),
     );
+    Ok(())
+}
+
+/// Count what the cut page keeps whole that shows text or images outside
+/// `rect`, each a residual with a note.
+fn census_outside(
+    report: &mut RegionReport,
+    doc: &Document,
+    rect: Rect,
+) -> Result<(), RegionError> {
+    let pages = page_tree::pages(doc).map_err(PageOpError::from)?;
+    let page = pages.first().ok_or(PageOpError::NoPages)?;
+    let c = outside::census(doc, page, rect);
+    report.soft_masks_kept = c.soft_masks;
+    report.pattern_cells_kept = c.pattern_cells;
+    report.type3_procs_kept = c.type3_procs;
+    if c.soft_masks > 0 {
+        report.notes.push(format!(
+            "{} soft mask(s) (/ExtGState /SMask /G) show text or images outside the region; \
+             pdfcer does not cut inside a soft-mask group, so that content is still in the file",
+            c.soft_masks
+        ));
+    }
+    if c.pattern_cells > 0 {
+        report.notes.push(format!(
+            "{} tiling pattern(s) kept on the page have a cell that shows text or images; \
+             pdfcer does not cut inside a pattern cell, so that content is still in the file",
+            c.pattern_cells
+        ));
+    }
+    if c.type3_procs > 0 {
+        report.notes.push(format!(
+            "{} Type 3 font(s) kept on the page have a glyph procedure that shows text or \
+             images; pdfcer does not cut inside a glyph procedure, so that content is still in \
+             the file",
+            c.type3_procs
+        ));
+    }
     Ok(())
 }
 
@@ -390,6 +443,11 @@ fn absorb(report: &mut RegionReport, r: &RedactionReport) -> Result<(), RegionEr
 /// what happens to content crossing the edge.
 ///
 /// `export_svg_view` / `export_emf_view` on the result draw the same page.
+///
+/// `Ok` does not by itself mean nothing outside `rect` survives: callers
+/// must check [`RegionReport::has_residuals`] and show
+/// [`RegionReport::notes`] when it is true (content crossing the edge that
+/// could not be cut, and the uncut containers listed in the module docs).
 ///
 /// # Errors
 ///
@@ -427,7 +485,9 @@ pub fn extract_region<H: RegionHost>(
         &options,
     )?;
     absorb(&mut report, &redaction)?;
-    let finished = strip_annots(Document::from_bytes(cut)?)?;
+    let cut = Document::from_bytes(cut)?;
+    census_outside(&mut report, &cut, rect)?;
+    let finished = strip_annots(cut)?;
     let doc = Document::from_bytes(finished)?;
     let (bytes, _) = assemble(&[doc.view()], &[(0, 0)], &copy_options())?;
     Ok((bytes, report))

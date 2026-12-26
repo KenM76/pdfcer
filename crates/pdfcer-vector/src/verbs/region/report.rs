@@ -105,6 +105,20 @@ pub struct RegionReport {
     pub shadings_cut: u64,
     /// Shadings crossing the edge that could not be cut (a residual).
     pub shadings_uncut: u64,
+    /// Glyphs, images and paths removed because their position overflowed
+    /// (`f64` could not hold the composed `cm`); counted again in the
+    /// glyph and path totals.
+    pub unplaced_removed: u64,
+    /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`) shows
+    /// text or images outside the region; the group is kept whole (a
+    /// residual).
+    pub soft_masks_kept: u64,
+    /// Tiling patterns kept on the page whose cell shows text or images
+    /// (a residual: a cell is never cut).
+    pub pattern_cells_kept: u64,
+    /// Type 3 fonts kept on the page whose glyph procedures show text or
+    /// images (a residual: a procedure is never cut).
+    pub type3_procs_kept: u64,
     /// `/TrimBox`, `/BleedBox` or `/ArtBox` entries clamped to the region or
     /// removed because they lay outside it.
     pub boxes_clamped: usize,
@@ -138,14 +152,26 @@ impl RegionReport {
             images_removed: 0,
             shadings_cut: 0,
             shadings_uncut: 0,
+            unplaced_removed: 0,
+            soft_masks_kept: 0,
+            pattern_cells_kept: 0,
+            type3_procs_kept: 0,
             boxes_clamped: 0,
             notes: Vec::new(),
         }
     }
 
-    /// Whether anything outside the region may survive in the output.
+    /// Whether anything outside the region may survive in the output: a
+    /// path, shading or form crossing the edge that could not be cut, or a
+    /// soft mask, tiling-pattern cell or Type 3 procedure that shows text
+    /// or images. [`Self::notes`] names each.
     #[must_use]
     pub fn has_residuals(&self) -> bool {
-        self.paths_uncut > 0 || self.shadings_uncut > 0 || self.forms_kept_straddling > 0
+        self.paths_uncut > 0
+            || self.shadings_uncut > 0
+            || self.forms_kept_straddling > 0
+            || self.soft_masks_kept > 0
+            || self.pattern_cells_kept > 0
+            || self.type3_procs_kept > 0
     }
 }

@@ -55,8 +55,8 @@ pub(super) struct FormScope {
     /// Descend into forms. Off for the image census, which needs only the
     /// page's own placements.
     pub(super) descend: bool,
-    depth: usize,
-    active: Vec<u32>,
+    pub(super) depth: usize,
+    pub(super) active: Vec<u32>,
     pub(super) rewrites: Vec<FormRewrite>,
     pub(super) tally: FormTally,
     /// Image placements found inside forms at any depth, for the census.
@@ -103,7 +103,7 @@ impl FormTally {
 }
 
 /// The form's `/Matrix`, identity when absent or malformed.
-fn form_matrix(doc: &Document, dict: &Dict) -> Mat {
+pub(super) fn form_matrix(doc: &Document, dict: &Dict) -> Mat {
     let nums: Vec<f64> = doc
         .resolve(dict.get(b"Matrix").unwrap_or(&Object::Null))
         .as_array()
@@ -127,8 +127,12 @@ fn form_matrix(doc: &Document, dict: &Dict) -> Mat {
 }
 
 /// The form's `/BBox` mapped to page space through `placement`, or `None`
-/// when it is absent or malformed (treated as unbounded).
-fn page_extent(doc: &Document, dict: &Dict, placement: Mat) -> Option<(f64, f64, f64, f64)> {
+/// when it is absent, malformed or not finite (treated as unbounded).
+pub(super) fn page_extent(
+    doc: &Document,
+    dict: &Dict,
+    placement: Mat,
+) -> Option<(f64, f64, f64, f64)> {
     let nums: Vec<f64> = doc
         .resolve(dict.get(b"BBox")?)
         .as_array()?
@@ -144,14 +148,18 @@ fn page_extent(doc: &Document, dict: &Dict, placement: Mat) -> Option<(f64, f64,
         placement.apply(*x0, *y1),
         placement.apply(*x1, *y1),
     ];
-    Some(aabb(&corners))
+    let b = aabb(&corners);
+    [b.0, b.1, b.2, b.3]
+        .iter()
+        .all(|v| v.is_finite())
+        .then_some(b)
 }
 
 type BoxF = (f64, f64, f64, f64);
 
 /// The painted area: the extent within the clip. `Some(None)` is
 /// unbounded; `None` paints nothing.
-fn visible(clip: Option<BoxF>, extent: Option<BoxF>) -> Option<Option<BoxF>> {
+pub(super) fn visible(clip: Option<BoxF>, extent: Option<BoxF>) -> Option<Option<BoxF>> {
     let b = match (clip, extent) {
         (None, None) => return Some(None),
         (Some(b), None) | (None, Some(b)) => b,
@@ -160,7 +168,8 @@ fn visible(clip: Option<BoxF>, extent: Option<BoxF>) -> Option<Option<BoxF>> {
     (b.0 <= b.2 && b.1 <= b.3).then_some(Some(b))
 }
 
-fn meets_any(regions: &[RegionBox], area: Option<BoxF>) -> bool {
+/// Whether the form area `area` (None: unbounded) meets any region.
+pub(super) fn meets_any(regions: &[RegionBox], area: Option<BoxF>) -> bool {
     match area {
         None => !regions.is_empty(),
         Some((x0, y0, x1, y1)) => regions.iter().any(|r| r.intersects(x0, y0, x1, y1)),
@@ -243,7 +252,7 @@ impl<'a> Surgeon<'a> {
 
     /// Start a form's surgeon in the state in effect at the `Do` (§8.10.1:
     /// the form inherits the graphics state, text state included).
-    fn inherit<'p: 'a>(
+    pub(super) fn inherit<'p: 'a>(
         &mut self,
         parent: &Surgeon<'p>,
         placement: Mat,
@@ -293,6 +302,7 @@ impl<'a> Surgeon<'a> {
         self.vector_clips_kept += child.vector_clips_kept;
         self.shadings_intersecting += child.shadings_intersecting;
         self.shadings_cut += child.shadings_cut;
+        self.gaps.absorb(child.gaps);
         self.estimated_fonts.extend(child.estimated_fonts);
         self.forms.tally.absorb(child.forms.tally);
         self.forms.images.append(&mut child.forms.images);

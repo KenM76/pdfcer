@@ -3345,6 +3345,12 @@ name), **`shadings_cut`** (`Pass 415.0`: axial/radial `sh` wrapped in a
 region-excluding `W*` clip; the `shadings` carrier reads `Scrubbed` when every
 crossing shading was cut),
 **`residual_matches_left`** (`Pass 310.0`), **`content_streams_decoupled`**,
+**`unplaced_removed`** (glyphs, images and paths whose position overflowed
+`f64` — a composed `cm` too large — are removed on a page with a mark: a
+position that cannot be computed cannot be shown to lie outside),
+**`soft_masks_unredacted`** (`gs` operations whose soft-mask group shows text
+or images under a region; the group is not cut, so the `soft_masks` carrier
+reads `DisclosedNotScrubbed` and `has_disclosed_residuals()` is true),
 `carriers: Vec<CarrierStatus>`, `redacted_text`, `notes`; plus
 `has_disclosed_residuals()` and **`has_unscrubbed_matches()`**.
 
@@ -6396,14 +6402,22 @@ fields are:
 | Layers | `layers_hidden`, `layers_kept`, `layer_content_removed` |
 | Flattening and removal | `fields_flattened`, `widgets_flattened`, `annotations_flattened`, `ce_dimensions_flattened`, `annotations_removed` |
 | Forms | `forms_inlined`, `forms_dropped`, `forms_kept_straddling` |
-| Cutting | `glyphs_removed`, `paths_cut`, `paths_dropped`, `paths_uncut`, `clips_kept`, `images_cleared`, `images_removed`, `shadings_cut`, `shadings_uncut` |
+| Cutting | `glyphs_removed`, `paths_cut`, `paths_dropped`, `paths_uncut`, `clips_kept`, `images_cleared`, `images_removed`, `shadings_cut`, `shadings_uncut`, `unplaced_removed` |
+| Kept whole | `soft_masks_kept`, `pattern_cells_kept`, `type3_procs_kept` |
 | Boxes | `boxes_clamped` |
 | Notes | `notes` |
 
-`has_residuals()` is true when something outside the rect may survive: an
-uncut path or shading, or a crossing form that could not be inlined (one
-with `/Group`, with `/OC`, or with an inline image that names a colour
-space). Show it.
+`Ok` alone does not mean nothing outside the rect survives: **callers must
+check `has_residuals()`** and show `notes` when it is true. It is true when
+something outside the rect may survive: an uncut path or shading; a
+crossing form that could not be inlined (one with `/Group`, with `/OC`, or
+with an inline image that names a colour space); a soft-mask group
+(`/ExtGState /SMask /G`) that shows text or images outside the rect
+(`soft_masks_kept`); a tiling pattern whose cell shows text or images
+(`pattern_cells_kept`); or a Type 3 font whose glyph procedures do
+(`type3_procs_kept`). None of those three is cut. Content whose position
+overflows `f64` (a composed `cm` too large) is removed, counted in
+`unplaced_removed`, and is not a residual.
 
 **Errors** (`RegionError`, `#[non_exhaustive]`):
 

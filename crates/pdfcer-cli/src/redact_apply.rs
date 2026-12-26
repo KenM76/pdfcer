@@ -219,6 +219,11 @@ fn print_redaction_report(report: &RedactionReport, scope: ResidualScopeArg, out
         report.shadings_cut,
         report.shadings_intersecting,
     );
+    // Content that could not be placed is removed; soft masks are not cut.
+    println!(
+        "  unplaced_removed={} soft_masks_unredacted={}",
+        report.unplaced_removed, report.soft_masks_unredacted,
+    );
     print_sweep_and_notes(report, scope);
 }
 
