@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-25 (2006th filing) — `Pass 946.3` shipped: preflight, PDF/A, optimize, import and deskew verbs onto feature handles (decision 236)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 946.3` shipped, merge `f471f5e4` (10 commits `906bc4bb` ... `a490c5ea`, listed in ROADMAP): verbs moved to `OptimizeView/Mut`, `DeskewMut`, `ImportMut`, `Preflight/Mut`, `PdfaMut` and the settings/output handles; 87 forwarders (from 56); two host methods added (`DeskewHost::largest_page_image`, `PlaceHost::on_layer_if`). Core production lines 12,462 (from 13,305). Tests failed 0; clippy and gates clean. **The 946.x move series is complete.**
+- **Speed mode:** one worker A/B, 40 cases, 0 mismatches; `place_page_artwork` / `place_page_content` not CLI-exercised. 33 GUI rows appended to `note_X166_editsession_facade_handles.md`.
+- **Owed (carried):** `add_image`, `unshare_form`, `clear_page_content`, `import_editable`, `ARCHITECTURE.md` §3/§4 alias text.
+- Edited: `ROADMAP.md` (Shipped; 946.3 left Next up; 947.x status), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none new. Next: `947.x`, gated on GUI `reply_X166_migrated_<handle>.md`.
+
 ## 2026-12-25 (2005th filing) — `Pass 946.2` shipped: forms and page-stamping verbs onto feature handles (decision 236)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

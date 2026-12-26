@@ -116,6 +116,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 946.3 — preflight, PDF/A, optimize, import and deskew verbs move onto feature handles; old names become deprecated forwarders — SHIPPED merge `f471f5e4`, 2026-12-25 (2006th filing; decision 236; facade redesign, no capability; completes the 946.x move series)
+
+**Verdict.** Additive plus deprecations, no behaviour change. Moved: optimize -> `OptimizeView` / `OptimizeMut`; deskew, upscale, replace-image -> `DeskewMut`; EMF / SVG / page-artwork placing -> `ImportMut`; preflight fixup, PDF/UA, PDF/X -> `Preflight` / `PreflightMut`; PDF/A conversion -> `PdfaMut`; xmp-sync and RC4-append settings -> the settings / output handles. Old names are deprecated forwarders (`check-forwarders`: **87**, from 56). Two narrow host methods added: `DeskewHost::largest_page_image`, `PlaceHost::on_layer_if`. No new crate dependencies. `xc: none "facade restructure, no behaviour change"`; `FEATURES.md` untouched.
+- **Commits** (engineer-reported, branch `p9463`): `906bc4bb` optimize; `9242f53a` deskew / upscale / replace-image; `3a749983` EMF / SVG / page-artwork placing; `fecd3a38` preflight fixup, PDF/UA, PDF/X; `9ae9ac60` PDF/A, xmp-sync, RC4-append; `8b4c7eda` in-repo callers migrated; `e23debe9` `docs/core-api`; `d2cd005b` baseline lowered; `e94d30d1` rustfmt; `a490c5ea` fixup undo fold routed through `fold::coalesce` (session-write-path gate); merge `f471f5e4`.
+- **No move needed:** xfa (lives on `FormsMut`), threed and outline (already handles).
+- **Not moved (stay in core):** `import_editable` + `EditableSource`; `PdfaHost` and the private `pdfa_*` helpers. `place_page_artwork` on the handle returns the import crate's `StampedPage`; the core forwarder still returns `PlacedArtwork`; one test assertion on `resources_renamed` (always 0) dropped.
+- **Numbers:** core production lines **12,462** at `f471f5e4` (`check-crate-size`; 13,305 at `946.2` = -843). Public `EditSession` methods counted by `check-core-api-verbs`: 176 (`docs/core-api/index.md` updated, clauses cited 397). `EditSession` inherent-method baseline 187.
+- **Speed mode:** one worker A/B, 40 cases base vs head release CLI, 0 mismatches (preflight with and without fix, to-pdfa, convert-pdfx, validate/fix-pdfua, optimize incl. image settings and target-size, deskew, upscale, replace-image, add-svg, add-emf, xfa-layout, 3d-list/embed, outline commands, refusals). NOT CLI-exercised: `place_page_artwork`, `place_page_content`.
+- **Verification** (engineer-reported; this role checked no git): merged tree clippy `--workspace --all-targets --all-features -D warnings` clean; `cargo test --workspace --all-features` 0 failed; gates clean: code-structure, forwarders (87), crate-layering, public-fns-documented, cross-cutting, session-write-path, core-api-verbs.
+- **GUI:** 33 rows appended to `D:/Dev/FeatureRequests/pdfcer-gui/note_X166_editsession_facade_handles.md` before merge.
+- **Still owed:** `add_image` (needs a vector -> import edge), `unshare_form`, `clear_page_content`, `import_editable`, the `ARCHITECTURE.md` §3/§4 handle-alias text.
+
 ### Pass 946.2 — forms and page-stamping verbs move onto feature handles; old names become deprecated forwarders — SHIPPED merge `78c80f48`, 2026-12-25 (2005th filing; decision 236; facade redesign, no capability)
 
 **Verdict.** Additive plus deprecations, no behaviour change. 12 verbs moved. `forms()`: `reset_preview`, `adopt_preview`, `fill_refusal`, `flatten_refusal`, `deletion_refusal`, `rename_refusal`. `forms_mut()`: `purge_password_values`, `regenerate_appearances`. `page_ops_mut()`: `stamp_bates`, `remove_bates`, `stamp_running_text`, `add_printer_marks`. Old names are one-line `#[deprecated(since = "0.202.0")]` forwarders (`check-forwarders`: 56 = 44 + 12). `FormsHost` gained a required `plan_adopt_preview(&self)` (core implements). No new dependencies, no manifest change. `xc: none "facade restructure, no behaviour change"`; `FEATURES.md` untouched.
@@ -3534,17 +3546,11 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 - **API effect:** none (paths, names, `EditError` variants unchanged).
 - **Accept when:** A/B harness identical; public-API diff for core empty apart from struct -> alias, feature crates additions only; new test `error_variant_identity` (each moved error maps to the same variant); `check-crate-layering.py` reports no new edges; wasm32 `cargo check` passes on core and render; `cargo tree -p pdfcer-core` / `-p pdfcer-render` show no GUI deps; fuzz build, render parity, read-only GUI check and full gates pass.
 
-### Pass 946.3 — the remaining `edit/*` EditSession verbs move to handles
-
-- **Status (2005th filing):** `946.0`, `946.1`, `946.2` shipped. `946.3` is IN FLIGHT (speed mode). Left on the session: `set_rc4_append`, `set_xmp_sync`, `document_language`, `convert_to_pdfa*`, `convert_to_pdfx`, `validate_pdfua`, `fix_pdfua`; from `946.2`: Xfa verbs, `unshare_form`, `clear_page_content`, `place_page_artwork`, `place_page_content`. Still owed from `946.1`: `add_image` (needs a vector -> import layering edge).
-- **Batches:** (`946.1`, `946.2` shipped); `946.3` preflight, pdfa, optimize, import, deskew, xfa, threed, outline.
-- **Scope:** public verbs move to their feature crate's handle, with deprecated forwarders; private and `pub(crate)` helpers become Host methods or stay in core; Host impls stay in core; large bodies (`pdfa_convert.rs`, `redact_handle/search.rs`) move into their crate's `verbs` module.
-- **GUI:** per-batch appendix to the `946.0` note, filed before the batch merges.
-- **API effect:** additive plus deprecations.
-- **Accept when:** the same checks as `946.0`.
+> `Pass 946.3` SHIPPED and has left this section (2006th filing, merge `f471f5e4`; full entry at the top of *Shipped*); the 946.x move series is complete. **Owed from it:** `add_image` (vector -> import edge), `unshare_form`, `clear_page_content`, `import_editable`, `ARCHITECTURE.md` §3/§4 handle-alias text.
 
 ### Pass 947.x — forwarder removal, one feature per GUI reply
 
+- **Status (2006th filing):** NEXT, but GATED on the GUI: nothing starts until a `reply_X166_migrated_<handle>.md` arrives.
 - **Scope:** delete a feature's forwarders only after `reply_X166_migrated_<handle>.md` arrives (decision 234 item 3a); never on a timer. Each removal lowers the `EditSession` baseline entry. Final step: delete the type entry once at or under 50; delete the `edit.rs` file entry once under 800 (already after `945.1`); set `edit_session_method_budget` to 49.
 - **API effect:** breaking, only for paths the GUI has reported migrated.
 - **Accept when:** a read-only deprecation grep over the GUI tree finds 0 and the GUI builds with zero warnings from core paths.
