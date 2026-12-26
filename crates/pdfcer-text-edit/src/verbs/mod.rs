@@ -16,6 +16,7 @@ pub mod format_batch;
 pub mod handle;
 pub mod host;
 pub mod preview;
+pub mod redact_handle;
 pub mod redact_mark;
 pub mod replace;
 pub mod run_format;

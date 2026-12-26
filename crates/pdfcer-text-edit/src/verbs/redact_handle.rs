@@ -1,9 +1,50 @@
-//! Marking redactions from a text search or a pattern.
+//! The redaction handle's search verbs, generic over the session host:
+//! `pdfcer_core::edit::RedactionsMut` wraps this over `EditSession`.
+//!
+//! Marking and applying live on the handle in
+//! `pdfcer_redact::verbs::redact_handle`; this wrapper adds the verbs that
+//! need the text extractor, which depends on `pdfcer-redact`.
 
-use super::RedactionsMut;
-use crate::edit::*;
+use crate::search::{RedactionMarking, TextSearchOptions};
+use crate::verbs::redact_mark::RedactMarkError;
+use pdfcer_forms::annot_author::RedactAppearance;
+use pdfcer_model::object::ObjId;
+use pdfcer_redact::verbs::redact_handle::{RedactHost, RedactionsMut as Handle};
 
-impl RedactionsMut<'_> {
+/// Redaction edits over a mutable borrow of the host, with the search and
+/// pattern marking verbs; dereferences to the generic redaction handle.
+#[derive(Debug)]
+pub struct RedactionsMut<'a, H> {
+    inner: Handle<'a, H>,
+}
+
+impl<'a, H> RedactionsMut<'a, H> {
+    /// The redaction edits over `session`.
+    pub const fn new(session: &'a mut H) -> Self {
+        Self {
+            inner: Handle::new(session),
+        }
+    }
+}
+
+impl<'a, H> std::ops::Deref for RedactionsMut<'a, H> {
+    type Target = Handle<'a, H>;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+
+impl<H> std::ops::DerefMut for RedactionsMut<'_, H> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.inner
+    }
+}
+
+impl<H> RedactionsMut<'_, H>
+where
+    H: RedactHost,
+    H::Error: From<RedactMarkError>,
+{
     /// Mark every occurrence of `query` in the document's extracted text
     /// for redaction (search-and-redact). Returns the created
     /// `/Redact` mark ids.
@@ -15,24 +56,23 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// [`EditError::TextExtraction`] if the document's text cannot be
-    /// extracted, plus the guards of [`redaction_mut().add_redaction`](crate::edit::EditSession::redaction_mut).
+    /// `EditError::TextExtraction` if the document's text cannot be
+    /// extracted, plus the guards of `redaction_mut().add_redaction`.
     pub fn mark_redactions_by_search(
         &mut self,
         query: &str,
         case_insensitive: bool,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let this = &mut *self.session;
+    ) -> Result<Vec<ObjId>, H::Error> {
         if query.is_empty() {
             return Ok(Vec::new());
         }
-        this.redaction_mut().mark_redactions_by_search_with(
+        self.mark_redactions_by_search_with(
             query,
             &TextSearchOptions::default().with_case_insensitive(case_insensitive),
         )
     }
 
-    /// [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut), with the full
+    /// `redaction_mut().mark_redactions_by_search`, with the full
     /// [`TextSearchOptions`] — whole-word matching in particular.
     ///
     /// # Why the options are shared with Find
@@ -43,27 +83,26 @@ impl RedactionsMut<'_> {
     ///
     /// # This is still literal matching
     ///
-    /// Like [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut) and unlike
-    /// [`text_mut().find_text`](crate::edit::EditSession::text_mut), `query` is taken **literally**: `#`
+    /// Like `redaction_mut().mark_redactions_by_search` and unlike
+    /// `text_mut().find_text`, `query` is taken **literally**: `#`
     /// and `?` are ordinary characters here.
     /// `redaction_mut().mark_redactions_by_pattern` is the wildcard verb.
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn mark_redactions_by_search_with(
         &mut self,
         query: &str,
         options: &TextSearchOptions,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let this = &mut *self.session;
+    ) -> Result<Vec<ObjId>, H::Error> {
         if query.is_empty() {
             return Ok(Vec::new());
         }
-        this.redaction_mut().mark_redactions_by_search_styled(
+        self.mark_redactions_by_search_styled(
             query,
             options,
-            &pdfcer_forms::annot_author::RedactAppearance::default(),
+            &RedactAppearance::default(),
         )
     }
 
@@ -78,16 +117,16 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn mark_redactions_by_search_styled(
         &mut self,
         query: &str,
         options: &TextSearchOptions,
-        appearance: &pdfcer_forms::annot_author::RedactAppearance,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let this = &mut *self.session;
+        appearance: &RedactAppearance,
+    ) -> Result<Vec<ObjId>, H::Error> {
+        let this = &mut *self.inner.session;
         Ok(
-            pdfcer_text_edit::verbs::redact_mark::mark_by_search(this, query, options, appearance)?
+            crate::verbs::redact_mark::mark_by_search(this, query, options, appearance)?
                 .created,
         )
     }
@@ -134,11 +173,11 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```ignore
     /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
     /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) -> Result<(), Box<dyn std::error::Error>> {
@@ -163,12 +202,11 @@ impl RedactionsMut<'_> {
         &mut self,
         query: &str,
         options: &TextSearchOptions,
-    ) -> Result<RedactionMarking, EditError> {
-        let this = &mut *self.session;
-        this.redaction_mut().search_and_mark_redactions_styled(
+    ) -> Result<RedactionMarking, H::Error> {
+        self.search_and_mark_redactions_styled(
             query,
             options,
-            &pdfcer_forms::annot_author::RedactAppearance::default(),
+            &RedactAppearance::default(),
         )
     }
 
@@ -177,15 +215,15 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn search_and_mark_redactions_styled(
         &mut self,
         query: &str,
         options: &TextSearchOptions,
-        appearance: &pdfcer_forms::annot_author::RedactAppearance,
-    ) -> Result<RedactionMarking, EditError> {
-        let this = &mut *self.session;
-        Ok(pdfcer_text_edit::verbs::redact_mark::mark_by_search(
+        appearance: &RedactAppearance,
+    ) -> Result<RedactionMarking, H::Error> {
+        let this = &mut *self.inner.session;
+        Ok(crate::verbs::redact_mark::mark_by_search(
             this, query, options, appearance,
         )?)
     }
@@ -196,25 +234,24 @@ impl RedactionsMut<'_> {
     /// when requested). Example: `###-##-####` marks US-SSN-shaped runs.
     ///
     /// The fuzzy-never-sneaky sibling of
-    /// [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut): it authors reviewable
+    /// `redaction_mut().mark_redactions_by_search`: it authors reviewable
     /// marks, never a silent removal.
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn mark_redactions_by_pattern(
         &mut self,
         pattern: &str,
         case_insensitive: bool,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let this = &mut *self.session;
+    ) -> Result<Vec<ObjId>, H::Error> {
         if pattern.is_empty() {
             return Ok(Vec::new());
         }
-        this.redaction_mut().mark_redactions_by_pattern_styled(
+        self.mark_redactions_by_pattern_styled(
             pattern,
             case_insensitive,
-            &pdfcer_forms::annot_author::RedactAppearance::default(),
+            &RedactAppearance::default(),
         )
     }
 
@@ -225,19 +262,17 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn mark_redactions_by_pattern_styled(
         &mut self,
         pattern: &str,
         case_insensitive: bool,
-        appearance: &pdfcer_forms::annot_author::RedactAppearance,
-    ) -> Result<Vec<ObjId>, EditError> {
-        let this = &mut *self.session;
+        appearance: &RedactAppearance,
+    ) -> Result<Vec<ObjId>, H::Error> {
         if pattern.is_empty() {
             return Ok(Vec::new());
         }
-        this.redaction_mut()
-            .search_and_mark_redactions_by_pattern_styled(pattern, case_insensitive, appearance)
+        self.search_and_mark_redactions_by_pattern_styled(pattern, case_insensitive, appearance)
             .map(|m| m.created)
     }
 
@@ -247,25 +282,23 @@ impl RedactionsMut<'_> {
     ///
     /// # USE THIS ONE FOR ANY OPERATOR-FACING PATTERN REDACTION
     ///
-    /// [`Self::search_and_mark_redactions`]'s argument applies, more so:
+    /// `Self::search_and_mark_redactions`'s argument applies, more so:
     /// wildcards are reached for to clean structured confidential material.
     /// An absent diagnostic is not zero — a shell that shows an unreadable-
     /// font count must take it from this verb, not default it.
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn search_and_mark_redactions_by_pattern(
         &mut self,
         pattern: &str,
         case_insensitive: bool,
-    ) -> Result<RedactionMarking, EditError> {
-        let this = &mut *self.session;
-        this.redaction_mut()
-            .search_and_mark_redactions_by_pattern_styled(
+    ) -> Result<RedactionMarking, H::Error> {
+        self.search_and_mark_redactions_by_pattern_styled(
                 pattern,
                 case_insensitive,
-                &pdfcer_forms::annot_author::RedactAppearance::default(),
+                &RedactAppearance::default(),
             )
     }
 
@@ -278,15 +311,15 @@ impl RedactionsMut<'_> {
     ///
     /// # Errors
     ///
-    /// As [`redaction_mut().mark_redactions_by_search`](crate::edit::EditSession::redaction_mut).
+    /// As `redaction_mut().mark_redactions_by_search`.
     pub fn search_and_mark_redactions_by_pattern_styled(
         &mut self,
         pattern: &str,
         case_insensitive: bool,
-        appearance: &pdfcer_forms::annot_author::RedactAppearance,
-    ) -> Result<RedactionMarking, EditError> {
-        let this = &mut *self.session;
-        Ok(pdfcer_text_edit::verbs::redact_mark::mark_by_pattern(
+        appearance: &RedactAppearance,
+    ) -> Result<RedactionMarking, H::Error> {
+        let this = &mut *self.inner.session;
+        Ok(crate::verbs::redact_mark::mark_by_pattern(
             this,
             pattern,
             case_insensitive,

@@ -5,16 +5,16 @@
 //! [`EditSession`] method.
 //!
 //! Marking and applying live on the generic handles in
-//! `pdfcer_redact::verbs::redact_handle`; the search and metadata verbs need
-//! session machinery and extend the wrappers here.
+//! `pdfcer_redact::verbs::redact_handle`, the search verbs on the wrapper in
+//! `pdfcer_text_edit::verbs::redact_handle`; the metadata verbs need session
+//! machinery and extend the wrappers here.
 //!
 //! Applying a redaction is the one exception to minimal-diff saving: the
 //! covered content is removed, not hidden (`ARCHITECTURE.md` §5).
 
-mod search;
-
 use crate::edit::*;
 use pdfcer_redact::verbs::redact_handle as handle;
+use pdfcer_text_edit::verbs::redact_handle as search_handle;
 
 /// Read-only redaction queries on an [`EditSession`], and the save that
 /// applies pending marks to its output only.
@@ -33,7 +33,7 @@ pub struct Redactions<'a> {
 /// Obtain it with [`EditSession::redaction_mut`].
 #[derive(Debug)]
 pub struct RedactionsMut<'a> {
-    pub(in crate::edit) inner: handle::RedactionsMut<'a, EditSession>,
+    pub(in crate::edit) inner: search_handle::RedactionsMut<'a, EditSession>,
 }
 
 impl<'a> std::ops::Deref for Redactions<'a> {
@@ -44,7 +44,7 @@ impl<'a> std::ops::Deref for Redactions<'a> {
 }
 
 impl<'a> std::ops::Deref for RedactionsMut<'a> {
-    type Target = handle::RedactionsMut<'a, EditSession>;
+    type Target = search_handle::RedactionsMut<'a, EditSession>;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }
@@ -111,7 +111,7 @@ impl EditSession {
     /// The redaction edits of this session.
     pub const fn redaction_mut(&mut self) -> RedactionsMut<'_> {
         RedactionsMut {
-            inner: handle::RedactionsMut::new(self),
+            inner: search_handle::RedactionsMut::new(self),
         }
     }
 }
