@@ -4,7 +4,8 @@
 //! Each page is 400×400 and the region is `[50 50 250 250]`. The cases: a
 //! glyph under a composed `cm` that overflows `f64`, a finite glyph beyond the
 //! media box on the same page, a luminosity soft mask whose group shows text
-//! outside the region, a tiling-pattern cell that shows text, and a Type 3
+//! outside the region (cut in a copy, `Pass 956.0`), a text show whose font
+//! resource is missing, a tiling-pattern cell that shows text, and a Type 3
 //! glyph procedure that shows text. Absence is checked on the decoded bytes
 //! of every stream in the output, not on extracted text.
 
@@ -170,20 +171,63 @@ fn soft_mask_fixture(text_at: (u32, u32)) -> Vec<u8> {
 }
 
 #[test]
-fn a_soft_mask_group_showing_text_outside_is_a_residual() {
+fn a_soft_mask_group_showing_text_outside_is_cut() {
     let (doc, report) = export(soft_mask_fixture((300, 300)));
-    assert!(report.has_residuals(), "{report:?}");
-    assert_eq!(report.soft_masks_kept, 1, "{report:?}");
-    assert!(noted(&report, "soft mask"), "{:?}", report.notes);
-    // The residual is disclosed, not removed: the group is left as it was.
-    assert!(contains(&all_stream_bytes(&doc), "SECRET"));
+    assert!(!report.has_residuals(), "{report:?}");
+    assert_eq!(report.soft_masks_kept, 0, "{report:?}");
+    assert_eq!(report.soft_masks_cut, 1, "{report:?}");
+    let streams = all_stream_bytes(&doc);
+    assert!(!contains(&streams, "SECRET"), "{report:?}");
+    assert!(contains(&streams, "INSIDE"));
 }
 
 #[test]
-fn a_soft_mask_group_showing_text_inside_is_not_a_residual() {
-    let (_, report) = export(soft_mask_fixture((70, 70)));
+fn a_soft_mask_group_painting_only_a_straddling_path_is_cut_without_a_residual() {
+    let group = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 400 400] \
+         /Group << /S /Transparency /CS /DeviceGray >>",
+        "1 g 100 100 250 250 re f",
+    );
+    let (doc, report) = export(pdf(
+        &format!("{F1} /ExtGState << /GS1 6 0 R >>"),
+        "BT /F1 12 Tf 60 100 Td (INSIDE) Tj ET\nq /GS1 gs 60 60 100 100 re f Q",
+        &[
+            "<< /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 7 0 R >> >>".to_string(),
+            group,
+        ],
+    ));
+    assert!(!report.has_residuals(), "{report:?}");
+    assert_eq!(report.soft_masks_kept, 0, "{report:?}");
+    assert_eq!(report.soft_masks_cut, 1, "{report:?}");
+    assert!(contains(&all_stream_bytes(&doc), "INSIDE"));
+}
+
+#[test]
+fn a_soft_mask_group_showing_text_inside_is_kept() {
+    let (doc, report) = export(soft_mask_fixture((70, 70)));
     assert_eq!(report.soft_masks_kept, 0, "{report:?}");
     assert!(!report.has_residuals(), "{report:?}");
+    assert!(contains(&all_stream_bytes(&doc), "SECRET"), "{report:?}");
+}
+
+#[test]
+fn text_with_no_font_resource_is_kept_only_when_wholly_inside() {
+    let content = "BT /F9 12 Tf 120 150 Td (DEEP) Tj ET\n\
+                   BT /F9 12 Tf 60 100 Td (EDGEWORD) Tj ET\n\
+                   BT /F9 12 Tf 300 300 Td (OUTSIDE) Tj ET\n\
+                   BT /F1 12 Tf 60 200 Td (INSIDE) Tj ET";
+    let (doc, report) = export(pdf(F1, content, &[]));
+    let streams = all_stream_bytes(&doc);
+    assert!(contains(&streams, "DEEP"), "{report:?}");
+    assert!(contains(&streams, "INSIDE"), "{report:?}");
+    assert!(!contains(&streams, "EDGEWORD"), "{report:?}");
+    assert!(!contains(&streams, "OUTSIDE"), "{report:?}");
+    assert_eq!(report.unmeasured_text_removed, 2, "{report:?}");
+    assert!(
+        noted(&report, "font resource is missing"),
+        "{:?}",
+        report.notes
+    );
 }
 
 #[test]

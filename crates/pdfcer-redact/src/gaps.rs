@@ -5,16 +5,19 @@
 //! with a region it therefore counts as inside: the glyph, image or path is
 //! removed and counted in [`RedactionReport::unplaced_removed`].
 //!
-//! A soft-mask group (ISO 32000-1 §11.6.5.2, Table 144 `/G`) is walked, not
-//! cut. Text or images it shows under a region are disclosed through the
-//! `soft_masks` carrier as `DisclosedNotScrubbed`.
+//! A soft-mask group (ISO 32000-1 §11.6.5.2, Table 144 `/G`) under a region
+//! is cut in a copy ([`crate::smask`]); one the walk cannot reach is counted
+//! here and disclosed through the `soft_masks` carrier as
+//! `DisclosedNotScrubbed`.
+//!
+//! A text show whose `/Font` cannot be resolved cannot be measured, yet a
+//! viewer may still paint it with a substitute font. On a page with a
+//! region it is removed whole unless its origin is finite and farther from
+//! every region than the bound in [`crate::unmeasured`]; counted in
+//! [`RedactionReport::unmeasured_text_removed`].
 
-use super::form::{self, FormTally, MAX_FORM_DEPTH};
-use super::{
-    CarrierAction, ContentTokenKind, ObjId, Object, RedactionReport, RegionBox, Stream, Surgeon,
-    SurgeryResult,
-};
-use crate::content::{ContentStream, Operation};
+use super::form::{self, FormTally};
+use super::{CarrierAction, ObjId, RedactionReport, RegionBox, Surgeon, SurgeryResult};
 use crate::vector::{Cut, PathRecord, Seg};
 use std::collections::BTreeMap;
 
@@ -29,9 +32,18 @@ type BoxF = (f64, f64, f64, f64);
 pub(super) struct Gaps {
     /// Glyphs, images and paths removed because they could not be placed.
     pub unplaced: u64,
-    /// `gs` operations whose soft-mask group shows text or images under a
-    /// region.
+    /// `gs` operations whose soft-mask group meets a region but cannot be
+    /// walked (too deep, painted inside itself, unreadable, direct).
     pub soft_masks: u64,
+    /// `gs` operations whose soft-mask group was redacted in a copy.
+    pub soft_masks_redacted: u64,
+    /// Of those, the ones whose group showed text or images over a region
+    /// (what the region-export census reports; a cut path is not one).
+    pub soft_masks_showing: u64,
+    /// Text shows with no resolvable font removed near or over a region.
+    pub unmeasured: u64,
+    /// The union of the page-space areas of every soft-mask group walked.
+    pub mask_reach: Option<BoxF>,
 }
 
 impl Gaps {
@@ -39,10 +51,25 @@ impl Gaps {
     pub(super) fn absorb(&mut self, other: Self) {
         self.unplaced += other.unplaced;
         self.soft_masks += other.soft_masks;
+        self.soft_masks_redacted += other.soft_masks_redacted;
+        self.soft_masks_showing += other.soft_masks_showing;
+        self.unmeasured += other.unmeasured;
+        if let Some(b) = other.mask_reach {
+            self.reach(b);
+        }
+    }
+
+    /// Grows [`Gaps::mask_reach`] to cover `b`.
+    pub(super) fn reach(&mut self, b: BoxF) {
+        self.mask_reach = Some(match self.mask_reach {
+            None => b,
+            Some(a) => (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)),
+        });
     }
 }
 
-fn finite((x0, y0, x1, y1): BoxF) -> bool {
+/// Whether every edge of `b` is a finite number.
+pub(super) fn finite((x0, y0, x1, y1): BoxF) -> bool {
     [x0, y0, x1, y1].iter().all(|v| v.is_finite())
 }
 
@@ -132,74 +159,6 @@ impl Surgeon<'_> {
             self.gaps.unplaced += 1;
         }
     }
-
-    /// `gs`: count the operation when its ExtGState's soft-mask group shows
-    /// text or images under a region. The group is walked by a scratch
-    /// surgeon placed at `/G`'s `/Matrix` × the CTM in force (§11.6.5.2), and
-    /// every edit it makes is discarded. A group the walk cannot reach (too
-    /// deep, painted inside itself, unreadable) is counted too.
-    pub(super) fn soft_mask_op(&mut self, op: &Operation<'_>) {
-        if self.regions.is_empty() {
-            return;
-        }
-        let Some((id, group)) = self.mask_group(op) else {
-            return;
-        };
-        let placement = form::form_matrix(self.doc, &group.dict).mul(self.ctm);
-        let extent = form::page_extent(self.doc, &group.dict, placement);
-        let Some(area) = form::visible(self.clip_bbox, extent) else {
-            return;
-        };
-        if !form::meets_any(self.regions, area) {
-            return;
-        }
-        let reachable = self.forms.depth < MAX_FORM_DEPTH && !self.forms.active.contains(&id.num);
-        let stream = ContentStream::from_form(&self.doc.view(), id).ok();
-        let Some(stream) = stream.filter(|_| reachable) else {
-            self.gaps.soft_masks += 1;
-            return;
-        };
-        let resources = self
-            .doc
-            .resolve(group.dict.get(b"Resources").unwrap_or(&Object::Null))
-            .as_dict()
-            .filter(|d| !d.is_empty())
-            .cloned()
-            .unwrap_or_else(|| self.page_resources.clone());
-        let mut child = Surgeon::new(self.doc, &resources, self.regions);
-        child.inherit(self, placement, area, id);
-        for op in stream.operations() {
-            child.operation(&op, &stream.buf);
-        }
-        if child.glyphs_removed > 0
-            || !child.image_hits.is_empty()
-            || !child.forms.images.is_empty()
-            || child.gaps.soft_masks > 0
-        {
-            self.gaps.soft_masks += 1;
-        }
-    }
-
-    /// The soft-mask group named by `gs`'s operand: `/ExtGState /<name>
-    /// /SMask /G` (Table 58, Table 144). `None` for `/SMask /None` or any
-    /// unresolvable step.
-    fn mask_group(&self, op: &Operation<'_>) -> Option<(ObjId, &Stream)> {
-        let name = op.operands.first().and_then(|t| match &t.kind {
-            ContentTokenKind::Operand(o) => o.as_name(),
-            _ => None,
-        })?;
-        let states = self.doc.resolve(self.resources.get(b"ExtGState")?);
-        let state = self.doc.resolve(states.as_dict()?.get(name.as_bytes())?);
-        let mask = self
-            .doc
-            .resolve(state.as_dict()?.get(b"SMask")?)
-            .as_dict()?;
-        let g = mask.get(b"G")?;
-        match self.doc.resolve(g) {
-            Object::Stream(s) => Some((g.as_reference()?, s)),
-            _ => None,
-        }
-    }
 }
 
 /// Fold one page's surgery counts and removed text into `report`.
@@ -214,6 +173,8 @@ pub(super) fn fold(report: &mut RedactionReport, result: &mut SurgeryResult, box
     report.glyphs_removed += result.glyphs_removed;
     report.unplaced_removed += result.gaps.unplaced;
     report.soft_masks_unredacted += result.gaps.soft_masks;
+    report.soft_masks_redacted += result.gaps.soft_masks_redacted;
+    report.unmeasured_text_removed += result.gaps.unmeasured;
     // The text a MARK covered, not the text one show operator carried, so
     // several quads of one mark fold into one string.
     //
@@ -250,18 +211,36 @@ pub(super) fn disclose(tally: FormTally, report: &mut RedactionReport) {
             report.unplaced_removed
         ));
     }
-    let masks = report.soft_masks_unredacted;
+    if report.unmeasured_text_removed > 0 {
+        report.note(format!(
+            "redaction: {} text show(s) whose font resource is missing were removed whole: \
+             their extent cannot be measured, and a viewer may still paint them with a \
+             substitute font, so any that could reach a redaction region were treated as \
+             covered",
+            report.unmeasured_text_removed
+        ));
+    }
+    let (masks, cut) = (report.soft_masks_unredacted, report.soft_masks_redacted);
+    if cut > 0 {
+        report.note(format!(
+            "redaction: {cut} soft mask(s) (/ExtGState /SMask /G) over a redaction region were \
+             redacted in a copy of the mask group"
+        ));
+    }
     if masks > 0 {
         report.note(format!(
-            "redaction: {masks} soft mask(s) (/ExtGState /SMask /G) show text or images under a \
-             redaction region; pdfcer does not cut inside a soft-mask group, so that content was \
-             NOT removed. Verify the region by eye or remove the soft mask first"
+            "redaction: {masks} soft mask(s) (/ExtGState /SMask /G) over a redaction region \
+             could not be read (nested too deep, painted inside themselves, undecodable or \
+             not an indirect stream), so their content was NOT removed. Verify the region by \
+             eye or remove the soft mask first"
         ));
     }
     let action = if masks > 0 {
         CarrierAction::DisclosedNotScrubbed
+    } else if cut > 0 {
+        CarrierAction::Scrubbed
     } else {
         CarrierAction::Absent
     };
-    report.add_carrier("soft_masks", masks > 0, action);
+    report.add_carrier("soft_masks", masks + cut > 0, action);
 }

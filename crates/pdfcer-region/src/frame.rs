@@ -6,11 +6,13 @@ use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_pageops::PageOpError;
 use pdfcer_redact::offpage::{BAND_MARGIN, grow_to_drawn, scan_page};
+use pdfcer_redact::outside::soft_mask_reach;
 
 use super::{RegionError, RegionHost};
 
 /// Mark everything outside `rect` for redaction, out to the union of the
-/// region, the page's media box and every object the page draws.
+/// region, the page's media box, every object the page draws and every
+/// soft-mask group's area.
 pub(super) fn mark_bands<H: RegionHost>(doc: Document, rect: Rect) -> Result<Vec<u8>, RegionError> {
     let pages = page_tree::pages(&doc).map_err(PageOpError::from)?;
     let page = pages.first().ok_or(PageOpError::NoPages)?;
@@ -22,6 +24,13 @@ pub(super) fn mark_bands<H: RegionHost>(doc: Document, rect: Rect) -> Result<Vec
         ury: rect.ury.max(page.media_box.ury),
     };
     let outer = grow_to_drawn(outer, &scan.drawn);
+    // The scan does not see inside soft-mask groups; cover what they paint.
+    let outer = soft_mask_reach(&doc, page).map_or(outer, |m| Rect {
+        llx: outer.llx.min(m.llx),
+        lly: outer.lly.min(m.lly),
+        urx: outer.urx.max(m.urx),
+        ury: outer.ury.max(m.ury),
+    });
     let mut session = H::open(doc);
     for band in bands(rect, outer) {
         let spec = RedactSpec {

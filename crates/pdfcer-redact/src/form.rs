@@ -27,6 +27,7 @@ use super::{
 use crate::CarrierAction;
 use crate::content::ContentStream;
 use crate::image::{self, Allocator, DecodeCache, ImageHit, ImageOutcome};
+use crate::smask::{self, MaskRewrite};
 use crate::view::DocumentView;
 use crate::writer::DirtySet;
 use std::collections::BTreeMap;
@@ -34,20 +35,27 @@ use std::collections::BTreeMap;
 /// Deepest form nesting the surgery descends into.
 pub(super) const MAX_FORM_DEPTH: usize = crate::content::MAX_FORM_DEPTH;
 
-/// A redacted form placement: the copy to create and bind under `name`.
+/// A redacted form placement (or soft-mask group): the copy to create and
+/// bind under `name`.
 pub(super) struct FormRewrite {
-    name: Vec<u8>,
-    source: ObjId,
+    pub(super) name: Vec<u8>,
+    pub(super) source: ObjId,
     /// The form's decoded content and the text/vector edits against it.
-    buf: Vec<u8>,
-    edits: Vec<Edit>,
+    pub(super) buf: Vec<u8>,
+    pub(super) edits: Vec<Edit>,
     /// Image placements in this form (not its children) that cover a cell.
-    image_hits: Vec<ImageHit>,
+    pub(super) image_hits: Vec<ImageHit>,
     /// The resources the form's content was read against (its own, or
     /// the page's for a form with none).
-    resources: Dict,
-    children: Vec<FormRewrite>,
+    pub(super) resources: Dict,
+    pub(super) children: Vec<FormRewrite>,
+    /// Soft-mask groups this form's content sets, redacted in copies.
+    pub(super) masks: Vec<MaskRewrite>,
 }
+
+/// What a finished child surgeon hands its parent: text/vector edits, form
+/// copies and soft-mask copies.
+pub(super) type ChildEdits = (Vec<Edit>, Vec<FormRewrite>, Vec<MaskRewrite>);
 
 /// Per-surgeon form state and tallies.
 #[derive(Default)]
@@ -58,6 +66,8 @@ pub(super) struct FormScope {
     pub(super) depth: usize,
     pub(super) active: Vec<u32>,
     pub(super) rewrites: Vec<FormRewrite>,
+    /// Soft-mask groups set by this content, redacted in copies.
+    pub(super) masks: Vec<MaskRewrite>,
     pub(super) tally: FormTally,
     /// Image placements found inside forms at any depth, for the census.
     pub(super) images: Vec<NestedImages>,
@@ -202,15 +212,7 @@ impl<'a> Surgeon<'a> {
             self.forms.tally.unreached += 1;
             return;
         };
-        // §8.10.1 / Table 95: the form's own resources; the page's for a
-        // form with none.
-        let resources = self
-            .doc
-            .resolve(form.dict.get(b"Resources").unwrap_or(&Object::Null))
-            .as_dict()
-            .filter(|d| !d.is_empty())
-            .cloned()
-            .unwrap_or_else(|| self.page_resources.clone());
+        let resources = self.form_resources(&form.dict);
         let mut child = Surgeon::new(self.doc, &resources, self.regions);
         child.inherit(self, placement, area, id);
         for op in stream.operations() {
@@ -224,8 +226,8 @@ impl<'a> Surgeon<'a> {
             .filter(|h| image::placement_covers_cells(&view, h, self.regions))
             .cloned()
             .collect();
-        let (edits, children) = self.absorb_child(child, &resources, &stream.buf);
-        if edits.is_empty() && children.is_empty() && image_hits.is_empty() {
+        let (edits, children, masks) = self.absorb_child(child, &resources, &stream.buf);
+        if edits.is_empty() && children.is_empty() && image_hits.is_empty() && masks.is_empty() {
             return;
         }
         let fresh = self.fresh_form_name(id);
@@ -247,7 +249,19 @@ impl<'a> Surgeon<'a> {
             image_hits,
             resources,
             children,
+            masks,
         });
+    }
+
+    /// §8.10.1 / Table 95: a form's (or group's) own resources; the page's
+    /// for one with none.
+    pub(super) fn form_resources(&self, dict: &Dict) -> Dict {
+        self.doc
+            .resolve(dict.get(b"Resources").unwrap_or(&Object::Null))
+            .as_dict()
+            .filter(|d| !d.is_empty())
+            .cloned()
+            .unwrap_or_else(|| self.page_resources.clone())
     }
 
     /// Start a form's surgeon in the state in effect at the `Do` (§8.10.1:
@@ -277,15 +291,16 @@ impl<'a> Surgeon<'a> {
         self.stream_id = Some(id);
     }
 
-    /// Fold a finished form surgeon's results into this one, and return
-    /// its edits and nested rewrites. `resources` and `buf` are what the
-    /// child read, recorded with its image placements for the census.
-    fn absorb_child(
+    /// Fold a finished form or soft-mask-group surgeon's results into this
+    /// one, and return its edits and nested rewrites. `resources` and `buf`
+    /// are what the child read, recorded with its image placements for the
+    /// census.
+    pub(super) fn absorb_child(
         &mut self,
         mut child: Surgeon<'_>,
         resources: &Dict,
         buf: &[u8],
-    ) -> (Vec<Edit>, Vec<FormRewrite>) {
+    ) -> ChildEdits {
         self.glyphs_removed += child.glyphs_removed;
         self.replacement_text_stripped += child.replacement_text_stripped;
         self.redacted_mcids.append(&mut child.redacted_mcids);
@@ -313,7 +328,7 @@ impl<'a> Surgeon<'a> {
                 hits: std::mem::take(&mut child.image_hits),
             });
         }
-        (child.edits, child.forms.rewrites)
+        (child.edits, child.forms.rewrites, child.forms.masks)
     }
 
     /// A resource name unused by this content's `/XObject` dictionary and
@@ -353,6 +368,7 @@ pub(super) fn materialise(
     let mut bindings = Dict::new();
     for rw in rewrites {
         let mut children = materialise(doc, rw.children, alloc_, dirty, made, img);
+        let states = smask::materialise(doc, rw.masks, alloc_, dirty, made, img);
         let Some(Object::Stream(original)) = view.graph().value(rw.source) else {
             continue;
         };
@@ -390,8 +406,9 @@ pub(super) fn materialise(
         absorb_outcome(&mut img.out, found);
         let content = splice(&rw.buf, edits);
         let mut dict = stripped(&original.dict);
-        if !children.is_empty() || dict.get(b"Resources").is_none() {
+        if !children.is_empty() || !states.is_empty() || dict.get(b"Resources").is_none() {
             let mut res = rw.resources;
+            smask::bind(doc, &mut res, &states);
             if !children.is_empty() {
                 let mut xobjects = res
                     .get(b"XObject")

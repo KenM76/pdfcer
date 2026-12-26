@@ -106,7 +106,10 @@ mod proof;
 #[doc(hidden)]
 pub mod quad_inset;
 mod shade;
+mod smask;
 #[doc(hidden)]
+mod unmeasured;
+mod uses;
 mod vector;
 pub mod verbs;
 
@@ -561,10 +564,22 @@ pub struct RedactionReport {
     /// [`Self::glyphs_removed`], paths in [`Self::vector_paths_dropped`].
     pub unplaced_removed: u64,
     /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`,
-    /// ISO 32000-1 §11.6.5.2) shows text or images under a region. pdfcer
-    /// does not cut inside a soft-mask group, so this content was NOT
-    /// removed: the `soft_masks` carrier reads `DisclosedNotScrubbed`.
+    /// ISO 32000-1 §11.6.5.2) meets a region but could not be read: nested
+    /// past the form depth ceiling, painted inside itself, undecodable, or
+    /// a direct `/G` with no object to copy. Its content was NOT removed:
+    /// the `soft_masks` carrier reads `DisclosedNotScrubbed`.
     pub soft_masks_unredacted: u64,
+    /// `gs` operations whose soft-mask group met a region and was redacted
+    /// in a copy (the same surgery as a form XObject's, at the group's
+    /// `/Matrix` × the CTM at the `gs`). An original group every use of
+    /// which was copied is emptied.
+    pub soft_masks_redacted: u64,
+    /// Text shows removed whole because their `/Font` resource is missing
+    /// or unreadable, so their glyphs cannot be measured, and their origin
+    /// was unplaceable or within `L·(1 + (|Tc|+|Tw|)/Tfs) + 1` em (`L` the
+    /// string's bytes) of a region. A viewer may paint such text with a
+    /// substitute font. Not counted in [`Self::glyphs_removed`].
+    pub unmeasured_text_removed: u64,
     /// Per-carrier diligence status (§12.5.6.23's "all content" sweep).
     pub carriers: Vec<CarrierStatus>,
     /// The distinct redacted text strings, for the operator's review and
@@ -766,6 +781,8 @@ struct SurgeryResult {
     forms: form::FormTally,
     /// The form copies to create and bind on the page.
     form_rewrites: Vec<form::FormRewrite>,
+    /// The soft-mask copies to create and bind on the page.
+    mask_rewrites: Vec<smask::MaskRewrite>,
     /// Painted vector paths that crossed a region and could not be cut.
     vector_paths_intersecting: u64,
     vector_paths_cut: u64,
@@ -1300,6 +1317,9 @@ impl<'a> Surgeon<'a> {
     /// `Tj`/`'`/`"`: a single show string. Build an advance-preserving
     /// replacement if any code is in-region.
     fn show_simple(&mut self, op: &crate::content::Operation<'_>, kind: ShowKind) {
+        if self.unmeasured_show(op, Some(kind)) {
+            return;
+        }
         let Some(string) = op.operands.iter().rev().find_map(|t| match &t.kind {
             ContentTokenKind::Operand(Object::String(s)) => Some(s.clone()),
             _ => None,
@@ -1338,6 +1358,9 @@ impl<'a> Surgeon<'a> {
     /// `TJ`: an array of strings and kerning numbers. Rebuild it,
     /// replacing in-region code runs with compensating advances.
     fn show_array(&mut self, op: &crate::content::Operation<'_>) {
+        if self.unmeasured_show(op, None) {
+            return;
+        }
         let Some(items) = op.operands.iter().rev().find_map(|t| match &t.kind {
             ContentTokenKind::Operand(Object::Array(a)) => Some(a.clone()),
             _ => None,
@@ -1472,6 +1495,7 @@ impl<'a> Surgeon<'a> {
 }
 
 /// Which single-string show operator is being rewritten.
+#[derive(Clone, Copy)]
 enum ShowKind {
     Tj,
     Quote,
@@ -1584,6 +1608,7 @@ fn redact_page_content(
         ops_edited: surgeon.ops_edited,
         forms: surgeon.forms.tally,
         form_rewrites: surgeon.forms.rewrites,
+        mask_rewrites: surgeon.forms.masks,
         vector_paths_intersecting: surgeon.vector_paths_intersecting,
         vector_paths_cut: surgeon.vector_paths_cut,
         vector_paths_dropped: surgeon.vector_paths_dropped,
@@ -2211,7 +2236,8 @@ pub fn apply_redactions_with(
         );
 
         form_tally.absorb(result.forms);
-        if !result.form_rewrites.is_empty() {
+        let mut page_states = Dict::new();
+        if !result.form_rewrites.is_empty() || !result.mask_rewrites.is_empty() {
             let mut alloc_ = image::Allocator {
                 staging: &mut staging,
                 base_len,
@@ -2238,6 +2264,15 @@ pub fn apply_redactions_with(
             for (name, v) in bound.iter() {
                 image_clones.insert(name.clone(), v.clone());
             }
+            let masks = std::mem::take(&mut result.mask_rewrites);
+            page_states = smask::materialise(
+                doc,
+                masks,
+                &mut alloc_,
+                &mut dirty,
+                &mut forms_made,
+                &mut img,
+            );
             report.images_cleared += img.out.cleared;
             report.images_removed += img.out.removed;
             report.images_cloned_shared += img.out.cloned_shared;
@@ -2324,7 +2359,8 @@ pub fn apply_redactions_with(
             &image_clones,
             &page.resources,
         );
-        if let Some((new_dict, thumb)) = page_write {
+        if let Some((mut new_dict, thumb)) = page_write {
+            smask::bind_page(doc, &mut new_dict, &page_states, &page.resources);
             dirty.replace(red.page_id, Object::Dict(new_dict));
             if let Some(thumb_id) = thumb {
                 dirty.delete(thumb_id);

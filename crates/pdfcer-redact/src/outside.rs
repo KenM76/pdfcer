@@ -1,10 +1,11 @@
 //! What a page keeps whole that may show content outside a rectangle.
 //!
-//! The surgery cuts page and form-XObject content. Three kinds of content it
+//! The surgery cuts page, form-XObject and soft-mask-group content. What it
 //! does not cut can still show text or images anywhere: a soft-mask group
-//! (ISO 32000-1 §11.6.5.2), a tiling-pattern cell (§8.7.3) and a Type 3
-//! glyph procedure (§9.6.5). [`census`] counts them, so a region export can
-//! report a residual instead of claiming the area outside is empty.
+//! it cannot read (ISO 32000-1 §11.6.5.2), a tiling-pattern cell (§8.7.3)
+//! and a Type 3 glyph procedure (§9.6.5). [`census`] counts them, so a
+//! region export can report a residual instead of claiming the area outside
+//! is empty.
 
 use crate::content::{ContentStream, ContentTokenKind};
 use crate::document::Document;
@@ -19,9 +20,9 @@ use std::collections::BTreeSet;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct OutsideCensus {
-    /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`) shows
-    /// text or images outside the rectangle, or that the walk could not
-    /// reach.
+    /// `gs` operations whose soft-mask group (`/ExtGState /SMask /G`) still
+    /// shows text, images or paths outside the rectangle, or that the walk
+    /// could not reach.
     pub soft_masks: u64,
     /// Tiling patterns (`/PatternType 1`) reachable from the page whose cell
     /// shows text or images. A cell repeats across the area it paints, so
@@ -61,7 +62,7 @@ pub fn census(doc: &Document, p: &Page, keep: Rect) -> OutsideCensus {
         for op in stream.operations() {
             surgeon.operation(&op, &stream.buf);
         }
-        out.soft_masks = surgeon.gaps.soft_masks;
+        out.soft_masks = surgeon.gaps.soft_masks + surgeon.gaps.soft_masks_showing;
     }
     let mut walk = Walk {
         doc,
@@ -71,6 +72,33 @@ pub fn census(doc: &Document, p: &Page, keep: Rect) -> OutsideCensus {
     };
     walk.resources(&p.resources, 0);
     walk.out
+}
+
+/// The page-space area every soft-mask group on `p` can paint (§11.6.5.2:
+/// the group's `/BBox` under its `/Matrix` and the CTM at the `gs`, within
+/// the clip), unioned; `None` when the page sets none with a finite area.
+///
+/// Region export grows its redaction bands to cover it: the page scan that
+/// sizes them does not see inside soft-mask groups.
+#[must_use]
+pub fn soft_mask_reach(doc: &Document, p: &Page) -> Option<Rect> {
+    let stream = ContentStream::from_page(&doc.view(), p).ok()?;
+    let (ni, pi) = (f64::NEG_INFINITY, f64::INFINITY);
+    let everywhere = [RegionBox {
+        min_x: ni,
+        min_y: ni,
+        max_x: pi,
+        max_y: pi,
+    }];
+    let mut surgeon = Surgeon::new(doc, &p.resources, &everywhere);
+    surgeon.forms.descend = true;
+    for op in stream.operations() {
+        surgeon.operation(&op, &stream.buf);
+    }
+    surgeon
+        .gaps
+        .mask_reach
+        .map(|(llx, lly, urx, ury)| Rect::from_corners(llx, lly, urx, ury))
 }
 
 /// The four half-planes outside `keep`, as regions. Left and right span the

@@ -3348,9 +3348,20 @@ crossing shading was cut),
 **`unplaced_removed`** (glyphs, images and paths whose position overflowed
 `f64` — a composed `cm` too large — are removed on a page with a mark: a
 position that cannot be computed cannot be shown to lie outside),
-**`soft_masks_unredacted`** (`gs` operations whose soft-mask group shows text
-or images under a region; the group is not cut, so the `soft_masks` carrier
-reads `DisclosedNotScrubbed` and `has_disclosed_residuals()` is true),
+**`soft_masks_redacted`** (`Pass 956.0`: `gs` operations whose soft-mask
+group met a region and was cut in a copy, exactly like a form XObject, at the
+group's `/Matrix` × the CTM at the `gs`; a group whose every use was copied is
+emptied, a shared one keeps its original for the other users; the
+`soft_masks` carrier reads `Scrubbed`),
+**`soft_masks_unredacted`** (`gs` operations whose soft-mask group meets a
+region but could not be read — nested past the depth ceiling, painted inside
+itself, undecodable, or a direct `/G`; its content is NOT removed, so the
+`soft_masks` carrier reads `DisclosedNotScrubbed` and
+`has_disclosed_residuals()` is true),
+**`unmeasured_text_removed`** (`Pass 956.0`: text shows whose `/Font`
+resource is missing, removed whole on a page with a mark unless the origin is
+finite and farther from every region than `L·(1 + (|Tc|+|Tw|)/Tfs) + 1` em,
+`L` the string's bytes; not in `glyphs_removed`),
 `carriers: Vec<CarrierStatus>`, `redacted_text`, `notes`; plus
 `has_disclosed_residuals()` and **`has_unscrubbed_matches()`**.
 
@@ -6402,7 +6413,7 @@ fields are:
 | Layers | `layers_hidden`, `layers_kept`, `layer_content_removed` |
 | Flattening and removal | `fields_flattened`, `widgets_flattened`, `annotations_flattened`, `ce_dimensions_flattened`, `annotations_removed` |
 | Forms | `forms_inlined`, `forms_dropped`, `forms_kept_straddling` |
-| Cutting | `glyphs_removed`, `paths_cut`, `paths_dropped`, `paths_uncut`, `clips_kept`, `images_cleared`, `images_removed`, `shadings_cut`, `shadings_uncut`, `unplaced_removed` |
+| Cutting | `glyphs_removed`, `paths_cut`, `paths_dropped`, `paths_uncut`, `clips_kept`, `images_cleared`, `images_removed`, `shadings_cut`, `shadings_uncut`, `unplaced_removed`, `unmeasured_text_removed`, `soft_masks_cut` |
 | Kept whole | `soft_masks_kept`, `pattern_cells_kept`, `type3_procs_kept` |
 | Boxes | `boxes_clamped` |
 | Notes | `notes` |
@@ -6412,12 +6423,15 @@ check `has_residuals()`** and show `notes` when it is true. It is true when
 something outside the rect may survive: an uncut path or shading; a
 crossing form that could not be inlined (one with `/Group`, with `/OC`, or
 with an inline image that names a colour space); a soft-mask group
-(`/ExtGState /SMask /G`) that shows text or images outside the rect
-(`soft_masks_kept`); a tiling pattern whose cell shows text or images
-(`pattern_cells_kept`); or a Type 3 font whose glyph procedures do
-(`type3_procs_kept`). None of those three is cut. Content whose position
-overflows `f64` (a composed `cm` too large) is removed, counted in
-`unplaced_removed`, and is not a residual.
+(`/ExtGState /SMask /G`) pdfcer could not read that shows text or images
+outside the rect (`soft_masks_kept`); a tiling pattern whose cell shows text
+or images (`pattern_cells_kept`); or a Type 3 font whose glyph procedures do
+(`type3_procs_kept`). None of those three is cut. A readable soft-mask group
+crossing the edge is cut in a copy (`soft_masks_cut`, not a residual).
+Content whose position overflows `f64` (a composed `cm` too large) is
+removed, counted in `unplaced_removed`; a text show whose `/Font` resource is
+missing is removed unless its origin lies inside by more than one em per byte
+of its string, counted in `unmeasured_text_removed`. Neither is a residual.
 
 **Errors** (`RegionError`, `#[non_exhaustive]`):
 
