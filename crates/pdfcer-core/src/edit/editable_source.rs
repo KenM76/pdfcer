@@ -1,12 +1,12 @@
 //! The session as an [`EditableSource`], and compiling a hand-edited export
 //! back into it ([`EditSession::import_editable`]).
 
-use super::{Command, CommandKind, EditError, EditSession, ObjectWrite, Removal};
+use super::{EditError, EditSession};
 use pdfcer_model::PdfVersion;
 use pdfcer_model::document::Document;
 use pdfcer_model::editable::sealed::Sealed;
-use pdfcer_model::editable::{EditableSource, ImportReport, diff};
-use pdfcer_model::object::{Name, ObjId, Object, Stream};
+use pdfcer_model::editable::{EditableSource, ImportReport};
+use pdfcer_model::object::{ObjId, Object, Stream};
 use pdfcer_model::view::StreamSource;
 use std::collections::BTreeSet;
 
@@ -53,7 +53,7 @@ impl EditableSource for EditSession {
 
 impl EditSession {
     /// Compile a hand-edited [`pdfcer_model::editable::export`] of this session back
-    /// into it, as one undo entry ([`CommandKind::ImportEditable`]).
+    /// into it, as one undo entry (`CommandKind::ImportEditable`).
     ///
     /// The diff is [`pdfcer_model::editable::import`]'s, taken against the session's
     /// current state rather than its base: objects that changed are replaced,
@@ -89,61 +89,6 @@ impl EditSession {
     /// ```
     pub fn import_editable(&mut self, edited: &Document) -> Result<ImportReport, EditError> {
         crate::edit::pdfua_title::check_content_edit(self)?;
-        let found = diff(&*self, edited);
-        let mut objects = Vec::new();
-        for (id, value) in found.writes(edited) {
-            let after = stage_imported(self, value, edited);
-            objects.push(ObjectWrite {
-                id,
-                before: self.core.state.get(&id).cloned(),
-                after: Some(after),
-            });
-        }
-        let removals: Vec<Removal> = found
-            .report
-            .removed
-            .iter()
-            .map(|&id| Removal {
-                id,
-                was_deleted: self.core.deleted.contains(&id),
-                is_deleted: true,
-            })
-            .collect();
-        if let Some(top) = found.report.added.iter().map(|id| id.num).max() {
-            let floor = top.checked_add(1);
-            if self
-                .core
-                .next_number
-                .is_some_and(|n| floor.is_none_or(|f| n < f))
-            {
-                self.core.next_number = floor;
-            }
-        }
-        if !objects.is_empty() || !removals.is_empty() {
-            self.revision_mut().commit(Command {
-                kind: CommandKind::ImportEditable,
-                objects,
-                removals,
-                trailer: None,
-            });
-        }
-        Ok(found.report)
+        Ok(pdfcer_session::import_editable::import_editable(self, edited))
     }
-}
-
-/// `value` from `edited`, with a stream's bytes copied into this
-/// session's staging buffer. The export dropped `/Filter`, so the bytes
-/// are literal and `/Length` is set to match.
-fn stage_imported(session: &mut EditSession, value: &Object, edited: &Document) -> Object {
-    let Object::Stream(s) = value else {
-        return value.clone();
-    };
-    let data = edited.stream_bytes(s).unwrap_or(&[]);
-    let mut dict = s.dict.clone();
-    dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(data.len()).unwrap_or(0)),
-    );
-    let data_span = crate::edit::authoring::stage_bytes(session, data);
-    Object::Stream(Stream { dict, data_span })
 }

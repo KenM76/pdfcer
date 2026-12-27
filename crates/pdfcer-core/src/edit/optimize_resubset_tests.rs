@@ -163,7 +163,7 @@ fn text_drawn_after_planning_makes_the_plan_stale() {
     let mut s = session();
     let plan = s.output().optimize().plan_optimize(&settings()).unwrap();
     let data = b"BT /F1 9 Tf 10 10 Td (Hiz) Tj ET";
-    let data_span = crate::edit::authoring::stage_bytes(&mut s, data);
+    let data_span = s.core.stage_bytes(data);
     let Some(Object::Stream(old)) = s.value(id(4)).cloned() else {
         panic!("no content");
     };

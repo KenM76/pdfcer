@@ -267,7 +267,6 @@ use pdfcer_settings::{
 };
 use pdfcer_sign::signature::{SaveMode, SignatureCensus, SignatureImpact, census};
 
-use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::DocumentView;
 use pdfcer_model::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
@@ -278,7 +277,7 @@ pub use pdfcer_session::apply::MAX_UNDO_DEPTH;
 
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::fold;
-use pdfcer_session::history::{Command, ObjectWrite, Removal};
+use pdfcer_session::history::{Command, ObjectWrite};
 pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
 use pdfcer_session::session::SessionCore;
 

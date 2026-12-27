@@ -31,7 +31,7 @@ pub(crate) fn xcut_add_stream(session: &mut EditSession, mut dict: Dict, data: &
         Name::from(b"Length"),
         Object::Integer(i64::try_from(data.len()).unwrap_or(0)),
     );
-    let data_span = crate::edit::authoring::stage_bytes(session, data);
+    let data_span = session.core.stage_bytes(data);
     xcut_put_object(session, id, Object::Stream(Stream { dict, data_span }));
     id
 }

@@ -28,6 +28,7 @@ pub mod history;
 pub mod history_codec;
 pub mod history_kind;
 pub mod history_transfer;
+pub mod import_editable;
 pub mod kind;
 pub mod materialize;
 pub mod page_overlay;

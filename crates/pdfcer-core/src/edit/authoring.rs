@@ -207,14 +207,6 @@ pub(super) fn alloc_number(session: &mut EditSession) -> Result<u32, EditError> 
         .ok_or(EditError::ObjectNumbersExhausted)
 }
 
-/// Append `content` to the session staging buffer (R45) and return its
-/// span in the combined `base.len() + local` coordinate system, so a
-/// created appearance [`Stream`](pdfcer_model::object::Stream) keeps the span
-/// model rather than owning bytes.
-pub(super) fn stage_bytes(session: &mut EditSession, content: &[u8]) -> ByteSpan {
-    session.core.stage_bytes(content)
-}
-
 /// Append several annotation references to a page's `/Annots` in one
 /// command (the [`annots_writes`](EditSession::annots_writes)
 /// generalization Pass 6.2 needs: a sticky note plus its `/Popup`
