@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2029th filing) — `Pass 963.0` shipped (core speed-mode moves)
+
+**Filed (engineer-reported; no shell here, git/CI not checked; merge `bd33d590917a477d564a32ffe237e7df1d03239f` on p946, not yet pushed):**
+- `491eb2eb` `import_editable` body -> `pdfcer-session`; `d62d8a9d` optimize run steps -> `pdfcer-optimize` (`OptimizeHost` now small primitives); `6af15a4f` rustdoc link fix. Core production lines 11,462 -> 11,210 (-252).
+- A/B release CLI vs `763ec3ac`: 105 optimize cases (87 outputs compared), 0 mismatches. Tests, clippy, rustfmt, rustdoc, wasm, gates clean.
+- **Finding:** most "still in core" modules already live in feature crates; genuinely in core: `smooth_page`, `repoint_image_placement`, history wrapper state, `edit.rs`. Next crating = facade thinning (decision 236), not relocation.
+- Next free `963.1`, decision `238`. Edited: `ROADMAP.md`, `NEXT_SESSION.md`, this log; `FEATURES.md` no change.
+
 ## 2026-12-27 (2028th filing) — `Pass 962.3` shipped (arena conformance 94/94)
 
 **Filed (engineer-reported; no shell here, git/CI not checked; merge `3e2df20a1b1dd4292e7767c5958bf9de2151009f` on p946, not yet pushed):**
