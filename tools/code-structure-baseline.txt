@@ -49,7 +49,6 @@ file pdfcer-model/src/writer/save.rs | 1611
 file pdfcer-model/src/xref.rs | 1369
 file pdfcer-pageops/src/assemble.rs | 1513
 file pdfcer-print/src/devmode.rs | 974
-file pdfcer-print/src/imposition.rs | 1264
 file pdfcer-redact/src/image.rs | 1705
 file pdfcer-redact/src/lib.rs | 4342
 file pdfcer-redact/src/vector.rs | 1112
@@ -60,7 +59,6 @@ file pdfcer-render/src/font/mod.rs | 2001
 file pdfcer-render/src/gstate.rs | 817
 file pdfcer-render/src/image.rs | 3576
 file pdfcer-render/src/interpret.rs | 10444
-file pdfcer-render/src/lib.rs | 2050
 file pdfcer-render/src/mask.rs | 1124
 file pdfcer-render/src/mesh.rs | 2222
 file pdfcer-render/src/overprint.rs | 1535
@@ -299,8 +297,6 @@ fn pdfcer-pageops/src/separation.rs::plan_repair | 83
 fn pdfcer-pkix/src/cms.rs::parse_certificate | 134
 fn pdfcer-pkix/src/revocation.rs::chain_status | 142
 fn pdfcer-pkix/src/trust_chain.rs::evaluate | 107
-fn pdfcer-print/src/imposition.rs::plan_poster | 102
-fn pdfcer-print/src/lib.rs::printer_caps_for | 83
 fn pdfcer-redact/src/image.rs::decode | 81
 fn pdfcer-redact/src/image.rs::plan_page | 195
 fn pdfcer-redact/src/image.rs::rewrite_dict | 100
@@ -352,7 +348,6 @@ fn pdfcer-render/src/interpret.rs::shading_operator_metered | 549
 fn pdfcer-render/src/interpret.rs::show_string | 115
 fn pdfcer-render/src/interpret.rs::stroke_params | 127
 fn pdfcer-render/src/interpret.rs::trace_paths | 94
-fn pdfcer-render/src/lib.rs::region_base_geometry_of | 111
 fn pdfcer-render/src/mesh.rs::parse | 116
 fn pdfcer-render/src/mesh.rs::parse_patches | 138
 fn pdfcer-render/src/mesh.rs::parse_type4 | 81
@@ -373,7 +368,6 @@ fn pdfcer-sign/src/sign/pkcs12.rs::from_der | 184
 fn pdfcer-sign/src/sign/pkcs12.rs::parse | 140
 fn pdfcer-sign/src/signature_verify.rs::check_signature | 110
 fn pdfcer-sign/src/signature_verify.rs::verify_dict | 443
-fn pdfcer-structure/src/export/docx.rs::table_xml | 95
 fn pdfcer-structure/src/export/dxf.rs::tables | 116
 fn pdfcer-structure/src/export/ods.rs::sheet | 146
 fn pdfcer-structure/src/export/xlsx.rs::parse_number | 92
