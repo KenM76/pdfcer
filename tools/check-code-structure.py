@@ -2,7 +2,8 @@
 """Structure gate: long functions, long files, god types, copy-pasted helpers.
 
 Measures PRODUCTION Rust code only (everything before a file's first
-`#[cfg(test)]`; files under `tests/`, `benches/`, `fuzz/` and `examples/`
+`#[cfg(test)]`; with `--past-tests`, everything outside test-only items,
+which are skipped to their closing brace; files under `tests/`, `benches/`, `fuzz/` and `examples/`
 are skipped):
 
 * `fn`   -- a function longer than MAX_FN_LINES lines;
@@ -45,12 +46,65 @@ FN_RE = re.compile(r"^\s*(?:pub(?:\([a-z]+\))?\s+)?(?:const\s+)?(?:async\s+)?(?:
 IMPL_RE = re.compile(r"^(\s*)impl(?:<[^{]*?>)?\s+([A-Z]\w*)(?:<[^{]*>)?\s*\{\s*$")
 
 
-def production_lines(text: str) -> list[str]:
+TEST_ATTR = ("#[cfg(test)]", "#[cfg(all(test,")
+
+
+def lines_before_first_test(text: str) -> list[str]:
+    """The default measure: everything before a file's first test-only line.
+
+    Blind to production code after a mid-file `#[cfg(test)]` item; kept as the
+    default because `--past-tests` reveals debt the ratchet cannot admit
+    (Pass 959.0 report). Flip the default once that debt is filed and paid.
+    """
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if line.strip().startswith("#[cfg(test)]"):
             return lines[:i]
     return lines
+
+
+def production_lines(text: str) -> list[str]:
+    """The file minus each test-only item; code after a test item still counts.
+
+    A test-only item is one under `#[cfg(test)]` or `#[cfg(all(test, ..))]`.
+    It ends on its header line when that line ends in `;` or balances its
+    braces, else at the first later line equal to its indent plus `}`
+    (rustfmt places the closing brace there).
+    """
+    lines = text.split("\n")
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if not stripped.startswith(TEST_ATTR):
+            out.append(lines[i])
+            i += 1
+            continue
+        depth = 0
+        while i < len(lines):  # the attribute run, comments and blank lines before the item
+            s = lines[i].strip()
+            if depth == 0 and s and not s.startswith(("#[", "//")):
+                break
+            if depth == 0 and s.startswith("#[") and s.count("[") == s.count("]"):
+                rest = s[s.rindex("]") + 1 :].strip()
+                if rest and not rest.startswith("//"):  # attribute and item share a line
+                    lines[i] = lines[i][: len(lines[i]) - len(lines[i].lstrip())] + rest
+                    break
+            elif not s.startswith("//"):
+                depth += s.count("[") - s.count("]")
+            i += 1
+        if i >= len(lines):
+            break
+        head = lines[i]
+        code = head.split("//", 1)[0].rstrip()
+        i += 1
+        if code.endswith(";") or ("{" in code and code.count("{") == code.count("}")):
+            continue
+        close = head[: len(head) - len(head.lstrip())] + "}"
+        while i < len(lines) and lines[i].rstrip() not in (close, close + ";", close + ","):
+            i += 1
+        i += 1
+    return out
 
 
 def functions(lines: list[str]):
@@ -110,7 +164,7 @@ def crate_of(path: Path, root: Path) -> str:
     return "."
 
 
-def measure(root: Path) -> dict[str, int]:
+def measure(root: Path, past_tests: bool = False) -> dict[str, int]:
     """Every violation, keyed `<kind> <id>`, valued by its size (0 for `dup`)."""
     found: dict[str, int] = {}
     helpers: dict[tuple[str, str, str], set[str]] = defaultdict(set)
@@ -119,7 +173,8 @@ def measure(root: Path) -> dict[str, int]:
         rel = path.relative_to(root)
         if any(part in SKIP_DIRS for part in rel.parts):
             continue
-        lines = production_lines(path.read_text(encoding="utf-8", errors="replace"))
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = production_lines(text) if past_tests else lines_before_first_test(text)
         name, crate = rel.as_posix(), crate_of(path, root)
         if len(lines) > MAX_FILE_LINES:
             found[f"file {name}"] = len(lines)
@@ -163,11 +218,17 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--write-baseline", action="store_true")
+    ap.add_argument("--past-tests", action="store_true",
+                    help="skip only test-only items, measuring code after them (honest; not yet the default)")
     args = ap.parse_args()
     root = Path(args.root)
     baseline_path = Path(__file__).resolve().parent / "code-structure-baseline.txt"
-    found = measure(root / "crates") if (root / "crates").is_dir() else measure(root)
+    crates = root / "crates" if (root / "crates").is_dir() else root
+    found = measure(crates, args.past_tests)
     baseline = read_baseline(baseline_path)
+    if args.write_baseline and args.past_tests:
+        print("code-structure: --write-baseline measures the default way only")
+        return 2
     if args.write_baseline:
         write_baseline(baseline_path, baseline, found)
         return 0
