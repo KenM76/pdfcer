@@ -209,6 +209,7 @@ pub mod mask;
 mod mask_source;
 pub mod mesh;
 pub(crate) mod minify;
+mod miter_tip;
 pub mod overprint;
 mod overprint_preview;
 pub mod page_budget;

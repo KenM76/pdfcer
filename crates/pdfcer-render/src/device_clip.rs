@@ -491,7 +491,8 @@ fn clip_edge(poly: &[P], win: Window, edge: u8) -> Vec<P> {
 /// hairline, which inks one pixel per major-axis step, so a diagonal or a
 /// curve gets up to 1/√2 of the ink per unit length that an axis-aligned
 /// run gets. A filled outline inks every direction by area.
-/// `PathStroker` ignores `Stroke::dash`, so the dash is applied here.
+/// `PathStroker` ignores `Stroke::dash`, so the dash is applied here, and
+/// bevels every near-reversal, so [`crate::miter_tip`] restores those miters.
 pub(crate) fn stroke_outline(path: &Path, stroke: &Stroke, ts: Transform) -> Option<Path> {
     let res = PathStroker::compute_resolution_scale(&ts);
     let dashed = match &stroke.dash {
@@ -504,7 +505,10 @@ pub(crate) fn stroke_outline(path: &Path, stroke: &Stroke, ts: Transform) -> Opt
         // A zero-width stroke is a one-pixel hairline in device space.
         solid.width = 1.0 / res;
     }
-    dashed.stroke(&solid, res)
+    let outline = dashed.stroke(&solid, res)?;
+    Some(crate::miter_tip::add_reversal_miters(
+        &dashed, outline, &solid,
+    ))
 }
 
 /// `fill_path` / `stroke_path` that pre-clip out-of-range geometry.
