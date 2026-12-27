@@ -188,13 +188,13 @@ fn the_session_commits_one_undo_entry() {
         .edit_text(&req, &donor_opts(TYPED))
         .unwrap();
     assert!(report.fallback.is_some());
-    assert_eq!(session.undo_depth(), 1);
+    assert_eq!(session.history().undo_depth(), 1);
     let (bytes, _) = session
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .unwrap();
     assert!(page_text(&bytes).contains(TYPED));
-    session.undo();
-    assert!(!session.can_undo());
+    session.history_mut().undo();
+    assert!(!session.history().can_undo());
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn a_spanning_fallback_edit_is_one_undo_entry() {
         .edit_text(&req, &named("Helvetica"))
         .unwrap();
     assert!(report.fallback.is_some());
-    assert_eq!(session.undo_depth(), 1);
-    session.undo();
-    assert!(!session.can_undo());
+    assert_eq!(session.history().undo_depth(), 1);
+    session.history_mut().undo();
+    assert!(!session.history().can_undo());
 }

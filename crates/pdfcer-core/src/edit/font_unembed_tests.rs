@@ -274,7 +274,7 @@ fn a_form_default_resource_font_unembeds() {
         .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
     assert_eq!(done.targets.len(), 1);
-    assert!(s.is_modified());
+    assert!(s.history().is_modified());
 }
 
 /// `/CharSet` and `/CIDSet` describe the program's glyph coverage, so
@@ -474,7 +474,7 @@ fn a_plan_with_no_target_is_an_error_not_a_silent_success() {
         err,
         crate::edit::EditError::NoFontsToUnembed { blocked } if blocked > 0
     ));
-    assert!(!s.is_modified(), "a refusal changes nothing");
+    assert!(!s.history().is_modified(), "a refusal changes nothing");
 }
 
 /// Undo restores the document exactly, and an unembed-then-undo saves
@@ -487,9 +487,9 @@ fn undo_restores_the_document_byte_for_byte() {
     s.fonts_mut()
         .unembed_fonts(&UnembedRequest::all_removable())
         .expect("unembeds");
-    assert!(s.is_modified());
-    assert!(s.undo().is_some());
-    assert!(!s.is_modified(), "undo puts the document back");
+    assert!(s.history().is_modified());
+    assert!(s.history_mut().undo().is_some());
+    assert!(!s.history().is_modified(), "undo puts the document back");
     let (bytes, _) = s
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("saves");
@@ -592,5 +592,8 @@ fn an_encrypted_document_is_refused_before_anything_changes() {
             .unembed_fonts(&UnembedRequest::all_removable()),
         Err(crate::edit::EditError::DocumentEncrypted)
     ));
-    assert!(!s.is_modified(), "nothing was mutated before the refusal");
+    assert!(
+        !s.history().is_modified(),
+        "nothing was mutated before the refusal"
+    );
 }

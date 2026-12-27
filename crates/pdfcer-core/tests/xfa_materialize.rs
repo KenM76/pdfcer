@@ -166,7 +166,10 @@ fn undo_restores_the_xfa_form() {
     let mut s = EditSession::new(Document::from_bytes(original).unwrap());
     materialize(&mut s, &doc).unwrap();
     assert_eq!(s.pages().unwrap().len(), 2);
-    assert_eq!(s.undo(), Some(CommandKind::MaterializeXfa { pages: 2 }));
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::MaterializeXfa { pages: 2 })
+    );
     assert_eq!(s.pages().unwrap().len(), 1);
     assert_eq!(form_kind(&s.graph()), XfaFormKind::Dynamic);
 }

@@ -212,7 +212,7 @@ fn the_style_survives_save_and_reopen() {
 #[test]
 fn an_out_of_range_opacity_is_refused_at_both_tiers() {
     let (mut s, _, dim) = session_with_one();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     for bad in [1.5, -0.1, f64::NAN] {
         assert!(matches!(
             s.dimensions_mut().set_dimension_style(
@@ -235,19 +235,19 @@ fn an_out_of_range_opacity_is_refused_at_both_tiers() {
             Err(EditError::MarkupOpacityOutOfRange { .. })
         ));
     }
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
 fn set_annot_opacity_signposts_the_style_verb_for_a_ce_dimension() {
     let (mut s, annot, _) = session_with_one();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     assert!(matches!(
         s.annotations_mut()
             .set_annot_opacity(annot, pdfcer_core::edit::StyleEdit::Set(0.5)),
         Err(EditError::AnnotationIsCeDimension { .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]

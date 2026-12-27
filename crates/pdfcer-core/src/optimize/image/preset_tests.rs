@@ -29,7 +29,10 @@ fn planned(preset: Preset) -> OptimizePlan {
                    q 50 0 0 50 250 250 cm /Im7 Do Q";
     let bytes = doc(content, &[grey(""), grey("/Interpolate false"), mono()]);
     let s = EditSession::new(Document::from_bytes(bytes).unwrap());
-    s.optimize().plan_optimize(&preset.settings()).unwrap()
+    s.output()
+        .optimize()
+        .plan_optimize(&preset.settings())
+        .unwrap()
 }
 
 /// Object `n`'s new size and encoding, if it changed as an image.
@@ -82,6 +85,7 @@ fn print_keeps_print_resolution() {
     let bytes = doc("q 25 0 0 25 0 0 cm /Im5 Do Q", &[grey("")]);
     let s = EditSession::new(Document::from_bytes(bytes).unwrap());
     let p = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Print.settings())
         .unwrap();

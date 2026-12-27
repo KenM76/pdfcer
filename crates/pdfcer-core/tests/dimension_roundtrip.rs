@@ -451,7 +451,7 @@ fn undoing_a_ce_dimension_delete_restores_it() {
     let before = save(&s);
     s.dimensions_mut().delete_dimension(dim_id).unwrap();
     assert_ne!(save(&s), before, "the delete must actually change the file");
-    s.undo().expect("undo the delete");
+    s.history_mut().undo().expect("undo the delete");
     assert_eq!(
         save(&s),
         before,
@@ -727,7 +727,7 @@ fn a_sidecar_from_a_newer_build_refuses_writes_instead_of_discarding_it() {
         );
     }
     assert!(
-        !s.is_modified(),
+        !s.history().is_modified(),
         "every refusal happens BEFORE any mutation — nothing is staged to overwrite the sidecar"
     );
 }
@@ -1063,7 +1063,7 @@ fn undoing_a_ce_dimension_move_restores_it() {
         .move_dimension(dim_id, 40.0, 40.0)
         .unwrap();
     assert_ne!(save(&s), before, "the move must actually change the file");
-    s.undo().expect("undo the move");
+    s.history_mut().undo().expect("undo the move");
     assert_eq!(
         save(&s),
         before,
@@ -1133,9 +1133,12 @@ fn undo_of_a_dimension_removes_everything() {
     s.dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear())
         .unwrap();
-    assert!(s.is_modified());
-    s.undo().expect("undo the dimension");
-    assert!(!s.is_modified(), "undo restores the pristine session");
+    assert!(s.history().is_modified());
+    s.history_mut().undo().expect("undo the dimension");
+    assert!(
+        !s.history().is_modified(),
+        "undo restores the pristine session"
+    );
     // A save now is byte-identical to the original (nothing was written).
     let out = save(&s);
     assert_eq!(out, original, "after undo, the file is byte-identical");
@@ -1525,7 +1528,7 @@ fn undoing_a_display_change_restores_the_previous_reading() {
     s.dimensions_mut()
         .set_dimension_display(dim_id, true)
         .unwrap();
-    s.undo().expect("undo the display change");
+    s.history_mut().undo().expect("undo the display change");
     let model = s.dimensions().dimension_model();
     let DimensionKind::Circular { show_diameter, .. } = model.dimension(dim_id).unwrap().kind
     else {
@@ -1579,7 +1582,7 @@ fn a_dimension_group_can_be_renamed() {
     let model = s.dimensions().dimension_model();
     assert_eq!(model.group(g).unwrap().name, "Ground Floor");
     // Undo restores the old label -- one entry, like every other verb.
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(
         s.dimensions().dimension_model().group(g).unwrap().name,
         "Floor Plan"
@@ -1772,7 +1775,7 @@ fn moving_a_dimension_between_groups_re_measures_it() {
 
     // Undo restores both the group AND the label -- a half-undone move would
     // leave the right group with the wrong number on it.
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(
         s.dimensions().dimension_model().dimension(d).unwrap().group,
         a
@@ -2028,7 +2031,7 @@ fn a_vertex_move_is_exactly_one_undo_entry() {
     s.dimensions_mut()
         .move_dimension_vertex(id, 1, 40.0, 25.0)
         .unwrap();
-    s.undo().expect("the move must be undoable");
+    s.history_mut().undo().expect("the move must be undoable");
     let after = s
         .dimensions()
         .dimension_model()

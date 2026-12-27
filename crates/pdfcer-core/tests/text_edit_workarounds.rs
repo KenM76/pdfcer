@@ -284,7 +284,7 @@ fn preview_matches_commit_and_is_one_undo_entry() {
             .text()
             .edit_text_preview(&req, &apply())
             .expect("previewable");
-        assert!(!s.can_undo(), "a preview records no command");
+        assert!(!s.history().can_undo(), "a preview records no command");
         let report = s.text_mut().edit_text(&req, &apply()).expect("commits");
         assert_eq!(preview.disclosures, report.disclosures);
         let text: String = preview.glyphs.iter().filter_map(|g| g.ch).collect();
@@ -302,8 +302,8 @@ fn preview_matches_commit_and_is_one_undo_entry() {
             assert!((a.matrix[4] - b.matrix[4]).abs() < 1e-3, "{name}");
             assert!((a.matrix[5] - b.matrix[5]).abs() < 1e-3, "{name}");
         }
-        assert_eq!(s.undo_depth(), 1);
-        s.undo();
-        assert!(!s.can_undo());
+        assert_eq!(s.history().undo_depth(), 1);
+        s.history_mut().undo();
+        assert!(!s.history().can_undo());
     }
 }

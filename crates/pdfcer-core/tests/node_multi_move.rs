@@ -430,7 +430,8 @@ fn a_multi_node_move_is_one_command_and_one_undo_restores_every_node() {
     let moves: Vec<(usize, Point)> = (0..3)
         .map(|n| (n, Point::new(before[n].x + 7.0, before[n].y + 11.0)))
         .collect();
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_nodes(0, index, &moves)
         .expect("multi-node move");
 
@@ -446,7 +447,7 @@ fn a_multi_node_move_is_one_command_and_one_undo_restores_every_node() {
     }
 
     // ONE undo, not three.
-    s.undo().expect("one undo");
+    s.history_mut().undo().expect("one undo");
     let restored = anchors_of(&s, index);
     for n in 0..3 {
         assert!(
@@ -458,7 +459,7 @@ fn a_multi_node_move_is_one_command_and_one_undo_restores_every_node() {
         );
     }
     assert!(
-        s.undo().is_none(),
+        s.history_mut().undo().is_none(),
         "there must be nothing left to undo: three moved nodes were ONE \
          command, so a second undo has no command to take",
     );
@@ -471,11 +472,12 @@ fn a_refused_batch_leaves_the_session_untouched() {
     let dirty_before = s.revision().dirty_set().len();
 
     assert!(
-        s.nodes_mut().move_nodes(0, 0, &[]).is_err(),
+        s.objects_mut().nodes().move_nodes(0, 0, &[]).is_err(),
         "empty batch must refuse"
     );
     assert!(
-        s.nodes_mut()
+        s.objects_mut()
+            .nodes()
             .move_nodes(
                 0,
                 0,
@@ -485,7 +487,8 @@ fn a_refused_batch_leaves_the_session_untouched() {
         "duplicate node must refuse",
     );
     assert!(
-        s.nodes_mut()
+        s.objects_mut()
+            .nodes()
             .move_nodes(0, 0, &[(999, Point::new(1.0, 1.0))])
             .is_err(),
         "out-of-range node must refuse",
@@ -497,7 +500,7 @@ fn a_refused_batch_leaves_the_session_untouched() {
         "a refused move must not dirty an object",
     );
     assert!(
-        s.undo().is_none(),
+        s.history_mut().undo().is_none(),
         "a refused move must not leave a command on the undo stack",
     );
 }

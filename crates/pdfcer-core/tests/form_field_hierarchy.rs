@@ -1373,7 +1373,9 @@ fn deleting_a_group_undoes_as_a_single_command() {
         .expect("deletion succeeds");
     assert!(names_sorted(&form(&s)).is_empty());
 
-    s.undo().expect("one undo must restore the whole subtree");
+    s.history_mut()
+        .undo()
+        .expect("one undo must restore the whole subtree");
     assert_eq!(
         names_sorted(&form(&s)),
         before,

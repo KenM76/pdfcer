@@ -179,7 +179,7 @@ fn one_undo_removes_both_halves_of_a_replace_text() {
             &MarkupOptions::default(),
         )
         .unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
         before

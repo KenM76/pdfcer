@@ -153,7 +153,7 @@ fn a_shared_annotation_with_a_popup_is_refused_by_name_and_nothing_changes() {
         "{err:?}"
     );
     assert!(err.to_string().contains("page 1"));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -169,7 +169,7 @@ fn a_shared_reply_annotation_is_refused_even_when_nothing_else_links_it() {
         ),
         "{err:?}"
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 fn slice(bytes: &[u8], number: u32) -> Option<Vec<u8>> {
@@ -227,7 +227,7 @@ fn a_bead_listed_by_an_unscaled_page_too_is_refused_by_name_and_nothing_changes(
         "{err:?}"
     );
     assert!(err.to_string().contains("page 1"));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn a_bead_array_shared_with_an_unscaled_page_is_refused_not_edited_in_place() {
         ),
         "{err:?}"
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 const REPLY: &str = "<< /Type /Annot /Subtype /Text /Rect [10 10 30 30] /IRT 5 0 R /RT /R >>";

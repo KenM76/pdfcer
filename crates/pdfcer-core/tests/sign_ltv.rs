@@ -139,7 +139,7 @@ fn a_second_pass_carries_forward_and_skips_duplicates() {
             .unwrap()
             .is_empty()
     );
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn refusals_name_the_blob_and_write_nothing() {
             ..
         })
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
     let mut trailing = fixture("crl-clear.crl");
     trailing.push(0);
     for material in [
@@ -237,7 +237,7 @@ fn undo_removes_the_dss_update() {
     s.signing_mut()
         .add_validation_material(&ValidationMaterial::new().with_crl(fixture("crl-clear.crl")))
         .unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     let out = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(!String::from_utf8_lossy(&out).contains("/DSS"));
 }

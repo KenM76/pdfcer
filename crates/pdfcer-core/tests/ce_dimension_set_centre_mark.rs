@@ -88,14 +88,14 @@ fn a_circular_gains_a_mark_its_label_moves_and_undo_restores_both() {
         .unwrap()
         .kind
         .label_anchor();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let outcome = s
         .dimensions_mut()
         .set_centre_mark(id, Some(EXTENDED))
         .unwrap();
     assert!(outcome.label_moved);
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_ne!(
         s.dimensions()
             .dimension_model()
@@ -111,10 +111,10 @@ fn a_circular_gains_a_mark_its_label_moves_and_undo_restores_both() {
     let reopened = EditSession::new(Document::from_bytes(bytes).unwrap());
     assert_eq!(mark_of(&reopened, id), Some(EXTENDED));
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(mark_of(&s, id), None);
     assert_eq!(annot_of(save(&s), annot).1, before);
-    s.redo().unwrap();
+    s.history_mut().redo().unwrap();
     assert_eq!(annot_of(save(&s), annot).1, after);
 
     let cleared = s.dimensions_mut().set_centre_mark(id, None).unwrap();
@@ -145,10 +145,10 @@ fn setting_the_current_mark_still_commits_one_entry() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(None))
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let outcome = s.dimensions_mut().set_centre_mark(id, None).unwrap();
     assert!(!outcome.label_moved);
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
 }
 
 #[test]
@@ -187,15 +187,15 @@ fn a_standalone_mark_is_replaced_ink_and_all_but_never_cleared() {
         Some(CentreMarkHost::Standalone { mark: EXTENDED })
     );
 
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let bytes = save(&s);
     assert!(matches!(
         s.dimensions_mut().set_centre_mark(id, None),
         Err(EditError::CentreMarkRequired { id: 0 })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert_eq!(save(&s), bytes);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(strokes(&s), 2);
 }
 
@@ -221,7 +221,7 @@ fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, circular(None))
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let bytes = save(&s);
 
     for mark in [None, Some(CentreMarkSpec::default())] {
@@ -242,7 +242,7 @@ fn other_kinds_unknown_ids_and_bad_angles_are_refused_before_writing() {
         s.dimensions_mut().set_centre_mark(circ, Some(bad)),
         Err(EditError::CentreGeometryDegenerate { .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert_eq!(save(&s), bytes);
 }
 

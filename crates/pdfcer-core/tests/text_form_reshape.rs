@@ -87,7 +87,7 @@ fn a_width_is_set_in_page_points_at_this_placement_and_shows_at_both() {
         (got_other - other * 1.5).abs() < 0.5,
         "the half-size drawing scales too: {other} -> {got_other}"
     );
-    assert_eq!(s.undo(), Some(CommandKind::FormatText));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::FormatText));
     assert!((width(&mut s, 2) - wide).abs() < 1e-6);
 }
 
@@ -101,7 +101,7 @@ fn runs_merge_inside_the_form() {
     assert_eq!(out.report.runs_merged, 2);
     assert_eq!(out.report.text, "Invoice");
     assert_eq!((runs(&mut s, 0), runs(&mut s, 4)), (1, 1));
-    assert_eq!(s.undo(), Some(CommandKind::MergeTextRuns));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::MergeTextRuns));
     assert_eq!(runs(&mut s, 0), 2);
 }
 
@@ -116,7 +116,7 @@ fn an_object_splits_inside_the_form() {
         before + 2,
         "one more object in each drawing"
     );
-    assert_eq!(s.undo(), Some(CommandKind::SplitTextObject));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SplitTextObject));
     assert_eq!(
         s.objects_mut().page_objects(0).unwrap().leaves.len(),
         before

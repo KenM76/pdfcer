@@ -214,7 +214,8 @@ mod embed {
         let mut spec = ThreeDSpec::new(RECT, PRC.to_vec()).expect("PRC sniffs");
         spec.activation = ThreeDActivation::PageOpen;
         let outcome = session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .add_3d_annotation(1, &spec, &MarkupOptions::default())
             .expect("embeds");
         assert!(outcome.poster_image_id.is_none());
@@ -250,7 +251,8 @@ mod embed {
         let mut spec = ThreeDSpec::new(RECT, b"U3D\0\x01\x02".to_vec()).expect("U3D sniffs");
         spec.poster = Some(tiny_image());
         let outcome = session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .add_3d_annotation(0, &spec, &MarkupOptions::default())
             .expect("embeds");
         let image_id = outcome.poster_image_id.expect("poster image written");
@@ -301,12 +303,14 @@ mod embed {
         spec.format = ThreeDFormat::U3d;
         let mut session = EditSession::new(load());
         assert!(matches!(
-            session
-                .three_d_mut()
-                .add_3d_annotation(0, &spec, &MarkupOptions::default()),
+            session.annotations_mut().three_d().add_3d_annotation(
+                0,
+                &spec,
+                &MarkupOptions::default()
+            ),
             Err(EditError::ThreeD(ThreeDEmbedError::Mismatch { .. }))
         ));
-        assert!(!session.can_undo(), "a refusal records nothing");
+        assert!(!session.history().can_undo(), "a refusal records nothing");
     }
 
     #[test]
@@ -315,13 +319,14 @@ mod embed {
         let before = list_3d(&session.view()).len();
         let spec = ThreeDSpec::new(RECT, PRC.to_vec()).expect("sniffs");
         session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .add_3d_annotation(0, &spec, &MarkupOptions::default())
             .expect("embeds");
         assert_eq!(list_3d(&session.view()).len(), before + 1);
-        session.undo().expect("one command");
+        session.history_mut().undo().expect("one command");
         assert_eq!(list_3d(&session.view()).len(), before);
-        assert!(!session.can_undo());
+        assert!(!session.history().can_undo());
     }
     /// The generic annotation verbs reach a 3D annotation: move, resize and
     /// copy/paste each succeed and the result still lists as a 3D model.
@@ -332,7 +337,8 @@ mod embed {
         let mut session = EditSession::new(load());
         let spec = ThreeDSpec::new(RECT, PRC.to_vec()).expect("sniffs");
         let id = session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .add_3d_annotation(1, &spec, &MarkupOptions::default())
             .expect("embeds")
             .annot_id;

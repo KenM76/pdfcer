@@ -179,7 +179,8 @@ fn a_moved_object_renders_at_the_moved_geometry() {
 fn a_dragged_node_renders_at_the_new_anchor() {
     // Drag node 1 (the line's endpoint) to (200,100).
     let doc = edited(|s| {
-        s.nodes_mut()
+        s.objects_mut()
+            .nodes()
             .move_node(0, 0, 1, Point::new(200.0, 100.0))
             .unwrap();
     });

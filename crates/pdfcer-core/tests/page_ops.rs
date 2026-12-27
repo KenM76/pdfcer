@@ -226,8 +226,11 @@ fn deleting_the_last_page_is_a_named_refusal() {
             total: 3
         }
     ));
-    assert!(!s.can_undo(), "a refused edit must leave no history");
-    assert!(!s.is_modified());
+    assert!(
+        !s.history().can_undo(),
+        "a refused edit must leave no history"
+    );
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -390,9 +393,12 @@ fn delete_then_undo_saves_a_byte_identical_file() {
     let source = three_page_doc();
     let mut s = session(&source);
     s.page_ops_mut().delete_pages(&[0, 2]).unwrap();
-    assert!(s.is_modified());
-    s.undo();
-    assert!(!s.is_modified(), "an undone delete is not a change");
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
+    assert!(
+        !s.history().is_modified(),
+        "an undone delete is not a change"
+    );
     assert!(s.revision().dirty_set().is_empty());
     assert_eq!(save_incremental(&s), source);
     assert_eq!(s.pages().unwrap().len(), 3);
@@ -403,8 +409,8 @@ fn reorder_then_undo_saves_a_byte_identical_file() {
     let source = three_page_doc();
     let mut s = session(&source);
     s.page_ops_mut().reorder_pages(&[2, 0, 1]).unwrap();
-    assert!(s.is_modified());
-    s.undo();
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
     assert_eq!(save_incremental(&s), source);
 }
 
@@ -413,7 +419,7 @@ fn batch_rotate_then_undo_saves_a_byte_identical_file() {
     let source = three_page_doc();
     let mut s = session(&source);
     assert_eq!(s.page_ops_mut().rotate_pages(&[0, 1, 2], 90).unwrap(), 3);
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(save_incremental(&s), source);
 }
 
@@ -424,8 +430,8 @@ fn a_delete_is_one_undo_entry_however_many_pages_it_removed() {
     let source = three_page_doc();
     let mut s = session(&source);
     s.page_ops_mut().delete_pages(&[0, 1]).unwrap();
-    assert_eq!(s.undo_depth(), 1);
-    s.undo();
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo();
     assert_eq!(s.pages().unwrap().len(), 3, "one undo restores both pages");
 }
 
@@ -434,8 +440,8 @@ fn redo_reapplies_a_structural_edit_including_its_deletions() {
     let source = three_page_doc();
     let mut s = session(&source);
     s.page_ops_mut().delete_pages(&[1]).unwrap();
-    s.undo();
-    assert!(s.redo().is_some());
+    s.history_mut().undo();
+    assert!(s.history_mut().redo().is_some());
     assert_eq!(s.pages().unwrap().len(), 2);
     // ...and the free entries came back with it.
     let reloaded = Document::from_bytes(save_incremental(&s)).unwrap();
@@ -517,8 +523,11 @@ fn an_identity_reorder_records_nothing() {
     let source = three_page_doc();
     let mut s = session(&source);
     s.page_ops_mut().reorder_pages(&[0, 1, 2]).unwrap();
-    assert!(!s.can_undo(), "a no-op must not reach the undo stack");
-    assert!(!s.is_modified());
+    assert!(
+        !s.history().can_undo(),
+        "a no-op must not reach the undo stack"
+    );
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -538,7 +547,7 @@ fn a_reorder_that_is_not_a_permutation_is_refused() {
         s.page_ops_mut().reorder_pages(&[0, 0, 1]).unwrap_err(),
         EditError::NotAPermutation { .. }
     ));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 // ---------------------------------------------------------------------------
@@ -564,7 +573,7 @@ fn batch_rotate_turns_each_page_from_its_own_current_rotation() {
     assert_eq!(s.page_ops_mut().rotate_pages(&[0, 1, 2], 90).unwrap(), 3);
     let rotations: Vec<u16> = s.pages().unwrap().iter().map(|p| p.rotate).collect();
     assert_eq!(rotations, vec![90, 180, 270]);
-    assert_eq!(s.undo_depth(), 1, "one gesture, one undo entry");
+    assert_eq!(s.history().undo_depth(), 1, "one gesture, one undo entry");
 }
 
 #[test]
@@ -572,8 +581,8 @@ fn batch_rotate_by_a_full_turn_changes_nothing_and_records_nothing() {
     let source = three_page_doc();
     let mut s = session(&source);
     assert_eq!(s.page_ops_mut().rotate_pages(&[0, 1, 2], 360).unwrap(), 0);
-    assert!(!s.can_undo());
-    assert!(!s.is_modified());
+    assert!(!s.history().can_undo());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -683,7 +692,7 @@ fn an_enforced_certification_refuses_structural_edits_by_name() {
         s.page_ops_mut().rotate_pages(&[0], 90).unwrap_err(),
         EditError::CertificationForbidsChange { .. }
     ));
-    assert!(!s.is_modified(), "a refused edit changes nothing");
+    assert!(!s.history().is_modified(), "a refused edit changes nothing");
 }
 
 #[test]
@@ -718,7 +727,7 @@ fn a_metadata_only_edit_on_a_signed_document_reports_byte_range_preserved() {
     s.output_mut()
         .set_info_field(pdfcer_core::edit::InfoField::Title, Some("New"))
         .unwrap();
-    assert!(!s.changes_structure());
+    assert!(!s.history().changes_structure());
     assert_eq!(
         s.signing().signature_impact_of_save(SaveMode::Incremental),
         SignatureImpact::ByteRangePreserved

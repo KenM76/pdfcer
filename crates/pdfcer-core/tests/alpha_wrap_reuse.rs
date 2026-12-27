@@ -160,7 +160,7 @@ fn the_opacity_in_force_is_refused_as_unchanged() {
     let out = set(&mut s, &[0], 1.0);
     assert!(out.changed.is_empty());
     assert_eq!(out.refused[0].reason, PaintRefusalReason::Unchanged);
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 
     set(&mut s, &[0, 2], 0.5);
     let before = page_content(&s);
@@ -174,7 +174,7 @@ fn the_opacity_in_force_is_refused_as_unchanged() {
     );
     assert_eq!(page_content(&s), before);
     assert_eq!(counts(&before).2, 2, "{before}");
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(page_content(&s), PAGE);
 }
 
@@ -192,10 +192,10 @@ fn fading_back_to_opaque_restores_the_original_content() {
     for i in 0..3 {
         assert_eq!(image(&s, i).fill_alpha, 1.0, "{i}");
     }
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(page_content(&s).contains("/pdfcerGS2 gs /Im1 Do Q"));
     assert_eq!(gs_names(&s), vec!["pdfcerGS2"]);
-    s.redo().unwrap();
+    s.history_mut().redo().unwrap();
     assert_eq!(page_content(&s), PAGE);
 }
 
@@ -301,7 +301,7 @@ fn a_restyled_path_keeps_one_wrapper() {
     restyle(&mut s, &[0], fade(0.25));
     assert_eq!(page_content(&s), "q 3 w /pdfcerGS2 gs 0 0 m 10 10 l S Q");
     assert_eq!(gs_names(&s), vec!["pdfcerGS2"]);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(page_content(&s), "q 3 w /pdfcerGS1 gs 0 0 m 10 10 l S Q");
     assert_eq!(gs_names(&s), vec!["pdfcerGS1"]);
 }

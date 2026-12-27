@@ -53,7 +53,8 @@ fn square_prc() -> Vec<u8> {
 fn placed(spec: &ThreeDSpec) -> (EditSession, ObjId) {
     let mut session = EditSession::new(doc());
     let annot = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .add_3d_annotation(0, spec, &MarkupOptions::default())
         .expect("embeds")
         .annot_id;
@@ -89,7 +90,8 @@ fn automatic_lighting_on_a_prc_model_writes_no_view() {
     let spec = ThreeDSpec::new(RECT, square_prc()).expect("PRC sniffs");
     let (mut session, annot) = placed(&spec);
     let opened = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_opening_view(0, annot, &spec, None, false)
         .expect("no error");
     assert_eq!(opened, None);
@@ -101,7 +103,8 @@ fn automatic_lighting_on_a_converted_model_writes_cad_lights_as_the_default() {
     let spec = ThreeDSpec::new(RECT, square_prc()).expect("PRC sniffs");
     let (mut session, annot) = placed(&spec);
     let opened = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_opening_view(0, annot, &spec, None, true)
         .expect("writes")
         .expect("a view");
@@ -129,13 +132,15 @@ fn the_verb_and_a_hand_composed_view_write_the_same_bytes() {
     let spec = ThreeDSpec::new(RECT, square_prc()).expect("PRC sniffs");
     let (mut by_verb, annot) = placed(&spec);
     by_verb
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_opening_view(0, annot, &spec, Some(ThreeDLighting::Day), false)
         .expect("writes");
     let (mut by_hand, annot2) = placed(&spec);
     let view = opening_view(&spec).with_lighting(ThreeDLighting::Day);
     by_hand
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, annot2, &[view], Some(0))
         .expect("writes");
     assert_eq!(saved(&by_verb), saved(&by_hand));
@@ -147,7 +152,8 @@ fn the_opening_view_is_the_poster_camera_fitted_to_the_rectangle() {
     let spec = ThreeDSpec::new(RECT, square_prc()).expect("PRC sniffs");
     let (mut session, annot) = placed(&spec);
     let opened = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_opening_view(0, annot, &spec, Some(ThreeDLighting::White), false)
         .expect("writes")
         .expect("a view");
@@ -166,7 +172,8 @@ fn a_model_pdfcer_cannot_mesh_opens_with_the_camera_left_to_the_reader() {
     let spec = ThreeDSpec::new(RECT, b"PRC\x08\x00\x01".to_vec()).expect("PRC sniffs");
     let (mut session, annot) = placed(&spec);
     let opened = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_opening_view(0, annot, &spec, Some(ThreeDLighting::Headlamp), false)
         .expect("writes")
         .expect("a view");

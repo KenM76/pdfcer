@@ -85,7 +85,7 @@ fn one_undo_removes_the_shape() {
     s.annotations_mut()
         .add_markup_as_content(0, &square(), &MarkupOptions::default())
         .unwrap();
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(object_count(&mut s), before);
 }
 

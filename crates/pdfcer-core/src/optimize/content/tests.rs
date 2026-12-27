@@ -253,13 +253,14 @@ fn page_content() -> Vec<u8> {
 
 fn plan(bytes: Vec<u8>, settings: &OptimizeSettings) -> (crate::edit::EditSession, OptimizePlan) {
     let mut s = session(bytes);
-    let plan = s.optimize().plan_optimize(settings).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(settings).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     (s, plan)
 }
 
 fn decoded_after(s: &crate::edit::EditSession, plan: &OptimizePlan, n: u32) -> Vec<u8> {
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();

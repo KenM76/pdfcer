@@ -196,8 +196,8 @@ fn undo_restores_the_original_document() {
     let mut s = session(source);
     let req = EmbedRequest::all_missing().with_font("pdfceMissing", donor(FontMatch::Exact));
     s.fonts_mut().embed_fonts(&req).expect("embeds");
-    assert!(s.is_modified());
-    s.undo();
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
     let (bytes, report) = s
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("saves");

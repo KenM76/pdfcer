@@ -99,7 +99,7 @@ fn cutting_two_annotations_from_one_page_is_one_undo_entry_and_undo_restores_bot
         .add_markup(0, &square(90.0))
         .expect("second markup");
     assert_eq!(annot_count(&s), 2, "precondition: two annotations");
-    let depth_before = s.undo_depth();
+    let depth_before = s.history().undo_depth();
 
     let clip = s
         .annotations_mut()
@@ -108,12 +108,12 @@ fn cutting_two_annotations_from_one_page_is_one_undo_entry_and_undo_restores_bot
     assert_eq!(clip.annotation_count(), 2, "both are on the clipboard");
     assert_eq!(annot_count(&s), 0, "and both are off the page");
     assert_eq!(
-        s.undo_depth(),
+        s.history().undo_depth(),
         depth_before + 1,
         "ONE undo entry for one gesture -- two deletions were folded, not stacked",
     );
 
-    s.undo().expect("one press");
+    s.history_mut().undo().expect("one press");
     assert_eq!(
         annot_count(&s),
         2,
@@ -122,7 +122,7 @@ fn cutting_two_annotations_from_one_page_is_one_undo_entry_and_undo_restores_bot
          have left exactly one annotation missing -- a document that looks \
          fine and is wrong by one.",
     );
-    assert_eq!(s.undo_depth(), depth_before);
+    assert_eq!(s.history().undo_depth(), depth_before);
 }
 
 /// And redo puts them both back out again — the fold has to be reversible in
@@ -139,9 +139,9 @@ fn redoing_a_folded_cut_removes_both_again() {
     s.annotations_mut()
         .cut_annotations(0, &[0, 1])
         .expect("cut");
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert_eq!(annot_count(&s), 2);
-    s.redo().expect("redo");
+    s.history_mut().redo().expect("redo");
     assert_eq!(
         annot_count(&s),
         0,
@@ -239,7 +239,7 @@ fn cutting_content_and_annotations_together_is_one_undo_entry() {
         s.objects().copy_objects(0, &[3]).is_ok(),
         "precondition: the page has four content objects",
     );
-    let depth_before = s.undo_depth();
+    let depth_before = s.history().undo_depth();
 
     let clip = s.objects_mut().cut_selection(0, &[0], &[0]).expect("cut");
     assert_eq!(clip.len(), 1, "one content object on the clipboard");
@@ -250,12 +250,12 @@ fn cutting_content_and_annotations_together_is_one_undo_entry() {
         "and the page is one content object shorter",
     );
     assert_eq!(
-        s.undo_depth(),
+        s.history().undo_depth(),
         depth_before + 1,
         "the content delete and the annotation delete folded into one entry",
     );
 
-    s.undo().expect("one press");
+    s.history_mut().undo().expect("one press");
     assert_eq!(annot_count(&s), 1, "the annotation is back");
     assert!(
         s.objects().copy_objects(0, &[3]).is_ok(),
@@ -289,7 +289,7 @@ fn what_a_cut_carried_can_be_pasted_back() {
 #[test]
 fn cutting_a_field_carries_it_and_removes_it_as_one_undo_entry() {
     let mut s = session("forms/rich-field-form.pdf");
-    let depth_before = s.undo_depth();
+    let depth_before = s.history().undo_depth();
 
     let cut = s.forms_mut().cut_field("TitleBlock.Revision").expect("cut");
     assert_eq!(cut.clip.source_name(), "TitleBlock.Revision");
@@ -310,9 +310,9 @@ fn cutting_a_field_carries_it_and_removes_it_as_one_undo_entry() {
             .is_empty(),
         "the field is gone",
     );
-    assert_eq!(s.undo_depth(), depth_before + 1, "ONE undo entry");
+    assert_eq!(s.history().undo_depth(), depth_before + 1, "ONE undo entry");
 
-    s.undo().expect("one press");
+    s.history_mut().undo().expect("one press");
     assert_eq!(
         forms::parse_acroform(&s.graph())
             .expect("form")
@@ -385,7 +385,7 @@ fn cutting_a_signed_signature_field_is_refused_with_nothing_deleted() {
         1,
         "the signature is still there",
     );
-    assert_eq!(s.undo_depth(), 0, "and nothing was committed");
+    assert_eq!(s.history().undo_depth(), 0, "and nothing was committed");
 }
 
 // ---------------------------------------------------------------------------
@@ -420,7 +420,7 @@ fn removing_a_calculated_field_prunes_the_calculation_order() {
         "the calculation order must not name a field that is gone",
     );
 
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert_eq!(
         forms::parse_acroform(&s.graph())
             .expect("form")
@@ -519,7 +519,11 @@ fn an_empty_selection_cuts_nothing_and_commits_nothing() {
     assert_eq!(clip.len(), 0);
     assert_eq!(clip.annotation_count(), 0);
     assert_eq!(annot_count(&s), before);
-    assert_eq!(s.undo_depth(), 0, "nothing reached the undo stack");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "nothing reached the undo stack"
+    );
 }
 
 /// The `/CO` prune leaves a document that never had one alone.

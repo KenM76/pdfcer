@@ -46,7 +46,7 @@ impl<H: TextMutHost> TextEditsMut<'_, H> {
     ///     .collect();
     /// let batch = session.text_mut().format_texts(&reqs, &FormatOptions::default())?;
     /// assert_eq!(batch.reports.len(), 2);
-    /// session.undo(); // one step restores the page
+    /// session.history_mut().undo(); // one step restores the page
     /// # Ok(())
     /// # }
     /// ```

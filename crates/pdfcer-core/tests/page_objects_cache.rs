@@ -130,7 +130,7 @@ fn undo_and_redo_both_invalidate_the_cached_model() {
     let moved = bbox(&mut s, 0);
     assert!((moved.0 - origin.0 - 40.0).abs() < 0.01, "precondition");
 
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     let undone = bbox(&mut s, 0);
     assert!(
         (undone.0 - origin.0).abs() < 0.01,
@@ -138,7 +138,7 @@ fn undo_and_redo_both_invalidate_the_cached_model() {
          expected {origin:?}, got {undone:?}"
     );
 
-    s.redo().expect("redo");
+    s.history_mut().redo().expect("redo");
     let redone = bbox(&mut s, 0);
     assert!(
         (redone.0 - moved.0).abs() < 0.01,

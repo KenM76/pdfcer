@@ -429,18 +429,18 @@ fn a_reply_is_one_command() {
         .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let added = s
         .annotations_mut()
         .add_reply(parent, &MarkupNote::new("ok"))
         .expect("reply");
     assert_eq!(
-        s.undo_depth() - depth,
+        s.history().undo_depth() - depth,
         1,
         "one command, not an add + a patch"
     );
 
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(
         !saved(&s).iter().any(|a| a.id == Some(added.reply_id)),
         "and one undo removes the whole reply"
@@ -637,18 +637,18 @@ fn a_review_state_is_one_command() {
         .annotations_mut()
         .add_text_annotation(0, &sticky(StickyIcon::Comment, Color::Rgb(1.0, 1.0, 0.0)))
         .expect("place");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let added = s
         .annotations_mut()
         .add_review_state(target, ReviewState::Completed, "Ken", None)
         .expect("status");
     assert_eq!(
-        s.undo_depth() - depth,
+        s.history().undo_depth() - depth,
         1,
         "an add plus a patch would be two"
     );
 
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(!saved(&s).iter().any(|a| a.id == Some(added.state_id)));
 }
 

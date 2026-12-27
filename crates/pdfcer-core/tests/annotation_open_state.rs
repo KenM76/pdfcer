@@ -204,7 +204,7 @@ fn setting_open_writes_the_annotation_and_its_popup_as_one_command() {
         .annotations_mut()
         .add_text_annotation(0, &sticky(false))
         .expect("place");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let change = s
         .annotations_mut()
@@ -214,7 +214,7 @@ fn setting_open_writes_the_annotation_and_its_popup_as_one_command() {
     assert!(change.popup_written, "and sticky_note gave it a companion");
     assert_eq!(change.was, Some(false));
     assert_eq!(
-        s.undo_depth() - depth,
+        s.history().undo_depth() - depth,
         1,
         "ONE command — the pair is one state, and a shell must not be able \
          to undo half of it into a document where the two disagree"
@@ -237,7 +237,7 @@ fn undo_restores_both_halves() {
     s.annotations_mut()
         .set_annotation_open(id, true)
         .expect("open");
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
 
     let list = saved_annotations(&s);
     let popup_id = by_id(&list, id).popup.expect("/Popup");
@@ -318,13 +318,13 @@ fn a_no_op_pushes_no_undo_entry() {
             },
         )
         .expect("place");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let change = s
         .annotations_mut()
         .set_annotation_open(id, true)
         .expect("no-op, not a refusal");
     assert!(!change.annotation_written && !change.popup_written);
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 /// The state the verb writes is the state the reader reads. Stated as its

@@ -160,7 +160,7 @@ fn bold_off_with_no_plain_face_of_the_family_is_refused() {
         matches!(err, FormatError::NoFaceWithoutStyle { style: "bold", .. }),
         "{err:?}"
     );
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]

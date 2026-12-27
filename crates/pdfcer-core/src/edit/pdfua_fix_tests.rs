@@ -117,12 +117,12 @@ fn fix_pdfua_makes_a_fixable_file_pass_and_claims_it_in_one_undo() {
             assert_eq!(r.outcome, want, "{r:?}");
         }
         assert!(report.disclosures.iter().any(|d| d.contains("decorative")));
-        assert_eq!(s.undo_depth(), 1);
+        assert_eq!(s.history().undo_depth(), 1);
         let reopened = saved(&s);
         assert!(violations(&reopened, part).is_empty());
         let rev = validate_pdfua(&reopened.view(), part);
         assert!(!rev.fails(), "{:?}", rev.findings);
-        assert_eq!(s.undo(), Some(CommandKind::FixPdfua));
+        assert_eq!(s.history_mut().undo(), Some(CommandKind::FixPdfua));
         assert!(validate_pdfua(&s.view(), part).fails());
     }
 }
@@ -143,7 +143,7 @@ fn a_second_run_changes_nothing() {
     for r in &again.results {
         assert_eq!(r.outcome, PdfuaFixupOutcome::AlreadyDone, "{r:?}");
     }
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 #[test]
@@ -187,11 +187,14 @@ fn a_malformed_language_tag_is_refused_and_writes_nothing() {
             "{bad}: {err:?}"
         );
     }
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert!(s.output_mut().set_document_language("de-CH").unwrap());
     assert_eq!(s.preflight().document_language().as_deref(), Some("de-CH"));
     assert!(!s.output_mut().set_document_language("de-CH").unwrap());
-    assert_eq!(s.undo(), Some(CommandKind::SetDocumentLanguage));
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::SetDocumentLanguage)
+    );
     assert_eq!(s.preflight().document_language(), None);
 }
 
@@ -206,7 +209,7 @@ fn display_doc_title_never_invents_a_title() {
         s.output_mut().set_display_doc_title(Some("   ")),
         Err(EditError::DocumentTitleMissing)
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -231,7 +234,10 @@ fn display_doc_title_uses_an_existing_dc_title_and_edits_only_the_catalog() {
     let d = Document::from_bytes(saved).unwrap();
     let rows = violations(&d, PdfuaPart::Ua1);
     assert!(!rows.iter().any(|r| r.starts_with("PUI-07")), "{rows:?}");
-    assert_eq!(s.undo(), Some(CommandKind::SetDisplayDocTitle));
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::SetDisplayDocTitle)
+    );
 }
 
 #[test]
@@ -252,7 +258,7 @@ fn a_supplied_title_creates_the_packet_and_the_info_title() {
             .text,
         "Quarterly"
     );
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     let rows = violations(&saved(&s), PdfuaPart::Ua1);
     assert!(
         !rows.iter().any(|r| r == "PUI-06-001" || r == "PUI-06-003"),
@@ -267,7 +273,7 @@ fn identification_is_withheld_while_content_is_untagged() {
     s.output_mut()
         .set_display_doc_title(Some("A square"))
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     match s.output_mut().write_pdfua_identification(PdfuaPart::Ua1) {
         Err(EditError::PdfuaIdentificationWithheld { part: 1, reasons }) => {
             assert!(
@@ -277,7 +283,7 @@ fn identification_is_withheld_while_content_is_untagged() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     match s.output_mut().write_pdfua_identification(PdfuaPart::Ua2) {
         Err(EditError::PdfuaIdentificationWithheld { reasons, .. }) => {
@@ -345,8 +351,11 @@ fn artifacts_wrap_around_tagged_content_and_whole_text_objects() {
     assert!(text.trim_end().ends_with("Q\nEMC"), "{text}");
     let rows = violations(&saved(&s), PdfuaPart::Ua1);
     assert!(!rows.iter().any(|r| r.starts_with("PUI-01")), "{rows:?}");
-    assert_eq!(s.undo_depth(), 1);
-    assert_eq!(s.undo(), Some(CommandKind::MarkUntaggedAsArtifacts));
+    assert_eq!(s.history().undo_depth(), 1);
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::MarkUntaggedAsArtifacts)
+    );
 }
 
 #[test]
@@ -366,7 +375,7 @@ fn artifacts_refuse_an_untagged_document_and_skip_untagged_pages() {
     let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.sequences, 0);
     assert_eq!(report.skipped.len(), 1);
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert!(matches!(
         s.preflight_mut().mark_untagged_as_artifacts(&[4]),
         Err(EditError::PageOutOfRange { index: 4, count: 1 })
@@ -378,7 +387,7 @@ fn artifacts_skip_an_unbalanced_page_and_leave_unclaimed_mcids() {
     let mut s = session("q 0 0 1 1 re f", &[]);
     let report = s.preflight_mut().mark_untagged_as_artifacts(&[]).unwrap();
     assert_eq!(report.skipped.len(), 1, "{report:?}");
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     let mut s = session(
         &format!("/P << /MCID 7 >> BDC 0 0 1 1 re f EMC {TAGGED}"),
         &[],
@@ -504,14 +513,14 @@ fn tab_order_sets_structure_order_on_annotated_pages_only() {
         s.output_mut().set_pdfua_tab_order(PdfuaPart::Ua1).unwrap(),
         vec![0]
     );
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert!(
         s.output_mut()
             .set_pdfua_tab_order(PdfuaPart::Ua1)
             .unwrap()
             .is_empty()
     );
-    assert_eq!(s.undo(), Some(CommandKind::SetPdfuaTabOrder));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SetPdfuaTabOrder));
     let mut plain = session(TAGGED, &[]);
     assert!(
         plain
@@ -520,5 +529,5 @@ fn tab_order_sets_structure_order_on_annotated_pages_only() {
             .unwrap()
             .is_empty()
     );
-    assert_eq!(plain.undo_depth(), 0);
+    assert_eq!(plain.history().undo_depth(), 0);
 }

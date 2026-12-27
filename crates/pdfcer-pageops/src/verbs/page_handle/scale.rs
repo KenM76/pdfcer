@@ -102,8 +102,8 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// assert_eq!(report.pages[0].placement.scale, 0.5);
     /// assert_eq!(session.pages()?[0].media_box.width(), was.width() / 2.0);
-    /// session.undo();
-    /// assert!(!session.is_modified());
+    /// session.history_mut().undo();
+    /// assert!(!session.history().is_modified());
     /// # Ok(())
     /// # }
     /// ```

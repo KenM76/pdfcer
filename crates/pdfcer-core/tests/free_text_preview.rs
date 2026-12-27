@@ -167,14 +167,18 @@ fn a_retyped_box_previews_the_appearance_the_commit_writes() {
             Quadding::Center,
         );
         let id = s.annotations_mut().add_text_annotation(0, &placed).unwrap();
-        let before = s.undo_depth();
+        let before = s.history().undo_depth();
 
         let p = s
             .annotations()
             .free_text_note_preview(id, WORDS)
             .unwrap()
             .unwrap();
-        assert_eq!(s.undo_depth(), before, "the preview staged something");
+        assert_eq!(
+            s.history().undo_depth(),
+            before,
+            "the preview staged something"
+        );
         assert_eq!(p.authored.rect, rect(40.0, 40.0, 120.0, 100.0));
         assert_eq!(p.layout.lines.len() > 1, multiline);
         let TextAnnotSpec::FreeText {

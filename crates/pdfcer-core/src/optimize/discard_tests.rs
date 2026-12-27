@@ -52,28 +52,33 @@ fn present(s: &crate::edit::EditSession) -> Vec<MetadataKind> {
 fn a_plan_lists_only_the_selected_kinds() {
     let s = session(sample());
     assert!(
-        s.optimize()
+        s.output()
+            .optimize()
             .plan_optimize(&only(DiscardOptions::none()))
             .unwrap()
             .discard
             .is_empty()
     );
     let thumbs = s
+        .output()
         .optimize()
         .plan_optimize(&only(DiscardOptions::none().with(MetadataKind::Thumbnail)))
         .unwrap();
     assert_eq!(kinds(&thumbs), [MetadataKind::Thumbnail]);
     let info = s
+        .output()
         .optimize()
         .plan_optimize(&only(DiscardOptions::none().with(MetadataKind::InfoEntry)))
         .unwrap();
     assert_eq!(kinds(&info), [MetadataKind::InfoEntry; 2]);
     let standard = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Standard.settings())
         .unwrap();
     assert_eq!(kinds(&standard), [MetadataKind::Thumbnail]);
     let screen = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Screen.settings())
         .unwrap();
@@ -82,7 +87,8 @@ fn a_plan_lists_only_the_selected_kinds() {
         [MetadataKind::PieceInfo, MetadataKind::Thumbnail]
     );
     assert!(
-        s.optimize()
+        s.output()
+            .optimize()
             .plan_optimize(&Preset::Archive.settings())
             .unwrap()
             .discard
@@ -98,15 +104,15 @@ fn apply_removes_them_as_one_undo_and_undo_restores_them() {
         .with(MetadataKind::Thumbnail)
         .with(MetadataKind::PieceInfo)
         .with(MetadataKind::InfoEntry);
-    let plan = s.optimize().plan_optimize(&only(all)).unwrap();
-    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 4);
+    let plan = s.output().optimize().plan_optimize(&only(all)).unwrap();
+    assert_eq!(s.output_mut().optimize().apply_optimize(&plan).unwrap(), 4);
     assert!(present(&s).is_empty(), "{:?}", present(&s));
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(
         s.revision().undo_kinds().next(),
         Some(crate::edit::CommandKind::Optimize { count: 4 })
     );
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(present(&s), before);
 }
 
@@ -115,9 +121,10 @@ fn the_saved_file_no_longer_holds_the_discarded_data() {
     let mut s = session(sample());
     let mut settings = Preset::Standard.settings();
     settings.discard = settings.discard.with(MetadataKind::PieceInfo);
-    let plan = s.optimize().plan_optimize(&settings).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap();

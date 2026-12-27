@@ -201,7 +201,7 @@ fn undo_removes_the_whole_placement_in_one_step() {
         .import_mut()
         .add_emf(0, at(0.0, 0.0, (100.0, 50.0)), &emf)
         .unwrap();
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.value(placed.form_id).is_none());
     assert!(s.value(placed.content_id.unwrap()).is_none());
     assert_eq!(s.value(page).cloned(), before);
@@ -539,8 +539,8 @@ fn an_emf_stamp_carries_the_author_date_and_opacity() {
         Some(&Object::String(b"D:20261003120000Z".to_vec()))
     );
     assert_eq!(annot.get(b"CA"), Some(&Object::Real(0.5)));
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().expect("undo");
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().expect("undo");
     assert!(s.value(id).is_none());
 }
 
@@ -557,7 +557,7 @@ fn an_emf_stamp_refuses_an_opacity_out_of_range() {
             .add_emf_stamp(0, at(10.0, 10.0, (100.0, 100.0)), &emf, &options),
         Err(EditError::MarkupOpacityOutOfRange { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -580,5 +580,9 @@ fn an_emf_stamp_goes_on_the_named_layer() {
         panic!("annotation dict");
     };
     assert_eq!(annot.get(b"OC").and_then(Object::as_reference), Some(layer));
-    assert_eq!(s.undo_depth(), 2, "the layer, then one entry for the stamp");
+    assert_eq!(
+        s.history().undo_depth(),
+        2,
+        "the layer, then one entry for the stamp"
+    );
 }

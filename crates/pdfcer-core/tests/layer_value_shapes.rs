@@ -312,7 +312,7 @@ fn no_nulls_and_no_churn() {
             .changed
     );
     assert!(s.revision().dirty_set().is_empty());
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 
     s.layers_mut()
         .set_layer_properties(

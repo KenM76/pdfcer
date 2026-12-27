@@ -406,11 +406,11 @@ fn moving_a_run_is_one_command_and_undoes() {
     s.text_mut()
         .move_text_run(0, 0, 0, 5.0, 0.0)
         .expect("move run 0");
-    assert!(s.is_modified(), "the edit must be staged");
+    assert!(s.history().is_modified(), "the edit must be staged");
 
-    s.undo().expect("one undo");
+    s.history_mut().undo().expect("one undo");
     assert!(
-        s.undo().is_none(),
+        s.history_mut().undo().is_none(),
         "one run move is ONE command — a second undo has nothing to take",
     );
 }
@@ -428,7 +428,10 @@ fn the_session_verb_refuses_and_stages_nothing() {
         err.to_string().contains("move the whole text object"),
         "the remedy must survive the trip through EditSession: {err}",
     );
-    assert!(!s.is_modified(), "a refused edit must change nothing");
+    assert!(
+        !s.history().is_modified(),
+        "a refused edit must change nothing"
+    );
 }
 
 /// Pointing the text verb at a PATH object is refused by name rather than

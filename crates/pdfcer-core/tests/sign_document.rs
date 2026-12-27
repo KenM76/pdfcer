@@ -348,7 +348,7 @@ fn a_second_signature_appends_and_the_first_still_verifies() {
 fn refusals_are_named_and_write_nothing() {
     let rsa = pfx("rsa2048-modern.pfx");
     let mut s = session("hello.pdf");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = s
         .signing_mut()
         .sign(
@@ -361,7 +361,7 @@ fn refusals_are_named_and_write_nothing() {
         matches!(err, SignApplyError::SigningTimeNotPdfDate { .. }),
         "{err:?}"
     );
-    assert_eq!(s.undo_depth(), depth, "a refusal stages nothing");
+    assert_eq!(s.history().undo_depth(), depth, "a refusal stages nothing");
 
     // A too-small reservation is refused by name with both numbers, and the
     // staged command is the only trace (the bytes are not returned).

@@ -260,7 +260,11 @@ fn a_mixed_selection_of_all_three_kinds_transforms_whole() {
         "all three kinds, one command: {outcome:?}"
     );
     assert!(!outcome.clamped);
-    assert_eq!(session.undo_depth(), 1, "one gesture is one undo entry");
+    assert_eq!(
+        session.history().undo_depth(),
+        1,
+        "one gesture is one undo entry"
+    );
 }
 
 /// The opt-in single-kind semantics refuse **by name**, naming both kinds so
@@ -285,7 +289,11 @@ fn refuse_heterogeneous_is_available_and_names_both_kinds() {
         message.contains("path") && message.contains("text"),
         "the refusal must name both kinds: {message}"
     );
-    assert_eq!(session.undo_depth(), 0, "a refusal mutates nothing");
+    assert_eq!(
+        session.history().undo_depth(),
+        0,
+        "a refusal mutates nothing"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -417,7 +425,7 @@ fn the_preview_answers_exactly_what_the_verb_would() {
             .objects()
             .transform_preview(0, indices, matrix, options);
         assert_eq!(
-            session.undo_depth(),
+            session.history().undo_depth(),
             0,
             "a preview must commit nothing, for {indices:?}"
         );
@@ -481,7 +489,7 @@ fn one_stale_index_refuses_the_whole_selection() {
         )
         .expect_err("42 is not on this page");
     assert!(err.to_string().contains("42"), "{err}");
-    assert_eq!(session.undo_depth(), 0);
+    assert_eq!(session.history().undo_depth(), 0);
 }
 
 /// An unselected object is re-emitted **byte-verbatim** — the minimal-diff
@@ -523,7 +531,10 @@ fn transform_then_undo_leaves_no_trace_in_the_save() {
             TransformOptions::default(),
         )
         .unwrap();
-    session.undo().expect("there is a command to undo");
+    session
+        .history_mut()
+        .undo()
+        .expect("there is a command to undo");
     let (_bytes, report) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap();

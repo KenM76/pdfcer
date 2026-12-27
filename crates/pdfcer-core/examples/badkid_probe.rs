@@ -220,9 +220,9 @@ fn main() {
 
         if op == 7 {
             let undone = if param % 2 == 0 {
-                session.undo().is_some()
+                session.history_mut().undo().is_some()
             } else {
-                session.redo().is_some()
+                session.history_mut().redo().is_some()
             };
             println!("step {step}: op={op} param={param} undo/redo -> {undone}");
             observe(&session, "after undo/redo");
@@ -320,7 +320,7 @@ fn main() {
     // cascades write to objects the caller never named, and one staged outside
     // its command restores the annotation while leaving the rest rewritten.
     if applied > 0 {
-        while session.undo().is_some() {}
+        while session.history_mut().undo().is_some() {}
         match session.to_incremental_bytes(&SaveOptions::identity()) {
             Ok((bytes, report)) => println!(
                 "undo-all: byte_identical={} bytes_match={}",

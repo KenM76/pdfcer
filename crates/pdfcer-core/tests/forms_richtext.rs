@@ -87,7 +87,7 @@ fn a_plain_fill_of_a_rich_text_field_is_refused_by_name() {
         "expected FieldIsRichText, got {err:?}"
     );
     assert!(
-        !s.is_modified(),
+        !s.history().is_modified(),
         "a refusal must leave the session untouched — rule 4: refuse BEFORE mutating"
     );
 }
@@ -138,7 +138,7 @@ fn undoing_the_downgrade_restores_the_rich_text_field_whole() {
     s.forms_mut()
         .fill_text_field_downgrading_rich_text("Notes", "plain replacement")
         .unwrap();
-    s.undo().expect("undo the downgrade");
+    s.history_mut().undo().expect("undo the downgrade");
 
     let notes = notes_field(&s);
     assert!(notes.is_rich_text(), "the RichText flag must come back");
@@ -147,7 +147,10 @@ fn undoing_the_downgrade_restores_the_rich_text_field_whole() {
     };
     assert!(d.get(b"RV").is_some(), "/RV must come back");
     assert!(d.get(b"DS").is_some(), "/DS must come back");
-    assert!(!s.is_modified(), "one undo restores the pristine session");
+    assert!(
+        !s.history().is_modified(),
+        "one undo restores the pristine session"
+    );
 }
 
 /// The downgrade survives save-and-reopen — it is a real document change, not

@@ -722,7 +722,7 @@ fn the_whole_cascade_undoes_as_one_command() {
         before - 2,
     );
 
-    s.undo().expect("undo the deletion");
+    s.history_mut().undo().expect("undo the deletion");
     let restored = page_annotations(&s.graph(), s.revision().page_slots().unwrap()[0].id);
     assert_eq!(
         restored.len(),

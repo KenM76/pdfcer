@@ -275,8 +275,8 @@ fn undo_restores_the_original() {
     let mut s = session(SPLIT);
     let original = save(&s);
     merge(&mut s, &[0, 1], &MergeOptions::default());
-    assert_eq!(s.undo_depth(), 1, "one undo entry");
-    assert!(s.undo().is_some());
+    assert_eq!(s.history().undo_depth(), 1, "one undo entry");
+    assert!(s.history_mut().undo().is_some());
     let back = save(&s);
     assert_eq!(boxes(&back), boxes(&original));
     assert_eq!(words(&back), words(&original));
@@ -342,7 +342,11 @@ fn refused(content: &str, runs: &[usize]) -> FormatError {
         .text_mut()
         .merge_text_runs(0, 0, runs, &MergeOptions::default())
         .expect_err("the merge is refused");
-    assert_eq!(s.undo_depth(), 0, "a refusal records nothing: {e}");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "a refusal records nothing: {e}"
+    );
     e
 }
 

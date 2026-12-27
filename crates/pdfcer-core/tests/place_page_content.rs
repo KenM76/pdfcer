@@ -183,11 +183,11 @@ fn undo_removes_the_whole_placement_in_one_step() {
         .import_mut()
         .place_page_content(&src.view(), 0, 0, rect(10.0, 10.0, 144.0, 72.0))
         .unwrap();
-    session.undo().expect("one undo");
+    session.history_mut().undo().expect("one undo");
     assert_eq!(page_dict(&session), before);
     assert!(session.value(placed.form_id).is_none());
     assert!(session.value(placed.content_id).is_none());
-    assert!(!session.can_undo());
+    assert!(!session.history().can_undo());
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn a_degenerate_rect_is_refused_before_anything_is_written() {
         matches!(err, EditError::ImageRectDegenerate { .. }),
         "{err:?}"
     );
-    assert!(!session.can_undo());
+    assert!(!session.history().can_undo());
 }
 
 #[test]

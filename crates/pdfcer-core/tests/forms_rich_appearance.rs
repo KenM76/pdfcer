@@ -247,7 +247,7 @@ fn nesting_past_the_bound_is_an_error_not_an_overflow() {
         .fill_rich_text_field("t", &nest(100_000), FlatText::default())
         .unwrap_err();
     assert!(matches!(err, EditError::InvalidRichText { .. }), "{err:?}");
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
     s.forms_mut()
         .fill_rich_text_field("t", &nest(20), FlatText::default())
         .unwrap();
@@ -488,7 +488,7 @@ fn a_rich_value_past_the_size_bound_is_refused() {
         ),
         "{err:?}"
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 /// `fill_rich_text_field_runs` writes `to_xhtml(runs)` as `/RV`, the runs'
@@ -531,7 +531,7 @@ fn filling_from_runs_writes_their_xhtml_and_undoes() {
         font_at(&content, "(bold) Tj")
     );
 
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(field(&s).rich_value, None);
 }
 

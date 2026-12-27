@@ -300,7 +300,7 @@ fn insert_carries_the_ce_dimensions_as_one_undo_step() {
     let arch = model.groups().iter().find(|g| g.name == "Arch").unwrap().id;
     assert!(model.dimensions().iter().all(|d| d.group == arch));
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().dimension_model().dimensions().is_empty());
     assert!(
         !reopened(&s)
@@ -310,7 +310,7 @@ fn insert_carries_the_ce_dimensions_as_one_undo_step() {
             .windows(9)
             .any(|w| w == b"PieceInfo")
     );
-    s.redo().unwrap();
+    s.history_mut().redo().unwrap();
 
     let mut again = reopened(&s);
     assert_eq!(again.dimensions().dimension_model().dimensions().len(), 2);

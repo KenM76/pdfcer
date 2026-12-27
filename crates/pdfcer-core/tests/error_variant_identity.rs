@@ -39,7 +39,7 @@ fn missing() -> ObjId {
 #[test]
 fn group_verbs_refuse_with_annotation_not_found() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let r = s.annotations_mut().group_annotations(missing(), &[]);
     assert!(
         matches!(r, Err(EditError::AnnotationNotFound { .. })),
@@ -57,7 +57,11 @@ fn group_verbs_refuse_with_annotation_not_found() {
         matches!(r, Err(EditError::AnnotationNotFound { .. })),
         "{r:?}"
     );
-    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth,
+        "a refusal pushes no command"
+    );
 }
 
 #[test]
@@ -202,7 +206,7 @@ fn vector_session() -> EditSession {
 #[test]
 fn form_verbs_refuse_with_field_not_found_and_their_own_variants() {
     let mut s = form_session("field-set-form.pdf");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let r = s.forms().copy_fields(&["nope"]);
     assert!(matches!(r, Err(EditError::FieldNotFound { .. })), "{r:?}");
     let r = s.forms_mut().turn_widget("nope", 0, 10.0);
@@ -224,7 +228,11 @@ fn form_verbs_refuse_with_field_not_found_and_their_own_variants() {
         ),
         "{r:?}"
     );
-    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth,
+        "a refusal pushes no command"
+    );
 }
 
 #[test]
@@ -256,7 +264,7 @@ fn paste_fields_each_refuses_a_placement_count_mismatch() {
 #[test]
 fn object_group_restack_and_style_verbs_refuse_with_their_variants() {
     let mut s = vector_session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let r = s.objects_mut().group_objects(99, &[0]);
     assert!(
         matches!(r, Err(EditError::PageOutOfRange { index: 99, .. })),
@@ -298,7 +306,11 @@ fn object_group_restack_and_style_verbs_refuse_with_their_variants() {
         ),
         "{r:?}"
     );
-    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth,
+        "a refusal pushes no command"
+    );
 }
 
 #[test]
@@ -352,7 +364,7 @@ fn in_form_object_verbs_refuse_with_form_leaf_out_of_range() {
 fn paste_refuses_through_the_session_host_with_its_variants() {
     let mut s = vector_session();
     let clip = s.objects().copy_objects(0, &[0]).expect("copy");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let r = s.objects_mut().paste_objects_on_layer(
         0,
         &clip,
@@ -365,7 +377,11 @@ fn paste_refuses_through_the_session_host_with_its_variants() {
         matches!(r, Err(EditError::PageOutOfRange { index: 99, .. })),
         "{r:?}"
     );
-    assert_eq!(s.undo_depth(), depth, "a refusal pushes no command");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth,
+        "a refusal pushes no command"
+    );
 }
 
 #[test]

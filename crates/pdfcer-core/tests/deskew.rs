@@ -195,7 +195,7 @@ fn a_skewed_scan_is_straightened_as_a_new_xobject() {
     let reopened_session = &mut EditSession::new(doc);
     assert!(measured(reopened_session).abs() < 0.1);
 
-    assert_eq!(s.undo(), Some(CommandKind::DeskewImage));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::DeskewImage));
     assert_eq!(xobject_of(&reopened(&s).1, 2), Some(SCAN));
 }
 
@@ -318,9 +318,13 @@ fn a_run_of_one_kind_folds_and_a_mixed_run_does_not() {
     s.deskew_mut().deskew_image(0, 2, 2.0).unwrap();
     s.deskew_mut().deskew_image(0, 2, 1.0).unwrap();
     let kinds: Vec<CommandKind> = s.revision().undo_kinds().collect();
-    assert!(!s.coalesce_last_same(2, CommandKind::ReplaceImage));
     assert!(
-        !s.coalesce_last_same(3, CommandKind::DeskewImage),
+        !s.history_mut()
+            .coalesce_last_same(2, CommandKind::ReplaceImage)
+    );
+    assert!(
+        !s.history_mut()
+            .coalesce_last_same(3, CommandKind::DeskewImage),
         "too short"
     );
     assert_eq!(
@@ -328,12 +332,18 @@ fn a_run_of_one_kind_folds_and_a_mixed_run_does_not() {
         kinds,
         "unchanged"
     );
-    assert!(s.coalesce_last_same(2, CommandKind::DeskewImage));
+    assert!(
+        s.history_mut()
+            .coalesce_last_same(2, CommandKind::DeskewImage)
+    );
     assert_eq!(
         s.revision().undo_kinds().collect::<Vec<_>>(),
         [CommandKind::DeskewImage]
     );
-    assert!(s.coalesce_last_same(0, CommandKind::ReplaceImage));
+    assert!(
+        s.history_mut()
+            .coalesce_last_same(0, CommandKind::ReplaceImage)
+    );
 }
 
 /// The new image's stream in the incrementally saved file.
@@ -403,7 +413,7 @@ fn a_jpeg_scan_stays_jpeg_and_the_original_is_dropped() {
     assert_eq!(xobject_of(&objects, 2), Some(out.image_id));
 
     // Undo brings the original back, bound and drawn.
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(xobject_of(&reopened(&s).1, 2), Some(SCAN));
 }
 

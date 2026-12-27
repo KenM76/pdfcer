@@ -131,7 +131,7 @@ fn one_undo_restores_the_original_bytes() {
     assert_ne!(full_bytes(&s), original);
     assert_eq!(s.revision().undo_kinds().len(), 1, "one undo entry");
     assert!(matches!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(CommandKind::EditBlockText {
             lines_before: 3,
             ..

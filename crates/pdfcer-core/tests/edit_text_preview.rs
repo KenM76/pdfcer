@@ -55,7 +55,7 @@ fn parity(rel: &str, find: &str, replace: &str) {
         before.rewritten, None,
         "nothing trims: the whole replace is laid out"
     );
-    assert!(!s.can_undo(), "a preview records no command");
+    assert!(!s.history().can_undo(), "a preview records no command");
     s.text_mut()
         .edit_text(
             &EditRequest::find_replace(0, find, replace),
@@ -106,8 +106,8 @@ fn a_preview_writes_nothing() {
     for _ in 0..3 {
         preview(&mut s, "teh", "the").expect("previewable");
     }
-    assert!(!s.can_undo());
-    assert!(!s.is_modified(), "nothing staged");
+    assert!(!s.history().can_undo());
+    assert!(!s.history().is_modified(), "nothing staged");
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn a_font_object_change_reaches_the_next_preview() {
         .fonts_mut()
         .unembed_fonts(&pdfcer_fontsub::font_unembed::UnembedRequest::all_removable())
         .expect("unembed");
-    assert!(s.is_modified(), "{plan:?}");
+    assert!(s.history().is_modified(), "{plan:?}");
     let after_preview = preview(&mut s, "cat", "caz").map(|p| p.glyphs.len());
     let after_commit = s
         .text_mut()
@@ -238,5 +238,5 @@ fn a_preview_runs_through_a_shared_handle() {
         .expect("previewable from the cache");
     assert_same_layout(&first, &again);
     assert!(worker.join().expect("worker").expect("pages") > 0);
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }

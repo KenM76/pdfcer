@@ -524,7 +524,7 @@ fn one_undo_restores_every_key_the_resize_touched() {
         .resize_annotation(id, ANCHOR, 2.5, 2.5, &opts)
         .expect("resize");
     assert!(
-        s.undo().is_some(),
+        s.history_mut().undo().is_some(),
         "the resize must be one undoable command"
     );
 

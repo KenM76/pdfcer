@@ -98,7 +98,7 @@ fn a_relabel_is_one_undo() {
         .set_stamp_label(id, "VOID")
         .expect("relabel");
     assert_eq!(s.revision().undo_kinds().len(), depth + 1);
-    assert_eq!(s.undo(), Some(CommandKind::SetTextAnnotStyle));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SetTextAnnotStyle));
     assert_eq!(label_and_size(&s, id).0, "CHECKED");
 }
 

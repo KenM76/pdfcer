@@ -152,13 +152,15 @@ pub(crate) fn cmd_to_pdfa(
     let engines = PdfaEngines::new()
         .with_flattener(&flattener)
         .with_converter(&converter);
-    let report = match session
-        .pdfa_mut()
-        .convert_to_pdfa_using(args.level, &conversion, engines)
-    {
-        Ok(r) => r,
-        Err(err) => return report_edit_error(input, &err),
-    };
+    let report =
+        match session
+            .output_mut()
+            .pdfa()
+            .convert_to_pdfa_using(args.level, &conversion, engines)
+        {
+            Ok(r) => r,
+            Err(err) => return report_edit_error(input, &err),
+        };
     let steps: Vec<String> = xfa
         .steps
         .into_iter()

@@ -47,7 +47,7 @@ pub(crate) fn cmd_views_3d(a: &ViewsThreeDArgs<'_>) -> u8 {
     let default = default_index(a);
     let page_index = art.page_index;
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let mut three_d = session.three_d_mut();
+    let mut three_d = session.annotations_mut().three_d();
     let outcome = match three_d.set_3d_views(page_index, annot_id, &views, default) {
         Ok(o) => o,
         Err(err) => return edit_refused(a.input, err),

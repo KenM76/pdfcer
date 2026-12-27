@@ -133,31 +133,31 @@ fn a_restyled_circle_strokes_in_its_own_q_before_the_leader() {
 #[test]
 fn a_hidden_circle_bakes_no_circle_and_survives_save_undo_and_redo() {
     let (mut s, annot, id) = with_one();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.dimensions_mut()
         .set_circular_circle_shown(id, false)
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_eq!(curves(&ap(&s, annot)), 0);
 
     let reopened = EditSession::new(Document::from_bytes(save(&s)).unwrap());
     assert!(!shown(&reopened, id));
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(shown(&s, id));
     assert_eq!(curves(&ap(&s, annot)), 4);
-    s.redo().unwrap();
+    s.history_mut().redo().unwrap();
     assert!(!shown(&s, id));
 }
 
 #[test]
 fn setting_the_current_state_still_commits() {
     let (mut s, _, id) = with_one();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.dimensions_mut()
         .set_circular_circle_shown(id, true)
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn a_non_circular_target_is_refused_before_any_change() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, linear)
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = s
         .dimensions_mut()
         .set_circular_circle_shown(id, false)
@@ -184,7 +184,7 @@ fn a_non_circular_target_is_refused_before_any_change() {
         matches!(err, EditError::NotACircularDimension { .. }),
         "{err}"
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     let err = s
         .dimensions_mut()
         .set_circular_circle_shown(DimensionId(999), false);

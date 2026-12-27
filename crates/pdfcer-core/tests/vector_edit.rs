@@ -177,9 +177,9 @@ fn move_object_then_undo_then_save_is_byte_identical() {
     let base = edit_fixture();
     let mut s = session(&base);
     s.objects_mut().move_object(0, 0, 12.5, 7.25).unwrap();
-    assert!(s.is_modified());
-    s.undo();
-    assert!(!s.is_modified());
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
+    assert!(!s.history().is_modified());
     assert_eq!(save(&s), base, "move -> undo -> save must change nothing");
 }
 
@@ -261,7 +261,7 @@ fn delete_then_undo_is_byte_identical() {
     let base = edit_fixture();
     let mut s = session(&base);
     s.objects_mut().delete_object(0, 1).unwrap(); // delete the rectangle
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
 }
 
@@ -301,7 +301,8 @@ fn move_node_relocates_one_anchor_only() {
     let mut s = session(&base);
 
     // Object 0 = the line; node 1 = its `l` endpoint (150,150).
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_node(0, 0, 1, Point::new(200.0, 100.0))
         .unwrap();
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::MoveNode));
@@ -324,10 +325,11 @@ fn move_node_relocates_one_anchor_only() {
 fn move_node_then_undo_is_byte_identical() {
     let base = edit_fixture();
     let mut s = session(&base);
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_node(0, 0, 0, Point::new(10.0, 10.0))
         .unwrap();
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
 }
 
@@ -343,11 +345,12 @@ fn move_node_on_a_rectangle_corner_expands_it_and_undo_restores_the_re() {
     let base = edit_fixture();
     let mut s = session(&base);
     // Object 1 is the `re` rectangle; every corner is a rectangle node.
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_node(0, 1, 0, Point::new(0.0, 0.0))
         .expect("a rectangle corner is draggable");
-    assert!(s.is_modified());
-    s.undo();
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
     assert_eq!(
         save(&s),
         base,
@@ -392,7 +395,7 @@ fn moving_a_text_object_moves_its_page_bounds() {
         (after.min.y - before.min.y - 7.0).abs() < 1e-6,
         "{before:?} -> {after:?}"
     );
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(save(&s), base, "undo restores the byte-identical stream");
 }
 
@@ -416,9 +419,9 @@ fn a_mixed_path_and_text_selection_moves_as_one_command() {
     s.objects_mut()
         .move_objects(0, &[path_idx, text_idx], 5.0, 5.0)
         .expect("paths and text move together");
-    assert!(s.is_modified());
-    s.undo();
-    assert!(!s.is_modified(), "one gesture, one undo entry");
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
+    assert!(!s.history().is_modified(), "one gesture, one undo entry");
     assert_eq!(save(&s), base);
 }
 
@@ -459,7 +462,10 @@ fn a_mixed_selection_refusal_names_the_image() {
         rendered.contains(&format!("object {image_idx}")),
         "the refusal must name WHICH object, got: {rendered}"
     );
-    assert!(!s.is_modified(), "a refused move must change nothing");
+    assert!(
+        !s.history().is_modified(),
+        "a refused move must change nothing"
+    );
     let err = s
         .objects_mut()
         .move_object(0, image_idx, 1.0, 1.0)
@@ -495,19 +501,26 @@ fn vector_edits_accumulate_in_one_session() {
     s.objects_mut()
         .move_object(0, 1, 1.0, 1.0)
         .expect("a second edit on the same page must compose on top of the first");
-    assert_eq!(s.undo_depth(), 2, "each edit is its own undoable command");
+    assert_eq!(
+        s.history().undo_depth(),
+        2,
+        "each edit is its own undoable command"
+    );
 
     // Both edits are really present: undoing once must leave the document
     // still modified (the first edit standing), and undoing twice must return
     // it to pristine. Asserting the DEPTH alone would pass even if the second
     // command had staged nothing.
-    s.undo().expect("undo the second edit");
+    s.history_mut().undo().expect("undo the second edit");
     assert!(
-        s.is_modified(),
+        s.history().is_modified(),
         "one undo must leave the first edit in place"
     );
-    s.undo().expect("undo the first edit");
-    assert!(!s.is_modified(), "undoing both must return to pristine");
+    s.history_mut().undo().expect("undo the first edit");
+    assert!(
+        !s.history().is_modified(),
+        "undoing both must return to pristine"
+    );
 }
 
 /// **Two subpath deletes in one session remove the two parts that were
@@ -541,11 +554,15 @@ fn two_subpath_deletes_in_one_session_remove_the_right_two_parts() {
     };
     assert_eq!(subpaths_before, 6, "fixture shape");
 
-    s.nodes_mut().delete_subpath(0, 0, 0).expect("first delete");
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
+        .delete_subpath(0, 0, 0)
+        .expect("first delete");
+    s.objects_mut()
+        .nodes()
         .delete_subpath(0, 0, 0)
         .expect("a SECOND delete on the same page must plan against the first's result");
-    assert_eq!(s.undo_depth(), 2);
+    assert_eq!(s.history().undo_depth(), 2);
 
     let after = Document::from_bytes(save(&s)).expect("the saved file re-parses");
     let model = decompose0(&after);
@@ -837,7 +854,7 @@ fn editing_a_file_level_content_stream_leaves_the_objstm_siblings_verbatim() {
     ));
 
     // And undo is byte-identical here too.
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
 }
 
@@ -993,8 +1010,12 @@ fn recolouring_is_one_command_and_undo_restores_the_content() {
             None,
         )
         .expect("succeeds");
-    assert_eq!(s.undo_depth(), 1, "exactly one undo entry for one gesture");
-    s.undo().expect("undo");
+    assert_eq!(
+        s.history().undo_depth(),
+        1,
+        "exactly one undo entry for one gesture"
+    );
+    s.history_mut().undo().expect("undo");
     assert_eq!(save(&s), before, "undo restores the document byte for byte");
 }
 

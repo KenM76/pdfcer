@@ -57,7 +57,7 @@ fn scaling_a_leaf_about_its_centre_doubles_it_in_page_space() {
     let mut r = EditSession::new(Document::from_bytes(bytes).unwrap());
     assert!(close(w(bbox(&mut r, 0)), 2.0 * w(before)));
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(bbox(&mut s, 0), before, "one undo step");
 }
 

@@ -65,8 +65,8 @@ mod tests {
             s.pages().unwrap()[0].crop_box,
             rect(36.0, 36.0, 576.0, 756.0)
         );
-        s.undo().unwrap();
-        assert!(!s.is_modified());
+        s.history_mut().undo().unwrap();
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -127,7 +127,7 @@ mod tests {
             s.page_ops_mut().set_page_boxes(&[ok, far]),
             Err(EditError::PageOutOfRange { .. })
         ));
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -138,6 +138,6 @@ mod tests {
             .set_page_boxes(&[PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Reset)])
             .unwrap();
         assert_eq!(c[0].entry, CropBoxEntry::Absent);
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 }

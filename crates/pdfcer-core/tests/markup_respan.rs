@@ -147,7 +147,7 @@ fn a_respan_is_one_undo_and_undo_restores_the_old_span() {
         key(&s, id, b"M"),
         Some(Object::String(b"D:20261007120000Z".to_vec()))
     );
-    assert_eq!(s.undo(), Some(CommandKind::RespanTextMarkup));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::RespanTextMarkup));
     assert_eq!(numbers(&s, id, b"QuadPoints"), old);
 }
 

@@ -313,7 +313,7 @@ fn one_undo_removes_a_sound_annotation() {
     s.annotations_mut()
         .add_sound_annotation(0, &SoundSpec::new(RECT, sound), &MarkupOptions::default())
         .unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
         before

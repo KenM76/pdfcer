@@ -515,7 +515,7 @@ fn undo_restores_the_repaired_plates_byte_for_byte() {
     s.page_ops_mut()
         .delete_pages(&[0])
         .expect("delete must succeed");
-    s.undo().expect("undo must succeed");
+    s.history_mut().undo().expect("undo must succeed");
     assert_eq!(
         save_incremental(&s),
         source,

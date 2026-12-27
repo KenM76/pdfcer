@@ -151,10 +151,10 @@ fn a_centre_anchor_solves_at_once_and_reports_the_new_value() {
 fn moving_the_target_moves_the_dependent_in_one_undo_step() {
     let (mut s, t, d) = pair(mark(), Point::new(100.0, 300.0), AxisConstraint::Aligned);
     bind(&mut s, d, 1, t, AnchorRole::MarkCentre);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let drawn = ap(&s, d);
     s.dimensions_mut().move_dimension(t, 40.0, 0.0).unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_ne!(
         ap(&s, d),
         drawn,
@@ -166,10 +166,10 @@ fn moving_the_target_moves_the_dependent_in_one_undo_step() {
     assert_eq!(followed[0].id, d);
     assert!(!followed[0].detached);
     assert_ne!(followed[0].before_label, followed[0].after_label);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(close(point(&s, d, 1), C));
     assert!(s.dimensions().last_anchor_resolutions().is_empty());
-    s.redo().unwrap();
+    s.history_mut().redo().unwrap();
     assert!(close(point(&s, d, 1), Point::new(340.0, 300.0)));
 }
 
@@ -298,7 +298,7 @@ fn deleting_the_target_detaches_and_undo_restores_both() {
     assert_eq!(report.len(), 1);
     assert!(report[0].detached);
     assert_eq!(report[0].after_label, label);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().dimension_model().dimension(t).is_some());
     assert_eq!(s.dimensions().dimension_anchors(d).len(), 1);
 }
@@ -321,7 +321,7 @@ fn refusals_change_nothing() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, centre_line())
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let set = |s: &mut EditSession, id, p, a: Anchor| {
         s.dimensions_mut().set_dimension_anchor(id, p, Some(a))
     };
@@ -356,7 +356,7 @@ fn refusals_change_nothing() {
         set(&mut s, t, 0, Anchor::new(cl, AnchorRole::LineMidpoint)),
         Err(EditError::AnchorPointOutOfRange { count: 0, .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
@@ -398,7 +398,7 @@ fn add_dimension_anchored_is_one_undo_step() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, mark())
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let kind = linear(
         Point::new(100.0, 300.0),
         Point::new(290.0, 300.0),
@@ -409,10 +409,10 @@ fn add_dimension_anchored_is_one_undo_step() {
         .dimensions_mut()
         .add_dimension_anchored(0, DEFAULT_GROUP_ID, kind, &anchors)
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert!(close(point(&s, d, 1), Point::new(C.x + R, C.y)));
     assert_eq!(s.dimensions().dimension_anchors(d).len(), 1);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().dimension_model().dimension(d).is_none());
     assert!(s.dimensions().dimension_model().dimension(t).is_some());
 }
@@ -424,7 +424,7 @@ fn add_dimension_anchored_refuses_before_placing() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, mark())
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let kind = linear(
         Point::new(100.0, 300.0),
         Point::new(290.0, 300.0),
@@ -436,7 +436,7 @@ fn add_dimension_anchored_refuses_before_placing() {
             .add_dimension_anchored(0, DEFAULT_GROUP_ID, kind, &anchors),
         Err(EditError::AnchorPointOutOfRange { .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert_eq!(s.dimensions().dimension_model().dimensions().len(), 1);
 }
 

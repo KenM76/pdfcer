@@ -207,7 +207,7 @@ fn undo_restores_the_previous_words_and_keeps_the_shape() {
         .expect("second");
 
     assert!(
-        s.undo().is_some(),
+        s.history_mut().undo().is_some(),
         "the note change is one undoable command"
     );
 

@@ -85,7 +85,7 @@ fn appearance_state(s: &EditSession, id: ObjId) -> Option<Vec<u8>> {
 fn a_pasted_member_takes_a_fresh_state_and_selects_alone() {
     let mut s = session("forms/radio-group-form.pdf");
     let before = field(&s, "Priority").widgets.len();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let first = add_member(&mut s, "Priority").expect("a radio paste succeeds");
     assert_eq!(first.radio_on_state.as_deref(), Some("Red1"));
@@ -96,7 +96,7 @@ fn a_pasted_member_takes_a_fresh_state_and_selects_alone() {
         Some("Red2"),
         "Red1 is now taken"
     );
-    assert_eq!(s.undo_depth(), depth + 2, "one entry per paste");
+    assert_eq!(s.history().undo_depth(), depth + 2, "one entry per paste");
 
     let s = reload(&s);
     let widgets = field(&s, "Priority").widgets;
@@ -149,13 +149,13 @@ fn an_indirect_normal_and_an_inline_down_appearance_are_both_renamed() {
 #[test]
 fn a_group_with_an_opt_array_still_refuses_a_duplicate() {
     let mut s = session("forms/radio-opt-form.pdf");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = add_member(&mut s, "Size").unwrap_err();
     assert!(
         matches!(err, EditError::RadioExportValueTaken { .. }),
         "{err:?}"
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]

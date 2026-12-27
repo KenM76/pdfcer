@@ -130,9 +130,9 @@ fn grouping_then_ungrouping_changes_no_pixel() {
     assert_same(&before, &pixels(&s), "outer group ungrouped");
 
     for _ in 0..5 {
-        s.undo().unwrap();
+        s.history_mut().undo().unwrap();
     }
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
     assert_same(&before, &pixels(&s), "undone");
 }
 
@@ -160,7 +160,7 @@ fn forms_that_cannot_be_inlined_are_refused_by_name() {
     let refused = |extra: &str| {
         let mut s = session(form_file(extra));
         let err = s.objects_mut().ungroup_form(0, 1).unwrap_err();
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
         err
     };
     assert!(matches!(
@@ -194,7 +194,7 @@ fn a_member_under_another_clip_cannot_join() {
         s.objects_mut().group_objects(0, &[]),
         Err(EditError::Group(GroupError::NoObjects))
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 /// The leaves directly inside `form`, as page leaf indices.
@@ -267,9 +267,9 @@ fn a_group_inside_a_group_changes_no_pixel_and_dissolves_level_by_level() {
     assert_same(&before, &pixels(&s), "outer level dissolved");
 
     for _ in 0..6 {
-        s.undo().unwrap();
+        s.history_mut().undo().unwrap();
     }
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
     assert_same(&before, &pixels(&s), "undone");
 }
 
@@ -355,7 +355,7 @@ fn grouping_inside_a_form_refuses_before_anything_changes() {
         s.objects_mut().ungroup_form_in_form(0, 99),
         Err(EditError::FormLeafOutOfRange { index: 99, .. })
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 
     // A form with no /Resources of its own has nowhere to bind the group.
     let bare = "0 0 1 rg 0 0 30 30 re f 1 0 0 rg 40 0 10 10 re f\n";
@@ -368,5 +368,5 @@ fn grouping_inside_a_form_refuses_before_anything_changes() {
         s.objects_mut().group_objects_in_form(0, &[0, 1]),
         Err(EditError::FormInheritsResources { .. })
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }

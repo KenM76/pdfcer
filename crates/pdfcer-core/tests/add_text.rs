@@ -260,7 +260,7 @@ fn session_add_text_is_one_undoable_command_that_restores_the_original() {
 
     // Undo removes the created objects and restores the page dict to its base
     // value -> the diff is empty -> a save would be byte-identical.
-    assert_eq!(session.undo(), Some(CommandKind::AddText));
+    assert_eq!(session.history_mut().undo(), Some(CommandKind::AddText));
     assert!(
         session.revision().dirty_set().is_empty(),
         "undo must restore the byte-identical original (empty dirty set)"
@@ -268,7 +268,7 @@ fn session_add_text_is_one_undoable_command_that_restores_the_original() {
     assert!(!session.revision().dirty_set().changes_content());
 
     // Redo re-applies the same command.
-    assert_eq!(session.redo(), Some(CommandKind::AddText));
+    assert_eq!(session.history_mut().redo(), Some(CommandKind::AddText));
     assert!(!session.revision().dirty_set().is_empty());
 }
 
@@ -453,12 +453,12 @@ fn boxed_session_add_is_one_undoable_command_restoring_the_original() {
     // The SAME single undo-able AddText command as the point path.
     assert_eq!(session.revision().undo_kind(), Some(CommandKind::AddText));
     assert!(!session.revision().dirty_set().is_empty());
-    assert_eq!(session.undo(), Some(CommandKind::AddText));
+    assert_eq!(session.history_mut().undo(), Some(CommandKind::AddText));
     assert!(
         session.revision().dirty_set().is_empty(),
         "undo restores the byte-identical original (empty dirty set)"
     );
-    assert_eq!(session.redo(), Some(CommandKind::AddText));
+    assert_eq!(session.history_mut().redo(), Some(CommandKind::AddText));
     assert!(!session.revision().dirty_set().is_empty());
 }
 

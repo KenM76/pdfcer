@@ -161,7 +161,7 @@ fn reuse_of_a_measure_with_another_factor_is_refused_and_nothing_changes() {
         err,
         EditError::ScaleRefused(ScaleRefusal::ReuseMismatch { page_index: 0, .. })
     ));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn reuse_of_something_that_is_not_a_measure_is_refused() {
         err,
         EditError::ScaleRefused(ScaleRefusal::ReuseNotAMeasure { .. })
     ));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn a_factor_a_pdf_real_cannot_hold_is_refused_not_written() {
             ),
             "{c}: {err:?}"
         );
-        assert!(!s.is_modified(), "{c}");
+        assert!(!s.history().is_modified(), "{c}");
     }
 }
 

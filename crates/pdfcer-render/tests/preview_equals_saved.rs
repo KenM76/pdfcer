@@ -827,7 +827,8 @@ fn object_delete_preview_equals_saved() {
 #[test]
 fn node_move_preview_equals_saved() {
     let mut s = session("vector", "edit.pdf");
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_node(0, 0, 1, Point::new(200.0, 100.0))
         .expect("move_node applies");
     check("node-move", &s, 0, Visible::Yes);

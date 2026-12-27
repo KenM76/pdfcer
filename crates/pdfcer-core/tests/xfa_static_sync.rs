@@ -86,10 +86,10 @@ fn a_text_fill_writes_the_xfa_value_and_one_undo_restores_both() {
     assert!(!out.xfa_may_disagree);
     assert_eq!(xfa_values(&s), ["Ada", "0", "", "S"]);
 
-    assert_eq!(s.undo(), Some(CommandKind::FillTextField));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::FillTextField));
     assert_eq!(xfa_values(&s), ["old", "0", "", "S"]);
     assert!(
-        s.undo().is_none(),
+        s.history_mut().undo().is_none(),
         "the XFA write was part of the same step"
     );
 }

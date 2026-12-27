@@ -146,7 +146,7 @@ fn rung_3_embeds_a_supplied_face_of_the_runs_family_as_one_undo_entry() {
     assert!(!text.contains("2 Tr"), "no synthetic stroke");
     assert!(page0_text(&out).contains("CAB"), "{}", page0_text(&out));
 
-    s.undo().expect("one undoable command");
+    s.history_mut().undo().expect("one undoable command");
     assert_eq!(saved(&s), before, "undo removes every embedded object");
 }
 
@@ -299,6 +299,6 @@ fn a_donor_embeds_into_a_form_xobjects_own_resources() {
     assert!(text.contains("/FontFile2") && text.contains("+DemoSans-Bold"));
     assert!(page0_text(&out).contains("CAB"), "{}", page0_text(&out));
 
-    s.undo().expect("one undoable command");
+    s.history_mut().undo().expect("one undoable command");
     assert_eq!(saved(&s), before);
 }

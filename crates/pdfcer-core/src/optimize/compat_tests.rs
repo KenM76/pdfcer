@@ -109,6 +109,7 @@ fn brotli_above_the_target_is_skipped_and_nothing_raises() {
     let mut settings = brotli();
     settings.compatibility = Some(PDF_1_7);
     let plan = session(doc("", "", &[]))
+        .output()
         .optimize()
         .plan_optimize(&settings)
         .unwrap();
@@ -130,6 +131,7 @@ fn brotli_at_a_2_0_target_is_written() {
     let mut settings = brotli();
     settings.compatibility = Some(PdfVersion { major: 2, minor: 0 });
     let plan = session(doc("", "", &[]))
+        .output()
         .optimize()
         .plan_optimize(&settings)
         .unwrap();
@@ -142,9 +144,10 @@ fn packed(compatibility: Option<PdfVersion>) -> (OptimizePlan, Document) {
     settings.structure = RebuildOptions::all();
     settings.compatibility = compatibility;
     let mut s = session(doc("", "", &[]));
-    let plan = s.optimize().plan_optimize(&settings).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &settings.structure)
         .unwrap();

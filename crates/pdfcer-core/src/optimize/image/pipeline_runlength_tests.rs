@@ -36,8 +36,9 @@ fn flat_artwork_is_written_as_runlength_and_decodes_to_the_same_samples() {
     let c = p.changes.iter().find(|c| c.id.num == 5).unwrap();
     assert_eq!(c.image.as_ref().unwrap().encoded_as, ImageEncode::RunLength);
     assert!(!c.lossy);
-    s.optimize_mut().apply_optimize(&p).unwrap();
+    s.output_mut().optimize().apply_optimize(&p).unwrap();
     let OptimizedFile::Smaller(bytes) = s
+        .output()
         .optimize()
         .save_optimized(&p, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap()

@@ -84,7 +84,7 @@ fn a_resize_keeps_the_applied_members_and_reports_the_refused_one() {
     let note = sticky(&mut s, 200.0);
     let b = square(&mut s, 300.0);
     let (ra, rn, rb) = (rect_of(&s, a), rect_of(&s, note), rect_of(&s, b));
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let opts = ResizeOptions::new();
     let out = s
@@ -108,12 +108,16 @@ fn a_resize_keeps_the_applied_members_and_reports_the_refused_one() {
     assert_ne!(rect_of(&s, a), ra);
     assert_ne!(rect_of(&s, b), rb);
     assert_eq!(rect_of(&s, note), rn, "the refused member is untouched");
-    assert_eq!(s.undo_depth(), depth + 1, "one entry for the gesture");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "one entry for the gesture"
+    );
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(rect_of(&s, a), ra);
     assert_eq!(rect_of(&s, b), rb);
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
@@ -122,7 +126,7 @@ fn a_rotate_is_one_undo_entry_and_names_each_member_once() {
     let a = square(&mut s, 100.0);
     let b = square(&mut s, 300.0);
     let (ra, rb) = (rect_of(&s, a), rect_of(&s, b));
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let out = s
         .annotations_mut()
@@ -130,9 +134,9 @@ fn a_rotate_is_one_undo_entry_and_names_each_member_once() {
         .unwrap();
     assert_eq!(out.results.len(), 2, "a repeated id is turned once");
     assert_eq!(out.applied(), 2, "{:?}", out.results);
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(rect_of(&s, a), ra);
     assert_eq!(rect_of(&s, b), rb);
 }
@@ -141,13 +145,13 @@ fn a_rotate_is_one_undo_entry_and_names_each_member_once() {
 fn when_nothing_applies_nothing_is_pushed() {
     let mut s = session();
     let note = sticky(&mut s, 200.0);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .annotations_mut()
         .resize_annotations(&[(note, ResizeOptions::new())], (0.0, 0.0), 2.0, 2.0)
         .unwrap();
     assert_eq!(out.applied(), 0);
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
@@ -155,11 +159,11 @@ fn a_preview_reports_the_outcome_and_changes_nothing() {
     let mut s = session();
     let a = square(&mut s, 100.0);
     square(&mut s, 300.0);
-    s.undo().unwrap(); // leave a redo entry the preview must keep
-    assert!(s.can_redo());
+    s.history_mut().undo().unwrap(); // leave a redo entry the preview must keep
+    assert!(s.history().can_redo());
     let ra = rect_of(&s, a);
-    let depth = s.undo_depth();
-    let redo_before = s.can_redo();
+    let depth = s.history().undo_depth();
+    let redo_before = s.history().can_redo();
 
     let opts = ResizeOptions::new();
     let peek = s
@@ -168,8 +172,12 @@ fn a_preview_reports_the_outcome_and_changes_nothing() {
         .unwrap();
     assert_eq!(peek.applied(), 1);
     assert_eq!(rect_of(&s, a), ra, "the preview left the document alone");
-    assert_eq!(s.undo_depth(), depth);
-    assert_eq!(s.can_redo(), redo_before, "the redo stack survives");
+    assert_eq!(s.history().undo_depth(), depth);
+    assert_eq!(
+        s.history().can_redo(),
+        redo_before,
+        "the redo stack survives"
+    );
 
     let peek = s
         .annotations_mut()
@@ -177,15 +185,15 @@ fn a_preview_reports_the_outcome_and_changes_nothing() {
         .unwrap();
     assert_eq!(peek.applied(), 1);
     assert_eq!(rect_of(&s, a), ra);
-    assert_eq!(s.undo_depth(), depth);
-    assert_eq!(s.can_redo(), redo_before);
+    assert_eq!(s.history().undo_depth(), depth);
+    assert_eq!(s.history().can_redo(), redo_before);
 }
 
 #[test]
 fn too_large_a_selection_refuses_before_anything_runs() {
     let mut s = session();
     let a = square(&mut s, 100.0);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     // Distinct ids past the bound; none needs to exist, the count refuses first.
     let ids: Vec<ObjId> = (0..=MAX_UNDO_DEPTH as u32)
         .map(|n| ObjId::new(90_000 + n, 0))
@@ -199,5 +207,5 @@ fn too_large_a_selection_refuses_before_anything_runs() {
         matches!(err, EditError::SelectionTooLargeForOneUndo { .. }),
         "{err}"
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }

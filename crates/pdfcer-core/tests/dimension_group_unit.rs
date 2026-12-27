@@ -105,7 +105,7 @@ fn a_group_unit_change_keeps_the_real_length() {
         1
     );
     assert!(baked(&s).contains("3.28 ft"), "{}", baked(&s));
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(
         baked(&s).contains("1000.00 mm"),
         "undo restores the mm reading"
@@ -178,7 +178,7 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
         .dimensions_mut()
         .add_dimension_group_with_scale("A", scale, format)
         .unwrap();
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     let model = s.dimensions().dimension_model();
     let made = model.group(a).unwrap();
     assert_eq!((made.scale, made.format), (scale, format));
@@ -186,9 +186,9 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
     s.dimensions_mut()
         .set_group_standard(a, pdfcer_dimension::DimStandard::Iso)
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let b = s.dimensions_mut().add_dimension_group_like("B", a).unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     let model = s.dimensions().dimension_model();
     let (from, copy) = (model.group(a).unwrap(), model.group(b).unwrap());
     assert_eq!(copy.name, "B");
@@ -203,7 +203,7 @@ fn a_group_is_created_with_its_scale_in_one_undo_entry() {
             .add_dimension_group_like("C", GroupId(99)),
         Err(EditError::DimensionGroupNotFound { id: 99 })
     ));
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().dimension_model().group(b).is_none());
 }
 
@@ -258,7 +258,7 @@ fn a_group_added_with_a_format_undoes_in_one_step() {
     s.dimensions_mut()
         .add_dimension_group_with_format("Arch", NumberFormat::feet_inches(32, true))
         .unwrap();
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(s.dimensions().dimension_model().groups().len(), before);
 }
 

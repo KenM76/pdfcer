@@ -443,7 +443,7 @@ fn refuse_policy_declines_a_split_and_changes_nothing() {
         .insert_pages_with_options(&src.view(), &[0], InsertPosition::End, &opts)
         .expect_err("Refuse must decline");
     assert!(matches!(err, EditError::SeparationSplit(_)));
-    assert!(!session.can_undo(), "nothing was committed");
+    assert!(!session.history().can_undo(), "nothing was committed");
     assert_eq!(pages_of(&saved(&session)).len(), 1);
     // The whole set is not a split, so Refuse lets it through.
     session
@@ -455,7 +455,7 @@ fn refuse_policy_declines_a_split_and_changes_nothing() {
 #[test]
 fn a_split_insert_is_one_undo_step() {
     let (mut session, _) = insert(&plain(), &cmyk_direct(), &[2]);
-    assert!(session.undo().is_some());
-    assert!(!session.can_undo());
+    assert!(session.history_mut().undo().is_some());
+    assert!(!session.history().can_undo());
     assert_eq!(pages_of(&saved(&session)).len(), 1);
 }

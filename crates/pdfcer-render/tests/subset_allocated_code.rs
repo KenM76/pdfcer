@@ -249,7 +249,7 @@ fn a_session_allocation_undoes_to_the_base_bytes() {
         .unwrap()
         .0;
     assert!(squash(&saved_font(&saved)).contains("127 /uni0394"));
-    session.undo().expect("one undoable command");
+    session.history_mut().undo().expect("one undoable command");
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()

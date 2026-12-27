@@ -272,7 +272,7 @@ fn the_preflight_stages_nothing() {
             .unwrap();
     }
     assert_eq!(
-        session.undo_depth(),
+        session.history().undo_depth(),
         0,
         "a &self query must not stage or commit a command"
     );

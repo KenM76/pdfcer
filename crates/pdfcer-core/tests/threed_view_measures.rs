@@ -127,7 +127,8 @@ fn adding_one_keeps_everything_else_and_undo_restores_it() {
 
     let mut session = EditSession::new(original);
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 0, &list)
         .expect("writes");
     assert_eq!(o.written, Some(STREAM));
@@ -137,7 +138,7 @@ fn adding_one_keeps_everything_else_and_undo_restores_it() {
     assert!(says(&o.disclosures, "PDF 2.0"), "{:?}", o.disclosures);
     assert!(says(&o.disclosures, "cannot read"), "{:?}", o.disclosures);
     assert!(!says(&o.disclosures, "Projection"), "{:?}", o.disclosures);
-    assert_eq!(session.undo_depth(), 1);
+    assert_eq!(session.history().undo_depth(), 1);
 
     let back = saved(&session);
     assert_eq!(
@@ -170,7 +171,10 @@ fn adding_one_keeps_everything_else_and_undo_restores_it() {
     assert_eq!(ma.len(), 5);
     assert_eq!(views(&back)[0].measurements, list);
 
-    assert_eq!(session.undo(), Some(CommandKind::SetThreeDViews));
+    assert_eq!(
+        session.history_mut().undo(),
+        Some(CommandKind::SetThreeDViews)
+    );
     assert_eq!(va_of(&saved(&session)), was_va);
 }
 
@@ -181,7 +185,8 @@ fn removing_a_commented_one_says_so_and_unread_entries_stay_put() {
     assert_eq!(note.kind, ThreeDMeasureKind::Comment);
     let mut session = EditSession::new(original);
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 0, std::slice::from_ref(&note))
         .expect("writes");
     assert_eq!((o.measurements_before, o.measurements_after), (2, 1));
@@ -210,7 +215,8 @@ fn clearing_a_list_of_only_readable_entries_removes_the_key() {
     let readable = "[ << /Type /3DView /XN (A) /BG << >> /MA [ << /Subtype /3DC /UT (n) >> ] >> ]";
     let mut session = EditSession::new(doc_with(readable));
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 0, &[])
         .expect("writes");
     assert_eq!(o.measurements_after, 0);
@@ -227,7 +233,8 @@ fn a_new_measurement_with_a_comment_link_says_the_link_is_not_written() {
     m.has_comment = true;
     let mut session = EditSession::new(doc());
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 1, &[m])
         .expect("writes");
     assert!(says(&o.disclosures, "Projection"), "{:?}", o.disclosures);
@@ -239,7 +246,8 @@ fn an_indirect_view_is_the_only_object_written() {
     let was_va = va_of(&original);
     let mut session = EditSession::new(original);
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 1, &[new_measure()])
         .expect("writes");
     assert_eq!(o.written, Some(VIEW_OBJECT));
@@ -254,7 +262,8 @@ fn an_indirect_view_is_the_only_object_written() {
 fn an_indirect_array_is_the_only_object_written() {
     let mut session = EditSession::new(doc_with("7 0 R"));
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 0, &[new_measure()])
         .expect("writes");
     assert_eq!(o.written, Some(ARRAY_OBJECT));
@@ -270,7 +279,8 @@ fn an_indirect_array_is_the_only_object_written() {
 fn the_same_indirect_view_listed_twice_gets_its_own_copy() {
     let mut session = EditSession::new(doc_with("[ 6 0 R 6 0 R ]"));
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 1, &[new_measure()])
         .expect("writes");
     assert_eq!(o.written, Some(STREAM), "object 6 also serves view 0");
@@ -284,7 +294,8 @@ fn the_same_indirect_view_listed_twice_gets_its_own_copy() {
 fn the_index_counts_views_not_array_entries() {
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 2, &[new_measure()])
         .expect("writes");
     let back = saved(&session);
@@ -298,7 +309,8 @@ fn the_index_counts_views_not_array_entries() {
 fn a_bad_index_or_measurement_is_refused_and_writes_nothing() {
     let mut session = EditSession::new(doc());
     let err = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 3, &[])
         .expect_err("only three views");
     assert!(matches!(
@@ -307,14 +319,15 @@ fn a_bad_index_or_measurement_is_refused_and_writes_nothing() {
     ));
     let bad = ThreeDMeasurement::new(ThreeDMeasureKind::Linear);
     let err = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 0, &[bad])
         .expect_err("no anchors");
     assert!(matches!(
         err,
         EditError::ThreeD(ThreeDEmbedError::ViewInvalid { .. })
     ));
-    assert!(!session.can_undo());
+    assert!(!session.history().can_undo());
 }
 
 #[test]
@@ -323,12 +336,13 @@ fn the_list_it_already_holds_writes_nothing() {
     let list = views(&original)[0].measurements.clone();
     let mut session = EditSession::new(original);
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_view_measurements(0, ANNOT, 0, &list)
         .expect("nothing to do");
     assert_eq!(o.written, None);
     assert!(o.disclosures.is_empty(), "{:?}", o.disclosures);
-    assert!(!session.can_undo());
+    assert!(!session.history().can_undo());
 }
 
 #[test]
@@ -338,7 +352,8 @@ fn rewriting_read_views_keeps_what_pdfcer_does_not_edit() {
     let mut list = views(&original);
     let mut session = EditSession::new(original);
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &list, Some(0))
         .expect("nothing changed in them");
     assert!(!says(&o.disclosures, "carried"), "{:?}", o.disclosures);
@@ -352,7 +367,8 @@ fn rewriting_read_views_keeps_what_pdfcer_does_not_edit() {
     list[0].camera_to_world = Some([1., 0., 0., 0., 0., 1., 0., -1., 0., 0., 2., 0.]);
     let mut session = EditSession::new(doc());
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &list, Some(0))
         .expect("writes");
     assert!(!says(&o.disclosures, "carried"), "{:?}", o.disclosures);
@@ -378,7 +394,8 @@ fn a_changed_indirect_view_is_written_in_place_and_keeps_its_keys() {
     list[1].name = "Renamed".to_owned();
     let mut session = EditSession::new(original);
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &list, None)
         .expect("writes");
     let back = saved(&session);
@@ -396,7 +413,8 @@ fn changing_measurements_through_a_rewrite_merges_as_the_verb_does() {
     list[0].measurements.remove(0);
     let mut session = EditSession::new(original);
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &list, None)
         .expect("writes");
     assert!(says(&o.disclosures, "removed"), "{:?}", o.disclosures);
@@ -414,7 +432,8 @@ fn a_view_from_another_document_is_written_whole_and_disclosed() {
     ));
     let mut session = EditSession::new(doc());
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &foreign, None)
         .expect("writes");
     assert!(says(&o.disclosures, "carried"), "{:?}", o.disclosures);
@@ -432,7 +451,8 @@ fn a_view_built_by_hand_has_nothing_to_carry() {
     )];
     let mut session = EditSession::new(doc());
     let o = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &built, None)
         .expect("writes");
     assert!(!says(&o.disclosures, "carried"), "{:?}", o.disclosures);
@@ -456,7 +476,8 @@ fn a_new_measurement_in_a_read_view_is_still_checked() {
         .push(ThreeDMeasurement::new(ThreeDMeasureKind::Linear));
     let mut session = EditSession::new(original);
     let err = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &list, None)
         .expect_err("the new one has no anchors");
     assert!(matches!(
@@ -475,7 +496,8 @@ fn every_field_a_view_edits_reaches_the_file_and_the_rest_stay() {
     list[0].field_of_view = Some(40.0);
     let mut session = EditSession::new(original);
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &list, Some(0))
         .expect("writes");
     let back = saved(&session);

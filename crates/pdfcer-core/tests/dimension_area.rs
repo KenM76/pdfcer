@@ -204,7 +204,7 @@ fn the_measure_area_factor_is_consistent_with_x() {
 #[test]
 fn fewer_than_three_vertices_is_refused_by_name_before_anything_is_staged() {
     let (_, mut s) = calibrated();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = s
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()[..2].to_vec()))
@@ -213,14 +213,14 @@ fn fewer_than_three_vertices_is_refused_by_name_before_anything_is_staged() {
         matches!(err, EditError::AreaNeedsThreeVertices { vertices: 2 }),
         "{err:?}"
     );
-    assert_eq!(s.undo_depth(), depth, "nothing was staged");
+    assert_eq!(s.history().undo_depth(), depth, "nothing was staged");
     assert!(s.dimensions().dimension_model().dimensions().is_empty());
 }
 
 #[test]
 fn an_area_over_an_open_path_is_refused_by_name() {
     let (_, mut s) = calibrated();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let kind = DimensionKind::Perimeter {
         points: square(),
         closed: false,
@@ -233,19 +233,19 @@ fn an_area_over_an_open_path_is_refused_by_name() {
         .add_dimension(0, DEFAULT_GROUP_ID, kind)
         .unwrap_err();
     assert!(matches!(err, EditError::AreaNeedsClosedOutline), "{err:?}");
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
 fn undo_removes_the_area_ce_dimension_in_one_step() {
     let (_, mut s) = calibrated();
     let before = save(&s);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, area_kind(square()))
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), depth + 1, "one undo entry");
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().dimension_model().dimensions().is_empty());
     assert_eq!(save(&s), before, "one undo restores the pre-add bytes");
 }
@@ -280,11 +280,11 @@ fn a_closed_perimeter_switches_to_its_area_and_back_in_one_step_each() {
         decode_text_string(c).text
     };
     assert_eq!(contents(&s), "14.40 m", "4 × 72 pt × 0.05");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.dimensions_mut().set_dimension_area(id, true).unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_eq!(contents(&s), "12.96 m\u{b2}");
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(contents(&s), "14.40 m");
 }
 
@@ -314,7 +314,7 @@ fn switching_to_area_is_refused_for_a_ce_dimension_without_vertices_or_an_open_p
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, open)
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     assert!(matches!(
         s.dimensions_mut()
             .set_dimension_area(lin, true)
@@ -333,7 +333,7 @@ fn switching_to_area_is_refused_for_a_ce_dimension_without_vertices_or_an_open_p
             .unwrap_err(),
         EditError::DimensionNotFound { .. }
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]

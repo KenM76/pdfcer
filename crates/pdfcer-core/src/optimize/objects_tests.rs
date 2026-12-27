@@ -90,6 +90,7 @@ fn a_plan_lists_only_the_selected_classes_each_measured() {
     let s = session(sample());
     for object in SAMPLED {
         let plan = s
+            .output()
             .optimize()
             .plan_optimize(&only(DiscardOptions::none().with_object(object)))
             .unwrap();
@@ -97,12 +98,14 @@ fn a_plan_lists_only_the_selected_classes_each_measured() {
         assert!(plan.discard_objects[0].bytes > 0, "{object}");
     }
     let screen = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Screen.settings())
         .unwrap();
     assert_eq!(classes(&screen), [DiscardObject::AlternateImages]);
     assert!(
-        s.optimize()
+        s.output()
+            .optimize()
             .plan_optimize(&Preset::Standard.settings())
             .unwrap()
             .discard_objects
@@ -114,7 +117,7 @@ fn a_plan_lists_only_the_selected_classes_each_measured() {
 fn discarding_tags_is_disclosed() {
     let s = session(sample());
     let tags = DiscardOptions::none().with_object(DiscardObject::Tags);
-    let plan = s.optimize().plan_optimize(&only(tags)).unwrap();
+    let plan = s.output().optimize().plan_optimize(&only(tags)).unwrap();
     assert!(
         plan.notes.iter().any(|n| n.contains("no longer tagged")),
         "{:?}",
@@ -126,8 +129,12 @@ fn discarding_tags_is_disclosed() {
 fn apply_removes_every_carrier_as_one_undo_and_undo_restores_them() {
     let mut s = session(sample());
     let catalog_before = dict_keys(&s, id(1));
-    let plan = s.optimize().plan_optimize(&only(every_object())).unwrap();
-    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 4);
+    let plan = s
+        .output()
+        .optimize()
+        .plan_optimize(&only(every_object()))
+        .unwrap();
+    assert_eq!(s.output_mut().optimize().apply_optimize(&plan).unwrap(), 4);
     let catalog = dict_keys(&s, id(1));
     for gone in ["Outlines", "PageMode", "StructTreeRoot", "MarkInfo"] {
         assert!(!catalog.contains(&gone.to_owned()), "{gone} in {catalog:?}");
@@ -157,8 +164,8 @@ fn apply_removes_every_carrier_as_one_undo_and_undo_restores_them() {
         prefs.get(b"HideToolbar").is_some(),
         "display preferences stay"
     );
-    assert_eq!(s.undo_depth(), 1);
-    s.undo();
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo();
     assert_eq!(dict_keys(&s, id(1)), catalog_before);
     assert!(dict_keys(&s, id(5)).contains(&"Alternates".to_owned()));
 }
@@ -166,9 +173,14 @@ fn apply_removes_every_carrier_as_one_undo_and_undo_restores_them() {
 #[test]
 fn the_saved_file_no_longer_holds_the_discarded_objects() {
     let mut s = session(sample());
-    let plan = s.optimize().plan_optimize(&only(every_object())).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s
+        .output()
+        .optimize()
+        .plan_optimize(&only(every_object()))
+        .unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap();
@@ -206,7 +218,7 @@ fn a_discarded_bookmark_tree_is_not_also_listed_as_broken() {
     let s = session(text.into_bytes());
     let mut settings = only(DiscardOptions::none().with_object(DiscardObject::Bookmarks));
     settings.cleanup.invalid_bookmarks = true;
-    let plan = s.optimize().plan_optimize(&settings).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings).unwrap();
     assert_eq!(classes(&plan), [DiscardObject::Bookmarks]);
     assert!(plan.cleanup.bookmarks.is_empty());
 }
@@ -228,8 +240,8 @@ fn names_cover_kinds_and_objects() {
 fn untagging_keeps_bookmarks_and_remote_links_but_drops_their_structure_references() {
     let mut s = session(sample());
     let tags = DiscardOptions::none().with_object(DiscardObject::Tags);
-    let plan = s.optimize().plan_optimize(&only(tags)).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&only(tags)).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let outline = dict_keys(&s, id(7));
     assert!(outline.contains(&"Dest".to_owned()) && !outline.contains(&"SE".to_owned()));
     assert!(!dict_keys(&s, id(12)).contains(&"StructParent".to_owned()));
@@ -255,7 +267,8 @@ fn an_image_under_optional_content_keeps_its_alternates() {
     let s = session(text.into_bytes());
     let alternates = DiscardOptions::none().with_object(DiscardObject::AlternateImages);
     assert!(
-        s.optimize()
+        s.output()
+            .optimize()
             .plan_optimize(&only(alternates))
             .unwrap()
             .discard_objects

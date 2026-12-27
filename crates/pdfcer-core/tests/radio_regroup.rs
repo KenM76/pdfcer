@@ -83,12 +83,12 @@ fn annots(s: &EditSession) -> Vec<ObjId> {
 #[test]
 fn a_selected_member_with_a_taken_state_moves_renamed_and_unselected() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .forms_mut()
         .move_widget_to_field("Left", 0, "Right")
         .expect("move");
-    assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
+    assert_eq!(s.history().undo_depth(), depth + 1, "one undo entry");
     assert_eq!(out.widget, id(11), "the object number is kept");
     assert_eq!(out.on_state.as_deref(), Some("Red1"));
     assert!(!out.source_removed);
@@ -199,7 +199,7 @@ fn undo_restores_the_document_exactly() {
     s.forms_mut()
         .move_widget_to_field("Left", 0, "Right")
         .unwrap();
-    s.undo();
+    s.history_mut().undo();
     let (after, _) = s.to_full_bytes(&Default::default()).unwrap();
     assert_eq!(before, after);
 }
@@ -207,7 +207,7 @@ fn undo_restores_the_document_exactly() {
 #[test]
 fn refusals_write_nothing() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let cases: [(&str, usize, &str); 4] = [
         ("Agree", 0, "Right"),
         ("Left", 0, "Agree"),
@@ -230,19 +230,19 @@ fn refusals_write_nothing() {
         s.forms_mut().move_widget_to_field("Nope", 0, "Right"),
         Err(EditError::FieldNotFound { .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
 fn a_new_group_name_makes_the_button_its_first_member() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let flags = field(&s, "Left").flags;
     let out = s
         .forms_mut()
         .move_widget_to_field("Left", 0, "Fresh")
         .expect("move");
-    assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
+    assert_eq!(s.history().undo_depth(), depth + 1, "one undo entry");
     assert!(out.target_created && !out.source_removed);
     assert_eq!(out.widget, id(11), "the object number is kept");
     assert_eq!(out.on_state.as_deref(), Some("Red"));
@@ -294,7 +294,7 @@ fn undo_of_a_move_into_a_new_group_restores_the_document_exactly() {
     s.forms_mut()
         .move_widget_to_field("Left", 0, "Fresh")
         .unwrap();
-    s.undo();
+    s.history_mut().undo();
     let (after, _) = s.to_full_bytes(&Default::default()).unwrap();
     assert_eq!(before, after);
 }
@@ -302,7 +302,7 @@ fn undo_of_a_move_into_a_new_group_restores_the_document_exactly() {
 #[test]
 fn a_refused_move_into_a_new_group_creates_nothing() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     assert!(matches!(
         s.forms_mut().move_widget_to_field("Left", 5, "Fresh"),
         Err(EditError::WidgetIndexOutOfRange { .. })
@@ -316,6 +316,6 @@ fn a_refused_move_into_a_new_group_creates_nothing() {
             .move_widget_to_field("Left", 0, "Right.Sub")
             .is_err()
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert!(fields(&s).iter().all(|f| f.fully_qualified_name != "Fresh"));
 }

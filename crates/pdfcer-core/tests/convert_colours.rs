@@ -261,9 +261,9 @@ fn converts_content_images_palettes_and_shadings() {
             .any(|d| d.contains("mock conversion"))
     );
     assert!(!report.changed.contains(&ObjId::new(9, 0)));
-    assert_eq!(s.undo(), Some(CommandKind::ConvertColours));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertColours));
     assert_eq!(value(&s, 11), value(&session(""), 11), "undo restores");
-    assert!(!s.can_undo(), "one undo step");
+    assert!(!s.history().can_undo(), "one undo step");
 }
 
 #[test]
@@ -380,7 +380,7 @@ fn refusals_commit_nothing() {
             .convert_colours(&ConvertScope::Pages(vec![4]), &conversion(), &Mock),
         Err(EditError::PageOutOfRange { .. })
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 #[test]

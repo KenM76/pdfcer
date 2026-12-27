@@ -475,7 +475,7 @@ pub(crate) fn open_for_edit(input: &Path) -> Result<(Vec<u8>, pdfcer_core::edit:
 /// would be motion without meaning.
 /// With `verify_undo`, this leaves the session **UNDONE**.
 ///
-/// The verification is `while session.undo().is_some() {}` followed by a save
+/// The verification is `while session.history_mut().undo().is_some() {}` followed by a save
 /// of the emptied stack, and there is no redo afterwards — so on return the
 /// session holds the document as it was **before** any edit. That is fine for
 /// the verification itself, and it is a trap for the caller: **any state a
@@ -548,7 +548,7 @@ pub(crate) fn save_edited(
 
     let mut undo_identical = false;
     if verify_undo {
-        while session.undo().is_some() {}
+        while session.history_mut().undo().is_some() {}
         let undone = session
             .to_incremental_bytes(&SaveOptions::identity())
             .map_err(|err| {

@@ -78,11 +78,18 @@ fn a_snapshot_sees_unsaved_edits_and_not_later_ones() {
     let seen = texts(&snap);
     assert!(seen.iter().any(|t| t == "Before"), "{seen:?}");
     assert!(!seen.iter().any(|t| t == "After"), "{seen:?}");
-    assert!(!snap.can_undo(), "a snapshot starts with an empty history");
+    assert!(
+        !snap.history().can_undo(),
+        "a snapshot starts with an empty history"
+    );
 
     let original = texts(&s);
     assert!(original.iter().any(|t| t == "After"), "{original:?}");
-    assert_eq!(s.undo_depth(), 2, "the original's history is untouched");
+    assert_eq!(
+        s.history().undo_depth(),
+        2,
+        "the original's history is untouched"
+    );
 }
 
 #[test]

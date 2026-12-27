@@ -212,7 +212,7 @@ fn refusals_happen_before_anything_is_written() {
 fn undo_removes_every_label() {
     let mut s = session();
     s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
-    assert_eq!(s.undo(), Some(CommandKind::StampBates));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::StampBates));
     for runs in saved_runs(&s) {
         assert!(runs.iter().all(|r| !r.text.starts_with("ACME-")));
     }
@@ -303,6 +303,6 @@ fn undoing_a_removal_brings_the_labels_back() {
     let mut s = session();
     s.page_ops_mut().stamp_bates(&stamp(), 1).expect("stamps");
     s.page_ops_mut().remove_bates(None).expect("removes");
-    assert_eq!(s.undo(), Some(CommandKind::RemoveBates));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::RemoveBates));
     assert_eq!(label_end(&saved_runs(&s)[2]).0, "ACME-0003");
 }

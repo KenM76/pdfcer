@@ -156,13 +156,13 @@ fn page_rotate_crop_and_resize_keep_the_anchor_following() {
 #[test]
 fn page_scale_refuses_a_page_carrying_anchored_ce_dimensions() {
     let (mut s, t, d) = anchored(mark());
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = s
         .page_ops_mut()
         .scale_pages(&[0], &ScaleRequest::new(842.0, 1191.0))
         .unwrap_err();
     assert!(matches!(err, EditError::ScaleRefusedCeDimensions { .. }));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert!(follows(&s, d, t));
 }
 
@@ -178,13 +178,17 @@ fn pasting_target_and_dependent_together_re_points_the_anchor() {
         .copy_annotations(0, &indices(&s, &[t, d]))
         .unwrap();
     assert_eq!(clip.version, CLIP_VERSION);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(0.0, 100.0))
         .unwrap();
     assert_eq!(out.annotations_pasted, 2);
-    assert_eq!(s.undo_depth(), depth + 1, "the paste is one undo entry");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "the paste is one undo entry"
+    );
 
     let pasted = new_ids(&s, &before);
     let model = s.dimensions().dimension_model();
@@ -204,8 +208,8 @@ fn pasting_target_and_dependent_together_re_points_the_anchor() {
     assert!(close(point(&s, new_d, 1), Point::new(320.0, 400.0)));
     assert!(close(point(&s, d, 1), C), "the original is not touched");
 
-    s.undo().unwrap();
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(
         new_ids(&s, &before).is_empty(),
         "undo removes the whole paste"
@@ -223,12 +227,12 @@ fn pasting_only_the_dependent_drops_the_anchor_and_discloses_it() {
         .annotations()
         .copy_annotations(0, &indices(&s, &[d]))
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(0.0, 100.0))
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     let pasted = new_ids(&s, &[t, d]);
     assert_eq!(pasted.len(), 1);
     assert!(s.dimensions().dimension_anchors(pasted[0]).is_empty());
@@ -241,7 +245,7 @@ fn pasting_only_the_dependent_drops_the_anchor_and_discloses_it() {
         "{:?}",
         out.disclosures
     );
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(new_ids(&s, &[t, d]).is_empty());
 }
 
@@ -301,16 +305,16 @@ fn a_page_copy_and_paste_carries_the_anchor_to_the_pasted_target() {
 #[test]
 fn clearing_or_changing_a_centre_mark_re_solves_its_dependents() {
     let (mut s, t, d) = anchored(circle());
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.dimensions_mut().set_centre_mark(t, None).unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert!(follows(&s, d, t));
     assert!(close(point(&s, d, 1), C));
     let report = s.dimensions().last_anchor_resolutions();
     assert_eq!(report.len(), 1);
     assert_eq!(report[0].id, d);
     assert!(!report[0].detached);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().centre_mark_host(t).unwrap().mark().is_some());
     assert!(follows(&s, d, t));
 
@@ -319,7 +323,7 @@ fn clearing_or_changing_a_centre_mark_re_solves_its_dependents() {
     s.dimensions_mut().set_centre_mark(t, Some(turned)).unwrap();
     assert!(follows(&s, d, t));
     assert_eq!(s.dimensions().last_anchor_resolutions().len(), 1);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(
         s.dimensions().centre_mark_host(t).unwrap().mark(),
         Some(CentreMarkSpec::default())
@@ -358,7 +362,7 @@ fn flattening_a_target_detaches_its_dependents() {
     );
     assert!(s.dimensions().dimension_anchors(d).is_empty());
     assert_eq!(point(&s, d, 1), held);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.dimensions().dimension_model().dimension(t).is_some());
     assert_eq!(s.dimensions().dimension_anchors(d).len(), 1);
 }

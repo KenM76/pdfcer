@@ -241,7 +241,7 @@ fn removing_an_action_names_what_was_there_even_a_script() {
 #[test]
 fn setting_an_action_is_one_undoable_command() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.forms_mut()
         .set_button_action(
             "DoReset",
@@ -250,10 +250,10 @@ fn setting_an_action_is_one_undoable_command() {
             }),
         )
         .expect("sets");
-    assert_eq!(s.undo_depth(), depth + 1, "exactly one command");
+    assert_eq!(s.history().undo_depth(), depth + 1, "exactly one command");
     assert!(saved(&s).contains("/S /ResetForm"));
 
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(
         !saved(&s).contains("/S /ResetForm"),
         "one undo takes the whole action back"

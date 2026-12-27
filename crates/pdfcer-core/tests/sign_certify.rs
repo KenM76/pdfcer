@@ -159,7 +159,7 @@ fn a_second_certification_is_refused_by_name_and_writes_nothing() {
         "{err:?}"
     );
     assert!(err.to_string().contains("sign without --certify"));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn a_certification_over_an_existing_approval_is_refused_by_name() {
         matches!(err, SignApplyError::CertificationNotFirst { existing: 1 }),
         "{err:?}"
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
     // And a pyHanko-signed base counts the same way.
     let mut s =
         EditSession::new(Document::from_bytes(read("signing/foreign-pyhanko-first.pdf")).unwrap());

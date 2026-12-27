@@ -160,8 +160,11 @@ fn a_partly_covered_element_is_disclosed_not_recorded() {
 fn undo_returns_the_element_to_its_base_value() {
     let mut s = session("", &[]);
     decorate(&mut s, "Hello", DecorationSet::UNDERLINE);
-    s.undo().unwrap();
-    assert!(!s.is_modified(), "the dirty set is net-zero after undo");
+    s.history_mut().undo().unwrap();
+    assert!(
+        !s.history().is_modified(),
+        "the dirty set is net-zero after undo"
+    );
     let id = ObjId::new(9, 0);
     assert!(
         s.view()

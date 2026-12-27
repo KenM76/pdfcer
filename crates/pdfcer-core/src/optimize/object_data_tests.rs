@@ -53,7 +53,7 @@ fn data() -> DiscardOptions {
 #[test]
 fn every_holder_of_user_properties_is_listed_and_measured() {
     let s = session(sample());
-    let plan = s.optimize().plan_optimize(&only(data())).unwrap();
+    let plan = s.output().optimize().plan_optimize(&only(data())).unwrap();
     let places: Vec<&str> = plan
         .discard_objects
         .iter()
@@ -76,7 +76,11 @@ fn every_holder_of_user_properties_is_listed_and_measured() {
     assert!(plan.notes.iter().any(|n| n.contains("object data goes")));
 
     let with_tags = data().with_object(DiscardObject::Tags);
-    let plan = s.optimize().plan_optimize(&only(with_tags)).unwrap();
+    let plan = s
+        .output()
+        .optimize()
+        .plan_optimize(&only(with_tags))
+        .unwrap();
     assert!(
         plan.discard_objects
             .iter()
@@ -89,8 +93,8 @@ fn every_holder_of_user_properties_is_listed_and_measured() {
 fn user_properties_go_and_every_other_attribute_stays() {
     let mut s = session(sample());
     let root_before = dict(&s, 5);
-    let plan = s.optimize().plan_optimize(&only(data())).unwrap();
-    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 5);
+    let plan = s.output().optimize().plan_optimize(&only(data())).unwrap();
+    assert_eq!(s.output_mut().optimize().apply_optimize(&plan).unwrap(), 5);
 
     let root = dict(&s, 5);
     let map = root.get(b"ClassMap").and_then(Object::as_dict).unwrap();
@@ -125,7 +129,7 @@ fn user_properties_go_and_every_other_attribute_stays() {
     let info = info.get(b"MarkInfo").and_then(Object::as_dict).unwrap();
     assert!(info.get(b"UserProperties").is_none() && info.get(b"Marked").is_some());
 
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(dict(&s, 5), root_before);
     assert!(dict(&s, 7).get(b"A").is_some());
 }
@@ -133,9 +137,10 @@ fn user_properties_go_and_every_other_attribute_stays() {
 #[test]
 fn the_saved_file_holds_no_user_properties() {
     let mut s = session(sample());
-    let plan = s.optimize().plan_optimize(&only(data())).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&only(data())).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
@@ -154,6 +159,6 @@ fn the_saved_file_holds_no_user_properties() {
 fn a_file_without_a_structure_tree_has_no_object_data() {
     let text = String::from_utf8_lossy(&sample()).replace("/StructTreeRoot 5 0 R ", "");
     let s = session(text.into_bytes());
-    let plan = s.optimize().plan_optimize(&only(data())).unwrap();
+    let plan = s.output().optimize().plan_optimize(&only(data())).unwrap();
     assert!(plan.discard_objects.is_empty());
 }

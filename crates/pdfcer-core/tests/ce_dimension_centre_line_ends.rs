@@ -51,7 +51,7 @@ fn ends(s: &EditSession, id: DimensionId) -> (Point, Point) {
 fn each_end_moves_saves_reopens_and_undoes_as_one_entry() {
     let (mut s, id) = with_line();
     let before = save(&s);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let outcome = s
         .dimensions_mut()
@@ -61,7 +61,7 @@ fn each_end_moves_saves_reopens_and_undoes_as_one_entry() {
     assert!(!outcome.closed);
     // A centre line measures nothing: both labels are empty.
     assert!(outcome.label.is_empty() && outcome.previous_label.is_empty());
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_eq!(
         ends(&s, id),
         (Point::new(80.0, 200.0), Point::new(300.0, 200.0))
@@ -76,8 +76,8 @@ fn each_end_moves_saves_reopens_and_undoes_as_one_entry() {
         (Point::new(80.0, 200.0), Point::new(315.0, 200.0))
     );
 
-    s.undo().unwrap();
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(save(&s), before);
 }
 
@@ -130,14 +130,14 @@ fn the_count_is_fixed_and_the_preview_says_so_first() {
 fn coincident_ends_are_refused_before_anything_is_written() {
     let (mut s, id) = with_line();
     let bytes = save(&s);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     for (index, dx) in [(1, -200.0), (0, 200.0)] {
         assert!(matches!(
             s.dimensions_mut().move_dimension_vertex(id, index, dx, 0.0),
             Err(EditError::CentreGeometryDegenerate { .. })
         ));
     }
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert_eq!(save(&s), bytes);
 }
 

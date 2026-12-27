@@ -180,7 +180,7 @@ fn undo_restores_the_previous_orientation() {
     s.dimensions_mut()
         .rotate_dimension(id, (100.0, 100.0), 45.0)
         .expect("rotate");
-    assert!(s.undo().is_some(), "one undoable command");
+    assert!(s.history_mut().undo().is_some(), "one undoable command");
     assert_eq!(value_of(&s, id), before);
 }
 

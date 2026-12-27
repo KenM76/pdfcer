@@ -351,7 +351,7 @@ fn the_session_verb_splits_the_object_and_undoes_byte_identically() {
     // The edit is one undo entry, and undoing it restores the base byte for
     // byte — the minimal-diff contract (`ARCHITECTURE.md` §11.1), asserted
     // through a real save rather than against `DirtySet::is_empty`.
-    assert!(s.undo().is_some(), "one command on the stack");
+    assert!(s.history_mut().undo().is_some(), "one command on the stack");
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::default())
         .expect("saves");
@@ -392,7 +392,11 @@ fn the_session_preflight_answers_the_content_stream_refusals_without_mutating() 
             .expect("preflight"),
         Some(VectorEditError::SplitAtLineShowOperator { index: 1 })
     );
-    assert_eq!(s.undo_depth(), 0, "nothing pushed to the undo stack");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "nothing pushed to the undo stack"
+    );
     let (bytes, _) = s
         .to_incremental_bytes(&SaveOptions::default())
         .expect("saves");
@@ -431,7 +435,11 @@ fn the_session_preflight_passes_a_split_the_press_performs() {
             .expect("preflight"),
         None
     );
-    assert_eq!(s.undo_depth(), 0, "a passing preflight commits nothing");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "a passing preflight commits nothing"
+    );
     assert!(s.text_mut().split_text_object(0, idx, &[1, 2]).is_ok());
 }
 

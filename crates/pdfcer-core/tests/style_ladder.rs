@@ -219,7 +219,7 @@ fn refuse_posture_stops_before_rung_4_and_the_override_still_works() {
         "{err:?}"
     );
     assert!(err.to_string().contains("--bold-synthetic"), "{err}");
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     // Criterion 7: the explicit verb survives as the override.
     let r = s
         .text_mut()

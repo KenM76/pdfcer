@@ -269,8 +269,8 @@ fn a_set_move_is_one_undo_entry() {
     s.text_mut()
         .move_text_runs(0, object, &[1, 2], 3.0, 4.0)
         .unwrap();
-    assert!(s.is_modified());
-    s.undo();
-    assert!(!s.is_modified(), "one call, one undo entry");
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
+    assert!(!s.history().is_modified(), "one call, one undo entry");
     assert_eq!(saved(&s), base);
 }

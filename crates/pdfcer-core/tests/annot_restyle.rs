@@ -161,17 +161,17 @@ fn opacity_reaches_a_subtype_set_markup_style_refuses() {
 fn an_unchanged_opacity_commits_nothing_and_nan_is_refused() {
     let mut s = session();
     let id = markers(&mut s)[0];
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.annotations_mut()
         .set_annot_opacity(id, StyleEdit::Clear)
         .unwrap();
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert!(matches!(
         s.annotations_mut()
             .set_annot_opacity(id, StyleEdit::Set(f64::NAN)),
         Err(EditError::MarkupOpacityOutOfRange { .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
@@ -205,12 +205,12 @@ fn a_recolour_is_one_undo_entry() {
     let mut s = session();
     let id = markers(&mut s)[0];
     let (before, _) = saved(&s, id);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.annotations_mut()
         .set_marker_style(id, &MarkerStyle::new(Color::Gray(0.0)))
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
-    s.undo();
+    assert_eq!(s.history().undo_depth(), depth + 1);
+    s.history_mut().undo();
     assert_eq!(saved(&s, id).0, before);
 }
 
@@ -278,7 +278,7 @@ fn a_foreign_marker_is_refused_unless_redrawn() {
             .set_marker_style(id, &MarkerStyle::new(green)),
         Err(EditError::MarkerAppearanceForeign { .. })
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 
     let mut style = MarkerStyle::new(green);
     style.redraw_as_plain = true;

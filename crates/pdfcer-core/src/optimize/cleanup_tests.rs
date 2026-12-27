@@ -95,6 +95,7 @@ fn names(s: &EditSession) -> Vec<String> {
 #[test]
 fn a_plan_names_each_broken_link_bookmark_and_unused_destination() {
     let plan = session(navigation(GOTO_USED))
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
@@ -131,19 +132,23 @@ fn a_plan_names_each_broken_link_bookmark_and_unused_destination() {
 fn apply_removes_them_as_one_undo_and_undo_restores_them() {
     let mut s = session(navigation(GOTO_USED));
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
-    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 2 + 2 + 3);
+    assert_eq!(
+        s.output_mut().optimize().apply_optimize(&plan).unwrap(),
+        2 + 2 + 3
+    );
     assert_eq!(annots(&s), [5, 8]);
     assert_eq!(titles(&s), ["Good", "Broken", "Good child"]);
     assert_eq!(names(&s), ["legacyused", "used"]);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(
         s.revision().undo_kinds().next(),
         Some(crate::edit::CommandKind::Optimize { count: 7 })
     );
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(annots(&s), [5, 6, 7, 8]);
     assert_eq!(
         titles(&s),
@@ -159,11 +164,13 @@ fn apply_removes_them_as_one_undo_and_undo_restores_them() {
 fn the_saved_file_reads_back_with_a_flat_destination_tree() {
     let mut s = session(navigation(GOTO_USED));
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap();
@@ -174,6 +181,7 @@ fn the_saved_file_reads_back_with_a_flat_destination_tree() {
     assert_eq!(names(&reopened), ["legacyused", "used"]);
     assert_eq!(titles(&reopened), ["Good", "Broken", "Good child"]);
     let again = reopened
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
@@ -185,6 +193,7 @@ fn javascript_keeps_every_named_destination() {
     let plan = session(navigation(
         "<< /S /JavaScript /JS (this.gotoNamedDest\\(\"unused\"\\)) >>",
     ))
+    .output()
     .optimize()
     .plan_optimize(&cleanup_only(CleanupOptions::all()))
     .unwrap();
@@ -198,7 +207,8 @@ fn javascript_keeps_every_named_destination() {
 fn each_option_is_independent_and_none_plans_nothing() {
     let s = session(navigation(GOTO_USED));
     let plan = |o| {
-        s.optimize()
+        s.output()
+            .optimize()
             .plan_optimize(&cleanup_only(o))
             .unwrap()
             .cleanup
@@ -240,6 +250,7 @@ fn each_option_is_independent_and_none_plans_nothing() {
 #[test]
 fn a_named_destination_naming_another_keeps_both() {
     let plan = session(navigation("<< /S /GoTo /D (alias) >>"))
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
@@ -250,16 +261,17 @@ fn a_named_destination_naming_another_keeps_both() {
 fn a_failed_deletion_undoes_the_whole_apply() {
     let mut s = session(navigation(GOTO_USED));
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
     s.outline_mut()
         .delete_outline_item(ObjId::new(13, 0))
         .unwrap();
-    let err = s.optimize_mut().apply_optimize(&plan).unwrap_err();
+    let err = s.output_mut().optimize().apply_optimize(&plan).unwrap_err();
     assert!(matches!(err, OptimizeError::CleanupFailed { id, .. } if id.num == 13));
     assert_eq!(annots(&s), [5, 6, 7, 8]);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(titles(&s), ["Good", "Broken", "Good child"]);
 }
 
@@ -268,10 +280,12 @@ fn a_failed_deletion_undoes_the_whole_apply() {
 fn packed() -> Vec<u8> {
     let s = session(navigation(GOTO_USED));
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&OptimizeSettings::new())
         .unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap();
@@ -286,12 +300,14 @@ fn a_requested_removal_is_written_even_when_the_file_does_not_shrink() {
     let original = packed();
     let mut s = session(original.clone());
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
     assert!(plan.removes_content());
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
@@ -305,6 +321,7 @@ fn a_requested_removal_is_written_even_when_the_file_does_not_shrink() {
     assert_eq!(len, original.len() as u64);
     assert!(bytes.len() >= original.len());
     let again = session(bytes)
+        .output()
         .optimize()
         .plan_optimize(&cleanup_only(CleanupOptions::all()))
         .unwrap();
@@ -315,11 +332,13 @@ fn a_requested_removal_is_written_even_when_the_file_does_not_shrink() {
 fn a_run_that_removes_nothing_and_does_not_shrink_is_not_written() {
     let s = session(packed());
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&OptimizeSettings::new())
         .unwrap();
     assert!(!plan.removes_content());
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();

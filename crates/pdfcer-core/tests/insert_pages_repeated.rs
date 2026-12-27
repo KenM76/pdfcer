@@ -108,6 +108,6 @@ fn repeated_copies_save_reload_and_undo() {
     let reloaded = EditSession::new(Document::from_bytes(bytes).expect("reload"));
     assert_eq!(reloaded.revision().page_slots().expect("walks").len(), 4);
 
-    assert!(session.undo().is_some());
+    assert!(session.history_mut().undo().is_some());
     assert_eq!(session.revision().page_slots().expect("walks").len(), 1);
 }

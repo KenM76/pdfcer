@@ -134,7 +134,7 @@ fn a_referenced_quads_array_is_moved_where_it_is_written() {
 #[test]
 fn undoing_the_paste_leaves_the_source_link_alone() {
     let (mut s, _, _) = paste_link(false, 10.0, 10.0);
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     let page = s.revision().page_slots().expect("slots")[0].id;
     let graph = s.graph();
     let placed = pdfcer_annot::annot::page_annotations(&graph, page);

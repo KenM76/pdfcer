@@ -165,7 +165,7 @@ fn the_placement_is_one_undo_entry() {
         .expect("the placement succeeds");
     assert!(session.value(placed.annot_id).is_some());
 
-    session.undo().expect("one undo");
+    session.history_mut().undo().expect("one undo");
     assert!(
         session.value(placed.annot_id).is_none(),
         "the annotation is gone"

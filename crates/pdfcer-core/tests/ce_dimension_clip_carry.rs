@@ -108,12 +108,16 @@ fn pasted(s: &EditSession, before: &[DimensionId]) -> DimensionId {
 fn a_same_group_duplicate_keeps_the_appearance_bytes_and_every_key() {
     let (mut s, d) = source();
     let clip = copy(&s, d);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .objects_mut()
         .paste_objects(0, &clip, Matrix::translate(10.0, -10.0))
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1, "the paste is one undo entry");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "the paste is one undo entry"
+    );
     let new = pasted(&s, &[d]);
 
     assert_eq!(key(&s, new, b"F"), Some(Object::Integer(i64::from(FLAGS))));
@@ -133,7 +137,7 @@ fn a_same_group_duplicate_keeps_the_appearance_bytes_and_every_key() {
         out.disclosures
     );
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(
         s.dimensions().dimension_model().dimensions().len(),
         1,

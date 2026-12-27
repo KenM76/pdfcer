@@ -150,8 +150,8 @@ fn one_undo_entry_restores_the_bytes() {
     s.objects_mut()
         .set_object_stroke_style(0, &[0, 2], &full_style())
         .unwrap();
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().unwrap();
     assert_eq!(save(&s), before);
 }
 
@@ -206,5 +206,5 @@ fn invalid_values_change_nothing() {
             .set_object_stroke_style(0, &[99], &full_style())
             .is_err()
     );
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }

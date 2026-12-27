@@ -466,7 +466,10 @@ fn undo_removes_the_item_and_restores_every_count() {
         .expect("adding must succeed");
     assert_eq!(saved_outline(&s).items[0].children.len(), 3);
 
-    assert!(s.undo().is_some(), "exactly one undo entry must exist");
+    assert!(
+        s.history_mut().undo().is_some(),
+        "exactly one undo entry must exist"
+    );
     let after = saved_outline(&s);
     assert_eq!(after.items[0].children.len(), 2, "the item is gone");
     assert_eq!(
@@ -891,7 +894,10 @@ fn undo_removes_a_named_destination() {
     s.links_mut()
         .add_named_destination(b"intro", dest())
         .expect("defines");
-    assert!(s.undo().is_some(), "one undo entry must exist");
+    assert!(
+        s.history_mut().undo().is_some(),
+        "one undo entry must exist"
+    );
     s.links_mut()
         .add_named_destination(b"intro", dest())
         .expect("after undo the name must be free again");

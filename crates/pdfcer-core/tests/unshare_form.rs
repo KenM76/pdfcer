@@ -174,7 +174,7 @@ fn undo_restores_the_sharing() {
         .expect("unshare succeeds");
     assert_ne!(fm0_of(&s, 0), before);
 
-    assert_eq!(s.undo(), Some(CommandKind::UnshareForm));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::UnshareForm));
     assert_eq!(
         fm0_of(&s, 0),
         before,

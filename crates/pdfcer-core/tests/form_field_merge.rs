@@ -758,7 +758,10 @@ fn an_empty_path_segment_is_refused_by_the_authoring_verbs() {
             ),
             "{bad}: expected a path refusal, got {err:?}",
         );
-        assert!(!s.is_modified(), "{bad}: a refusal writes nothing");
+        assert!(
+            !s.history().is_modified(),
+            "{bad}: a refusal writes nothing"
+        );
     }
 }
 
@@ -924,7 +927,7 @@ fn one_undo_reverses_a_merge_including_the_promotion() {
         .expect("merge");
     assert_eq!(field(&s, "Ref").widgets.len(), 2);
 
-    s.undo().expect("undo the merge");
+    s.history_mut().undo().expect("undo the merge");
 
     let f = field(&s, "Ref");
     assert_eq!(f.widgets.len(), 1, "back to one widget");
@@ -942,7 +945,7 @@ fn one_undo_removes_a_created_hierarchy() {
     s.forms_mut()
         .add_text_field(&NewTextField::new(0, "A.B.C", r1()).declining_tooltip())
         .expect("create");
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
 
     assert!(forms::parse_acroform(&s.graph()).is_none_or(|f| f.fields.is_empty()));
     assert_eq!(
@@ -1116,7 +1119,7 @@ fn creation_is_refused_when_the_tooltip_decision_was_never_made() {
         "{err:?}"
     );
 
-    assert!(!s.is_modified(), "a refusal writes nothing");
+    assert!(!s.history().is_modified(), "a refusal writes nothing");
 }
 
 /// Supplying a tooltip writes `/TU` and discloses nothing.

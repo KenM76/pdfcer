@@ -239,7 +239,7 @@ fn a_multi_page_run_is_one_undo_entry() {
         Some(CommandKind::AddOcrLayer),
         "the run must be one AddOcrLayer command"
     );
-    assert_eq!(s.undo(), Some(CommandKind::AddOcrLayer));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::AddOcrLayer));
     assert_eq!(
         s.revision().undo_kind(),
         None,
@@ -271,7 +271,7 @@ fn undo_restores_the_document_to_what_it_was() {
             &OcrLayerOptions::new(),
         )
         .expect("written");
-    s.undo().expect("undo runs");
+    s.history_mut().undo().expect("undo runs");
 
     let after = save(&s);
     assert_eq!(

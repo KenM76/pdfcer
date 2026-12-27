@@ -107,7 +107,7 @@ fn a_filled_value_reads_back_after_save_and_undo_restores_it() {
     assert!(bytes.starts_with(&original), "an incremental save appends");
     assert_eq!(values(bytes), ["new <&> \"q\"", "", "7"]);
 
-    assert_eq!(s.undo(), Some(CommandKind::FillXfaField));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::FillXfaField));
     assert_eq!(values(saved(&s)), ["old", "", "7"]);
 }
 
@@ -246,7 +246,7 @@ fn a_global_field_with_no_data_creates_one_shared_node() {
         .forms_mut()
         .fill_xfa_field(&[0, 0, 0], "x", &opts)
         .unwrap();
-    assert_eq!(fresh.undo(), Some(CommandKind::FillXfaField));
+    assert_eq!(fresh.history_mut().undo(), Some(CommandKind::FillXfaField));
     assert_eq!(values(saved(&fresh)), Vec::<String>::new());
 }
 

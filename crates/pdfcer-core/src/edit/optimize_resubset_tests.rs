@@ -72,6 +72,7 @@ fn settings() -> OptimizeSettings {
 
 fn written(s: &EditSession, plan: &crate::optimize::OptimizePlan) -> Document {
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();
@@ -100,7 +101,7 @@ fn the_cut_program_and_new_tag_are_saved_in_one_undo_entry() {
     let mut s = session();
     let mut set = settings();
     set.streams = StreamAction::Recompress { level: 9 };
-    let plan = s.optimize().plan_optimize(&set).unwrap();
+    let plan = s.output().optimize().plan_optimize(&set).unwrap();
     assert!(
         plan.changes.iter().all(|c| c.id != id(7)),
         "the cut replaces any recompress"
@@ -114,7 +115,7 @@ fn the_cut_program_and_new_tag_are_saved_in_one_undo_entry() {
         plan.notes
     );
     let undo = s.core.undo.len();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     assert_eq!(s.core.undo.len(), undo + 1);
     let d = written(&s, &plan);
     assert_eq!(name(&d, id(5), b"BaseFont"), after);
@@ -127,17 +128,17 @@ fn the_cut_program_and_new_tag_are_saved_in_one_undo_entry() {
         pdfcer_model::filters::decode_stream(&p.dict, view.slice(p.data_span).unwrap()).unwrap();
     assert_eq!(data, vec![0; 50]);
     assert_eq!(p.dict.get(b"Length1").and_then(Object::as_int), Some(50));
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(s.value(id(5)), session().value(id(5)));
 }
 
 #[test]
 fn a_plan_applied_twice_is_stale() {
     let mut s = session();
-    let plan = s.optimize().plan_optimize(&settings()).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings()).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     assert!(matches!(
-        s.optimize_mut().apply_optimize(&plan),
+        s.output_mut().optimize().apply_optimize(&plan),
         Err(OptimizeError::StalePlan { .. })
     ));
 }
@@ -147,7 +148,7 @@ fn a_font_unembedded_in_the_same_run_is_not_cut() {
     let s = session();
     let mut set = settings();
     set.unembed = Some(UnembedRequest::all_removable());
-    let plan = s.optimize().plan_optimize(&set).unwrap();
+    let plan = s.output().optimize().plan_optimize(&set).unwrap();
     assert!(
         !plan.unembed.as_ref().unwrap().targets.is_empty(),
         "fixture must unembed"
@@ -160,7 +161,7 @@ fn a_font_unembedded_in_the_same_run_is_not_cut() {
 #[test]
 fn text_drawn_after_planning_makes_the_plan_stale() {
     let mut s = session();
-    let plan = s.optimize().plan_optimize(&settings()).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings()).unwrap();
     let data = b"BT /F1 9 Tf 10 10 Td (Hiz) Tj ET";
     let data_span = crate::edit::authoring::stage_bytes(&mut s, data);
     let Some(Object::Stream(old)) = s.value(id(4)).cloned() else {
@@ -185,7 +186,7 @@ fn text_drawn_after_planning_makes_the_plan_stale() {
         trailer: None,
     });
     assert!(matches!(
-        s.optimize_mut().apply_optimize(&plan),
+        s.output_mut().optimize().apply_optimize(&plan),
         Err(OptimizeError::StalePlan { .. })
     ));
 }
@@ -197,7 +198,7 @@ fn a_pdfa_2_document_is_re_subset() {
         "/Metadata 8 0 R",
         &[stream("/Type /Metadata /Subtype /XML", xmp)],
     );
-    let plan = s.optimize().plan_optimize(&settings()).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings()).unwrap();
     let cut = plan.resubset.unwrap();
     assert_eq!(cut.targets.len(), 1, "{:?}", cut.refused);
 }
@@ -274,7 +275,11 @@ fn a_pdfa1_type1_subset_is_saved_with_its_charset() {
         &[],
     );
     let before = s.value(id(6)).cloned();
-    let plan = s.optimize().plan_optimize(&listing(&NAMES)).unwrap();
+    let plan = s
+        .output()
+        .optimize()
+        .plan_optimize(&listing(&NAMES))
+        .unwrap();
     assert!(
         plan.notes
             .iter()
@@ -282,7 +287,7 @@ fn a_pdfa1_type1_subset_is_saved_with_its_charset() {
         "{:?}",
         plan.notes
     );
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let d = written(&s, &plan);
     let view = d.view();
     let dict = view.value(id(6)).and_then(Object::as_dict).unwrap().clone();
@@ -291,7 +296,7 @@ fn a_pdfa1_type1_subset_is_saved_with_its_charset() {
         Some(&Object::String(b"/a/b".to_vec()))
     );
     assert!(name(&d, id(6), b"FontName").ends_with("+Helv"));
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(s.value(id(6)).cloned(), before);
 }
 
@@ -313,10 +318,14 @@ fn a_pdfa1_cidfont_subset_is_saved_with_a_new_cidset_stream() {
         &[cid_font],
     );
     let before = s.value(id(6)).cloned();
-    let plan = s.optimize().plan_optimize(&listing(&COUNT)).unwrap();
+    let plan = s
+        .output()
+        .optimize()
+        .plan_optimize(&listing(&COUNT))
+        .unwrap();
     let cut = plan.resubset.as_ref().unwrap();
     assert_eq!(cut.targets[0].listed, [id(6)], "{:?}", cut.refused);
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let Some(Object::Reference(set)) = s
         .value(id(6))
         .and_then(|d| d.as_dict().and_then(|d| d.get(b"CIDSet")).cloned())
@@ -331,7 +340,7 @@ fn a_pdfa1_cidfont_subset_is_saved_with_a_new_cidset_stream() {
     let bits =
         pdfcer_model::filters::decode_stream(&p.dict, view.slice(p.data_span).unwrap()).unwrap();
     assert_eq!(bits, [0xFF, 0xC0]);
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(s.value(id(6)).cloned(), before);
     assert_eq!(s.value(set), None);
 }
@@ -351,14 +360,15 @@ fn a_pdfa1_rebuild_packs_no_object_streams() {
     );
     let mut settings = listing(&NAMES);
     settings.structure = RebuildOptions::all();
-    let plan = s.optimize().plan_optimize(&settings).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings).unwrap();
     assert!(
         plan.notes.iter().any(|n| n.contains("PDF/A-1 forbids")),
         "{:?}",
         plan.notes
     );
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, report) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::all())
         .unwrap();

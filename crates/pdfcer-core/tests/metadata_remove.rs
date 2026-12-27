@@ -121,7 +121,7 @@ fn removing_everything_leaves_none_of_it_in_a_full_rewrite() {
         .into_iter()
         .map(|i| i.id)
         .collect();
-    let undo_before = s.undo_depth();
+    let undo_before = s.history().undo_depth();
     let report = s
         .redaction_mut()
         .remove_metadata(&all, &MetadataRemoveOptions::default())
@@ -137,7 +137,7 @@ fn removing_everything_leaves_none_of_it_in_a_full_rewrite() {
             .any(|d| d.contains("to_full_bytes") || d == FULL_REWRITE_NOTE),
         "the full-rewrite note is the flag's, not a sentence to match: {report:?}"
     );
-    assert_eq!(s.undo_depth(), undo_before + 1, "one undo entry");
+    assert_eq!(s.history().undo_depth(), undo_before + 1, "one undo entry");
 
     assert_eq!(
         ids(&s),
@@ -159,7 +159,7 @@ fn removing_everything_leaves_none_of_it_in_a_full_rewrite() {
     let back = EditSession::new(Document::from_bytes(bytes).unwrap());
     assert_eq!(ids(&back), ["document-id"]);
 
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(
         ids(&s),
         all.iter().map(ToString::to_string).collect::<Vec<_>>()

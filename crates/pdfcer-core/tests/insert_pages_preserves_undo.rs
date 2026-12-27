@@ -177,18 +177,21 @@ fn inserting_pages_leaves_earlier_history_undoable() {
     assert_eq!(page_count(&session), 3);
 
     // Undo the insert.
-    assert!(session.undo().is_some(), "the insert must be undoable");
+    assert!(
+        session.history_mut().undo().is_some(),
+        "the insert must be undoable"
+    );
     assert_eq!(page_count(&session), 2, "the inserted page is gone");
 
     // And the PRIOR command is still on the stack. If `insert_pages` had
     // replaced the session the way `pageops::insert` forces a caller to,
     // this is the assertion that would fail.
     assert!(
-        session.undo().is_some(),
+        session.history_mut().undo().is_some(),
         "the rotate before the insert is still undoable"
     );
     assert!(
-        session.undo().is_none(),
+        session.history_mut().undo().is_none(),
         "the stack is now empty; nothing else was recorded"
     );
 }
@@ -207,9 +210,12 @@ fn an_undone_insert_can_be_redone() {
         .insert_pages(&src_view, &[0, 1], InsertPosition::Start)
         .expect("insert succeeds");
     assert_eq!(page_count(&session), 3);
-    assert!(session.undo().is_some());
+    assert!(session.history_mut().undo().is_some());
     assert_eq!(page_count(&session), 1);
-    assert!(session.redo().is_some(), "an insert must redo");
+    assert!(
+        session.history_mut().redo().is_some(),
+        "an insert must redo"
+    );
     assert_eq!(page_count(&session), 3);
 }
 
@@ -312,7 +318,7 @@ fn inserting_no_pages_records_no_command() {
         pdfcer_core::edit::InsertOutcome::default()
     );
     assert!(
-        session.undo().is_none(),
+        session.history_mut().undo().is_none(),
         "nothing should be on the undo stack"
     );
 }
@@ -384,7 +390,7 @@ fn inserting_a_form_page_carries_its_fields() {
     names.sort();
     assert_eq!(names, ["Address", "Name"]);
 
-    assert!(session.undo().is_some());
+    assert!(session.history_mut().undo().is_some());
     assert!(
         pdfcer_forms::forms::parse_acroform(&session.view()).is_none(),
         "one undo removes the carried fields with the page"

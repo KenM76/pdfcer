@@ -123,7 +123,7 @@ fn a_gap_moves_only_its_own_ends_extension_start() {
     assert_eq!(preview.appearance.ap_content, committed_ap(&s, annot));
 
     assert_eq!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(CommandKind::SetDimensionExtensionGap {
             end: DimensionEnd::A,
             cleared: false
@@ -191,7 +191,7 @@ fn an_undrawable_gap_or_a_non_linear_target_is_refused() {
         .set_dimension_extension_gap(id, DimensionEnd::A, Some(46.9))
         .unwrap();
     assert!(segments(&s, id)[0].is_some(), "an accepted gap is drawn");
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(committed_ap(&s, annot), before);
 
     let (_, angular) = s

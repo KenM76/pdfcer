@@ -156,7 +156,7 @@ fn one_undo_removes_the_annotation_and_its_file() {
             &MarkupOptions::default(),
         )
         .unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
         before
@@ -290,5 +290,5 @@ fn a_malformed_attachment_date_is_refused() {
         matches!(err, EditError::MarkupDateMalformed { .. }),
         "{err:?}"
     );
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }

@@ -215,7 +215,8 @@ fn reshape_rebakes_the_heads_at_the_moved_vertex() {
         )
         .unwrap();
     // Last vertex (200,200) -> (300,100): last segment now runs along +x.
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .move_annotation_vertex(id, 2, 100.0, -100.0)
         .unwrap();
     let doc = reload(&s);

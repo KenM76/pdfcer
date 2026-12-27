@@ -153,7 +153,7 @@ fn the_session_edit_decouples_and_undoes_cleanly() {
         )
         .expect("the session edit succeeds");
     assert!(report.disclosures.iter().any(|d| d.contains(SHARED)));
-    assert_eq!(session.undo_depth(), 1);
+    assert_eq!(session.history().undo_depth(), 1);
     let (bytes, _) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("the session saves");
@@ -162,7 +162,10 @@ fn the_session_edit_decouples_and_undoes_cleanly() {
     assert_eq!(report.extra_objects_emptied, 0);
     assert!(page_text(&bytes, 1).contains("BODY TEXT"));
 
-    session.undo().expect("there is a command to undo");
+    session
+        .history_mut()
+        .undo()
+        .expect("there is a command to undo");
     let (_, report) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("the session saves");
@@ -377,7 +380,10 @@ fn a_move_in_a_pages_own_stream_rewrites_only_that_stream() {
     assert!(!p1.ends_with(LINE), "{p1}");
     assert_eq!(page_stream(&bytes, 1), LATTICE);
 
-    session.undo().expect("there is a command to undo");
+    session
+        .history_mut()
+        .undo()
+        .expect("there is a command to undo");
     let (_, report) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("the session saves");

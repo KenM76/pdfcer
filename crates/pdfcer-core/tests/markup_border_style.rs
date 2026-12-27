@@ -288,7 +288,8 @@ fn a_reshape_does_not_solidify_a_dashed_border() {
         )
         .expect("author a dashed polygon");
 
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .reshape_annotation(
             id,
             VertexEdit::Move {
@@ -578,7 +579,7 @@ fn a_refused_property_leaves_the_session_untouched() {
         .annotations_mut()
         .add_markup(0, &highlight())
         .expect("author");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let _ = s.annotations_mut().set_markup_style(
         id,
@@ -589,7 +590,7 @@ fn a_refused_property_leaves_the_session_untouched() {
     );
 
     assert_eq!(
-        s.undo_depth(),
+        s.history().undo_depth(),
         depth,
         "a refusal must not leave a command on the undo stack"
     );
@@ -942,14 +943,14 @@ fn a_cloud_on_a_circle_is_refused_by_name() {
         border_width: 1.0,
     };
     let id = s.annotations_mut().add_markup(0, &circle).expect("author");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     match s.annotations_mut().set_markup_style(id, &cloud(1.0)) {
         Err(EditError::StylePropertyNotApplicable { property, .. }) => {
             assert_eq!(property, "border effect");
         }
         other => panic!("expected StylePropertyNotApplicable, got {other:?}"),
     }
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert!(!MarkupStyleSupport::for_subtype(b"Circle").takes_border_effect);
     assert!(MarkupStyleSupport::for_subtype(b"Square").takes_border_effect);
     assert!(MarkupStyleSupport::for_subtype(b"Polygon").takes_border_effect);

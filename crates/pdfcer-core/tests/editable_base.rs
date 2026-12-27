@@ -161,9 +161,9 @@ fn import_editable_applies_one_undoable_edit() {
     };
     assert_eq!(contents(&s), Some(Object::String(b"hi".to_vec())));
 
-    s.undo().expect("one undo entry");
+    s.history_mut().undo().expect("one undo entry");
     assert_eq!(contents(&s), None);
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]

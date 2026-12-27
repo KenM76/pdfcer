@@ -104,7 +104,7 @@ fn a_pdf20_value_is_refused_below_20_and_allowed_at_20() {
         matches!(err, EditError::TabsNeedPdf20 { value: "A", .. }),
         "{err:?}"
     );
-    assert!(!old.can_undo(), "a refusal records nothing");
+    assert!(!old.history().can_undo(), "a refusal records nothing");
 
     let mut new = session(pdf("2.0", None, true, None));
     new.page_ops_mut()
@@ -176,13 +176,16 @@ fn an_unchanged_value_records_nothing_and_undo_restores() {
         s.page_ops_mut().set_page_tabs(0, PageTabs::Row).unwrap(),
         PageTabs::Row
     );
-    assert!(!s.can_undo(), "writing the value already there is no edit");
+    assert!(
+        !s.history().can_undo(),
+        "writing the value already there is no edit"
+    );
 
     assert_eq!(
         s.page_ops_mut().set_page_tabs(0, PageTabs::Column).unwrap(),
         PageTabs::Row
     );
     assert_eq!(tabs_of(&s).as_deref(), Some("C"));
-    s.undo().expect("one command to undo");
+    s.history_mut().undo().expect("one command to undo");
     assert_eq!(tabs_of(&s).as_deref(), Some("R"));
 }

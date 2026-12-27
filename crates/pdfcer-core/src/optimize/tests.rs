@@ -128,6 +128,7 @@ fn decoded(doc: &Document, n: u32) -> Vec<u8> {
 #[test]
 fn a_plan_recompresses_eligible_streams_and_explains_every_skip() {
     let plan = session(sample("", &[]))
+        .output()
         .optimize()
         .plan_optimize(&Preset::Lossless.settings())
         .unwrap();
@@ -160,11 +161,13 @@ fn apply_and_save_keep_decoded_content_and_untouched_bytes() {
     let before = Document::from_bytes(original.clone()).unwrap();
     let mut s = session(original);
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Lossless.settings())
         .unwrap();
-    assert_eq!(s.optimize_mut().apply_optimize(&plan).unwrap(), 2);
+    assert_eq!(s.output_mut().optimize().apply_optimize(&plan).unwrap(), 2);
     let OptimizedFile::Smaller(bytes) = s
+        .output()
         .optimize()
         .save_optimized(
             &plan,
@@ -203,16 +206,17 @@ fn raw(doc: &Document, n: u32) -> Vec<u8> {
 fn the_plan_is_one_undo_entry() {
     let mut s = session(sample("", &[]));
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Standard.settings())
         .unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
-    assert!(s.is_modified());
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
+    assert!(s.history().is_modified());
     assert_eq!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(crate::edit::CommandKind::Optimize { count: 2 })
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
@@ -230,6 +234,7 @@ fn an_override_beats_a_rule_and_a_rule_beats_the_default() {
         .objects
         .insert(id(5), StreamAction::Recompress { level: 1 });
     let plan = session(sample("", &[]))
+        .output()
         .optimize()
         .plan_optimize(&settings)
         .unwrap();
@@ -247,6 +252,7 @@ fn selectors_match_category_pages_size_and_filter() {
             action: StreamAction::Recompress { level: 9 },
         });
         session(sample("", &[]))
+            .output()
             .optimize()
             .plan_optimize(&settings)
             .unwrap()
@@ -313,6 +319,7 @@ fn a_signed_document_is_refused_unless_allowed() {
     let field = b"<< /FT /Sig /T (s) /V 9 0 R /Rect [0 0 0 0] /Subtype /Widget >>".to_vec();
     let bytes = sample("/AcroForm << /Fields [10 0 R] >>", &[sig, field]);
     let err = session(bytes.clone())
+        .output()
         .optimize()
         .plan_optimize(&Preset::Standard.settings())
         .unwrap_err();
@@ -322,7 +329,11 @@ fn a_signed_document_is_refused_unless_allowed() {
     ));
     let mut settings = Preset::Standard.settings();
     settings.allow_signed = true;
-    let plan = session(bytes).optimize().plan_optimize(&settings).unwrap();
+    let plan = session(bytes)
+        .output()
+        .optimize()
+        .plan_optimize(&settings)
+        .unwrap();
     assert!(plan.notes.iter().any(|n| n.contains("invalidated")));
 }
 
@@ -334,6 +345,7 @@ fn an_encrypted_document_is_refused() {
     );
     let doc = Document::from_bytes(std::fs::read(path).unwrap()).unwrap();
     let err = EditSession::new(doc)
+        .output()
         .optimize()
         .plan_optimize(&Preset::Standard.settings())
         .unwrap_err();
@@ -344,12 +356,13 @@ fn an_encrypted_document_is_refused() {
 fn a_plan_made_before_another_edit_is_stale() {
     let mut s = session(sample("", &[]));
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&Preset::Standard.settings())
         .unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     assert!(matches!(
-        s.optimize_mut().apply_optimize(&plan),
+        s.output_mut().optimize().apply_optimize(&plan),
         Err(OptimizeError::StalePlan { .. })
     ));
 }
@@ -379,9 +392,10 @@ fn a_preset_save_drops_an_orphan_and_packs_the_rest() {
     let before = Document::from_bytes(original.clone()).unwrap();
     let mut s = session(original);
     let settings = Preset::Standard.settings();
-    let plan = s.optimize().plan_optimize(&settings).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, report) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &settings.structure)
         .unwrap();
@@ -414,6 +428,7 @@ fn a_preset_save_drops_an_orphan_and_packs_the_rest() {
 /// The text of the file `plan` saves, which must be written.
 pub(super) fn saved_text(s: &mut EditSession, plan: &OptimizePlan) -> String {
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(plan, &SaveOptions::default(), &RebuildOptions::none())
         .unwrap();

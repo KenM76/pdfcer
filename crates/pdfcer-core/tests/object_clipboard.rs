@@ -430,7 +430,11 @@ fn the_preview_answers_exactly_what_the_paste_would() {
         ("dangling", &dangling),
     ] {
         let previewed = session.objects().paste_preview(0, clip, Matrix::IDENTITY);
-        assert_eq!(session.undo_depth(), 0, "preview committed for {label}");
+        assert_eq!(
+            session.history().undo_depth(),
+            0,
+            "preview committed for {label}"
+        );
         let applied = session
             .objects_mut()
             .paste_objects(0, clip, Matrix::IDENTITY);
@@ -440,7 +444,7 @@ fn the_preview_answers_exactly_what_the_paste_would() {
             "preview and paste disagree for {label}: {previewed:?} vs {applied:?}"
         );
         if applied.is_ok() {
-            session.undo();
+            session.history_mut().undo();
         }
     }
 }
@@ -463,7 +467,7 @@ fn a_clip_from_a_newer_build_is_refused_by_name() {
         message.contains("newer build"),
         "the refusal must say which way the mismatch runs: {message}"
     );
-    assert_eq!(session.undo_depth(), 0);
+    assert_eq!(session.history().undo_depth(), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -486,12 +490,12 @@ fn cut_is_one_undo_entry_and_returns_the_clip() {
         .expect("cut the text run");
     assert_eq!(clip.len(), 1);
     assert_eq!(
-        session.undo_depth(),
+        session.history().undo_depth(),
         1,
         "one gesture, one undo -- not one for the copy and one for the delete"
     );
 
-    session.undo().expect("the cut undoes");
+    session.history_mut().undo().expect("the cut undoes");
     let (_bytes, report) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap();
@@ -517,7 +521,7 @@ fn a_cut_that_cannot_copy_deletes_nothing() {
         .expect_err("99 is not on this page");
     assert!(err.to_string().contains("99"), "{err}");
     assert_eq!(
-        session.undo_depth(),
+        session.history().undo_depth(),
         0,
         "nothing was deleted -- the copy refused first"
     );
@@ -539,9 +543,13 @@ fn paste_is_one_command_and_undoes_completely() {
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .unwrap();
     assert_eq!(outcome.objects_pasted, 3);
-    assert_eq!(session.undo_depth(), 1, "three objects, one command");
+    assert_eq!(
+        session.history().undo_depth(),
+        1,
+        "three objects, one command"
+    );
 
-    session.undo().expect("the paste undoes");
+    session.history_mut().undo().expect("the paste undoes");
     let (_bytes, report) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap();
@@ -557,8 +565,8 @@ fn copying_commits_nothing() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
     let _clip = session.objects().copy_objects(0, &[0, 1, 2]).unwrap();
-    assert_eq!(session.undo_depth(), 0);
-    assert!(!session.is_modified());
+    assert_eq!(session.history().undo_depth(), 0);
+    assert!(!session.history().is_modified());
 }
 
 /// An empty selection produces an empty clip, and pasting one is a no-op
@@ -574,7 +582,11 @@ fn an_empty_clip_pastes_as_a_no_op() {
         .paste_objects(0, &clip, Matrix::IDENTITY)
         .unwrap();
     assert_eq!(outcome.objects_pasted, 0);
-    assert_eq!(session.undo_depth(), 0, "a no-op paste is not a command");
+    assert_eq!(
+        session.history().undo_depth(),
+        0,
+        "a no-op paste is not a command"
+    );
 }
 
 /// Pasting the same clip twice yields two independent copies, each with its
@@ -593,7 +605,11 @@ fn pasting_twice_binds_two_independent_sets() {
         .paste_objects(0, &clip, Matrix::translate(10.0, 0.0))
         .unwrap();
     assert_eq!(first.resources_added, second.resources_added);
-    assert_eq!(session.undo_depth(), 2, "two gestures, two undo entries");
+    assert_eq!(
+        session.history().undo_depth(),
+        2,
+        "two gestures, two undo entries"
+    );
 
     let text = saved(&session);
     assert!(

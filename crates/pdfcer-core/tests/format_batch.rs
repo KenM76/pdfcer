@@ -68,7 +68,7 @@ fn sequential(rows: usize) -> (Vec<u8>, u128) {
             .format_text(r, &FormatOptions::default())
             .unwrap();
         if k > 0 {
-            assert!(s.coalesce_last(2, CommandKind::FormatText));
+            assert!(s.history_mut().coalesce_last(2, CommandKind::FormatText));
         }
     }
     (saved(&s), t.elapsed().as_micros())
@@ -88,9 +88,9 @@ fn batch_equals_sequential_and_undoes_in_one_step() {
     assert_eq!(batch.reports.len(), 7);
     assert_eq!(batch.reports[1].size_change.map(|c| c.1), Some(6.0));
     assert_eq!(saved(&s), sequential(4).0);
-    assert_eq!(s.undo(), Some(CommandKind::FormatText));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::FormatText));
     assert_eq!(saved(&s), base);
-    assert_eq!(s.undo(), None);
+    assert_eq!(s.history_mut().undo(), None);
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn refusal_names_the_request_and_applies_nothing() {
     assert_eq!(err.index(), Some(2), "{err}");
     assert!(matches!(err, FormatBatchError::Request { index: 2, .. }));
     assert_eq!(saved(&s), base);
-    assert_eq!(s.undo(), None);
+    assert_eq!(s.history_mut().undo(), None);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn empty_and_no_op_requests() {
         .format_texts(&[], &FormatOptions::default())
         .unwrap();
     assert!(batch.reports.is_empty());
-    assert_eq!(s.undo(), None);
+    assert_eq!(s.history_mut().undo(), None);
     let mut reqs = requests(1);
     reqs.push(FormatRequest::whole_operator(
         0,
@@ -146,9 +146,9 @@ fn a_resource_creating_request_falls_back_to_one_undo_entry() {
         .unwrap();
     assert!(!batch.planned_once);
     assert_eq!(batch.reports.len(), reqs.len());
-    assert_eq!(s.undo(), Some(CommandKind::FormatText));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::FormatText));
     assert_eq!(saved(&s), base);
-    assert_eq!(s.undo(), None);
+    assert_eq!(s.history_mut().undo(), None);
 }
 
 #[test]

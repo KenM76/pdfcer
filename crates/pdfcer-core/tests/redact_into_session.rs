@@ -39,7 +39,11 @@ fn a_redaction_applied_into_the_session_removes_the_text_from_saved_bytes() {
     );
 
     // The session is finalized: undo is cleared and the flag is set.
-    assert_eq!(session.undo_depth(), 0, "apply finalizes: undo is cleared");
+    assert_eq!(
+        session.history().undo_depth(),
+        0,
+        "apply finalizes: undo is cleared"
+    );
     assert!(session.redaction().has_applied_redaction());
 
     // BOTH save modes are allowed (the base is clean) and NEITHER leaks.
@@ -85,7 +89,7 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
         .output_mut()
         .set_info_field(pdfcer_core::edit::InfoField::Title, Some("before"))
         .expect("set a title");
-    let undo_before = session.undo_depth();
+    let undo_before = session.history().undo_depth();
     assert!(undo_before >= 1, "there is undo history to preserve");
 
     let marked = session
@@ -108,10 +112,10 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
     // Undo history is UNTOUCHED -- that is the whole point of the deferred
     // variant (contrast apply_redactions, which clears it).
     assert!(
-        session.undo_depth() >= undo_before,
+        session.history().undo_depth() >= undo_before,
         "staging a deferred redaction must not clear undo"
     );
-    assert!(session.can_undo());
+    assert!(session.history().can_undo());
 
     // Both ordinary save modes are refused by name while pending.
     assert!(matches!(
@@ -141,7 +145,7 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
     // Session untouched by the save: still pending, still undoable.
     assert!(session.redaction().has_pending_redaction());
     assert!(
-        session.can_undo(),
+        session.history().can_undo(),
         "the &self save left the undo history intact"
     );
 }

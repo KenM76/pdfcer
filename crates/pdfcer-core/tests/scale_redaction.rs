@@ -84,7 +84,7 @@ fn a_redaction_whose_area_cannot_move_in_full_refuses_the_whole_scale() {
             "{quads}: {err:?}"
         );
         assert!(err.to_string().contains("page 1 has a redaction mark"));
-        assert!(!s.is_modified(), "{quads}: nothing was written");
+        assert!(!s.history().is_modified(), "{quads}: nothing was written");
         assert_eq!(s.pages().unwrap()[0].media_box.width(), 612.0);
     }
 }
@@ -102,7 +102,7 @@ fn a_redaction_whose_rect_overflows_refuses() {
         matches!(err, EditError::ScaleRefused(ScaleRefusal::Redaction { .. })),
         "{err:?}"
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 #[test]
