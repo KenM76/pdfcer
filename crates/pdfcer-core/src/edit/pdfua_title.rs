@@ -65,7 +65,8 @@ impl TitleHost for EditSession {
         self.revision().info_text(InfoField::Title).map(|t| t.text)
     }
     fn set_info_title(&mut self, title: &str) -> Result<(), EditError> {
-        self.set_info_field(InfoField::Title, Some(title))
+        self.output_mut()
+            .set_info_field(InfoField::Title, Some(title))
             .map(|_| ())
     }
     fn xmp_policy(&self) -> Policy {

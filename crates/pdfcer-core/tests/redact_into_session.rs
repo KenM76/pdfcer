@@ -82,6 +82,7 @@ fn a_deferred_redaction_preserves_undo_and_refuses_ordinary_saves() {
     let mut session = EditSession::new(hello());
     // A prior, ordinary edit so there is undo history to preserve.
     session
+        .output_mut()
         .set_info_field(pdfcer_core::edit::InfoField::Title, Some("before"))
         .expect("set a title");
     let undo_before = session.undo_depth();

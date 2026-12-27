@@ -120,7 +120,7 @@ mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} u
     finish_edit(input, &outcome)
 }
 
-/// `alias-ink` — print spot ink `from` as `to` (`EditSession::alias_ink`).
+/// `alias-ink` — print spot ink `from` as `to` (`session.output_mut().alias_ink`).
 ///
 /// ## Contract
 ///
@@ -144,7 +144,7 @@ pub(crate) fn cmd_alias_ink(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let report = match session.alias_ink(from, to) {
+    let report = match session.output_mut().alias_ink(from, to) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };
@@ -153,7 +153,7 @@ pub(crate) fn cmd_alias_ink(
 }
 
 /// `spot-to-process` — convert spot inks to CMYK
-/// (`EditSession::spot_to_process`).
+/// (`session.output_mut().spot_to_process`).
 ///
 /// ## Contract
 ///
@@ -176,7 +176,7 @@ pub(crate) fn cmd_spot_to_process(
     } else {
         InkSelection::Only(inks.to_vec())
     };
-    let report = match session.spot_to_process(&selection) {
+    let report = match session.output_mut().spot_to_process(&selection) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

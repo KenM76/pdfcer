@@ -142,7 +142,10 @@ fn inks_lists_process_then_spots_with_alternates_and_pages() {
 #[test]
 fn alias_renames_every_space_and_refuses_a_devicen_naming_both() {
     let mut s = session(CONTENT);
-    let report = s.alias_ink("Gold", "Black").expect("alias runs");
+    let report = s
+        .output_mut()
+        .alias_ink("Gold", "Black")
+        .expect("alias runs");
     assert_eq!(report.spaces, 1, "{report:?}");
     assert_eq!(report.refused.len(), 1, "{report:?}");
     assert!(report.refused[0].reason.contains("already names"));
@@ -173,7 +176,10 @@ fn alias_resolves_a_spot_not_allowed_finding() {
     };
     let mut s = session("/S1 cs 1 scn 0 0 1 1 re f");
     assert_eq!(preflight::run(&s.view(), &profile).findings.len(), 1);
-    let report = s.alias_ink("Gold", "Silver").expect("alias runs");
+    let report = s
+        .output_mut()
+        .alias_ink("Gold", "Silver")
+        .expect("alias runs");
     assert!(report.refused.is_empty(), "{report:?}");
     let after = preflight::run(&s.view(), &profile);
     assert!(after.findings.is_empty(), "{:?}", after.findings);
@@ -183,7 +189,10 @@ fn alias_resolves_a_spot_not_allowed_finding() {
 fn alias_save_leaves_untouched_objects_byte_identical() {
     let source = fixture(CONTENT);
     let mut s = EditSession::new(Document::from_bytes(source.clone()).expect("loads"));
-    let report = s.alias_ink("Gold", "Silver").expect("alias runs");
+    let report = s
+        .output_mut()
+        .alias_ink("Gold", "Silver")
+        .expect("alias runs");
     assert!(
         !report.changed.contains(&ObjId::new(4, 0)),
         "content is not rewritten"
@@ -219,7 +228,10 @@ fn alias_refuses_names_it_cannot_alias() {
         ("", "X"),
     ] {
         assert!(
-            matches!(s.alias_ink(from, to), Err(EditError::InkNameRefused { .. })),
+            matches!(
+                s.output_mut().alias_ink(from, to),
+                Err(EditError::InkNameRefused { .. })
+            ),
             "{from} -> {to}"
         );
     }
@@ -229,7 +241,10 @@ fn alias_refuses_names_it_cannot_alias() {
 #[test]
 fn spot_to_process_rewrites_content_images_and_palettes() {
     let mut s = session(CONTENT);
-    let report = s.spot_to_process(&InkSelection::All).expect("converts");
+    let report = s
+        .output_mut()
+        .spot_to_process(&InkSelection::All)
+        .expect("converts");
     assert_eq!(report.images, 1, "{report:?}");
     assert_eq!(report.lookups, 1, "{report:?}");
     assert!(report.paints >= 4, "{report:?}");
@@ -266,6 +281,7 @@ fn spot_to_process_rewrites_content_images_and_palettes() {
 fn spot_to_process_refuses_a_non_cmyk_alternate() {
     let mut s = session("/R1 cs 1 scn 0 0 1 1 re f");
     let report = s
+        .output_mut()
         .spot_to_process(&InkSelection::Only(vec!["Rust".into(), "Nope".into()]))
         .expect("runs");
     assert!(report.changed.is_empty(), "{report:?}");
@@ -278,10 +294,16 @@ fn spot_to_process_refuses_a_non_cmyk_alternate() {
 #[test]
 fn spot_to_process_reports_overprint_lost_under_mode_zero() {
     let mut s = session("/G0 gs /S1 cs 1 scn 0 0 1 1 re f");
-    let report = s.spot_to_process(&InkSelection::All).expect("converts");
+    let report = s
+        .output_mut()
+        .spot_to_process(&InkSelection::All)
+        .expect("converts");
     assert_eq!(report.overprint_lost, [ObjId::new(4, 0)], "{report:?}");
     let mut s = session("/S1 cs 1 scn 0 0 1 1 re f");
-    let report = s.spot_to_process(&InkSelection::All).expect("converts");
+    let report = s
+        .output_mut()
+        .spot_to_process(&InkSelection::All)
+        .expect("converts");
     assert!(report.overprint_lost.is_empty(), "{report:?}");
 }
 
@@ -373,7 +395,10 @@ fn alias_refuses_when_a_space_is_nested_past_the_walk() {
     let mut s = ink_session("/S 5 0 R", "/Deep 6 0 R", &[(5, GOLD), (6, deep.as_str())]);
     let before = value(&s, 5);
     assert!(!inks(&s.view()).complete, "the list says it is incomplete");
-    let err = s.alias_ink("Gold", "Silver").expect_err("never success");
+    let err = s
+        .output_mut()
+        .alias_ink("Gold", "Silver")
+        .expect_err("never success");
     assert!(matches!(err, EditError::InkAliasRefused { .. }), "{err:?}");
     assert!(!s.can_undo(), "nothing committed");
     assert_eq!(value(&s, 5), before);
@@ -393,7 +418,10 @@ fn a_shared_names_array_past_32_lists_32_and_says_incomplete() {
     assert!(!listed.iter().any(|n| n == "N33"), "{listed:?}");
     assert!(!complete);
     let mut s = EditSession::new(Document::from_bytes(pdf).expect("loads"));
-    let err = s.alias_ink("N01", "Silver").expect_err("incomplete walk");
+    let err = s
+        .output_mut()
+        .alias_ink("N01", "Silver")
+        .expect_err("incomplete walk");
     assert!(matches!(err, EditError::InkAliasRefused { .. }), "{err:?}");
 }
 
@@ -420,7 +448,10 @@ fn spot_to_process_refuses_a_devicen_past_32_colorants() {
     ));
     all.sort_by_key(|(n, _)| *n);
     let mut s = EditSession::new(Document::from_bytes(build(&all)).expect("loads"));
-    let report = s.spot_to_process(&InkSelection::All).expect("runs");
+    let report = s
+        .output_mut()
+        .spot_to_process(&InkSelection::All)
+        .expect("runs");
     assert!(report.changed.is_empty(), "{report:?}");
     assert!(
         report.refused.iter().any(|r| r.reason.contains("32")),
@@ -434,14 +465,20 @@ fn alias_names_are_capped_at_127_decoded_bytes() {
     let mut s = ink_session("/S 5 0 R", "", &[(5, GOLD)]);
     for (from, to) in [("Gold", long.as_str()), (long.as_str(), "Gold")] {
         assert!(
-            matches!(s.alias_ink(from, to), Err(EditError::InkNameRefused { .. })),
+            matches!(
+                s.output_mut().alias_ink(from, to),
+                Err(EditError::InkNameRefused { .. })
+            ),
             "{} -> {}",
             from.len(),
             to.len()
         );
     }
     let escaped = "#41".repeat(127);
-    let report = s.alias_ink("Gold", &escaped).expect("127 decoded bytes");
+    let report = s
+        .output_mut()
+        .alias_ink("Gold", &escaped)
+        .expect("127 decoded bytes");
     assert_eq!(report.spaces, 1, "{report:?}");
     let Object::Array(items) = value(&s, 5) else {
         panic!("array")
@@ -460,16 +497,22 @@ fn alias_decodes_the_hash_spelling() {
         ],
     );
     assert!(matches!(
-        s.alias_ink("Gold#2", "Silver"),
+        s.output_mut().alias_ink("Gold#2", "Silver"),
         Err(EditError::InkNameRefused { .. })
     ));
-    let report = s.alias_ink("Spot#80", "Silver").expect("byte 0x80");
+    let report = s
+        .output_mut()
+        .alias_ink("Spot#80", "Silver")
+        .expect("byte 0x80");
     assert_eq!(report.spaces, 1, "{report:?}");
     let Object::Array(a) = value(&s, 5) else {
         panic!("array")
     };
     assert_eq!(a[1], name(b"Silver"));
-    let report = s.alias_ink("No#232", "Copper").expect("the literal No#2");
+    let report = s
+        .output_mut()
+        .alias_ink("No#232", "Copper")
+        .expect("the literal No#2");
     assert_eq!(report.spaces, 1, "{report:?}");
     let Object::Array(b) = value(&s, 6) else {
         panic!("array")
@@ -484,7 +527,10 @@ fn alias_counts_a_device_colorant_rename() {
         "/SeparationInfo << /Pages [3 0 R] /DeviceColorant /Plate >>",
         &[],
     );
-    let report = s.alias_ink("Plate", "Silver").expect("alias runs");
+    let report = s
+        .output_mut()
+        .alias_ink("Plate", "Silver")
+        .expect("alias runs");
     assert_eq!(report.spaces, 1, "{report:?}");
     assert_eq!(report.changed, [ObjId::new(3, 0)], "{report:?}");
     let Object::Dict(page) = value(&s, 3) else {
@@ -506,7 +552,10 @@ fn alias_never_rewrites_a_shared_indirect_name() {
     ];
     let mut s = ink_session("/D1 5 0 R /S1 6 0 R /D2 7 0 R", "", &objects);
     let before = value(&s, 7);
-    let report = s.alias_ink("Gold", "Silver").expect("alias runs");
+    let report = s
+        .output_mut()
+        .alias_ink("Gold", "Silver")
+        .expect("alias runs");
     assert_eq!(report.spaces, 2, "{report:?}");
     assert_eq!(report.refused.len(), 1, "{report:?}");
     assert_eq!(value(&s, 9), name(b"Gold"), "object 9 still reads /Gold");
@@ -530,7 +579,10 @@ fn alias_refuses_when_a_refused_devicen_shares_a_renamed_object() {
         &[(5, GOLD)],
     );
     let mut s = EditSession::new(Document::from_bytes(pdf.clone()).expect("loads"));
-    let err = s.alias_ink("Gold", "Silver").expect_err("refused");
+    let err = s
+        .output_mut()
+        .alias_ink("Gold", "Silver")
+        .expect_err("refused");
     assert!(matches!(err, EditError::InkAliasRefused { .. }), "{err:?}");
     assert!(!s.can_undo(), "nothing committed");
     let (bytes, _) = s.to_full_bytes(&SaveOptions::identity()).expect("saves");

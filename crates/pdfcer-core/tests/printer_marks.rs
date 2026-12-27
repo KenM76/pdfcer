@@ -174,7 +174,7 @@ fn decorate_for_print_stamps_text_then_marks_and_reports_each() {
     d.running_text
         .push(RunningText::new(RunningTextKind::Footer, "of {pages}"));
     d.marks = Some(PrinterMarks::all("a.pdf"));
-    let r = s.decorate_for_print(&d).expect("decorated");
+    let r = s.output_mut().decorate_for_print(&d).expect("decorated");
     assert_eq!(r.running_text.len(), 2);
     assert_eq!(r.running_text[0].first_label, "Draft 1");
     assert_eq!(r.running_text[1].pages, [0, 1]);
@@ -194,7 +194,7 @@ fn a_refused_decoration_step_undoes_the_steps_before_it() {
         .push(RunningText::new(RunningTextKind::Header, "Draft"));
     d.marks = Some(PrinterMarks::none(""));
     assert!(matches!(
-        s.decorate_for_print(&d),
+        s.output_mut().decorate_for_print(&d),
         Err(EditError::PrinterMarks(PrinterMarksError::NoMarks))
     ));
     assert!(!s.can_undo());
@@ -210,7 +210,9 @@ fn an_empty_decoration_adds_nothing() {
     let d = PrintDecoration::default();
     assert!(d.is_empty());
     assert_eq!(
-        s.decorate_for_print(&d).expect("nothing to do"),
+        s.output_mut()
+            .decorate_for_print(&d)
+            .expect("nothing to do"),
         PrintDecorationReport::default()
     );
     assert!(!s.can_undo());
@@ -230,7 +232,7 @@ fn a_print_fork_is_decorated_and_the_open_session_is_untouched() {
     d.running_text
         .push(RunningText::new(RunningTextKind::Footer, "Printed"));
     d.marks = Some(PrinterMarks::all("a.pdf"));
-    let (fork, report) = s.decorated_for_print(&d).expect("decorated");
+    let (fork, report) = s.output().decorated_for_print(&d).expect("decorated");
     assert_eq!(report.running_text.len(), 1);
 
     assert_eq!(s.undo_depth(), 1);
@@ -267,9 +269,9 @@ fn a_refused_print_fork_leaves_the_open_session_alone() {
     let s = session();
     let mut d = PrintDecoration::default();
     d.marks = Some(PrinterMarks::none(""));
-    assert!(s.decorated_for_print(&d).is_err());
+    assert!(s.output().decorated_for_print(&d).is_err());
     assert!(!s.can_undo());
-    let fork = s.fork_for_print();
+    let fork = s.output().fork_for_print();
     assert!(!fork.can_undo());
     assert_eq!(fork.pages().expect("pages").len(), 2);
 }

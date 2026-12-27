@@ -5435,7 +5435,7 @@ pub(crate) enum Command {
         ///
         /// # What is different about it, beyond the destination
         ///
-        /// This routes through `EditSession::add_ocr_layer` — the layer is an
+        /// This routes through `session.text_mut().add_ocr_layer` — the layer is an
         /// **undoable edit** planned against the session, not a one-shot
         /// rewrite of an immutable document. On this one-shot CLI invocation
         /// there is nothing to undo it with, so the visible difference is

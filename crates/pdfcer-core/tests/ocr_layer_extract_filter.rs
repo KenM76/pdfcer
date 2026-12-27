@@ -31,7 +31,9 @@ fn mixed_page() -> Document {
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], &OcrLayerOptions::new()).unwrap();
+    s.text_mut()
+        .add_ocr_layer(&[page], &OcrLayerOptions::new())
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     Document::from_bytes(bytes).unwrap()
 }

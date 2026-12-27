@@ -116,6 +116,7 @@ fn overlay_switches_off_the_page_and_leaves_the_rest() {
     let mut s = session();
     let fake = Fake::new(FlattenMode::Overlay);
     let report = s
+        .output_mut()
         .flatten_transparency(&[0, 2], &FlattenOptions::new(), &fake)
         .unwrap();
     assert!(report.changed);
@@ -177,7 +178,10 @@ fn rebuilt_replaces_the_content() {
     let mut s = session();
     let fake = Fake::new(FlattenMode::Rebuilt);
     let options = FlattenOptions::new().with_keep_text(false);
-    let report = s.flatten_transparency(&[0], &options, &fake).unwrap();
+    let report = s
+        .output_mut()
+        .flatten_transparency(&[0], &options, &fake)
+        .unwrap();
     assert_eq!(report.pages[0].mode, Some(FlattenMode::Rebuilt));
     let graph = s.graph();
     let page = graph
@@ -205,6 +209,7 @@ fn a_failure_or_a_bad_resolution_writes_nothing() {
     let mut fake = Fake::new(FlattenMode::Overlay);
     fake.fail = true;
     let err = s
+        .output_mut()
         .flatten_transparency(&[0], &FlattenOptions::new(), &fake)
         .unwrap_err();
     assert!(matches!(
@@ -212,9 +217,13 @@ fn a_failure_or_a_bad_resolution_writes_nothing() {
         EditError::TransparencyFlattenFailed { page: 0, .. }
     ));
     let low = FlattenOptions::new().with_raster_ppi(10.0);
-    let err = s.flatten_transparency(&[0], &low, &fake).unwrap_err();
+    let err = s
+        .output_mut()
+        .flatten_transparency(&[0], &low, &fake)
+        .unwrap_err();
     assert!(matches!(err, EditError::FlattenPpiOutOfRange { .. }));
     let err = s
+        .output_mut()
         .flatten_transparency(&[5], &FlattenOptions::new(), &fake)
         .unwrap_err();
     assert!(matches!(err, EditError::PageOutOfRange { index: 5, .. }));
@@ -227,6 +236,7 @@ fn an_all_opaque_request_is_not_an_edit() {
     let mut s = session();
     let fake = Fake::new(FlattenMode::Overlay);
     let report = s
+        .output_mut()
         .flatten_transparency(&[2], &FlattenOptions::new(), &fake)
         .unwrap();
     assert!(!report.changed);

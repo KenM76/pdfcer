@@ -264,14 +264,15 @@ fn a_fitted_ocr_word_stays_invisible() {
         confidence_available: true,
         ..OcrPage::default()
     };
-    s.add_ocr_layer(
-        &[OcrPageLayer {
-            page_index: 0,
-            recognised: &recognised,
-        }],
-        &OcrLayerOptions::new(),
-    )
-    .unwrap();
+    s.text_mut()
+        .add_ocr_layer(
+            &[OcrPageLayer {
+                page_index: 0,
+                recognised: &recognised,
+            }],
+            &OcrLayerOptions::new(),
+        )
+        .unwrap();
     let laid = save(&s);
     assert_eq!(census(&laid), (7, 7), "the layer starts invisible");
     let object = texts(&laid).len() - 1;

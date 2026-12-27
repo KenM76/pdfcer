@@ -135,7 +135,7 @@ fn run(
     page_index: usize,
     page: &OcrPage,
 ) -> Result<Vec<OcrLayerReport>, OcrLayerError> {
-    s.add_ocr_layer(
+    s.text_mut().add_ocr_layer(
         &[OcrPageLayer {
             page_index,
             recognised: page,
@@ -209,7 +209,7 @@ fn recognised_words_leave_the_scan_and_suspects_stay() {
     assert_eq!(ink_left(&px, 1), 0, "BETA erased");
     assert!(ink_left(&px, 2) > 0, "GAMMA still in the image");
 
-    let layer = &s.find_ocr_layers().unwrap()[0];
+    let layer = &s.text().find_ocr_layers().unwrap()[0];
     assert!(layer.editable);
     let view = s.view();
     let Object::Stream(st) = view.resolved(layer.content) else {
@@ -235,7 +235,7 @@ fn one_undo_restores_the_scan() {
     s.undo().unwrap();
     let (_, px) = page_image(&saved(&s), 0);
     assert_eq!(px, scan());
-    assert!(s.find_ocr_layers().unwrap().is_empty());
+    assert!(s.text().find_ocr_layers().unwrap().is_empty());
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn an_editable_page_refuses_rerun_and_removal() {
     let mut s = EditSession::new(build(&[1]));
     run(&mut s, 0, &recognised()).unwrap();
     for opts in [editable(), OcrLayerOptions::new()] {
-        let again = s.add_ocr_layer(
+        let again = s.text_mut().add_ocr_layer(
             &[OcrPageLayer {
                 page_index: 0,
                 recognised: &recognised(),
@@ -255,9 +255,9 @@ fn an_editable_page_refuses_rerun_and_removal() {
             Err(OcrLayerError::EditableLayerPresent { page_index: 0 })
         ));
     }
-    let layer = s.find_ocr_layers().unwrap().remove(0);
+    let layer = s.text().find_ocr_layers().unwrap().remove(0);
     assert!(matches!(
-        s.remove_ocr_layer(&layer),
+        s.text_mut().remove_ocr_layer(&layer),
         Err(OcrLayerError::EditableLayerPresent { page_index: 0 })
     ));
 }
@@ -311,6 +311,7 @@ fn the_one_shot_writes_the_same_output() {
 fn the_searchable_default_leaves_the_scan_alone() {
     let mut s = EditSession::new(build(&[1]));
     let r = s
+        .text_mut()
         .add_ocr_layer(
             &[OcrPageLayer {
                 page_index: 0,
@@ -323,12 +324,12 @@ fn the_searchable_default_leaves_the_scan_alone() {
     assert!(!r.editable);
     assert!(r.images_rewritten.is_empty());
     assert_eq!(page_image(&saved(&s), 0).1, scan());
-    assert!(!s.find_ocr_layers().unwrap()[0].editable);
+    assert!(!s.text().find_ocr_layers().unwrap()[0].editable);
 }
 
 /// The layer content of page `page_index`'s editable layer.
 fn layer_text(s: &EditSession) -> String {
-    let layer = &s.find_ocr_layers().unwrap()[0];
+    let layer = &s.text().find_ocr_layers().unwrap()[0];
     let view = s.view();
     let Object::Stream(st) = view.resolved(layer.content) else {
         panic!()

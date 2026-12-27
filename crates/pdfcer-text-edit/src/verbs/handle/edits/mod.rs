@@ -9,6 +9,7 @@ mod form_reshape;
 mod format;
 mod format_batch;
 mod in_form;
+mod ocr;
 mod recognised_block;
 mod replace;
 mod runs;

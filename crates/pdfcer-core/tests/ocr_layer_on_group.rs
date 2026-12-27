@@ -37,7 +37,7 @@ fn add(s: &mut EditSession, opts: &OcrLayerOptions) -> Result<(), OcrLayerError>
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], opts).map(|_| ())
+    s.text_mut().add_ocr_layer(&[page], opts).map(|_| ())
 }
 
 fn stream_text(s: &EditSession, id: ObjId) -> String {
@@ -59,7 +59,7 @@ fn the_layer_is_written_on_the_group_and_reports_it() {
         .unwrap();
     add(&mut s, &OcrLayerOptions::new().on_layer(group)).unwrap();
 
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].optional_content, Some(group));
     let text = stream_text(&s, layers[0].content);
@@ -68,10 +68,10 @@ fn the_layer_is_written_on_the_group_and_reports_it() {
     assert!(marker < oc, "the marker stays outermost: {text}");
     assert!(text.trim_end().ends_with("EMC\nEMC"), "{text}");
 
-    let outcome = s.remove_ocr_layer(&layers[0]).unwrap();
+    let outcome = s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     assert_eq!(outcome.optional_content, Some(group));
     assert!(outcome.group_emptied, "nothing else draws on the group");
-    assert!(s.find_ocr_layers().unwrap().is_empty());
+    assert!(s.text().find_ocr_layers().unwrap().is_empty());
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn a_rerun_on_the_group_replaces_the_layer() {
     let opts = OcrLayerOptions::new().on_layer(group);
     add(&mut s, &opts).unwrap();
     add(&mut s, &opts).unwrap();
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].optional_content, Some(group));
 }
@@ -100,8 +100,8 @@ fn a_group_still_drawn_on_is_not_reported_empty() {
         .set_objects_layer(0, &[0], Some(group))
         .unwrap();
     add(&mut s, &OcrLayerOptions::new().on_layer(group)).unwrap();
-    let layers = s.find_ocr_layers().unwrap();
-    let outcome = s.remove_ocr_layer(&layers[0]).unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
+    let outcome = s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     assert_eq!(outcome.optional_content, Some(group));
     assert!(!outcome.group_emptied, "the page's own text is still on it");
 }
@@ -110,9 +110,9 @@ fn a_group_still_drawn_on_is_not_reported_empty() {
 fn a_layer_without_a_group_reports_none() {
     let mut s = session();
     add(&mut s, &OcrLayerOptions::new()).unwrap();
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers[0].optional_content, None);
-    let outcome = s.remove_ocr_layer(&layers[0]).unwrap();
+    let outcome = s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     assert_eq!(outcome.optional_content, None);
     assert!(!outcome.group_emptied);
 }
@@ -120,7 +120,7 @@ fn a_layer_without_a_group_reports_none() {
 #[test]
 fn an_unregistered_group_is_refused() {
     let mut s = session();
-    let page = s.find_ocr_layers().unwrap();
+    let page = s.text().find_ocr_layers().unwrap();
     assert!(page.is_empty());
     let not_a_group = ObjId::new(1, 0);
     let err = add(&mut s, &OcrLayerOptions::new().on_layer(not_a_group)).unwrap_err();
@@ -156,7 +156,7 @@ fn add_regions(s: &mut EditSession, opts: &OcrLayerOptions) {
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], opts).unwrap();
+    s.text_mut().add_ocr_layer(&[page], opts).unwrap();
 }
 
 #[test]
@@ -184,9 +184,9 @@ fn removal_names_each_region_group_and_whether_it_emptied() {
         .on_region_layer(RegionGroup::Title, titles);
     add_regions(&mut s, &opts);
 
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers[0].optional_content, Some(whole));
-    let outcome = s.remove_ocr_layer(&layers[0]).unwrap();
+    let outcome = s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     assert_eq!(outcome.optional_content, Some(whole));
     assert!(outcome.group_emptied);
     let got: Vec<(ObjId, bool)> = outcome
@@ -216,12 +216,12 @@ fn a_region_group_without_a_whole_layer_group_is_not_reported_as_the_layer_group
         &OcrLayerOptions::new().on_region_layer(RegionGroup::Table, tables),
     );
 
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(
         layers[0].optional_content, None,
         "a region group is not the whole layer's"
     );
-    let outcome = s.remove_ocr_layer(&layers[0]).unwrap();
+    let outcome = s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     assert_eq!(outcome.optional_content, None);
     assert!(!outcome.group_emptied);
     assert_eq!(outcome.region_groups.len(), 1);

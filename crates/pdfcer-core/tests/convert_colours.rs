@@ -199,6 +199,7 @@ fn dict_get(obj: &Object, key: &[u8]) -> Option<Object> {
 fn converts_content_images_palettes_and_shadings() {
     let mut s = session("");
     let report = s
+        .output_mut()
         .convert_colours(&ConvertScope::All, &conversion(), &Mock)
         .expect("converts");
     let content = String::from_utf8(decoded(&s, 4)).expect("ascii");
@@ -269,7 +270,8 @@ fn converts_content_images_palettes_and_shadings() {
 fn save_leaves_untouched_objects_alone() {
     let source = fixture("");
     let mut s = EditSession::new(Document::from_bytes(source.clone()).expect("loads"));
-    s.convert_colours(&ConvertScope::All, &conversion(), &Mock)
+    s.output_mut()
+        .convert_colours(&ConvertScope::All, &conversion(), &Mock)
         .expect("converts");
     let (inc, _) = s
         .to_incremental_bytes(&SaveOptions::identity())
@@ -306,7 +308,8 @@ fn keep_pure_black_writes_the_destination_black() {
         ]))
         .expect("loads"),
     );
-    s.convert_colours(&ConvertScope::All, &conversion(), &Mock)
+    s.output_mut()
+        .convert_colours(&ConvertScope::All, &conversion(), &Mock)
         .expect("converts");
     let content = String::from_utf8(decoded(&s, 4)).expect("ascii");
     assert!(content.contains("0 0 0 1 k"), "K only: {content}");
@@ -318,6 +321,7 @@ fn embeds_the_destination_as_an_output_intent_and_replaces_one() {
     c.embed_output_intent = Some("GTS_PDFX".into());
     let mut s = session("");
     let report = s
+        .output_mut()
         .convert_colours(&ConvertScope::All, &c, &Mock)
         .expect("converts");
     assert_eq!(report.output_intent, OutputIntentChange::Added);
@@ -331,6 +335,7 @@ fn embeds_the_destination_as_an_output_intent_and_replaces_one() {
                     /OutputConditionIdentifier (Old press) >>]";
     let mut s = session(existing);
     let report = s
+        .output_mut()
         .convert_colours(&ConvertScope::All, &c, &Mock)
         .expect("converts");
     assert_eq!(
@@ -350,7 +355,8 @@ fn refusals_commit_nothing() {
     let mut s = session("");
     let intent = ColourConversion::new(ColourDestination::OutputIntent);
     assert!(matches!(
-        s.convert_colours(&ConvertScope::All, &intent, &Mock),
+        s.output_mut()
+            .convert_colours(&ConvertScope::All, &intent, &Mock),
         Err(EditError::ColourConversionRefused { .. })
     ));
     let mut none = conversion();
@@ -359,16 +365,19 @@ fn refusals_commit_nothing() {
     none.lab = false;
     none.cal_rgb = false;
     assert!(matches!(
-        s.convert_colours(&ConvertScope::All, &none, &Mock),
+        s.output_mut()
+            .convert_colours(&ConvertScope::All, &none, &Mock),
         Err(EditError::ColourConversionRefused { .. })
     ));
     let bad = ColourConversion::new(ColourDestination::Profile(vec![0; 64]));
     assert!(matches!(
-        s.convert_colours(&ConvertScope::All, &bad, &Mock),
+        s.output_mut()
+            .convert_colours(&ConvertScope::All, &bad, &Mock),
         Err(EditError::ColourConversionRefused { .. })
     ));
     assert!(matches!(
-        s.convert_colours(&ConvertScope::Pages(vec![4]), &conversion(), &Mock),
+        s.output_mut()
+            .convert_colours(&ConvertScope::Pages(vec![4]), &conversion(), &Mock),
         Err(EditError::PageOutOfRange { .. })
     ));
     assert!(!s.can_undo());
@@ -378,6 +387,7 @@ fn refusals_commit_nothing() {
 fn page_scope_converts_only_that_page() {
     let mut s = session("");
     let report = s
+        .output_mut()
         .convert_colours(&ConvertScope::Pages(vec![0]), &conversion(), &Mock)
         .expect("converts");
     assert!(report.changed.contains(&ObjId::new(4, 0)), "{report:?}");

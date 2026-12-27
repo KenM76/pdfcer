@@ -17,6 +17,53 @@ impl FlattenHost for EditSession {
 }
 
 impl EditSession {
+    /// Deprecated: use `session.output_mut().flatten_transparency(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().flatten_transparency(..); forwarder: gui"
+    )]
+    pub fn flatten_transparency(
+        &mut self,
+        pages: &[usize],
+        options: &FlattenOptions,
+        flattener: &dyn TransparencyFlattener,
+    ) -> Result<FlattenTransparencyReport, EditError> {
+        self.output_mut()
+            .flatten_transparency(pages, options, flattener)
+    }
+
+    /// Flatten every page for a conversion: one step line, and a disclosure
+    /// per annotation left unflattened plus the flatten's own.
+    pub(super) fn flatten_every_page(
+        &mut self,
+        options: &FlattenOptions,
+        flattener: &dyn TransparencyFlattener,
+        steps: &mut Vec<String>,
+        disclosures: &mut Vec<String>,
+    ) -> Result<FlattenTransparencyReport, EditError> {
+        let pages: Vec<usize> = (0..self.pages()?.len()).collect();
+        let flat = self
+            .output_mut()
+            .flatten_transparency(&pages, options, flattener)?;
+        let flattened = flat.pages.iter().filter(|p| p.mode.is_some()).count();
+        steps.push(format!(
+            "Flattened transparency on {flattened} of {} page(s).",
+            pages.len()
+        ));
+        for p in &flat.pages {
+            for annot in &p.annotations_left {
+                disclosures.push(format!(
+                    "Page {}: annotation {annot} R uses transparency and was not flattened.",
+                    p.page + 1
+                ));
+            }
+        }
+        disclosures.extend(flat.disclosures.iter().cloned());
+        Ok(flat)
+    }
+}
+
+impl super::OutputMut<'_> {
     /// Flatten transparency on `pages` (0-based) as one undo entry,
     /// `CommandKind::FlattenTransparency`.
     ///
@@ -50,36 +97,11 @@ impl EditSession {
         flattener: &dyn TransparencyFlattener,
     ) -> Result<FlattenTransparencyReport, EditError> {
         pdfcer_print_ready::flatten_transparency::flatten_transparency(
-            self, pages, options, flattener,
+            self.session,
+            pages,
+            options,
+            flattener,
         )
-    }
-
-    /// Flatten every page for a conversion: one step line, and a disclosure
-    /// per annotation left unflattened plus the flatten's own.
-    pub(super) fn flatten_every_page(
-        &mut self,
-        options: &FlattenOptions,
-        flattener: &dyn TransparencyFlattener,
-        steps: &mut Vec<String>,
-        disclosures: &mut Vec<String>,
-    ) -> Result<FlattenTransparencyReport, EditError> {
-        let pages: Vec<usize> = (0..self.pages()?.len()).collect();
-        let flat = self.flatten_transparency(&pages, options, flattener)?;
-        let flattened = flat.pages.iter().filter(|p| p.mode.is_some()).count();
-        steps.push(format!(
-            "Flattened transparency on {flattened} of {} page(s).",
-            pages.len()
-        ));
-        for p in &flat.pages {
-            for annot in &p.annotations_left {
-                disclosures.push(format!(
-                    "Page {}: annotation {annot} R uses transparency and was not flattened.",
-                    p.page + 1
-                ));
-            }
-        }
-        disclosures.extend(flat.disclosures.iter().cloned());
-        Ok(flat)
     }
 }
 

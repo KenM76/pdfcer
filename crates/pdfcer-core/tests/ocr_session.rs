@@ -130,6 +130,7 @@ fn the_layer_is_in_the_session_and_saves_through_the_normal_path() {
     let mut s = one_page_session();
     let recognised = one_word("INVOICE");
     let reports = s
+        .text_mut()
         .add_ocr_layer(
             &[OcrPageLayer {
                 page_index: 0,
@@ -176,14 +177,15 @@ fn session_ocr_sees_an_edit_made_earlier_in_the_session() {
     );
 
     let recognised = one_word("OCRSECOND");
-    s.add_ocr_layer(
-        &[OcrPageLayer {
-            page_index: 0,
-            recognised: &recognised,
-        }],
-        &OcrLayerOptions::new(),
-    )
-    .expect("OCR runs on a dirty session");
+    s.text_mut()
+        .add_ocr_layer(
+            &[OcrPageLayer {
+                page_index: 0,
+                recognised: &recognised,
+            }],
+            &OcrLayerOptions::new(),
+        )
+        .expect("OCR runs on a dirty session");
 
     let text = page_text(&save(&s), 0);
     assert!(
@@ -211,6 +213,7 @@ fn a_multi_page_run_is_one_undo_entry() {
     let b = one_word("PAGETWO");
 
     let reports = s
+        .text_mut()
         .add_ocr_layer(
             &[
                 OcrPageLayer {
@@ -253,20 +256,21 @@ fn undo_restores_the_document_to_what_it_was() {
 
     let a = one_word("PAGEONE");
     let b = one_word("PAGETWO");
-    s.add_ocr_layer(
-        &[
-            OcrPageLayer {
-                page_index: 0,
-                recognised: &a,
-            },
-            OcrPageLayer {
-                page_index: 1,
-                recognised: &b,
-            },
-        ],
-        &OcrLayerOptions::new(),
-    )
-    .expect("written");
+    s.text_mut()
+        .add_ocr_layer(
+            &[
+                OcrPageLayer {
+                    page_index: 0,
+                    recognised: &a,
+                },
+                OcrPageLayer {
+                    page_index: 1,
+                    recognised: &b,
+                },
+            ],
+            &OcrLayerOptions::new(),
+        )
+        .expect("written");
     s.undo().expect("undo runs");
 
     let after = save(&s);
@@ -292,6 +296,7 @@ fn naming_one_page_twice_is_refused() {
     let a = one_word("FIRST");
     let b = one_word("SECOND");
     let err = s
+        .text_mut()
         .add_ocr_layer(
             &[
                 OcrPageLayer {
@@ -333,6 +338,7 @@ fn a_refused_run_leaves_no_trace() {
     // Page 0 plans fine; the second entry has no placeable word, so the run
     // refuses AFTER page 0 has been planned and BEFORE anything is allocated.
     let err = s
+        .text_mut()
         .add_ocr_layer(
             &[
                 OcrPageLayer {
@@ -377,6 +383,7 @@ fn a_refused_run_leaves_no_trace() {
 fn an_empty_request_commits_nothing() {
     let mut s = one_page_session();
     let reports = s
+        .text_mut()
         .add_ocr_layer(&[], &OcrLayerOptions::new())
         .expect("an empty run is not an error");
     assert!(reports.is_empty());

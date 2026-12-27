@@ -50,6 +50,7 @@ fn source() -> Vec<u8> {
 fn the_copy_paints_the_poster_with_annotation_drawing_off() {
     let source = Document::from_bytes(source()).unwrap();
     let copy = EditSession::new(source)
+        .output()
         .to_print_ready_bytes(FreeTextC::default())
         .unwrap();
     let doc = Document::from_bytes(copy.bytes).unwrap();
@@ -182,9 +183,13 @@ fn a_viewers_copy_leaves_a_layer_set_not_to_print_off_the_page() {
     let session = EditSession::new(Document::from_bytes(layered()).unwrap());
     let off = pdfcer_annot::annot::optional_content_default_off(&session.graph());
     let viewer = session
+        .output()
         .to_print_ready_bytes_with_layers(FreeTextC::default(), &off)
         .unwrap();
     assert_eq!(centre_of(viewer.bytes), [255, 255, 255]);
-    let batch = session.to_print_ready_bytes(FreeTextC::default()).unwrap();
+    let batch = session
+        .output()
+        .to_print_ready_bytes(FreeTextC::default())
+        .unwrap();
     assert_eq!(centre_of(batch.bytes), [255, 0, 0]);
 }

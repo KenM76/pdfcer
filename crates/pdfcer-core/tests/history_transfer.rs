@@ -33,7 +33,9 @@ fn edited() -> EditSession {
     s.text_mut()
         .add_text(&AddTextRequest::new(0, (100.0, 650.0), "Moved run"))
         .unwrap();
-    s.set_info_field(InfoField::Title, Some("Carried")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Carried"))
+        .unwrap();
     s.page_ops_mut().rotate_pages(&[0], 90).unwrap();
     s.undo().unwrap();
     s
@@ -85,7 +87,8 @@ fn a_refusal_changes_nothing() {
     );
 
     let mut busy = session(&base());
-    busy.set_info_field(InfoField::Author, Some("Here"))
+    busy.output_mut()
+        .set_info_field(InfoField::Author, Some("Here"))
         .unwrap();
     let before = saved(&busy);
     assert_eq!(
@@ -119,7 +122,9 @@ fn a_refusal_changes_nothing() {
 #[test]
 fn an_unknown_command_is_refused_by_name() {
     let mut s = session(&base());
-    s.set_info_field(InfoField::Title, Some("x")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("x"))
+        .unwrap();
     let history = s.revision().export_history();
     let at = history
         .windows(12)

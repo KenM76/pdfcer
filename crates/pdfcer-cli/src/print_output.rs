@@ -200,7 +200,7 @@ impl PrintOutput {
     }
 
     /// Stamp the header, footer and printer's marks onto `session` (never
-    /// saved) through [`EditSession::decorate_for_print`]. `label` names the
+    /// saved) through `session.output_mut().decorate_for_print`. `label` names the
     /// file in the marks' information line. Returns the lines saying what
     /// the printed copy carries.
     pub(crate) fn stamp(
@@ -209,7 +209,7 @@ impl PrintOutput {
         label: &str,
     ) -> Result<Vec<String>, EditError> {
         let decoration = self.decoration(label);
-        let report = session.decorate_for_print(&decoration)?;
+        let report = session.output_mut().decorate_for_print(&decoration)?;
         let mut notes = Vec::new();
         for (stamp, out) in decoration.running_text.iter().zip(&report.running_text) {
             notes.push(format!(

@@ -43,7 +43,9 @@ fn an_inferred_layer_extracts_column_by_column() {
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], &OcrLayerOptions::new()).unwrap();
+    s.text_mut()
+        .add_ocr_layer(&[page], &OcrLayerOptions::new())
+        .unwrap();
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
 

@@ -35,8 +35,10 @@ fn layered() -> EditSession {
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], &OcrLayerOptions::new()).unwrap();
-    assert_eq!(s.find_ocr_layers().unwrap().len(), 1);
+    s.text_mut()
+        .add_ocr_layer(&[page], &OcrLayerOptions::new())
+        .unwrap();
+    assert_eq!(s.text().find_ocr_layers().unwrap().len(), 1);
     s
 }
 
@@ -51,14 +53,14 @@ fn page_text(s: &EditSession) -> String {
 /// The layer is still found once, and removing it takes the OCR text and
 /// leaves `kept` on the page.
 fn assert_layer_survives(mut s: EditSession, ocr_text: &str, kept: &str) {
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(
         layers.len(),
         1,
         "the edit must not cost the page its OCR layer"
     );
     assert!(page_text(&s).contains(ocr_text));
-    s.remove_ocr_layer(&layers[0]).unwrap();
+    s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     let text = page_text(&s);
     assert!(
         text.contains(kept),
@@ -68,7 +70,7 @@ fn assert_layer_survives(mut s: EditSession, ocr_text: &str, kept: &str) {
         !text.contains(ocr_text),
         "the layer's text is removed: {text:?}"
     );
-    assert!(s.find_ocr_layers().unwrap().is_empty());
+    assert!(s.text().find_ocr_layers().unwrap().is_empty());
 }
 
 #[test]
@@ -114,7 +116,7 @@ fn putting_the_layer_on_an_optional_content_group_keeps_the_layer() {
 #[test]
 fn an_untouched_layer_stream_is_not_rewritten() {
     let mut s = layered();
-    let id = s.find_ocr_layers().unwrap()[0].content;
+    let id = s.text().find_ocr_layers().unwrap()[0].content;
     let before = s.value(id).cloned();
     let req = EditRequest::find_replace(0, "Original", "Changed");
     s.text_mut()

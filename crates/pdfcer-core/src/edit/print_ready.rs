@@ -28,7 +28,7 @@ impl PrintReadyHost for EditSession {
     }
 
     fn fork_for_print(&self) -> Self {
-        Self::fork_for_print(self)
+        self.output().fork_for_print()
     }
 
     fn layers_with_print_setting(&self) -> usize {
@@ -73,6 +73,45 @@ impl PrintReadyHost for EditSession {
 }
 
 impl EditSession {
+    /// Deprecated: use `session.output().to_print_ready_bytes(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output().to_print_ready_bytes(..); forwarder: gui"
+    )]
+    pub fn to_print_ready_bytes(
+        &self,
+        free_text_c: FreeTextC,
+    ) -> Result<PrintReadyCopy, PrintReadyError> {
+        self.output().to_print_ready_bytes(free_text_c)
+    }
+
+    /// Deprecated: use `session.output().to_print_ready_bytes_with_layers(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output().to_print_ready_bytes_with_layers(..); forwarder: gui"
+    )]
+    pub fn to_print_ready_bytes_with_layers(
+        &self,
+        free_text_c: FreeTextC,
+        current_off: &BTreeSet<ObjId>,
+    ) -> Result<PrintReadyCopy, PrintReadyError> {
+        self.output()
+            .to_print_ready_bytes_with_layers(free_text_c, current_off)
+    }
+}
+
+/// Table 22, for a document opened with a user password. The owner password
+/// allows everything.
+///
+/// # Errors
+///
+/// [`PrintReadyError::PrintingForbidden`] or
+/// [`PrintReadyError::LowQualityPrintingOnly`].
+pub fn check_print_permission(doc: &Document) -> Result<(), PrintReadyError> {
+    pdfcer_print_ready::check_print_permission(doc)
+}
+
+impl super::Output<'_> {
     /// **Print-ready copy**: the document as it stands now, unsaved edits
     /// included, as one PDF in which every annotation that prints is page
     /// content and everything else interactive is gone.
@@ -115,9 +154,11 @@ impl EditSession {
         &self,
         free_text_c: FreeTextC,
     ) -> Result<PrintReadyCopy, PrintReadyError> {
-        pdfcer_print_ready::print_ready::to_print_ready(self, free_text_c, None)
+        pdfcer_print_ready::print_ready::to_print_ready(self.session, free_text_c, None)
     }
+}
 
+impl super::Output<'_> {
     /// [`Self::to_print_ready_bytes`] for an interactive viewer: `current_off`
     /// is the set of layers hidden on screen now, the operator's toggles
     /// included, and the document's `Print` usage settings apply over it
@@ -134,17 +175,10 @@ impl EditSession {
         free_text_c: FreeTextC,
         current_off: &BTreeSet<ObjId>,
     ) -> Result<PrintReadyCopy, PrintReadyError> {
-        pdfcer_print_ready::print_ready::to_print_ready(self, free_text_c, Some(current_off))
+        pdfcer_print_ready::print_ready::to_print_ready(
+            self.session,
+            free_text_c,
+            Some(current_off),
+        )
     }
-}
-
-/// Table 22, for a document opened with a user password. The owner password
-/// allows everything.
-///
-/// # Errors
-///
-/// [`PrintReadyError::PrintingForbidden`] or
-/// [`PrintReadyError::LowQualityPrintingOnly`].
-pub fn check_print_permission(doc: &Document) -> Result<(), PrintReadyError> {
-    pdfcer_print_ready::check_print_permission(doc)
 }

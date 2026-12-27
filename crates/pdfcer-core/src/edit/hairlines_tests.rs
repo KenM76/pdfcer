@@ -27,7 +27,7 @@ fn path(o: &VectorObject) -> PathObject {
 fn widens_each_hairline_to_exactly_the_minimum_in_one_undo() {
     let mut s = session();
     let depth = s.undo_depth();
-    let report = s.fix_hairlines(&[0, 0], 0.25).unwrap();
+    let report = s.preflight_mut().fix_hairlines(&[0, 0], 0.25).unwrap();
     assert_eq!(report.changed, 4);
     assert_eq!(report.zero_width, 1);
     assert_eq!(report.per_page, vec![(0, 4)]);
@@ -65,9 +65,9 @@ fn widens_each_hairline_to_exactly_the_minimum_in_one_undo() {
 #[test]
 fn a_second_run_and_a_clean_page_change_nothing() {
     let mut s = session();
-    s.fix_hairlines(&[0], 0.25).unwrap();
+    s.preflight_mut().fix_hairlines(&[0], 0.25).unwrap();
     let depth = s.undo_depth();
-    let again = s.fix_hairlines(&[0], 0.25).unwrap();
+    let again = s.preflight_mut().fix_hairlines(&[0], 0.25).unwrap();
     assert_eq!(again.changed, 0);
     assert_eq!(again.disclosures, vec![HAIRLINES_NOT_COVERED.to_owned()]);
     assert_eq!(s.undo_depth(), depth);
@@ -77,7 +77,7 @@ fn a_second_run_and_a_clean_page_change_nothing() {
 fn untouched_objects_are_not_rewritten() {
     let original = fixture();
     let mut s = session();
-    s.fix_hairlines(&[0], 0.25).unwrap();
+    s.preflight_mut().fix_hairlines(&[0], 0.25).unwrap();
     let saved = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     assert!(saved.starts_with(&original));
     let tail = String::from_utf8_lossy(&saved[original.len()..]).into_owned();
@@ -97,10 +97,10 @@ fn untouched_objects_are_not_rewritten() {
 fn refuses_a_bad_minimum_and_a_missing_page() {
     let mut s = session();
     for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-        assert!(s.fix_hairlines(&[0], bad).is_err());
+        assert!(s.preflight_mut().fix_hairlines(&[0], bad).is_err());
     }
     assert!(matches!(
-        s.fix_hairlines(&[3], 0.25),
+        s.preflight_mut().fix_hairlines(&[3], 0.25),
         Err(crate::edit::EditError::PageOutOfRange { index: 3, count: 1 })
     ));
     assert_eq!(s.undo_depth(), 0);

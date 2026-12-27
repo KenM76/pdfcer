@@ -70,11 +70,12 @@ fn the_optimized_save_refuses_while_a_redaction_is_pending() {
 fn both_print_ready_copies_refuse_while_a_redaction_is_pending() {
     let s = pending_session();
     assert!(matches!(
-        s.to_print_ready_bytes(FreeTextC::default()),
+        s.output().to_print_ready_bytes(FreeTextC::default()),
         Err(PrintReadyError::Write(WriteError::RedactionPending))
     ));
     assert!(matches!(
-        s.to_print_ready_bytes_with_layers(FreeTextC::default(), &BTreeSet::new()),
+        s.output()
+            .to_print_ready_bytes_with_layers(FreeTextC::default(), &BTreeSet::new()),
         Err(PrintReadyError::Write(WriteError::RedactionPending))
     ));
 }
@@ -100,5 +101,9 @@ fn cancelling_the_pending_redaction_lifts_every_refusal() {
             .save_optimized(&plan, &o, &RebuildOptions::none())
             .is_ok()
     );
-    assert!(s.to_print_ready_bytes(FreeTextC::default()).is_ok());
+    assert!(
+        s.output()
+            .to_print_ready_bytes(FreeTextC::default())
+            .is_ok()
+    );
 }

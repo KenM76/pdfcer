@@ -9,6 +9,23 @@ use pdfcer_model::object::ObjId;
 use pdfcer_print_ready::InkHost as _;
 
 impl EditSession {
+    /// Deprecated: use `session.output_mut().convert_colours(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().convert_colours(..); forwarder: gui"
+    )]
+    pub fn convert_colours(
+        &mut self,
+        scope: &ConvertScope,
+        conversion: &ColourConversion,
+        converter: &dyn ColourConverter,
+    ) -> Result<ConvertColoursReport, EditError> {
+        self.output_mut()
+            .convert_colours(scope, conversion, converter)
+    }
+}
+
+impl super::OutputMut<'_> {
     /// Convert every colour `scope` draws in `conversion`'s source spaces
     /// to its destination profile, through `converter` (pdfcer-render's
     /// `IcccerConverter` is the shipped one; pdfcer-core does no colour
@@ -78,25 +95,36 @@ impl EditSession {
         conversion: &ColourConversion,
         converter: &dyn ColourConverter,
     ) -> Result<ConvertColoursReport, EditError> {
-        self.check_ink_edit()?;
-        let plan =
-            crate::prepress::plan_convert_colours(&self.view(), scope, conversion, converter)
-                .map_err(|e| match e {
-                    PlanError::Refused(reason) => EditError::ColourConversionRefused { reason },
-                    PlanError::Page { index, count } => EditError::PageOutOfRange { index, count },
-                })?;
+        self.session.check_ink_edit()?;
+        let plan = crate::prepress::plan_convert_colours(
+            &self.session.view(),
+            scope,
+            conversion,
+            converter,
+        )
+        .map_err(|e| match e {
+            PlanError::Refused(reason) => EditError::ColourConversionRefused { reason },
+            PlanError::Page { index, count } => EditError::PageOutOfRange { index, count },
+        })?;
         let ConvertPlan {
             mut writes,
             mut report,
             embed,
         } = plan;
         if let Some(embed) = embed {
-            let id = ObjId::new(self.alloc_number()?, 0);
-            crate::prepress::embed_writes(&self.view(), embed, id, &mut writes, &mut report);
+            let id = ObjId::new(self.session.alloc_number()?, 0);
+            crate::prepress::embed_writes(
+                &self.session.view(),
+                embed,
+                id,
+                &mut writes,
+                &mut report,
+            );
         }
-        let objects = self.planned_writes(writes);
+        let objects = self.session.planned_writes(writes);
         report.changed = objects.iter().map(|w| w.id).collect();
-        self.commit_writes(CommandKind::ConvertColours, objects);
+        self.session
+            .commit_writes(CommandKind::ConvertColours, objects);
         Ok(report)
     }
 }

@@ -91,6 +91,7 @@ fn authored_collection() -> Vec<u8> {
     assert!(written.skipped.is_empty());
 
     session
+        .output_mut()
         .set_info_field(InfoField::Title, Some("Stanley Engineering"))
         .expect("the category name is the /Info /Title");
 

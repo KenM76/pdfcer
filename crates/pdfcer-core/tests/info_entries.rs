@@ -123,7 +123,8 @@ fn skipped(property: &str, reason: XmpSkip) -> XmpSync {
 }
 
 fn text_of(s: &EditSession, key: &[u8]) -> Option<String> {
-    s.info_entries()
+    s.revision()
+        .info_entries()
         .into_iter()
         .find(|e| e.key == key)
         .and_then(|e| match e.value {
@@ -136,7 +137,10 @@ fn text_of(s: &EditSession, key: &[u8]) -> Option<String> {
 fn a_title_reads_back_from_info_and_dc_title_after_save_and_reopen() {
     let base = pdf(Some(&packet("Old", "")), false);
     let mut s = session(&base);
-    let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("New"))
+        .unwrap();
     assert!(out.info_changed);
     assert_eq!(out.xmp, updated("dc:title"));
     assert_eq!(s.undo_depth(), 1, "one undo entry for both writes");
@@ -162,6 +166,7 @@ fn a_title_reads_back_from_info_and_dc_title_after_save_and_reopen() {
     );
     // Setting the same value again proves the reopened packet says it too.
     let again = reopened
+        .output_mut()
         .set_info_field(InfoField::Title, Some("New"))
         .unwrap();
     assert!(!again.recorded());
@@ -173,14 +178,17 @@ fn a_custom_entry_round_trips_through_add_edit_remove() {
     let mut bytes = pdf(Some(&packet("Old", "")), false);
     for value in [Some("Tooling"), Some("Tooling & Dies"), None] {
         let mut s = session(&bytes);
-        let out = s.set_info_entry(b"My Dept", value).unwrap();
+        let out = s.output_mut().set_info_entry(b"My Dept", value).unwrap();
         assert!(out.info_changed);
         assert_eq!(out.xmp, updated("pdfx:My\u{2182}0020Dept"));
         assert_eq!(s.undo_depth(), 1);
         bytes = save(&s);
         let mut reopened = session(&bytes);
         assert_eq!(text_of(&reopened, b"My Dept").as_deref(), value);
-        let check = reopened.set_info_entry(b"My Dept", value).unwrap();
+        let check = reopened
+            .output_mut()
+            .set_info_entry(b"My Dept", value)
+            .unwrap();
         assert!(!check.recorded(), "{value:?} is in /Info and XMP");
         assert_eq!(check.xmp, in_step("pdfx:My\u{2182}0020Dept"));
     }
@@ -190,8 +198,10 @@ fn a_custom_entry_round_trips_through_add_edit_remove() {
 fn undo_restores_both_and_saves_byte_identical() {
     let base = pdf(Some(&packet("Old", "")), false);
     let mut s = session(&base);
-    s.set_info_entry(b"Creator", Some("CAD 9")).unwrap();
-    s.set_info_entry(b"Custom", Some("x")).unwrap();
+    s.output_mut()
+        .set_info_entry(b"Creator", Some("CAD 9"))
+        .unwrap();
+    s.output_mut().set_info_entry(b"Custom", Some("x")).unwrap();
     assert_eq!(s.undo_depth(), 2);
     s.undo();
     s.undo();
@@ -202,12 +212,18 @@ fn undo_restores_both_and_saves_byte_identical() {
 #[test]
 fn a_no_op_records_nothing_and_an_xmp_only_change_records_one() {
     let mut s = session(&pdf(Some(&packet("Old", "")), false));
-    let out = s.set_info_field(InfoField::Title, Some("Old")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("Old"))
+        .unwrap();
     assert!(!out.recorded());
     assert_eq!(s.undo_depth(), 0);
 
     let mut s = session(&pdf(Some(&packet("Stale", "")), false));
-    let out = s.set_info_field(InfoField::Title, Some("Old")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("Old"))
+        .unwrap();
     assert!(!out.info_changed);
     assert_eq!(out.xmp, updated("dc:title"));
     assert_eq!(s.undo_depth(), 1);
@@ -216,7 +232,10 @@ fn a_no_op_records_nothing_and_an_xmp_only_change_records_one() {
 #[test]
 fn creator_maps_to_creator_tool() {
     let mut s = session(&pdf(Some(&packet("Old", "")), false));
-    let out = s.set_info_field(InfoField::Creator, Some("CAD")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Creator, Some("CAD"))
+        .unwrap();
     assert_eq!(out.xmp, updated("xmp:CreatorTool"));
     assert_eq!(text_of(&s, b"Creator").as_deref(), Some("CAD"));
 }
@@ -230,7 +249,7 @@ fn reserved_and_invalid_keys_are_refused_by_name() {
         (b"ModDate", ReservedInfoKey::ModDate),
         (b"Trapped", ReservedInfoKey::Trapped),
     ] {
-        let err = s.set_info_entry(key, Some("x")).unwrap_err();
+        let err = s.output_mut().set_info_entry(key, Some("x")).unwrap_err();
         assert!(matches!(err, EditError::InfoKeyReserved { key } if key == which));
     }
     for (key, problem) in [
@@ -238,10 +257,14 @@ fn reserved_and_invalid_keys_are_refused_by_name() {
         (b"a\0b", InfoKeyProblem::ContainsNul),
         (&[b'k'; 128][..], InfoKeyProblem::TooLong),
     ] {
-        let err = s.set_info_entry(key, Some("x")).unwrap_err();
+        let err = s.output_mut().set_info_entry(key, Some("x")).unwrap_err();
         assert!(matches!(err, EditError::InvalidInfoKey { problem: p } if p == problem));
     }
-    assert!(s.set_info_entry(&[b'k'; 127], Some("x")).is_ok());
+    assert!(
+        s.output_mut()
+            .set_info_entry(&[b'k'; 127], Some("x"))
+            .is_ok()
+    );
     assert_eq!(s.undo_depth(), 1, "refusals record nothing");
 }
 
@@ -252,14 +275,20 @@ fn the_reserved_key_lookup_agrees_with_set_info_entry() {
     let mut s = session(&pdf(None, false));
     for &which in ReservedInfoKey::all() {
         assert_eq!(ReservedInfoKey::from_key(which.key()), Some(which));
-        let err = s.set_info_entry(which.key(), Some("x")).unwrap_err();
+        let err = s
+            .output_mut()
+            .set_info_entry(which.key(), Some("x"))
+            .unwrap_err();
         assert!(matches!(err, EditError::InfoKeyReserved { key } if key == which));
     }
     let mut keys: Vec<&[u8]> = vec![b"Department", b"producer", b"Title", b"Author"];
     keys.extend(InfoField::all().iter().map(|f| f.key()));
     for key in keys {
         assert_eq!(ReservedInfoKey::from_key(key), None);
-        assert!(s.set_info_entry(key, Some("x")).is_ok(), "{key:?}");
+        assert!(
+            s.output_mut().set_info_entry(key, Some("x")).is_ok(),
+            "{key:?}"
+        );
     }
 }
 
@@ -268,18 +297,21 @@ fn pdfa_1_to_3_keeps_custom_keys_out_of_xmp() {
     for part in ["1", "2", "3"] {
         let extra = format!("{PDFAID} pdfaid:part=\"{part}\"");
         let mut s = session(&pdf(Some(&packet("Old", &extra)), false));
-        let out = s.set_info_entry(b"Dept", Some("x")).unwrap();
+        let out = s.output_mut().set_info_entry(b"Dept", Some("x")).unwrap();
         assert!(out.info_changed, "/Info is still written");
         let reason = XmpSkip::PdfaCustomKey {
             part: part.parse().unwrap(),
         };
         assert_eq!(out.xmp, skipped("pdfx:Dept", reason));
-        let title = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+        let title = s
+            .output_mut()
+            .set_info_field(InfoField::Title, Some("New"))
+            .unwrap();
         assert_eq!(title.xmp, updated("dc:title"), "standard keys still mirror");
     }
     let extra = format!("{PDFAID} pdfaid:part=\"4\"");
     let mut s = session(&pdf(Some(&packet("Old", &extra)), false));
-    let out = s.set_info_entry(b"Dept", Some("x")).unwrap();
+    let out = s.output_mut().set_info_entry(b"Dept", Some("x")).unwrap();
     assert_eq!(out.xmp, updated("pdfx:Dept"), "PDF/A-4 allows pdfx:");
 }
 
@@ -287,21 +319,30 @@ fn pdfa_1_to_3_keeps_custom_keys_out_of_xmp() {
 fn a_signed_document_leaves_the_packet_unless_told() {
     let bytes = pdf(Some(&packet("Old", "")), true);
     let mut s = session(&bytes);
-    let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("New"))
+        .unwrap();
     assert_eq!(out.xmp, skipped("dc:title", XmpSkip::Signed));
     let mut s = session(&bytes);
     s.settings_mut().set_xmp_sync(XmpSyncOptions {
         signed: SignedPacket::Update,
         ..XmpSyncOptions::default()
     });
-    let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("New"))
+        .unwrap();
     assert_eq!(out.xmp, updated("dc:title"));
 }
 
 #[test]
 fn no_packet_off_and_unreadable_are_reported() {
     let mut s = session(&pdf(None, false));
-    let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("New"))
+        .unwrap();
     assert_eq!(out.xmp, XmpSync::NoPacket);
 
     let mut s = session(&pdf(Some(&packet("Old", "")), false));
@@ -309,11 +350,17 @@ fn no_packet_off_and_unreadable_are_reported() {
         mirror: XmpMirror::Never,
         ..XmpSyncOptions::default()
     });
-    let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("New"))
+        .unwrap();
     assert_eq!(out.xmp, skipped("dc:title", XmpSkip::Off));
 
     let mut s = session(&pdf(Some("not <xml"), false));
-    let out = s.set_info_field(InfoField::Title, Some("New")).unwrap();
+    let out = s
+        .output_mut()
+        .set_info_field(InfoField::Title, Some("New"))
+        .unwrap();
     assert!(out.info_changed);
     assert_eq!(out.xmp, skipped("dc:title", XmpSkip::Unreadable));
 }
@@ -322,8 +369,10 @@ fn no_packet_off_and_unreadable_are_reported() {
 fn info_entries_lists_full_values_including_names() {
     let mut s = session(&pdf(None, false));
     let long = "x".repeat(300);
-    s.set_info_entry(b"Notes", Some(&long)).unwrap();
-    let entries = s.info_entries();
+    s.output_mut()
+        .set_info_entry(b"Notes", Some(&long))
+        .unwrap();
+    let entries = s.revision().info_entries();
     let keys: Vec<&[u8]> = entries.iter().map(|e| e.key.as_slice()).collect();
     assert_eq!(keys, [&b"Producer"[..], b"Title", b"Trapped", b"Notes"]);
     assert_eq!(text_of(&s, b"Notes").as_deref(), Some(long.as_str()));

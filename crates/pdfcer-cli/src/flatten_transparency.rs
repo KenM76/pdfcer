@@ -15,7 +15,7 @@ pub(crate) struct FlattenArgs<'a> {
     pub ppi: f64,
 }
 
-/// `flatten-transparency` — `EditSession::flatten_transparency` with the
+/// `flatten-transparency` — `session.output_mut().flatten_transparency` with the
 /// shipped `pdfcer_emf::RecordingFlattener`, as one undo step.
 ///
 /// ## Contract
@@ -62,7 +62,10 @@ pub(crate) fn cmd_flatten_transparency(
         .with_keep_strokes(!args.outline_strokes)
         .with_raster_ppi(args.ppi);
     let flattener = pdfcer_emf::RecordingFlattener::new();
-    let report = match session.flatten_transparency(&pages, &options, &flattener) {
+    let report = match session
+        .output_mut()
+        .flatten_transparency(&pages, &options, &flattener)
+    {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

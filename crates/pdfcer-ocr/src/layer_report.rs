@@ -199,3 +199,19 @@ impl OcrLayerReport {
         }
     }
 }
+
+/// One page's recognised words, paired with the page they belong to: the
+/// unit `session.text_mut().add_ocr_layer(..)` takes a slice of.
+///
+/// A pair rather than two parallel slices: two slices can differ in length or
+/// order, and either mistake is a successful run that puts the wrong page's
+/// words on a page. Pairing them makes that mistake unspellable.
+#[derive(Debug, Clone, Copy)]
+pub struct OcrPageLayer<'a> {
+    /// Zero-based page index, in page-tree order.
+    pub page_index: usize,
+    /// The recognised words, already in **PDF default user space, y-up**
+    /// (run [`words_to_page_space`](super::words_to_page_space) on raw engine
+    /// output first). Nothing downstream flips them.
+    pub recognised: &'a super::OcrPage,
+}

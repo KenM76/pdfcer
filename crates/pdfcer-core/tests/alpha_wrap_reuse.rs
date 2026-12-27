@@ -356,7 +356,7 @@ fn a_state_the_new_one_cannot_replace_is_kept_beside_it() {
 fn a_hairline_fix_replaces_the_wrappers_width() {
     let mut s = session(PATH, "");
     restyle(&mut s, &[0], width(0.1));
-    s.fix_hairlines(&[0], 0.5).unwrap();
+    s.preflight_mut().fix_hairlines(&[0], 0.5).unwrap();
     assert_eq!(page_content(&s), "q 0.5 w 0 0 m 10 10 l S Q");
 }
 

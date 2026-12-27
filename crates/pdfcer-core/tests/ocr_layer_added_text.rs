@@ -34,7 +34,9 @@ fn ocr(s: &mut EditSession) {
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], &OcrLayerOptions::new()).unwrap();
+    s.text_mut()
+        .add_ocr_layer(&[page], &OcrLayerOptions::new())
+        .unwrap();
 }
 
 fn page_text(s: &EditSession) -> String {
@@ -53,7 +55,7 @@ fn missed_word() -> AddTextRequest {
 fn added_text_is_found_as_a_manual_layer() {
     let mut s = EditSession::new(plain());
     s.text_mut().add_text(&missed_word()).unwrap();
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].engine.as_deref(), Some("manual"));
     assert!(page_text(&s).contains("TOTAL"));
@@ -64,8 +66,8 @@ fn added_text_is_found_as_a_manual_layer() {
 fn removing_the_layer_takes_the_added_text() {
     let mut s = EditSession::new(plain());
     s.text_mut().add_text(&missed_word()).unwrap();
-    let layers = s.find_ocr_layers().unwrap();
-    s.remove_ocr_layer(&layers[0]).unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
+    s.text_mut().remove_ocr_layer(&layers[0]).unwrap();
     let text = page_text(&s);
     assert!(!text.contains("TOTAL"), "{text:?}");
     assert!(text.contains("Original"), "{text:?}");
@@ -76,9 +78,9 @@ fn an_ocr_rerun_replaces_the_added_text() {
     let mut s = EditSession::new(plain());
     ocr(&mut s);
     s.text_mut().add_text(&missed_word()).unwrap();
-    assert_eq!(s.find_ocr_layers().unwrap().len(), 2);
+    assert_eq!(s.text().find_ocr_layers().unwrap().len(), 2);
     ocr(&mut s);
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].engine, None);
     assert!(!page_text(&s).contains("TOTAL"));
@@ -94,7 +96,7 @@ fn added_text_on_a_group_keeps_the_marker_outermost() {
     s.text_mut()
         .add_text(&missed_word().on_layer(group))
         .unwrap();
-    let layers = s.find_ocr_layers().unwrap();
+    let layers = s.text().find_ocr_layers().unwrap();
     assert_eq!(layers.len(), 1, "the marker must open the stream");
     assert_eq!(layers[0].optional_content, Some(group));
 }

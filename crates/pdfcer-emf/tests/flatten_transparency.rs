@@ -34,6 +34,7 @@ fn render(doc: &Document) -> Pixmap {
 fn flatten(bytes: Vec<u8>, options: &FlattenOptions) -> (FlattenTransparencyReport, Document) {
     let mut s = EditSession::new(Document::from_bytes(bytes).unwrap());
     let report = s
+        .output_mut()
         .flatten_transparency(&[0], options, &RecordingFlattener::new())
         .unwrap();
     let (saved, _) = s.to_incremental_bytes(&SaveOptions::default()).unwrap();

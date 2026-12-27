@@ -1,5 +1,5 @@
 //! `convert-colours`: move every colour drawn in RGB, Lab, calibrated, grey
-//! or (through a supplied profile) CMYK spaces to one destination profile (`EditSession::convert_colours`,
+//! or (through a supplied profile) CMYK spaces to one destination profile (`session.output_mut().convert_colours`,
 //! converted by icccer through pdfcer-render's `IcccerConverter`).
 
 use super::*;
@@ -157,7 +157,10 @@ pub(crate) fn cmd_convert_colours(
         Err(code) => return code,
     };
     let converter = pdfcer_render::convert_colours::IcccerConverter::new();
-    let report = match session.convert_colours(&scope, &conversion, &converter) {
+    let report = match session
+        .output_mut()
+        .convert_colours(&scope, &conversion, &converter)
+    {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

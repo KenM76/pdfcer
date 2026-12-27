@@ -323,24 +323,7 @@ pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 
 pub use pdfcer_vector::verbs::objects_handle::UnshareFormReport;
 
-/// One page's recognised words, paired with the page they belong to — the
-/// unit [`EditSession::add_ocr_layer`] takes a slice of.
-///
-/// # Why a pair rather than two parallel slices
-///
-/// The obvious signature is `(pages: &[usize], recognised: &[OcrPage])`, and
-/// it has a failure mode this does not: the two can differ in length, or be
-/// ordered differently, and either mistake produces a **successful run that
-/// puts the wrong page's words on a page**. There is no diagnostic for that
-/// short of reading the output. Pairing them makes the mistake unspellable.
-#[derive(Debug, Clone, Copy)]
-pub struct OcrPageLayer<'a> {
-    /// Zero-based page index, in page-tree order.
-    pub page_index: usize,
-    /// The recognised words, already in **PDF default user space, y-up** —
-    /// see [`EditSession::add_ocr_layer`]. Nothing downstream flips them.
-    pub recognised: &'a pdfcer_ocr::OcrPage,
-}
+pub use pdfcer_ocr::layer::OcrPageLayer;
 
 /// An open document plus the operator's unsaved edits.
 ///
@@ -1433,7 +1416,9 @@ mod tests {
         // not good enough: the writer branches on `is_empty()`, and a
         // set holding a net-zero entry would append a revision.
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Changed"))
+            .unwrap();
         assert!(s.is_modified());
         assert_eq!(s.revision().dirty_set().len(), 1);
 
@@ -1448,7 +1433,9 @@ mod tests {
     #[test]
     fn redo_restores_the_edit() {
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Changed"))
+            .unwrap();
         s.undo();
         assert_eq!(s.redo(), Some(CommandKind::SetInfoField(InfoField::Title)));
         assert!(s.is_modified());
@@ -1461,10 +1448,14 @@ mod tests {
     #[test]
     fn a_new_edit_after_an_undo_clears_the_redo_stack() {
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, Some("A")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("A"))
+            .unwrap();
         s.undo();
         assert!(s.can_redo());
-        s.set_info_field(InfoField::Author, Some("B")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Author, Some("B"))
+            .unwrap();
         assert!(!s.can_redo(), "the redone future no longer exists");
     }
 
@@ -1474,9 +1465,15 @@ mod tests {
         // section — an update that restated the object three times would
         // be a minimal-diff violation.
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, Some("One")).unwrap();
-        s.set_info_field(InfoField::Author, Some("Two")).unwrap();
-        s.set_info_field(InfoField::Subject, Some("Three")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("One"))
+            .unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Author, Some("Two"))
+            .unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Subject, Some("Three"))
+            .unwrap();
         assert_eq!(s.undo_depth(), 3);
         assert_eq!(s.revision().dirty_set().len(), 1);
     }
@@ -1484,8 +1481,12 @@ mod tests {
     #[test]
     fn partial_undo_of_several_edits_leaves_only_the_net_difference() {
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, Some("One")).unwrap();
-        s.set_info_field(InfoField::Author, Some("Two")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("One"))
+            .unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Author, Some("Two"))
+            .unwrap();
         s.undo(); // author gone; title still changed
         assert!(s.is_modified());
         assert_eq!(s.revision().dirty_set().len(), 1);
@@ -1496,7 +1497,8 @@ mod tests {
     #[test]
     fn setting_a_field_to_its_existing_value_is_a_no_op() {
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, Some("Original"))
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Original"))
             .unwrap();
         assert!(!s.can_undo(), "a no-op must not reach the undo stack");
         assert!(!s.is_modified());
@@ -1505,7 +1507,9 @@ mod tests {
     #[test]
     fn clearing_a_field_removes_the_entry_rather_than_nulling_it() {
         let mut s = session(pdf_with_info());
-        s.set_info_field(InfoField::Title, None).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, None)
+            .unwrap();
         let id = s.info_id().unwrap();
         let Some(Object::Dict(d)) = s.value(id) else {
             panic!("info is not a dict");
@@ -1521,7 +1525,9 @@ mod tests {
     fn creating_info_writes_both_the_object_and_the_trailer_reference() {
         let mut s = session(pdf_without_info());
         assert!(s.info_id().is_none());
-        s.set_info_field(InfoField::Title, Some("Fresh")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Fresh"))
+            .unwrap();
 
         let dirty = s.revision().dirty_set();
         assert_eq!(dirty.len(), 1, "one created object");
@@ -1543,7 +1549,9 @@ mod tests {
     #[test]
     fn undoing_the_creation_of_info_removes_the_object_and_the_reference() {
         let mut s = session(pdf_without_info());
-        s.set_info_field(InfoField::Title, Some("Fresh")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Fresh"))
+            .unwrap();
         s.undo();
         assert!(s.info_id().is_none(), "the trailer reference must be gone");
         assert!(s.revision().dirty_set().is_empty());
@@ -1553,7 +1561,9 @@ mod tests {
     #[test]
     fn created_objects_get_a_number_past_everything_the_base_uses() {
         let mut s = session(pdf_without_info());
-        s.set_info_field(InfoField::Title, Some("Fresh")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Fresh"))
+            .unwrap();
         let id = s.info_id().unwrap();
         assert_eq!(id, ObjId::new(4, 0));
         assert!(s.document().get(id).is_none(), "must be a NEW number");
@@ -1586,7 +1596,10 @@ mod tests {
         assert_eq!(doc.next_object_number(), Some(5));
 
         let mut s = EditSession::new(doc);
-        let err = s.set_info_field(InfoField::Title, Some("New")).unwrap_err();
+        let err = s
+            .output_mut()
+            .set_info_field(InfoField::Title, Some("New"))
+            .unwrap_err();
         assert!(matches!(
             err,
             EditError::ObjectCreationWouldExposeHiddenObjects { count: 2 }
@@ -2815,7 +2828,9 @@ mod tests {
         let bytes = pdf_with_info();
         let mut s = session(bytes.clone());
         s.page_ops_mut().set_page_rotation(0, 90).unwrap();
-        s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("Changed"))
+            .unwrap();
         assert_eq!(s.document().bytes(), bytes.as_slice());
         let page = s.document().get(ObjId::new(3, 0)).unwrap();
         assert!(page.value.as_dict().unwrap().get(b"Rotate").is_none());
@@ -2827,7 +2842,8 @@ mod tests {
         // the dirty set is a diff, not a replay.
         let mut s = session(pdf_with_info());
         for i in 0..(MAX_UNDO_DEPTH + 10) {
-            s.set_info_field(InfoField::Title, Some(&format!("v{i}")))
+            s.output_mut()
+                .set_info_field(InfoField::Title, Some(&format!("v{i}")))
                 .unwrap();
         }
         assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
