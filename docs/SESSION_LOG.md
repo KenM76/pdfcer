@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2023rd filing) — `Pass 961.0` shipped; decision 236's <= 49 met
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 961.0` SHIPPED (decision 237), branch `p961` from `108975fd`, merged into p946 in `da0d5ffa` (cited as merge on p946 after `57b32f14`). Commits: `53736cd9ec212c42882f1058b8426777c90a2171` (core: `history()` / `history_mut()` handles and `annotations(_mut).shapes()`, `annotations_mut().three_d()`, `output_mut().pdfa()`, `objects_mut().nodes()`, `output(_mut).optimize()`; 16 old paths stay `#[deprecated(since = "0.203.0")]` forwarders; new test `edit_session_method_budget` pins 49), `3e11daa39c821e8336ea4a67a9218067c28be429` (256 caller files moved; 0 warnings), `7e7364827068c046a44d63444c7731eb88eea0f7` (docs/core-api; verbs 178 -> 180; structure baseline `type pdfcer-core::EditSession` entry DELETED, the commit subject's "baseline at 49" is inaccurate; writer also lowered stale sizes), `afc0d866a218f4c9a746bfb94838b2b9665f076a` (budget test skips only test items; passes at 49, fails at 48).
+- Result: `EditSession` 63 -> 49 non-deprecated inherent methods; decision 236's <= 49 MET. No new crate edges; preflight fallback unused.
+- Verified: rustfmt and clippy (`-D warnings`, all targets and features) clean; 7,767 tests passed, 0 failed; 10 gates green; CLI A/B `108975fd` vs `p961` 58 cases = 240 comparisons byte-identical (incl. ce dimensions).
+- GUI note `note_X166_pass961_history_and_subhandles.md` filed by the engineer; old paths work until the GUI's `reply_X166_migrated_<handle>.md`.
+- Decisions: none new. `xc: none "API path moves behind deprecated forwarders, behaviour-neutral"`. `FEATURES.md`: no change.
+- Edited: `ROADMAP.md` (head, Shipped; 961.0 removed from Next up), `NEXT_SESSION.md`, this log.
+
+**For next session:** in flight none; `947.x` waits on GUI replies. Next free Pass `962.0`, decision `238`; next release writes OneDrive `pdfcer2`.
+
 ## 2026-12-27 (2022nd filing) — decision 237 minted; `Pass 961.0` in flight
 
 **Filed (engineer-reported; no shell here, git/CI not checked; no code shipped):**

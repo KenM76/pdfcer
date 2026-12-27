@@ -116,6 +116,18 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 961.0 — decision 236 <= 49 met: 14 public `EditSession` methods move behind `history()` and sub-handles — SHIPPED commits `53736cd9`, `3e11daa3`, `7e736482`, `afc0d866` (branch `p961` from `108975fd`), merge on p946 after `57b32f14`, 2026-12-27 (2023rd filing; decision 237; core + cli + docs/core-api, breaking only behind forwarders)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Opened by `959.0`, marked in flight in the 2022nd filing (`57b32f14`). Full hashes in the SESSION_LOG entry.
+- **`53736cd9` (core):** new `history()` / `history_mut()` handles (`is_modified`, `can_undo`, `can_redo`, `undo_depth`, `changes_structure` / `undo`, `redo`, `coalesce_last`, `coalesce_last_same`) and sub-handles `annotations(_mut).shapes()`, `annotations_mut().three_d()`, `output_mut().pdfa()`, `objects_mut().nodes()`, `output(_mut).optimize()`. The 16 old paths remain `#[deprecated(since = "0.203.0")]` forwarders (`forwarder: gui`). New core test `edit_session_method_budget` pins 49 (cites decisions 236, 237).
+- **`3e11daa3`:** every in-workspace caller moved (256 files); workspace `cargo check` all-targets all-features: 0 warnings, 0 deprecation warnings.
+- **`7e736482` (docs/tools):** `docs/core-api` (02 section 1.30b old -> new table; 01, 03, index); `check-core-api-verbs` verb count 178 -> 180; structure baseline: the `type pdfcer-core::EditSession` entry is DELETED (49 is under the 50 limit, so it is no longer debt). **The commit subject says "baseline at 49", which is inaccurate:** the entry is gone, not set to 49. The baseline writer also lowered stale sizes (`pdfcer-cli` `print.rs` 2610 -> 2365, `dimension.rs`, `objects.rs`, `pdfcer-redact` `image.rs` 1705 -> 1451, `lib.rs`, `vector.rs`).
+- **`afc0d866`:** the budget test skipped everything after a file's first `#[cfg(test)]` (counted 47, missed `text()` / `text_mut()`); it now skips only test items; passes at 49 and fails at budget 48 (sabotage-checked).
+- **Result:** `EditSession` 63 -> 49 non-deprecated inherent methods; decision 236's <= 49 MET. No new crate edges. Preflight fallback (`preflight(_mut)`) not needed. `deskew_mut` and `import_editable` stay (decision 237).
+- **Verification:** rustfmt clean; clippy workspace all-targets all-features `-D warnings` clean; 7,767 tests passed, 0 failed (core, cli, vector, annot, pageops, render, text-edit); 10 gates green. CLI A/B `108975fd` vs `p961`: 58 cases, 240 comparisons, byte-identical (3D, PDF/A 1b/2b + validation, all optimize modes, redaction, node / subpath / handle edits, ink and annotation vertices, ce dimensions, deskew, links, layers, rotate, merge).
+- **GUI:** migration note `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_pass961_history_and_subhandles.md`. Old paths keep working until the GUI's `reply_X166_migrated_<handle>.md`; `947.x` forwarder deletion stays gated on those.
+- **Delivered:** core + cli + docs/core-api, behaviour-neutral. `FEATURES.md`: no change; `xc: none "API path moves behind deprecated forwarders, behaviour-neutral"`.
+
 ### Pass 960.0 — structure debt revealed by honest counting paid down; honest counting is the only gate mode — SHIPPED (merges on p946 after `ee727c8e`; worker B merged in `6f34a59d2ad875f36eb97cd04a020580ffa5f0f1`, resolving the code-structure baseline overlap with worker A), 2026-12-27 (2021st filing; tools + 16 crates, behaviour-neutral)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2020th filing (`ee727c8e`). No decision minted. Commits are full hashes in the SESSION_LOG entry.
@@ -1123,20 +1135,9 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2021st filing; NEWEST): `Pass 960.0` SHIPPED (merges on p946 after `ee727c8e`; honest counting is now the only gate mode); in flight (2022nd filing): `Pass 961.0` on branch `p961` from `108975fd` (decision 237 minted); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2023rd filing; NEWEST): `Pass 961.0` SHIPPED (merge on p946 after `57b32f14`; `EditSession` 63 -> 49, decision 236's <= 49 met); in flight: none; `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
-
-### Pass 961.0 — decision 236 <= 49: move 14 public `EditSession` methods behind a history handle and sub-handles (IN FLIGHT, 2022nd filing; branch `p961` from `108975fd`; core, breaking for the GUI)
-
-Opened by `959.0`. Scope set by decision 237 (2022nd filing), which amends decision 236 item 1's list only.
-- **Why:** `EditSession` is at 63 public inherent methods (0 private) after `959.0`; decision 236 wants <= 49.
-- **Scope (decision 237, -14 -> 49):** `history()` / `history_mut()` absorb `is_modified`, `can_undo`, `can_redo`, `undo_depth`, `changes_structure`, `undo`, `redo`, `coalesce_last`, `coalesce_last_same` (-7); `annotation_shapes(_mut)` -> `annotations(_mut).shapes()` (-2); `pdfa_mut` -> `output_mut().pdfa()`; `three_d_mut` -> `annotations_mut().three_d()`; `nodes_mut` -> `objects_mut().nodes()`; `optimize(_mut)` -> `output(_mut).optimize()` (-2). Each old path stays a `#[deprecated(since = "0.203.0")]` forwarder. Not moved: `deskew_mut`, `import_editable` (reasons in the decision). Fallback: `preflight(_mut)` -> `output(_mut).preflight()`.
-- **GUI note:** `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_pass961_history_and_subhandles.md` (worker writes it).
-- **Open point:** resolved by decision 237; no operator ruling owed.
-- **Accept when:** `EditSession` at or under 49 by the gate's honest count; `edit_session_method_budget` set to 49; A/B identical.
-- **Cross-cutting:** `xc: none "receiver change only, behaviour-neutral"`. `FEATURES.md`: no box changes.
-
 
 ### Pass 945.x scope reference (shared by `945.3`-`945.5`; all shipped)
 
