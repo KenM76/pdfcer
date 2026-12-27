@@ -33,7 +33,7 @@ impl Ctx<'_, '_> {
     /// one bit per triangle, and `point_reference_array`'s compressed flag
     /// is implicit (more than three references).
     pub(super) fn tess_3d_compressed(&mut self) -> Result<(usize, Rebuilt), PrcError> {
-        let f = self.compressed_fields()?;
+        let f = compressed_fields(self)?;
         let t = f.face_of.len();
         // A partial mesh holds a prefix of the entity's triangles; the
         // per-triangle arrays are cut to it.
@@ -79,140 +79,140 @@ impl Ctx<'_, '_> {
         });
         Ok((t, mesh))
     }
+}
 
-    /// Every field of the entity, in file order, through its added schema
-    /// fields.
-    fn compressed_fields(&mut self) -> Result<Fields, PrcError> {
-        let r = &mut self.r;
-        r.bit()?; // is_calculated
-        r.bit()?; // has_faces
-        let tolerance = r.double()?; // tolerance
-        let mut origin = [0.0f64; 3];
-        if self.version >= ORIGIN_FROM {
-            for o in &mut origin {
-                *o = f64::from(r.float_as_bytes()?);
-            }
+/// Every field of the entity, in file order, through its added schema
+/// fields.
+fn compressed_fields(cx: &mut Ctx<'_, '_>) -> Result<Fields, PrcError> {
+    let r = &mut cx.r;
+    r.bit()?; // is_calculated
+    r.bit()?; // has_faces
+    let tolerance = r.double()?; // tolerance
+    let mut origin = [0.0f64; 3];
+    if cx.version >= ORIGIN_FROM {
+        for o in &mut origin {
+            *o = f64::from(r.float_as_bytes()?);
         }
-        let points = arrays::compressed_integer_array(r)?; // point_array
-        let edge_status = arrays::character_array(r, 2, None, false)?;
-        let face_of = arrays::compressed_indice_array(r, None)?;
-        let t = face_of.len();
-        crate::prc::elements::charge(&mut self.elements, t as u64)?;
-        let r = &mut self.r;
-        if edge_status.len() != t && edge_status.len() != t.saturating_mul(3) {
-            return Err(malformed(format!(
-                "{} edge statuses for {t} triangles",
-                edge_status.len()
-            )));
-        }
-        let faces = face_of.iter().max().map_or(0, |&m| m as usize + 1);
-        let n = r.unsigned_integer()? as usize;
-        let is_reference = arrays::bool_array(r, n)?;
-        let flagged = is_reference.iter().filter(|&&b| b).count();
-        let references = arrays::compressed_indice_array(r, Some(flagged > 3))?;
-        if references.len() != flagged {
-            return Err(malformed(format!(
-                "{} point references for {flagged} flagged points",
-                references.len()
-            )));
-        }
-        let recalc = self.r.bit()?; // must_recalculate_normals
-        let stored = self.compressed_normals(recalc, t, faces)?;
-        let graphics = self.compressed_face_attributes(&face_of, faces)?;
-        Ok(Fields {
-            tolerance,
-            origin,
-            points,
-            edge_status,
-            face_of,
-            is_reference,
-            references,
-            recalc,
-            stored,
-            graphics,
-        })
     }
+    let points = arrays::compressed_integer_array(r)?; // point_array
+    let edge_status = arrays::character_array(r, 2, None, false)?;
+    let face_of = arrays::compressed_indice_array(r, None)?;
+    let t = face_of.len();
+    crate::prc::elements::charge(&mut cx.elements, t as u64)?;
+    let r = &mut cx.r;
+    if edge_status.len() != t && edge_status.len() != t.saturating_mul(3) {
+        return Err(malformed(format!(
+            "{} edge statuses for {t} triangles",
+            edge_status.len()
+        )));
+    }
+    let faces = face_of.iter().max().map_or(0, |&m| m as usize + 1);
+    let n = r.unsigned_integer()? as usize;
+    let is_reference = arrays::bool_array(r, n)?;
+    let flagged = is_reference.iter().filter(|&&b| b).count();
+    let references = arrays::compressed_indice_array(r, Some(flagged > 3))?;
+    if references.len() != flagged {
+        return Err(malformed(format!(
+            "{} point references for {flagged} flagged points",
+            references.len()
+        )));
+    }
+    let recalc = cx.r.bit()?; // must_recalculate_normals
+    let stored = compressed_normals(cx, recalc, t, faces)?;
+    let graphics = compressed_face_attributes(cx, &face_of, faces)?;
+    Ok(Fields {
+        tolerance,
+        origin,
+        points,
+        edge_status,
+        face_of,
+        is_reference,
+        references,
+        recalc,
+        stored,
+        graphics,
+    })
+}
 
-    /// The normal fields after `must_recalculate_normals`: recalculation
-    /// parameters, or the stored normals.
-    fn compressed_normals(
-        &mut self,
-        recalc: bool,
-        t: usize,
-        faces: usize,
-    ) -> Result<Option<StoredNormals>, PrcError> {
-        let r = &mut self.r;
-        if recalc {
-            arrays::bool_array(r, t)?; // normal_is_reversed
-            r.double()?; // crease_angle
-            r.character()?; // normal_recalculation_flags
-            return Ok(None);
-        }
-        let angle_bits = u32::from(r.character()?);
-        if angle_bits > 16 {
-            return Err(malformed(format!("{angle_bits}-bit normal angles")));
-        }
-        let n = r.unsigned_integer()? as usize;
-        let binary = arrays::bool_array(r, n)?;
-        let angles = arrays::short_array(r, angle_bits)?;
-        let planar = arrays::bool_array(r, faces)?;
-        Ok(Some((angle_bits, binary, angles, planar)))
+/// The normal fields after `must_recalculate_normals`: recalculation
+/// parameters, or the stored normals.
+fn compressed_normals(
+    cx: &mut Ctx<'_, '_>,
+    recalc: bool,
+    t: usize,
+    faces: usize,
+) -> Result<Option<StoredNormals>, PrcError> {
+    let r = &mut cx.r;
+    if recalc {
+        arrays::bool_array(r, t)?; // normal_is_reversed
+        r.double()?; // crease_angle
+        r.character()?; // normal_recalculation_flags
+        return Ok(None);
     }
+    let angle_bits = u32::from(r.character()?);
+    if angle_bits > 16 {
+        return Err(malformed(format!("{angle_bits}-bit normal angles")));
+    }
+    let n = r.unsigned_integer()? as usize;
+    let binary = arrays::bool_array(r, n)?;
+    let angles = arrays::short_array(r, angle_bits)?;
+    let planar = arrays::bool_array(r, faces)?;
+    Ok(Some((angle_bits, binary, angles, planar)))
+}
 
-    /// Colours, line attributes, textures and behaviours, through the
-    /// entity's added schema fields; returns the per-triangle graphics.
-    fn compressed_face_attributes(
-        &mut self,
-        face_of: &[u32],
-        faces: usize,
-    ) -> Result<Vec<Graphics>, PrcError> {
-        let r = &mut self.r;
-        if r.bit()? {
-            arrays::bool_array(r, faces)?; // is_point_color_on_face
-            arrays::character_array(r, 8, None, false)?; // point_color_array
-        }
-        let mut multi = Vec::new();
-        if r.bit()? {
-            multi = arrays::bool_array(r, faces)?; // is_multiple_line_attribute_on_face
-        }
-        let line_attributes = arrays::short_array(r, 16)?;
-        if !r.bit()? {
-            self.compressed_texture_parameter()?;
-            if !self.r.bit()? {
-                arrays::bool_array(&mut self.r, faces)?; // face_has_texture
-            }
-        }
-        let mut behaviours = Vec::new();
-        if self.r.bit()? {
-            behaviours = arrays::character_array(&mut self.r, 8, None, false)?;
-        }
-        self.skip_added(TESS_3D_COMPRESSED)?;
-        Ok(compressed_graphics(
-            face_of,
-            &multi,
-            &line_attributes,
-            &behaviours,
-            faces,
-        ))
+/// Colours, line attributes, textures and behaviours, through the
+/// entity's added schema fields; returns the per-triangle graphics.
+fn compressed_face_attributes(
+    cx: &mut Ctx<'_, '_>,
+    face_of: &[u32],
+    faces: usize,
+) -> Result<Vec<Graphics>, PrcError> {
+    let r = &mut cx.r;
+    if r.bit()? {
+        arrays::bool_array(r, faces)?; // is_point_color_on_face
+        arrays::character_array(r, 8, None, false)?; // point_color_array
     }
+    let mut multi = Vec::new();
+    if r.bit()? {
+        multi = arrays::bool_array(r, faces)?; // is_multiple_line_attribute_on_face
+    }
+    let line_attributes = arrays::short_array(r, 16)?;
+    if !r.bit()? {
+        compressed_texture_parameter(cx)?;
+        if !cx.r.bit()? {
+            arrays::bool_array(&mut cx.r, faces)?; // face_has_texture
+        }
+    }
+    let mut behaviours = Vec::new();
+    if cx.r.bit()? {
+        behaviours = arrays::character_array(&mut cx.r, 8, None, false)?;
+    }
+    cx.skip_added(TESS_3D_COMPRESSED)?;
+    Ok(compressed_graphics(
+        face_of,
+        &multi,
+        &line_attributes,
+        &behaviours,
+        faces,
+    ))
+}
 
-    /// `CompressedTextureParameter` [WD 7.8.9.8-7.8.9.9; pdf-issues #729,
-    /// #749].
-    fn compressed_texture_parameter(&mut self) -> Result<(), PrcError> {
-        let words = self.count(32, "texture data")?;
-        self.r.skip_bits(words * 32)?;
-        self.r.unsigned_integer()?; // last_integer_used_bit_number
-        let n = self.count(5, "texture references")?;
-        for _ in 0..n {
-            self.r.nbits_then_unsigned()?;
-        }
-        self.r.double()?; // tolerance
-        let n = self.count(32, "texture parameters")?;
-        for _ in 0..n {
-            self.r.float_as_bytes()?;
-        }
-        Ok(())
+/// `CompressedTextureParameter` [WD 7.8.9.8-7.8.9.9; pdf-issues #729,
+/// #749].
+fn compressed_texture_parameter(cx: &mut Ctx<'_, '_>) -> Result<(), PrcError> {
+    let words = cx.count(32, "texture data")?;
+    cx.r.skip_bits(words * 32)?;
+    cx.r.unsigned_integer()?; // last_integer_used_bit_number
+    let n = cx.count(5, "texture references")?;
+    for _ in 0..n {
+        cx.r.nbits_then_unsigned()?;
     }
+    cx.r.double()?; // tolerance
+    let n = cx.count(32, "texture parameters")?;
+    for _ in 0..n {
+        cx.r.float_as_bytes()?;
+    }
+    Ok(())
 }
 
 /// Per-triangle graphics of a compressed tessellation [WD 7.8.9.5]: with no

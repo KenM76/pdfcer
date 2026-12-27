@@ -244,7 +244,7 @@ impl Ctx<'_, '_> {
         }
         let n = self.count(1, "materials")?;
         for _ in 0..n {
-            let m = self.material()?;
+            let m = material(self)?;
             g.materials.push(m);
         }
         let n = self.count(1, "line patterns")?;
@@ -261,7 +261,7 @@ impl Ctx<'_, '_> {
         }
         let n = self.count(1, "styles")?;
         for _ in 0..n {
-            let st = self.style()?;
+            let st = style(self)?;
             g.styles.push(st);
         }
         if self.r.unsigned_integer()? != 0 {
@@ -282,74 +282,74 @@ impl Ctx<'_, '_> {
         self.user_data()?;
         Ok(g)
     }
+}
 
-    /// One `materials` entry: `Material` (702) or `TextureApplication` (711),
-    /// type-tagged [WD 7.5.4, 7.5.6; PRCRS].
-    fn material(&mut self) -> Result<Material, PrcError> {
-        let t = self.r.unsigned_integer()?;
-        self.content_prc_ref_base()?;
-        let emissive_nits = self.emissive_nits;
-        let m = match t {
-            MATERIAL => {
-                let ambient = self.r.unsigned_integer()?;
-                let diffuse = self.r.unsigned_integer()?;
-                let emissive = self.r.unsigned_integer()?;
-                let specular = self.r.unsigned_integer()?;
-                let shininess = self.r.double()?;
-                self.r.double()?; // ambient alpha
-                let alpha = self.r.double()?;
-                self.r.double()?; // emissive alpha
-                self.r.double()?; // specular alpha
-                let terms = Terms {
-                    ambient,
-                    emissive,
-                    specular,
-                    shininess,
-                    emissive_nits,
-                };
-                Material::Plain {
-                    diffuse,
-                    alpha,
-                    terms,
-                }
-            }
-            TEXTURE_APPLICATION => Material::Textured {
-                base: self.r.unsigned_integer()?,
-                texture: self.r.unsigned_integer()?,
-                next: self.r.unsigned_integer()?,
-                uv: self.r.unsigned_integer()?,
-            },
-            t => return Err(malformed(format!("entity type {t} as a material"))),
-        };
-        self.skip_added(t)?;
-        Ok(m)
-    }
-
-    /// `Style` (701) [WD 7.5.3; PRCRS].
-    fn style(&mut self) -> Result<Style, PrcError> {
-        self.expect_type(STYLE)?;
-        self.content_prc_ref_base()?;
-        self.r.double()?; // line width
-        self.r.bit()?; // is_vpicture
-        self.r.unsigned_integer()?; // pattern + 1
-        let is_material = self.r.bit()?;
-        let index = self.r.unsigned_integer()?;
-        let transparency = if self.r.bit()? {
-            Some(self.r.character()?)
-        } else {
-            None
-        };
-        for _ in 0..3 {
-            // rendering parameters 1-3
-            if self.r.bit()? {
-                self.r.character()?;
+/// One `materials` entry: `Material` (702) or `TextureApplication` (711),
+/// type-tagged [WD 7.5.4, 7.5.6; PRCRS].
+fn material(cx: &mut Ctx<'_, '_>) -> Result<Material, PrcError> {
+    let t = cx.r.unsigned_integer()?;
+    cx.content_prc_ref_base()?;
+    let emissive_nits = cx.emissive_nits;
+    let m = match t {
+        MATERIAL => {
+            let ambient = cx.r.unsigned_integer()?;
+            let diffuse = cx.r.unsigned_integer()?;
+            let emissive = cx.r.unsigned_integer()?;
+            let specular = cx.r.unsigned_integer()?;
+            let shininess = cx.r.double()?;
+            cx.r.double()?; // ambient alpha
+            let alpha = cx.r.double()?;
+            cx.r.double()?; // emissive alpha
+            cx.r.double()?; // specular alpha
+            let terms = Terms {
+                ambient,
+                emissive,
+                specular,
+                shininess,
+                emissive_nits,
+            };
+            Material::Plain {
+                diffuse,
+                alpha,
+                terms,
             }
         }
-        self.skip_added(STYLE)?;
-        Ok(Style {
-            is_material,
-            index,
-            transparency,
-        })
+        TEXTURE_APPLICATION => Material::Textured {
+            base: cx.r.unsigned_integer()?,
+            texture: cx.r.unsigned_integer()?,
+            next: cx.r.unsigned_integer()?,
+            uv: cx.r.unsigned_integer()?,
+        },
+        t => return Err(malformed(format!("entity type {t} as a material"))),
+    };
+    cx.skip_added(t)?;
+    Ok(m)
+}
+
+/// `Style` (701) [WD 7.5.3; PRCRS].
+fn style(cx: &mut Ctx<'_, '_>) -> Result<Style, PrcError> {
+    cx.expect_type(STYLE)?;
+    cx.content_prc_ref_base()?;
+    cx.r.double()?; // line width
+    cx.r.bit()?; // is_vpicture
+    cx.r.unsigned_integer()?; // pattern + 1
+    let is_material = cx.r.bit()?;
+    let index = cx.r.unsigned_integer()?;
+    let transparency = if cx.r.bit()? {
+        Some(cx.r.character()?)
+    } else {
+        None
+    };
+    for _ in 0..3 {
+        // rendering parameters 1-3
+        if cx.r.bit()? {
+            cx.r.character()?;
+        }
     }
+    cx.skip_added(STYLE)?;
+    Ok(Style {
+        is_material,
+        index,
+        transparency,
+    })
 }

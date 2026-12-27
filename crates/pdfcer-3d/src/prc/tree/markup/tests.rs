@@ -187,15 +187,17 @@ fn reads<T>(
 
 #[test]
 fn every_markup_entity_reads_past() {
-    reads(8137, linked_item, |c| c.markup_linked_item());
-    reads(8137, leader, |c| c.leader());
-    reads(8137, markup, |c| c.mkp_markup());
-    reads(8137, annotation_item, |c| c.annotation_entity(0));
-    reads(8137, annotation_reference, |c| c.annotation_entity(0));
+    reads(8137, linked_item, super::markup_linked_item);
+    reads(8137, leader, super::leader);
+    reads(8137, markup, super::mkp_markup);
+    reads(8137, annotation_item, |c| super::annotation_entity(c, 0));
+    reads(8137, annotation_reference, |c| {
+        super::annotation_entity(c, 0)
+    });
     reads(
         8137,
         |w| annotation_set(w, 3, annotation_item),
-        |c| c.annotation_entity(0),
+        |c| super::annotation_entity(c, 0),
     );
     assert_eq!(reads(8137, markup_data, |c| c.markup_data()), 2);
 }
@@ -228,7 +230,7 @@ fn nesting_past_the_ceiling_is_refused() {
     let schema = Schema::default();
     let mut c = Ctx::new(BitReader::new(&bytes), &schema, 8137);
     assert!(matches!(
-        c.annotation_entity(0),
+        super::annotation_entity(&mut c, 0),
         Err(PrcError::Malformed(_))
     ));
 }

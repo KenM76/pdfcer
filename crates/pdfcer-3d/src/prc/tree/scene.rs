@@ -30,10 +30,10 @@ impl Ctx<'_, '_> {
         };
         let n = self.count(8, "scene lights")?;
         for _ in 0..n {
-            out.lights.push(self.light()?);
+            out.lights.push(light(self)?);
         }
         if self.r.bit()? {
-            self.camera()?;
+            camera(self)?;
         }
         if self.r.bit()? {
             self.vector3()?; // rotation centre
@@ -55,68 +55,6 @@ impl Ctx<'_, '_> {
         Ok(out)
     }
 
-    /// `Camera` (742) [WD 7.5.20; PRCRS]: read past.
-    fn camera(&mut self) -> Result<(), PrcError> {
-        self.expect_type(CAMERA)?;
-        self.content_prc_ref_base()?;
-        self.r.bit()?; // is_orthographic
-        for _ in 0..3 {
-            self.vector3()?; // position, look, up
-        }
-        for _ in 0..6 {
-            self.r.double()?; // x, y, ratio, near, far, zoom
-        }
-        self.skip_added(CAMERA)
-    }
-
-    /// A light (731-734), type code first: three colour indices, then its
-    /// own fields. No user data [PRCRS; ISS #745 corrects the WD's table].
-    /// The fall-off angle is stored in degrees.
-    fn light(&mut self) -> Result<StoredLight, PrcError> {
-        let t = self.r.unsigned_integer()?;
-        if !(AMBIENT_LIGHT..=SPOT_LIGHT).contains(&t) {
-            return Err(malformed(format!("entity type {t} as a light")));
-        }
-        self.content_prc_ref_base()?;
-        let (name, photometric) = (self.name.clone(), self.photometric);
-        let mut colours = [0; 3];
-        for c in &mut colours {
-            *c = self.r.unsigned_integer()?; // ambient, diffuse, specular + 1
-        }
-        let mut intensity = 1.0;
-        let kind = match t {
-            POINT_LIGHT => ModelLightKind::Point {
-                position: self.vector3()?,
-                attenuation: self.vector3()?,
-            },
-            DIRECTIONAL_LIGHT => {
-                let direction = self.vector3()?;
-                if self.version >= LIGHT_INTENSITY_FROM {
-                    intensity = self.r.double()?;
-                }
-                ModelLightKind::Directional {
-                    direction: unit(direction).unwrap_or([0.0, 0.0, -1.0]),
-                }
-            }
-            SPOT_LIGHT => ModelLightKind::Spot {
-                position: self.vector3()?,
-                attenuation: self.vector3()?,
-                direction: unit(self.vector3()?).unwrap_or([0.0, 0.0, -1.0]),
-                angle: self.r.double()?.to_radians(),
-                exponent: self.r.double()?,
-            },
-            _ => ModelLightKind::Ambient,
-        };
-        self.skip_added(t)?;
-        Ok(StoredLight {
-            kind,
-            colours,
-            intensity,
-            name,
-            photometric,
-        })
-    }
-
     /// `SURF_Plane` (86), read with its own type code: a view's plane or a
     /// clipping plane. Its transformation has no presence bit (ISS #658);
     /// no user data.
@@ -128,15 +66,77 @@ impl Ctx<'_, '_> {
         }
         self.r.unsigned_integer()?; // extend type
         self.transformation_3d()?;
-        self.skip_doubles(4)?; // domain: min, max
-        self.skip_doubles(4)?; // u, v coefficients a then b
+        skip_doubles(self, 4)?; // domain: min, max
+        skip_doubles(self, 4)?; // u, v coefficients a then b
         self.skip_added(SURF_PLANE)
     }
+}
 
-    fn skip_doubles(&mut self, n: usize) -> Result<(), PrcError> {
-        for _ in 0..n {
-            self.r.double()?;
-        }
-        Ok(())
+/// `Camera` (742) [WD 7.5.20; PRCRS]: read past.
+fn camera(cx: &mut Ctx<'_, '_>) -> Result<(), PrcError> {
+    cx.expect_type(CAMERA)?;
+    cx.content_prc_ref_base()?;
+    cx.r.bit()?; // is_orthographic
+    for _ in 0..3 {
+        cx.vector3()?; // position, look, up
     }
+    for _ in 0..6 {
+        cx.r.double()?; // x, y, ratio, near, far, zoom
+    }
+    cx.skip_added(CAMERA)
+}
+
+/// A light (731-734), type code first: three colour indices, then its
+/// own fields. No user data [PRCRS; ISS #745 corrects the WD's table].
+/// The fall-off angle is stored in degrees.
+fn light(cx: &mut Ctx<'_, '_>) -> Result<StoredLight, PrcError> {
+    let t = cx.r.unsigned_integer()?;
+    if !(AMBIENT_LIGHT..=SPOT_LIGHT).contains(&t) {
+        return Err(malformed(format!("entity type {t} as a light")));
+    }
+    cx.content_prc_ref_base()?;
+    let (name, photometric) = (cx.name.clone(), cx.photometric);
+    let mut colours = [0; 3];
+    for c in &mut colours {
+        *c = cx.r.unsigned_integer()?; // ambient, diffuse, specular + 1
+    }
+    let mut intensity = 1.0;
+    let kind = match t {
+        POINT_LIGHT => ModelLightKind::Point {
+            position: cx.vector3()?,
+            attenuation: cx.vector3()?,
+        },
+        DIRECTIONAL_LIGHT => {
+            let direction = cx.vector3()?;
+            if cx.version >= LIGHT_INTENSITY_FROM {
+                intensity = cx.r.double()?;
+            }
+            ModelLightKind::Directional {
+                direction: unit(direction).unwrap_or([0.0, 0.0, -1.0]),
+            }
+        }
+        SPOT_LIGHT => ModelLightKind::Spot {
+            position: cx.vector3()?,
+            attenuation: cx.vector3()?,
+            direction: unit(cx.vector3()?).unwrap_or([0.0, 0.0, -1.0]),
+            angle: cx.r.double()?.to_radians(),
+            exponent: cx.r.double()?,
+        },
+        _ => ModelLightKind::Ambient,
+    };
+    cx.skip_added(t)?;
+    Ok(StoredLight {
+        kind,
+        colours,
+        intensity,
+        name,
+        photometric,
+    })
+}
+
+fn skip_doubles(cx: &mut Ctx<'_, '_>, n: usize) -> Result<(), PrcError> {
+    for _ in 0..n {
+        cx.r.double()?;
+    }
+    Ok(())
 }

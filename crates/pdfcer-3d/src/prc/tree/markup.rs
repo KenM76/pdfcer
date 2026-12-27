@@ -34,19 +34,19 @@ impl Ctx<'_, '_> {
     pub(super) fn markup_data(&mut self) -> Result<usize, PrcError> {
         let n = self.count(8, "markup linked items")?;
         for _ in 0..n {
-            self.markup_linked_item()?;
+            markup_linked_item(self)?;
         }
         let n = self.count(8, "markup leaders")?;
         for _ in 0..n {
-            self.leader()?;
+            leader(self)?;
         }
         let markups = self.count(8, "markups")?;
         for _ in 0..markups {
-            self.mkp_markup()?;
+            mkp_markup(self)?;
         }
         let n = self.count(8, "annotation entities")?;
         for _ in 0..n {
-            self.annotation_entity(0)?;
+            annotation_entity(self, 0)?;
         }
         Ok(markups)
     }
@@ -57,132 +57,132 @@ impl Ctx<'_, '_> {
         let n = self.count(8, "views")?;
         let mut lit = Vec::new();
         for _ in 0..n {
-            lit.extend(self.view()?);
+            lit.extend(view(self)?);
         }
         Ok((n, lit))
     }
+}
 
-    /// `MISC_MarkupLinkedItem` (204): a `ContentExtendedEntityReference`
-    /// (an entity-reference body, then a second optional reference, ISS
-    /// #722), then the four show/delete flags.
-    fn markup_linked_item(&mut self) -> Result<(), PrcError> {
-        self.expect_type(MARKUP_LINKED_ITEM)?;
-        self.entity_reference_body()?;
-        self.reference_data()?;
-        for _ in 0..4 {
-            self.r.bit()?; // show/delete markup, show/delete leader
-        }
-        self.end_entity(MARKUP_LINKED_ITEM)
+/// `MISC_MarkupLinkedItem` (204): a `ContentExtendedEntityReference`
+/// (an entity-reference body, then a second optional reference, ISS
+/// #722), then the four show/delete flags.
+fn markup_linked_item(cx: &mut Ctx<'_, '_>) -> Result<(), PrcError> {
+    cx.expect_type(MARKUP_LINKED_ITEM)?;
+    cx.entity_reference_body()?;
+    cx.reference_data()?;
+    for _ in 0..4 {
+        cx.r.bit()?; // show/delete markup, show/delete leader
     }
+    end_entity(cx, MARKUP_LINKED_ITEM)
+}
 
-    /// `MKP_Leader` (503) [ISS #698]: two optional references and its
-    /// tessellation.
-    fn leader(&mut self) -> Result<(), PrcError> {
-        self.expect_type(LEADER)?;
-        self.base_with_graphics()?;
-        for _ in 0..2 {
-            if self.r.bit()? {
-                self.reference_on_prc_base()?;
-            }
+/// `MKP_Leader` (503) [ISS #698]: two optional references and its
+/// tessellation.
+fn leader(cx: &mut Ctx<'_, '_>) -> Result<(), PrcError> {
+    cx.expect_type(LEADER)?;
+    cx.base_with_graphics()?;
+    for _ in 0..2 {
+        if cx.r.bit()? {
+            reference_on_prc_base(cx)?;
         }
-        self.r.unsigned_integer()?; // tessellation index + 1
-        self.end_entity(LEADER)
     }
+    cx.r.unsigned_integer()?; // tessellation index + 1
+    end_entity(cx, LEADER)
+}
 
-    /// `MKP_Markup` (502).
-    fn mkp_markup(&mut self) -> Result<(), PrcError> {
-        self.expect_type(MARKUP)?;
-        self.base_with_graphics()?;
-        self.r.unsigned_integer()?; // type
-        self.r.unsigned_integer()?; // subtype
-        self.references("markup linked-item references")?;
-        self.references("markup leader references")?;
-        self.r.unsigned_integer()?; // tessellation index + 1
-        self.end_entity(MARKUP)
+/// `MKP_Markup` (502).
+fn mkp_markup(cx: &mut Ctx<'_, '_>) -> Result<(), PrcError> {
+    cx.expect_type(MARKUP)?;
+    cx.base_with_graphics()?;
+    cx.r.unsigned_integer()?; // type
+    cx.r.unsigned_integer()?; // subtype
+    references(cx, "markup linked-item references")?;
+    references(cx, "markup leader references")?;
+    cx.r.unsigned_integer()?; // tessellation index + 1
+    end_entity(cx, MARKUP)
+}
+
+/// An annotation item (504), set (505) or reference (506), type code
+/// first. A set holds annotation entities, so `depth` caps nesting.
+fn annotation_entity(cx: &mut Ctx<'_, '_>, depth: usize) -> Result<(), PrcError> {
+    if depth > MAX_ANNOTATION_DEPTH {
+        return Err(malformed("annotation sets nest too deep".into()));
     }
-
-    /// An annotation item (504), set (505) or reference (506), type code
-    /// first. A set holds annotation entities, so `depth` caps nesting.
-    fn annotation_entity(&mut self, depth: usize) -> Result<(), PrcError> {
-        if depth > MAX_ANNOTATION_DEPTH {
-            return Err(malformed("annotation sets nest too deep".into()));
-        }
-        let t = self.r.unsigned_integer()?;
-        self.base_with_graphics()?;
-        match t {
-            ANNOTATION_ITEM => self.reference_on_prc_base()?,
-            ANNOTATION_SET => {
-                let n = self.count(8, "annotation set entities")?;
-                for _ in 0..n {
-                    self.annotation_entity(depth + 1)?;
-                }
-            }
-            ANNOTATION_REFERENCE => self.references("annotation references")?,
-            t => return Err(malformed(format!("entity type {t} as an annotation"))),
-        }
-        self.end_entity(t)
-    }
-
-    /// `MKP_View` (501): annotations, its plane, optional scene
-    /// parameters, then the fields later authoring versions add. Returns
-    /// its scene parameters, if it has them.
-    fn view(&mut self) -> Result<Option<StoredView>, PrcError> {
-        self.expect_type(VIEW)?;
-        self.base_with_graphics()?;
-        let name = self.name.clone();
-        self.references("view annotations")?;
-        self.surface_plane()?;
-        let scene = if self.r.bit()? {
-            Some(self.scene_display_parameters()?)
-        } else {
-            None
-        };
-        if self.version >= VIEW_ANNOTATION_FROM {
-            self.r.bit()?; // is_annotation_view
-        }
-        let mut default = false;
-        if self.version >= VIEW_DEFAULT_FROM {
-            default = self.r.bit()?;
-            self.r.bit()?; // is_direction
-            self.references("view linked items")?;
-            let n = self.count(8, "view filters")?;
+    let t = cx.r.unsigned_integer()?;
+    cx.base_with_graphics()?;
+    match t {
+        ANNOTATION_ITEM => reference_on_prc_base(cx)?,
+        ANNOTATION_SET => {
+            let n = cx.count(8, "annotation set entities")?;
             for _ in 0..n {
-                self.filter()?;
+                annotation_entity(cx, depth + 1)?;
             }
         }
-        self.end_entity(VIEW)?;
-        Ok(scene.map(|scene| StoredView {
-            name,
-            default,
-            scene,
-        }))
+        ANNOTATION_REFERENCE => references(cx, "annotation references")?,
+        t => return Err(malformed(format!("entity type {t} as an annotation"))),
     }
+    end_entity(cx, t)
+}
 
-    /// A counted list of `ReferenceOnPRCBase`.
-    fn references(&mut self, what: &'static str) -> Result<(), PrcError> {
-        let n = self.count(8, what)?;
+/// `MKP_View` (501): annotations, its plane, optional scene
+/// parameters, then the fields later authoring versions add. Returns
+/// its scene parameters, if it has them.
+fn view(cx: &mut Ctx<'_, '_>) -> Result<Option<StoredView>, PrcError> {
+    cx.expect_type(VIEW)?;
+    cx.base_with_graphics()?;
+    let name = cx.name.clone();
+    references(cx, "view annotations")?;
+    cx.surface_plane()?;
+    let scene = if cx.r.bit()? {
+        Some(cx.scene_display_parameters()?)
+    } else {
+        None
+    };
+    if cx.version >= VIEW_ANNOTATION_FROM {
+        cx.r.bit()?; // is_annotation_view
+    }
+    let mut default = false;
+    if cx.version >= VIEW_DEFAULT_FROM {
+        default = cx.r.bit()?;
+        cx.r.bit()?; // is_direction
+        references(cx, "view linked items")?;
+        let n = cx.count(8, "view filters")?;
         for _ in 0..n {
-            self.reference_on_prc_base()?;
+            cx.filter()?;
         }
-        Ok(())
     }
+    end_entity(cx, VIEW)?;
+    Ok(scene.map(|scene| StoredView {
+        name,
+        default,
+        scene,
+    }))
+}
 
-    /// `ReferenceOnPRCBase` (205) as a standalone entity: type code, the
-    /// target's type, its file structure, its id. No schema, no user data
-    /// [PRCRS].
-    fn reference_on_prc_base(&mut self) -> Result<(), PrcError> {
-        self.expect_type(REFERENCE_ON_PRC_BASE)?;
-        self.r.unsigned_integer()?; // target type
-        self.file_identifier()?;
-        self.r.unsigned_integer()?; // target unique id
-        Ok(())
+/// A counted list of `ReferenceOnPRCBase`.
+fn references(cx: &mut Ctx<'_, '_>, what: &'static str) -> Result<(), PrcError> {
+    let n = cx.count(8, what)?;
+    for _ in 0..n {
+        reference_on_prc_base(cx)?;
     }
+    Ok(())
+}
 
-    /// Schema additions, then user data.
-    fn end_entity(&mut self, t: u32) -> Result<(), PrcError> {
-        self.skip_added(t)?;
-        self.user_data()
-    }
+/// `ReferenceOnPRCBase` (205) as a standalone entity: type code, the
+/// target's type, its file structure, its id. No schema, no user data
+/// [PRCRS].
+fn reference_on_prc_base(cx: &mut Ctx<'_, '_>) -> Result<(), PrcError> {
+    cx.expect_type(REFERENCE_ON_PRC_BASE)?;
+    cx.r.unsigned_integer()?; // target type
+    cx.file_identifier()?;
+    cx.r.unsigned_integer()?; // target unique id
+    Ok(())
+}
+
+/// Schema additions, then user data.
+fn end_entity(cx: &mut Ctx<'_, '_>, t: u32) -> Result<(), PrcError> {
+    cx.skip_added(t)?;
+    cx.user_data()
 }
 
 #[cfg(test)]
