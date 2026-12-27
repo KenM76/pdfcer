@@ -31,11 +31,16 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::ooxml_zip::{PackageError, ZipWriter, escape_into};
+
+mod package;
+mod table;
 use crate::table_detect::Table;
+use package::*;
 use pdfcer_model::page_tree::Rect;
 use pdfcer_text::block_layout::{
     Alignment, Block, BlockKind, BlockSource, DocumentLayout, PageGeometry, PageLayout,
 };
+use table::table_xml;
 
 /// Options for [`write_docx`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -601,201 +606,6 @@ fn split_page_number(text: &str) -> Option<(&str, &str, &str, &'static str)> {
     };
     let start = text.find(t)?;
     Some((text.get(..start)?, t, text.get(start + t.len()..)?, format))
-}
-
-fn table_xml(out: &mut String, table: &Table, report: &mut DocxReport) {
-    let (rows, cols) = (table.rows.len(), table.columns.len());
-    if rows == 0 || cols == 0 {
-        return;
-    }
-    report.tables += 1;
-    // Which cell covers each grid position.
-    let mut grid: Vec<Option<usize>> = vec![None; rows * cols];
-    for (ci, cell) in table.cells.iter().enumerate() {
-        if cell.row >= rows || cell.col >= cols {
-            continue;
-        }
-        report.table_cells += 1;
-        if cell.row_span > 1 || cell.col_span > 1 {
-            report.merged_cells += 1;
-        }
-        let row_end = (cell.row + cell.row_span.max(1)).min(rows);
-        let col_end = (cell.col + cell.col_span.max(1)).min(cols);
-        for r in cell.row..row_end {
-            for c in cell.col..col_end {
-                if let Some(slot) = grid.get_mut(r * cols + c) {
-                    *slot = Some(ci);
-                }
-            }
-        }
-    }
-    let widths: Vec<i64> = table
-        .columns
-        .iter()
-        .map(|c| twips(c.width()).max(1))
-        .collect();
-
-    out.push_str(
-        "<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"0\" w:type=\"auto\"/>\
-         </w:tblPr><w:tblGrid>",
-    );
-    for w in &widths {
-        let _ = write!(out, "<w:gridCol w:w=\"{w}\"/>");
-    }
-    out.push_str("</w:tblGrid>");
-    for r in 0..rows {
-        let header = r < table.header_rows;
-        out.push_str("<w:tr>");
-        if header {
-            out.push_str("<w:trPr><w:tblHeader/></w:trPr>");
-        }
-        let mut c = 0;
-        while c < cols {
-            let covering = grid
-                .get(r * cols + c)
-                .copied()
-                .flatten()
-                .and_then(|ci| table.cells.get(ci))
-                .filter(|cell| cell.col == c);
-            let Some(cell) = covering else {
-                let w = widths.get(c).copied().unwrap_or(1);
-                let _ = write!(
-                    out,
-                    "<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p/></w:tc>"
-                );
-                c += 1;
-                continue;
-            };
-            let span = cell.col_span.max(1).min(cols - c);
-            let w: i64 = widths.iter().skip(c).take(span).sum();
-            let _ = write!(out, "<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/>");
-            if span > 1 {
-                let _ = write!(out, "<w:gridSpan w:val=\"{span}\"/>");
-            }
-            let origin = cell.row == r;
-            if !origin {
-                out.push_str("<w:vMerge/>");
-            } else if cell.row_span > 1 {
-                out.push_str("<w:vMerge w:val=\"restart\"/>");
-            }
-            out.push_str("</w:tcPr>");
-            if origin && !cell.text.is_empty() {
-                let rpr = if header { "<w:b/>" } else { "" };
-                for line in cell.text.split('\n') {
-                    out.push_str("<w:p>");
-                    run(out, line, rpr, report);
-                    out.push_str("</w:p>");
-                }
-            } else {
-                out.push_str("<w:p/>");
-            }
-            out.push_str("</w:tc>");
-            c += span;
-        }
-        out.push_str("</w:tr>");
-    }
-    // Two adjacent tables would merge into one; a paragraph keeps them
-    // apart and gives the cursor somewhere to land after the table.
-    out.push_str("</w:tbl><w:p/>");
-}
-
-fn part(root: &str, paragraphs: &str) -> String {
-    format!("{XML_DECL}<w:{root} xmlns:w=\"{NS_W}\" xmlns:r=\"{NS_R}\">{paragraphs}</w:{root}>")
-}
-
-fn content_types(header: bool, footer: bool) -> String {
-    let mut s = format!(
-        "{XML_DECL}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
-         <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
-         <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
-         <Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\
-         <Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
-    );
-    if header {
-        s.push_str(
-            "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>",
-        );
-    }
-    if footer {
-        s.push_str(
-            "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>",
-        );
-    }
-    s.push_str("</Types>");
-    s
-}
-
-const ROOT_RELS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
-<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
-<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>\
-</Relationships>";
-
-fn document_rels(header: bool, footer: bool) -> String {
-    const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-    let mut s = format!(
-        "{XML_DECL}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
-         <Relationship Id=\"rIdStyles\" Type=\"{REL}/styles\" Target=\"styles.xml\"/>"
-    );
-    if header {
-        let _ = write!(
-            s,
-            "<Relationship Id=\"rIdHeader\" Type=\"{REL}/header\" Target=\"header1.xml\"/>"
-        );
-    }
-    if footer {
-        let _ = write!(
-            s,
-            "<Relationship Id=\"rIdFooter\" Type=\"{REL}/footer\" Target=\"footer1.xml\"/>"
-        );
-    }
-    s.push_str("</Relationships>");
-    s
-}
-
-/// Styles: `Normal` at the body size, `Heading 1`–`6`, `List Paragraph`,
-/// `Caption` and a bordered `Table Grid`. The built-in lower-case names
-/// (`heading 1`) are what make Word treat them as its own headings, in
-/// the navigation pane and a table of contents.
-fn styles(body_size: Option<f32>) -> String {
-    let sz = half_points(body_size.unwrap_or(11.0));
-    let mut s = format!(
-        "{XML_DECL}<w:styles xmlns:w=\"{NS_W}\">\
-         <w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val=\"{sz}\"/><w:szCs w:val=\"{sz}\"/>\
-         </w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"120\"/></w:pPr>\
-         </w:pPrDefault></w:docDefaults>\
-         <w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/>\
-         <w:qFormat/></w:style>"
-    );
-    for level in 1..=6 {
-        let _ = write!(
-            s,
-            "<w:style w:type=\"paragraph\" w:styleId=\"Heading{level}\">\
-             <w:name w:val=\"heading {level}\"/><w:basedOn w:val=\"Normal\"/>\
-             <w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/>\
-             <w:spacing w:before=\"240\"/><w:outlineLvl w:val=\"{}\"/></w:pPr>\
-             <w:rPr><w:b/></w:rPr></w:style>",
-            level - 1
-        );
-    }
-    let _ = write!(
-        s,
-        "<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\">\
-         <w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/>\
-         <w:pPr><w:ind w:left=\"{LIST_INDENT}\"/></w:pPr></w:style>\
-         <w:style w:type=\"paragraph\" w:styleId=\"Caption\"><w:name w:val=\"caption\"/>\
-         <w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/>\
-         <w:rPr><w:i/></w:rPr></w:style>\
-         <w:style w:type=\"table\" w:styleId=\"TableGrid\"><w:name w:val=\"Table Grid\"/>\
-         <w:tblPr><w:tblBorders>\
-         <w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>\
-         <w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>\
-         <w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>\
-         <w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>\
-         <w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>\
-         <w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>\
-         </w:tblBorders></w:tblPr></w:style></w:styles>"
-    );
-    s
 }
 
 #[cfg(test)]
