@@ -1025,7 +1025,7 @@ the model or verb exists and only the named shell is missing. The
 | [ ] | [ ] | — | — | Release and distribution channel. |
 | [ ] | [ ] | [ ] | ? | **Non-embedded CJK fonts draw** — bundle the predefined CJK CMaps and substitute a face per ordering, disclosed. `Pass 649.0` (`X014`); licence check required. |
 | [ ] | [ ] | [ ] | ? | **Dynamic XFA text outside WinAnsi** — drawn through an embedded Unicode-capable face. Rides `Pass 647.4` (`X014`); licence check required. |
-| [ ] | [ ] | [ ] | ? | **Remaining arena render conformance and speed** — long miter join near 180 degrees; knockout-group fill+stroke (§11.7.4.4); soft mask / image mask finer than its image; a clip mask per clip without a full-canvas allocation. `Pass 962.3`. |
+| [ ] | [ ] | [ ] | ? | **Remaining arena render conformance and speed** — long miter join near 180 degrees; knockout-group fill+stroke (§11.7.4.4); soft mask / image mask finer than its image; a clip mask per clip without a full-canvas allocation. `Pass 962.3`. | <!-- xc: none "rendering fidelity" -->
 | [ ] | [ ] | [ ] | ? | **Spell check** in form text fields and comments — underline, suggestions, per-language dictionaries. `Pass 649.1` (`X014`); licence check required. |
 | [ ] | [ ] | [ ] | ? | **Document JavaScript, common form subset, sandboxed** — NOT planned until the operator rules on `R53`/`R54`; see `Pass 131.3` and *Will not*. |
 | [ ] | [ ] | [ ] | ? | **Decode WebP and AVIF on image import** — the format is already sniffed from content and refused by name. `Pass 650.1` (`X014`). |
