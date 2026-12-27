@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2022nd filing) — decision 237 minted; `Pass 961.0` in flight
+
+**Filed (engineer-reported; no shell here, git/CI not checked; no code shipped):**
+- Decision 237 (`docs/decisions/237-*.md`, ARCHITECTURE.md §12): amends decision 236 item 1's list only. Measured 63 non-deprecated public methods, accessors 45 not 33. Moves -14 -> 49: history handle (-7), `annotations().shapes()` (-2), `output_mut().pdfa()`, `annotations_mut().three_d()`, `objects_mut().nodes()`, `output(_mut).optimize()` (-2). Rejected: `deskew_mut` (new pageops -> deskew edge), `import_editable` (write-path gate). Fallback `preflight(_mut)` -> `output(_mut).preflight()`.
+- `Pass 961.0` scope rewritten and marked IN FLIGHT (branch `p961` from `108975fd`, worker). Old operator-ruling open point closed by the decision.
+- Edited: `ROADMAP.md` (head, 961.0), `ARCHITECTURE.md` §12, `NEXT_SESSION.md`, this log, the new decision file. `FEATURES.md`: no change.
+
+**For next session:** worker ships 961.0 (GUI note first); `947.x` waits on GUI replies. Next free Pass `962.0`, decision `238`.
+
 ## 2026-12-27 (2021st filing) — `Pass 960.0` shipped; `Pass 961.0` stays OPEN
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

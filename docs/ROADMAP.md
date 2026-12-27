@@ -1123,16 +1123,17 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2021st filing; NEWEST): `Pass 960.0` SHIPPED (merges on p946 after `ee727c8e`; honest counting is now the only gate mode); in flight: none; `Pass 961.0` stays OPEN (below); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2021st filing; NEWEST): `Pass 960.0` SHIPPED (merges on p946 after `ee727c8e`; honest counting is now the only gate mode); in flight (2022nd filing): `Pass 961.0` on branch `p961` from `108975fd` (decision 237 minted); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 
-### Pass 961.0 — decision 236 <= 49: move about 14 public `EditSession` accessors behind feature handles (OPEN, 2020th filing; core, breaking for the GUI)
+### Pass 961.0 — decision 236 <= 49: move 14 public `EditSession` methods behind a history handle and sub-handles (IN FLIGHT, 2022nd filing; branch `p961` from `108975fd`; core, breaking for the GUI)
 
-Opened by `959.0`. Grep-checked: `961.0` unused before filing.
+Opened by `959.0`. Scope set by decision 237 (2022nd filing), which amends decision 236 item 1's list only.
 - **Why:** `EditSession` is at 63 public inherent methods (0 private) after `959.0`; decision 236 wants <= 49.
-- **Scope:** move about 14 public accessors behind feature handles, each leaving a `#[deprecated]` forwarder; the GUI migration note is written first.
-- **Open point (not decided here):** needs an operator ruling only if the move changes decision 236's accessor list; record that as the open question when it arises.
+- **Scope (decision 237, -14 -> 49):** `history()` / `history_mut()` absorb `is_modified`, `can_undo`, `can_redo`, `undo_depth`, `changes_structure`, `undo`, `redo`, `coalesce_last`, `coalesce_last_same` (-7); `annotation_shapes(_mut)` -> `annotations(_mut).shapes()` (-2); `pdfa_mut` -> `output_mut().pdfa()`; `three_d_mut` -> `annotations_mut().three_d()`; `nodes_mut` -> `objects_mut().nodes()`; `optimize(_mut)` -> `output(_mut).optimize()` (-2). Each old path stays a `#[deprecated(since = "0.203.0")]` forwarder. Not moved: `deskew_mut`, `import_editable` (reasons in the decision). Fallback: `preflight(_mut)` -> `output(_mut).preflight()`.
+- **GUI note:** `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_pass961_history_and_subhandles.md` (worker writes it).
+- **Open point:** resolved by decision 237; no operator ruling owed.
 - **Accept when:** `EditSession` at or under 49 by the gate's honest count; `edit_session_method_budget` set to 49; A/B identical.
 - **Cross-cutting:** `xc: none "receiver change only, behaviour-neutral"`. `FEATURES.md`: no box changes.
 
