@@ -10,9 +10,11 @@ const BUDGET: usize = 49;
 fn count_in(text: &str, found: &mut Vec<String>) {
     let mut indent: Option<String> = None;
     let mut deprecated = false;
-    for line in text.lines() {
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
         if line.trim_start().starts_with("#[cfg(test)]") {
-            break;
+            skip_item(&mut lines);
+            continue;
         }
         let Some(ind) = &indent else {
             if line.trim_start() == "impl EditSession {" {
@@ -33,6 +35,23 @@ fn count_in(text: &str, found: &mut Vec<String>) {
                 found.push(trimmed.to_owned());
             }
             deprecated = false;
+        }
+    }
+}
+
+/// Skips the item a `#[cfg(test)]` attribute guards: a `mod x;` line, or a
+/// braced item up to its closing brace at the same indent.
+fn skip_item<'a>(lines: &mut impl Iterator<Item = &'a str>) {
+    let Some(item) = lines.find(|l| !l.trim_start().starts_with("#[")) else {
+        return;
+    };
+    if item.trim_end().ends_with(';') {
+        return;
+    }
+    let close = format!("{}}}", &item[..item.len() - item.trim_start().len()]);
+    for line in lines.by_ref() {
+        if line.trim_end() == close {
+            return;
         }
     }
 }
