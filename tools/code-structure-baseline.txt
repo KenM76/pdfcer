@@ -16,8 +16,6 @@ file pdfcer-cli/src/render_export.rs | 3409
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-dimension/src/author.rs | 1552
-file pdfcer-dimension/src/group.rs | 1432
-file pdfcer-dimension/src/sidecar.rs | 1477
 file pdfcer-dimension/src/units.rs | 980
 file pdfcer-edit-error/src/lib.rs | 3306
 file pdfcer-emf/src/lib.rs | 1332
@@ -199,8 +197,8 @@ fn pdfcer-cli/src/stamp.rs::cmd_stamp_pack | 91
 fn pdfcer-cli/src/structure.rs::cmd_list_objects | 90
 fn pdfcer-cli/src/threed_cmd.rs::render_from_bytes | 155
 fn pdfcer-dimension/src/author.rs::author_dimension_with_label | 281
-fn pdfcer-dimension/src/sidecar.rs::deserialize_dimension | 113
-fn pdfcer-dimension/src/sidecar.rs::serialize_dimension | 221
+fn pdfcer-dimension/src/sidecar/dimension.rs::deserialize_dimension | 113
+fn pdfcer-dimension/src/sidecar/dimension.rs::serialize_dimension | 221
 fn pdfcer-emf/src/lib.rs::write_ops | 91
 fn pdfcer-fonts/src/fontinfo.rs::model | 113
 fn pdfcer-fonts/src/vartext.rs::build_variable_text | 153
