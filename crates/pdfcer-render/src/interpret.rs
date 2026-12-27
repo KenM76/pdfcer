@@ -123,6 +123,7 @@ use crate::device_clip::{FitMask, FitPaint};
 
 mod clip_rect;
 mod coverage;
+mod degenerate;
 mod shading_record;
 mod soft_mask;
 mod tiling;
@@ -4248,8 +4249,9 @@ impl<'a> Interpreter<'a> {
                 Object::String(s) => self.show_string(s, canvas),
                 other => {
                     if let Some(tj) = other.as_number() {
-                        let tx = self.gs.current.text.adjustment(tj as f32);
-                        self.with_text_object(|t| t.advance(f64::from(tx), 0.0));
+                        let (tx, ty) =
+                            crate::cid_cmap::tj_adjustment(&self.gs.current.text, tj as f32);
+                        self.with_text_object(|t| t.advance(tx, ty));
                     }
                 }
             }
@@ -4281,12 +4283,8 @@ impl<'a> Interpreter<'a> {
             return;
         }
 
-        // TYPE 3 LEAVES HERE, BEFORE THE PROGRAM PARSE, and the
-        // position is load-bearing rather than tidy: a Type 3 font's
-        // `data` is EMPTY because §9.6.5 gives it no program to hold, so
-        // falling through would parse zero bytes, fail, and report
-        // `UnusableProgram` — a defect in a font that has nothing wrong
-        // with it.
+        // Type 3 leaves before the program parse: its `data` is empty
+        // (§9.6.5), so the parse would misreport `UnusableProgram`.
         if font.is_type3() {
             self.show_type3(&font, string, canvas);
             return;
@@ -4309,9 +4307,7 @@ impl<'a> Interpreter<'a> {
         }
 
         // G033: an export keeping text wraps this string's paints with
-        // what the string said. Only a font with a program and a
-        // registered mapping can be captured; everything else is recorded
-        // exactly as without the option.
+        // what the string said (a font with a program and a mapping).
         let capture = if canvas.keeps_text() {
             program
                 .as_ref()
@@ -4325,7 +4321,11 @@ impl<'a> Interpreter<'a> {
             canvas.begin_text_run();
         }
         for code in font.codes(string) {
-            let gid = match font.gid(code.value, program.as_ref()) {
+            let vertical = crate::cid_cmap::vertical_step(&font, &self.gs.current.text, code);
+            if let Some(v) = vertical {
+                self.with_text_object(|t| t.advance(v.shift.0, v.shift.1));
+            }
+            let gid = match font.gid(code.selector, program.as_ref()) {
                 Some(g) => g,
                 None => {
                     // §9.6.6.2 / §9.7.6.3: substitute `.notdef`, which
@@ -4349,22 +4349,21 @@ impl<'a> Interpreter<'a> {
             self.paint_glyph(&font, program.as_ref(), gid, canvas);
 
             // §9.4.4's advance, applied whether or not anything was
-            // painted — mode 3 (invisible) and a missing glyph both
-            // still move the pen.
-            //
-            // `advance_text_space`, not `width(..) / 1000.0`. The
-            // divisor is right for a simple or composite font and WRONG
-            // for a Type 3, whose widths are in `FontMatrix` units
-            // (Table 112). The conversion moved into `LoadedFont` so the
-            // units are a property of the font rather than a habit of
-            // this line.
-            let w0 = font.advance_text_space(code.value);
-            let tx = self
-                .gs
-                .current
-                .text
-                .advance_for(w0, 0.0, code.word_spacing_applies);
-            self.with_text_object(|t| t.advance(f64::from(tx), 0.0));
+            // painted. Vertical writing paints at origin 0 (`−v`) and
+            // advances down by `w1` (§9.2.4).
+            let (tx, ty) = match vertical {
+                Some(v) => (-v.shift.0, v.advance - v.shift.1),
+                None => {
+                    let w0 = font.advance_text_space(code.selector);
+                    let tx = self
+                        .gs
+                        .current
+                        .text
+                        .advance_for(w0, 0.0, code.word_spacing_applies);
+                    (f64::from(tx), 0.0)
+                }
+            };
+            self.with_text_object(|t| t.advance(tx, ty));
         }
         if let Some((upem, _)) = capture {
             let end = self.text.map_or(Transform::identity(), |tobj| {
@@ -5060,11 +5059,10 @@ impl<'a> Interpreter<'a> {
         if let Some(bm) = ext.get(b"BM").map(|o| self.doc.resolve(o)) {
             let first = match bm {
                 Object::Name(n) => Some(n.as_bytes().to_vec()),
-                Object::Array(a) => a
-                    .first()
-                    .map(|o| self.doc.resolve(o))
-                    .and_then(Object::as_name)
-                    .map(|n| n.as_bytes().to_vec()),
+                Object::Array(a) => Some(crate::blend_nonsep::blend_name_from_list(
+                    a.iter()
+                        .filter_map(|o| self.doc.resolve(o).as_name().map(|n| n.as_bytes())),
+                )),
                 _ => None,
             };
             if let Some(name) = first {
@@ -7551,9 +7549,8 @@ impl<'a> Interpreter<'a> {
             return false;
         }
 
-        // pattern space -> default space (/Matrix) -> device (base_ctm).
-        // `pre_concat` applies its argument FIRST, which is the order the
-        // sentence above reads in.
+        // pattern space -> default space (/Matrix) -> device (base_ctm),
+        // `pre_concat` applying its argument first.
         let matrix = pattern_matrix(doc, dict);
         let to_device = self.base_ctm.pre_concat(matrix);
         let Some(to_target) = to_device.invert() else {
@@ -7576,6 +7573,7 @@ impl<'a> Interpreter<'a> {
             ctm,
             stroking,
         };
+        tiling::paint_background(&self.gs.current, self.edge_aa, &shading, &area, canvas);
         let Some((mask, region)) = self.pattern_area_mask(&area, canvas) else {
             return false;
         };
@@ -9700,6 +9698,7 @@ impl<'a> Interpreter<'a> {
             });
         }
 
+        let (path, stroke) = degenerate::strokable(path, stroke, self.gs.current.line_cap);
         // Charged before `clip` borrows the state; hidden content is not charged.
         let over_coverage = !crate::profile::skip_paint()
             && !self.oc_hidden()
@@ -9713,13 +9712,8 @@ impl<'a> Interpreter<'a> {
         // `clip` is an `Option<tiny_skia::Mask>` holding a **page-sized**
         // coverage buffer — one byte per device pixel. This used to be a
         // `.clone()`, which meant every fill and every stroke memcpy'd the
-        // whole page before painting anything.
-        //
-        // Measured on a 129,515-path CAD drawing (2026-08-07): ~114,000
-        // paints × a 1 MB mask at scale 1 is ~108 GB of pointless memory
-        // traffic for a single page, and it scales with page area, so the
-        // cost of drawing one hairline grew with the size of the paper it
-        // was drawn on. Nothing needed the copy — `fill_path`/`stroke_path`
+        // whole page before painting anything, at a cost that scaled with
+        // page area. Nothing needed the copy — `fill_path`/`stroke_path`
         // take `Option<&Mask>`, and the clip is not mutated until
         // `intersect_clip` below, which is after the last use.
         let clip = self.gs.current.clip_ref();

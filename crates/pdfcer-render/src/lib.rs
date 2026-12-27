@@ -174,6 +174,7 @@ mod blend_flatten;
 pub mod blend_nonsep;
 pub mod cancel;
 pub(crate) mod canvas;
+pub mod cid_cmap;
 /// Reuse of identical clip masks within one render — see the module's
 /// own docs for the census that justified it.
 mod clip_band;

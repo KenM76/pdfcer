@@ -343,9 +343,12 @@ impl TextState {
 /// One character code taken off a shown string (§9.4.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Code {
-    /// The code value: one byte for a simple font, a 2-byte big-endian
-    /// CID under `Identity-H`.
+    /// The code value: one byte for a simple font, 1 to 4 big-endian
+    /// bytes for a composite one (its CMap's codespace, §9.7.6.2).
     pub value: u32,
+    /// What selects the glyph and width: the code for a simple font, the
+    /// CID its CMap maps the code to for a composite one.
+    pub selector: u32,
     /// Whether §9.3.3's word-spacing rule applies — true **only** for a
     /// single-byte code whose value is 32.
     pub word_spacing_applies: bool,
@@ -383,8 +386,8 @@ pub enum FontKind {
     /// `Type1` / `MMType1` / `TrueType` — one byte per glyph, fully
     /// flattened at load time.
     Simple(Box<SimpleFont>),
-    /// `Type0` with an `Identity-H` CMap.
-    Composite(CompositeFont),
+    /// `Type0` (§9.7).
+    Composite(Box<CompositeFont>),
     /// `Type3` (§9.6.5) — glyphs are **content streams**, not a font
     /// program.
     ///
@@ -409,9 +412,13 @@ pub struct SimpleFont {
     pub widths: [f32; 256],
 }
 
-/// A composite font restricted to `Identity-H` (§9.7.5.2, Table 118).
+/// A composite font (§9.7): an `Identity-H`/`Identity-V` or embedded CMap.
 #[derive(Debug)]
 pub struct CompositeFont {
+    /// `/Encoding`: code → CID (§9.7.5).
+    pub cmap: crate::cid_cmap::CidCmap,
+    /// `/DW2` and `/W2` when the CMap writes vertically (`WMode` 1).
+    pub vertical: Option<crate::cid_cmap::VerticalMetrics>,
     /// How a CID becomes a GID (§9.7.4.2).
     pub cid_to_gid: CidToGid,
     /// `/DW`, glyph space (Table 117; default 1000).
@@ -443,43 +450,22 @@ pub enum CidToGid {
 
 impl LoadedFont {
     /// Split a shown string into character codes (§9.4.3): one byte per
-    /// code for a simple font, two big-endian bytes per code under
-    /// `Identity-H` ("pairs of bytes representing CIDs, high-order byte
-    /// first", §9.7.5.2).
-    ///
-    /// An odd trailing byte under `Identity-H` is malformed and the
-    /// spec's §9.7.6.3 recovery does not cleanly apply (the codespace
-    /// is a single 2-byte range). pdfcer consumes it as a high byte with
-    /// a zero low byte — a documented choice, not spec text — so that
-    /// the string is fully consumed and cannot loop.
+    /// code for a simple font, the CMap's codespace for a composite one
+    /// ([`crate::cid_cmap::CidCmap::codes`]).
     #[must_use]
     pub fn codes(&self, string: &[u8]) -> Vec<Code> {
-        match self.kind {
+        match &self.kind {
             // §9.6: a Type 3 font is a SIMPLE font — one byte per code,
-            // and §9.3.3's word spacing applies to the single-byte code
-            // 32 exactly as it does for Type 1. Only the glyph
-            // *machinery* differs.
+            // and §9.3.3's word spacing applies to the single-byte code 32.
             FontKind::Simple(_) | FontKind::Type3(_) => string
                 .iter()
                 .map(|&b| Code {
                     value: u32::from(b),
+                    selector: u32::from(b),
                     word_spacing_applies: b == 32,
                 })
                 .collect(),
-            FontKind::Composite(_) => string
-                .chunks(2)
-                .map(|pair| {
-                    let hi = u32::from(pair.first().copied().unwrap_or(0));
-                    let lo = u32::from(pair.get(1).copied().unwrap_or(0));
-                    Code {
-                        // §9.3.3: word spacing "shall NOT apply to
-                        // occurrences of the byte value 32 in
-                        // multiple-byte codes" — always false here.
-                        value: (hi << 8) | lo,
-                        word_spacing_applies: false,
-                    }
-                })
-                .collect(),
+            FontKind::Composite(f) => f.cmap.codes(string),
         }
     }
 
@@ -638,14 +624,11 @@ pub enum UnsupportedFont {
     /// would skip the text's ADVANCES too, moving everything after it on
     /// the line.
     Type3,
-    /// A `Type0` font whose CMap is not `Identity-H`: a predefined CJK
-    /// CMap or an embedded CMap stream (§9.7.5, deferred with its own
-    /// Adobe-CMap-resource licensing check).
+    /// A `Type0` font whose CMap is a predefined one other than the two
+    /// Identity CMaps (§9.7.5.2, deferred with its own Adobe-CMap-resource
+    /// licensing check), or an embedded CMap stream that cannot be read.
     NonIdentityCmap,
-    /// `Identity-V` — the codes decode identically to `Identity-H`, but
-    /// painting them with horizontal advances would be confidently
-    /// wrong, so the text is skipped instead (§9.7.5.2; vertical
-    /// metrics `DW2`/`W2` are outside this Pass).
+    /// A reserved diagnostics key: vertical writing (`WMode` 1) is painted.
     VerticalWriting,
     /// A composite font with no embedded program. §9.7.5.2: "the
     /// `Identity-H` and `Identity-V` CMaps shall not be used with a
@@ -853,14 +836,9 @@ fn load_composite(
     base_font: String,
     (program, map): (Option<Vec<u8>>, Option<Vec<u8>>),
 ) -> Result<LoadedFont, UnsupportedFont> {
-    // Table 121: `/Encoding` is required and is either a predefined
-    // CMap name or a CMap stream. Only the two Identity names are in
-    // scope, and only the horizontal one is painted.
-    match name_of(doc, font_dict, b"Encoding").as_deref() {
-        Some("Identity-H") => {}
-        Some("Identity-V") => return Err(UnsupportedFont::VerticalWriting),
-        _ => return Err(UnsupportedFont::NonIdentityCmap),
-    }
+    // Table 121: `/Encoding` is a predefined CMap name or a CMap stream.
+    let cmap = crate::cid_cmap::CidCmap::for_font(doc, font_dict)
+        .ok_or(UnsupportedFont::NonIdentityCmap)?;
 
     // "PDF supports only a single descendant" (§9.7.1) — but it is
     // still an ARRAY (Table 121; §9.7 gotcha: code that reads it as a
@@ -927,11 +905,15 @@ fn load_composite(
         // 012's named non-goal (FF2, R65) — `env` is deliberately not
         // consulted here.
         source: GlyphSource::Embedded,
-        kind: FontKind::Composite(CompositeFont {
+        kind: FontKind::Composite(Box::new(CompositeFont {
+            vertical: cmap
+                .is_vertical()
+                .then(|| crate::cid_cmap::VerticalMetrics::load(doc, descendant)),
+            cmap,
             cid_to_gid,
             default_width,
             widths,
-        }),
+        })),
     })
 }
 
@@ -1542,11 +1524,13 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
-            kind: FontKind::Composite(CompositeFont {
+            kind: FontKind::Composite(Box::new(CompositeFont {
+                cmap: crate::cid_cmap::CidCmap::identity(false),
+                vertical: None,
                 cid_to_gid: CidToGid::Identity,
                 default_width: 1000.0,
                 widths: Vec::new(),
-            }),
+            })),
         };
         // 0x0020 contains the byte 32 but is NOT a single-byte code 32
         // (§9.3.3) — word spacing must stay inert.
@@ -1584,12 +1568,14 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
-            kind: FontKind::Composite(CompositeFont {
+            kind: FontKind::Composite(Box::new(CompositeFont {
+                cmap: crate::cid_cmap::CidCmap::identity(false),
+                vertical: None,
                 cid_to_gid: CidToGid::Identity,
                 default_width: 1000.0,
                 // §9.7.4.3 EXAMPLE 1.
                 widths: vec![(120, 120, 400.0), (121, 121, 325.0), (7080, 8032, 1000.0)],
-            }),
+            })),
         };
         assert_eq!(font.width(120), 400.0);
         assert_eq!(font.width(121), 325.0);
@@ -1603,12 +1589,14 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
-            kind: FontKind::Composite(CompositeFont {
+            kind: FontKind::Composite(Box::new(CompositeFont {
+                cmap: crate::cid_cmap::CidCmap::identity(false),
+                vertical: None,
                 // CID 0 -> 0x0000, CID 1 -> 0x0102, CID 2 -> 0x00FF
                 cid_to_gid: CidToGid::Stream(vec![0x00, 0x00, 0x01, 0x02, 0x00, 0xFF]),
                 default_width: 1000.0,
                 widths: Vec::new(),
-            }),
+            })),
         };
         assert_eq!(font.gid(1, None), Some(0x0102));
         assert_eq!(font.gid(2, None), Some(0x00FF));

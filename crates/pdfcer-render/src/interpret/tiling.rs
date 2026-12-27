@@ -266,3 +266,29 @@ impl Interpreter<'_> {
         self.paint_with_pattern(&outline, FillRule::Winding, ctm, true, canvas)
     }
 }
+
+/// Fill a shading pattern's paint `area` with the shading's `/Background`, if
+/// it has one, before the shading paints: the colour "shall be used, before
+/// any painting operation involving the shading, to fill those portions of the
+/// area to be painted that lie outside the bounds of the shading object" (ISO
+/// 32000-1 §8.7.4.3 Table 78). Filling the whole area first is that row's NOTE
+/// (paint twice). `sh` never calls this: it ignores `/Background`.
+pub(super) fn paint_background(
+    gs: &GraphicsState,
+    edge_aa: bool,
+    shading: &crate::shading::Shading,
+    area: &PatternArea<'_>,
+    canvas: &mut Canvas<'_>,
+) {
+    let Some(bg) = shading.background_rgb else {
+        return;
+    };
+    let alpha = if area.stroking {
+        gs.stroke_alpha
+    } else {
+        gs.fill_alpha
+    };
+    let mut brush = crate::canvas::BrushSpec::solid(bg, alpha, gs.blend_mode);
+    brush.anti_alias = edge_aa;
+    canvas.fill(area.path, &brush, area.rule, area.ctm, gs.clip_ref());
+}
