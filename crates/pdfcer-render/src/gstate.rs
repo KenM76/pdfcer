@@ -566,12 +566,11 @@ pub struct GraphicsState {
     /// It lives HERE, in the graphics state, rather than in a side table,
     /// and that placement is the whole correctness argument: a clip bbox
     /// must be saved by `q` and restored by `Q` exactly as the mask is,
-    /// because `Q` reinstates a LARGER clip. Tracked outside the state it
-    /// shrinks monotonically and never widens, which on the reference CAD
-    /// sheet made a 1.34% bounding-box cull rate measure as 73.71%.
+    /// because `Q` reinstates a LARGER clip; tracked outside the state it
+    /// would only ever shrink.
     ///
-    /// Maintained today only to feed [`crate::profile`]; it is a `Copy`
-    /// 16-byte field, so `q` pays nothing meaningful for it.
+    /// Feeds [`crate::profile`] and bounds the rows a paint under the clip
+    /// rasterises (`crate::clip_band`); a `Copy` 16-byte field.
     pub clip_bbox: Option<(f32, f32, f32, f32)>,
     /// The same clip as [`Self::clip`], expressed as an index into a
     /// display list's clip table instead of as a built mask — `None` while
@@ -681,6 +680,7 @@ impl GraphicsState {
         crate::canvas::ClipRef {
             mask: self.clip.as_ref(),
             id: self.clip_id,
+            bbox: self.clip_bbox.filter(|_| self.soft_mask.is_none()),
         }
     }
 }
