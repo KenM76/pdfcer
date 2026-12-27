@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2020th filing) — `Pass 959.0` shipped; `Pass 960.0` and `Pass 961.0` filed OPEN
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 959.0` SHIPPED: `0864c95b` (gate: opt-in `--past-tests`) + `70037235` (81 private `EditSession` helpers become free functions), branch `p959` from `00129a39`, merge on p946 after `00129a39`. `EditSession` now 63 public + 0 private inherent + 115 deprecated forwarders; baseline 142 -> 63.
+- 7,093 tests passed, 0 failed, 15 ignored; clippy, rustfmt, nine gates green; public API identical. CLI A/B 345 cases, 455 comparisons identical.
+- **Finding:** the honest count reveals 22 new + 71 grown structure entries and a second blind spot (about 150 `*_tests.rs` files counted as production). `--past-tests` stays opt-in; baseline cannot be regenerated with it.
+- **Decision 236's <= 49 NOT met:** needs about 14 public accessors behind handles (breaking for the GUI).
+- Filed OPEN: `Pass 960.0` (pay down revealed debt; honest counting default; `*_tests.rs` as test code), `Pass 961.0` (accessors behind handles; operator ruling only if decision 236's accessor list changes).
+- Edited: `ROADMAP.md`, `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 237; next Pass `962.0`).
+
+**For next session:** `960.0`, `961.0`; `947.x` still waits on GUI replies.
+
 ## 2026-12-26 (2019th filing) — `Pass 958.0` shipped; `Pass 959.0` filed OPEN
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

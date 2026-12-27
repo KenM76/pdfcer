@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 959.0 — `EditSession`'s 81 private helpers become free functions; structure gate gains `--past-tests` — SHIPPED commits `0864c95b` + `70037235` (branch `p959` from `00129a39`), merge on p946 after `00129a39`, 2026-12-26 (2020th filing; decision 236 follow-up; core + tools, behaviour-neutral)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2019th filing. No decision minted.
+- **`0864c95b` (gate):** `tools/check-code-structure.py` gains opt-in `--past-tests`: it skips each `#[cfg(test)]` / `#[cfg(all(test, ...))]` item or module (brace-matched) and keeps counting, instead of stopping at a file's first `#[cfg(test)]` line. `--write-baseline` with `--past-tests` is refused (the baseline cannot be regenerated with it). **Opt-in on purpose:** the honest count shows debt the ratchet cannot admit.
+- **What the honest count shows:** 22 new entries (e.g. `pdfcer-annot/src/outline.rs` 3,063 lines, `pdfcer-print/src/lib.rs` 2,942, `pdfcer-raster/src/cmyk_buffer.rs` 2,847, `pdfcer-render/src/canvas.rs` 2,825, `pdfcer-cli/src/main.rs` 1,106; a duplicated `pdfcer-preflight` `with_clause` in `pdfa/mod.rs` and `pdfx/mod.rs`); 71 grown (e.g. `pdfcer-render/src/lib.rs` 2,050 -> 5,434, `pdfcer-text-edit` `format.rs` 6,738 -> 9,068, `pdfcer-render` `color.rs` 2,475 -> 3,567, `pdfcer-vector` `decompose.rs` 4,325 -> 5,381); types `pdfcer-raster::CmykBuffer` new at 55, `pdfcer-3d::Ctx` 64 -> 67, `EditableTextModel` 51 -> 55. **Second blind spot, in both modes:** about 150 standalone `*_tests.rs` files included via `#[cfg(test)] mod x;` are counted as production code.
+- **`70037235` (core):** all 81 private `EditSession` inherent helpers became module-level free functions taking `&EditSession` / `&mut EditSession`, in the files they lived in (about 40 files under `edit/`; most: `authoring.rs` 12, `page_content.rs` 7). 143 call sites rewritten via compiler spans. `form_handle::kernel` and `xcut_probe` widened in-crate. The `check-session-write-path` exception re-keyed `self.core.undo` -> `session.core.undo` (same single site). Redaction moved without logic change; `SessionHost` hooks, snapshot / history-transfer exhaustiveness, `redaction_pending` refusals and undo unchanged. Structure baseline `type pdfcer-core::EditSession` 142 -> 63.
+- **Result:** `EditSession` has 63 public + 0 private inherent methods (63 is the honest count including `text()` / `text_mut()`) + 115 deprecated forwarders. **Decision 236's <= 49 is NOT met:** it needs about 14 public accessors moved behind feature handles, a breaking change for the GUI; filed as `Pass 961.0`.
+- **Tests:** 7,093 passed, 0 failed, 15 ignored (core, cli, forms, vector, model, text-edit; all features). Clippy workspace all-targets all-features `-D warnings` clean; rustfmt clean; nine gates green; `pdfcer-core` public API identical.
+- **CLI A/B** (`00129a39` vs `p959`): 345 cases, 455 comparisons, byte-identical (21 redaction, 24 save / optimize, 180 edit-driven).
+- **Delivered:** core + tools. `FEATURES.md`: no row edited. `xc: none "private-only moves, behaviour-neutral"`.
+
 ### Pass 958.0 — 17 live inherent verbs leave `EditSession` for feature handles — SHIPPED commit `59b40320` (branch `p958` from `73ffa47a`), merge on p946 after `1a2a3c41`, 2026-12-26 (2019th filing; decision 236 item 2; core + cli, behaviour-neutral)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2018th filing. No decision minted; the finding below bears on decision 236.
@@ -1103,18 +1114,25 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2019th filing; NEWEST): `Pass 958.0` SHIPPED (commit `59b40320`, merge on p946 after `1a2a3c41`); in flight: none; `Pass 959.0` filed OPEN (below); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `960.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2020th filing; NEWEST): `Pass 959.0` SHIPPED (commits `0864c95b`, `70037235`, merge on p946 after `00129a39`); in flight: none; `Pass 960.0` and `Pass 961.0` filed OPEN (below); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 
-### Pass 959.0 — `EditSession` private helpers move off the inherent impl; fix the structure gate's `#[cfg(test)]` blind spot (decision 236 follow-up; OPEN, 2019th filing; core, behaviour-neutral)
+### Pass 960.0 — pay down the debt `--past-tests` reveals; make honest counting the default (OPEN, 2020th filing; tools + several crates, behaviour-neutral)
 
-Opened by the `958.0` finding (see its Shipped entry): decision 236's "at most 49 inherent methods" is not reachable by verb moves alone. Grep-checked: `959.0` unused before filing.
+Opened by `959.0`. Grep-checked: `960.0` unused before filing.
+- **Scope:** (1) pay down the 22 new + 71 grown structure entries, `CmykBuffer` (55), `Ctx` (67), `EditableTextModel` (55), and the duplicated `pdfcer-preflight` `with_clause` (`pdfa/mod.rs`, `pdfx/mod.rs`); (2) make `--past-tests` counting the default; (3) count `*_tests.rs` files pulled in by `#[cfg(test)] mod` as test code (about 150 files are counted as production today).
+- **Accept when:** the default gate run is honest and green; the baseline only shrinks; A/B identical. Each cut is split by responsibility, not by line count.
+- **Cross-cutting:** `xc: none "internal moves, behaviour-neutral"`. `FEATURES.md`: no box changes.
 
-- **Why:** after `947.x` deletes the 115 deprecated forwarders `EditSession` will have 142 inherent methods (61 public: about 45 accessors + 16 kernel verbs; 81 private). The structure gate counts private methods. Baseline is 142 (lowered 159 -> 142 in `59b40320`).
-- **Scope:** (1) private helpers move off the inherent impl to free functions or the domain `*Host` impls; (2) revisit the accessor count (about 45); (3) fix `tools/check-code-structure.py`: it stops counting at a file's first `#[cfg(test)]` line, so `text()` / `text_mut()` (after one) are invisible to it.
-- **Accept when:** `EditSession` at or under 50 inherent methods by the gate's own count, with the gate's blind spot fixed so the count is honest; `edit_session_method_budget` then set to 49; A/B identical; no public-API change beyond what `947.x` already plans.
-- **Cross-cutting:** `xc: none "internal move, behaviour-neutral"`. `FEATURES.md`: no box changes.
+### Pass 961.0 — decision 236 <= 49: move about 14 public `EditSession` accessors behind feature handles (OPEN, 2020th filing; core, breaking for the GUI)
+
+Opened by `959.0`. Grep-checked: `961.0` unused before filing.
+- **Why:** `EditSession` is at 63 public inherent methods (0 private) after `959.0`; decision 236 wants <= 49.
+- **Scope:** move about 14 public accessors behind feature handles, each leaving a `#[deprecated]` forwarder; the GUI migration note is written first.
+- **Open point (not decided here):** needs an operator ruling only if the move changes decision 236's accessor list; record that as the open question when it arises.
+- **Accept when:** `EditSession` at or under 49 by the gate's honest count; `edit_session_method_budget` set to 49; A/B identical.
+- **Cross-cutting:** `xc: none "receiver change only, behaviour-neutral"`. `FEATURES.md`: no box changes.
 
 
 ### Pass 945.x scope reference (shared by `945.3`-`945.5`; all shipped)
