@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2021st filing) — `Pass 960.0` shipped; `Pass 961.0` stays OPEN
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 960.0` SHIPPED, opened in the 2020th filing (`ee727c8e`); merges on p946 after `ee727c8e`. Worker A (`p960a`): `77a9a79c9be1a0a23fb8d4123b49ce320dd79d84` (gate honest mode: the `+1` off-by-one was trailing blank lines after the last test item; files loaded only via `#[cfg(test)] mod x;` / `#[path]` count as test code, 163 files), `91a371869e89c40f8e864d7de90424d5b3c743fd` (preflight one `with_clause`), `dc99339db6a4ecd3de1254a1cf4f351754f6fefd` (annot `outline/` six modules, `annot/` seven), `b84df314a6d5dc7983624850d97a0628cdd4ab80` (`CmykBuffer` 55 -> 48), `2243c5725448d5fe7223114383b90ef200d55b49` (dimension `group/`, `sidecar/`), `e80e8d8ec6c1cbb3c09db9e23f88e314c7100a36` (model `document/`, writer `dirty.rs` + `options.rs`), `af55b3862f1431a48384e76fedb93142d8196010` (settings six modules), `4c4b53ee2b0d2a1a126387f0e0d2b95ee40ba870` (3d `Ctx` 67 -> 50), `1a56a54e696591c3a647c80e5795e545511c34a1` (`EditableTextModel` 55 -> 49), `7b85bd621be52504bbf9f9011634069193ac1a00` (rustfmt). Worker B (`p960b`): `b989d0bda901a563db68b51bb1e45c233975baf7` (render `canvas.rs` 2,825 -> 646, `lib.rs` 2,050 -> 354), `6a240e1530c1dc6c7aff5ad30a262d67e3e22b73` (print `lib.rs` 2,942 -> 234, `imposition.rs` 1,264 -> 653), `170b3e232f1e0b272ecdb48603a8b154422f64ec` (cli `main.rs` 1,106 -> 785), `d1503a936be790dc84bd2c1b9e9732a2e9514972` (image-codec, optimize, structure `docx.rs`, xfa `layout.rs`; all six worker-B baseline deletions). Lead: `08ab4a56871f76eb95e2f8e69a78017283a6ed5a` (honest counting is the ONLY gate mode; `--past-tests` flag and stop-at-first-`#[cfg(test)]` measure removed; stale baseline entry dropped; baseline 432 entries).
+- Verified on the merged tree: clippy workspace all-targets all-features `-D warnings` clean; rustfmt clean; 10,022 tests passed, 0 failed (16 touched crates incl. core and cli); all gates green; public API unchanged. CLI A/B `ee727c8e` vs branch 164/164 (A) and 126/126 (B) byte-identical.
+- Decisions: none. `xc: none "behaviour-neutral file and type splits"`. `FEATURES.md`: no change.
+- Edited: `ROADMAP.md` (head, Shipped, Next up), `NEXT_SESSION.md`, this log.
+
+**For next session:** `961.0` (needs the GUI migration note first; operator ruling only if decision 236's accessor list changes); `947.x` still waits on GUI replies. Next free Pass `962.0`, decision `237`.
+
 ## 2026-12-26 (2020th filing) — `Pass 959.0` shipped; `Pass 960.0` and `Pass 961.0` filed OPEN
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

@@ -116,6 +116,15 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 960.0 — structure debt revealed by honest counting paid down; honest counting is the only gate mode — SHIPPED (merges on p946 after `ee727c8e`), 2026-12-27 (2021st filing; tools + 16 crates, behaviour-neutral)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2020th filing (`ee727c8e`). No decision minted. Commits are full hashes in the SESSION_LOG entry.
+- **Gate (`77a9a79c`, `08ab4a56`):** the `+1` off-by-one was trailing blank lines after the last test item. Files loaded only via `#[cfg(test)] mod x;` / `#[path]` now count as test code (163 such files). `08ab4a56` makes honest counting the ONLY mode of `tools/check-code-structure.py`: the `--past-tests` flag and the stop-at-first-`#[cfg(test)]` measure are removed; one stale baseline entry dropped; baseline now 432 entries.
+- **Worker A (`p960a`):** preflight one `with_clause` in `src/clause.rs` (`91a37186`); annot `outline.rs` 3,063 -> `outline/` six modules, `annot.rs` 1,980 -> `annot/` seven (`dc99339d`); raster `CmykBuffer` 55 -> 48 methods (`b84df314`); dimension `group/` + `sidecar/` (`2243c572`); model `document/` five modules, writer `dirty.rs` + `options.rs`, moves only (`e80e8d8e`); settings six modules (`af55b386`); 3d `Ctx` 67 -> 50 (`4c4b53ee`); text-edit `EditableTextModel` 55 -> 49 (`1a56a54e`); rustfmt (`7b85bd62`).
+- **Worker B (`p960b`):** render `canvas.rs` 2,825 -> 646, `lib.rs` 2,050 -> 354, `fill_image` / `group` / `layer` each <= 80 lines, wasm32 check clean (`b989d0bd`); print `lib.rs` 2,942 -> 234 in eight modules, `spool_sheets` 221 -> 65, `imposition.rs` 1,264 -> 653, linux check clean (`6a240e15`); cli `main.rs` 1,106 -> 785 with `exit.rs`, `help_text.rs`, registration and dispatch stay (`170b3e23`); image-codec 1,000 -> 636, optimize 804 -> 705, structure `docx.rs` 801 -> 611, xfa `layout.rs` 801 -> 619, all six worker-B baseline deletions (`d1503a93`).
+- **Verification (merged tree):** clippy workspace all-targets all-features `-D warnings` clean; rustfmt clean; 10,022 tests passed, 0 failed (16 touched crates incl. core and cli, all features); all gates green; public API unchanged (only same-type path spellings). CLI A/B `ee727c8e` vs branch: 164/164 (A, weighted to save / optimize / redact / ce dimensions) and 126/126 (B) byte-identical.
+- **Delivered:** tools + crates, behaviour-neutral. `FEATURES.md`: no row edited; `xc: none "behaviour-neutral file and type splits"`. `Pass 961.0` stays OPEN.
+
 ### Pass 959.0 — `EditSession`'s 81 private helpers become free functions; structure gate gains `--past-tests` — SHIPPED commits `0864c95b` + `70037235` (branch `p959` from `00129a39`), merge on p946 after `00129a39`, 2026-12-26 (2020th filing; decision 236 follow-up; core + tools, behaviour-neutral)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2019th filing. No decision minted.
@@ -1114,16 +1123,9 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2020th filing; NEWEST): `Pass 959.0` SHIPPED (commits `0864c95b`, `70037235`, merge on p946 after `00129a39`); in flight: none; `Pass 960.0` and `Pass 961.0` filed OPEN (below); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2021st filing; NEWEST): `Pass 960.0` SHIPPED (merges on p946 after `ee727c8e`; honest counting is now the only gate mode); in flight: none; `Pass 961.0` stays OPEN (below); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
-
-### Pass 960.0 — pay down the debt `--past-tests` reveals; make honest counting the default (OPEN, 2020th filing; tools + several crates, behaviour-neutral)
-
-Opened by `959.0`. Grep-checked: `960.0` unused before filing.
-- **Scope:** (1) pay down the 22 new + 71 grown structure entries, `CmykBuffer` (55), `Ctx` (67), `EditableTextModel` (55), and the duplicated `pdfcer-preflight` `with_clause` (`pdfa/mod.rs`, `pdfx/mod.rs`); (2) make `--past-tests` counting the default; (3) count `*_tests.rs` files pulled in by `#[cfg(test)] mod` as test code (about 150 files are counted as production today).
-- **Accept when:** the default gate run is honest and green; the baseline only shrinks; A/B identical. Each cut is split by responsibility, not by line count.
-- **Cross-cutting:** `xc: none "internal moves, behaviour-neutral"`. `FEATURES.md`: no box changes.
 
 ### Pass 961.0 — decision 236 <= 49: move about 14 public `EditSession` accessors behind feature handles (OPEN, 2020th filing; core, breaking for the GUI)
 
