@@ -124,9 +124,11 @@ use crate::device_clip::{FitMask, FitPaint};
 mod clip_rect;
 mod coverage;
 mod degenerate;
+mod fill_stroke;
 mod shading_record;
 mod soft_mask;
 mod tiling;
+mod traced;
 mod windows;
 
 use std::collections::{BTreeMap, HashMap};
@@ -9675,27 +9677,7 @@ impl<'a> Interpreter<'a> {
         // `trace_paths`), before painting, using the SAME `path`/`ctm` the
         // renderer is about to draw. `None` in ordinary rendering.
         if let Some(trace) = self.trace.as_mut() {
-            let mut nodes = Vec::new();
-            for seg in path.segments() {
-                nodes.push(match seg {
-                    tiny_skia::PathSegment::MoveTo(p) => TracedNode::Move(p.x, p.y),
-                    tiny_skia::PathSegment::LineTo(p) => TracedNode::Line(p.x, p.y),
-                    tiny_skia::PathSegment::CubicTo(a, b, c) => {
-                        TracedNode::Cubic(a.x, a.y, b.x, b.y, c.x, c.y)
-                    }
-                    // A PDF content stream never emits a quadratic; if a
-                    // future path source ever did, lower it to its
-                    // endpoint so the anchor cross-check still holds.
-                    tiny_skia::PathSegment::QuadTo(_, p) => TracedNode::Line(p.x, p.y),
-                    tiny_skia::PathSegment::Close => TracedNode::Close,
-                });
-            }
-            trace.push(TracedPath {
-                nodes,
-                ctm,
-                fill,
-                stroke,
-            });
+            trace.push(traced::traced_path(&path, ctm, fill, stroke));
         }
 
         let (path, stroke) = degenerate::strokable(path, stroke, self.gs.current.line_cap);
@@ -9783,6 +9765,8 @@ impl<'a> Interpreter<'a> {
         let mut overprint_stroke_pending = false;
         // Deferred to after the `clip` borrow ends — see below.
         let mut pattern_fill: Option<FillRule> = None;
+        // §11.7.4.4: a translucent or blending `B` is one knockout object.
+        let mut stroke_done = false;
         if !skip_paint
             && fill
             && let Some(rule) = fill_rule
@@ -9802,7 +9786,14 @@ impl<'a> Interpreter<'a> {
                         self.gs.current.fill_alpha,
                         self.gs.current.blend_mode,
                     );
-                    canvas.fill(&path, &paint, rule, ctm, clip);
+                    if stroke && !overprint_stroke {
+                        stroke_done = fill_stroke::knockout_pair(
+                            self, canvas, &path, &paint, rule, ctm, clip,
+                        );
+                    }
+                    if !stroke_done {
+                        canvas.fill(&path, &paint, rule, ctm, clip);
+                    }
                 }
             } else {
                 // `paints` is false for a Pattern space as well as for
@@ -9817,7 +9808,7 @@ impl<'a> Interpreter<'a> {
         // A solid stroke over a pattern fill waits for the deferred fill
         // (Table 60: `B` fills, then strokes).
         let mut solid_stroke_after_pattern = false;
-        if !skip_paint && stroke && self.color.paints(true) {
+        if !skip_paint && stroke && !stroke_done && self.color.paints(true) {
             if overprint_stroke {
                 overprint_stroke_pending = true;
             } else if nonsep.is_some() {

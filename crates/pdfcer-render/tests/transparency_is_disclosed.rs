@@ -1172,3 +1172,49 @@ stream
         "a NON-isolated group's contents see the page, so the red screens against blue: expected magenta, got ({nr}, {ng}, {nb})"
     );
 }
+
+/// §11.7.4.4: `B` under a translucent stroke is one knockout object, so the
+/// stroke composites with the page beneath, not with its own fill.
+#[test]
+fn a_translucent_fill_and_stroke_knocks_out_the_fill_beneath_the_stroke() {
+    fn centre(stroke_alpha: &str) -> [u8; 3] {
+        let content = "0.94118 0.86275 0.23529 rg 0 0 200 200 re f /GS gs \
+                       0.11765 0.23529 0.78431 rg 0.86275 0.23529 0.35294 RG \
+                       400 w -2000 -2000 2180 4200 re B";
+        let gs = format!("<< /CA {stroke_alpha} /ca 0.9 >>");
+        let bytes = build(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (
+                2,
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>",
+            ),
+            (
+                3,
+                &format!(
+                    "<< /Type /Page /Parent 2 0 R /Contents 4 0 R \
+                     /Resources << /ExtGState << /GS {gs} >> >> >>"
+                ),
+            ),
+            (
+                4,
+                &format!(
+                    "<< /Length {} >>\nstream\n{content}\nendstream",
+                    content.len() + 1
+                ),
+            ),
+        ]);
+        let px = render(bytes)
+            .pixmap
+            .pixel(100, 100)
+            .expect("in bounds")
+            .demultiply();
+        [px.red(), px.green(), px.blue()]
+    }
+    let near = |got: [u8; 3], want: [u8; 3]| got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 2);
+    // 0.6 × background + 0.4 × stroke; no trace of the blue fill.
+    let got = centre("0.4");
+    assert!(near(got, [232, 156, 72]), "{got:?}");
+    // An opaque stroke takes the ordinary path and is the stroke colour.
+    let got = centre("1");
+    assert!(near(got, [220, 60, 90]), "{got:?}");
+}
