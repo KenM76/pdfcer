@@ -10,7 +10,7 @@ impl EditSession {
     /// Moved: [`OptimizeMut::optimize_to_budget`](crate::edit::OptimizeMut).
     #[deprecated(
         since = "0.202.0",
-        note = "use session.optimize_mut().optimize_to_budget(..); forwarder: gui"
+        note = "use session.output_mut().optimize().optimize_to_budget(..); forwarder: gui"
     )]
     pub fn optimize_to_budget(
         &mut self,
@@ -18,7 +18,8 @@ impl EditSession {
         max_bytes: u64,
         options: &SaveOptions,
     ) -> Result<BudgetFit, BudgetError> {
-        self.optimize_mut()
+        self.output_mut()
+            .optimize()
             .optimize_to_budget(settings, max_bytes, options)
     }
 }

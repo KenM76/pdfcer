@@ -35,6 +35,26 @@ impl EditSession {
     }
 }
 
+impl<'a> Output<'a> {
+    /// The read-only optimize verbs.
+    #[must_use]
+    pub const fn optimize(self) -> OptimizeView<'a> {
+        OptimizeView::new(self.session)
+    }
+}
+
+impl<'a> OutputMut<'a> {
+    /// The PDF/A conversion verbs.
+    pub const fn pdfa(self) -> PdfaMut<'a> {
+        PdfaMut::new(self.session)
+    }
+
+    /// The mutating optimize verbs.
+    pub const fn optimize(self) -> OptimizeMut<'a> {
+        OptimizeMut::new(self.session)
+    }
+}
+
 impl EditSession {
     /// Deprecated: use `session.output().set_encryption(..)`.
     #[deprecated(

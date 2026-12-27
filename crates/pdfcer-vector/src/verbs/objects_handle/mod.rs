@@ -90,4 +90,9 @@ impl<'a, H> ObjectsMut<'a, H> {
     pub const fn new(session: &'a mut H) -> Self {
         Self { session }
     }
+
+    /// The path node edits over the same session.
+    pub const fn nodes(self) -> super::node_handle::NodesMut<'a, H> {
+        super::node_handle::NodesMut::new(self.session)
+    }
 }

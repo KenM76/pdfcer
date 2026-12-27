@@ -10,7 +10,7 @@ use pdfcer_threed::verbs;
 /// Mutating 3D-model verbs; the type lives in `pdfcer_threed::verbs`.
 pub type ThreeDMut<'a> = verbs::ThreeDMut<'a, EditSession>;
 
-impl EditSession {
+impl<'a> AnnotationsMut<'a> {
     /// The 3D-model verbs.
     ///
     /// # Examples
@@ -24,7 +24,7 @@ impl EditSession {
     /// let mut session = EditSession::new(doc);
     /// let rect = Rect { llx: 72.0, lly: 400.0, urx: 372.0, ury: 700.0 };
     /// let outcome =
-    ///     session.three_d_mut().add_3d_annotation(0, &ThreeDSpec::new(rect, prc)?, &MarkupOptions::default())?;
+    ///     session.annotations_mut().three_d().add_3d_annotation(0, &ThreeDSpec::new(rect, prc)?, &MarkupOptions::default())?;
     /// if let ThreeDPoster::Placeholder(why) = &outcome.poster {
     ///     println!("placeholder poster: {why}");
     /// }
@@ -39,7 +39,7 @@ impl EditSession {
     /// # fn demo(session: &mut EditSession, annot: ObjId, png: &[u8])
     /// #     -> Result<(), Box<dyn std::error::Error>> {
     /// let image = image_import::import(png)?;
-    /// let outcome = session.three_d_mut().set_3d_poster(0, annot, &image)?;
+    /// let outcome = session.annotations_mut().three_d().set_3d_poster(0, annot, &image)?;
     /// assert_eq!(outcome.annot_id, annot);
     /// # Ok(())
     /// # }
@@ -51,7 +51,7 @@ impl EditSession {
     /// # use pdfcer_threed::ThreeDSpec;
     /// # use pdfcer_threed::ThreeDLighting;
     /// # fn demo(session: &mut EditSession, annot: ObjId, spec: &ThreeDSpec) -> Result<(), Box<dyn std::error::Error>> {
-    /// if let Some(opened) = session.three_d_mut().set_3d_opening_view(0, annot, spec, None, true)? {
+    /// if let Some(opened) = session.annotations_mut().three_d().set_3d_opening_view(0, annot, spec, None, true)? {
     ///     assert_eq!(opened.lighting, ThreeDLighting::Cad);
     ///     println!("note: {}", opened.disclosure());
     /// }
@@ -67,12 +67,23 @@ impl EditSession {
     /// let back = ThreeDSavedView::new("Back", [1., 0., 0., 0., 0., 1., 0., -1., 0., 0., 5., 0.])
     ///     .with_orbit_distance(5.0)
     ///     .with_perspective(30.0);
-    /// let outcome = session.three_d_mut().set_3d_views(0, annot, &[back], Some(0))?;
+    /// let outcome = session.annotations_mut().three_d().set_3d_views(0, annot, &[back], Some(0))?;
     /// assert_eq!(outcome.views_after, 1);
     /// # Ok(())
     /// # }
     /// ```
-    pub const fn three_d_mut(&mut self) -> ThreeDMut<'_> {
-        ThreeDMut::new(self)
+    pub const fn three_d(self) -> ThreeDMut<'a> {
+        ThreeDMut::new(self.inner.session)
+    }
+}
+
+impl EditSession {
+    /// Deprecated: use `session.annotations_mut().three_d()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.annotations_mut().three_d(); forwarder: gui"
+    )]
+    pub fn three_d_mut(&mut self) -> ThreeDMut<'_> {
+        self.annotations_mut().three_d()
     }
 }

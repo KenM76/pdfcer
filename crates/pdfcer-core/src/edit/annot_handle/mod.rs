@@ -1,6 +1,7 @@
 //! The annotation feature handle: every markup and annotation verb, reached
 //! as `session.annotations()` (queries) or `session.annotations_mut()` (edits),
-//! and the reshape verbs as `session.annotation_shapes[_mut]()`.
+//! the reshape verbs as `session.annotations[_mut]().shapes()`, and the 3D verbs as
+//! `session.annotations_mut().three_d()`.
 
 mod host;
 
@@ -38,7 +39,7 @@ impl std::ops::DerefMut for AnnotationsMut<'_> {
 /// Read-only reshape previews for markup and ink annotations; the type lives
 /// in `pdfcer_vector::verbs::shape_handle`.
 ///
-/// A `Copy` borrow; obtain it with [`EditSession::annotation_shapes`].
+/// A `Copy` borrow; obtain it with `session.annotations().shapes()`.
 pub type AnnotationShapes<'a> = shape_handle::AnnotationShapes<'a, EditSession>;
 
 /// Reshape edits on markup vertices and ink strokes: each verb commits one
@@ -64,13 +65,28 @@ impl EditSession {
         }
     }
 
-    /// The reshape previews of this session.
+    /// Deprecated: use `session.annotations().shapes()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.annotations().shapes(); forwarder: gui"
+    )]
     pub fn annotation_shapes(&self) -> AnnotationShapes<'_> {
-        AnnotationShapes::new(self)
+        self.annotations().shapes()
     }
 
-    /// The reshape edits of this session.
+    /// Deprecated: use `session.annotations_mut().shapes()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.annotations_mut().shapes(); forwarder: gui"
+    )]
     pub fn annotation_shapes_mut(&mut self) -> AnnotationShapesMut<'_> {
-        AnnotationShapesMut::new(self)
+        self.annotations_mut().shapes()
+    }
+}
+
+impl<'a> AnnotationsMut<'a> {
+    /// The reshape edits of this session.
+    pub fn shapes(self) -> AnnotationShapesMut<'a> {
+        AnnotationShapesMut::new(self.inner.session)
     }
 }

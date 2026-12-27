@@ -16,28 +16,32 @@ use pdfcer_print_ready::InkHost as _;
 pub type PdfaMut<'a> = pdfcer_pdfa_convert::PdfaMut<'a, EditSession>;
 
 impl EditSession {
-    /// The PDF/A conversion verbs.
+    /// Deprecated: use `session.output_mut().pdfa()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().pdfa(); forwarder: gui"
+    )]
     pub const fn pdfa_mut(&mut self) -> PdfaMut<'_> {
-        PdfaMut::new(self)
+        self.output_mut().pdfa()
     }
 
     /// Moved: [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut).
     #[deprecated(
         since = "0.202.0",
-        note = "use session.pdfa_mut().convert_to_pdfa(..); forwarder: gui"
+        note = "use session.output_mut().pdfa().convert_to_pdfa(..); forwarder: gui"
     )]
     pub fn convert_to_pdfa(
         &mut self,
         level: PdfaLevel,
         conversion: &PdfaConversion,
     ) -> Result<PdfaConversionReport, EditError> {
-        self.pdfa_mut().convert_to_pdfa(level, conversion)
+        self.output_mut().pdfa().convert_to_pdfa(level, conversion)
     }
 
     /// Moved: [`PdfaMut::convert_to_pdfa_using`](crate::edit::PdfaMut).
     #[deprecated(
         since = "0.202.0",
-        note = "use session.pdfa_mut().convert_to_pdfa_using(..); forwarder: gui"
+        note = "use session.output_mut().pdfa().convert_to_pdfa_using(..); forwarder: gui"
     )]
     pub fn convert_to_pdfa_using(
         &mut self,
@@ -45,7 +49,8 @@ impl EditSession {
         conversion: &PdfaConversion,
         engines: PdfaEngines<'_>,
     ) -> Result<PdfaConversionReport, EditError> {
-        self.pdfa_mut()
+        self.output_mut()
+            .pdfa()
             .convert_to_pdfa_using(level, conversion, engines)
     }
 }

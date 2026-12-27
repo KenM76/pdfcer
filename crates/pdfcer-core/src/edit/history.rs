@@ -1,8 +1,119 @@
-//! Undo/redo, the history accessors and the command-commit path.
+//! The history handles of an [`EditSession`]: `session.history()` asks about
+//! undo/redo and unsaved state, `session.history_mut()` undoes, redoes and
+//! folds commands; plus the command-commit path.
 
 use super::*;
 
+/// History queries of an [`EditSession`] that leave it unchanged; from
+/// [`EditSession::history`].
+#[derive(Debug, Clone, Copy)]
+pub struct History<'a> {
+    pub(super) session: &'a EditSession,
+}
+
+/// History edits of an [`EditSession`]: undo, redo and command folding; from
+/// [`EditSession::history_mut`].
+#[derive(Debug)]
+pub struct HistoryMut<'a> {
+    pub(super) session: &'a mut EditSession,
+}
+
 impl EditSession {
+    /// The history queries of this session.
+    pub const fn history(&self) -> History<'_> {
+        History { session: self }
+    }
+
+    /// Undo, redo and command folding on this session.
+    pub const fn history_mut(&mut self) -> HistoryMut<'_> {
+        HistoryMut { session: self }
+    }
+}
+
+impl EditSession {
+    /// Deprecated: use `session.history().is_modified()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history().is_modified(); forwarder: gui"
+    )]
+    pub fn is_modified(&self) -> bool {
+        self.history().is_modified()
+    }
+
+    /// Deprecated: use `session.history().can_undo()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history().can_undo(); forwarder: gui"
+    )]
+    pub fn can_undo(&self) -> bool {
+        self.history().can_undo()
+    }
+
+    /// Deprecated: use `session.history().can_redo()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history().can_redo(); forwarder: gui"
+    )]
+    pub fn can_redo(&self) -> bool {
+        self.history().can_redo()
+    }
+
+    /// Deprecated: use `session.history_mut().undo()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history_mut().undo(); forwarder: gui"
+    )]
+    pub fn undo(&mut self) -> Option<CommandKind> {
+        self.history_mut().undo()
+    }
+
+    /// Deprecated: use `session.history_mut().redo()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history_mut().redo(); forwarder: gui"
+    )]
+    pub fn redo(&mut self) -> Option<CommandKind> {
+        self.history_mut().redo()
+    }
+
+    /// Deprecated: use `session.history().undo_depth()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history().undo_depth(); forwarder: gui"
+    )]
+    pub fn undo_depth(&self) -> usize {
+        self.history().undo_depth()
+    }
+
+    /// Deprecated: use `session.history().changes_structure()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history().changes_structure(); forwarder: gui"
+    )]
+    pub fn changes_structure(&self) -> bool {
+        self.history().changes_structure()
+    }
+
+    /// Deprecated: use `session.history_mut().coalesce_last(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history_mut().coalesce_last(..); forwarder: gui"
+    )]
+    pub fn coalesce_last(&mut self, count: usize, kind: CommandKind) -> bool {
+        self.history_mut().coalesce_last(count, kind)
+    }
+
+    /// Deprecated: use `session.history_mut().coalesce_last_same(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.history_mut().coalesce_last_same(..); forwarder: gui"
+    )]
+    pub fn coalesce_last_same(&mut self, count: usize, kind: CommandKind) -> bool {
+        self.history_mut().coalesce_last_same(count, kind)
+    }
+}
+
+impl History<'_> {
     /// Whether anything currently differs from the base revision.
     ///
     /// Asks the same question [`EditSession::dirty_set`] does, so a
@@ -11,21 +122,42 @@ impl EditSession {
     /// `false`.
     #[must_use]
     pub fn is_modified(&self) -> bool {
-        !self.revision().dirty_set().is_empty()
+        !self.session.revision().dirty_set().is_empty()
     }
 
     /// Whether there is a command to undo.
     #[must_use]
     pub fn can_undo(&self) -> bool {
-        !self.core.undo.is_empty()
+        !self.session.core.undo.is_empty()
     }
 
     /// Whether there is a command to redo.
     #[must_use]
     pub fn can_redo(&self) -> bool {
-        !self.core.redo.is_empty()
+        !self.session.core.redo.is_empty()
     }
 
+    /// How many commands are currently undoable (bounded by
+    /// [`MAX_UNDO_DEPTH`]).
+    #[must_use]
+    pub fn undo_depth(&self) -> usize {
+        self.session.core.undo.len()
+    }
+
+    /// Whether the unsaved edits include a **structural** change — a page
+    /// added, removed, or moved.
+    ///
+    /// Computed from the page tree rather than from the command history,
+    /// for the same reason [`EditSession::dirty_set`] is: an edit that
+    /// has been undone is not a change, and asking history would say it
+    /// was.
+    #[must_use]
+    pub fn changes_structure(&self) -> bool {
+        pdfcer_session::save::changes_structure(&self.session.core)
+    }
+}
+
+impl HistoryMut<'_> {
     /// Undo the most recent command, returning what was undone.
     ///
     /// Restores each write's recorded `before` value; a `None` before
@@ -33,19 +165,12 @@ impl EditSession {
     /// restores read-through to the base or — for a created object —
     /// makes it not exist again. The loop is [`pdfcer_session::apply::undo`].
     pub fn undo(&mut self) -> Option<CommandKind> {
-        apply::undo(self)
+        apply::undo(self.session)
     }
 
     /// Redo the most recently undone command, returning what was redone.
     pub fn redo(&mut self) -> Option<CommandKind> {
-        apply::redo(self)
-    }
-
-    /// How many commands are currently undoable (bounded by
-    /// [`MAX_UNDO_DEPTH`]).
-    #[must_use]
-    pub fn undo_depth(&self) -> usize {
-        self.core.undo.len()
+        apply::redo(self.session)
     }
 
     /// Fold the last `count` committed commands into **one undo entry**
@@ -125,19 +250,7 @@ impl EditSession {
     /// - Fold **immediately** after the verbs, before anything else can push a
     ///   command. There is no handle identifying which commands are yours.
     pub fn coalesce_last(&mut self, count: usize, kind: CommandKind) -> bool {
-        fold::coalesce(self, count, kind)
-    }
-
-    /// Whether the unsaved edits include a **structural** change — a page
-    /// added, removed, or moved.
-    ///
-    /// Computed from the page tree rather than from the command history,
-    /// for the same reason [`EditSession::dirty_set`] is: an edit that
-    /// has been undone is not a change, and asking history would say it
-    /// was.
-    #[must_use]
-    pub fn changes_structure(&self) -> bool {
-        pdfcer_session::save::changes_structure(&self.core)
+        fold::coalesce(self.session, count, kind)
     }
 }
 
