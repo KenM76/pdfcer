@@ -12,7 +12,7 @@ use pdfcer_model::page_tree::{Page, PageTreeError};
 use pdfcer_model::span::ByteSpan;
 
 /// Merge every run of image strips on `page` as the run now holds it;
-/// see [`merge_fragments::merge_page_fragments`].
+/// see `merge_fragments::merge_page_fragments`.
 impl FragmentHost for EditSession {
     type Error = EditError;
 
