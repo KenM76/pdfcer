@@ -62,6 +62,8 @@ use crate::lexer::{LexError, Lexer, Token, TokenKind, is_regular};
 use crate::object::{Dict, IndirectObject, Name, ObjId, Object, Provenance, Stream};
 use crate::span::ByteSpan;
 
+mod dict_keys;
+
 /// Maximum container (array/dictionary) nesting depth.
 ///
 /// pdfcer policy (ARCHITECTURE.md §10): ISO 32000-1 does not bound
@@ -695,12 +697,13 @@ impl<'a> Parser<'a> {
     /// corpus evidence, per the module's failure philosophy).
     fn parse_dict_body(&mut self, depth: usize) -> Result<Dict, ParseError> {
         let mut dict = Dict::new();
+        let mut keys = dict_keys::KeyIndex::default();
         loop {
             let tok = self.expect_any()?;
             match tok.kind {
                 TokenKind::DictClose => return Ok(dict),
                 TokenKind::Name(key) => {
-                    let existing = dict.0.iter().position(|(k, _)| k.as_bytes() == key);
+                    let existing = keys.position(&dict, &key);
                     if existing.is_some() && self.duplicate_key_policy == DuplicateKeyPolicy::Refuse
                     {
                         return Err(ParseError::new(
@@ -715,14 +718,10 @@ impl<'a> Parser<'a> {
                     match existing
                         .filter(|_| self.duplicate_key_policy != DuplicateKeyPolicy::KeepFirst)
                     {
-                        // REPLACED IN PLACE, not pushed and shadowed. `Dict`
-                        // is an ordered Vec whose lookup takes the FIRST match,
-                        // so appending a second entry would keep the earlier
-                        // value winning while the later one sat in the file's
-                        // serialisation — a document that reads one way and
-                        // round-trips another. Overwriting the slot keeps the
-                        // key in its original position, which is also what a
-                        // minimal-diff re-emission wants.
+                        // REPLACED IN PLACE, not pushed and shadowed: `Dict`
+                        // lookup takes the FIRST match, so a second entry would
+                        // read one way and round-trip another. Overwriting the
+                        // slot keeps the key's position (minimal-diff).
                         Some(at) => {
                             if let Some(slot) = dict.0.get_mut(at) {
                                 self.duplicate_keys.push(DuplicateKeyRecord {
@@ -744,6 +743,7 @@ impl<'a> Parser<'a> {
                                     discarded: value,
                                 });
                             } else {
+                                keys.pushed(&key, dict.0.len());
                                 dict.0.push((Name(key), value));
                             }
                         }
@@ -1525,5 +1525,38 @@ endobj
             .parse_indirect_object(&mut no_lengths)
             .unwrap_err();
         assert_eq!(e.kind, ParseErrorKind::MissingEndobj);
+    }
+
+    /// A dictionary of 200,000 keys parses in linear time, and duplicates
+    /// that arrive after the key index is built resolve exactly as small
+    /// dictionaries do: last wins in place, first wins, or refusal.
+    #[test]
+    fn wide_dictionary_is_linear_and_keeps_duplicate_semantics() {
+        const N: usize = 200_000;
+        let mut src = b"<<".to_vec();
+        for k in 0..N {
+            src.extend_from_slice(format!(" /K{k} {k}").as_bytes());
+        }
+        src.extend_from_slice(b" /K40 -1 /K7 -2 >>");
+        let parse = |policy| {
+            Parser::at(&src, 0)
+                .with_duplicate_key_policy(policy)
+                .parse_object()
+        };
+        let t = std::time::Instant::now();
+        let Ok(Object::Dict(last)) = parse(DuplicateKeyPolicy::KeepLast) else {
+            panic!("KeepLast must parse");
+        };
+        assert!(t.elapsed() < std::time::Duration::from_secs(20));
+        assert_eq!(last.0.len(), N);
+        assert_eq!(last.0[40], (Name::from(b"K40"), Object::Integer(-1)));
+        assert_eq!(last.get(b"K7"), Some(&Object::Integer(-2)));
+        assert_eq!(last.get(b"K199999"), Some(&Object::Integer(199_999)));
+        let Ok(Object::Dict(first)) = parse(DuplicateKeyPolicy::KeepFirst) else {
+            panic!("KeepFirst must parse");
+        };
+        assert_eq!(first.get(b"K40"), Some(&Object::Integer(40)));
+        let e = parse(DuplicateKeyPolicy::Refuse).unwrap_err();
+        assert_eq!(e.kind, ParseErrorKind::DuplicateDictKey);
     }
 }
