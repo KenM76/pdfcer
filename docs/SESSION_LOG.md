@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2018th filing) — `Pass 958.0` filed OPEN (decision 236 facade thinning)
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 958.0` filed under *Next up*, in flight: a worker delivers on branch `p958` from `73ffa47a`. The last live inherent `EditSession` verbs move to feature handles: OCR layer x3 (`add_ocr_layer`, `find_ocr_layers`, `remove_ocr_layer`) onto `text_mut()` / `text()`; `set_info_field` / `set_info_entry` onto an existing handle (worker chooses, justifies); the eight prepress verbs onto a handle backed by `pdfcer-prepress` / `pdfcer-print-ready` / `pdfcer-ink` (new accessor pair only if the 49-method budget holds after `947.x`). Old methods stay `#[deprecated]` forwarders until the GUI replies; `to_incremental_bytes` / `to_full_bytes` stay.
+- Operator speed mode (Ken, 2026-12-25): bigger, less-checked batches; merge-time gates and redaction care stay. Behaviour-neutral: CLI A/B byte-identical, no `EditError` change, undo unchanged. `xc: none`. GUI migration note to `D:\Dev\FeatureRequests\pdfcer-gui\` before the merge is pushed.
+- Edited: `ROADMAP.md` (head, new Next up item), `NEXT_SESSION.md` (in-flight line), this log. `FEATURES.md`: no change. Decisions: none (next free 237; next Pass `959.0`).
+
+**For next session:** on delivery, ship `958.0`; write the GUI migration note first.
+
 ## 2026-12-26 (2017th filing) — `Pass 957.0` shipped (pdfcraft `X189` + `X190`)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

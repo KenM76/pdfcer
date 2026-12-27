@@ -1088,9 +1088,24 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2017th filing; NEWEST): `Pass 957.0` SHIPPED (merge `957ee6ac`); `v0.202.0` is the latest release; no release in flight. Next: resume the `EditSession` facade crating (decision 236); `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `958.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2018th filing; NEWEST): `Pass 958.0` filed OPEN, IN FLIGHT on branch `p958` (worker, from `73ffa47a`); `Pass 957.0` SHIPPED (merge `957ee6ac`); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `959.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
+
+### Pass 958.0 — the last live inherent verbs leave `EditSession` for feature handles (decision 236 item 2; OPEN, 2018th filing; core + cli, behaviour-neutral)
+
+Operator, Ken, 2026-12-25 (speed mode): bigger, less-checked batches; merge-time gates and redaction care stay. Worker on branch `p958` from `73ffa47a`. Grep-checked: `958.0` unused before filing.
+
+- **Scope (receiver change only):**
+  - **OCR layer, 3 verbs:** `add_ocr_layer`, `find_ocr_layers`, `remove_ocr_layer` move onto `text_mut()` / `text()` (decision 236 item 2).
+  - **Info dictionary, 2 verbs:** `set_info_field`, `set_info_entry` move onto an existing handle; the worker chooses the handle and justifies it in the commit message.
+  - **Prepress, 8 verbs:** `convert_colours`, `flatten_transparency`, `fix_hairlines`, `spot_to_process`, `decorate_for_print`, `decorated_for_print`, `to_print_ready_bytes`, `to_print_ready_bytes_with_layers` move onto a handle backed by `pdfcer-prepress` / `pdfcer-print-ready` / `pdfcer-ink`. A NEW accessor pair is added only if the 49-method `EditSession` budget still holds after `947.x`; otherwise the worker picks an existing handle and says why.
+  - **Stay on `EditSession`:** `to_incremental_bytes`, `to_full_bytes`.
+- **Old methods:** stay as `#[deprecated]` forwarders until the GUI replies (`947.x`); not deleted here. CLI callers move to the new paths.
+- **GUI:** migration note goes to `D:\Dev\FeatureRequests\pdfcer-gui\` BEFORE the merge is pushed (same convention as `X166`).
+- **API effect:** additive plus deprecations; no `EditError` change; undo unchanged.
+- **Accept when:** CLI A/B byte-identical; public-API diff is additions plus `#[deprecated]` only; `error_variant_identity` still passes; `check-crate-layering.py` reports no new edge (or the one new edge is named); wasm32 `cargo check` on core and render; `cargo tree -p pdfcer-core` / `-p pdfcer-render` show no GUI deps; full gates green.
+- **Cross-cutting:** `xc: none "receiver change only, behaviour-neutral"`. `FEATURES.md`: no box changes.
 
 
 ### Pass 945.x scope reference (shared by `945.3`-`945.5`; all shipped)
