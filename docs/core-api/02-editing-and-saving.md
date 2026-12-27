@@ -18,7 +18,7 @@ answers *"I want to do X — what do I call, in what order, and what will bite m
 | **Date** | 2026-08-29 |
 | **Verified against** | `5c37c7c` (`git rev-parse --short HEAD`) — *"he gave no reason" was a claim, and it has been corrected* |
 | **Primary subject** | `crates/pdfcer-core/src/edit.rs` (35655) |
-| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 178 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
+| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 180 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
 | **Does NOT cover** | Document loading and the read-only object model → **`01-reading-and-model.md`**. Per-feature capability guides (ce dimensions, forms, annotations, redaction, OCR, printing) → **`03-capabilities.md`**. This document covers the *session mechanics* those features flow through; part 3 covers the features. |
 | **Terminology** | Project rule 15. **ce dimensions** = the dimension objects pdfcer authors (a measurement annotation per `pdfcer_dimension::annot_form` + baked `/AP` + `/PieceInfo` sidecar). **pdf dimensions** = dimensions already present in the page content, exported by CAD. Never bare "dimension". This document only concerns ce dimensions. |
 
@@ -101,9 +101,9 @@ one more command on the same stack (§11.3), never a second undo system.
 
 ---
 
-## 1. Verb index — all 178 public `EditSession` methods
+## 1. Verb index — all 180 public `EditSession` methods
 
-**Count: 178.** Established by brace-matched extraction of the
+**Count: 180.** Established by brace-matched extraction of the
 `impl EditSession` blocks in `edit.rs` and its `edit/` child modules, matching `pub fn` / `pub const fn`, and checked
 on every run by `tools/check-core-api-verbs.py` — which is what caught this
 figure at 120 when `add_outline_item` landed, and caught it again at 227 when
@@ -182,19 +182,19 @@ Read the columns as: **I want to…** → **call this** → **returns / what tha
 | I want to… | Call | Returns |
 |---|---|---|
 | Compute what a save would write | `dirty_set(&self) -> DirtySet` | Structural diff vs base, **right now**. Never consults history. |
-| Show an "unsaved changes" indicator | `is_modified(&self) -> bool` | `!self.dirty_set().is_empty()`. Cannot disagree with the writer. |
+| Show an "unsaved changes" indicator | `history().is_modified(&self) -> bool` | `!self.dirty_set().is_empty()`. Cannot disagree with the writer. |
 
 ### 1.4 Undo / redo (12)
 
 | I want to… | Call | Returns |
 |---|---|---|
-| Enable/disable the Undo control | `can_undo(&self) -> bool` | |
-| Enable/disable the Redo control | `can_redo(&self) -> bool` | |
+| Enable/disable the Undo control | `history().can_undo(&self) -> bool` | |
+| Enable/disable the Redo control | `history().can_redo(&self) -> bool` | |
 | Label the Undo control | `undo_kind(&self) -> Option<CommandKind>` | Peeks; does not undo. |
 | Label the Redo control | `redo_kind(&self) -> Option<CommandKind>` | |
-| Undo | `undo(&mut self) -> Option<CommandKind>` | What was undone. `None` ⇒ stack empty. |
-| Redo | `redo(&mut self) -> Option<CommandKind>` | What was redone. |
-| Show history depth | `undo_depth(&self) -> usize` | Bounded by `MAX_UNDO_DEPTH` = **256** (`pdfcer-session/src/apply.rs`). |
+| Undo | `history_mut().undo(&mut self) -> Option<CommandKind>` | What was undone. `None` ⇒ stack empty. |
+| Redo | `history_mut().redo(&mut self) -> Option<CommandKind>` | What was redone. |
+| Show history depth | `history().undo_depth(&self) -> usize` | Bounded by `MAX_UNDO_DEPTH` = **256** (`pdfcer-session/src/apply.rs`). |
 | Show redo depth | `redo_depth(&self) -> usize` | Emptied by any new edit. |
 | List the whole undo history | `undo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind>` | Newest first: item `n` (0-based) is reached by `n + 1` undos. The page each touched is not carried. |
 | List the whole redo history | `redo_kinds(&self) -> impl ExactSizeIterator<Item = CommandKind>` | Newest first, as `undo_kinds`. |
@@ -226,7 +226,7 @@ clear the undo stack or the dirty set, and none write to disk. **Detail: §5.5.*
 |---|---|---|
 | Ask what saving would do to signatures | `signature_impact_of_save(&self, mode: SaveMode) -> SignatureImpact` | `None` / `ByteRangePreserved` / `Invalidated`. Ask **immediately before Save**, not at edit time. |
 | Census the document's signatures | `signature_census(&self) -> SignatureCensus` | Counts + `/P` + `perms_enforced`. |
-| Ask whether pages were added/removed/moved | `changes_structure(&self) -> bool` | Computed from the page tree, not from history. |
+| Ask whether pages were added/removed/moved | `history().changes_structure(&self) -> bool` | Computed from the page tree, not from history. |
 
 ### 1.7 Document metadata (7)
 
@@ -1182,7 +1182,7 @@ is the CLI's sentence. Switch on the variant, never on the text. Variants:
 Node editing — `move_node(s)`, `move_handle`, `delete_node`,
 `delete_subpath`, `move_subpath`, `insert_node`, `convert_node`,
 `convert_segment`, `extend_path`, `open_subpath`, the `can_*` preflights and
-every `_in_form` twin — is called on `nodes_mut()` (`NodesMut<'_>`,
+every `_in_form` twin — is called on `objects_mut().nodes()` (`NodesMut<'_>`,
 exclusive borrow; there is no read handle). Object verbs — move, transform,
 delete, paint, stroke style, group/ungroup, restack, cut/paste,
 `page_objects` and their `_in_form` twins — are on `objects_mut()`
@@ -2133,9 +2133,9 @@ only creation verb whose successful result is a control that does not work"*
 | **Set a field's FORMAT script** | `set_field_format(&mut self, fqn, helper: Option<FormatHelper>) -> Result<FieldScriptChange, EditError>` | **`Pass 308.6`**, request `G024`. Writes `/AA` `/F` **and the paired `AF*_Keystroke` filter into `/AA` `/K`** — Acrobat's Format tab emits both, and a file with one is not one Acrobat authored. `None` clears both. Six `FormatHelper` variants; **no `&str` route**, so arbitrary JavaScript stays unrepresentable. Never touches `/V`: a format is display-only and a writer is a new chance to break that. Refuses any kind but a text field or a **combo** choice field — a LIST BOX carries none of the three. `FieldScriptChange::replaced` classifies what was displaced. |
 | **Set a field's VALIDATE script** | `set_field_validation(&mut self, fqn, helper: Option<AdvisoryHelper>) -> Result<FieldScriptChange, EditError>` | **`Pass 308.6`.** Writes `/AA` `/V`. Only `AdvisoryHelper::RangeValidate` is authorable — a `Keystroke` is **refused by name**, because the classifier keeps such a helper's name and discards its arguments, so re-emitting one would drop the filter while reporting success. ★ pdfcer writes a constraint it will not ENFORCE (decision 009 §6 makes validation advisory): it is authoring a rule for other readers, not starting to keep one. |
 | **Set a field's CALCULATE script** | `set_field_calculation(&mut self, fqn, helper: Option<CalcHelper>) -> Result<FieldScriptChange, EditError>` | **`Pass 308.6`.** Writes `/AA` `/C` **and the AcroForm `/CO` entry**, in ONE undoable command — a calculate action absent from `/CO` is one Acrobat will not run, a field that looks calculated everywhere and computes nothing. Set appends, clear prunes, and an emptied `/CO` is removed rather than left behind. `CalcOrderChange` reports position, count, and array created/removed. Appended at the end and disclosed; Acrobat's own ordering is documented as silently reordered, so there is no rule to match. Refuses an operand that names no field or names a grouping node, before writing anything. |
-| **Fold N commands into one undo entry** | `coalesce_last(&mut self, count, kind: CommandKind) -> bool` | **`Pass 212.0`, made public at pdfcer-gui's request.** Was private; `cut_field` already used it internally (`copy_field` + `delete_field` + `coalesce_last`). A shell gesture that needs TWO verbs -- place a button, then give it an action -- otherwise costs TWO undos, so `Ctrl+Z` leaves an inert button on the page. ★ **Check the return.** `false` means every change was applied and only the GROUPING failed (the stack was shorter than `count`); disclose that the gesture takes more than one undo rather than retrying. `count` counts commands YOU just pushed, most recent first -- overcounting folds an unrelated earlier edit in, and nothing guards that. Fold immediately, before anything else can push a command. `0` and `1` are no-ops returning `true`. |
+| **Fold N commands into one undo entry** | `history_mut().coalesce_last(&mut self, count, kind: CommandKind) -> bool` | **`Pass 212.0`, made public at pdfcer-gui's request.** Was private; `cut_field` already used it internally (`copy_field` + `delete_field` + `coalesce_last`). A shell gesture that needs TWO verbs -- place a button, then give it an action -- otherwise costs TWO undos, so `Ctrl+Z` leaves an inert button on the page. ★ **Check the return.** `false` means every change was applied and only the GROUPING failed (the stack was shorter than `count`); disclose that the gesture takes more than one undo rather than retrying. `count` counts commands YOU just pushed, most recent first -- overcounting folds an unrelated earlier edit in, and nothing guards that. Fold immediately, before anything else can push a command. `0` and `1` are no-ops returning `true`. |
 | **Mark the history before a gesture** | `checkpoint(&self) -> Checkpoint` | Request `G083`. Records the undo top, the redo stack (cloned) and a serial mark. `#[must_use]`; cheap except for the redo clone. Take it immediately before the gesture's first verb. |
-| **Fold a run of one verb into one undo entry** | `coalesce_last_same(&mut self, count, kind: CommandKind) -> bool` | `Pass 563.0` (G171). `coalesce_last`, but only when each of the last `count` entries is already `kind` (e.g. one `deskew_image` per page). Returns `false` with the undo stack **unchanged** when the stack is shorter than `count` or any of them is another kind, so an edit the operator made mid-run is never swallowed; disclose that the run takes more than one undo. Replaces an `undo_kinds().take(n)` pre-check. `0` returns `true`. `coalesce_last` itself still folds mixed kinds (a gesture of two verbs). |
+| **Fold a run of one verb into one undo entry** | `history_mut().coalesce_last_same(&mut self, count, kind: CommandKind) -> bool` | `Pass 563.0` (G171). `coalesce_last`, but only when each of the last `count` entries is already `kind` (e.g. one `deskew_image` per page). Returns `false` with the undo stack **unchanged** when the stack is shorter than `count` or any of them is another kind, so an edit the operator made mid-run is never swallowed; disclose that the run takes more than one undo. Replaces an `undo_kinds().take(n)` pre-check. `0` returns `true`. `coalesce_last` itself still folds mixed kinds (a gesture of two verbs). |
 | **Abandon a gesture that failed part-way** | `rollback(&mut self, checkpoint: Checkpoint) -> Result<Rollback, CheckpointError>` | Undoes every command pushed since the checkpoint **without putting it on Redo**, then restores the redo stack the first verb cleared — the document bytes and both stacks are as they were. Entries are found by serial, not depth, so it is right at full depth (up to 16 entries the depth bound evicted during the gesture are put back; `Rollback::history_lost` counts any beyond that) and after a `coalesce_last` fold inside the gesture (`Rollback::undone` counts entries, so a fold counts as one). Refuses, changing nothing: `ForeignSession`; `HistoryChanged` (an undo, redo-over or fold crossed the checkpoint); `GestureEvicted { evicted }` (the gesture pushed more than `MAX_UNDO_DEPTH` commands). ★ Replaces any "undo N times, then pop Redo N times" loop — that leaves Redo entries and is wrong at full depth. |
 | **Rotate one widget** | `rotate_widget(&mut self, fqn, index, degrees: i64) -> Result<WidgetRotation, EditError>` | ✅ **`/MK /R` + a REDRAWN appearance** (`Pass 177.0`). ⚠️ **COUNTERCLOCKWISE** — the page's `/Rotate` is the clockwise one. Multiples of 90 only, reduced into `[0, 360)` and the reduction reported. **`/Rect` does not move**; the appearance is redrawn into a `w`/`h`-swapped `/BBox` and stood upright by `/Matrix`. Rotating to `0` **removes** the key. Refuses a non-multiple of 90 with `WidgetRotationNotQuarterTurn`. |
 | Read an existing field's copyable properties | `field_defaults(&self, source: &str) -> Result<FieldDefaults, EditError>` | For `--defaults-from` / "copy style from". |
@@ -2482,7 +2482,7 @@ always errors.
 **The 3D verbs take a handle (decision 234, `Pass 805.0` step j).** The five
 3D-model rows above — `add_3d_annotation`, `set_3d_poster`, `set_3d_views`,
 `set_3d_view_measurements`, `set_3d_opening_view` — are called on
-`three_d_mut()` on the session, which returns `ThreeDMut<'_>` (exclusive borrow; no
+`annotations_mut().three_d()` on the session, which returns `ThreeDMut<'_>` (exclusive borrow; no
 feature gate). Every 3D verb mutates, so there is no read handle; the `_mut`
 name leaves `three_d()` free for one and collides with no existing
 `EditSession` method. Names, arguments, returns and errors are unchanged. The
@@ -5850,8 +5850,40 @@ as `#[deprecated]` forwarders until pdfcer-gui replies
 | `layers_mut(&mut self)` | `&mut` | layer edits, each one undo entry: `set_layer_properties`, `add_layer`, `delete_layer`, `flatten_layers`, `merge_layers`, `add_layer_folder`, `rename_layer_folder`, `delete_layer_folder`, `move_layer_node`, `set_objects_layer` |
 | `output(&self)` | `&` | save-time transforms that leave the session unchanged (`set_encryption`): `set_encryption` |
 | `output_mut(&mut self)` | `&mut` | encryption re-key and removal, PDF/UA language, tab order, title and identification: `set_permissions`, `remove_encryption`, `set_document_language`, `set_pdfua_tab_order`, `set_display_doc_title`, `write_pdfua_identification` |
+| `history(&self)` | `&` | undo/redo and unsaved-state queries (`Copy`): `is_modified`, `can_undo`, `can_redo`, `undo_depth`, `changes_structure` |
+| `history_mut(&mut self)` | `&mut` | undo, redo and command folding: `undo`, `redo`, `coalesce_last`, `coalesce_last_same` |
 
-`set_objects_layer` is on `layers_mut()`; `PDF/A` and `PDF/X` conversions are on `pdfa_mut()` and `preflight_mut()` (§1.30a). `rc4_append` and the refusal readers are on `output()`, `set_rc4_append` on `output_mut()`. `set_encryption` takes `&self`, so it is on `output()`, not `output_mut()`.
+`set_objects_layer` is on `layers_mut()`; `PDF/A` and `PDF/X` conversions are on `output_mut().pdfa()` and `preflight_mut()` (§1.30a). `rc4_append` and the refusal readers are on `output()`, `set_rc4_append` on `output_mut()`. `set_encryption` takes `&self`, so it is on `output()`, not `output_mut()`.
+
+### 1.30b History and sub-handles — moved in 0.203.0 (`Pass 961.0`)
+
+Decision 237 brings `EditSession` to 49 inherent methods. Undo, redo and the
+history queries move to `history()` (`History<'_>`, `Copy`) and `history_mut()`
+(`HistoryMut<'_>`, exclusive borrow); six accessors become sub-handles of an
+existing handle and return the same type as before, so migrating is a path
+change only. Each sub-handle consumes its parent handle
+(`let shapes = session.annotations_mut().shapes();` keeps the full borrow).
+Every old path stays as a `#[deprecated(since = "0.203.0")]` forwarder until
+pdfcer-gui replies `reply_X166_migrated_<handle>.md`.
+
+| Old (moved in 0.203.0) | New |
+|---|---|
+| `session.is_modified()` | `session.history().is_modified()` |
+| `session.can_undo()` | `session.history().can_undo()` |
+| `session.can_redo()` | `session.history().can_redo()` |
+| `session.undo_depth()` | `session.history().undo_depth()` |
+| `session.changes_structure()` | `session.history().changes_structure()` |
+| `session.undo()` | `session.history_mut().undo()` |
+| `session.redo()` | `session.history_mut().redo()` |
+| `session.coalesce_last(..)` | `session.history_mut().coalesce_last(..)` |
+| `session.coalesce_last_same(..)` | `session.history_mut().coalesce_last_same(..)` |
+| `session.annotation_shapes()` | `session.annotations().shapes()` |
+| `session.annotation_shapes_mut()` | `session.annotations_mut().shapes()` |
+| `session.three_d_mut()` | `session.annotations_mut().three_d()` |
+| `session.nodes_mut()` | `session.objects_mut().nodes()` |
+| `session.pdfa_mut()` | `session.output_mut().pdfa()` |
+| `session.optimize()` | `session.output().optimize()` |
+| `session.optimize_mut()` | `session.output_mut().optimize()` |
 
 ### 1.30a Verbs moved to the optimize, deskew, import, preflight and PDF/A handles
 
@@ -5865,10 +5897,10 @@ feature crates' generic handles over `EditSession`.
 
 | Old | New |
 |---|---|
-| `session.plan_optimize(..)` | `session.optimize().plan_optimize(..)` |
-| `session.save_optimized(..)` | `session.optimize().save_optimized(..)` |
-| `session.apply_optimize(..)` | `session.optimize_mut().apply_optimize(..)` |
-| `session.optimize_to_budget(..)` | `session.optimize_mut().optimize_to_budget(..)` |
+| `session.plan_optimize(..)` | `session.output().optimize().plan_optimize(..)` |
+| `session.save_optimized(..)` | `session.output().optimize().save_optimized(..)` |
+| `session.apply_optimize(..)` | `session.output_mut().optimize().apply_optimize(..)` |
+| `session.optimize_to_budget(..)` | `session.output_mut().optimize().optimize_to_budget(..)` |
 | `session.page_scan_image(..)` | `session.deskew_mut().page_scan_image(..)` |
 | `session.detect_image_skew(..)` | `session.deskew_mut().detect_image_skew(..)` |
 | `session.deskew_image(..)` | `session.deskew_mut().deskew_image(..)` |
@@ -5888,8 +5920,8 @@ feature crates' generic handles over `EditSession`.
 | `session.fix_pdfua(..)` | `session.preflight_mut().fix_pdfua(..)` |
 | `session.mark_untagged_as_artifacts(..)` | `session.preflight_mut().mark_untagged_as_artifacts(..)` |
 | `session.convert_to_pdfx(..)` | `session.preflight_mut().convert_to_pdfx(..)` |
-| `session.convert_to_pdfa(..)` | `session.pdfa_mut().convert_to_pdfa(..)` |
-| `session.convert_to_pdfa_using(..)` | `session.pdfa_mut().convert_to_pdfa_using(..)` |
+| `session.convert_to_pdfa(..)` | `session.output_mut().pdfa().convert_to_pdfa(..)` |
+| `session.convert_to_pdfa_using(..)` | `session.output_mut().pdfa().convert_to_pdfa_using(..)` |
 | `session.xmp_sync(..)` | `session.settings().xmp_sync(..)` |
 | `session.set_xmp_sync(..)` | `session.settings_mut().set_xmp_sync(..)` |
 | `session.rc4_append(..)` | `session.output().rc4_append(..)` |
@@ -5981,10 +6013,10 @@ let bytes: Vec<u8> = include_bytes!("../../../fixtures/synthetic/hello.pdf").to_
 let mut session = EditSession::new(Document::from_bytes(bytes.clone())?);
 
 session.set_page_rotation(0, 90)?;
-assert!(session.is_modified());
+assert!(session.history().is_modified());
 
-session.undo();
-assert!(!session.is_modified());
+session.history_mut().undo();
+assert!(!session.history().is_modified());
 
 let (out, report) = save_incremental(
     session.document(),

@@ -186,7 +186,7 @@ fn one_undo_removes_a_screen_and_its_chain() {
     s.annotations_mut()
         .add_screen_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0,
         before

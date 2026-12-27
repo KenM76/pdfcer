@@ -440,7 +440,7 @@ fn setting_the_same_override_twice_pushes_no_undo_entry() {
             .unwrap()
             .changed
     );
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let again = s
         .dimensions_mut()
@@ -452,18 +452,18 @@ fn setting_the_same_override_twice_pushes_no_undo_entry() {
         again.measured, "2.00 m",
         "and it still reports the measurement, because a shell asking again still owes the disclosure"
     );
-    assert_eq!(s.undo_depth(), depth, "no undo entry was pushed");
+    assert_eq!(s.history().undo_depth(), depth, "no undo entry was pushed");
 
     // Clearing an override that is not there is the same no-op.
     s.dimensions_mut().set_dimension_label(id, None).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     assert!(
         !s.dimensions_mut()
             .set_dimension_label(id, None)
             .unwrap()
             .changed
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 /// **Undo reverts the override and redo reapplies it**, as ONE command.
@@ -476,7 +476,7 @@ fn the_override_is_one_undoable_command() {
         .unwrap();
     assert!(baked_appearance(&s).contains("(NOTE)"));
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(
         baked_appearance(&s),
         before,
@@ -484,7 +484,7 @@ fn the_override_is_one_undoable_command() {
     );
     assert_eq!(s.dimensions().dimension_model().label_override(id), None);
 
-    s.redo().unwrap();
+    s.history_mut().redo().unwrap();
     assert!(baked_appearance(&s).contains("(NOTE)"));
     assert_eq!(
         s.dimensions().dimension_model().label_override(id),

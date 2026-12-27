@@ -15,42 +15,49 @@ pub type OptimizeView<'a> = crate::optimize::verbs::handle::OptimizeView<'a, Edi
 pub type OptimizeMut<'a> = crate::optimize::verbs::handle::OptimizeMut<'a, EditSession>;
 
 impl EditSession {
-    /// The read-only optimize verbs.
-    #[must_use]
+    /// Deprecated: use `session.output().optimize()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output().optimize(); forwarder: gui"
+    )]
     pub const fn optimize(&self) -> OptimizeView<'_> {
-        OptimizeView::new(self)
+        self.output().optimize()
     }
 
-    /// The mutating optimize verbs.
+    /// Deprecated: use `session.output_mut().optimize()`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().optimize(); forwarder: gui"
+    )]
     pub const fn optimize_mut(&mut self) -> OptimizeMut<'_> {
-        OptimizeMut::new(self)
+        self.output_mut().optimize()
     }
 
     /// Moved: [`OptimizeView::plan_optimize`](crate::edit::OptimizeView).
     #[deprecated(
         since = "0.202.0",
-        note = "use session.optimize().plan_optimize(..); forwarder: gui"
+        note = "use session.output().optimize().plan_optimize(..); forwarder: gui"
     )]
     pub fn plan_optimize(
         &self,
         settings: &OptimizeSettings,
     ) -> Result<OptimizePlan, OptimizeError> {
-        self.optimize().plan_optimize(settings)
+        self.output().optimize().plan_optimize(settings)
     }
 
     /// Moved: [`OptimizeMut::apply_optimize`](crate::edit::OptimizeMut).
     #[deprecated(
         since = "0.202.0",
-        note = "use session.optimize_mut().apply_optimize(..); forwarder: gui"
+        note = "use session.output_mut().optimize().apply_optimize(..); forwarder: gui"
     )]
     pub fn apply_optimize(&mut self, plan: &OptimizePlan) -> Result<usize, OptimizeError> {
-        self.optimize_mut().apply_optimize(plan)
+        self.output_mut().optimize().apply_optimize(plan)
     }
 
     /// Moved: [`OptimizeView::save_optimized`](crate::edit::OptimizeView).
     #[deprecated(
         since = "0.202.0",
-        note = "use session.optimize().save_optimized(..); forwarder: gui"
+        note = "use session.output().optimize().save_optimized(..); forwarder: gui"
     )]
     pub fn save_optimized(
         &self,
@@ -58,7 +65,9 @@ impl EditSession {
         options: &SaveOptions,
         structure: &RebuildOptions,
     ) -> Result<(OptimizedFile, Option<RebuildReport>), WriteError> {
-        self.optimize().save_optimized(plan, options, structure)
+        self.output()
+            .optimize()
+            .save_optimized(plan, options, structure)
     }
 }
 

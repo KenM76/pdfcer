@@ -128,9 +128,9 @@ fn ops(c: &ContentStream, name: &[u8]) -> usize {
 fn apply_and_measure(bytes: Vec<u8>, tol: f64) -> (EditSession, ContentStream, ContentStream) {
     let mut s = session(bytes);
     let before = content(&s);
-    let plan = s.optimize().plan_optimize(&smooth(tol)).unwrap();
+    let plan = s.output().optimize().plan_optimize(&smooth(tol)).unwrap();
     assert_eq!(plan.discard_objects.len(), 1, "{:?}", plan.discard_objects);
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let after = content(&s);
     let (old, new) = (traced(&before), traced(&after));
     let moved = farthest(&old, &new).max(farthest(&new, &old));
@@ -142,6 +142,7 @@ fn apply_and_measure(bytes: Vec<u8>, tol: f64) -> (EditSession, ContentStream, C
 fn an_arc_becomes_a_few_curves_within_the_tolerance() {
     let bytes = sample("", &arc(150.0, 150.0, 100.0, 0.0, 180.0, 90, "m"), "");
     let plan = session(bytes.clone())
+        .output()
         .optimize()
         .plan_optimize(&smooth(0.1))
         .unwrap();
@@ -196,6 +197,7 @@ fn a_straight_run_becomes_one_line() {
         path.push_str(&format!("{} {} l\n", 10 + 20 * i, 10 + 10 * i));
     }
     let plan = session(sample("", &path, ""))
+        .output()
         .optimize()
         .plan_optimize(&smooth(0.1))
         .unwrap();
@@ -217,6 +219,7 @@ fn dashed_lines_and_bad_tolerances_are_left() {
     let path = arc(150.0, 150.0, 100.0, 0.0, 180.0, 90, "m");
     let none = |bytes: Vec<u8>, tol: f64| {
         let plan = session(bytes)
+            .output()
             .optimize()
             .plan_optimize(&smooth(tol))
             .unwrap();
@@ -232,6 +235,7 @@ fn dashed_lines_and_bad_tolerances_are_left() {
     none(sample("", &path, ""), f64::NAN);
     // A dash undone by `Q` smooths again.
     let plan = session(sample("q [3 2] 0 d Q\n", &path, ""))
+        .output()
         .optimize()
         .plan_optimize(&smooth(0.1))
         .unwrap();
@@ -242,6 +246,6 @@ fn dashed_lines_and_bad_tolerances_are_left() {
 fn undo_restores_the_lines() {
     let bytes = sample("", &arc(150.0, 150.0, 100.0, 0.0, 180.0, 90, "m"), "");
     let (mut s, before, _) = apply_and_measure(bytes, 0.1);
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(content(&s).buf, before.buf);
 }

@@ -139,7 +139,7 @@ fn a_rerun_replaces_the_old_layer() {
         "old layer still there: {text:?}"
     );
     // The replacement is one undo: undoing it brings the first layer back.
-    assert_eq!(s.undo(), Some(CommandKind::AddOcrLayer));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::AddOcrLayer));
     let text = page_text(&save(&s));
     assert!(
         text.contains("FIRSTRUN") && !text.contains("SECONDRUN"),
@@ -225,7 +225,7 @@ fn removing_a_layer_takes_its_text_and_font_out() {
         "the layer's content stream must be freed"
     );
 
-    assert_eq!(s.undo(), Some(CommandKind::RemoveOcrLayer));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::RemoveOcrLayer));
     assert!(
         page_text(&save(&s)).contains("REMOVEME"),
         "undo restores it"

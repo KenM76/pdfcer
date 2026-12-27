@@ -125,8 +125,11 @@ fn one_undo_removes_every_bake() {
         .bake_missing_appearances(FreeTextC::Fill)
         .unwrap();
     assert_eq!(out.baked.len(), 2);
-    assert_eq!(s.undo_depth(), 1);
-    assert_eq!(s.undo(), Some(CommandKind::BakeAppearances { count: 2 }));
+    assert_eq!(s.history().undo_depth(), 1);
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::BakeAppearances { count: 2 })
+    );
     let Some(Object::Dict(d)) = s.value(ID) else {
         panic!("annotation")
     };
@@ -162,7 +165,11 @@ fn declined_and_locked_annotations_are_skipped_by_name() {
     assert!(reasons[0].1.contains("pdf dimension"));
     assert!(reasons[1].1.contains("locked"));
     assert!(reasons[2].1.contains("no colour"));
-    assert_eq!(s.undo_depth(), 0, "nothing baked, nothing committed");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "nothing baked, nothing committed"
+    );
 }
 
 #[test]
@@ -180,7 +187,7 @@ fn a_baked_annotation_is_not_baked_again() {
         .bake_missing_appearances(FreeTextC::Fill)
         .unwrap();
     assert!(again.baked.is_empty() && again.skipped.is_empty());
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 #[test]

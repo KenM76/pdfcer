@@ -227,10 +227,13 @@ fn one_undo_removes_the_entire_field() {
     s.forms_mut()
         .add_text_field(&NewTextField::new(0, "Customer", rect()).declining_tooltip())
         .unwrap();
-    assert!(s.is_modified());
+    assert!(s.history().is_modified());
 
-    s.undo().expect("undo the authoring");
-    assert!(!s.is_modified(), "undo restores the pristine session");
+    s.history_mut().undo().expect("undo the authoring");
+    assert!(
+        !s.history().is_modified(),
+        "undo restores the pristine session"
+    );
     assert!(
         forms::parse_acroform(&s.graph()).is_none(),
         "the /AcroForm created by the add is gone too, not left empty"
@@ -284,7 +287,7 @@ fn a_name_used_by_a_different_field_type_is_refused_by_name() {
         ),
         "expected FieldTypeCollision, got {err:?}"
     );
-    assert!(!s.is_modified(), "a refusal writes nothing");
+    assert!(!s.history().is_modified(), "a refusal writes nothing");
 }
 
 /// An empty name is refused: §12.7.3.2 builds the fully-qualified name from
@@ -297,7 +300,7 @@ fn an_empty_name_is_refused() {
             .add_text_field(&NewTextField::new(0, "   ", rect()).declining_tooltip()),
         Err(EditError::FieldNameEmpty)
     ));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 /// A zero-area rectangle is refused — it would create a field that exists,
@@ -316,7 +319,7 @@ fn a_degenerate_rectangle_is_refused() {
             .add_text_field(&NewTextField::new(0, "Flat", flat).declining_tooltip()),
         Err(EditError::FieldRectDegenerate { .. })
     ));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 /// A page index past the end is refused rather than silently landing on the
@@ -329,7 +332,7 @@ fn a_page_out_of_range_is_refused() {
             .add_text_field(&NewTextField::new(99, "Customer", rect()).declining_tooltip())
             .is_err()
     );
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +546,7 @@ fn one_undo_removes_the_entire_check_box() {
         .add_check_box(&NewCheckBox::new(0, "Agree", rect2()).declining_tooltip())
         .expect("add");
     assert!(field_named(&s, "Agree").is_some());
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(field_named(&s, "Agree").is_none(), "field is gone");
     assert_eq!(
         s.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -906,7 +909,7 @@ fn one_undo_removes_the_entire_choice_field() {
             &NewChoiceField::new(0, "Country", rect(), countries()).declining_tooltip(),
         )
         .expect("add");
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(field_named(&s, "Country").is_none());
     assert_eq!(
         s.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -1766,16 +1769,20 @@ fn promote_inline_dr_fonts_makes_an_inline_font_indirect() {
     let Some(Object::Dict(before)) = dr_fonts(&s).get(b"Helv").cloned() else {
         panic!("setup: fixture's /Helv is inline");
     };
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     assert_eq!(s.forms_mut().promote_inline_dr_fonts().unwrap(), 1);
     let Some(Object::Reference(id)) = dr_fonts(&s).get(b"Helv").cloned() else {
         panic!("/Helv was not made indirect");
     };
     assert_eq!(s.graph().resolved(id).as_dict(), Some(&before));
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
 
     assert_eq!(s.forms_mut().promote_inline_dr_fonts().unwrap(), 0);
-    assert_eq!(s.undo_depth(), depth + 1, "nothing inline commits nothing");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "nothing inline commits nothing"
+    );
 
     let (saved, _) = s
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -1786,7 +1793,7 @@ fn promote_inline_dr_fonts_makes_an_inline_font_indirect() {
         Some(Object::Reference(_))
     ));
 
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(dr_fonts(&s).get(b"Helv"), Some(&Object::Dict(before)));
 }
 

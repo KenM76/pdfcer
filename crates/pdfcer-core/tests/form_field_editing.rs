@@ -505,7 +505,7 @@ fn one_edit_is_one_undo_however_many_properties_it_touched() {
                 .with_required(true),
         )
         .unwrap();
-    assert!(s.undo().is_some(), "one command");
+    assert!(s.history_mut().undo().is_some(), "one command");
     let f = field_named(&s, "Serial").unwrap();
     assert!(!f.flags.has(FieldFlags::COMB));
     assert!(!f.flags.has(FieldFlags::REQUIRED));
@@ -531,7 +531,7 @@ fn a_widget_edit_undoes_geometry_and_artwork_together() {
             }),
         )
         .unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     let after = field_named(&s, "Customer").unwrap().widgets[0]
         .rect
         .unwrap();

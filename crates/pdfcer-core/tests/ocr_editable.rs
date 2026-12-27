@@ -231,8 +231,8 @@ fn recognised_words_leave_the_scan_and_suspects_stay() {
 fn one_undo_restores_the_scan() {
     let mut s = EditSession::new(build(&[1]));
     run(&mut s, 0, &recognised()).unwrap();
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().unwrap();
     let (_, px) = page_image(&saved(&s), 0);
     assert_eq!(px, scan());
     assert!(s.text().find_ocr_layers().unwrap().is_empty());

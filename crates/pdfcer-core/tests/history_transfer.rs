@@ -37,7 +37,7 @@ fn edited() -> EditSession {
         .set_info_field(InfoField::Title, Some("Carried"))
         .unwrap();
     s.page_ops_mut().rotate_pages(&[0], 90).unwrap();
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     s
 }
 
@@ -64,14 +64,14 @@ fn the_history_arrives_whole_and_saves_identically() {
     assert_eq!(saved(&b), saved(&a), "same unsaved state");
 
     for s in [&mut a, &mut b] {
-        s.redo().unwrap();
+        s.history_mut().redo().unwrap();
     }
     assert_eq!(saved(&b), saved(&a), "redo carried");
     for s in [&mut a, &mut b] {
-        while s.undo().is_some() {}
+        while s.history_mut().undo().is_some() {}
     }
     assert_eq!(saved(&b), saved(&a), "undo carried to the base");
-    assert!(!b.can_undo());
+    assert!(!b.history().can_undo());
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn a_refusal_changes_nothing() {
             "{cut}: {err:?}"
         );
     }
-    assert!(!fresh.can_undo());
+    assert!(!fresh.history().can_undo());
     assert!(
         fresh.revision_mut().import_history(&history).is_ok(),
         "still pristine"

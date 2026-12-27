@@ -143,7 +143,11 @@ fn a_title_reads_back_from_info_and_dc_title_after_save_and_reopen() {
         .unwrap();
     assert!(out.info_changed);
     assert_eq!(out.xmp, updated("dc:title"));
-    assert_eq!(s.undo_depth(), 1, "one undo entry for both writes");
+    assert_eq!(
+        s.history().undo_depth(),
+        1,
+        "one undo entry for both writes"
+    );
 
     let saved = save(&s);
     let tail = String::from_utf8_lossy(&saved[base.len()..]);
@@ -181,7 +185,7 @@ fn a_custom_entry_round_trips_through_add_edit_remove() {
         let out = s.output_mut().set_info_entry(b"My Dept", value).unwrap();
         assert!(out.info_changed);
         assert_eq!(out.xmp, updated("pdfx:My\u{2182}0020Dept"));
-        assert_eq!(s.undo_depth(), 1);
+        assert_eq!(s.history().undo_depth(), 1);
         bytes = save(&s);
         let mut reopened = session(&bytes);
         assert_eq!(text_of(&reopened, b"My Dept").as_deref(), value);
@@ -202,10 +206,10 @@ fn undo_restores_both_and_saves_byte_identical() {
         .set_info_entry(b"Creator", Some("CAD 9"))
         .unwrap();
     s.output_mut().set_info_entry(b"Custom", Some("x")).unwrap();
-    assert_eq!(s.undo_depth(), 2);
-    s.undo();
-    s.undo();
-    assert!(!s.is_modified());
+    assert_eq!(s.history().undo_depth(), 2);
+    s.history_mut().undo();
+    s.history_mut().undo();
+    assert!(!s.history().is_modified());
     assert_eq!(save(&s), base);
 }
 
@@ -217,7 +221,7 @@ fn a_no_op_records_nothing_and_an_xmp_only_change_records_one() {
         .set_info_field(InfoField::Title, Some("Old"))
         .unwrap();
     assert!(!out.recorded());
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 
     let mut s = session(&pdf(Some(&packet("Stale", "")), false));
     let out = s
@@ -226,7 +230,7 @@ fn a_no_op_records_nothing_and_an_xmp_only_change_records_one() {
         .unwrap();
     assert!(!out.info_changed);
     assert_eq!(out.xmp, updated("dc:title"));
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 #[test]
@@ -265,7 +269,7 @@ fn reserved_and_invalid_keys_are_refused_by_name() {
             .set_info_entry(&[b'k'; 127], Some("x"))
             .is_ok()
     );
-    assert_eq!(s.undo_depth(), 1, "refusals record nothing");
+    assert_eq!(s.history().undo_depth(), 1, "refusals record nothing");
 }
 
 /// `ReservedInfoKey::from_key` is the question a shell asks before drawing

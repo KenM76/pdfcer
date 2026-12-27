@@ -213,7 +213,7 @@ fn a_full_rewrite_drops_the_value_an_earlier_revision_stored() {
 fn undo_restores_the_purged_value() {
     let mut s = purge_session(base(Some("hunter2")));
     s.forms_mut().purge_password_values().unwrap();
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert!(contains(&full(&s), b"hunter2"));
 }
 
@@ -234,5 +234,5 @@ fn nothing_to_purge_commits_nothing() {
     let mut s = purge_session(base(None));
     let out = s.forms_mut().purge_password_values().unwrap();
     assert!(!out.changed());
-    assert!(s.undo().is_none());
+    assert!(s.history_mut().undo().is_none());
 }

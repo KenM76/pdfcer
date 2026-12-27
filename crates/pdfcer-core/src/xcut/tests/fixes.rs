@@ -114,7 +114,7 @@ fn a_rotated_markup_paste_rebakes_and_keeps_the_sentinel() {
     let (mut s, id) = fixture::build(ObjectKind::Square);
     let before = super::runner::dump(&s, id);
     let clip = copy(&s, id).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let quarter = crate::vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
     let outcome = s.objects_mut().paste_objects(0, &clip, quarter).unwrap();
     let pasted = *annots(&s, 0).last().unwrap();
@@ -141,7 +141,11 @@ fn a_rotated_markup_paste_rebakes_and_keeps_the_sentinel() {
         "{:?}",
         outcome.disclosures
     );
-    assert_eq!(s.undo_depth(), depth + 1, "one paste, one undo step");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "one paste, one undo step"
+    );
 }
 
 /// The top-level keys of `id`'s dictionary, sorted.

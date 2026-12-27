@@ -524,14 +524,17 @@ fn lower_result(
 
 fn optimize(mut session: EditSession, settings: &OptimizeSettings) -> Result<Outcome, u8> {
     let plan = session
+        .output()
         .optimize()
         .plan_optimize(settings)
         .map_err(|e| refused(&e))?;
     session
-        .optimize_mut()
+        .output_mut()
+        .optimize()
         .apply_optimize(&plan)
         .map_err(|e| refused(&e))?;
     let (file, structure) = session
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &settings.structure)
         .map_err(|e| {
@@ -548,7 +551,8 @@ fn fit_budget(
     max: u64,
 ) -> Result<Outcome, u8> {
     let fit = session
-        .optimize_mut()
+        .output_mut()
+        .optimize()
         .optimize_to_budget(settings, max, &SaveOptions::default())
         .map_err(|e| match e {
             BudgetError::Optimize(e) => refused(&e),

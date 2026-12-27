@@ -160,8 +160,8 @@ fn one_gesture_is_one_undo_entry() {
             TransformOptions::default(),
         )
         .unwrap();
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().unwrap();
     assert_eq!(boxes(&mut s), before);
 }
 
@@ -185,7 +185,7 @@ fn a_stale_index_refuses_the_whole_call() {
         "{err:?}"
     );
     assert_eq!(boxes(&mut s), before, "object 0 must not have moved");
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn a_singular_matrix_on_a_later_object_refuses_the_whole_call() {
         "{err:?}"
     );
     assert_eq!(boxes(&mut s), before);
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]

@@ -88,7 +88,8 @@ fn two_views() -> Vec<ThreeDSavedView> {
 fn views_round_trip_and_the_default_is_the_one_a_reader_opens_on() {
     let mut session = EditSession::new(doc());
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views(), Some(1))
         .expect("writes");
     assert_eq!((outcome.annot_id, outcome.stream_id), (ANNOT, STREAM));
@@ -128,7 +129,8 @@ fn views_round_trip_and_the_default_is_the_one_a_reader_opens_on() {
 fn a_perspective_field_of_view_reads_back() {
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views(), Some(0))
         .expect("writes");
     let back = saved(&session);
@@ -148,7 +150,8 @@ fn a_linear_measurement_reads_back_its_anchors_and_value() {
     let views = vec![ThreeDSavedView::new("Back", BACK).with_measurement(m.clone())];
     let mut session = EditSession::new(doc());
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &views, Some(0))
         .expect("writes");
     assert!(outcome.disclosures.iter().any(|d| d.contains("PDF 2.0")));
@@ -184,7 +187,8 @@ fn every_built_measurement_is_written_and_reads_back() {
     }
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &[view], Some(0))
         .expect("writes");
     let back = saved(&session);
@@ -205,7 +209,8 @@ fn a_measurement_missing_a_required_key_is_refused() {
     let views = vec![ThreeDSavedView::new("Back", BACK).with_measurement(m)];
     let mut session = EditSession::new(doc());
     let err = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &views, Some(0))
         .expect_err("refused");
     assert!(err.to_string().contains("/U"), "{err}");
@@ -219,7 +224,8 @@ fn a_comment_link_is_dropped_and_disclosed() {
     let views = vec![ThreeDSavedView::new("Back", BACK).with_measurement(m)];
     let mut session = EditSession::new(doc());
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &views, Some(0))
         .expect("writes");
     assert!(outcome.disclosures.iter().any(|d| d.contains("Projection")));
@@ -232,7 +238,8 @@ fn a_comment_link_is_dropped_and_disclosed() {
 fn no_default_removes_the_old_annotation_choice() {
     let mut session = EditSession::new(doc());
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views(), None)
         .expect("writes");
     assert_eq!(outcome.default, None);
@@ -251,7 +258,8 @@ fn no_default_removes_the_old_annotation_choice() {
 fn empty_views_clear_every_view_entry() {
     let mut session = EditSession::new(doc());
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &[], Some(0))
         .expect("clears");
     assert_eq!((outcome.views_before, outcome.views_after), (1, 0));
@@ -267,10 +275,14 @@ fn one_undo_restores_both_objects() {
     let original = doc();
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views(), Some(1))
         .expect("writes");
-    assert_eq!(session.undo(), Some(CommandKind::SetThreeDViews));
+    assert_eq!(
+        session.history_mut().undo(),
+        Some(CommandKind::SetThreeDViews)
+    );
     let back = saved(&session);
     assert_eq!(dict(&back, ANNOT), dict(&original, ANNOT));
     assert_eq!(dict(&back, STREAM), dict(&original, STREAM));
@@ -280,7 +292,8 @@ fn one_undo_restores_both_objects() {
 fn a_3d_reference_dictionary_is_followed_and_disclosed_as_shared() {
     let mut session = EditSession::new(doc_with("<< /Type /3DRef /3D 5 0 R >>"));
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views()[..1], Some(0))
         .expect("writes");
     assert_eq!(outcome.stream_id, STREAM);
@@ -292,7 +305,8 @@ fn a_3d_reference_dictionary_is_followed_and_disclosed_as_shared() {
 fn an_annotation_naming_no_3d_stream_is_refused() {
     let mut session = EditSession::new(doc_with("6 0 R"));
     let err = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views(), None)
         .expect_err("no stream");
     assert!(matches!(
@@ -333,7 +347,8 @@ fn bad_views_and_bad_targets_are_refused_before_anything_is_written() {
         .into_iter()
         .map(|(id, views, default)| {
             session
-                .three_d_mut()
+                .annotations_mut()
+                .three_d()
                 .set_3d_views(0, id, &views, default)
                 .expect_err("refused")
         })
@@ -364,7 +379,7 @@ fn bad_views_and_bad_targets_are_refused_before_anything_is_written() {
         EditError::ThreeD(ThreeDEmbedError::NotA3dAnnotation { .. })
     ));
     assert!(matches!(errors[7], EditError::AnnotationLocked { .. }));
-    assert_eq!(session.undo(), None, "nothing was committed");
+    assert_eq!(session.history_mut().undo(), None, "nothing was committed");
 }
 
 #[test]
@@ -376,7 +391,8 @@ fn a_perspective_view_names_its_scaling_and_its_lighting() {
         .with_lighting(ThreeDLighting::Cad);
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &[view], Some(0))
         .expect("writes");
     let back = saved(&session);
@@ -414,7 +430,8 @@ fn a_view_render_mode_is_written_and_reads_back() {
     let view = ThreeDSavedView::new("Lines", BACK).with_render_mode(mode);
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &[view], Some(0))
         .expect("writes");
     let back = saved(&session);
@@ -450,7 +467,8 @@ fn every_saved_view_lists_in_file_order_with_the_named_default() {
     let mut views = two_views();
     views.push(ThreeDSavedView::new("Side", BACK).with_orbit_distance(2.0));
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &views, Some(2))
         .expect("views write");
     let reread = saved(&session);
@@ -474,7 +492,8 @@ fn a_listing_reads_the_old_default_and_no_default_when_none_is_named() {
     assert_eq!(listed.default, Some(0), "/3DV /F names the first");
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_views(0, ANNOT, &two_views(), None)
         .expect("views write");
     let reread = saved(&session);

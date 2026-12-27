@@ -193,7 +193,7 @@ fn one_undo_reverts_the_pages_the_bookmarks_and_the_destinations() {
             &opts(InsertedOutline::Append, true),
         )
         .expect("insert");
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(s.revision().page_slots().expect("pages").len(), 1);
     assert!(read_outline(&s.view()).items.is_empty());
     assert_eq!(DestinationResolver::new(&s.view()).named_count(), 2);

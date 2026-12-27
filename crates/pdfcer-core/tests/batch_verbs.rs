@@ -105,14 +105,18 @@ fn linear() -> DimensionKind {
 fn moving_two_widgets_is_one_undo_entry_and_discloses_no_sibling_left_behind() {
     let mut s = radio_group(&["A", "B", "C"]);
     let before: Vec<_> = widgets(&s, "Colour").iter().map(|w| w.rect).collect();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let moved = s
         .forms_mut()
         .move_widgets_each(&[("Colour", 0, 10.0, 0.0), ("Colour", 2, 0.0, -5.0)])
         .unwrap();
     assert_eq!(moved.len(), 2);
-    assert_eq!(s.undo_depth(), depth + 1, "one entry for the batch");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "one entry for the batch"
+    );
     assert_eq!(
         moved[0].siblings_left_behind, 1,
         "only `B` stays: `C` moves in the same batch"
@@ -123,7 +127,7 @@ fn moving_two_widgets_is_one_undo_entry_and_discloses_no_sibling_left_behind() {
     assert_eq!(after[1].rect, before[1], "`B` was not named");
     assert_eq!(after[2].rect.unwrap().lly, before[2].unwrap().lly - 5.0);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     let undone: Vec<_> = widgets(&s, "Colour").iter().map(|w| w.rect).collect();
     assert_eq!(undone, before, "one undo puts every box back");
 }
@@ -132,7 +136,7 @@ fn moving_two_widgets_is_one_undo_entry_and_discloses_no_sibling_left_behind() {
 fn a_refused_widget_move_moves_nothing_and_leaves_no_redo() {
     let mut s = radio_group(&["A", "B"]);
     let before: Vec<_> = widgets(&s, "Colour").iter().map(|w| w.rect).collect();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let err = s
         .forms_mut()
@@ -144,8 +148,11 @@ fn a_refused_widget_move_moves_nothing_and_leaves_no_redo() {
     );
     let after: Vec<_> = widgets(&s, "Colour").iter().map(|w| w.rect).collect();
     assert_eq!(after, before, "the first box is not left moved");
-    assert_eq!(s.undo_depth(), depth);
-    assert!(!s.can_redo(), "Redo cannot re-apply half the batch");
+    assert_eq!(s.history().undo_depth(), depth);
+    assert!(
+        !s.history().can_redo(),
+        "Redo cannot re-apply half the batch"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -155,7 +162,7 @@ fn a_refused_widget_move_moves_nothing_and_leaves_no_redo() {
 #[test]
 fn deleting_boxes_by_their_selected_indices_owns_the_renumbering() {
     let mut s = radio_group(&["A", "B", "C"]);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     // Ascending, as a selection would list them: deleting 0 first would
     // renumber C to 1 and make index 2 out of range.
@@ -164,7 +171,7 @@ fn deleting_boxes_by_their_selected_indices_owns_the_renumbering() {
         .delete_widgets(&[("Colour", 0), ("Colour", 2)])
         .unwrap();
     assert_eq!(done.len(), 2);
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     let left = widgets(&s, "Colour");
     assert_eq!(left.len(), 1);
     assert_eq!(
@@ -173,14 +180,14 @@ fn deleting_boxes_by_their_selected_indices_owns_the_renumbering() {
         "the unselected box survives"
     );
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(widgets(&s, "Colour").len(), 3);
 }
 
 #[test]
 fn deleting_every_box_of_a_field_removes_the_field_in_one_entry() {
     let mut s = radio_group(&["A", "B"]);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let done = s
         .forms_mut()
         .delete_widgets(&[("Colour", 1), ("Colour", 0), ("Colour", 1)])
@@ -188,15 +195,15 @@ fn deleting_every_box_of_a_field_removes_the_field_in_one_entry() {
     assert_eq!(done.len(), 2, "a box named twice is deleted once");
     assert!(done[1].field_removed, "the last box took the field with it");
     assert!(widgets(&s, "Colour").is_empty());
-    assert_eq!(s.undo_depth(), depth + 1);
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), depth + 1);
+    s.history_mut().undo().unwrap();
     assert_eq!(widgets(&s, "Colour").len(), 2);
 }
 
 #[test]
 fn an_out_of_range_box_refuses_before_anything_is_deleted() {
     let mut s = radio_group(&["A", "B"]);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = s
         .forms_mut()
         .delete_widgets(&[("Colour", 0), ("Colour", 5)])
@@ -206,7 +213,7 @@ fn an_out_of_range_box_refuses_before_anything_is_deleted() {
         "{err}"
     );
     assert_eq!(widgets(&s, "Colour").len(), 2);
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 // ---------------------------------------------------------------------------
@@ -218,14 +225,14 @@ fn deleting_two_annotations_is_one_entry_and_undo_restores_both() {
     let mut s = session("hello.pdf");
     let a = s.annotations_mut().add_markup(0, &square(20.0)).unwrap();
     let b = s.annotations_mut().add_markup(0, &square(90.0)).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let done = s.annotations_mut().delete_annotations(&[a, b, a]).unwrap();
     assert_eq!(done.len(), 2, "an id named twice is taken once");
     assert!(s.value(a).is_none() && s.value(b).is_none());
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.value(a).is_some() && s.value(b).is_some());
 }
 
@@ -235,7 +242,7 @@ fn a_locked_annotation_refuses_the_batch_with_nothing_deleted() {
     let a = s.annotations_mut().add_markup(0, &square(20.0)).unwrap();
     let b = s.annotations_mut().add_markup(0, &square(90.0)).unwrap();
     lock(&mut s, b);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let err = s.annotations_mut().delete_annotations(&[a, b]).unwrap_err();
     assert!(matches!(err, EditError::AnnotationLocked { .. }), "{err}");
@@ -243,7 +250,7 @@ fn a_locked_annotation_refuses_the_batch_with_nothing_deleted() {
         s.value(a).is_some(),
         "the pre-flight refused before `a` went"
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 // ---------------------------------------------------------------------------
@@ -261,13 +268,13 @@ fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
     assert_eq!(s.dimensions().dimension_for_annotation(annot), Some(dim));
     assert_eq!(s.dimensions().dimension_for_annotation(markup), None);
     let markup_before = rect_of(&s, markup);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     let moved = s
         .annotations_mut()
         .move_annotations_each(&[(markup, 5.0, 7.0), (annot, 0.0, 30.0)])
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert!(matches!(moved[0], AnnotationBatchMove::Annotation(_)));
     let AnnotationBatchMove::Dimension {
         dimension,
@@ -295,7 +302,7 @@ fn a_markup_and_a_ce_dimension_move_together_in_one_entry() {
     assert_eq!((a, b), (Point::new(100.0, 200.0), Point::new(300.0, 200.0)));
     assert!((offset - 30.0).abs() < 1e-9);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(rect_of(&s, markup), markup_before);
     assert_eq!(
         s.dimensions()
@@ -317,7 +324,7 @@ fn a_locked_ce_dimension_refuses_placement_and_the_batch() {
         .unwrap();
     lock(&mut s, annot);
     let markup_before = rect_of(&s, markup);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
 
     for err in [
         s.dimensions_mut()
@@ -337,6 +344,6 @@ fn a_locked_ce_dimension_refuses_placement_and_the_batch() {
         markup_before,
         "the markup is not left moved"
     );
-    assert_eq!(s.undo_depth(), depth);
-    assert!(!s.can_redo());
+    assert_eq!(s.history().undo_depth(), depth);
+    assert!(!s.history().can_redo());
 }

@@ -212,6 +212,11 @@ impl<'a, H> Annotations<'a, H> {
     pub const fn new(session: &'a H) -> Self {
         Self { session }
     }
+
+    /// The reshape previews over the same session.
+    pub const fn shapes(self) -> super::shape_handle::AnnotationShapes<'a, H> {
+        super::shape_handle::AnnotationShapes::new(self.session)
+    }
 }
 
 /// Annotation edits over a mutable borrow of the host: each verb commits one

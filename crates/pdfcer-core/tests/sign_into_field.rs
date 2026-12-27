@@ -166,7 +166,7 @@ fn the_refusals_by_name_write_nothing() {
         matches!(err, SignApplyError::FieldAlreadySigned { .. }),
         "{err:?}"
     );
-    assert!(!s.is_modified(), "nothing staged");
+    assert!(!s.history().is_modified(), "nothing staged");
     // An unknown name still CREATES (today's behaviour).
     let (bytes, report) = sign(&base, &into("Fresh")).unwrap();
     assert!(!report.field_reused);

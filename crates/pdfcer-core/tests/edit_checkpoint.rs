@@ -30,9 +30,9 @@ fn replace(s: &mut EditSession, find: &str, with: &str) {
 fn a_refused_second_verb_rolls_back_the_first() {
     let mut s = session();
     replace(&mut s, "alpha", "gamma");
-    s.undo();
+    s.history_mut().undo();
     let before = bytes(&s);
-    let (undo, redo) = (s.undo_depth(), s.revision().redo_depth());
+    let (undo, redo) = (s.history().undo_depth(), s.revision().redo_depth());
     assert_eq!(redo, 1);
 
     let cp = s.revision().checkpoint();
@@ -50,8 +50,11 @@ fn a_refused_second_verb_rolls_back_the_first() {
     assert_eq!(out.undone, 1);
     assert_eq!(out.history_lost, 0);
     assert_eq!(bytes(&s), before);
-    assert_eq!((s.undo_depth(), s.revision().redo_depth()), (undo, redo));
-    s.redo();
+    assert_eq!(
+        (s.history().undo_depth(), s.revision().redo_depth()),
+        (undo, redo)
+    );
+    s.history_mut().redo();
     assert!(String::from_utf8_lossy(&bytes(&s)).contains("gamma"));
 }
 
@@ -63,8 +66,8 @@ fn no_redo_entry_is_left() {
     replace(&mut s, "alpha", "gamma");
     replace(&mut s, "beta", "delta");
     assert_eq!(s.revision_mut().rollback(cp).unwrap().undone, 2);
-    assert!(!s.can_redo());
-    assert!(!s.can_undo());
+    assert!(!s.history().can_redo());
+    assert!(!s.history().can_undo());
 }
 
 /// A gesture folded into one entry is undone as that one entry.
@@ -76,10 +79,13 @@ fn a_folded_gesture_rolls_back_as_one() {
     let cp = s.revision().checkpoint();
     replace(&mut s, "beta", "delta");
     replace(&mut s, "gamma", "omega");
-    assert!(s.coalesce_last(2, pdfcer_core::edit::CommandKind::EditText));
+    assert!(
+        s.history_mut()
+            .coalesce_last(2, pdfcer_core::edit::CommandKind::EditText)
+    );
     assert_eq!(s.revision_mut().rollback(cp).unwrap().undone, 1);
     assert_eq!(bytes(&s), before);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 #[test]
@@ -93,7 +99,7 @@ fn another_sessions_checkpoint_is_refused() {
             .unwrap_err(),
         CheckpointError::ForeignSession
     );
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 /// An undo that crosses the checkpoint makes it unrestorable; the refusal
@@ -103,7 +109,7 @@ fn history_changed_under_the_checkpoint_is_refused() {
     let mut s = session();
     replace(&mut s, "alpha", "gamma");
     let cp = s.revision().checkpoint();
-    s.undo();
+    s.history_mut().undo();
     replace(&mut s, "beta", "delta");
     let held = bytes(&s);
     assert_eq!(
@@ -111,7 +117,7 @@ fn history_changed_under_the_checkpoint_is_refused() {
         CheckpointError::HistoryChanged
     );
     assert_eq!(bytes(&s), held);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 /// At full depth every verb of the gesture evicts the oldest entry; the
@@ -133,8 +139,8 @@ fn a_rollback_at_full_depth_restores_the_evicted_history() {
     let out = s.revision_mut().rollback(cp).unwrap();
     assert_eq!((out.undone, out.history_lost), (6, 0));
     assert_eq!(bytes(&s), before);
-    assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
-    while s.undo().is_some() {}
+    assert_eq!(s.history().undo_depth(), MAX_UNDO_DEPTH);
+    while s.history_mut().undo().is_some() {}
     assert_eq!(bytes(&s), base);
 }
 

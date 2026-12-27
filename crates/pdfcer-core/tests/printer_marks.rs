@@ -139,7 +139,7 @@ fn undo_restores_the_page() {
     m.trim = true;
     m.pages = Some(vec![0]);
     s.page_ops_mut().add_printer_marks(&m).expect("marks");
-    assert_eq!(s.undo(), Some(CommandKind::AddPrinterMarks));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::AddPrinterMarks));
     let pages = s.pages().expect("pages");
     assert_eq!(pages[0].media_box, rect(0.0, 0.0, 300.0, 200.0));
 }
@@ -180,10 +180,10 @@ fn decorate_for_print_stamps_text_then_marks_and_reports_each() {
     assert_eq!(r.running_text[1].pages, [0, 1]);
     let marks = r.marks.expect("marks report");
     assert_eq!(marks.trim_assumed, [1]);
-    assert_eq!(s.undo(), Some(CommandKind::AddPrinterMarks));
-    assert_eq!(s.undo(), Some(CommandKind::StampRunningText));
-    assert_eq!(s.undo(), Some(CommandKind::StampRunningText));
-    assert!(!s.can_undo());
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::AddPrinterMarks));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::StampRunningText));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::StampRunningText));
+    assert!(!s.history().can_undo());
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn a_refused_decoration_step_undoes_the_steps_before_it() {
         s.output_mut().decorate_for_print(&d),
         Err(EditError::PrinterMarks(PrinterMarksError::NoMarks))
     ));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
     assert_eq!(
         s.pages().expect("pages")[0].media_box,
         rect(0.0, 0.0, 300.0, 200.0)
@@ -215,7 +215,7 @@ fn an_empty_decoration_adds_nothing() {
             .expect("nothing to do"),
         PrintDecorationReport::default()
     );
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn a_print_fork_is_decorated_and_the_open_session_is_untouched() {
     let (fork, report) = s.output().decorated_for_print(&d).expect("decorated");
     assert_eq!(report.running_text.len(), 1);
 
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(
         s.to_incremental_bytes(&SaveOptions::identity())
             .expect("save")
@@ -247,7 +247,7 @@ fn a_print_fork_is_decorated_and_the_open_session_is_untouched() {
         rect(0.0, 0.0, 300.0, 200.0)
     );
 
-    assert_eq!(fork.undo_depth(), 2);
+    assert_eq!(fork.history().undo_depth(), 2);
     assert_ne!(
         fork.pages().expect("pages")[0].media_box,
         rect(0.0, 0.0, 300.0, 200.0)
@@ -270,9 +270,9 @@ fn a_refused_print_fork_leaves_the_open_session_alone() {
     let mut d = PrintDecoration::default();
     d.marks = Some(PrinterMarks::none(""));
     assert!(s.output().decorated_for_print(&d).is_err());
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
     let fork = s.output().fork_for_print();
-    assert!(!fork.can_undo());
+    assert!(!fork.history().can_undo());
     assert_eq!(fork.pages().expect("pages").len(), 2);
 }
 
@@ -345,8 +345,8 @@ fn clear_page_content_empties_pages_and_keeps_only_chosen_annotations() {
     s.page_ops_mut()
         .add_printer_marks(&PrinterMarks::all("job"))
         .expect("marks");
-    s.undo();
-    assert_eq!(s.undo(), Some(CommandKind::ClearPageContent));
+    s.history_mut().undo();
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ClearPageContent));
     assert!(page_text(&saved(&s)).contains("Hello"), "undo restores it");
 }
 
@@ -359,7 +359,7 @@ fn clear_page_content_on_an_empty_page_records_nothing() {
     s.page_ops_mut()
         .clear_page_content(|_| true)
         .expect("second clear");
-    assert_eq!(s.undo(), Some(CommandKind::ClearPageContent));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ClearPageContent));
     assert_eq!(
         s.revision().undo_kind(),
         None,

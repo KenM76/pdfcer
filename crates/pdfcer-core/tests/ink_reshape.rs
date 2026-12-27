@@ -161,7 +161,8 @@ fn rect(doc: &Document, id: ObjId) -> Vec<f64> {
 fn a_point_of_a_stroke_moves() {
     let (mut s, id) = with_ink();
     let out = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_ink_point(id, 0, 1, 5.0, -7.0)
         .expect("move it");
     assert_eq!(out.forecast.edit, InkEditKind::PointMoved);
@@ -190,7 +191,8 @@ fn a_point_of_a_stroke_moves() {
 #[test]
 fn the_stroke_index_selects_which_stroke() {
     let (mut s, id) = with_ink();
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .move_ink_point(id, 1, 0, 100.0, 100.0)
         .expect("move it");
     let doc = reload(&s);
@@ -207,7 +209,8 @@ fn the_stroke_index_selects_which_stroke() {
 fn a_point_is_inserted_after_the_named_one() {
     let (mut s, id) = with_ink();
     let out = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .insert_ink_point(id, 0, 0, Point { x: 15.0, y: 20.0 })
         .expect("insert");
     assert_eq!(out.forecast.stroke_points_before, 3);
@@ -226,7 +229,8 @@ fn a_point_is_inserted_after_the_named_one() {
 #[test]
 fn inserting_after_the_last_point_extends_the_stroke() {
     let (mut s, id) = with_ink();
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .insert_ink_point(id, 0, 2, Point { x: 60.0, y: 80.0 })
         .expect("extend");
     let doc = reload(&s);
@@ -237,7 +241,8 @@ fn inserting_after_the_last_point_extends_the_stroke() {
 fn a_point_is_removed() {
     let (mut s, id) = with_ink();
     let out = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .remove_ink_point(id, 0, 1)
         .expect("remove");
     assert_eq!(out.forecast.points_before, 5);
@@ -253,7 +258,8 @@ fn a_point_is_removed() {
 fn a_whole_stroke_is_replaced_and_the_others_are_not() {
     let (mut s, id) = with_ink();
     let out = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .replace_ink_stroke(id, 0, vec![(1.0, 1.0), (2.0, 2.0), (3.0, 3.0), (4.0, 4.0)])
         .expect("replace");
     assert_eq!(out.forecast.edit, InkEditKind::StrokeReplaced);
@@ -271,7 +277,8 @@ fn a_whole_stroke_is_replaced_and_the_others_are_not() {
 #[test]
 fn a_whole_stroke_translates() {
     let (mut s, id) = with_ink();
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .move_ink_stroke(id, 1, 10.0, 10.0)
         .expect("move stroke");
     let doc = reload(&s);
@@ -297,7 +304,8 @@ fn a_whole_stroke_translates() {
 fn a_whole_stroke_is_removed() {
     let (mut s, id) = with_ink();
     let out = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .remove_ink_stroke(id, 0)
         .expect("remove stroke");
     assert_eq!(out.forecast.strokes_before, 2);
@@ -324,7 +332,8 @@ fn a_whole_stroke_is_removed() {
 fn a_stroke_index_past_the_end_is_refused_by_its_own_name() {
     let (mut s, id) = with_ink();
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_ink_point(id, 7, 0, 1.0, 1.0)
         .expect_err("refused");
     let EditError::InkStrokeIndexOutOfRange { index, count, .. } = err else {
@@ -339,7 +348,8 @@ fn a_stroke_index_past_the_end_is_refused_by_its_own_name() {
 fn a_point_index_past_the_end_names_the_point_space_and_the_stroke() {
     let (mut s, id) = with_ink();
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_ink_point(id, 1, 9, 1.0, 1.0)
         .expect_err("refused");
     let EditError::InkPointIndexOutOfRange {
@@ -364,7 +374,8 @@ fn a_point_index_past_the_end_names_the_point_space_and_the_stroke() {
 fn removing_the_second_of_two_points_is_refused_at_the_floor() {
     let (mut s, id) = with_ink();
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .remove_ink_point(id, 1, 0)
         .expect_err("floor");
     let EditError::InkStrokeWouldBreachPointFloor { stroke, count, .. } = &err else {
@@ -382,7 +393,8 @@ fn removing_the_second_of_two_points_is_refused_at_the_floor() {
 #[test]
 fn the_same_remove_on_a_three_point_stroke_succeeds() {
     let (mut s, id) = with_ink();
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .remove_ink_point(id, 0, 0)
         .expect("three points can spare one");
 }
@@ -390,11 +402,13 @@ fn the_same_remove_on_a_three_point_stroke_succeeds() {
 #[test]
 fn removing_the_last_usable_stroke_is_refused() {
     let (mut s, id) = with_ink();
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .remove_ink_stroke(id, 1)
         .expect("the first removal is fine");
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .remove_ink_stroke(id, 0)
         .expect_err("not the last one");
     assert!(
@@ -456,7 +470,8 @@ fn removing_the_only_drawable_stroke_is_refused_even_when_another_survives() {
     );
     let id = ObjId::new(4, 0);
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .remove_ink_stroke(id, 0)
         .expect_err("nothing drawable would remain");
     assert!(
@@ -465,7 +480,8 @@ fn removing_the_only_drawable_stroke_is_refused_even_when_another_survives() {
     );
     // And the degenerate one can still be removed, because the drawable one
     // survives it — the refusal is about the RESULT, not about the count.
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .remove_ink_stroke(id, 1)
         .expect("removing the degenerate stroke leaves a drawable one");
 }
@@ -477,7 +493,8 @@ fn removing_the_only_drawable_stroke_is_refused_even_when_another_survives() {
 fn replacing_a_stroke_with_one_point_is_refused_at_the_same_floor() {
     let (mut s, id) = with_ink();
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .replace_ink_stroke(id, 0, vec![(1.0, 1.0)])
         .expect_err("one point is not a path");
     assert!(
@@ -490,7 +507,8 @@ fn replacing_a_stroke_with_one_point_is_refused_at_the_same_floor() {
 fn a_non_finite_result_is_refused_rather_than_written() {
     let (mut s, id) = with_ink();
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_ink_point(id, 0, 0, f64::INFINITY, 0.0)
         .expect_err("not placeable");
     assert!(
@@ -516,7 +534,8 @@ fn an_ink_verb_on_a_polygon_is_refused_by_name() {
         )
         .expect("author a polygon");
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_ink_point(id, 0, 0, 1.0, 1.0)
         .expect_err("not ink");
     let EditError::InkVerbOnNonInk { subtype, .. } = &err else {
@@ -535,7 +554,8 @@ fn an_ink_verb_on_a_polygon_is_refused_by_name() {
 fn reshape_annotation_still_refuses_ink_and_names_the_new_verbs() {
     let (mut s, id) = with_ink();
     let err = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_annotation_vertex(id, 0, 1.0, 1.0)
         .expect_err("refused");
     let msg = err.to_string();
@@ -575,7 +595,8 @@ fn a_point_move_changes_exactly_two_segments() {
     );
     let segments_before = before.matches(" l\n").count();
 
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .move_ink_point(id, 0, 1, 5.0, 5.0)
         .expect("move");
     let after = ap_text(&reload(&s), id);
@@ -593,7 +614,8 @@ fn the_rect_grows_to_contain_a_point_dragged_outside_it() {
     let (mut s, id) = with_ink();
     let before = rect(&reload(&s), id);
     let out = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .move_ink_point(id, 0, 0, -30.0, 0.0)
         .expect("drag left");
     let after = rect(&reload(&s), id);
@@ -620,13 +642,15 @@ fn the_preview_agrees_with_the_verb_and_stages_nothing() {
         dy: -7.0,
     };
     let forecast = s
-        .annotation_shapes()
+        .annotations()
+        .shapes()
         .reshape_ink_preview(id, &edit)
         .expect("preview");
     let before = ink_list(&reload(&s), id);
 
     let done = s
-        .annotation_shapes_mut()
+        .annotations_mut()
+        .shapes()
         .reshape_ink(id, &edit, None)
         .expect("do it");
     assert_eq!(
@@ -650,7 +674,7 @@ fn the_preview_refuses_what_the_verb_refuses() {
     };
     assert!(
         matches!(
-            s.annotation_shapes().reshape_ink_preview(id, &edit),
+            s.annotations().shapes().reshape_ink_preview(id, &edit),
             Err(EditError::InkStrokeWouldBreachPointFloor { .. })
         ),
         "the preview is what a shell greys a menu item on"
@@ -667,7 +691,8 @@ fn the_preview_refuses_what_the_verb_refuses() {
 fn the_preview_says_whether_the_artwork_is_ours() {
     let (s, id) = with_ink();
     let f = s
-        .annotation_shapes()
+        .annotations()
+        .shapes()
         .reshape_ink_preview(
             id,
             &InkEdit::MovePoint {

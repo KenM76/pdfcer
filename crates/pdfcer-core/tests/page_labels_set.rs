@@ -86,7 +86,7 @@ fn a_document_without_labels_gains_a_range_and_keeps_the_rest() {
     assert_eq!(ranges, 3);
     assert_eq!(saved(&session), ["1", "A-v", "A-vi", "4"]);
     assert_eq!(
-        session.undo(),
+        session.history_mut().undo(),
         Some(CommandKind::SetPageLabels { ranges: 3 }),
         "the set must be one undo entry"
     );
@@ -140,7 +140,10 @@ fn a_bad_range_is_refused() {
         session.page_ops_mut().set_page_labels(0, 3, &format),
         Err(EditError::PageOutOfRange { index: 3, count: 3 })
     ));
-    assert!(session.undo().is_none(), "a refusal commits nothing");
+    assert!(
+        session.history_mut().undo().is_none(),
+        "a refusal commits nothing"
+    );
 }
 
 #[test]
@@ -160,7 +163,10 @@ fn clearing_numbers_every_page_from_one() {
             .expect("clear succeeds"),
         "nothing left to clear"
     );
-    assert_eq!(session.undo(), Some(CommandKind::ClearPageLabels));
+    assert_eq!(
+        session.history_mut().undo(),
+        Some(CommandKind::ClearPageLabels)
+    );
     assert_eq!(saved(&session), ["I", "II", "III"]);
 }
 
@@ -214,7 +220,7 @@ fn a_follow_pages_reorder_carries_each_label() {
     assert_eq!(ranges, 3);
     assert_eq!(saved(&session), ["1", "i", "ii", "2", "3"]);
     assert_eq!(
-        session.undo(),
+        session.history_mut().undo(),
         Some(CommandKind::ReorderPages { count: 3 }),
         "the reorder and its labels must be one undo entry"
     );

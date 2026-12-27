@@ -232,8 +232,8 @@ fn an_rgb_document_converts_to_x4_and_is_claimed() {
     assert!(xmp.contains("PDF/X-4"), "{xmp}");
     let content = value(&s, ObjId::new(4, 0));
     assert!(content.is_some());
-    assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfx));
-    assert!(!s.can_undo(), "one undo step");
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertToPdfx));
+    assert!(!s.history().can_undo(), "one undo step");
     assert!(
         info_string(&s, b"GTS_PDFXVersion").is_none(),
         "undo removes it"
@@ -287,7 +287,10 @@ fn an_unembedded_font_refuses_the_claim_and_changes_nothing() {
         "{:?}",
         report.disclosures
     );
-    assert!(!s.can_undo(), "a refused conversion changes nothing");
+    assert!(
+        !s.history().can_undo(),
+        "a refused conversion changes nothing"
+    );
     assert!(info_string(&s, b"GTS_PDFXVersion").is_none());
 }
 
@@ -314,8 +317,8 @@ fn keep_partial_keeps_the_steps_without_the_claim() {
         .expect("converts");
     assert!(!report.claimed && report.kept_partial);
     assert!(info_string(&s, b"GTS_PDFXVersion").is_none(), "no claim");
-    assert_eq!(s.undo(), Some(CommandKind::ConvertToPdfx));
-    assert!(!s.can_undo(), "one undo step");
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertToPdfx));
+    assert!(!s.history().can_undo(), "one undo step");
 }
 
 #[test]

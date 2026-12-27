@@ -88,7 +88,7 @@ fn members_join_and_one_undo_releases_them() {
     assert_eq!(link(&s, 9), (Some(id(6)), false), "the reply stays a reply");
 
     // Grouping a member again writes nothing.
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     assert!(
         s.annotations_mut()
             .group_annotations(id(6), &[id(7)])
@@ -96,11 +96,11 @@ fn members_join_and_one_undo_releases_them() {
             .members
             .is_empty()
     );
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(link(&s, 7), (None, false));
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn what_cannot_be_grouped_is_refused_by_name() {
             .annotations_mut()
             .group_annotations(id(primary), &members)
             .unwrap_err();
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
         match err {
             EditError::AnnotationGroup(e) => e,
             other => panic!("{other:?}"),
@@ -179,7 +179,7 @@ fn two_groups() -> EditSession {
 #[test]
 fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
     let mut s = two_groups();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     // Named by members on both sides; the loner comes along.
     let out = s
         .annotations_mut()
@@ -189,7 +189,7 @@ fn a_merge_is_one_flat_group_and_ungrouping_gives_both_groups_back() {
     assert_eq!(out.members, vec![id(7), id(12), id(13), id(14)]);
     assert_eq!(out.disclosures.len(), 1, "{:?}", out.disclosures);
     assert!(out.disclosures[0].contains("2 earlier group(s)"));
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_eq!(
         s.revision().undo_kind(),
         Some(CommandKind::GroupAnnotations)
@@ -244,7 +244,7 @@ fn three_levels_come_apart_one_at_a_time() {
     assert_eq!(link(&s, 13), (Some(id(12)), true));
 
     for _ in 0..4 {
-        s.undo().unwrap();
+        s.history_mut().undo().unwrap();
     }
     assert_eq!(link(&s, 7), (Some(id(6)), true));
     assert_eq!(link(&s, 13), (Some(id(12)), true));
@@ -290,7 +290,7 @@ fn a_recorded_group_whose_primary_is_gone_releases_and_says_so() {
 #[test]
 fn a_merge_refuses_what_it_cannot_keep_and_writes_nothing_when_already_one() {
     let mut s = two_groups();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let nested = GroupNesting::Recorded;
     use AnnotationGroupError as E;
     let refused = |s: &mut EditSession, primary: u32, others: &[u32]| {
@@ -313,5 +313,5 @@ fn a_merge_refuses_what_it_cannot_keep_and_writes_nothing_when_already_one() {
         .merge_annotation_groups(id(6), &[id(7)], nested)
         .unwrap();
     assert!(out.members.is_empty() && out.disclosures.is_empty());
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }

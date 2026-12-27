@@ -158,7 +158,7 @@ fn rendering_an_open_session_writes_nothing() {
     let out = render_page_with_view(&session.view(), &pages[0], 1.0, &RenderOptions::default())
         .expect("renders");
     assert_eq!(out.diagnostics.annotations_widget_synthesized, 4);
-    assert!(!session.is_modified());
+    assert!(!session.history().is_modified());
     let (saved, _) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("saves");

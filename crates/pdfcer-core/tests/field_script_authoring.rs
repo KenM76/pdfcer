@@ -638,7 +638,7 @@ fn a_calculation_and_its_co_entry_undo_together() {
         .unwrap();
     assert!(co(&s).is_some());
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(
         aa(&s, "Total").is_none() && co(&s).is_none(),
         "a half-undone calculation is a field that looks calculated and is \

@@ -167,7 +167,7 @@ fn a_dash_can_be_set_and_removed_on_an_existing_widget() {
     let ap = ap_text(&s, "Name");
     assert!(ap.contains("[3] 0 d"), "Table 166's default: {ap}");
 
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(bs_dash(&s, "Name"), Some(vec![5.0, 3.0]));
 }
 

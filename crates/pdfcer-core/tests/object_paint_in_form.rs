@@ -96,7 +96,7 @@ fn paint_recolours_form_paths_and_refuses_the_text_by_leaf_index() {
     assert!(!is_blue(&leaf(&mut s, 3).stroke_paint), "the other form");
     assert!(is_blue(&leaf(&mut reopened(&s), 1).stroke_paint), "saved");
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(!is_blue(&leaf(&mut s, 0).stroke_paint), "one undo step");
 }
 
@@ -124,7 +124,7 @@ fn stroke_style_with_alpha_binds_in_the_forms_direct_resources() {
     assert!((untouched.line_width - 1.0).abs() < 1e-9);
     assert_eq!(untouched.stroke_alpha, 1.0);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(leaf(&mut s, 1).stroke_alpha, 1.0);
 }
 

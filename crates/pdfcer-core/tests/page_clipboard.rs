@@ -127,18 +127,18 @@ fn cutting_a_page_is_one_undo_entry_and_undo_restores_it() {
         .paste_pages(&clip, InsertPosition::End)
         .expect("paste");
     assert_eq!(page_count(&s), 2);
-    let depth_before = s.undo_depth();
+    let depth_before = s.history().undo_depth();
 
     let cut = s.page_ops_mut().cut_pages(&[1]).expect("cut");
     assert_eq!(cut.pages, 1);
     assert_eq!(page_count(&s), 1, "the page is gone");
     assert_eq!(
-        s.undo_depth(),
+        s.history().undo_depth(),
         depth_before + 1,
         "ONE undo entry for one gesture",
     );
 
-    s.undo().expect("one press");
+    s.history_mut().undo().expect("one press");
     assert_eq!(page_count(&s), 2, "and one press puts it back");
 }
 

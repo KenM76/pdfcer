@@ -57,12 +57,15 @@ fn the_three_write_paths_refuse_while_a_redaction_is_pending() {
 fn the_optimized_save_refuses_while_a_redaction_is_pending() {
     let s = pending_session();
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&OptimizeSettings::new())
         .unwrap();
-    let saved =
-        s.optimize()
-            .save_optimized(&plan, &SaveOptions::default(), &RebuildOptions::none());
+    let saved = s.output().optimize().save_optimized(
+        &plan,
+        &SaveOptions::default(),
+        &RebuildOptions::none(),
+    );
     assert!(matches!(saved, Err(WriteError::RedactionPending)));
 }
 
@@ -93,11 +96,13 @@ fn cancelling_the_pending_redaction_lifts_every_refusal() {
             .is_ok()
     );
     let plan = s
+        .output()
         .optimize()
         .plan_optimize(&OptimizeSettings::new())
         .unwrap();
     assert!(
-        s.optimize()
+        s.output()
+            .optimize()
             .save_optimized(&plan, &o, &RebuildOptions::none())
             .is_ok()
     );

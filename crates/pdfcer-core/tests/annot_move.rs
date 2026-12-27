@@ -342,7 +342,7 @@ fn a_refusal_leaves_the_document_untouched() {
 
     let after = reload(&s);
     assert_eq!(rect_of(&after, &dict_of(&after, id)), before_rect);
-    assert_eq!(s.undo_depth(), 0, "and no command was committed");
+    assert_eq!(s.history().undo_depth(), 0, "and no command was committed");
 }
 
 // ---------------------------------------------------------------------------
@@ -367,10 +367,10 @@ fn undo_restores_the_rect_and_the_geometry_together() {
         nums(&before, &before_d, b"Vertices"),
     );
 
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.annotations_mut().move_annotation(id, DX, DY).unwrap();
-    assert_eq!(s.undo_depth(), depth + 1, "exactly one command");
-    s.undo().expect("undo the move");
+    assert_eq!(s.history().undo_depth(), depth + 1, "exactly one command");
+    s.history_mut().undo().expect("undo the move");
 
     let after = reload(&s);
     let after_d = dict_of(&after, id);

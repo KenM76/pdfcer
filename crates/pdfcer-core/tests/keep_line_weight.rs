@@ -155,7 +155,7 @@ fn the_session_verb_keeps_the_weight_through_save_and_reports_nothing() {
         }
         other => panic!("{other:?}"),
     }
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn a_form_xobject_cannot_keep_its_weight_and_is_reported() {
     );
 
     // The same call with stroke scaling reports nothing.
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     let out = s
         .objects_mut()
         .transform_objects(

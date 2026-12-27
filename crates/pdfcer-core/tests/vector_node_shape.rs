@@ -289,7 +289,7 @@ fn page_anchors(s: &mut EditSession, object: usize) -> Vec<Point> {
 #[test]
 fn the_page_verbs_edit_one_object_and_undo_as_one_entry() {
     let mut s = page_session("0 0 m 40 0 l S 0 10 m 40 10 l S");
-    s.nodes_mut().insert_node(0, 1, 0, 0.25).unwrap();
+    s.objects_mut().nodes().insert_node(0, 1, 0, 0.25).unwrap();
     let pts = page_anchors(&mut s, 1);
     assert_eq!(pts.len(), 3);
     assert!(near(pts[1], 10.0, 10.0), "{:?}", pts[1]);
@@ -298,23 +298,29 @@ fn the_page_verbs_edit_one_object_and_undo_as_one_entry() {
         2,
         "the other object is untouched"
     );
-    assert_eq!(s.undo(), Some(CommandKind::InsertNode));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::InsertNode));
     assert_eq!(page_anchors(&mut s, 1).len(), 2);
 
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .convert_segment(0, 0, 0, SegmentKind::Curve)
         .unwrap();
-    assert_eq!(s.undo(), Some(CommandKind::ConvertSegment));
-    s.nodes_mut()
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertSegment));
+    s.objects_mut()
+        .nodes()
         .convert_node(0, 0, 1, NodeKind::Corner)
         .unwrap();
-    assert_eq!(s.undo(), Some(CommandKind::ConvertNode));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertNode));
 }
 
 #[test]
 fn a_refused_page_verb_changes_nothing() {
     let mut s = page_session("0 0 m 40 0 l S");
-    let err = s.nodes_mut().insert_node(0, 0, 1, 0.5).unwrap_err();
+    let err = s
+        .objects_mut()
+        .nodes()
+        .insert_node(0, 0, 1, 0.5)
+        .unwrap_err();
     assert!(
         matches!(
             err,
@@ -322,7 +328,7 @@ fn a_refused_page_verb_changes_nothing() {
         ),
         "{err:?}"
     );
-    assert_eq!(s.undo(), None);
+    assert_eq!(s.history_mut().undo(), None);
 }
 
 fn form_session() -> EditSession {
@@ -349,7 +355,11 @@ fn inserting_inside_a_scaled_form_lands_on_the_drawn_edge() {
     let mut s = form_session();
     let before = leaf_anchors(&mut s, 0);
     assert!(near(before[0], 60.0, 50.0) && near(before[1], 100.0, 50.0));
-    let outcome = s.nodes_mut().insert_node_in_form(0, 0, 0, 0.5).unwrap();
+    let outcome = s
+        .objects_mut()
+        .nodes()
+        .insert_node_in_form(0, 0, 0, 0.5)
+        .unwrap();
     assert!(
         !outcome.disclosures.is_empty(),
         "the rectangle rewrite is disclosed"
@@ -357,24 +367,29 @@ fn inserting_inside_a_scaled_form_lands_on_the_drawn_edge() {
     let after = leaf_anchors(&mut s, 0);
     assert_eq!(after.len(), before.len() + 1);
     assert!(near(after[1], 80.0, 50.0), "{:?}", after[1]);
-    assert_eq!(s.undo(), Some(CommandKind::InsertNode));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::InsertNode));
 }
 
 #[test]
 fn the_form_convert_verbs_reach_the_form() {
     let mut s = form_session();
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .convert_segment_in_form(0, 0, 0, SegmentKind::Curve)
         .unwrap();
     let after = leaf_anchors(&mut s, 0);
     assert!(near(after[1], 100.0, 50.0), "the corner stays put");
-    assert_eq!(s.undo(), Some(CommandKind::ConvertSegment));
-    s.nodes_mut()
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertSegment));
+    s.objects_mut()
+        .nodes()
         .convert_node_in_form(0, 0, 1, NodeKind::Smooth)
         .unwrap();
-    assert_eq!(s.undo(), Some(CommandKind::ConvertNode));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ConvertNode));
     assert!(matches!(
-        s.nodes_mut().insert_node_in_form(0, 9, 0, 0.5).unwrap_err(),
+        s.objects_mut()
+            .nodes()
+            .insert_node_in_form(0, 9, 0, 0.5)
+            .unwrap_err(),
         EditError::FormLeafOutOfRange { .. }
     ));
 }

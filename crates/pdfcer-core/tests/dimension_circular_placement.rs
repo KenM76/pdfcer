@@ -171,6 +171,6 @@ fn undo_restores_the_unplaced_circle() {
     let before = kind(&s, id);
     s.dimensions_mut().place_dimension(id, 30.0, 45.0).unwrap();
     assert_ne!(kind(&s, id), before);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(kind(&s, id), before);
 }

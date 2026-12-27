@@ -139,7 +139,8 @@ fn a_restyle_writes_only_the_keys_it_names() {
 fn a_reshape_and_a_respan_add_no_key() {
     let (mut s, id) = fixture::build(ObjectKind::Polygon);
     let want = key_set(&s, id);
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .reshape_annotation(
             id,
             VertexEdit::Move {

@@ -239,11 +239,11 @@ fn the_session_decomposition_resolves_fonts_and_therefore_sees_runs() {
 fn deleting_a_run_is_one_command_and_undoes() {
     let mut s = session("runs-two-explicit.pdf");
     s.text_mut().delete_text_run(0, 0, 0).expect("delete run 0");
-    assert!(s.is_modified(), "the edit must be staged");
+    assert!(s.history().is_modified(), "the edit must be staged");
 
-    s.undo().expect("one undo");
+    s.history_mut().undo().expect("one undo");
     assert!(
-        s.undo().is_none(),
+        s.history_mut().undo().is_none(),
         "one run deletion is ONE command — a second undo has nothing to take",
     );
 }
@@ -260,7 +260,10 @@ fn the_session_verb_refuses_a_move_inducing_deletion() {
         err.to_string().contains("delete the later run first"),
         "the remedy must survive the trip through EditSession: {err}",
     );
-    assert!(!s.is_modified(), "a refused edit must change nothing");
+    assert!(
+        !s.history().is_modified(),
+        "a refused edit must change nothing"
+    );
 }
 
 /// Pointing the text verb at a PATH object is refused by name rather than

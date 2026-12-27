@@ -184,7 +184,8 @@ fn moving_a_node_inside_a_scaled_form_lands_where_asked() {
     );
 
     let out = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_node_in_form(0, 0, 0, Point { x: 40.0, y: 20.0 })
         .unwrap();
     assert_eq!(out.invocations, 1, "this form is drawn once");
@@ -225,7 +226,8 @@ fn moving_a_node_inside_a_scaled_form_lands_where_asked() {
 fn a_planner_disclosure_survives_the_form_path() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
     let out = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_node_in_form(0, 0, 0, Point { x: 40.0, y: 20.0 })
         .unwrap();
     assert!(
@@ -246,7 +248,8 @@ fn moving_one_subpath_inside_a_form_leaves_its_sibling_alone() {
     // Page-space delta of 20 pt right; the form is at 2x, so 10 pt in form
     // space. The FIRST subpath is page [60,50,100,90], the second is
     // [140,50,180,90] — together the object's box is [60,50,180,90].
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_subpath_in_form(0, 0, 0, 20.0, 0.0)
         .unwrap();
     let after = leaf_boxes(&mut s, 0);
@@ -277,7 +280,8 @@ fn an_edit_inside_a_shared_form_changes_every_invocation() {
     );
 
     let out = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_subpath_in_form(0, 0, 0, 5.0, 0.0)
         .unwrap();
 
@@ -319,7 +323,8 @@ fn an_edit_inside_a_shared_form_changes_every_invocation() {
 fn the_reach_counts_pages_separately_from_invocations() {
     let mut s = session("forms-xobject/shared-across-two-pages.pdf");
     let out = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_subpath_in_form(0, 0, 0, 1.0, 0.0)
         .unwrap();
     assert_eq!(out.pages, 2, "one form, one Do per page, two pages");
@@ -337,7 +342,8 @@ fn the_reach_counts_pages_separately_from_invocations() {
 fn a_leaf_index_out_of_range_is_refused_by_name() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     let err = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_node_in_form(0, 99, 0, Point { x: 0.0, y: 0.0 })
         .expect_err("leaf 99 does not exist");
     assert!(
@@ -381,10 +387,15 @@ fn a_refused_form_edit_leaves_the_session_untouched() {
     let before = leaf_boxes(&mut s, 0);
     let _ = s.objects_mut().move_objects_in_form(0, &[0, 1], 5.0, 0.0);
     let _ = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_node_in_form(0, 99, 0, Point { x: 0.0, y: 0.0 });
     assert_eq!(before, leaf_boxes(&mut s, 0));
-    assert_eq!(s.undo_depth(), 0, "a refusal must record no command");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "a refusal must record no command"
+    );
 }
 
 // -------------------------------------------------------------------------
@@ -397,11 +408,12 @@ fn a_refused_form_edit_leaves_the_session_untouched() {
 fn a_form_edit_is_one_undo_entry_and_undo_restores_both_invocations() {
     let mut s = session("forms-xobject/shared-form-twice.pdf");
     let before = leaf_boxes(&mut s, 0);
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_subpath_in_form(0, 0, 0, 5.0, 0.0)
         .unwrap();
     assert_ne!(before, leaf_boxes(&mut s, 0));
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(
         before,
         leaf_boxes(&mut s, 0),
@@ -415,10 +427,12 @@ fn a_form_edit_is_one_undo_entry_and_undo_restores_both_invocations() {
 #[test]
 fn two_edits_to_one_form_accumulate() {
     let mut s = session("forms-xobject/scaled-form-placement.pdf");
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_subpath_in_form(0, 0, 0, 20.0, 0.0)
         .unwrap();
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .move_subpath_in_form(0, 0, 0, 20.0, 0.0)
         .unwrap();
     let after = leaf_boxes(&mut s, 0);
@@ -486,7 +500,8 @@ fn an_edit_inside_a_form_moves_the_page_generation() {
     );
 
     let out = s
-        .nodes_mut()
+        .objects_mut()
+        .nodes()
         .move_node_in_form(0, 0, 0, Point { x: 40.0, y: 20.0 })
         .unwrap();
     assert!(
@@ -617,7 +632,8 @@ fn deleting_one_subpath_inside_a_form_leaves_the_other() {
     let before = leaf_boxes(&mut s, 0);
     assert_eq!(before.len(), 4, "two objects, two placements");
 
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .delete_subpath_in_form(0, 0, 0)
         .expect("the Part rung must be able to delete inside a form");
 
@@ -658,7 +674,8 @@ fn deleting_one_anchor_inside_a_form_shortens_its_subpath() {
     let mut s = session("forms-xobject/title-block-form.pdf");
     let before = anchors(&mut s);
 
-    s.nodes_mut()
+    s.objects_mut()
+        .nodes()
         .delete_node_in_form(0, 0, 1)
         .expect("the Node rung must be able to delete inside a form");
 
@@ -689,5 +706,8 @@ fn the_in_form_text_verbs_refuse_a_path_leaf_by_name() {
         err.to_string().contains("path"),
         "the refusal must name the kind that WAS found: {err}",
     );
-    assert!(!s.is_modified(), "a refused edit must change nothing");
+    assert!(
+        !s.history().is_modified(),
+        "a refused edit must change nothing"
+    );
 }

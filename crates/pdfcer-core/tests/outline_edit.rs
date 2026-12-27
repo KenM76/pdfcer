@@ -139,7 +139,7 @@ fn undo_restores_the_previous_title() {
     s.outline_mut()
         .set_outline_title(id, "Temporary")
         .expect("rename");
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(titles(&reload(&s))[0], before);
 }
 

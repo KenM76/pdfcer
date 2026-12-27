@@ -346,15 +346,15 @@ mod undo {
         let (mut s, report) = session_and_report();
         let r = mark_changes(&mut s, &report, &ResultOptions::default()).expect("marks");
         assert!(r.annotations >= 3 && r.summary.is_some());
-        assert_eq!(s.undo_depth(), 1);
+        assert_eq!(s.history().undo_depth(), 1);
         assert_eq!(
             s.revision().undo_kinds().next(),
             Some(CommandKind::MarkComparison)
         );
         assert_eq!(page_count(&s), 2);
-        assert_eq!(s.undo(), Some(CommandKind::MarkComparison));
+        assert_eq!(s.history_mut().undo(), Some(CommandKind::MarkComparison));
         assert_eq!(page_count(&s), 1);
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
     }
 
     #[test]
@@ -367,7 +367,7 @@ mod undo {
         )
         .expect("marks");
         assert_eq!(r.annotations, 3);
-        assert_eq!(s.undo_depth(), 1);
+        assert_eq!(s.history().undo_depth(), 1);
         assert_eq!(
             s.revision().undo_kinds().next(),
             Some(CommandKind::MarkComparison)
@@ -381,10 +381,10 @@ mod undo {
         let m = mark_comparison(&mut s, Some(&regions), &report, &ResultOptions::default())
             .expect("marks");
         assert_eq!(m.regions.expect("regions marked").annotations, 2);
-        assert_eq!(s.undo_depth(), 1);
-        s.undo();
+        assert_eq!(s.history().undo_depth(), 1);
+        s.history_mut().undo();
         assert_eq!(page_count(&s), 1);
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
     }
 
     /// G231: a failure before anything is authored says so, and leaves no
@@ -405,7 +405,7 @@ mod undo {
             pdfcer_core::compare::ResultError::Pages(_)
         ));
         assert!(!err.authored && err.regions.is_none());
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
     }
 
     /// At full depth the gesture evicts one old entry, like any single verb,
@@ -418,10 +418,10 @@ mod undo {
                 .set_info_field(InfoField::Title, Some(&format!("t{i}")))
                 .expect("sets");
         }
-        assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
+        assert_eq!(s.history().undo_depth(), MAX_UNDO_DEPTH);
         let many: Vec<RegionMark> = (0..40).map(|_| region()).collect();
         mark_comparison(&mut s, Some(&many), &report, &ResultOptions::default()).expect("marks");
-        assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
+        assert_eq!(s.history().undo_depth(), MAX_UNDO_DEPTH);
         let kinds: Vec<CommandKind> = s.revision().undo_kinds().collect();
         assert_eq!(kinds[0], CommandKind::MarkComparison);
         assert!(
@@ -436,6 +436,6 @@ mod undo {
         let (mut s, _) = session_and_report();
         let r = mark_regions(&mut s, &[], &ResultOptions::default()).expect("marks");
         assert_eq!(r.annotations, 0);
-        assert_eq!(s.undo_depth(), 0);
+        assert_eq!(s.history().undo_depth(), 0);
     }
 }

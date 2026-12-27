@@ -142,7 +142,8 @@ fn a_reshape_keeps_the_files_blend_mode() {
         "the polygon fixture must carry it too"
     );
 
-    s.annotation_shapes_mut()
+    s.annotations_mut()
+        .shapes()
         .reshape_annotation(
             id,
             VertexEdit::Move {
@@ -311,12 +312,12 @@ fn a_new_highlight_still_gets_multiply() {
 /// Copy the fixture's one annotation and paste it offset; the pasted id.
 fn copy_paste_first(s: &mut EditSession) -> ObjId {
     let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.objects_mut()
         .paste_objects(0, &clip, pdfcer_core::vector::Matrix::translate(50.0, 0.0))
         .expect("paste");
     assert_eq!(
-        s.undo_depth(),
+        s.history().undo_depth(),
         depth + 1,
         "carrying the blend mode must not cost the paste a second undo step"
     );
@@ -357,7 +358,7 @@ fn undoing_a_paste_removes_the_mark_and_its_blend_mode_together() {
     let before =
         page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id).len();
     copy_paste_first(&mut s);
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     let after = page_annotations(&s.graph(), s.revision().page_slots().expect("slots")[0].id).len();
     assert_eq!(after, before);
 }

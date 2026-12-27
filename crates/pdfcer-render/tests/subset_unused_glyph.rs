@@ -178,7 +178,7 @@ fn a_session_edit_writes_the_font_and_undo_removes_it() {
     assert_eq!(saved_width(&saved, 68), 656);
     assert!(page_text(&saved, 0).contains("ABD"));
 
-    session.undo().expect("one undoable command");
+    session.history_mut().undo().expect("one undoable command");
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()
@@ -310,7 +310,7 @@ fn a_session_edit_extends_the_map_and_undo_removes_it() {
         .unwrap()
         .0;
     assert_eq!(saved_map(&saved).lookup(0x44).as_deref(), Some("D"));
-    session.undo().expect("one undoable command");
+    session.history_mut().undo().expect("one undoable command");
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()

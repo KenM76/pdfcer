@@ -111,7 +111,7 @@ fn undo_removes_the_whole_placement_in_one_step() {
         page_before,
         "the page gained content"
     );
-    s.undo().expect("one undo");
+    s.history_mut().undo().expect("one undo");
     assert!(s.value(placed.form_id).is_none(), "the form is gone");
     assert!(
         s.value(placed.content_id.unwrap()).is_none(),
@@ -271,7 +271,7 @@ fn the_stamp_variant_is_a_stamp_whose_appearance_is_the_form() {
         .cloned();
     assert_eq!(n, Some(Object::Reference(placed.form_id)));
     assert!(placed.content_id.is_none());
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(s.value(annot_id).is_none() && s.value(placed.form_id).is_none());
 }
 
@@ -379,8 +379,8 @@ fn a_svg_stamp_carries_the_author_date_and_opacity() {
         Some(&Object::String(b"D:20261003120000Z".to_vec()))
     );
     assert_eq!(annot.get(b"CA"), Some(&Object::Real(0.5)));
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().expect("undo");
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().expect("undo");
     assert!(s.value(id).is_none());
 }
 
@@ -397,7 +397,7 @@ fn a_svg_stamp_refuses_an_opacity_out_of_range() {
             .add_svg_stamp(0, rect(10.0, 10.0, 100.0, 50.0), &svg, &options),
         Err(EditError::MarkupOpacityOutOfRange { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -420,5 +420,9 @@ fn a_svg_stamp_goes_on_the_named_layer() {
         panic!("annotation dict");
     };
     assert_eq!(annot.get(b"OC").and_then(Object::as_reference), Some(layer));
-    assert_eq!(s.undo_depth(), 2, "the layer, then one entry for the stamp");
+    assert_eq!(
+        s.history().undo_depth(),
+        2,
+        "the layer, then one entry for the stamp"
+    );
 }

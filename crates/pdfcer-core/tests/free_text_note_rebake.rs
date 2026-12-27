@@ -177,14 +177,14 @@ fn the_note_and_the_repaint_are_one_undo_entry() {
         .annotations_mut()
         .add_text_annotation(0, &free_text("first"))
         .expect("place");
-    let before = s.undo_depth();
+    let before = s.history().undo_depth();
 
     s.annotations_mut()
         .set_markup_note(id, &MarkupNote::new("second"))
         .expect("edit");
-    assert_eq!(s.undo_depth() - before, 1, "one command, not two");
+    assert_eq!(s.history().undo_depth() - before, 1, "one command, not two");
 
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert_eq!(contents(&s, id), "first");
     assert!(
         painted_text(&s, id).contains("first"),

@@ -114,7 +114,7 @@ fn a_stretched_replacement_keeps_the_ctm_and_the_stacking() {
         "the other placement still draws the old image"
     );
 
-    assert_eq!(s.undo(), Some(CommandKind::ReplaceImage));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ReplaceImage));
     assert_eq!(image(&reopened(&s), 1).xobject, Some(OLD_IMAGE));
 }
 

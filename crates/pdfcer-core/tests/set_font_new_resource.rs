@@ -220,7 +220,9 @@ fn undoing_the_restyle_also_removes_the_font_it_added() {
         "the restyle did something"
     );
 
-    s.undo().expect("the restyle is on the undo stack");
+    s.history_mut()
+        .undo()
+        .expect("the restyle is on the undo stack");
     assert!(
         s.revision().dirty_set().is_empty(),
         "after undo nothing may differ from the base revision — including the \

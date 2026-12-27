@@ -141,7 +141,7 @@ fn overlay_switches_off_the_page_and_leaves_the_rest() {
 
     assert!(!in_content(&s, 0));
     assert!(in_content(&s, 1), "page 2 shares the state and keeps it");
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(
         s.revision().undo_kind(),
         Some(CommandKind::FlattenTransparency { pages: 1 })
@@ -167,7 +167,7 @@ fn overlay_switches_off_the_page_and_leaves_the_rest() {
     );
 
     assert_eq!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(CommandKind::FlattenTransparency { pages: 1 })
     );
     assert!(in_content(&s, 0));
@@ -227,7 +227,7 @@ fn a_failure_or_a_bad_resolution_writes_nothing() {
         .flatten_transparency(&[5], &FlattenOptions::new(), &fake)
         .unwrap_err();
     assert!(matches!(err, EditError::PageOutOfRange { index: 5, .. }));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert!(in_content(&s, 0));
 }
 
@@ -240,6 +240,6 @@ fn an_all_opaque_request_is_not_an_edit() {
         .flatten_transparency(&[2], &FlattenOptions::new(), &fake)
         .unwrap();
     assert!(!report.changed);
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert_eq!(fake.calls.get(), 0);
 }

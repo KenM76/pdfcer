@@ -169,7 +169,7 @@ fn non_ascii_text_round_trips() {
 #[test]
 fn a_malformed_date_is_refused_by_name_and_nothing_is_written() {
     let mut s = session();
-    let before = s.undo_depth();
+    let before = s.history().undo_depth();
     let err = s
         .annotations_mut()
         .add_markup_with(
@@ -189,7 +189,7 @@ fn a_malformed_date_is_refused_by_name_and_nothing_is_written() {
         err.to_string().contains("28 August 2026"),
         "and it shows what was rejected: {err}"
     );
-    assert_eq!(s.undo_depth(), before, "nothing was committed");
+    assert_eq!(s.history().undo_depth(), before, "nothing was committed");
 }
 
 #[test]

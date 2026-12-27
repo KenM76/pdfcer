@@ -889,7 +889,7 @@ fn undoing_a_paste_removes_every_part_of_it() {
         .expect("paste");
     assert!(field_named(&s, "Priority2").is_some());
 
-    s.undo().expect("one undo entry");
+    s.history_mut().undo().expect("one undo entry");
     assert!(
         field_named(&s, "Priority2").is_none(),
         "the field, its three widgets, the /Annots patch and the /AcroForm \
@@ -927,7 +927,7 @@ fn undoing_an_additional_widget_paste_restores_the_merged_shape() {
             .len(),
         2,
     );
-    s.undo().expect("one undo entry");
+    s.history_mut().undo().expect("one undo entry");
     let field = field_named(&s, "TitleBlock.Revision").expect("field");
     assert_eq!(field.widgets.len(), 1);
     assert!(

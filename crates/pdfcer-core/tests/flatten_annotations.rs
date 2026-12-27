@@ -275,7 +275,7 @@ fn a_named_refused_annotation_is_an_error_and_writes_nothing() {
             matches!(err, EditError::AnnotationNotFlattenable { id: i, reason: r } if i == id(n) && r == reason),
             "{n}: {err:?}"
         );
-        assert!(!s.can_undo(), "{n}: nothing committed");
+        assert!(!s.history().can_undo(), "{n}: nothing committed");
     }
 }
 
@@ -319,7 +319,7 @@ fn undo_restores_every_annotation() {
     let mut s = session(0);
     let before = reload(&s);
     s.annotations_mut().flatten_annotations(0, None).unwrap();
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     let after = reload(&s);
     assert_eq!(dict(&after, 7), dict(&before, 7));
     assert_eq!(annots_left(after), annots_left(before));

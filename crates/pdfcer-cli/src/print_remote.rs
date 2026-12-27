@@ -175,7 +175,7 @@ pub(crate) fn session_bytes(
         eprintln!("pdfcer: {}: {err}", input.display());
         code
     };
-    if !session.is_modified() {
+    if !session.history().is_modified() {
         return std::fs::read(input).map_err(|e| fail(&e, exit::IO_ERROR));
     }
     let options = pdfcer_model::writer::SaveOptions::default();

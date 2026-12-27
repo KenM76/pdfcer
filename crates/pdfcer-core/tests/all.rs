@@ -92,6 +92,7 @@ mod edit_block_text;
 mod edit_block_text_looks;
 mod edit_checkpoint;
 mod edit_latency;
+mod edit_session_method_budget;
 mod edit_text_preview;
 mod edit_undo;
 mod editable_base;

@@ -194,7 +194,7 @@ fn one_undo_restores_the_page() {
         .set_object_stroke_style(0, &[0, 2], &fade(0.3))
         .unwrap();
     assert_ne!(page_content(&s), before);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(page_content(&s), before);
 }
 

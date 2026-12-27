@@ -246,7 +246,7 @@ fn a_rotated_paste_redraws_the_appearance_and_keeps_every_other_key() {
     let src = author_rich_square(&mut s);
     let at = index_of(&s, src);
     let clip = s.annotations().copy_annotations(0, &[at]).expect("copy");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let before = annots(&s).len();
     // A quarter turn: (x, y) -> (400 - y, x).
     let report = s
@@ -272,7 +272,11 @@ fn a_rotated_paste_redraws_the_appearance_and_keeps_every_other_key() {
         report.disclosures
     );
 
-    assert_eq!(s.undo_depth(), depth + 1, "one paste is one undo step");
-    s.undo();
+    assert_eq!(
+        s.history().undo_depth(),
+        depth + 1,
+        "one paste is one undo step"
+    );
+    s.history_mut().undo();
     assert_eq!(annots(&s).len(), before, "one undo removes the paste");
 }

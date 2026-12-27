@@ -663,7 +663,7 @@ fn a_degenerate_rectangle_is_refused() {
             Err(EditError::ImageRectDegenerate { .. })
         ));
     }
-    assert!(!s.is_modified(), "a refusal changes nothing");
+    assert!(!s.history().is_modified(), "a refusal changes nothing");
 }
 
 #[test]
@@ -785,11 +785,14 @@ fn undoing_a_placement_reproduces_the_input_byte_for_byte() {
     s.import_mut()
         .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img))
         .unwrap();
-    assert!(s.is_modified());
+    assert!(s.history().is_modified());
 
-    assert!(s.undo().is_some(), "one placement is ONE undo entry");
     assert!(
-        !s.is_modified(),
+        s.history_mut().undo().is_some(),
+        "one placement is ONE undo entry"
+    );
+    assert!(
+        !s.history().is_modified(),
         "the image XObject, the /SMask, the content stream and BOTH page-dict \
          patches undo together — a partial undo would leave a page naming an \
          object that no longer exists"
@@ -797,8 +800,8 @@ fn undoing_a_placement_reproduces_the_input_byte_for_byte() {
     assert_eq!(saved(&mut s), before);
 
     // …and redo puts it back.
-    assert!(s.redo().is_some());
-    assert!(s.is_modified());
+    assert!(s.history_mut().redo().is_some());
+    assert!(s.history().is_modified());
 }
 
 /// Two images on one page get distinct resource names and both survive —
@@ -1046,7 +1049,7 @@ fn a_certified_document_refuses_placement() {
             .add_image(&NewImage::new(0, rect(0.0, 0.0, 60.0, 40.0), &img)),
         Err(EditError::CertificationForbidsChange { .. })
     ));
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
 }
 
 /// `any()` must answer for every field. A disclosure struct that grows a

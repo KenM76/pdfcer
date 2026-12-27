@@ -239,9 +239,9 @@ fn preview_matches_commit_and_the_edit_is_one_undo_entry() {
         (xs[1] - (72.0 + f64::from(advance("L")))).abs() < 0.01,
         "{xs:?}"
     );
-    assert_eq!(s.undo_depth(), 1);
-    s.undo();
-    assert!(!s.can_undo());
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo();
+    assert!(!s.history().can_undo());
 }
 
 #[test]

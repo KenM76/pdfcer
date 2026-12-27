@@ -298,7 +298,7 @@ fn a_width_that_is_not_positive_and_finite_is_refused() {
         let mut s = session(TWO_ABSOLUTE);
         let e = s.text_mut().set_text_run_width(0, 0, 0, w).unwrap_err();
         assert!(matches!(e, FormatError::BadTargetWidth(_)), "{w}: {e:?}");
-        assert_eq!(s.undo_depth(), 0, "a refusal records nothing");
+        assert_eq!(s.history().undo_depth(), 0, "a refusal records nothing");
     }
 }
 
@@ -344,7 +344,7 @@ fn a_kerned_tj_is_refused() {
 fn undo_restores_the_natural_width() {
     let mut s = session(TWO_ABSOLUTE);
     fit(&mut s, 0, 50.0);
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     let b = boxes(&save(&s))[0];
     close("width after undo", b.max.x - b.min.x, 25.0);
 }

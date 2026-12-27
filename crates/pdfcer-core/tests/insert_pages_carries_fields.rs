@@ -282,7 +282,7 @@ fn one_undo_reverts_the_pages_and_the_fields() {
         .page_ops_mut()
         .insert_pages(&src.view(), &[0], InsertPosition::End)
         .expect("insert");
-    assert!(session.undo().is_some());
+    assert!(session.history_mut().undo().is_some());
     assert_eq!(names(&session), ["Person.Other"]);
     assert_eq!(session.revision().page_slots().expect("pages").len(), 1);
 }

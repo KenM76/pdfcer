@@ -495,7 +495,10 @@ fn undo_removes_the_registration_and_the_rename_together() {
         .expect("must adopt");
     assert_eq!(saved_field_names(&session), vec!["Renamed".to_owned()]);
 
-    assert!(session.undo().is_some(), "one undo entry must exist");
+    assert!(
+        session.history_mut().undo().is_some(),
+        "one undo entry must exist"
+    );
     assert!(
         saved_field_names(&session).is_empty(),
         "the registration must be gone"
@@ -826,7 +829,7 @@ fn an_insert_keeps_every_pages_label() {
         ]
     );
     assert_eq!(outcome.page_label_ranges, 4);
-    session.undo().expect("undo must succeed");
+    session.history_mut().undo().expect("undo must succeed");
     assert_eq!(saved_nums(&session), before, "one undo reverts the tree");
 }
 
@@ -879,7 +882,7 @@ fn a_delete_renumbers_each_section_from_its_own_first_page() {
     );
     assert_eq!(outcome.page_label_ranges, 2);
     assert!(!outcome.dangling.page_labels_stale);
-    session.undo().expect("undo must succeed");
+    session.history_mut().undo().expect("undo must succeed");
     assert_eq!(saved_nums(&session), before, "one undo reverts the tree");
 }
 

@@ -125,7 +125,7 @@ fn an_rgb_scan_doubles_its_pixels_and_keeps_its_place() {
     assert_eq!(&pixels[..3], &[255, 0, 0], "the red half stays red");
     assert_eq!(&pixels[21..24], &[0, 0, 255], "the blue half stays blue");
 
-    assert_eq!(s.undo(), Some(CommandKind::UpscaleImage));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::UpscaleImage));
     assert_eq!(saved_scan(&s).2, samples, "undo restores the original");
 }
 
@@ -185,7 +185,10 @@ fn a_run_over_pages_folds_into_one_undo() {
     let mut s = session(2, 1, "/BitsPerComponent 8 /ColorSpace /DeviceGray", &[0, 9]);
     s.deskew_mut().upscale_image(0, 0, twice()).unwrap();
     s.deskew_mut().upscale_image(0, 0, twice()).unwrap();
-    assert!(s.coalesce_last_same(2, CommandKind::UpscaleImage));
+    assert!(
+        s.history_mut()
+            .coalesce_last_same(2, CommandKind::UpscaleImage)
+    );
     assert_eq!(
         s.revision().undo_kinds().collect::<Vec<_>>(),
         [CommandKind::UpscaleImage]

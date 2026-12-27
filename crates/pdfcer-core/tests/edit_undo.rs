@@ -314,10 +314,10 @@ fn rotate_then_undo_then_save_is_byte_identical() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
     s.page_ops_mut().set_page_rotation(0, 90).unwrap();
-    assert!(s.is_modified());
+    assert!(s.history().is_modified());
 
-    s.undo();
-    assert!(!s.is_modified());
+    s.history_mut().undo();
+    assert!(!s.history().is_modified());
     assert_eq!(save(&s), base, "edit -> undo -> save must change nothing");
 }
 
@@ -328,7 +328,7 @@ fn metadata_edit_then_undo_then_save_is_byte_identical() {
     s.output_mut()
         .set_info_field(InfoField::Title, Some("A new title"))
         .unwrap();
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
 }
 
@@ -343,9 +343,9 @@ fn creating_info_then_undoing_it_leaves_no_trace() {
     s.output_mut()
         .set_info_field(InfoField::Title, Some("Invented"))
         .unwrap();
-    assert!(s.is_modified());
-    s.undo();
-    assert!(!s.is_modified());
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
+    assert!(!s.history().is_modified());
     assert_eq!(save(&s), base);
 }
 
@@ -366,12 +366,12 @@ fn many_edits_all_undone_still_save_byte_identically() {
     s.output_mut()
         .set_info_field(InfoField::Title, None)
         .unwrap();
-    assert!(s.is_modified());
+    assert!(s.history().is_modified());
 
-    while s.can_undo() {
-        s.undo();
+    while s.history().can_undo() {
+        s.history_mut().undo();
     }
-    assert!(!s.is_modified());
+    assert!(!s.history().is_modified());
     assert_eq!(save(&s), base);
 }
 
@@ -388,11 +388,11 @@ fn undo_then_redo_reproduces_exactly_the_same_bytes() {
         .unwrap();
     let direct = save(&s);
 
-    s.undo();
-    s.undo();
+    s.history_mut().undo();
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
-    s.redo();
-    s.redo();
+    s.history_mut().redo();
+    s.history_mut().redo();
     assert_eq!(save(&s), direct, "redo must reproduce the same file");
 }
 
@@ -404,8 +404,8 @@ fn undo_on_an_object_stream_file_is_byte_identical_too() {
     let base = objstm_pdf();
     let mut s = session(&base);
     s.page_ops_mut().set_page_rotation(0, 90).unwrap();
-    assert!(s.is_modified());
-    s.undo();
+    assert!(s.history().is_modified());
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
 }
 
@@ -525,7 +525,7 @@ fn several_edits_to_one_object_produce_one_object_in_the_update() {
     }
     let (out, report) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     assert_eq!(report.objects_written, 1);
-    assert_eq!(s.undo_depth(), InfoField::all().len());
+    assert_eq!(s.history().undo_depth(), InfoField::all().len());
 
     // ...and the appended revision really does define it once.
     let tail = out.get(base.len()..).unwrap();
@@ -934,12 +934,12 @@ fn undo_kinds_identify_what_would_be_reversed() {
             degrees: 90
         })
     );
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(
         s.revision().undo_kind(),
         Some(CommandKind::SetInfoField(InfoField::Keywords))
     );
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(s.revision().undo_kind(), None);
 }
 
@@ -952,8 +952,8 @@ fn a_save_does_not_consume_the_undo_history() {
     let mut s = session(&base);
     s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     let _ = save(&s);
-    assert!(s.can_undo());
-    s.undo();
+    assert!(s.history().can_undo());
+    s.history_mut().undo();
     assert_eq!(save(&s), base);
 }
 

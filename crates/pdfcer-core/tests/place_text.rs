@@ -198,7 +198,7 @@ fn the_whole_import_is_one_undo_entry() {
     assert_eq!(report.undo_entries, 1);
 
     // ONE undo takes the whole import off — not one page of it.
-    assert!(s.undo().is_some());
+    assert!(s.history_mut().undo().is_some());
     assert_eq!(s.pages().expect("page tree").len(), 1);
     assert!(
         s.revision().dirty_set().is_empty(),
@@ -250,7 +250,7 @@ fn an_unencodable_character_refuses_the_whole_import_and_names_every_one() {
         s.revision().dirty_set().is_empty(),
         "a refusal must not touch the session"
     );
-    assert!(s.undo().is_none());
+    assert!(s.history_mut().undo().is_none());
 }
 
 #[test]

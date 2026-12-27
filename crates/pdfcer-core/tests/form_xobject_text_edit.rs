@@ -494,7 +494,11 @@ fn the_session_edits_form_text_as_one_undoable_command() {
         .edit_text(&req, &EditOptions::default())
         .expect("the session edit succeeds");
     assert_eq!(report.form_object, Some(5));
-    assert_eq!(session.undo_depth(), 1, "exactly one command, not two");
+    assert_eq!(
+        session.history().undo_depth(),
+        1,
+        "exactly one command, not two"
+    );
 
     let (bytes, _) = session
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -522,7 +526,10 @@ fn a_form_edit_that_is_undone_leaves_no_trace_in_the_save() {
             &EditOptions::default(),
         )
         .expect("the edit succeeds");
-    session.undo().expect("there is a command to undo");
+    session
+        .history_mut()
+        .undo()
+        .expect("there is a command to undo");
 
     let (bytes, report) = session
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -559,7 +566,7 @@ fn sequential_edits_to_one_form_accumulate() {
             &EditOptions::default(),
         )
         .expect("second edit composes on the first, not on the base");
-    assert_eq!(session.undo_depth(), 2);
+    assert_eq!(session.history().undo_depth(), 2);
 
     let (bytes, _) = session
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
@@ -732,9 +739,12 @@ fn the_session_formats_form_text_as_one_undoable_command() {
         )
         .expect("the session format succeeds");
     assert_eq!(report.form_object, Some(5));
-    assert_eq!(session.undo_depth(), 1);
+    assert_eq!(session.history().undo_depth(), 1);
 
-    session.undo().expect("there is a command to undo");
+    session
+        .history_mut()
+        .undo()
+        .expect("there is a command to undo");
     let (_bytes, save) = session
         .to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity())
         .expect("the session saves");

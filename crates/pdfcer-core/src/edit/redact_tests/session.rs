@@ -135,7 +135,10 @@ fn a_mark_added_this_session_is_counted_over_the_session_graph() {
         "the base revision is unchanged until the document is saved"
     );
 
-    session.undo().expect("the mark is one undoable command");
+    session
+        .history_mut()
+        .undo()
+        .expect("the mark is one undoable command");
     assert_eq!(
         count_redaction_marks(&session.graph()),
         0,
@@ -192,7 +195,7 @@ fn a_mark_can_be_rejected_before_apply_and_the_content_is_untouched() {
         "the covered text was always there and must still be"
     );
 
-    session.undo().expect("one undoable command");
+    session.history_mut().undo().expect("one undoable command");
     assert_eq!(
         count_redaction_marks(&session.graph()),
         1,
@@ -219,7 +222,7 @@ fn deleting_a_non_mark_is_refused_by_name() {
         "expected a named refusal, got {err:?}"
     );
     // And nothing was mutated by the attempt.
-    assert!(!session.is_modified());
+    assert!(!session.history().is_modified());
 }
 
 #[test]

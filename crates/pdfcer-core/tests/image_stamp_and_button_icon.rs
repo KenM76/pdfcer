@@ -199,9 +199,9 @@ fn undoing_an_image_stamp_is_one_step_back_to_the_original_bytes() {
             &MarkupOptions::default(),
         )
         .expect("stamp");
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().expect("undo");
-    assert!(!s.can_undo());
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().expect("undo");
+    assert!(!s.history().can_undo());
     assert_eq!(saved(&s), before);
 }
 
@@ -284,7 +284,7 @@ fn undoing_a_button_icon_restores_mk_and_ap_exactly() {
         )
         .expect("icon");
     assert_ne!(saved(&s), before);
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert_eq!(saved(&s), before);
 }
 
@@ -473,7 +473,7 @@ fn an_icon_on_a_check_box_is_refused_and_changes_nothing() {
         .add_check_box(&NewCheckBox::new(0, "Agree", BUTTON).declining_tooltip())
         .expect("check box");
     let before = saved(&s);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     for edit in [
         WidgetEdit::new().with_button_icon(&png("icon32.png")),
         WidgetEdit::new().with_caption_position(CaptionPosition::IconOnly),
@@ -484,7 +484,7 @@ fn an_icon_on_a_check_box_is_refused_and_changes_nothing() {
             .expect_err("refused");
         assert!(matches!(err, EditError::NotAPushButton { .. }), "{err:?}");
     }
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert_eq!(saved(&s), before);
 }
 

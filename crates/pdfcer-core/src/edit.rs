@@ -196,6 +196,7 @@ pub(crate) mod deskew;
 mod encryption;
 mod fonts;
 mod history;
+pub use history::{History, HistoryMut};
 mod host_hooks;
 mod layers;
 pub use layers::{LayersMut, LayersView};
@@ -347,10 +348,10 @@ pub use pdfcer_ocr::layer::OcrPageLayer;
 /// let mut session = EditSession::new(Document::from_bytes(bytes.clone())?);
 ///
 /// session.page_ops_mut().set_page_rotation(0, 90)?;
-/// assert!(session.is_modified());
+/// assert!(session.history().is_modified());
 ///
-/// session.undo();
-/// assert!(!session.is_modified());
+/// session.history_mut().undo();
+/// assert!(!session.history().is_modified());
 ///
 /// let (out, report) = save_incremental(
 ///     session.document(),
@@ -1314,7 +1315,7 @@ mod tests {
             value_of(&session, "Keep"),
             forms::FieldValue::Text(b"factory".to_vec())
         );
-        session.undo().expect("undoes");
+        session.history_mut().undo().expect("undoes");
         assert_eq!(
             value_of(&session, "Keep"),
             forms::FieldValue::Text(b"typed".to_vec()),
@@ -1404,10 +1405,10 @@ mod tests {
     #[test]
     fn a_fresh_session_is_unmodified_and_has_no_history() {
         let s = session(pdf_with_info());
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
         assert!(s.revision().dirty_set().is_empty());
-        assert!(!s.can_undo());
-        assert!(!s.can_redo());
+        assert!(!s.history().can_undo());
+        assert!(!s.history().can_redo());
     }
 
     #[test]
@@ -1419,15 +1420,15 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, Some("Changed"))
             .unwrap();
-        assert!(s.is_modified());
+        assert!(s.history().is_modified());
         assert_eq!(s.revision().dirty_set().len(), 1);
 
-        s.undo();
+        s.history_mut().undo();
         let dirty = s.revision().dirty_set();
         assert!(dirty.is_empty(), "dirty set must be structurally empty");
         assert_eq!(dirty.len(), 0);
         assert!(!dirty.changes_content());
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -1436,9 +1437,12 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, Some("Changed"))
             .unwrap();
-        s.undo();
-        assert_eq!(s.redo(), Some(CommandKind::SetInfoField(InfoField::Title)));
-        assert!(s.is_modified());
+        s.history_mut().undo();
+        assert_eq!(
+            s.history_mut().redo(),
+            Some(CommandKind::SetInfoField(InfoField::Title))
+        );
+        assert!(s.history().is_modified());
         assert_eq!(
             s.revision().info_text(InfoField::Title).unwrap().text,
             "Changed"
@@ -1451,12 +1455,15 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, Some("A"))
             .unwrap();
-        s.undo();
-        assert!(s.can_redo());
+        s.history_mut().undo();
+        assert!(s.history().can_redo());
         s.output_mut()
             .set_info_field(InfoField::Author, Some("B"))
             .unwrap();
-        assert!(!s.can_redo(), "the redone future no longer exists");
+        assert!(
+            !s.history().can_redo(),
+            "the redone future no longer exists"
+        );
     }
 
     #[test]
@@ -1474,7 +1481,7 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Subject, Some("Three"))
             .unwrap();
-        assert_eq!(s.undo_depth(), 3);
+        assert_eq!(s.history().undo_depth(), 3);
         assert_eq!(s.revision().dirty_set().len(), 1);
     }
 
@@ -1487,11 +1494,11 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Author, Some("Two"))
             .unwrap();
-        s.undo(); // author gone; title still changed
-        assert!(s.is_modified());
+        s.history_mut().undo(); // author gone; title still changed
+        assert!(s.history().is_modified());
         assert_eq!(s.revision().dirty_set().len(), 1);
-        s.undo(); // back to base
-        assert!(!s.is_modified());
+        s.history_mut().undo(); // back to base
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -1500,8 +1507,11 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, Some("Original"))
             .unwrap();
-        assert!(!s.can_undo(), "a no-op must not reach the undo stack");
-        assert!(!s.is_modified());
+        assert!(
+            !s.history().can_undo(),
+            "a no-op must not reach the undo stack"
+        );
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -1518,7 +1528,7 @@ mod tests {
             !d.0.iter().any(|(k, _)| k.as_bytes() == b"Title"),
             "the physical entry must be gone, not set to null"
         );
-        assert!(s.is_modified());
+        assert!(s.history().is_modified());
     }
 
     #[test]
@@ -1552,13 +1562,13 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, Some("Fresh"))
             .unwrap();
-        s.undo();
+        s.history_mut().undo();
         assert!(
             crate::edit::info_edit::info_id(&s).is_none(),
             "the trailer reference must be gone"
         );
         assert!(s.revision().dirty_set().is_empty());
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -1607,8 +1617,11 @@ mod tests {
             err,
             EditError::ObjectCreationWouldExposeHiddenObjects { count: 2 }
         ));
-        assert!(!s.can_undo(), "a refused edit must leave no history");
-        assert!(!s.is_modified());
+        assert!(
+            !s.history().can_undo(),
+            "a refused edit must leave no history"
+        );
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -1631,7 +1644,7 @@ mod tests {
         assert_eq!(doc.suppressed_object_count(), 1);
         let mut s = EditSession::new(doc);
         s.page_ops_mut().set_page_rotation(0, 90).unwrap();
-        assert!(s.is_modified());
+        assert!(s.history().is_modified());
     }
 
     /// Rewrite a fixture's trailer `/Size` to `size`, leaving the
@@ -1668,7 +1681,7 @@ mod tests {
             err,
             EditError::RotationNotMultipleOf90 { degrees: 45 }
         ));
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
     }
 
     #[test]
@@ -1703,9 +1716,9 @@ mod tests {
         for _ in 0..4 {
             s.page_ops_mut().rotate_page_by(0, 90).unwrap();
         }
-        assert!(s.can_undo());
+        assert!(s.history().can_undo());
         assert!(
-            !s.is_modified(),
+            !s.history().is_modified(),
             "0 -> 90 -> 180 -> 270 -> 0 must net to nothing"
         );
         assert_eq!(s.pages().unwrap()[0].rotate, 0);
@@ -1727,12 +1740,12 @@ mod tests {
         let mut s = session(bytes);
         assert_eq!(s.pages().unwrap()[0].rotate, 90);
         s.page_ops_mut().set_page_rotation(0, 90).unwrap();
-        assert!(!s.is_modified());
-        assert!(!s.can_undo());
+        assert!(!s.history().is_modified());
+        assert!(!s.history().can_undo());
 
         // But overriding the inherited value DOES write the entry.
         s.page_ops_mut().set_page_rotation(0, 0).unwrap();
-        assert!(s.is_modified());
+        assert!(s.history().is_modified());
         assert_eq!(s.pages().unwrap()[0].rotate, 0);
     }
 
@@ -1752,7 +1765,7 @@ mod tests {
         let mut s = session(bytes);
         assert_eq!(s.pages().unwrap()[0].rotate, 90);
         s.page_ops_mut().set_page_rotation(0, 90).unwrap();
-        assert!(!s.is_modified(), "no normalization, no change");
+        assert!(!s.history().is_modified(), "no normalization, no change");
     }
 
     // -----------------------------------------------------------------
@@ -1867,7 +1880,7 @@ mod tests {
         s.page_ops_mut()
             .set_media_box(0, page_tree::Rect::from_corners(0.0, 0.0, 842.0, 1191.0))
             .unwrap();
-        assert!(s.is_modified());
+        assert!(s.history().is_modified());
 
         let change = s
             .page_ops_mut()
@@ -1876,7 +1889,7 @@ mod tests {
 
         assert_eq!(change.entry, MediaBoxEntry::BaseSpellingKept);
         assert!(
-            !s.is_modified(),
+            !s.history().is_modified(),
             "back to the base size must net to nothing"
         );
         assert!(s.revision().dirty_set().is_empty());
@@ -1902,7 +1915,7 @@ mod tests {
             .set_media_box(0, page_tree::Rect::from_corners(0.0, 0.0, 595.276, 841.89))
             .unwrap();
         assert_eq!(change.entry, MediaBoxEntry::BaseSpellingKept);
-        assert!(!s.is_modified(), "no normalization, no change");
+        assert!(!s.history().is_modified(), "no normalization, no change");
     }
 
     #[test]
@@ -2091,7 +2104,7 @@ mod tests {
             .set_crop_boxes(&[0], CropBoxEdit::Set(rect(10.0, 10.0, 50.0, 50.0)))
             .unwrap();
         assert_eq!(changes[0].entry, CropBoxEntry::BaseSpellingKept);
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -2107,7 +2120,7 @@ mod tests {
             .set_crop_boxes(&[0], CropBoxEdit::Set(rect(10.0, 10.0, 10.0, 50.0)))
             .unwrap_err();
         assert!(matches!(err, EditError::CropBoxEmpty { .. }));
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -2163,8 +2176,8 @@ mod tests {
             Some(CommandKind::ResizePages { count: 2 })
         );
         assert_eq!(s.revision().dirty_set().len(), 2);
-        s.undo();
-        assert!(!s.is_modified());
+        s.history_mut().undo();
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -2220,12 +2233,12 @@ mod tests {
             s.revision().undo_kinds().collect::<Vec<_>>(),
             [resize, crop]
         );
-        assert_eq!(s.revision().undo_kinds().len(), s.undo_depth());
+        assert_eq!(s.revision().undo_kinds().len(), s.history().undo_depth());
         assert_eq!(s.revision().redo_kinds().count(), 0);
-        s.undo();
+        s.history_mut().undo();
         assert_eq!(s.revision().undo_kinds().collect::<Vec<_>>(), [crop]);
         assert_eq!(s.revision().redo_kinds().collect::<Vec<_>>(), [resize]);
-        s.undo();
+        s.history_mut().undo();
         assert_eq!(
             s.revision().redo_kinds().collect::<Vec<_>>(),
             [crop, resize]
@@ -2320,7 +2333,7 @@ mod tests {
             .set_media_box(0, page_tree::Rect::from_corners(10.0, 10.0, 10.0, 200.0))
             .unwrap_err();
         assert!(matches!(err, EditError::MediaBoxDegenerate { w, .. } if w == 0.0));
-        assert!(!s.is_modified(), "a refusal must not half-apply");
+        assert!(!s.history().is_modified(), "a refusal must not half-apply");
     }
 
     #[test]
@@ -2335,7 +2348,7 @@ mod tests {
             .set_media_box(0, page_tree::Rect::from_corners(0.0, 0.0, f64::NAN, 100.0))
             .unwrap_err();
         assert!(matches!(err, EditError::MediaBoxDegenerate { .. }));
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -2381,13 +2394,16 @@ mod tests {
         s.page_ops_mut()
             .set_media_box(0, page_tree::Rect::from_corners(0.0, 0.0, 842.0, 1191.0))
             .unwrap();
-        assert!(s.can_undo());
+        assert!(s.history().can_undo());
         assert_eq!(
             s.revision().undo_kind(),
             Some(CommandKind::SetMediaBox { page_index: 0 })
         );
-        assert_eq!(s.undo(), Some(CommandKind::SetMediaBox { page_index: 0 }));
-        assert!(!s.is_modified());
+        assert_eq!(
+            s.history_mut().undo(),
+            Some(CommandKind::SetMediaBox { page_index: 0 })
+        );
+        assert!(!s.history().is_modified());
         assert!(s.revision().dirty_set().is_empty());
         assert_eq!(
             s.pages().unwrap()[0].media_box,
@@ -2417,9 +2433,12 @@ mod tests {
             Some(CommandKind::SetMediaBoxes { count: 2 })
         );
         // ONE undo puts the whole set back.
-        assert!(s.undo().is_some());
-        assert!(!s.is_modified());
-        assert!(!s.can_undo(), "there must be no second entry to undo");
+        assert!(s.history_mut().undo().is_some());
+        assert!(!s.history().is_modified());
+        assert!(
+            !s.history().can_undo(),
+            "there must be no second entry to undo"
+        );
     }
 
     #[test]
@@ -2553,8 +2572,11 @@ mod tests {
         assert_eq!(p.contents.len(), 3);
 
         // One undo entry.
-        assert_eq!(s.undo(), Some(CommandKind::ScalePages { count: 1 }));
-        assert!(!s.is_modified());
+        assert_eq!(
+            s.history_mut().undo(),
+            Some(CommandKind::ScalePages { count: 1 })
+        );
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -2656,7 +2678,7 @@ mod tests {
             .scale_pages(&[3], &ScaleRequest::new(100.0, 100.0))
             .unwrap_err();
         assert!(matches!(err, EditError::PageOutOfRange { index: 3, .. }));
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
 
         s.dimensions_mut()
             .add_dimension(
@@ -2729,7 +2751,10 @@ mod tests {
             err,
             EditError::PageOutOfRange { index: 9, count: 2 }
         ));
-        assert!(!s.is_modified(), "page 0 must NOT have been resized");
+        assert!(
+            !s.history().is_modified(),
+            "page 0 must NOT have been resized"
+        );
         assert!(s.revision().dirty_set().is_empty());
 
         // Same for a degenerate rectangle: refused once, up front.
@@ -2738,7 +2763,7 @@ mod tests {
             .set_media_boxes(&[0, 1], page_tree::Rect::from_corners(0.0, 0.0, 0.0, 100.0))
             .unwrap_err();
         assert!(matches!(err, EditError::MediaBoxDegenerate { .. }));
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -2786,8 +2811,8 @@ mod tests {
             )
             .unwrap();
         assert_eq!(changes.len(), 2);
-        assert!(!s.is_modified());
-        assert!(!s.can_undo(), "nothing may reach the undo stack");
+        assert!(!s.history().is_modified());
+        assert!(!s.history().can_undo(), "nothing may reach the undo stack");
     }
 
     #[test]
@@ -2819,7 +2844,7 @@ mod tests {
         assert_eq!(s.pages().unwrap()[0].rotate, 0);
         s.page_ops_mut().set_page_rotation(0, 270).unwrap();
         assert_eq!(s.pages().unwrap()[0].rotate, 270);
-        s.undo();
+        s.history_mut().undo();
         assert_eq!(s.pages().unwrap()[0].rotate, 0);
     }
 
@@ -2849,7 +2874,7 @@ mod tests {
                 .set_info_field(InfoField::Title, Some(&format!("v{i}")))
                 .unwrap();
         }
-        assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);
+        assert_eq!(s.history().undo_depth(), MAX_UNDO_DEPTH);
         assert_eq!(s.revision().dirty_set().len(), 1);
         assert_eq!(
             s.revision().info_text(InfoField::Title).unwrap().text,
@@ -2868,9 +2893,9 @@ mod tests {
                 degrees: 90
             })
         );
-        assert_eq!(s.undo(), s.revision().redo_kind());
-        assert!(s.redo().is_some());
-        assert!(s.redo().is_none());
+        assert_eq!(s.history_mut().undo(), s.revision().redo_kind());
+        assert!(s.history_mut().redo().is_some());
+        assert!(s.history_mut().redo().is_none());
     }
 
     #[test]
@@ -3441,7 +3466,7 @@ mod tests {
             ),
             "got {err:?}"
         );
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -4207,7 +4232,7 @@ endstream",
         let mut s = session(pdf_without_info());
         let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         let before = s.value(annot_id).cloned();
-        let depth = s.undo_depth();
+        let depth = s.history().undo_depth();
 
         s.annotations_mut()
             .set_markup_style(
@@ -4219,9 +4244,13 @@ endstream",
                 },
             )
             .unwrap();
-        assert_eq!(s.undo_depth(), depth + 1, "one entry for the whole restyle");
+        assert_eq!(
+            s.history().undo_depth(),
+            depth + 1,
+            "one entry for the whole restyle"
+        );
         assert_eq!(s.revision().undo_kind(), Some(CommandKind::SetMarkupStyle));
-        assert!(s.undo().is_some());
+        assert!(s.history_mut().undo().is_some());
         assert_eq!(s.value(annot_id).cloned(), before);
     }
 
@@ -4338,8 +4367,12 @@ endstream",
         // all in one command (§11.3, R49).
         let mut s = session(pdf_without_info());
         let annot_id = s.annotations_mut().add_markup(0, &square_spec()).unwrap();
-        assert!(s.is_modified());
-        assert_eq!(s.undo_depth(), 1, "one undo entry for the whole gesture");
+        assert!(s.history().is_modified());
+        assert_eq!(
+            s.history().undo_depth(),
+            1,
+            "one undo entry for the whole gesture"
+        );
 
         // The annotation dict is present, geometry + AP wired.
         let Some(Object::Dict(annot)) = s.value(annot_id) else {
@@ -4405,8 +4438,11 @@ endstream",
         let mut s = session(pdf_without_info());
         s.annotations_mut().add_markup(0, &square_spec()).unwrap();
         assert!(!s.revision().dirty_set().is_empty());
-        s.undo();
-        assert!(!s.is_modified(), "undo of authoring nets to nothing");
+        s.history_mut().undo();
+        assert!(
+            !s.history().is_modified(),
+            "undo of authoring nets to nothing"
+        );
         assert!(s.revision().dirty_set().is_empty());
         // The page's /Annots patch is gone too (the page reads through to
         // the base, which had no /Annots).
@@ -4443,7 +4479,11 @@ endstream",
             .annotations_mut()
             .add_text_annotation(0, &freetext_spec())
             .unwrap();
-        assert_eq!(s.undo_depth(), 1, "one undo entry for the whole gesture");
+        assert_eq!(
+            s.history().undo_depth(),
+            1,
+            "one undo entry for the whole gesture"
+        );
         let Some(Object::Dict(annot)) = s.value(annot_id) else {
             panic!("annotation not created");
         };
@@ -4538,8 +4578,11 @@ endstream",
             )
             .unwrap();
         assert!(!s.revision().dirty_set().is_empty());
-        s.undo();
-        assert!(!s.is_modified(), "undo of authoring nets to nothing");
+        s.history_mut().undo();
+        assert!(
+            !s.history().is_modified(),
+            "undo of authoring nets to nothing"
+        );
         assert!(s.revision().dirty_set().is_empty());
         let Some(Object::Dict(page)) = s.value(ObjId::new(3, 0)) else {
             panic!("page missing");
@@ -4574,7 +4617,7 @@ endstream",
             )
             .unwrap_err();
         assert!(matches!(err, EditError::VariableText(_)), "{err:?}");
-        assert!(!s.is_modified(), "a refused edit changes nothing");
+        assert!(!s.history().is_modified(), "a refused edit changes nothing");
     }
 
     #[test]
@@ -5197,7 +5240,7 @@ endstream",
         let seq = s.page_ops().page_tab_sequence(0).unwrap();
         assert_eq!(seq.order, ids(&[4, 5, 6, 7]));
         assert_eq!(annots_of(&s, id(3)), before, "/Annots is read, never moved");
-        assert!(!s.is_modified(), "a derivation is not an edit");
+        assert!(!s.history().is_modified(), "a derivation is not an edit");
     }
 
     #[test]
@@ -5298,12 +5341,15 @@ endstream",
             vec![Some(id(5)), Some(id(4)), Some(id(6)), Some(id(7))]
         );
         // One undo entry, labelled with the count; undo restores the order.
-        assert_eq!(s.undo(), Some(CommandKind::ReorderAnnotations { count: 2 }));
+        assert_eq!(
+            s.history_mut().undo(),
+            Some(CommandKind::ReorderAnnotations { count: 2 })
+        );
         assert_eq!(
             annots_of(&s, id(3)),
             vec![Some(id(4)), Some(id(5)), Some(id(6)), Some(id(7))]
         );
-        assert!(!s.can_undo());
+        assert!(!s.history().can_undo());
         assert!(
             s.revision().dirty_set().is_empty(),
             "undo leaves nothing to save"
@@ -5349,8 +5395,8 @@ endstream",
             .reorder_annotations(0, &[id(4), id(5), id(6), id(7)])
             .unwrap();
         assert_eq!(out.moved, 0);
-        assert!(!s.is_modified());
-        assert!(!s.can_undo());
+        assert!(!s.history().is_modified());
+        assert!(!s.history().can_undo());
     }
 
     #[test]
@@ -5379,7 +5425,7 @@ endstream",
             }
             other => panic!("wrong error: {other:?}"),
         }
-        assert!(!s.is_modified(), "a refusal changes nothing");
+        assert!(!s.history().is_modified(), "a refusal changes nothing");
     }
 
     #[test]
@@ -5530,7 +5576,7 @@ endstream",
             .unwrap();
         assert_eq!(out2.moved, 2);
         // Undo restores both arrays.
-        s.undo();
+        s.history_mut().undo();
         assert_eq!(
             annots_of(&s, id(3)),
             vec![Some(id(4)), Some(id(5)), Some(id(6)), Some(id(7))]
@@ -5559,7 +5605,7 @@ endstream",
             matches!(err, EditError::TrapNetMustStayLast { page_index: 0, id: t } if t == id(7)),
             "{err:?}"
         );
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -5580,7 +5626,7 @@ endstream",
             ),
             "{err:?}"
         );
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -5661,7 +5707,7 @@ endstream",
         };
         assert_eq!(ot.get(b"A"), Some(&Object::Integer(0)));
         // Undo restores the outline's action.
-        s.undo();
+        s.history_mut().undo();
         let Some(Object::Dict(outline)) = s.value(id(8)) else {
             panic!("outline");
         };
@@ -5746,7 +5792,7 @@ endstream",
         let mut s = session(bytes);
         let out = s.annotations_mut().reorder_annotations(0, &[]).unwrap();
         assert_eq!(out.entries, 0);
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
         let err = s
             .annotations_mut()
             .reorder_annotations(0, &[id(9)])
@@ -6186,9 +6232,9 @@ endstream",
         s.forms_mut()
             .fill_text_field("Name", "Grace Hopper")
             .unwrap();
-        assert!(s.is_modified());
-        s.undo();
-        assert!(!s.is_modified(), "fill undo nets to nothing");
+        assert!(s.history().is_modified());
+        s.history_mut().undo();
+        assert!(!s.history().is_modified(), "fill undo nets to nothing");
         assert!(s.revision().dirty_set().is_empty());
     }
 
@@ -6336,7 +6382,7 @@ endstream",
             Err(crate::text_edit::AddTextError::CertificationForbidsChange { permission: 1 })
         ));
         // Refusal is before any mutation (rule 4): the session is untouched.
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -6351,7 +6397,7 @@ endstream",
             s.text_mut().add_text(&req),
             Err(crate::text_edit::AddTextError::CertificationForbidsChange { permission: 1 })
         ));
-        assert!(!s.is_modified());
+        assert!(!s.history().is_modified());
     }
 
     #[test]
@@ -6375,7 +6421,7 @@ endstream",
             s.text_mut().add_text(&req).is_ok(),
             "a non-certified doc still adds text"
         );
-        assert!(s.is_modified());
+        assert!(s.history().is_modified());
         // …and so does the free engine.
         let doc = Document::from_bytes(pdf_uncertified_page()).unwrap();
         assert!(add_text(&doc, &req).is_ok());
@@ -7541,7 +7587,7 @@ mod text_edit_session_tests {
     fn edit_text_is_one_undoable_command_that_reverts_and_reapplies() {
         let src = text_pdf("BT /F1 12 Tf 72 700 Td (teh cat) Tj ET\n");
         let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
-        assert!(!session.is_modified());
+        assert!(!session.history().is_modified());
 
         let report = session
             .text_mut()
@@ -7551,9 +7597,9 @@ mod text_edit_session_tests {
             )
             .unwrap();
         // Exactly ONE undo entry, labelled as a text edit.
-        assert_eq!(session.undo_depth(), 1);
+        assert_eq!(session.history().undo_depth(), 1);
         assert_eq!(session.revision().undo_kind(), Some(CommandKind::EditText));
-        assert!(session.is_modified());
+        assert!(session.history().is_modified());
         assert_eq!(
             report.glyph_source,
             crate::text_edit::EditGlyphSource::NonEmbedded
@@ -7563,13 +7609,13 @@ mod text_edit_session_tests {
 
         // Undo reverts to byte-identical to the input (the §11.1 net-zero
         // rule — dirty set is a diff, not a replay).
-        session.undo();
-        assert!(!session.is_modified());
+        session.history_mut().undo();
+        assert!(!session.history().is_modified());
         assert_eq!(save(&session), src);
 
         // Redo reapplies the same one command.
-        session.redo();
-        assert!(session.is_modified());
+        session.history_mut().redo();
+        assert!(session.history().is_modified());
         assert!(page0_text(&save(&session)).contains("the cat"));
     }
 
@@ -7584,7 +7630,7 @@ mod text_edit_session_tests {
              BT /F1 10 Tf 72 712 Td (epsilon) Tj ET\n",
         );
         let mut session = EditSession::new(Document::from_bytes(src.clone()).unwrap());
-        assert!(!session.is_modified());
+        assert!(!session.history().is_modified());
 
         let report = session
             .text_mut()
@@ -7595,7 +7641,7 @@ mod text_edit_session_tests {
             )
             .unwrap();
         // Exactly ONE undo entry, labelled ReflowBlock with the line counts.
-        assert_eq!(session.undo_depth(), 1);
+        assert_eq!(session.history().undo_depth(), 1);
         assert_eq!(
             session.revision().undo_kind(),
             Some(CommandKind::ReflowBlock {
@@ -7603,19 +7649,19 @@ mod text_edit_session_tests {
                 lines_after: 1,
             })
         );
-        assert!(session.is_modified());
+        assert!(session.history().is_modified());
         assert_eq!(report.lines_after, 1);
         // The re-wrap round-trips: the words survive on one line.
         assert!(page0_text(&save(&session)).contains("alpha beta gamma delta epsilon"));
 
         // Undo reverts to byte-identical to the input (§11.1 net-zero rule).
-        session.undo();
-        assert!(!session.is_modified());
+        session.history_mut().undo();
+        assert!(!session.history().is_modified());
         assert_eq!(save(&session), src);
 
         // Redo reapplies the same one command.
-        session.redo();
-        assert!(session.is_modified());
+        session.history_mut().redo();
+        assert!(session.history().is_modified());
         assert!(page0_text(&save(&session)).contains("alpha beta gamma delta epsilon"));
     }
 
@@ -7643,7 +7689,7 @@ mod text_edit_session_tests {
             .text_mut()
             .reflow_block(0, 0, &req)
             .expect("reflow composes with an in-session edit of the same page");
-        assert_eq!(session.undo_depth(), 2);
+        assert_eq!(session.history().undo_depth(), 2);
         assert!(report.lines_after <= report.lines_before);
         // The reflowed page carries the EDITED text, not the base's.
         let (bytes, _) = session
@@ -7719,21 +7765,21 @@ mod text_edit_session_tests {
                 &EditOptions::default(),
             )
             .unwrap();
-        assert_eq!(session.undo_depth(), 2);
+        assert_eq!(session.history().undo_depth(), 2);
         let both = page0_text(&save(&session));
         assert!(both.contains("the cat"), "got {both:?}");
         assert!(both.contains("sat"), "got {both:?}");
 
         // Undo the second edit only: "the cat" survives, "sat" reverts to "sut".
-        session.undo();
+        session.history_mut().undo();
         let after_one_undo = page0_text(&save(&session));
         assert!(after_one_undo.contains("the cat"));
         assert!(after_one_undo.contains("sut"));
         assert!(!after_one_undo.contains("sat"));
 
         // Undo the first edit: back to byte-identical input.
-        session.undo();
-        assert!(!session.is_modified());
+        session.history_mut().undo();
+        assert!(!session.history().is_modified());
         assert_eq!(save(&session), src);
     }
 
@@ -7751,8 +7797,8 @@ mod text_edit_session_tests {
             )
             .unwrap_err();
         assert!(matches!(err, EditError::Refused(_)));
-        assert_eq!(session.undo_depth(), 0);
-        assert!(!session.is_modified());
+        assert_eq!(session.history().undo_depth(), 0);
+        assert!(!session.history().is_modified());
         assert_eq!(save(&session), src);
     }
 
@@ -7768,7 +7814,7 @@ mod text_edit_session_tests {
                 &FormatOptions::default(),
             )
             .unwrap();
-        assert_eq!(session.undo_depth(), 1);
+        assert_eq!(session.history().undo_depth(), 1);
         assert_eq!(
             session.revision().undo_kind(),
             Some(CommandKind::FormatText)
@@ -7778,8 +7824,8 @@ mod text_edit_session_tests {
         let saved = save(&session);
         assert!(String::from_utf8_lossy(&saved).contains("0 1 1 0 k"));
 
-        session.undo();
-        assert!(!session.is_modified());
+        session.history_mut().undo();
+        assert!(!session.history().is_modified());
         assert_eq!(save(&session), src);
     }
 
@@ -7802,8 +7848,8 @@ mod text_edit_session_tests {
                 )
                 .is_err()
         );
-        assert_eq!(session.undo_depth(), 0);
-        assert!(!session.is_modified());
+        assert_eq!(session.history().undo_depth(), 0);
+        assert!(!session.history().is_modified());
     }
 
     /// Regression, Pass 19.1: the session's own emptiness check used to
@@ -7832,7 +7878,7 @@ mod text_edit_session_tests {
                 .text_mut()
                 .format_text(&req, &FormatOptions::default())
                 .expect("a 19.1 control alone is a real formatting operation");
-            assert_eq!(session.undo_depth(), 1);
+            assert_eq!(session.history().undo_depth(), 1);
             assert_eq!(
                 session.revision().undo_kind(),
                 Some(CommandKind::FormatText)
@@ -7840,8 +7886,8 @@ mod text_edit_session_tests {
 
             // …and it rides the existing one-command-per-edit undo
             // semantics: no new CommandKind was needed (decision 019 §1.2).
-            session.undo();
-            assert!(!session.is_modified());
+            session.history_mut().undo();
+            assert!(!session.history().is_modified());
             assert_eq!(save(&session), src, "undo must be byte-identical");
         }
     }
@@ -7985,10 +8031,10 @@ mod session_host_wiring_tests {
         apply::commit(&mut s, write(9001, Object::Null));
         assert!(s.anchor_report.is_empty(), "commit");
         s.anchor_report = stale_anchor();
-        assert!(s.undo().is_some());
+        assert!(s.history_mut().undo().is_some());
         assert!(s.anchor_report.is_empty(), "undo");
         s.anchor_report = stale_anchor();
-        assert!(s.redo().is_some());
+        assert!(s.history_mut().redo().is_some());
         assert!(s.anchor_report.is_empty(), "redo");
     }
 
@@ -8104,9 +8150,9 @@ mod session_host_wiring_tests {
         assert!(live_content(&s).contains("<</Rule"), "rule drawn on commit");
         let recorded = s.core().undo.last().unwrap().command.objects.len();
         assert_eq!(recorded, 1, "the stream rewrite, refreshed in place");
-        assert!(s.undo().is_some());
+        assert!(s.history_mut().undo().is_some());
         assert!(!live_content(&s).contains("<</Rule"), "undone");
-        assert!(s.redo().is_some());
+        assert!(s.history_mut().redo().is_some());
         assert!(
             live_content(&s).contains("<</Rule"),
             "redo reapplies the refreshed stream, not the pre-hook bytes"
@@ -8135,8 +8181,8 @@ mod session_host_wiring_tests {
             entry.command.objects.iter().any(|w| w.id == element),
             "the element rewrite is in the pushed command"
         );
-        assert_eq!(s.undo_depth(), 1);
-        assert!(s.undo().is_some());
+        assert_eq!(s.history().undo_depth(), 1);
+        assert!(s.history_mut().undo().is_some());
         assert!(!has_attribute(&s), "undo restores the element");
     }
 
@@ -8147,11 +8193,11 @@ mod session_host_wiring_tests {
             apply::commit(s, write(9001, Object::Null));
             apply::commit(s, write(9002, Object::Null));
         });
-        assert_eq!(s.undo_depth(), 1);
+        assert_eq!(s.history().undo_depth(), 1);
         let mut ungrouped = session();
         apply::commit(&mut ungrouped, write(9001, Object::Null));
         apply::commit(&mut ungrouped, write(9002, Object::Null));
-        assert_eq!(ungrouped.undo_depth(), 2);
+        assert_eq!(ungrouped.history().undo_depth(), 2);
     }
 
     /// The postcondition runs last: a commit that destroys the page tree of a
@@ -8169,6 +8215,6 @@ mod session_host_wiring_tests {
     fn postcondition_accepts_a_commit_that_keeps_the_page_tree() {
         let mut s = session();
         apply::commit(&mut s, write(9001, Object::Null));
-        assert_eq!(s.undo_depth(), 1);
+        assert_eq!(s.history().undo_depth(), 1);
     }
 }

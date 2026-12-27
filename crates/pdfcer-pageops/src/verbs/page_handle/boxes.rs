@@ -145,7 +145,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// // Back to the original size writes nothing at all: §11.1's
     /// // net-zero rule, reached without undo.
     /// session.page_ops_mut().set_media_box(0, was)?;
-    /// assert!(!session.is_modified());
+    /// assert!(!session.history().is_modified());
     /// # Ok(())
     /// # }
     /// ```
@@ -228,7 +228,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// assert_eq!(changes[0].entry, CropBoxEntry::ExplicitWritten);
     /// assert_eq!(session.pages()?[0].crop_box, window);
     /// session.page_ops_mut().set_crop_boxes(&[0], CropBoxEdit::Reset)?;
-    /// assert!(!session.is_modified(), "set then reset is net zero");
+    /// assert!(!session.history().is_modified(), "set then reset is net zero");
     /// # Ok(())
     /// # }
     /// ```

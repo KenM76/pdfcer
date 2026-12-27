@@ -120,7 +120,8 @@ fn a_prc_model_with_no_poster_gets_a_rendered_one() {
     let mut session = EditSession::new(doc());
     let spec = ThreeDSpec::new(RECT, fixture("prc/square.prc")).expect("PRC sniffs");
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .add_3d_annotation(0, &spec, &MarkupOptions::default())
         .expect("embeds");
     let ThreeDPoster::Rendered(rendered) = &outcome.poster else {
@@ -145,7 +146,8 @@ fn u3d_and_requested_placeholders_say_why() {
     let mut session = EditSession::new(doc());
     let spec = ThreeDSpec::new(RECT, b"U3D\0\x01\x02".to_vec()).expect("U3D sniffs");
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .add_3d_annotation(0, &spec, &MarkupOptions::default())
         .expect("embeds");
     assert_eq!(
@@ -159,7 +161,8 @@ fn u3d_and_requested_placeholders_say_why() {
     let mut spec = ThreeDSpec::new(RECT, fixture("prc/square.prc")).expect("PRC sniffs");
     spec.render_poster = false;
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .add_3d_annotation(0, &spec, &MarkupOptions::default())
         .expect("embeds");
     assert_eq!(
@@ -169,7 +172,8 @@ fn u3d_and_requested_placeholders_say_why() {
 
     let spec = ThreeDSpec::new(RECT, MODEL.to_vec()).expect("PRC sniffs");
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .add_3d_annotation(0, &spec, &MarkupOptions::default())
         .expect("embeds");
     let expected = if cfg!(feature = "3d") {
@@ -196,7 +200,8 @@ fn set_3d_poster_draws_the_image_and_keeps_the_model() {
 
     let mut session = EditSession::new(original);
     let outcome = session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_poster(0, annot, &image())
         .expect("replaces the poster");
     assert_eq!(outcome.annot_id, annot);
@@ -227,12 +232,13 @@ fn one_undo_restores_the_previous_poster_exactly() {
     let before = saved(&session);
     let annot_before = session.value(annot).cloned();
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_poster(0, annot, &image())
         .expect("replaces");
     assert_ne!(session.value(annot).cloned(), annot_before);
-    session.undo().expect("one command");
-    assert!(!session.can_undo());
+    session.history_mut().undo().expect("one command");
+    assert!(!session.history().can_undo());
     assert_eq!(session.value(annot).cloned(), annot_before);
     assert_eq!(saved(&session), before);
 }
@@ -243,16 +249,18 @@ fn undo_of_a_second_poster_restores_the_first() {
     let annot = ObjId::new(4, 0);
     let mut session = EditSession::new(doc());
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_poster(0, annot, &image())
         .expect("first");
     let first = session.value(annot).cloned();
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .set_3d_poster(0, annot, &image())
         .expect("second");
     assert_ne!(session.value(annot).cloned(), first);
-    session.undo().expect("one command");
+    session.history_mut().undo().expect("one command");
     assert_eq!(session.value(annot).cloned(), first);
 }
 
@@ -261,26 +269,29 @@ fn set_3d_poster_refuses_what_is_not_a_poster_it_may_replace() {
     let mut session = EditSession::new(doc());
     let img = image();
     assert!(matches!(
-        session.three_d_mut().set_3d_poster(0, ObjId::new(7, 0), &img),
+        session.annotations_mut().three_d().set_3d_poster(0, ObjId::new(7, 0), &img),
         Err(EditError::ThreeD(ThreeDEmbedError::NotA3dAnnotation { subtype })) if subtype == "Square"
     ));
     assert!(matches!(
         session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .set_3d_poster(0, ObjId::new(8, 0), &img),
         Err(EditError::AnnotationLocked { .. })
     ));
     assert!(matches!(
         session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .set_3d_poster(0, ObjId::new(5, 0), &img),
         Err(EditError::AnnotationNotFound { .. })
     ));
     assert!(matches!(
         session
-            .three_d_mut()
+            .annotations_mut()
+            .three_d()
             .set_3d_poster(1, ObjId::new(4, 0), &img),
         Err(EditError::PageOutOfRange { .. })
     ));
-    assert!(!session.can_undo(), "a refusal records nothing");
+    assert!(!session.history().can_undo(), "a refusal records nothing");
 }

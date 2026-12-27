@@ -192,7 +192,7 @@ fn each_verb_round_trips_its_mark() {
         let original = pdf(ONE_PATH);
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
-        assert_eq!(s.undo_depth(), 1, "{verb:?}");
+        assert_eq!(s.history().undo_depth(), 1, "{verb:?}");
         assert_one_mark(&s.objects_mut().hand_signatures(0).unwrap(), verb);
         let dirty = s.revision().dirty_set();
         assert!(
@@ -216,7 +216,7 @@ fn undo_removes_the_mark() {
     for verb in VERBS {
         let mut s = session(ONE_PATH);
         add(&mut s, verb, FIELD);
-        s.undo().unwrap();
+        s.history_mut().undo().unwrap();
         assert!(
             s.objects_mut().hand_signatures(0).unwrap().is_empty(),
             "{verb:?}"
@@ -337,7 +337,7 @@ fn an_empty_field_name_is_refused() {
             .add_image(&NewImage::new(0, IMAGE_RECT, &img).as_hand_signature("")),
         Err(EditError::HandSignature(HandSignatureError::EmptyFieldName))
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert!(s.revision().dirty_set().is_empty());
 
     let doc = Document::from_bytes(pdf(ONE_PATH)).unwrap();
@@ -356,7 +356,7 @@ fn the_annotation_route_refuses_a_hand_signature() {
             .add_markup_with(0, &ink(), &signed(FIELD)),
         Err(EditError::HandSignature(HandSignatureError::NotPageContent))
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// With a layer too, the layer's section is outermost and both survive a
@@ -383,7 +383,7 @@ fn a_layer_and_a_hand_signature_nest() {
                 .as_hand_signature(FIELD),
         )
         .unwrap();
-    assert_eq!(s.undo_depth(), 3);
+    assert_eq!(s.history().undo_depth(), 3);
     let on_layer: Vec<Option<ObjId>> = s
         .objects_mut()
         .page_objects(0)

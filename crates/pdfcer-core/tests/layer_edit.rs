@@ -109,7 +109,7 @@ fn a_rename_writes_only_the_group() {
     assert_eq!(layer(&read_layers(&s.graph()), 4).name, "Welds");
     assert_eq!(s.revision().dirty_set().len(), 1);
     assert_eq!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(CommandKind::SetLayerProperties {
             layer: ObjId::new(4, 0)
         })
@@ -284,7 +284,7 @@ fn a_no_op_records_nothing() {
         )
         .unwrap();
     assert!(!out.changed);
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// Indirect `/OCProperties`, `/D` and `/OFF` are edited in place: the
@@ -318,7 +318,7 @@ fn refusals() {
             .set_layer_properties(ObjId::new(4, 0), &LayerEdit::new().name("")),
         Err(EditError::EmptyLayerName)
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// A new layer joins `/OCGs` and the end of `/Order`, visible, in one undo
@@ -338,7 +338,10 @@ fn add_layer_appends_to_ocgs_and_order() {
     assert!(l.visible_by_default);
     let d = default_config(&s);
     assert_eq!(members(&s, &d, b"Order").last(), Some(&id));
-    assert_eq!(s.undo(), Some(CommandKind::AddLayer { layer: id }));
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::AddLayer { layer: id })
+    );
     assert_eq!(read_layers(&s.graph()).layers.len(), before);
 }
 
@@ -420,7 +423,7 @@ fn add_layer_refuses_an_empty_name() {
         s.layers_mut().add_layer("", &LayerEdit::new()),
         Err(EditError::EmptyLayerName)
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// Page 1's content stream, as saved by a full rewrite and reloaded.
@@ -476,7 +479,10 @@ fn delete_layer_unwraps_its_sections() {
     assert!(props.get(b"L2").is_none());
     assert!(props.get(b"L4").is_some());
 
-    assert_eq!(s.undo(), Some(CommandKind::DeleteLayer { layer: l2 }));
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::DeleteLayer { layer: l2 })
+    );
     assert!(read_layers(&s.graph()).layers.iter().any(|l| l.id == l2));
     assert!(saved_content(&s).contains("/OC /L2 BDC"));
 }
@@ -503,7 +509,7 @@ fn delete_layer_refuses_a_membership_member() {
             .delete_layer(ObjId::new(7, 0), LayerContentPolicy::KeepUnlayered),
         Err(EditError::LayerNotFound { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// The unfiltered data of stream `num` after a full rewrite and reload.
@@ -596,7 +602,7 @@ fn delete_layer_remove_content_removes_text_calls_and_annotations() {
         panic!("page");
     };
     assert_eq!(page.get(b"Annots"), Some(&Object::Array(vec![])));
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 /// Removing a run whose advance places later visible text is refused.
@@ -611,7 +617,7 @@ fn delete_layer_remove_content_refuses_moving_text() {
             .delete_layer(ObjId::new(4, 0), LayerContentPolicy::RemoveContent),
         Err(EditError::LayerContentNotRewritable { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// A form field's widget on the layer is refused.
@@ -627,7 +633,7 @@ fn delete_layer_remove_content_refuses_a_widget() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// Layers A (4), B (5), C (6), D (7), E (9). `/Order` is object 3,
@@ -691,7 +697,7 @@ fn add_layer_folder_at_the_top_level() {
     assert_eq!(out.path, vec![1]);
     assert!(out.follows_layer);
     assert_eq!(s.revision().dirty_set().len(), 1);
-    assert_eq!(s.undo(), Some(CommandKind::EditLayerOrder));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::EditLayerOrder));
     assert_eq!(shape(&s.graph()), "A (Parts: B C) D{E}");
 
     let first = s.layers_mut().add_layer_folder(&[], 0, "Top").unwrap();
@@ -767,15 +773,15 @@ fn move_layer_node_cases() {
             .and_then(|a| a.first().cloned()),
         Some(Object::Reference(ObjId::new(8, 0)))
     );
-    s.undo();
+    s.history_mut().undo();
 
     s.layers_mut().move_layer_node(&[2], &[], 0).unwrap();
     assert_eq!(shape(&s.graph()), "D{E} A (Parts: B C)");
-    s.undo();
+    s.history_mut().undo();
 
     s.layers_mut().move_layer_node(&[0], &[0, 0], 0).unwrap();
     assert_eq!(shape(&s.graph()), "(Parts: B{A} C) D{E}");
-    s.undo();
+    s.history_mut().undo();
 
     let out = s.layers_mut().move_layer_node(&[2, 0], &[], 0).unwrap();
     assert_eq!(shape(&s.graph()), "E A (Parts: B C) D");
@@ -786,7 +792,7 @@ fn move_layer_node_cases() {
         resolved(&s, ObjId::new(3, 0)),
         Object::Array(vec![r(9), r(4), r(8), r(7)])
     );
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(shape(&s.graph()), "A (Parts: B C) D{E}");
 }
 
@@ -817,7 +823,7 @@ fn layer_order_refusals() {
         s.layers_mut().move_layer_node(&[], &[], 0),
         Err(EditError::LayerOrderPathNotFound { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// An arrangement edit survives an incremental save and reopen, and the
@@ -888,9 +894,9 @@ fn set_annotation_layer_puts_moves_and_clears() {
         .unwrap();
     assert!(cleared.changed && cleared.after.is_none());
     assert_eq!((oc_of(&s, 6), oc_of(&s, 8)), (None, None));
-    assert_eq!(s.undo_depth(), 3);
+    assert_eq!(s.history().undo_depth(), 3);
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!((oc_of(&s, 6), oc_of(&s, 8)), (Some("Holes"), Some("Holes")));
 }
 
@@ -902,7 +908,7 @@ fn set_annotation_layer_no_op() {
         .set_annotation_layer(ObjId::new(6, 0), None)
         .map(|c| assert!(!c.changed))
         .unwrap();
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// A membership dictionary is replaced and reported; a widget is accepted.
@@ -933,7 +939,7 @@ fn set_annotation_layer_refusals() {
             .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(4, 0))),
         Err(EditError::AnnotationLocked { .. })
     ));
-    assert_eq!(s.undo_depth() + locked.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth() + locked.history().undo_depth(), 0);
 }
 
 /// Saved incrementally and reopened, the annotation reads as on the layer.
@@ -1012,9 +1018,9 @@ fn set_objects_layer_puts_splits_and_clears() {
     s.layers_mut().set_objects_layer(0, &[1], None).unwrap();
     assert_eq!(layers_of(&mut s), [Some(9), None, Some(9)]);
 
-    assert_eq!(s.undo_depth(), 3);
-    while s.undo_depth() > 0 {
-        s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), 3);
+    while s.history().undo_depth() > 0 {
+        s.history_mut().undo().unwrap();
     }
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None]);
 }
@@ -1030,7 +1036,7 @@ fn set_objects_layer_no_op() {
     assert_eq!((c.moved, c.unchanged), (0, 2));
     let c = s.layers_mut().set_objects_layer(0, &[2], None).unwrap();
     assert_eq!((c.moved, c.unchanged), (0, 1));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// A structure tag OUTSIDE the layer section is left whole; one inside it,
@@ -1067,7 +1073,7 @@ fn set_objects_layer_respects_nesting() {
             pdfcer_core::vector::VectorEditError::LayerSectionCrossesNesting { .. }
         ))
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -1091,7 +1097,7 @@ fn set_objects_layer_refusals() {
             .set_objects_layer(0, &[1], Some(ObjId::new(9, 0))),
         Err(EditError::LayerContentNotRewritable { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 /// Saved and reopened, the membership reads back; the page's resources
@@ -1132,7 +1138,7 @@ fn add_text_on_a_layer() {
         .unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddText));
     let props = s
         .graph()
@@ -1145,7 +1151,7 @@ fn add_text_on_a_layer() {
         .and_then(|p| p.get(b"OC1"))
         .and_then(Object::as_reference);
     assert_eq!(props, Some(holes()));
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(layers_of(&mut s), [None]);
     assert!(s.revision().dirty_set().is_empty());
 }
@@ -1184,7 +1190,7 @@ fn add_text_refuses_an_unregistered_layer() {
         pdfcer_core::text_edit::AddTextError::Layer(ref inner)
             if matches!(inner.downcast_ref::<EditError>(), Some(EditError::LayerNotFound { .. }))
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert!(s.revision().dirty_set().is_empty());
     // The one-shot route has no session to hold the writes.
     let doc = Document::from_bytes(
@@ -1231,7 +1237,7 @@ fn add_image_on_a_layer() {
         .unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddImage));
     assert!(matches!(
         s.import_mut().add_image(
@@ -1239,7 +1245,7 @@ fn add_image_on_a_layer() {
         ),
         Err(EditError::LayerNotFound { .. })
     ));
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 fn square() -> pdfcer_forms::annot_author::MarkupSpec {
@@ -1276,13 +1282,13 @@ fn add_markup_annotation_on_a_layer() {
         dict(&s, id).get(b"OC").and_then(Object::as_reference),
         Some(holes())
     );
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     assert!(matches!(
         s.revision().undo_kind(),
         Some(CommandKind::AddAnnotation { .. })
     ));
     assert!(!s.revision().dirty_set().contains(ObjId::new(5, 0)));
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(s.revision().dirty_set().is_empty());
 }
 
@@ -1300,7 +1306,7 @@ fn add_markup_as_content_on_a_layer() {
     assert_eq!(layers.first(), Some(&None));
     assert!(layers.iter().skip(1).all(|l| *l == Some(9)), "{layers:?}");
     assert_eq!(saved_stream(&s, 5), original);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 /// A pasted selection is placed on the layer as one gesture.
@@ -1319,7 +1325,7 @@ fn paste_objects_on_a_layer() {
         .unwrap();
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     // `None` is plain paste: the copy keeps no layer.
     s.objects_mut()
         .paste_objects_on_layer(0, &clip, pdfcer_core::vector::Matrix::IDENTITY, None)
@@ -1378,7 +1384,10 @@ fn merge_layers_rebinds_without_rewriting_content() {
     assert_eq!(members(&s, &d, b"Order"), [visible, ObjId::new(6, 0)]);
     assert_eq!(members(&s, &d, b"OFF"), [ObjId::new(6, 0)]);
 
-    assert_eq!(s.undo(), Some(CommandKind::MergeLayers { target: visible }));
+    assert_eq!(
+        s.history_mut().undo(),
+        Some(CommandKind::MergeLayers { target: visible })
+    );
     assert!(s.revision().dirty_set().is_empty());
 }
 
@@ -1418,7 +1427,7 @@ fn merge_layers_retargets_annotation_oc() {
         dict(&s, id).get(b"OC").and_then(Object::as_reference),
         Some(ObjId::new(4, 0))
     );
-    assert_eq!(s.undo_depth(), 2);
+    assert_eq!(s.history().undo_depth(), 2);
 }
 
 /// A membership dictionary naming a merged group names the target
@@ -1452,7 +1461,7 @@ fn merge_layers_no_op_and_refusal() {
             .merge_layers(visible, &[ObjId::new(5, 0), ObjId::new(3, 0)]),
         Err(EditError::LayerNotFound { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 fn dict_or_stream(s: &EditSession, id: ObjId) -> Dict {
@@ -1476,7 +1485,7 @@ fn flatten_layers_refuses_hidden_layers_by_default() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
     assert_eq!(read_layers(&s.graph()).layers.len(), 4);
 }
 
@@ -1511,8 +1520,8 @@ fn flatten_layers_remove_keeps_what_the_page_showed() {
         "{:?}",
         outcome.disclosures
     );
-    assert_eq!(s.undo_depth(), 1);
-    assert_eq!(s.undo(), Some(CommandKind::FlattenLayers));
+    assert_eq!(s.history().undo_depth(), 1);
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::FlattenLayers));
     assert_eq!(saved_stream(&s, 8), original);
     assert_eq!(read_layers(&s.graph()).layers.len(), 4);
 }
@@ -1535,7 +1544,7 @@ fn flatten_layers_show_keeps_hidden_content() {
         .flatten_layers(HiddenLayerPolicy::Refuse)
         .expect("no-op");
     assert!(!again.changed);
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 /// A refusal part-way through undoes the layers already flattened and
@@ -1555,16 +1564,19 @@ fn flatten_layers_rolls_back_a_refusal() {
         .add_layer("Extra", &LayerEdit::new())
         .unwrap();
     let redo = s.layers_mut().add_layer("Redo", &LayerEdit::new()).unwrap();
-    s.undo();
-    let depth = s.undo_depth();
+    s.history_mut().undo();
+    let depth = s.history().undo_depth();
     let layers = read_layers(&s.graph()).layers.len();
     assert!(matches!(
         s.layers_mut().flatten_layers(HiddenLayerPolicy::Show),
         Err(EditError::LayerInMembership { .. })
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
     assert_eq!(read_layers(&s.graph()).layers.len(), layers);
-    assert_eq!(s.redo(), Some(CommandKind::AddLayer { layer: redo }));
+    assert_eq!(
+        s.history_mut().redo(),
+        Some(CommandKind::AddLayer { layer: redo })
+    );
 }
 
 /// `read_layers` reports print, export and intent as the values
@@ -1654,7 +1666,7 @@ fn flatten_layers_at_full_undo_depth_is_one_entry() {
         .flatten_layers(HiddenLayerPolicy::Remove)
         .expect("flattens");
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::FlattenLayers));
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(saved_stream(&s, 8), original);
     assert_eq!(read_layers(&s.graph()).layers.len(), 4);
 }

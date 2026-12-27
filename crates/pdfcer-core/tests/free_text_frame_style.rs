@@ -262,7 +262,7 @@ fn one_restyle_is_one_undo() {
             },
         )
         .expect("restyle");
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert_eq!(reopened(&s, id).0, before);
 }
 

@@ -177,7 +177,7 @@ fn honouring_the_flag_writes_nothing() {
     let out = render_page_with_view(&session.view(), &pages[0], 1.0, &RenderOptions::default())
         .expect("renders");
     assert_eq!(out.diagnostics.widgets_redrawn_for_need_appearances, 2);
-    assert!(!session.is_modified());
+    assert!(!session.history().is_modified());
     let (saved, _) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("saves");

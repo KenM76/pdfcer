@@ -863,7 +863,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
         |r: &pdfcer_model::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
 
     if args.dry_run {
-        let annots = session.annotation_shapes();
+        let annots = session.annotations().shapes();
         let f = match annots.reshape_annotation_preview(annot_id, edit) {
             Ok(f) => f,
             Err(err) => return report_edit_error(args.input, &err),
@@ -901,7 +901,7 @@ pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
 
-    let mut annots = session.annotation_shapes_mut();
+    let mut annots = session.annotations_mut().shapes();
     let r = match annots.reshape_annotation(annot_id, edit, args.modified) {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),
@@ -1145,10 +1145,8 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
         |r: &pdfcer_model::page_tree::Rect| format!("{},{},{},{}", r.llx, r.lly, r.urx, r.ury);
 
     if args.dry_run {
-        let f = match session
-            .annotation_shapes()
-            .reshape_ink_preview(annot_id, &edit)
-        {
+        let shapes = session.annotations().shapes();
+        let f = match shapes.reshape_ink_preview(annot_id, &edit) {
             Ok(f) => f,
             Err(err) => return report_edit_error(args.input, &err),
         };
@@ -1188,7 +1186,7 @@ pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
 
-    let mut annots = session.annotation_shapes_mut();
+    let mut annots = session.annotations_mut().shapes();
     let r = match annots.reshape_ink(annot_id, &edit, args.modified) {
         Ok(r) => r,
         Err(err) => return report_edit_error(args.input, &err),

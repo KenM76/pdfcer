@@ -122,7 +122,7 @@ fn scattered_indices_delete_the_objects_that_were_named() {
 fn a_multi_delete_is_a_single_undoable_command() {
     let mut s = session("vector/paths.pdf");
     let before = page_objects(&s);
-    let depth_before = s.can_undo();
+    let depth_before = s.history().can_undo();
     assert!(
         !depth_before,
         "precondition: a fresh session has nothing to undo"
@@ -131,9 +131,9 @@ fn a_multi_delete_is_a_single_undoable_command() {
     s.objects_mut()
         .delete_objects(0, &[0, 1, 2])
         .expect("delete three");
-    assert!(s.can_undo());
+    assert!(s.history().can_undo());
 
-    s.undo().expect("one undo");
+    s.history_mut().undo().expect("one undo");
     assert_eq!(
         page_objects(&s),
         before,
@@ -141,7 +141,7 @@ fn a_multi_delete_is_a_single_undoable_command() {
          objects still deleted, a state the operator never chose"
     );
     assert!(
-        !s.can_undo(),
+        !s.history().can_undo(),
         "and there is nothing left to undo: the multi-delete was one command, \
          not three"
     );
@@ -246,9 +246,9 @@ fn a_multi_move_is_a_single_undoable_command() {
         .expect("move");
     assert_ne!(page_objects(&s), before, "precondition: something moved");
 
-    s.undo().expect("one undo");
+    s.history_mut().undo().expect("one undo");
     assert_eq!(page_objects(&s), before, "ONE undo puts all three back");
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 /// Moving nothing is a no-op, matching the delete's empty case.

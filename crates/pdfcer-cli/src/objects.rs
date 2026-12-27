@@ -1016,13 +1016,12 @@ pub(crate) fn cmd_subpath_move(args: &SubpathMoveArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
+    let mut nodes = session.objects_mut().nodes();
     let result = match target {
-        GeometryTarget::Page(object) => session
-            .nodes_mut()
+        GeometryTarget::Page(object) => nodes
             .move_subpath(page_index, object, args.subpath, args.dx, args.dy)
             .map(|d| (d, None)),
-        GeometryTarget::Leaf(leaf) => session
-            .nodes_mut()
+        GeometryTarget::Leaf(leaf) => nodes
             .move_subpath_in_form(page_index, leaf, args.subpath, args.dx, args.dy)
             .map(|o| (o.disclosures.clone(), Some(o))),
     };
@@ -1096,7 +1095,7 @@ pub(crate) fn cmd_subpath_delete(args: &SubpathDeleteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let mut ops = session.nodes_mut();
+    let mut ops = session.objects_mut().nodes();
     match ops.delete_subpath(page_index, args.object, args.subpath) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
@@ -1164,7 +1163,7 @@ pub(crate) fn cmd_node_delete(args: &NodeDeleteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let mut ops = session.nodes_mut();
+    let mut ops = session.objects_mut().nodes();
     match ops.delete_node(page_index, args.object, args.node) {
         Err(err) => return report_edit_error(args.input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
@@ -1299,7 +1298,8 @@ pub(crate) fn cmd_nodes_move(
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.nodes_mut().move_nodes(page_index, object, &parsed) {
+    let mut nodes = session.objects_mut().nodes();
+    match nodes.move_nodes(page_index, object, &parsed) {
         Err(err) => return report_edit_error(input, &err),
         Ok(disclosures) => report_disclosures(&disclosures),
     }
@@ -1352,13 +1352,12 @@ pub(crate) fn cmd_node_move(args: &NodeMoveArgs<'_>) -> u8 {
         Ok(t) => t,
         Err(code) => return code,
     };
+    let mut nodes = session.objects_mut().nodes();
     let result = match target {
-        GeometryTarget::Page(object) => session
-            .nodes_mut()
+        GeometryTarget::Page(object) => nodes
             .move_node(page_index, object, args.node, Point::new(args.x, args.y))
             .map(|d| (d, None)),
-        GeometryTarget::Leaf(leaf) => session
-            .nodes_mut()
+        GeometryTarget::Leaf(leaf) => nodes
             .move_node_in_form(page_index, leaf, args.node, Point::new(args.x, args.y))
             .map(|o| (o.disclosures.clone(), Some(o))),
     };
@@ -1433,7 +1432,7 @@ pub(crate) fn cmd_handle_move(args: &HandleMoveArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    match session.nodes_mut().move_handle(
+    match session.objects_mut().nodes().move_handle(
         page_index,
         args.object,
         args.node,

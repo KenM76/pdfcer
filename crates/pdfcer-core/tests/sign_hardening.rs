@@ -420,8 +420,8 @@ fn a_rectangle_too_small_for_the_appearance_is_refused_before_any_write() {
         "{err:?}"
     );
     assert!(err.to_string().contains("enlarge --visible"));
-    assert_eq!(s.undo_depth(), 0, "nothing was staged");
-    assert!(!s.is_modified());
+    assert_eq!(s.history().undo_depth(), 0, "nothing was staged");
+    assert!(!s.history().is_modified());
     // The same session signs fine with a rectangle that fits.
     s.signing_mut()
         .sign(&rsa, &visible(230.0, 60.0), &SaveOptions::identity())

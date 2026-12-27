@@ -99,7 +99,7 @@ fn a_page_link_without_border_reads_back_and_is_one_undo() {
         "{found:?}"
     );
     assert_eq!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(CommandKind::AddAnnotation {
             kind: AnnotKind::Link
         })
@@ -264,8 +264,8 @@ fn retargeting_replaces_a_script_and_reports_it() {
     assert_eq!(change.replaced_action, None);
     assert!(key(&s, OLD_LINK, b"Dest").is_none());
 
-    assert_eq!(s.undo(), Some(CommandKind::SetLinkTarget));
-    assert_eq!(s.undo(), Some(CommandKind::SetLinkTarget));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SetLinkTarget));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SetLinkTarget));
     assert!(matches!(key(&s, OLD_LINK, b"A"), Some(Object::Dict(_))));
 }
 
@@ -285,7 +285,7 @@ fn a_border_is_added_then_removed() {
     assert!(key(&s, OLD_LINK, b"AP").is_none());
     assert!(key(&s, OLD_LINK, b"BS").is_none());
     assert!(key(&s, OLD_LINK, b"Border").is_some());
-    assert_eq!(s.undo(), Some(CommandKind::SetLinkBorder));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SetLinkBorder));
     assert!(key(&s, OLD_LINK, b"AP").is_some());
 }
 

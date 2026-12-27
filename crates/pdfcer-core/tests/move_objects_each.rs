@@ -121,8 +121,8 @@ fn one_gesture_is_one_undo_entry() {
     s.objects_mut()
         .move_objects_each(0, &[(0, 5.0, 0.0), (2, -3.0, 4.0)])
         .unwrap();
-    assert_eq!(s.undo_depth(), 1);
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo().unwrap();
     assert_eq!(boxes(&mut s), before);
 }
 
@@ -142,7 +142,7 @@ fn a_stale_index_refuses_the_whole_move() {
         "{err:?}"
     );
     assert_eq!(boxes(&mut s), before, "object 0 must not have moved");
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn form_leaves_move_by_their_own_page_space_deltas() {
         "image {:?}",
         after[1]
     );
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 /// The planner refuses a repeat on its own, naming the list position.

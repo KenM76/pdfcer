@@ -233,7 +233,7 @@ fn nothing_to_do_commits_nothing() {
         .unwrap();
     assert!(out.moved.is_empty() && out.limited.is_empty(), "{out:?}");
     assert_eq!(page_content(&s), before);
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 #[test]
@@ -260,7 +260,7 @@ fn one_undo_restores_the_page() {
         .restack_objects(0, &[0, 4], StackMove::Front)
         .unwrap();
     assert_ne!(page_content(&s), before);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(page_content(&s), before);
 }
 

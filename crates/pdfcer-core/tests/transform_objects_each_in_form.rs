@@ -102,7 +102,7 @@ fn each_leaf_turns_and_scales_about_its_own_centre_in_one_step() {
     let mut r = EditSession::new(Document::from_bytes(bytes).unwrap());
     assert!(close(size(bbox(&mut r, 1)).0, 2.0 * w1), "saved");
 
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(
         (bbox(&mut s, 0), bbox(&mut s, 1)),
         (b0, b1),

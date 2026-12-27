@@ -714,7 +714,7 @@ fn moving_a_bookmark_to_where_it_already_is_writes_nothing() {
             "{placement:?} produced a dirty object"
         );
         assert!(
-            s.undo().is_none(),
+            s.history_mut().undo().is_none(),
             "{placement:?} created an undo entry for an edit that did not happen"
         );
     }
@@ -743,7 +743,9 @@ fn undoing_a_move_restores_the_file_byte_for_byte() {
         "the move did something"
     );
 
-    s.undo().expect("the move is on the undo stack");
+    s.history_mut()
+        .undo()
+        .expect("the move is on the undo stack");
     assert!(
         s.revision().dirty_set().is_empty(),
         "after undo, nothing differs from the base revision"
@@ -769,8 +771,8 @@ fn two_moves_undo_in_order() {
     s.outline_mut()
         .move_outline_item(SEC11, OutlinePlacement::LastChild { parent: Some(CH2) })
         .expect("re-parent");
-    s.undo().expect("undo the re-parent");
-    s.undo().expect("undo the reorder");
+    s.history_mut().undo().expect("undo the re-parent");
+    s.history_mut().undo().expect("undo the reorder");
     assert_eq!(shape(&reload(&s)), before);
     assert!(s.revision().dirty_set().is_empty());
 }

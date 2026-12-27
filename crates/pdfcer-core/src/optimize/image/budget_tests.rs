@@ -42,7 +42,8 @@ fn session() -> EditSession {
 fn fit(settings: &OptimizeSettings, max: u64) -> (EditSession, BudgetFit) {
     let mut s = session();
     let fit = s
-        .optimize_mut()
+        .output_mut()
+        .optimize()
         .optimize_to_budget(settings, max, &SaveOptions::default())
         .unwrap();
     (s, fit)
@@ -52,9 +53,10 @@ fn fit(settings: &OptimizeSettings, max: u64) -> (EditSession, BudgetFit) {
 fn size_at(step: usize) -> u64 {
     let mut s = session();
     let settings = step_settings(&OptimizeSettings::new(), step);
-    let plan = s.optimize().plan_optimize(&settings).unwrap();
-    s.optimize_mut().apply_optimize(&plan).unwrap();
+    let plan = s.output().optimize().plan_optimize(&settings).unwrap();
+    s.output_mut().optimize().apply_optimize(&plan).unwrap();
     let (file, _) = s
+        .output()
         .optimize()
         .save_optimized(&plan, &SaveOptions::default(), &settings.structure)
         .unwrap();
@@ -66,7 +68,7 @@ fn a_budget_the_operators_settings_meet_tries_nothing_lossier() {
     let (s, fit) = fit(&OptimizeSettings::new(), u64::MAX);
     assert_eq!((fit.step, fit.met, fit.attempts.len()), (0, true, 1));
     assert!(fit.plan.changes.iter().all(|c| !c.lossy));
-    assert!(s.undo_depth() <= 1);
+    assert!(s.history().undo_depth() <= 1);
 }
 
 #[test]
@@ -89,7 +91,7 @@ fn a_reachable_budget_takes_the_least_lossy_step_that_fits() {
     assert!(below.bytes > budget);
     assert!(fit.attempts.len() <= 6);
     // Only the chosen step is left applied, as one command.
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
     let (bytes, _) = s.to_full_bytes(&SaveOptions::default()).unwrap();
     assert!(bytes.len() as u64 <= budget + 1024);
 }
@@ -100,7 +102,7 @@ fn an_unreachable_budget_returns_the_last_step_unmet() {
     assert_eq!((fit.step, fit.met), (LAST_STEP, false));
     assert_eq!(fit.attempts.len(), 2);
     assert_eq!(fit.attempts[1].ppi, Some(72));
-    assert_eq!(s.undo_depth(), 1);
+    assert_eq!(s.history().undo_depth(), 1);
 }
 
 #[test]

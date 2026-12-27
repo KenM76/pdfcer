@@ -96,7 +96,7 @@ fn hairlines_on(s: &mut EditSession, page: usize) -> usize {
 #[test]
 fn all_scope_is_one_undo_step_that_undo_takes_back() {
     let mut s = session(two_pages());
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let fixup = Fixup::FixHairlines { min_width_pt: 0.25 };
     let r = s
         .preflight_mut()
@@ -105,9 +105,9 @@ fn all_scope_is_one_undo_step_that_undo_takes_back() {
     assert_eq!(r.steps[0].outcome, FixupOutcome::Applied);
     assert_eq!(r.steps[0].count, 2);
     assert_eq!(r.undo_entries, 1);
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     assert_eq!((hairlines_on(&mut s, 0), hairlines_on(&mut s, 1)), (0, 0));
-    assert_eq!(s.undo(), Some(CommandKind::ApplyFixup));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ApplyFixup));
     assert_eq!((hairlines_on(&mut s, 0), hairlines_on(&mut s, 1)), (1, 1));
     assert!(
         r.to_text()
@@ -137,7 +137,7 @@ fn a_finding_scope_reaches_only_its_own_page() {
 #[test]
 fn a_rule_scope_with_no_violation_runs_nothing_and_says_so() {
     let mut s = session(two_pages());
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let scope = FixupScope::Rule {
         rule_id: "absent",
         findings: &[],
@@ -150,7 +150,7 @@ fn a_rule_scope_with_no_violation_runs_nothing_and_says_so() {
     assert_eq!(r.steps[0].rule_ids, vec!["absent".to_owned()]);
     assert!(r.steps[0].not_done[0].contains("no violation"));
     assert_eq!(r.undo_entries, 0);
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
@@ -228,7 +228,7 @@ fn image_above_ppi_finds_the_image_and_the_downsample_clears_it() {
     );
     assert_eq!(r.undo_entries, 1);
     assert!(preflight::run(&s.view(), &p).findings.is_empty());
-    assert_eq!(s.undo(), Some(CommandKind::ApplyFixup));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ApplyFixup));
     assert_eq!(preflight::run(&s.view(), &p).findings.len(), 1);
 }
 
@@ -264,7 +264,7 @@ fn a_profile_run_is_one_undo_step_and_names_unfixed_rules() {
     let no_fix = ProfileRule::new("pages", Check::NoTrimBox, Severity::Error);
     let p = profile(vec![hairline_rule(), no_fix]);
     let report = preflight::run(&s.view(), &p);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let r = s
         .preflight_mut()
         .apply_profile_fixups(&p, &report, &FixupTools::new(), true);
@@ -276,8 +276,8 @@ fn a_profile_run_is_one_undo_step_and_names_unfixed_rules() {
     assert_eq!(r.steps[1].outcome, FixupOutcome::Unavailable);
     assert!(r.steps[1].not_done[0].contains("rule pages"));
     assert_eq!(r.not_fixed().count(), 1);
-    assert_eq!(s.undo_depth(), depth + 1);
-    assert_eq!(s.undo(), Some(CommandKind::ApplyFixup));
+    assert_eq!(s.history().undo_depth(), depth + 1);
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ApplyFixup));
     assert_eq!(hairlines_on(&mut s, 1), 1);
 
     let unsuggested =
@@ -325,7 +325,7 @@ fn one_pdfua_part_runs_alone_and_is_one_undo_step() {
     assert_eq!(r.steps[0].outcome, FixupOutcome::Applied, "{}", r.to_text());
     assert!(r.steps[0].changed[0].starts_with("language: "));
     assert_eq!(r.undo_entries, 1);
-    assert_eq!(s.undo(), Some(CommandKind::ApplyFixup));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::ApplyFixup));
 }
 
 #[test]

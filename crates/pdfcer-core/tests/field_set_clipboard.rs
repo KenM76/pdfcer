@@ -120,7 +120,7 @@ fn a_set_round_trips_through_bytes_and_shares_its_closure() {
 fn new_fields_get_distinct_free_names_in_one_undo_entry() {
     let mut s = session("field-set-form.pdf");
     let set = s.forms().copy_fields(&["Qty", "Total", "Pick"]).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .forms_mut()
         .paste_fields(&set, 0, (200.0, 100.0), &new_fields(false))
@@ -132,7 +132,7 @@ fn new_fields_get_distinct_free_names_in_one_undo_entry() {
     let mut unique = out.disclosures.clone();
     unique.dedup();
     assert_eq!(unique.len(), out.disclosures.len(), "each sentence once");
-    assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
+    assert_eq!(s.history().undo_depth(), depth + 1, "one undo entry");
 
     let r = reload(&s);
     let qty = field(&r, "Qty2").expect("Qty2 exists");
@@ -146,7 +146,7 @@ fn new_fields_get_distinct_free_names_in_one_undo_entry() {
     assert!((t.llx - 200.0).abs() < 1e-6 && (t.lly - 100.0).abs() < 1e-6);
     assert!((q.lly - t.lly - 40.0).abs() < 1e-6);
 
-    s.undo();
+    s.history_mut().undo();
     assert!(field(&s, "Qty2").is_none() && field(&s, "Pick2").is_none());
 }
 
@@ -182,7 +182,7 @@ fn a_calculation_naming_a_field_outside_the_batch_is_left_alone() {
 fn two_radio_members_pasted_as_widgets_get_distinct_states() {
     let mut s = session("field-set-form.pdf");
     let set = s.forms().copy_fields(&["Pick"]).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .forms_mut()
         .paste_fields(
@@ -192,7 +192,7 @@ fn two_radio_members_pasted_as_widgets_get_distinct_states() {
             &FieldSetPastePolicy::AdditionalWidgets,
         )
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
+    assert_eq!(s.history().undo_depth(), depth + 1);
     let states: Vec<_> = out
         .fields
         .iter()
@@ -226,7 +226,7 @@ fn a_refusal_mid_batch_writes_nothing() {
     s.forms_mut()
         .paste_fields(&qty, 0, (20.0, 20.0), &new_fields(false))
         .unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let both = source.forms().copy_fields(&["Qty", "Total"]).unwrap();
     let err = s
         .forms_mut()
@@ -238,7 +238,7 @@ fn a_refusal_mid_batch_writes_nothing() {
         )
         .unwrap_err();
     assert!(matches!(err, EditError::FieldNotFound { ref name } if name == "Total"));
-    assert_eq!(s.undo_depth(), depth, "undo depth unchanged");
+    assert_eq!(s.history().undo_depth(), depth, "undo depth unchanged");
     assert_eq!(field(&s, "Qty").unwrap().widgets.len(), 1);
 }
 
@@ -328,7 +328,7 @@ fn given_names_are_used_and_calculations_follow_them() {
 fn given_names_that_clash_or_miscount_write_nothing() {
     let mut s = session("field-set-form.pdf");
     let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let try_names = |s: &mut EditSession, names: &[&str]| {
         let names = names.iter().map(|n| (*n).to_owned()).collect();
         let policy = named(Some(names), FieldCopyNaming::ContinueNumber, false);
@@ -351,7 +351,7 @@ fn given_names_that_clash_or_miscount_write_nothing() {
         try_names(&mut s, &["A", "A"]),
         EditError::FieldNameTaken { ref name } if name == "A"
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 /// `rel` with two blank pages appended, reloaded so the session starts clean.
@@ -395,7 +395,7 @@ fn each_member_lands_on_its_own_page_in_one_undo_entry() {
     let (_, qty_at) = landed(&s, "Qty");
     let (_, total_at) = landed(&s, "Total");
     let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let out = s
         .forms_mut()
         .paste_fields_each(
@@ -405,7 +405,7 @@ fn each_member_lands_on_its_own_page_in_one_undo_entry() {
         )
         .unwrap();
     assert_eq!(out.names, ["Qty2", "Total2"]);
-    assert_eq!(s.undo_depth(), depth + 1, "one undo entry");
+    assert_eq!(s.history().undo_depth(), depth + 1, "one undo entry");
 
     let r = reload(&s);
     let pages = page_ids(&r);
@@ -415,7 +415,7 @@ fn each_member_lands_on_its_own_page_in_one_undo_entry() {
     assert_eq!(total_page, Some(pages[2]));
     assert!((qty.0 - qty_at.0 - 10.0).abs() < 1e-6 && (qty.1 - qty_at.1 + 10.0).abs() < 1e-6);
     assert!((total.0 - total_at.0 - 5.0).abs() < 1e-6 && (total.1 - total_at.1 - 7.0).abs() < 1e-6);
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert!(field(&s, "Qty2").is_none() && field(&s, "Total2").is_none());
 }
 
@@ -447,7 +447,7 @@ fn a_shared_font_is_installed_once_across_pages() {
 fn a_bad_placement_writes_nothing() {
     let mut s = three_pages("field-set-form.pdf");
     let set = s.forms().copy_fields(&["Qty", "Total"]).unwrap();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let err = s
         .forms_mut()
         .paste_fields_each(
@@ -472,7 +472,7 @@ fn a_bad_placement_writes_nothing() {
             placements: 1
         }
     ));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 /// Under `AdditionalWidgets` every widget of a member takes its placement.

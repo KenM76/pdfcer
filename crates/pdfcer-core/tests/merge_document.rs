@@ -232,7 +232,7 @@ fn one_undo_reverses_the_whole_merge_pages_and_fields_together() {
     assert_eq!(saved_fields(&session).len(), 12);
 
     assert!(
-        session.undo().is_some(),
+        session.history_mut().undo().is_some(),
         "the merge must be exactly ONE undo entry"
     );
     assert_eq!(
@@ -1049,7 +1049,10 @@ fn undo_removes_the_carried_navigation_too() {
         .page_ops_mut()
         .merge_document(&src.view(), InsertPosition::End)
         .expect("merge");
-    assert!(session.undo().is_some(), "exactly one undo entry");
+    assert!(
+        session.history_mut().undo().is_some(),
+        "exactly one undo entry"
+    );
 
     let after = session
         .to_incremental_bytes(&SaveOptions::identity())
@@ -1176,7 +1179,7 @@ fn merged_pages_keep_the_labels_they_had() {
         "target page 3 showed '2' and must still show it after the block"
     );
 
-    session.undo().expect("undo");
+    session.history_mut().undo().expect("undo");
     let (bytes, _) = session
         .to_incremental_bytes(&SaveOptions::identity())
         .expect("save must succeed");
@@ -1389,7 +1392,7 @@ fn undo_removes_the_merged_layers_and_a_plain_merge_writes_none() {
         .merge_document(&layered_source().view(), InsertPosition::End)
         .expect("merge");
     assert_eq!(saved_layers(&session).1.len(), 3);
-    session.undo().expect("undo");
+    session.history_mut().undo().expect("undo");
     assert_eq!(saved_layers(&session).1.len(), 1);
 
     let mut plain = EditSession::new(labelled_doc(1, "", &[]));

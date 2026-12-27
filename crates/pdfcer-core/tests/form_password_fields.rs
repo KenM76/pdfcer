@@ -157,7 +157,7 @@ fn turning_password_on_removes_the_stored_value_and_masks_it() {
     );
 
     // One undo restores the stored value and the drawn text together.
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(stored_v(&s).is_some());
     assert!(ap_bytes(&s).contains(SECRET));
 }

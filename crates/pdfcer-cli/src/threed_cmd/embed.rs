@@ -116,7 +116,7 @@ pub(crate) fn cmd_embed_3d(a: &EmbedThreeDArgs<'_>) -> u8 {
         ..Default::default()
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let mut three_d = session.three_d_mut();
+    let mut three_d = session.annotations_mut().three_d();
     let outcome = match three_d.add_3d_annotation(page_index, &spec, &options) {
         Ok(o) => o,
         Err(err) => return edit_refused(a.input, err),
@@ -139,7 +139,7 @@ pub(crate) fn cmd_embed_3d(a: &EmbedThreeDArgs<'_>) -> u8 {
     // A glTF model with lights is lit by them, as a PRC or U3D model is.
     let converted = gltf.as_ref().is_some_and(|g| g.1 == 0);
     if let Err(code) = light_view(
-        &mut session.three_d_mut(),
+        &mut session.annotations_mut().three_d(),
         page_index,
         outcome.annot_id,
         &spec,
@@ -335,7 +335,7 @@ pub(crate) fn cmd_set_3d_poster(a: &PosterThreeDArgs<'_>) -> u8 {
         return exit::EDIT_REFUSED;
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    let mut three_d = session.three_d_mut();
+    let mut three_d = session.annotations_mut().three_d();
     let outcome = match three_d.set_3d_poster(page_index, annot_id, &image) {
         Ok(o) => o,
         Err(err) => return edit_refused(a.input, err),

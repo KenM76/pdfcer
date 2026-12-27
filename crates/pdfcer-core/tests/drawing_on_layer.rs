@@ -63,7 +63,11 @@ fn layers_of(s: &mut EditSession) -> Vec<Option<ObjId>> {
 }
 
 fn assert_on_layer(s: &mut EditSession) {
-    assert_eq!(s.undo_depth(), 1, "the layered add is one undo entry");
+    assert_eq!(
+        s.history().undo_depth(),
+        1,
+        "the layered add is one undo entry"
+    );
     let layers = layers_of(s);
     assert_eq!(
         layers.first(),
@@ -74,7 +78,7 @@ fn assert_on_layer(s: &mut EditSession) {
     let (bytes, _) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.contains("/OC /OC1 BDC"), "the section survives a save");
-    s.undo().unwrap();
+    s.history_mut().undo().unwrap();
     assert_eq!(layers_of(s), vec![None], "one undo removes the drawing");
 }
 
@@ -110,7 +114,7 @@ fn an_unregistered_layer_is_refused_before_any_write() {
             .add_emf_on_layer(0, RECT, &emf(), Some(ObjId::new(99, 0))),
         Err(EditError::LayerNotFound { .. })
     ));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[cfg(feature = "svg-import")]
@@ -152,6 +156,6 @@ mod svg {
                 .add_svg_on_layer(0, RECT, &svg(), Some(ObjId::new(99, 0))),
             Err(EditError::LayerNotFound { .. })
         ));
-        assert_eq!(s.undo_depth(), 0);
+        assert_eq!(s.history().undo_depth(), 0);
     }
 }

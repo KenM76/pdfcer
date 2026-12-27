@@ -111,7 +111,7 @@ fn a_copied_attachment_pastes_into_another_document() {
 fn cutting_an_attachment_is_one_undo_entry_and_undo_restores_the_bytes() {
     let mut s = session("hello.pdf");
     let key = with_attachment(&mut s);
-    let depth_before = s.undo_depth();
+    let depth_before = s.history().undo_depth();
 
     let clip = s.attachments_mut().cut_attachment(&key).expect("cut");
     assert_eq!(clip.bytes, b"the revision C notes");
@@ -119,9 +119,9 @@ fn cutting_an_attachment_is_one_undo_entry_and_undo_restores_the_bytes() {
         list_attachments(&s.graph()).is_empty(),
         "the attachment is gone",
     );
-    assert_eq!(s.undo_depth(), depth_before + 1, "ONE undo entry");
+    assert_eq!(s.history().undo_depth(), depth_before + 1, "ONE undo entry");
 
-    s.undo().expect("one press");
+    s.history_mut().undo().expect("one press");
     let back = list_attachments(&s.graph());
     assert_eq!(back.len(), 1, "the entry is back");
     let view = s.view();

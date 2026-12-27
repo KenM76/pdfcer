@@ -59,9 +59,9 @@ fn moving_in_the_last_stream_matches_a_full_rebuild() {
             .expect("move");
         assert_fresh(&mut s);
     }
-    s.undo();
+    s.history_mut().undo();
     assert_fresh(&mut s);
-    s.redo();
+    s.history_mut().redo();
     assert_fresh(&mut s);
     s.objects_mut()
         .move_objects(0, &[1], 4.0, 0.0)

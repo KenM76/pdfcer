@@ -317,10 +317,10 @@ fn rotate_and_resize_refuse_a_turned_widget_but_a_move_does_not() {
 fn a_turn_is_one_undo_step() {
     let mut s = session();
     text(&mut s);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     s.forms_mut().turn_widget("T", 0, 30.0).unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
-    s.undo();
+    assert_eq!(s.history().undo_depth(), depth + 1);
+    s.history_mut().undo();
     assert_eq!(rect_of(&s, "T"), vec![100.0, 100.0, 200.0, 120.0]);
     for d in normal(&s, "T") {
         assert!(d.get(b"Matrix").is_none());

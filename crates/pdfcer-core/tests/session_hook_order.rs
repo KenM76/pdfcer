@@ -253,10 +253,13 @@ fn an_edit_session_commit_pushes_one_entry_and_clears_redo() {
             .expect("paste");
     };
     paste(&mut s);
-    assert_eq!(s.undo_depth(), 1);
-    s.undo();
-    assert_eq!((s.undo_depth(), s.can_redo()), (0, true));
+    assert_eq!(s.history().undo_depth(), 1);
+    s.history_mut().undo();
+    assert_eq!(
+        (s.history().undo_depth(), s.history().can_redo()),
+        (0, true)
+    );
     paste(&mut s);
-    assert_eq!(s.undo_depth(), 1);
-    assert!(!s.can_redo(), "a new commit clears redo");
+    assert_eq!(s.history().undo_depth(), 1);
+    assert!(!s.history().can_redo(), "a new commit clears redo");
 }

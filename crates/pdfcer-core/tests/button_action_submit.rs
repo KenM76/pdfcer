@@ -782,7 +782,7 @@ fn each_action_is_one_undoable_command() {
             .set_button_action("Go", Some(action.clone()))
             .expect("set");
         assert_ne!(saved(&s), before, "{action:?} changed nothing");
-        s.undo().expect("undo");
+        s.history_mut().undo().expect("undo");
         assert_eq!(saved(&s), before, "{action:?} did not undo cleanly");
     }
 }
@@ -1131,7 +1131,7 @@ fn a_rename_repoints_the_actions_that_named_the_field() {
     );
 
     // One command: undoing the rename restores the action too.
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert_eq!(
         saved(&s),
         before,

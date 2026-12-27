@@ -164,7 +164,7 @@ impl NodeShapeOp {
         node: usize,
     ) -> Result<(Vec<String>, Option<FormSurgeryOutcome>), EditError> {
         let leaf = |o: FormSurgeryOutcome| (o.disclosures.clone(), Some(o));
-        let mut nodes = session.nodes_mut();
+        let mut nodes = session.objects_mut().nodes();
         match (self, target) {
             (Self::Insert(t), GeometryTarget::Page(o)) => {
                 nodes.insert_node(page, o, node, *t).map(|d| (d, None))

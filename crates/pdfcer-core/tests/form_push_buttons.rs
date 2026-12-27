@@ -486,7 +486,7 @@ fn undoing_a_push_button_removes_every_trace_of_it() {
         .expect("add");
     assert!(field_named(&s, "Submit").is_some());
 
-    s.undo().expect("undo the add");
+    s.history_mut().undo().expect("undo the add");
     assert!(
         forms::parse_acroform(&s.graph()).is_none(),
         "the /AcroForm the add created is gone, not left empty"

@@ -102,7 +102,10 @@ fn the_session_restyle_embeds_and_undo_removes_every_object() {
         .0;
     assert_embedded(&saved);
 
-    session.undo().expect("the restyle is one undoable command");
+    session
+        .history_mut()
+        .undo()
+        .expect("the restyle is one undoable command");
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()

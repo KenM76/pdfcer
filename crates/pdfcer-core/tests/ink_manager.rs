@@ -235,7 +235,7 @@ fn alias_refuses_names_it_cannot_alias() {
             "{from} -> {to}"
         );
     }
-    assert!(!s.can_undo());
+    assert!(!s.history().can_undo());
 }
 
 #[test]
@@ -273,7 +273,7 @@ fn spot_to_process_rewrites_content_images_and_palettes() {
         "the Separation array stays"
     );
     assert!(report.refused.is_empty(), "Rust is never drawn: {report:?}");
-    assert_eq!(s.undo(), Some(CommandKind::SpotToProcess));
+    assert_eq!(s.history_mut().undo(), Some(CommandKind::SpotToProcess));
     assert_eq!(value(&s, 11), value_of_source(11), "undo restores");
 }
 
@@ -285,7 +285,7 @@ fn spot_to_process_refuses_a_non_cmyk_alternate() {
         .spot_to_process(&InkSelection::Only(vec!["Rust".into(), "Nope".into()]))
         .expect("runs");
     assert!(report.changed.is_empty(), "{report:?}");
-    assert!(!s.can_undo(), "nothing committed");
+    assert!(!s.history().can_undo(), "nothing committed");
     assert_eq!(report.refused.len(), 1, "{report:?}");
     assert!(report.refused[0].reason.contains("icccer"));
     assert!(report.disclosures.iter().any(|d| d.contains("\"Nope\"")));
@@ -400,7 +400,7 @@ fn alias_refuses_when_a_space_is_nested_past_the_walk() {
         .alias_ink("Gold", "Silver")
         .expect_err("never success");
     assert!(matches!(err, EditError::InkAliasRefused { .. }), "{err:?}");
-    assert!(!s.can_undo(), "nothing committed");
+    assert!(!s.history().can_undo(), "nothing committed");
     assert_eq!(value(&s, 5), before);
 }
 
@@ -584,7 +584,7 @@ fn alias_refuses_when_a_refused_devicen_shares_a_renamed_object() {
         .alias_ink("Gold", "Silver")
         .expect_err("refused");
     assert!(matches!(err, EditError::InkAliasRefused { .. }), "{err:?}");
-    assert!(!s.can_undo(), "nothing committed");
+    assert!(!s.history().can_undo(), "nothing committed");
     let (bytes, _) = s.to_full_bytes(&SaveOptions::identity()).expect("saves");
     for num in [3, 5] {
         assert!(

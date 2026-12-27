@@ -159,7 +159,8 @@ fn a_3d_annotation_added_in_the_session_prints_its_poster() {
     };
     let spec = ThreeDSpec::new(rect, model_prc).expect("PRC sniffs");
     session
-        .three_d_mut()
+        .annotations_mut()
+        .three_d()
         .add_3d_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
     let copy = session
@@ -183,7 +184,7 @@ fn the_open_session_is_untouched() {
         .output()
         .to_print_ready_bytes(FreeTextC::default())
         .unwrap();
-    assert!(!session.can_undo());
+    assert!(!session.history().can_undo());
     assert_eq!(
         session.to_full_bytes(&SaveOptions::default()).unwrap().0,
         before

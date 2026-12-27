@@ -88,7 +88,7 @@ fn constant_alpha(s: &EditSession, id: pdfcer_model::object::ObjId) -> Option<f6
 #[test]
 fn authoring_at_an_opacity_is_one_command() {
     let mut s = session("annot/no-ap-circle.pdf");
-    let before = s.undo_depth();
+    let before = s.history().undo_depth();
     let id = s
         .annotations_mut()
         .add_markup_with(
@@ -103,7 +103,7 @@ fn authoring_at_an_opacity_is_one_command() {
 
     assert_eq!(constant_alpha(&s, id), Some(0.4));
     assert_eq!(
-        s.undo_depth() - before,
+        s.history().undo_depth() - before,
         1,
         "ONE undoable command. The whole point of this Pass is that the \
          author-then-restyle pair left an OPAQUE annotation on the page after \
@@ -112,7 +112,7 @@ fn authoring_at_an_opacity_is_one_command() {
 
     // And undoing it once removes the annotation entirely, rather than
     // leaving the opaque intermediate the old two-verb sequence did.
-    s.undo().expect("undo");
+    s.history_mut().undo().expect("undo");
     assert!(
         s.graph().value(id).is_none(),
         "one undo must remove the annotation, not reveal an opaque one"
@@ -232,7 +232,7 @@ fn zero_and_one_are_both_in_range() {
 fn an_out_of_range_opacity_is_refused_with_nothing_authored() {
     for bad in [4.0, -0.5, f64::NAN, f64::INFINITY] {
         let mut s = session("annot/no-ap-circle.pdf");
-        let depth = s.undo_depth();
+        let depth = s.history().undo_depth();
         let err = s
             .annotations_mut()
             .add_markup_with(
@@ -249,7 +249,7 @@ fn an_out_of_range_opacity_is_refused_with_nothing_authored() {
             "refused BY NAME, not folded into a generic error: {err}"
         );
         assert_eq!(
-            s.undo_depth(),
+            s.history().undo_depth(),
             depth,
             "a refusal must leave the session untouched — no allocation, no \
              command pushed, nothing for a later undo to trip over"

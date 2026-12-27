@@ -238,7 +238,7 @@ fn a_session_extension_undoes_to_the_base_bytes() {
         .unwrap()
         .0;
     assert!(newest(&saved, 6).contains("8 [612]"));
-    session.undo().expect("one undoable command");
+    session.history_mut().undo().expect("one undoable command");
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()

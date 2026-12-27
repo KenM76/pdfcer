@@ -91,14 +91,14 @@ fn the_lookup_reads_the_layer_words_and_nothing_visible() {
 #[test]
 fn unchanged_text_commits_nothing() {
     let mut s = session();
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let block = hit(&s).block_index;
     let r = s
         .text_mut()
         .edit_recognised_block_text(0, block, ORIGINAL, &EditOptions::default())
         .unwrap();
     assert_eq!((r.words_replaced, r.words_deleted), (0, 0));
-    assert_eq!(s.undo_depth(), depth);
+    assert_eq!(s.history().undo_depth(), depth);
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn undo_restores_the_page() {
         .unwrap();
     assert_ne!(bytes(&s), saved);
     assert!(matches!(
-        s.undo(),
+        s.history_mut().undo(),
         Some(CommandKind::EditRecognisedText { words_changed: 1 })
     ));
     assert_eq!(bytes(&s), saved);

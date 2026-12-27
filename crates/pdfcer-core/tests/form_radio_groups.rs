@@ -824,7 +824,7 @@ fn a_selected_member_that_cannot_be_selected_leaves_the_session_unchanged() {
     s.forms_mut()
         .add_radio_button(&first)
         .expect("the group is created");
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let before = s.to_incremental_bytes(&Default::default()).unwrap().0;
 
     let second = NewRadioButton::new(0, "Locked", member_rect(1), "B")
@@ -832,7 +832,11 @@ fn a_selected_member_that_cannot_be_selected_leaves_the_session_unchanged() {
         .selected(true);
     let err = s.forms_mut().add_radio_button(&second).unwrap_err();
     assert!(matches!(err, EditError::FieldNotFillable { .. }), "{err:?}");
-    assert_eq!(s.undo_depth(), depth, "no command was left behind");
+    assert_eq!(
+        s.history().undo_depth(),
+        depth,
+        "no command was left behind"
+    );
     assert_eq!(
         s.to_incremental_bytes(&Default::default()).unwrap().0,
         before,
@@ -846,7 +850,7 @@ fn a_selected_member_that_cannot_be_selected_leaves_the_session_unchanged() {
 #[test]
 fn a_selected_merge_is_one_undo_entry() {
     let mut s = group_of(&["Red", "Green"]);
-    let depth = s.undo_depth();
+    let depth = s.history().undo_depth();
     let before = s.to_incremental_bytes(&Default::default()).unwrap().0;
     s.forms_mut()
         .add_radio_button(
@@ -855,8 +859,8 @@ fn a_selected_merge_is_one_undo_entry() {
                 .selected(true),
         )
         .unwrap();
-    assert_eq!(s.undo_depth(), depth + 1);
-    s.undo().unwrap();
+    assert_eq!(s.history().undo_depth(), depth + 1);
+    s.history_mut().undo().unwrap();
     assert_eq!(
         s.to_incremental_bytes(&Default::default()).unwrap().0,
         before

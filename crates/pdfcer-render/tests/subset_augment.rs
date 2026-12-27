@@ -209,8 +209,8 @@ fn a_second_session_edit_replaces_the_program_it_minted() {
     );
     assert_eq!(notdefs(&saved), 0);
 
-    session.undo().unwrap();
-    session.undo().unwrap();
+    session.history_mut().undo().unwrap();
+    session.history_mut().undo().unwrap();
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()

@@ -217,14 +217,14 @@ fn a_destination_past_the_end_is_dropped_and_counted_not_clamped() {
 fn cutting_a_bookmark_subtree_is_one_undo_entry() {
     let mut s = session("hello.pdf");
     let parent = with_outline(&mut s);
-    let depth_before = s.undo_depth();
+    let depth_before = s.history().undo_depth();
 
     let clip = s.outline_mut().cut_outline_item(parent).expect("cut");
     assert_eq!(clip.len(), 3, "all three are on the clipboard");
     assert!(titles(&s).is_empty(), "and off the outline");
-    assert_eq!(s.undo_depth(), depth_before + 1, "ONE undo entry");
+    assert_eq!(s.history().undo_depth(), depth_before + 1, "ONE undo entry");
 
-    s.undo().expect("one press");
+    s.history_mut().undo().expect("one press");
     assert_eq!(titles(&s).len(), 3, "one press restores the whole subtree");
 }
 
@@ -237,18 +237,18 @@ fn pasting_a_subtree_is_one_undo_entry() {
     let clip = source.outline().copy_outline_item(parent).expect("copy");
 
     let mut destination = session("hello.pdf");
-    let depth_before = destination.undo_depth();
+    let depth_before = destination.history().undo_depth();
     destination
         .outline_mut()
         .paste_outline_item(&clip, OutlinePlacement::LastChild { parent: None })
         .expect("paste");
     assert_eq!(
-        destination.undo_depth(),
+        destination.history().undo_depth(),
         depth_before + 1,
         "three bookmarks, an open-state write and any colour patches folded \
          into one entry",
     );
-    destination.undo().expect("one press");
+    destination.history_mut().undo().expect("one press");
     assert!(
         titles(&destination).is_empty(),
         "and one press takes all of them away again",
@@ -273,7 +273,11 @@ fn an_empty_clip_pastes_nothing_and_commits_nothing() {
         .paste_outline_item(&empty, OutlinePlacement::LastChild { parent: None })
         .expect("paste");
     assert_eq!(outcome.items_pasted, 0);
-    assert_eq!(s.undo_depth(), 0, "nothing reached the undo stack");
+    assert_eq!(
+        s.history().undo_depth(),
+        0,
+        "nothing reached the undo stack"
+    );
 }
 
 /// A payload of `levels` bookmarks, each the only child of the one before.

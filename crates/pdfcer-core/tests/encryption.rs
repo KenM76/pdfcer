@@ -1151,7 +1151,7 @@ fn an_encrypted_session_gates_a_content_edit_on_its_permissions() {
         ),
         "a print-only user open may not add page content"
     );
-    assert!(!session.is_modified());
+    assert!(!session.history().is_modified());
 
     let owner = Document::from_bytes_with_password(encrypted.clone(), Some(b"ownerpw")).unwrap();
     let mut session = EditSession::new(owner);

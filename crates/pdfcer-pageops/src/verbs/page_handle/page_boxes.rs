@@ -46,7 +46,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// ])?;
     /// assert_eq!(changes[0].after, trim);
     /// session.page_ops_mut().set_page_boxes(&[PageBoxEdit::new(0, PageBox::Trim, CropBoxEdit::Reset)])?;
-    /// assert!(!session.is_modified(), "set then reset is net zero");
+    /// assert!(!session.history().is_modified(), "set then reset is net zero");
     /// # Ok(())
     /// # }
     /// ```

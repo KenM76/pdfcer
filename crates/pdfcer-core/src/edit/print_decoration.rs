@@ -107,7 +107,7 @@ impl super::OutputMut<'_> {
             Ok(()) => Ok(report),
             Err(err) => {
                 for _ in 0..applied {
-                    self.session.undo();
+                    self.session.history_mut().undo();
                 }
                 Err(err)
             }

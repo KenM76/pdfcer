@@ -2374,9 +2374,9 @@ Every annotation verb on `EditSession` lives on a handle:
   stamps), notes/replies/review state, style and opacity, flags/open/layer,
   move/resize/rotate (single, batch and their previews), reorder, group,
   respan, cut, delete and flatten.
-- `session.annotation_shapes()` returns `AnnotationShapes<'_>` for the 2
+- `session.annotations().shapes()` returns `AnnotationShapes<'_>` for the 2
   geometry previews (`reshape_annotation_preview`, `reshape_ink_preview`);
-  `session.annotation_shapes_mut()` returns `AnnotationShapesMut<'_>` for
+  `session.annotations_mut().shapes()` returns `AnnotationShapesMut<'_>` for
   the 11 vertex and ink-point/stroke verbs (`reshape_annotation`,
   `*_annotation_vertex`, `reshape_ink`, `*_ink_point`, `*_ink_stroke`).
 

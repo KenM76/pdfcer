@@ -265,7 +265,7 @@ fn a_degenerate_centre_line_or_mark_is_refused_before_anything_is_written() {
         )
         .unwrap_err();
     assert!(matches!(err, EditError::CentreGeometryDegenerate { .. }));
-    assert_eq!(s.undo_depth(), 0);
+    assert_eq!(s.history().undo_depth(), 0);
 }
 
 #[test]
@@ -343,19 +343,19 @@ fn a_centre_line_moves_deletes_and_undoes_as_one_step_each() {
         .dimensions_mut()
         .add_dimension(0, DEFAULT_GROUP_ID, parallel_centre_line())
         .unwrap();
-    assert_eq!(s.undo_depth(), 1, "authoring is one undo step");
+    assert_eq!(s.history().undo_depth(), 1, "authoring is one undo step");
 
     s.dimensions_mut().move_dimension(id, 10.0, -5.0).unwrap();
     let Some(DimensionKind::CentreLine { a, b }) = kind(&s, id) else {
         panic!("moved into something else")
     };
     assert_eq!((a.x, a.y, b.x, b.y), (151.0, 115.0, 319.0, 115.0));
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(kind(&s, id), Some(parallel_centre_line()));
 
     s.dimensions_mut().delete_dimension(id).unwrap();
     assert_eq!(kind(&s, id), None);
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(kind(&s, id), Some(parallel_centre_line()));
 }
 
@@ -498,7 +498,7 @@ fn a_diameter_with_its_centre_mark_is_one_object() {
         panic!("lost its mark")
     };
     assert!((m.angle - 30.0).abs() < 1e-9, "{}", m.angle);
-    s.undo();
+    s.history_mut().undo();
     assert_eq!(kind(&s, id), Some(dia));
     s.dimensions_mut().delete_dimension(id).unwrap();
     assert!(s.dimensions().dimension_model().dimensions().is_empty());

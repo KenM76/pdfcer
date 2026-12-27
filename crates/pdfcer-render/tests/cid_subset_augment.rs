@@ -491,8 +491,8 @@ fn a_second_session_edit_replaces_what_the_first_minted_and_undo_nets_to_nothing
     assert_eq!(s.matches("/Length1").count(), 2, "one new program");
     assert_eq!(notdefs(&saved), 0);
     assert!(page_text(&saved).contains("ABDE"));
-    session.undo().unwrap();
-    session.undo().unwrap();
+    session.history_mut().undo().unwrap();
+    session.history_mut().undo().unwrap();
     let reverted = session
         .to_incremental_bytes(&SaveOptions::identity())
         .unwrap()
