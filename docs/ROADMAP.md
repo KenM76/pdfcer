@@ -126,6 +126,17 @@ Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not chec
 - **`verify-release.py`:** all ok except the two CI checks, run before CI finished and since green.
 - **crates.io: NOT published**, per decision 231. `FEATURES.md`: no change. No release in flight. Reply to pdfcer-gui `G357` updated with the 0.203.0 results (still PARTIAL: public arena submission awaits the operator).
 
+### Pass 962.3 — remaining arena conformance and a clip-mask speed item — SHIPPED merge `3e2df20a1b1dd4292e7767c5958bf9de2151009f`, on p946, 2026-12-27 (2028th filing; from `Pass 962.2`, request `G357`; `pdfcer-render`)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Not yet pushed at filing. Tests: render 559 + 754 + 41 passed (2 ignored); clippy/rustfmt/structure clean; arena 91/94 -> 94/94; hostile 70/70, 0 crashes, 0 hangs. No decision minted.
+- `7e0e0fc272879a23a785f8580eed339846e98656`: miter join near 180 degrees (§8.4.3.5); tiny-skia bevels any join within 1/4096 of reversal regardless of the limit, so the stroke outline adds the miter tip when the limit allows (new `miter_tip.rs`; tiny-skia unpatched).
+- `e34734a7166c1dd285fc91f10171203209308085`: translucent/blended `B`/`b` paints as a non-isolated knockout group (§11.7.4.4, §11.4.6); overprint, non-separable blend, pattern fill and soft-mask cases keep the old path.
+- `6e38a8e5fe042cd04a2b139f0a0c459590706c35`: soft mask finer than its image: image decoded on the mask's grid (nearest base texel colour, the mask's own alpha) (§11.6.5.3 Table 145, §8.9.6.3, §8.9.5.3); a mismatched `/Matte` is still dropped and disclosed. Re-pins the "transparency" fixture-set digest (`smask-large.pdf`), confirmed by toggling the new path off restoring the old digest.
+- `59532112d58c85c814bf62936fd61e289b485213`: clip-mask pool (at most 8 masks, 64 MiB), only the last-touched bbox zeroed; 200-clip byte-identity test, sabotage-checked. `forms_sellos` 3.2 s -> 1.8 s.
+- `0712ef83271259ad192941ca9b026ed9b6e03516`: render structure baselines lowered (`interpret.rs` 10444 -> 10424, `image.rs` 3576 -> 3565, `shading.rs` 2348 -> 2347, others).
+- **Owed:** text render modes 2/6 and `B` under a soft mask get no knockout; render parity (pdfium / Acrobat Reader) not run; the mask-resampling setting's help text still says box-averaging suits finer masks (now mostly moot); per-commit builds not verified (final state only); `pdfcer-model` baseline entries can be lowered.
+- **`FEATURES.md`:** "Transparency" row extended (core); Planned `962.3` row replaced by the residual knockout row. `xc: none "rendering fidelity"`.
+
 ### Pass 962.2 — arena conformance: embedded CID CMaps, vertical writing, `/BM` array, shading `/Background`, degenerate-subpath caps — SHIPPED merge `e14caa9933bd71f76356321222a0481dcf7f1fd4`, on p946, 2026-12-27 (2025th filing; from `Pass 962.0`, request `G357`; `pdfcer-render` only)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Not yet pushed at filing. Tests: crate tests green per worker and on the merged tree (model 483+39+33, render 547+731+41); arena 91/94, hostile 70/70 ok. No decision minted.
@@ -1177,18 +1188,11 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2027th filing; NEWEST): `v0.203.0` PUBLISHED (see Shipped); no release in flight; the paragraph below is the superseded 2026th-filing head.** **Head (2026th filing): `v0.203.0` RELEASE IN PROGRESS.** Bump commit `cc10079355228aafa26b3e48c3d29781c14ace5f` ("chore: bump version to 0.203.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on `b94cfe2e3bb76c3744d6a6ebbb6806a232ae5771`, which is pushed to `main` (carries `Pass 962.1` and `962.2`, filed in the 2025th filing at `9b11bcb5`, plus the xc-tag fix `b94cfe2e`). Contents vs `v0.202.0`: `Pass 960.x` / `961.x` crating, `962.0` PDF Arena adapter, `962.1` three arena render hangs, `962.2` arena conformance. Merged-tree results (engineer-reported): model 483+39+33, render 547+731+41 tests green; arena conformance 91/94, hostile corpus 70/70 open with no hang. Plan: package, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` = 0.202.0 stays). Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell). Edited: `ROADMAP.md` (this head), `NEXT_SESSION.md`, `SESSION_LOG.md`; `FEATURES.md` no change. Everything in the next paragraph still stands except "no release in flight".
+> **Head (2028th filing; NEWEST): `Pass 962.3` SHIPPED (merge `3e2df20a`, on p946, not yet pushed; arena 94/94); in flight: `Pass 963.0` (core speed-mode moves); next free Pass `963.1`, decision `238`. Engineer-reported; no shell here. The paragraphs below are superseded heads.**
+>
+> **Head (2027th filing): `v0.203.0` PUBLISHED (see Shipped); no release in flight; the paragraph below is the superseded 2026th-filing head.** **Head (2026th filing): `v0.203.0` RELEASE IN PROGRESS.** Bump commit `cc10079355228aafa26b3e48c3d29781c14ace5f` ("chore: bump version to 0.203.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on `b94cfe2e3bb76c3744d6a6ebbb6806a232ae5771`, which is pushed to `main` (carries `Pass 962.1` and `962.2`, filed in the 2025th filing at `9b11bcb5`, plus the xc-tag fix `b94cfe2e`). Contents vs `v0.202.0`: `Pass 960.x` / `961.x` crating, `962.0` PDF Arena adapter, `962.1` three arena render hangs, `962.2` arena conformance. Merged-tree results (engineer-reported): model 483+39+33, render 547+731+41 tests green; arena conformance 91/94, hostile corpus 70/70 open with no hang. Plan: package, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` = 0.202.0 stays). Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell). Edited: `ROADMAP.md` (this head), `NEXT_SESSION.md`, `SESSION_LOG.md`; `FEATURES.md` no change. Everything in the next paragraph still stands except "no release in flight".
 >
 > **Head (2025th filing): `Pass 962.1` and `Pass 962.2` SHIPPED (merges `8f087c4b0fa57a8d72e955c97792e329f4de901e`, `e14caa9933bd71f76356321222a0481dcf7f1fd4`; on p946, not yet pushed at filing); `Pass 962.3` queued (remaining arena conformance and a clip-mask speed item); in flight: none from this arc; `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies. Submitting an entry to the arena awaits Ken's explicit go-ahead.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.4`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
-
-### Pass 962.3 — remaining arena conformance and a clip-mask speed item (2025th filing; from `Pass 962.2`, request `G357`; render)
-
-- **(a)** `inglete_largo`: a long miter join near 180 degrees renders wrong; suspected tiny-skia join tolerance, undiagnosed.
-- **(b)** `relleno_trazo`: fill-and-stroke needs knockout-group compositing (ISO 32000-1 §11.7.4.4).
-- **(c)** `mascara_fina`: an `/SMask` or `/Mask` at a higher resolution than its image loses detail; the resample happens in the wrong place.
-- **(d)** Perf: `interpret.rs::intersect_clip` allocates a full-canvas mask per clip (about 131 µs each; about 3.3 s of `forms_sellos`' 3.5 s); use a mask pool or a clip-bounded mask.
-- **(e)** The structure baselines for render `interpret.rs` and `shading.rs` shrank and can be lowered.
-- **Accept when:** each item has a synthetic test; the local arena re-score is recorded; an arena-vs-spec disagreement is reported to Ken, not changed.
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 

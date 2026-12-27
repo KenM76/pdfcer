@@ -4,6 +4,14 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2028th filing) — `Pass 962.3` shipped (arena conformance 94/94)
+
+**Filed (engineer-reported; no shell here, git/CI not checked; merge `3e2df20a1b1dd4292e7767c5958bf9de2151009f` on p946, not yet pushed):**
+- `7e0e0fc2` miter tip near 180 degrees (new `miter_tip.rs`; tiny-skia unpatched); `e34734a7` `B`/`b` knockout group; `6e38a8e5` fine soft mask decoded on its grid (re-pins "transparency" digest, confirmed by toggling the path off); `59532112` clip-mask pool (`forms_sellos` 3.2 s -> 1.8 s); `0712ef83` baselines lowered.
+- Arena 91/94 -> 94/94; hostile 70/70, 0 crashes, 0 hangs; render 559+754+41 passed (2 ignored); clippy/rustfmt/structure clean.
+- **Owed:** text modes 2/6 and `B` under a soft mask lack knockout; render-parity not run; mask-resampling setting help text stale; per-commit builds unverified; `pdfcer-model` baselines can be lowered.
+- In flight: `Pass 963.0` (core speed-mode moves). Next free `963.1`, decision `238`. Edited: `ROADMAP.md`, `FEATURES.md`, `NEXT_SESSION.md`, this log.
+
 ## 2026-12-27 (2027th filing) — `v0.203.0` PUBLISHED
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
