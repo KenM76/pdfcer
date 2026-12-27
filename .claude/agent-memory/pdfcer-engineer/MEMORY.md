@@ -114,3 +114,4 @@
 - [Batch moves per verify](feedback_batch_moves_per_verify.md) — Ken 2026-12-14: 3–5 crate moves per worker, cargo check between, one A/B + test sweep at the end
 - [Read CI colour after push](feedback_read_ci_colour_after_push.md) — four red runs unnoticed 2026-12-14; gh run list after each push, deny + workspace clippy pre-push
 - [sccache server inherits TEMP](feedback_sccache_server_inherits_temp.md) — deleting a worker target-X/tmp breaks all builds; stop-server first, log exit codes
+- [Speed-mode crating](feedback_speed_mode_crating.md) — Ken 2026-12-25: bigger, less-checked move batches OK; merge-time gates + redaction stay
