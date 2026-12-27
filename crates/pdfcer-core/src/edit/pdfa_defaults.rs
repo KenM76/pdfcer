@@ -14,25 +14,23 @@ use pdfcer_model::editable::EditableSource;
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 
-impl EditSession {
-    /// Install the conversion's default profiles; see
-    /// [`Claims::settle_pdfa_defaults`].
-    pub(super) fn settle_pdfa_defaults(
-        &mut self,
-        level: PdfaLevel,
-        conversion: &PdfaConversion,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
-        let ids = self.object_ids();
-        let mut log = Log {
-            steps: &mut report.steps,
-            disclosures: &mut report.disclosures,
-        };
-        Ok(Claims::new(self).settle_pdfa_defaults(
-            level,
-            &conversion.default_profiles,
-            ids,
-            &mut log,
-        )?)
-    }
+/// Install the conversion's default profiles; see
+/// [`Claims::settle_pdfa_defaults`].
+pub(super) fn settle_pdfa_defaults(
+    session: &mut EditSession,
+    level: PdfaLevel,
+    conversion: &PdfaConversion,
+    report: &mut PdfaConversionReport,
+) -> Result<(), EditError> {
+    let ids = session.object_ids();
+    let mut log = Log {
+        steps: &mut report.steps,
+        disclosures: &mut report.disclosures,
+    };
+    Ok(Claims::new(session).settle_pdfa_defaults(
+        level,
+        &conversion.default_profiles,
+        ids,
+        &mut log,
+    )?)
 }

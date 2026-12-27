@@ -110,7 +110,7 @@ impl<H: FormsHost> Forms<'_, H> {
     /// signatures"*. So fill is **permitted at `/P >= 2`, including `/P`
     /// absent (default 2)**, and **refused by name only at `/P = 1`** (which
     /// forbids every change). This is deliberately **less strict** than the
-    /// structural gate `EditSession::check_certification`, which stays
+    /// structural gate `edit::refusals::check_certification`, which stays
     /// conservative (over-refusing a structural edit is still fail-clean-
     /// safe) — fill is the one operation the spec explicitly permits at the
     /// default tier, so hard-refusing it on every `/P 2` document would

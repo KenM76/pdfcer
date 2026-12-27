@@ -13,7 +13,7 @@ impl AnnotHost for EditSession {
         layer: Option<ObjId>,
         add: impl FnOnce(&mut Self) -> Result<T, EditError>,
     ) -> Result<T, EditError> {
-        EditSession::on_layer_if(self, page_index, layer, add)
+        crate::edit::content_mark::on_layer_if(self, page_index, layer, add)
     }
 
     fn delegated_route_for(
@@ -21,7 +21,7 @@ impl AnnotHost for EditSession {
         annot_id: ObjId,
         target: &pdfcer_annot::annot::Annotation,
     ) -> Option<AnnotationDeletionRoute> {
-        EditSession::delegated_route_for(self, annot_id, target)
+        crate::edit::authoring::delegated_route_for(self, annot_id, target)
     }
 
     fn delete_delegated(
@@ -50,7 +50,7 @@ impl AnnotHost for EditSession {
     }
 
     fn page_rotation_at(&self, page_index: usize) -> Result<u16, EditError> {
-        EditSession::page_rotation_at(self, page_index)
+        crate::edit::page_content::page_rotation_at(self, page_index)
     }
 
     fn copy_annotation_selection(
@@ -98,8 +98,13 @@ impl AnnotHost for EditSession {
             hand_signature: options.hand_signature.as_deref(),
             ocr_layer: None,
         };
-        let (mut paste, _) = self.marked_if(page_index, marks, |s| {
-            s.paste_objects_unlayered(page_index, &clip, crate::vector::Matrix::IDENTITY)
+        let (mut paste, _) = crate::edit::content_mark::marked_if(self, page_index, marks, |s| {
+            crate::edit::page_content::paste_objects_unlayered(
+                s,
+                page_index,
+                &clip,
+                crate::vector::Matrix::IDENTITY,
+            )
         })?;
         if options.note.is_some() {
             paste
@@ -119,6 +124,8 @@ impl AnnotHost for EditSession {
         spec: &FileAttachmentSpec,
         options: &MarkupOptions,
     ) -> Result<ObjId, EditError> {
-        EditSession::add_file_attachment_annotation_inner(self, page_index, spec, options)
+        crate::edit::authoring::add_file_attachment_annotation_inner(
+            self, page_index, spec, options,
+        )
     }
 }

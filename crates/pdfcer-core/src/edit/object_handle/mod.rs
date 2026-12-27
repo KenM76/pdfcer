@@ -19,7 +19,7 @@ impl handle::ObjectsHost for EditSession {
         at: crate::vector::Matrix,
         layer: Option<ObjId>,
     ) -> Result<PasteOutcome, EditError> {
-        self.paste_on_layer_session(page_index, clip, at, layer)
+        crate::edit::object_handle::clip::paste_on_layer_session(self, page_index, clip, at, layer)
     }
 }
 

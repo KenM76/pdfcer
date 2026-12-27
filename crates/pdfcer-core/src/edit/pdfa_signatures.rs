@@ -6,13 +6,11 @@ use crate::preflight::PdfaConversionReport;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 use pdfcer_preflight::verbs::pdfa_steps::PdfaSteps;
 
-impl EditSession {
-    /// Remove every signature, each disclosed.
-    pub(super) fn strip_pdfa_signatures(&mut self, report: &mut PdfaConversionReport) {
-        let mut log = Log {
-            steps: &mut report.steps,
-            disclosures: &mut report.disclosures,
-        };
-        PdfaSteps::new(self).strip_pdfa_signatures(&mut log);
-    }
+/// Remove every signature, each disclosed.
+pub(super) fn strip_pdfa_signatures(session: &mut EditSession, report: &mut PdfaConversionReport) {
+    let mut log = Log {
+        steps: &mut report.steps,
+        disclosures: &mut report.disclosures,
+    };
+    PdfaSteps::new(session).strip_pdfa_signatures(&mut log);
 }

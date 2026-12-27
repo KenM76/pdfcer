@@ -3,16 +3,6 @@
 use super::*;
 
 impl EditSession {
-    /// The object a referrer writes to name the destination `name`, or
-    /// [`EditError::NamedDestinationNotFound`] when nothing defines it.
-    pub(super) fn named_destination_reference(&self, name: &[u8]) -> Result<Object, EditError> {
-        crate::pageops::references::DestinationResolver::new(&self.view())
-            .reference_to(name)
-            .ok_or_else(|| EditError::NamedDestinationNotFound {
-                name: String::from_utf8_lossy(name).into_owned(),
-            })
-    }
-
     /// A read view of the document **as the operator currently has it**:
     /// the base revision with every unsaved edit applied.
     ///
@@ -26,50 +16,6 @@ impl EditSession {
     #[must_use]
     pub const fn graph(&self) -> SessionGraph<'_> {
         SessionGraph { session: self }
-    }
-
-    /// Stage a file-attachment annotation through `pdfcer_attach`, with this session as the object graph.
-    pub(super) fn add_file_attachment_annotation_inner(
-        &mut self,
-        page_index: usize,
-        spec: &FileAttachmentSpec,
-        options: &MarkupOptions,
-    ) -> Result<ObjId, EditError> {
-        Ok(pdfcer_attach::verbs::add_file_attachment_annotation(
-            self,
-            page_index,
-            spec,
-            &options.as_author_options(),
-        )?)
-    }
-
-    /// The page's slots and annotation-array owner that an authored annotation attaches to.
-    pub(super) fn annotation_author_target(
-        &mut self,
-        page_index: usize,
-    ) -> Result<(Vec<page_tree::PageSlot>, ObjId), EditError> {
-        Ok(pdfcer_annot::verbs::annotation_author_target(
-            &self.core, page_index,
-        )?)
-    }
-
-    /// Allocate and stage an icon-style annotation built by `annot_author`:
-    /// its `/AP /N` stream, `/P`, `/F`, `/CA`, and `/Contents` + `/T` + `/M`
-    /// from `options.note`. Returns the annotation's id, its dictionary (for
-    /// the caller to extend and write) and the appearance stream's write.
-    pub(super) fn stage_authored_icon(
-        &mut self,
-        authored: annot_author::AuthoredTextAnnot,
-        page_id: ObjId,
-        options: &MarkupOptions,
-    ) -> Result<(ObjId, Dict, ObjectWrite), EditError> {
-        let staged = pdfcer_forms::verbs::markup_author::stage_authored_icon(
-            &mut self.core,
-            authored,
-            page_id,
-            &options.as_author_options(),
-        )?;
-        Ok((staged.annot_id, staged.annot, staged.ap_write))
     }
 
     /// Deprecated: use `session.annotations_mut().add_replace_text(..)`.
@@ -86,46 +32,6 @@ impl EditSession {
     ) -> Result<ReplaceTextAdded, EditError> {
         self.annotations_mut()
             .add_replace_text(page_index, caret, struck, options)
-    }
-
-    /// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its
-    /// `/Contents`, when and only when the appearance on disk is one pdfcer
-    /// would have drawn; the verb is
-    /// `pdfcer_vector::verbs::markup_rebake::rebake_free_text_appearance`.
-    pub(super) fn rebake_free_text_appearance(
-        &mut self,
-        annot_id: ObjId,
-        before: &Dict,
-        after: &Dict,
-        new_text: &str,
-    ) -> Option<RegeneratedMarkup> {
-        markup_rebake::rebake_free_text_appearance(self, annot_id, before, after, new_text)
-    }
-
-    /// Which specialised verb owns this annotation, if any — the routing
-    /// decision, shared between the real call and the preview.
-    ///
-    /// `None` means the general path handles it.
-    pub(super) fn delegated_route_for(
-        &self,
-        annot_id: ObjId,
-        target: &pdfcer_annot::annot::Annotation,
-    ) -> Option<AnnotationDeletionRoute> {
-        if target.subtype == b"Redact"
-            && pdfcer_redact::redaction_marks(&self.graph())
-                .iter()
-                .any(|m| m.annot_id == annot_id)
-        {
-            return Some(AnnotationDeletionRoute::RedactionMark);
-        }
-        if pdfcer_dimension::verbs::read_model(&self.core)
-            .dimensions()
-            .iter()
-            .any(|d| d.annot == Some(annot_id))
-        {
-            return Some(AnnotationDeletionRoute::Dimension);
-        }
-        None
     }
 
     /// Deprecated: use `session.forms().reset_preview(..)`.
@@ -156,58 +62,6 @@ impl EditSession {
         self.forms_mut().regenerate_appearances()
     }
 
-    /// Allocate the next object number for a created object, advancing the
-    /// cached counter so two creations in one session cannot collide.
-    ///
-    /// The counter is **not** rewound on undo — §7.5.4/§7.5.7 never reuse
-    /// a number, so a skipped one is harmless, and rewinding would risk a
-    /// collision with a redo. Matches [`EditSession::set_info_field`].
-    pub(super) fn alloc_number(&mut self) -> Result<u32, EditError> {
-        self.core
-            .alloc_number()
-            .ok_or(EditError::ObjectNumbersExhausted)
-    }
-
-    /// Append `content` to the session staging buffer (R45) and return its
-    /// span in the combined `base.len() + local` coordinate system, so a
-    /// created appearance [`Stream`](pdfcer_model::object::Stream) keeps the span
-    /// model rather than owning bytes.
-    pub(super) fn stage_bytes(&mut self, content: &[u8]) -> ByteSpan {
-        self.core.stage_bytes(content)
-    }
-
-    /// Append several annotation references to a page's `/Annots` in one
-    /// command (the [`annots_writes`](EditSession::annots_writes)
-    /// generalization Pass 6.2 needs: a sticky note plus its `/Popup`
-    /// companion are two entries added together). Same three `/Annots`
-    /// shapes and the same X7 copy-on-write handling.
-    pub(super) fn annots_append(
-        &mut self,
-        page_id: ObjId,
-        new_ids: &[ObjId],
-        slots: &[PageSlot],
-    ) -> Result<Vec<ObjectWrite>, EditError> {
-        Ok(pdfcer_annot::verbs::annots_append(
-            &mut self.core,
-            page_id,
-            new_ids,
-            slots,
-        )?)
-    }
-
-    /// [`pdfcer_pageops::verbs::import_value`] over this session.
-    pub(super) fn import_value(
-        &mut self,
-        source: &DocumentView<'_>,
-        value: &Object,
-        mapping: &mut BTreeMap<ObjId, ObjId>,
-        scratch: &mut BTreeMap<ObjId, Object>,
-    ) -> Result<Object, EditError> {
-        Ok(pdfcer_pageops::verbs::import_value(
-            self, source, value, mapping, scratch,
-        )?)
-    }
-
     /// Deprecated: use `session.forms().adopt_preview(..)`.
     #[deprecated(
         since = "0.202.0",
@@ -219,28 +73,6 @@ impl EditSession {
         name: Option<&str>,
     ) -> Result<AdoptOutcome, EditError> {
         self.forms().adopt_preview(widget, name)
-    }
-
-    /// The shared body of [`Self::adopt_widget`] and [`Self::adopt_preview`]
-    /// — every guard, the resolved outcome, and the writes that would land.
-    ///
-    /// `&self` and side-effect-free. Splitting it out is what makes the
-    /// preview honest: the alternative — a second implementation of the same
-    /// guards — is two things that must agree and will eventually not, and
-    /// the way it fails is a greyed-out control for an operation that would
-    /// have worked, or a live one for an operation that refuses.
-    pub(super) fn adopt_plan(
-        &self,
-        widget: ObjId,
-        name: Option<&str>,
-        dr_fonts: &DrFonts,
-    ) -> Result<(AdoptOutcome, Vec<ObjectWrite>), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        pdfcer_vector::verbs::adopt::adopt_plan(&self.core, widget, name, dr_fonts)
-            .map_err(EditError::from)
     }
 
     /// The longest ce-dimension text override
@@ -262,21 +94,194 @@ impl EditSession {
     /// like this needs: it must be unreachable by correct use and reachable by
     /// a paste of the wrong buffer.
     pub const MAX_DIMENSION_LABEL: usize = pdfcer_dimension::verbs::MAX_DIMENSION_LABEL;
+}
 
-    /// Stage an [`ImportedImage`] as an image XObject, preceded by its
-    /// `/SMask` image when it has one. Returns the image's id and the
-    /// soft mask's.
-    pub(super) fn stage_image_xobject(
-        &mut self,
-        img: &ImportedImage,
-        objects: &mut Vec<ObjectWrite>,
-    ) -> Result<(ObjId, Option<ObjId>), EditError> {
-        Ok(pdfcer_forms::verbs::widget_icon::stage_image_xobject(
-            &mut self.core,
-            img,
-            objects,
-        )?)
+/// The object a referrer writes to name the destination `name`, or
+/// [`EditError::NamedDestinationNotFound`] when nothing defines it.
+pub(super) fn named_destination_reference(
+    session: &EditSession,
+    name: &[u8],
+) -> Result<Object, EditError> {
+    crate::pageops::references::DestinationResolver::new(&session.view())
+        .reference_to(name)
+        .ok_or_else(|| EditError::NamedDestinationNotFound {
+            name: String::from_utf8_lossy(name).into_owned(),
+        })
+}
+
+/// Stage a file-attachment annotation through `pdfcer_attach`, with this session as the object graph.
+pub(super) fn add_file_attachment_annotation_inner(
+    session: &mut EditSession,
+    page_index: usize,
+    spec: &FileAttachmentSpec,
+    options: &MarkupOptions,
+) -> Result<ObjId, EditError> {
+    Ok(pdfcer_attach::verbs::add_file_attachment_annotation(
+        session,
+        page_index,
+        spec,
+        &options.as_author_options(),
+    )?)
+}
+
+/// The page's slots and annotation-array owner that an authored annotation attaches to.
+pub(super) fn annotation_author_target(
+    session: &mut EditSession,
+    page_index: usize,
+) -> Result<(Vec<page_tree::PageSlot>, ObjId), EditError> {
+    Ok(pdfcer_annot::verbs::annotation_author_target(
+        &session.core,
+        page_index,
+    )?)
+}
+
+/// Allocate and stage an icon-style annotation built by `annot_author`:
+/// its `/AP /N` stream, `/P`, `/F`, `/CA`, and `/Contents` + `/T` + `/M`
+/// from `options.note`. Returns the annotation's id, its dictionary (for
+/// the caller to extend and write) and the appearance stream's write.
+pub(super) fn stage_authored_icon(
+    session: &mut EditSession,
+    authored: annot_author::AuthoredTextAnnot,
+    page_id: ObjId,
+    options: &MarkupOptions,
+) -> Result<(ObjId, Dict, ObjectWrite), EditError> {
+    let staged = pdfcer_forms::verbs::markup_author::stage_authored_icon(
+        &mut session.core,
+        authored,
+        page_id,
+        &options.as_author_options(),
+    )?;
+    Ok((staged.annot_id, staged.annot, staged.ap_write))
+}
+
+/// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its
+/// `/Contents`, when and only when the appearance on disk is one pdfcer
+/// would have drawn; the verb is
+/// `pdfcer_vector::verbs::markup_rebake::rebake_free_text_appearance`.
+pub(super) fn rebake_free_text_appearance(
+    session: &mut EditSession,
+    annot_id: ObjId,
+    before: &Dict,
+    after: &Dict,
+    new_text: &str,
+) -> Option<RegeneratedMarkup> {
+    markup_rebake::rebake_free_text_appearance(session, annot_id, before, after, new_text)
+}
+
+/// Which specialised verb owns this annotation, if any — the routing
+/// decision, shared between the real call and the preview.
+///
+/// `None` means the general path handles it.
+pub(super) fn delegated_route_for(
+    session: &EditSession,
+    annot_id: ObjId,
+    target: &pdfcer_annot::annot::Annotation,
+) -> Option<AnnotationDeletionRoute> {
+    if target.subtype == b"Redact"
+        && pdfcer_redact::redaction_marks(&session.graph())
+            .iter()
+            .any(|m| m.annot_id == annot_id)
+    {
+        return Some(AnnotationDeletionRoute::RedactionMark);
     }
+    if pdfcer_dimension::verbs::read_model(&session.core)
+        .dimensions()
+        .iter()
+        .any(|d| d.annot == Some(annot_id))
+    {
+        return Some(AnnotationDeletionRoute::Dimension);
+    }
+    None
+}
+
+/// Allocate the next object number for a created object, advancing the
+/// cached counter so two creations in one session cannot collide.
+///
+/// The counter is **not** rewound on undo — §7.5.4/§7.5.7 never reuse
+/// a number, so a skipped one is harmless, and rewinding would risk a
+/// collision with a redo. Matches [`EditSession::set_info_field`].
+pub(super) fn alloc_number(session: &mut EditSession) -> Result<u32, EditError> {
+    session
+        .core
+        .alloc_number()
+        .ok_or(EditError::ObjectNumbersExhausted)
+}
+
+/// Append `content` to the session staging buffer (R45) and return its
+/// span in the combined `base.len() + local` coordinate system, so a
+/// created appearance [`Stream`](pdfcer_model::object::Stream) keeps the span
+/// model rather than owning bytes.
+pub(super) fn stage_bytes(session: &mut EditSession, content: &[u8]) -> ByteSpan {
+    session.core.stage_bytes(content)
+}
+
+/// Append several annotation references to a page's `/Annots` in one
+/// command (the [`annots_writes`](EditSession::annots_writes)
+/// generalization Pass 6.2 needs: a sticky note plus its `/Popup`
+/// companion are two entries added together). Same three `/Annots`
+/// shapes and the same X7 copy-on-write handling.
+pub(super) fn annots_append(
+    session: &mut EditSession,
+    page_id: ObjId,
+    new_ids: &[ObjId],
+    slots: &[PageSlot],
+) -> Result<Vec<ObjectWrite>, EditError> {
+    Ok(pdfcer_annot::verbs::annots_append(
+        &mut session.core,
+        page_id,
+        new_ids,
+        slots,
+    )?)
+}
+
+/// [`pdfcer_pageops::verbs::import_value`] over this session.
+pub(super) fn import_value(
+    session: &mut EditSession,
+    source: &DocumentView<'_>,
+    value: &Object,
+    mapping: &mut BTreeMap<ObjId, ObjId>,
+    scratch: &mut BTreeMap<ObjId, Object>,
+) -> Result<Object, EditError> {
+    Ok(pdfcer_pageops::verbs::import_value(
+        session, source, value, mapping, scratch,
+    )?)
+}
+
+/// The shared body of [`EditSession::adopt_widget`] and [`EditSession::adopt_preview`]
+/// — every guard, the resolved outcome, and the writes that would land.
+///
+/// Read-only and side-effect-free. Splitting it out is what makes the
+/// preview honest: the alternative — a second implementation of the same
+/// guards — is two things that must agree and will eventually not, and
+/// the way it fails is a greyed-out control for an operation that would
+/// have worked, or a live one for an operation that refuses.
+pub(super) fn adopt_plan(
+    session: &EditSession,
+    widget: ObjId,
+    name: Option<&str>,
+    dr_fonts: &DrFonts,
+) -> Result<(AdoptOutcome, Vec<ObjectWrite>), EditError> {
+    if crate::encryption_gate::forbids(&session.core.base, &[PermissionBit::ModifyContents]) {
+        return Err(EditError::DocumentEncrypted);
+    }
+    crate::edit::refusals::check_certification(session)?;
+    pdfcer_vector::verbs::adopt::adopt_plan(&session.core, widget, name, dr_fonts)
+        .map_err(EditError::from)
+}
+
+/// Stage an [`ImportedImage`] as an image XObject, preceded by its
+/// `/SMask` image when it has one. Returns the image's id and the
+/// soft mask's.
+pub(super) fn stage_image_xobject(
+    session: &mut EditSession,
+    img: &ImportedImage,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(ObjId, Option<ObjId>), EditError> {
+    Ok(pdfcer_forms::verbs::widget_icon::stage_image_xobject(
+        &mut session.core,
+        img,
+        objects,
+    )?)
 }
 
 impl SessionSettings<'_> {

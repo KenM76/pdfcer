@@ -15,7 +15,7 @@ impl SignHost for EditSession {
         img: &ImportedImage,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<ObjId, SignApplyError> {
-        let (id, _) = EditSession::stage_image_xobject(self, img, objects)?;
+        let (id, _) = crate::edit::authoring::stage_image_xobject(self, img, objects)?;
         Ok(id)
     }
 
@@ -23,7 +23,7 @@ impl SignHost for EditSession {
         &mut self,
         field_id: ObjId,
     ) -> Result<(ObjectWrite, Vec<ObjectWrite>), SignApplyError> {
-        let dr_fonts = self.dr_font_objects(&[])?;
+        let dr_fonts = crate::edit::form_handle::kernel::dr_font_objects(self, &[])?;
         Ok(pdfcer_forms::verbs::author_kernel::acroform_register_write(
             &self.core, field_id, &dr_fonts,
         )

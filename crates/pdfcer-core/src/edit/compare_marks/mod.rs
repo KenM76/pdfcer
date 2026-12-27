@@ -29,7 +29,7 @@ impl CompareMarkHost for EditSession {
     }
 
     fn mark_group<R>(&mut self, body: impl FnOnce(&mut Self) -> R) -> R {
-        self.grouped(CommandKind::MarkComparison, body)
+        crate::edit::undo_group::grouped(self, CommandKind::MarkComparison, body)
     }
 
     fn add_caret(
@@ -60,7 +60,7 @@ impl CompareMarkHost for EditSession {
     }
 
     fn undo_top_serial(&self) -> u64 {
-        EditSession::undo_top_serial(self)
+        crate::edit::undo_group::undo_top_serial(self)
     }
 }
 

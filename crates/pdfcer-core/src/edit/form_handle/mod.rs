@@ -1,7 +1,7 @@
 //! The AcroForm and XFA form feature handle: every form-field verb, reached
 //! as `session.forms()` (queries) or `session.forms_mut()` (edits).
 
-mod kernel;
+pub(in crate::edit) mod kernel;
 
 use crate::edit::*;
 use pdfcer_forms::verbs::form_handle::{self, FormsHost};
@@ -43,8 +43,8 @@ impl FormsHost for EditSession {
         widget: ObjId,
         name: Option<&str>,
     ) -> Result<(AdoptOutcome, Vec<ObjectWrite>), EditError> {
-        let dr_fonts = self.dr_font_objects(&[])?;
-        self.adopt_plan(widget, name, &dr_fonts)
+        let dr_fonts = crate::edit::form_handle::kernel::dr_font_objects(self, &[])?;
+        crate::edit::authoring::adopt_plan(self, widget, name, &dr_fonts)
     }
 
     fn plan_adopt_preview(
@@ -52,8 +52,8 @@ impl FormsHost for EditSession {
         widget: ObjId,
         name: Option<&str>,
     ) -> Result<AdoptOutcome, EditError> {
-        let dr_fonts = self.planned_dr_font_objects(&[])?;
-        self.adopt_plan(widget, name, &dr_fonts)
+        let dr_fonts = crate::edit::form_handle::kernel::planned_dr_font_objects(self, &[])?;
+        crate::edit::authoring::adopt_plan(self, widget, name, &dr_fonts)
             .map(|(outcome, _)| outcome)
     }
 }

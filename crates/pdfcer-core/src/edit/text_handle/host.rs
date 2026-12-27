@@ -28,7 +28,7 @@ impl TextHost for EditSession {
         if marks.is_empty() {
             return Ok(None);
         }
-        self.added_content_snapshot(req.page_index, marks)
+        crate::edit::content_mark::added_content_snapshot(self, req.page_index, marks)
             .map(Some)
             .map_err(marking_error)
     }
@@ -38,12 +38,12 @@ impl TextHost for EditSession {
         req: &AddTextRequest,
         snapshot: &AddedContentSnapshot,
     ) -> Result<(), AddTextError> {
-        self.mark_added_content(req.page_index, snapshot, marks_of(req))
+        crate::edit::content_mark::mark_added_content(self, req.page_index, snapshot, marks_of(req))
             .map_err(marking_error)
     }
 
     fn page_text_walk(&self, page: &Page) -> Result<TextWalk, crate::text_edit::EditError> {
-        EditSession::page_text_walk(self, page)
+        crate::edit::page_content::page_text_walk(self, page)
     }
 
     fn form_edit_check(
@@ -55,7 +55,7 @@ impl TextHost for EditSession {
     }
 
     fn take_structure_notes(&mut self, into: &mut Vec<String>) {
-        EditSession::take_structure_notes(self, into);
+        crate::edit::history::take_structure_notes(self, into);
     }
 }
 

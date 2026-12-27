@@ -57,26 +57,26 @@ impl EditSession {
         }
         pdfcer_session::save::to_full_bytes(&self.core, options)
     }
+}
 
-    /// Serialise the current session to one full revision, reload it, and run
-    /// the redaction removal over it — the non-mutating core shared by the
-    /// eager [`apply_redactions`](Self::apply_redactions), the deferred
-    /// [`apply_redactions_deferred`](Self::apply_redactions_deferred) preview,
-    /// and [`save_applying_redaction`](Self::save_applying_redaction).
-    ///
-    /// It serialises via [`pdfcer_model::writer::save_full`] **directly**, NOT via
-    /// [`to_full_bytes`](Self::to_full_bytes): the latter now refuses when a
-    /// redaction is pending, and this helper must run precisely then.
-    pub(super) fn redact_current_state(
-        &self,
-        options: &SaveOptions,
-    ) -> Result<(Vec<u8>, pdfcer_redact::RedactionReport), pdfcer_redact::RedactError> {
-        pdfcer_redact::verbs::session_state::redact_current_state(
-            &self.core,
-            options,
-            &self.redact_options,
-        )
-    }
+/// Serialise the current session to one full revision, reload it, and run
+/// the redaction removal over it — the non-mutating core shared by the
+/// eager [`apply_redactions`](EditSession::apply_redactions), the deferred
+/// [`apply_redactions_deferred`](EditSession::apply_redactions_deferred) preview,
+/// and [`save_applying_redaction`](EditSession::save_applying_redaction).
+///
+/// It serialises via [`pdfcer_model::writer::save_full`] **directly**, NOT via
+/// [`to_full_bytes`](EditSession::to_full_bytes): the latter now refuses when a
+/// redaction is pending, and this helper must run precisely then.
+pub(super) fn redact_current_state(
+    session: &EditSession,
+    options: &SaveOptions,
+) -> Result<(Vec<u8>, pdfcer_redact::RedactionReport), pdfcer_redact::RedactError> {
+    pdfcer_redact::verbs::session_state::redact_current_state(
+        &session.core,
+        options,
+        &session.redact_options,
+    )
 }
 
 impl Revision<'_> {

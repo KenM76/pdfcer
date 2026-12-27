@@ -96,7 +96,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// # Certification: this is the FIRST pdfcer operation `/P 3` permits
     ///
     /// Every other structural verb in this module takes
-    /// [`EditSession::check_certification`], which refuses on **any** enforced
+    /// `pdfcer_core::edit::refusals::check_certification`, which refuses on **any** enforced
     /// `/Perms` `/DocMDP` regardless of `/P` — correct until now, because as
     /// [`crate::signature::SignatureCensus::forbids_structural_change`]'s own
     /// doc comment put it, *"no `P` value's permitted list contains any

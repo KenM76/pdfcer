@@ -185,7 +185,7 @@ impl Revision<'_> {
     /// if it is absent. Reflects unsaved edits.
     #[must_use]
     pub fn info_bytes(&self, field: InfoField) -> Option<Vec<u8>> {
-        let id = self.session.info_id()?;
+        let id = crate::edit::info_edit::info_id(self.session)?;
         let Some(Object::Dict(dict)) = self.session.value(id) else {
             return None;
         };

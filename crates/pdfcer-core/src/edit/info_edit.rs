@@ -60,12 +60,12 @@ impl EditSession {
     pub const fn xmp_sync(&self) -> XmpSyncOptions {
         self.settings().xmp_sync()
     }
+}
 
-    /// The `/Info` object id from the **working** trailer, so a
-    /// just-created dictionary is visible immediately.
-    pub(super) fn info_id(&self) -> Option<ObjId> {
-        verbs::info_id(&self.core)
-    }
+/// The `/Info` object id from the **working** trailer, so a
+/// just-created dictionary is visible immediately.
+pub(super) fn info_id(session: &EditSession) -> Option<ObjId> {
+    verbs::info_id(&session.core)
 }
 
 impl super::SessionSettings<'_> {

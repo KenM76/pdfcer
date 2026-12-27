@@ -11,64 +11,66 @@ use crate::optimize::verbs::discard_objects::{self_measured, stage_item};
 use pdfcer_attach::verbs::metadata_stage::{self as stage, Staged};
 use pdfcer_model::object::ObjId;
 
-impl EditSession {
-    /// Delete `items` inside the run `fold` is collecting, with every object
-    /// only they reached. On a failure the whole run is undone.
-    pub(super) fn apply_discard_objects(
-        &mut self,
-        items: &[ObjectDiscard],
-        smooth_tolerance: f64,
-        fold: &mut Fold,
-    ) -> Result<usize, OptimizeError> {
-        if items.is_empty() {
-            return Ok(0);
+/// Delete `items` inside the run `fold` is collecting, with every object
+/// only they reached. On a failure the whole run is undone.
+pub(super) fn apply_discard_objects(
+    session: &mut EditSession,
+    items: &[ObjectDiscard],
+    smooth_tolerance: f64,
+    fold: &mut Fold,
+) -> Result<usize, OptimizeError> {
+    if items.is_empty() {
+        return Ok(0);
+    }
+    let (own, keyed): (Vec<_>, Vec<_>) = items.iter().partition(|i| self_measured(i.object));
+    let mut st = Staged::default();
+    for item in keyed {
+        if let Err(reason) = stage_item(&session.core, item, &mut st) {
+            fold.roll_back(session);
+            return Err(OptimizeError::ObjectDiscardFailed {
+                object: item.object,
+                owner: item.owner,
+                reason,
+            });
         }
-        let (own, keyed): (Vec<_>, Vec<_>) = items.iter().partition(|i| self_measured(i.object));
-        let mut st = Staged::default();
-        for item in keyed {
-            if let Err(reason) = stage_item(&self.core, item, &mut st) {
-                fold.roll_back(self);
-                return Err(OptimizeError::ObjectDiscardFailed {
-                    object: item.object,
-                    owner: item.owner,
-                    reason,
-                });
+    }
+    stage::commit_metadata_edits(session, st);
+    fold.absorb(session);
+    let refs = if own
+        .iter()
+        .any(|i| i.object == DiscardObject::MergeImageFragments)
+    {
+        crate::optimize::fragments::referrers(&session.view(), &live_objects(session))
+    } else {
+        Default::default()
+    };
+    for item in own {
+        let result = match item.object {
+            DiscardObject::FlattenLayers => session
+                .layers_mut()
+                .delete_layer(item.owner, LayerContentPolicy::KeepUnlayered)
+                .map(drop),
+            DiscardObject::SmoothLines => {
+                crate::edit::optimize_smooth::smooth_page(session, item.owner, smooth_tolerance)
             }
-        }
-        stage::commit_metadata_edits(self, st);
-        fold.absorb(self);
-        let refs = if own
-            .iter()
-            .any(|i| i.object == DiscardObject::MergeImageFragments)
-        {
-            crate::optimize::fragments::referrers(&self.view(), &self.live_objects())
-        } else {
-            Default::default()
+            _ => crate::edit::optimize_fragments::merge_page_fragments(
+                session, item.owner, &refs, fold,
+            ),
         };
-        for item in own {
-            let result = match item.object {
-                DiscardObject::FlattenLayers => self
-                    .layers_mut()
-                    .delete_layer(item.owner, LayerContentPolicy::KeepUnlayered)
-                    .map(drop),
-                DiscardObject::SmoothLines => self.smooth_page(item.owner, smooth_tolerance),
-                _ => self.merge_page_fragments(item.owner, &refs, fold),
-            };
-            fold.absorb(self);
-            if let Err(e) = result {
-                fold.roll_back(self);
-                return Err(OptimizeError::ObjectDiscardFailed {
-                    object: item.object,
-                    owner: item.owner,
-                    reason: e.to_string(),
-                });
-            }
+        fold.absorb(session);
+        if let Err(e) = result {
+            fold.roll_back(session);
+            return Err(OptimizeError::ObjectDiscardFailed {
+                object: item.object,
+                owner: item.owner,
+                reason: e.to_string(),
+            });
         }
-        Ok(items.len())
     }
+    Ok(items.len())
+}
 
-    /// Every object reachable from the trailer's `/Root` and `/Info`.
-    pub(super) fn live_objects(&self) -> BTreeSet<ObjId> {
-        crate::optimize::verbs::live::live_objects(&self.core)
-    }
+/// Every object reachable from the trailer's `/Root` and `/Info`.
+pub(super) fn live_objects(session: &EditSession) -> BTreeSet<ObjId> {
+    crate::optimize::verbs::live::live_objects(&session.core)
 }

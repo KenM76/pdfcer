@@ -26,7 +26,7 @@ impl ArtifactHost for EditSession {
     type Error = EditError;
 
     fn check_content_edit(&self) -> Result<(), EditError> {
-        EditSession::check_content_edit(self)
+        crate::edit::pdfua_title::check_content_edit(self)
     }
     fn refusal(refusal: ArtifactRefusal) -> EditError {
         match refusal {
@@ -46,7 +46,8 @@ impl ArtifactHost for EditSession {
         content: Vec<u8>,
         disclosures: &mut Vec<String>,
     ) -> Result<(), EditError> {
-        let (command, _) = self.text_edit_command(
+        let (command, _) = crate::edit::page_content::text_edit_command(
+            self,
             CommandKind::MarkUntaggedAsArtifacts,
             content_id,
             page,

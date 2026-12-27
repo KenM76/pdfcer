@@ -15,7 +15,7 @@ impl verbs::OutlineHost for EditSession {
     type Error = EditError;
 
     fn named_destination_object(&self, name: &[u8]) -> Option<Object> {
-        self.named_destination_reference(name).ok()
+        crate::edit::authoring::named_destination_reference(self, name).ok()
     }
 }
 

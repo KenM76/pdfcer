@@ -56,8 +56,8 @@ impl PrintReadyHost for EditSession {
     }
 
     fn burn_of(&self, a: &Annotation, rotate: u16) -> Result<AnnotBurn, AnnotFlattenRefusalReason> {
-        let (ap, cm) = self.annot_burn_placement(a, rotate)?;
-        Ok(self.annot_burn_of(a, ap, cm))
+        let (ap, cm) = crate::edit::annot_burn::annot_burn_placement(self, a, rotate)?;
+        Ok(crate::edit::annot_burn::annot_burn_of(self, a, ap, cm))
     }
 
     fn burn_overlay(
@@ -68,7 +68,7 @@ impl PrintReadyHost for EditSession {
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<pdfcer_print_ready::print_ready::BurnOverlay, EditError> {
         let mut unused = AnnotFlattenOutcome::default();
-        Self::burn_overlay(self, burns, page_id, slots, objects, &mut unused)
+        crate::edit::annot_burn::burn_overlay(self, burns, page_id, slots, objects, &mut unused)
     }
 }
 

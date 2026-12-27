@@ -6,32 +6,30 @@ use super::optimize_cleanup::Fold;
 use super::{EditError, EditSession};
 use crate::optimize::{OptimizeError, OptimizePlan};
 
-impl EditSession {
-    /// Unembed the planned fonts into the run's undo entry; the number of
-    /// fonts unembedded.
-    pub(super) fn apply_unembed(
-        &mut self,
-        plan: &OptimizePlan,
-        fold: &mut Fold,
-    ) -> Result<usize, OptimizeError> {
-        let (Some(request), Some(planned)) = (&plan.unembed_request, &plan.unembed) else {
-            return Ok(0);
-        };
-        if planned.is_empty() {
-            return Ok(0);
+/// Unembed the planned fonts into the run's undo entry; the number of
+/// fonts unembedded.
+pub(super) fn apply_unembed(
+    session: &mut EditSession,
+    plan: &OptimizePlan,
+    fold: &mut Fold,
+) -> Result<usize, OptimizeError> {
+    let (Some(request), Some(planned)) = (&plan.unembed_request, &plan.unembed) else {
+        return Ok(0);
+    };
+    if planned.is_empty() {
+        return Ok(0);
+    }
+    match session.fonts_mut().unembed_fonts(request) {
+        Ok(done) => {
+            fold.absorb(session);
+            Ok(done.targets.len())
         }
-        match self.fonts_mut().unembed_fonts(request) {
-            Ok(done) => {
-                fold.absorb(self);
-                Ok(done.targets.len())
-            }
-            Err(EditError::NoFontsToUnembed { .. }) => Ok(0),
-            Err(e) => {
-                fold.roll_back(self);
-                Err(OptimizeError::UnembedFailed {
-                    reason: e.to_string(),
-                })
-            }
+        Err(EditError::NoFontsToUnembed { .. }) => Ok(0),
+        Err(e) => {
+            fold.roll_back(session);
+            Err(OptimizeError::UnembedFailed {
+                reason: e.to_string(),
+            })
         }
     }
 }

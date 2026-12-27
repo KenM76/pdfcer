@@ -41,7 +41,7 @@
 //! `EditSession` it is **two disjoint buffers**:
 //! the base file, plus the R45 staging buffer holding stream payloads the
 //! session has authored (dimension and markup appearance streams, spliced
-//! content streams). `EditSession::stage_bytes` (private) assigns those
+//! content streams). `edit::authoring::stage_bytes` (private) assigns those
 //! payloads spans in a **single combined coordinate system**:
 //!
 //! ```text
@@ -74,7 +74,7 @@
 //!   parsed out of the base file — necessarily ends at or before
 //!   `base.len()`, because it indexes bytes that came from that buffer.
 //! - A staged span necessarily starts at or after `base.len()`, because
-//!   `EditSession::stage_bytes` computes `start = base.len() +
+//!   `edit::authoring::stage_bytes` computes `start = base.len() +
 //!   staging.len()` *before* appending.
 //!
 //! A span that straddles is therefore a provenance bug, and
@@ -159,7 +159,7 @@ pub enum StreamSource<'a> {
         base: &'a [u8],
         /// Stream payloads authored this session, whose spans are offset
         /// by `base.len()` (see
-        /// `EditSession::stage_bytes`).
+        /// `edit::authoring::stage_bytes`).
         staged: &'a [u8],
     },
 }
@@ -207,7 +207,7 @@ impl<'a> StreamSource<'a> {
     /// system.
     ///
     /// Diagnostic only — used by [`DocumentView`]'s `Debug` and by tests
-    /// asserting the R45 offset scheme (see `EditSession::stage_bytes`). Deliberately NOT a way to get at a
+    /// asserting the R45 offset scheme (see `edit::authoring::stage_bytes`). Deliberately NOT a way to get at a
     /// buffer: there is no accessor returning the concatenation, because
     /// materializing one is precisely the cost this type exists to avoid.
     #[must_use]
@@ -506,7 +506,7 @@ mod tests {
     /// spliced out of two unrelated buffers.
     ///
     /// This exists so that a future change to
-    /// `EditSession::stage_bytes`' offset
+    /// `edit::authoring::stage_bytes`' offset
     /// scheme fails loudly here instead of silently producing a stream
     /// payload with a seam in the middle of it.
     #[test]

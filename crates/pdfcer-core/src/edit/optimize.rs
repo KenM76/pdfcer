@@ -68,14 +68,14 @@ impl OptimizeHost for EditSession {
         plan: &CleanupPlan,
         fold: &mut Fold,
     ) -> Result<usize, OptimizeError> {
-        EditSession::apply_cleanup(self, plan, fold)
+        crate::edit::optimize_cleanup::apply_cleanup(self, plan, fold)
     }
     fn apply_discard(
         &mut self,
         items: &[MetadataItem],
         fold: &mut Fold,
     ) -> Result<usize, OptimizeError> {
-        EditSession::apply_discard(self, items, fold)
+        crate::edit::optimize_discard::apply_discard(self, items, fold)
     }
     fn apply_discard_objects(
         &mut self,
@@ -83,14 +83,14 @@ impl OptimizeHost for EditSession {
         smooth_tolerance: f64,
         fold: &mut Fold,
     ) -> Result<usize, OptimizeError> {
-        EditSession::apply_discard_objects(self, items, smooth_tolerance, fold)
+        crate::edit::optimize_objects::apply_discard_objects(self, items, smooth_tolerance, fold)
     }
     fn apply_unembed(
         &mut self,
         plan: &OptimizePlan,
         fold: &mut Fold,
     ) -> Result<usize, OptimizeError> {
-        EditSession::apply_unembed(self, plan, fold)
+        crate::edit::optimize_fonts::apply_unembed(self, plan, fold)
     }
     fn to_full_bytes(&self, options: &SaveOptions) -> Result<(Vec<u8>, SaveReport), WriteError> {
         EditSession::to_full_bytes(self, options)

@@ -54,31 +54,34 @@ impl AnnotationsMut<'_> {
         options: &MarkupOptions,
     ) -> Result<ObjId, EditError> {
         options.validate()?;
-        self.inner
-            .session
-            .on_layer_if(page_index, options.layer, |s| {
-                let (slots, page_id) = s.annotation_author_target(page_index)?;
-                let mut objects = Vec::new();
-                let mut authored = annot_author::image_stamp_frame(rect);
-                s.attach_fitted_image(&mut authored, image, &mut objects)?;
-                let (annot_id, annot, ap_write) =
-                    s.stage_authored_icon(authored, page_id, options)?;
-                objects.push(ap_write);
-                objects.push(ObjectWrite {
-                    id: annot_id,
-                    before: None,
-                    after: Some(Object::Dict(annot)),
-                });
-                objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
-                s.revision_mut().commit(Command {
-                    kind: CommandKind::AddAnnotation {
-                        kind: AnnotKind::Stamp,
-                    },
-                    objects,
-                    removals: Vec::new(),
-                    trailer: None,
-                });
-                Ok(annot_id)
-            })
+        crate::edit::content_mark::on_layer_if(self.inner.session, page_index, options.layer, |s| {
+            let (slots, page_id) = crate::edit::authoring::annotation_author_target(s, page_index)?;
+            let mut objects = Vec::new();
+            let mut authored = annot_author::image_stamp_frame(rect);
+            s.attach_fitted_image(&mut authored, image, &mut objects)?;
+            let (annot_id, annot, ap_write) =
+                crate::edit::authoring::stage_authored_icon(s, authored, page_id, options)?;
+            objects.push(ap_write);
+            objects.push(ObjectWrite {
+                id: annot_id,
+                before: None,
+                after: Some(Object::Dict(annot)),
+            });
+            objects.append(&mut crate::edit::authoring::annots_append(
+                s,
+                page_id,
+                &[annot_id],
+                &slots,
+            )?);
+            s.revision_mut().commit(Command {
+                kind: CommandKind::AddAnnotation {
+                    kind: AnnotKind::Stamp,
+                },
+                objects,
+                removals: Vec::new(),
+                trailer: None,
+            });
+            Ok(annot_id)
+        })
     }
 }

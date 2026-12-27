@@ -112,7 +112,7 @@ impl super::OutputMut<'_> {
             embed,
         } = plan;
         if let Some(embed) = embed {
-            let id = ObjId::new(self.session.alloc_number()?, 0);
+            let id = ObjId::new(crate::edit::authoring::alloc_number(self.session)?, 0);
             crate::prepress::embed_writes(
                 &self.session.view(),
                 embed,
@@ -121,10 +121,9 @@ impl super::OutputMut<'_> {
                 &mut report,
             );
         }
-        let objects = self.session.planned_writes(writes);
+        let objects = crate::edit::ink_manager::planned_writes(self.session, writes);
         report.changed = objects.iter().map(|w| w.id).collect();
-        self.session
-            .commit_writes(CommandKind::ConvertColours, objects);
+        crate::edit::claims::commit_writes(self.session, CommandKind::ConvertColours, objects);
         Ok(report)
     }
 }

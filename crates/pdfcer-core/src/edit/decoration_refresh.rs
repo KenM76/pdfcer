@@ -4,13 +4,11 @@
 
 use super::{Command, EditSession};
 
-impl EditSession {
-    /// Recompute the decoration rules in every content stream `command`
-    /// rewrote, leaving what the structure tree could not record in
-    /// `structure_notes`.
-    pub(super) fn refresh_decorations(&mut self, command: &mut Command) {
-        let mut notes = std::mem::take(&mut self.structure_notes);
-        pdfcer_text_edit::verbs::decoration_refresh::refresh_decorations(self, command, &mut notes);
-        self.structure_notes = notes;
-    }
+/// Recompute the decoration rules in every content stream `command`
+/// rewrote, leaving what the structure tree could not record in
+/// `structure_notes`.
+pub(super) fn refresh_decorations(session: &mut EditSession, command: &mut Command) {
+    let mut notes = std::mem::take(&mut session.structure_notes);
+    pdfcer_text_edit::verbs::decoration_refresh::refresh_decorations(session, command, &mut notes);
+    session.structure_notes = notes;
 }

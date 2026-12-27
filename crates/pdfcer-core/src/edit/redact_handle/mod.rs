@@ -63,7 +63,7 @@ impl handle::RedactHost for EditSession {
         &self,
         options: &SaveOptions,
     ) -> Result<(Vec<u8>, pdfcer_redact::RedactionReport), pdfcer_redact::RedactError> {
-        Self::redact_current_state(self, options)
+        crate::edit::save::redact_current_state(self, options)
     }
 
     fn adopt_redacted_base(&mut self, new_base: Document) {

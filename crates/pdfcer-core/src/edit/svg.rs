@@ -40,18 +40,18 @@ impl EditSession {
         self.import_mut()
             .add_svg_on_layer(page_index, rect, svg, layer)
     }
+}
 
-    fn stamp_svg(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        svg: &ImportedSvg,
-        options: &MarkupOptions,
-    ) -> Result<PlacedSvg, EditError> {
-        pdfcer_import::verbs::place_svg::stamp_svg(self, page_index, rect, svg, |annot| {
-            super::insert_markup_entries(annot, options);
-        })
-    }
+fn stamp_svg(
+    session: &mut EditSession,
+    page_index: usize,
+    rect: Rect,
+    svg: &ImportedSvg,
+    options: &MarkupOptions,
+) -> Result<PlacedSvg, EditError> {
+    pdfcer_import::verbs::place_svg::stamp_svg(session, page_index, rect, svg, |annot| {
+        super::insert_markup_entries(annot, options);
+    })
 }
 
 impl AnnotationsMut<'_> {
@@ -75,10 +75,8 @@ impl AnnotationsMut<'_> {
         options: &MarkupOptions,
     ) -> Result<PlacedSvg, EditError> {
         options.validate()?;
-        self.inner
-            .session
-            .on_layer_if(page_index, options.layer, |s| {
-                s.stamp_svg(page_index, rect, svg, options)
-            })
+        crate::edit::content_mark::on_layer_if(self.inner.session, page_index, options.layer, |s| {
+            stamp_svg(s, page_index, rect, svg, options)
+        })
     }
 }

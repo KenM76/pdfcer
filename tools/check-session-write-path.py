@@ -308,7 +308,7 @@ def scan(root: Path) -> dict[str, list[tuple[int, str, str]]]:
 
 # (file, enclosing fn, normalised write text) -> sites allowed (ratchet).
 EXCEPTIONS: dict[tuple[str, str, str], int] = {
-    ("crates/pdfcer-core/src/edit/history.rs", "coalesce_top", "&mut self.core.undo"): 1,
+    ("crates/pdfcer-core/src/edit/history.rs", "coalesce_top", "&mut session.core.undo"): 1,
     ("crates/pdfcer-optimize/src/verbs/fold.rs", "finish", "core_mut().undo.last_mut("): 1,
     ("crates/pdfcer-preflight/src/verbs/conversion_txn.rs", "settle_claim", "&mut host.core_mut().undo"): 1,
 }

@@ -87,7 +87,7 @@ fn a_redact_that_leaves_the_sentinel_fails_the_remove_check() {
         Name::from(b"Filter"),
         Object::Name(Name::from(b"FlateDecode")),
     );
-    s.xcut_add_stream(dict, &z.finish().unwrap());
+    crate::edit::xcut_probe::xcut_add_stream(&mut s, dict, &z.finish().unwrap());
     let (bytes, _) = s.to_full_bytes(&SaveOptions::default()).unwrap();
     assert!(!bytes.windows(hidden.len()).any(|w| w == hidden.as_bytes()));
 

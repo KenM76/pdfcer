@@ -127,7 +127,7 @@ impl DeskewHost for EditSession {
         page_index: usize,
         object_index: usize,
     ) -> Result<ImageObject, EditError> {
-        Self::editable_placed_image(self, page_index, object_index)
+        crate::edit::image_replace::editable_placed_image(self, page_index, object_index)
     }
 
     fn largest_page_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
@@ -153,7 +153,9 @@ impl DeskewHost for EditSession {
         prior: Vec<ObjectWrite>,
         invocation: fn(&[u8]) -> Vec<u8>,
     ) -> Result<Vec<u8>, EditError> {
-        Self::repoint_image_placement(self, kind, page_index, span, image_id, prior, invocation)
+        crate::edit::image_replace::repoint_image_placement(
+            self, kind, page_index, span, image_id, prior, invocation,
+        )
     }
 
     fn drop_replaced_image(

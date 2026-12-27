@@ -294,12 +294,12 @@ fn ce_dimension() -> (EditSession, ObjId) {
     ] {
         dict.insert(Name(key.to_vec()), value);
     }
-    s.xcut_put_object(id, Object::Dict(dict));
+    crate::edit::xcut_probe::xcut_put_object(&mut s, id, Object::Dict(dict));
     let Some(Object::Dict(mut popup)) = s.value(ObjId::new(POPUP, 0)).cloned() else {
         panic!("popup");
     };
     popup.insert(Name::from(b"Parent"), Object::Reference(id));
-    s.xcut_put_object(ObjId::new(POPUP, 0), Object::Dict(popup));
+    crate::edit::xcut_probe::xcut_put_object(&mut s, ObjId::new(POPUP, 0), Object::Dict(popup));
     (s, id)
 }
 

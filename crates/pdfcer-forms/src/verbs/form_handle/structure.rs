@@ -77,7 +77,7 @@ impl<H: FormsHost> FormsMut<'_, H> {
     /// reversible-by-revision until a full rewrite removes it.
     ///
     /// Flatten is **structural** (it removes fields), so it uses the strict
-    /// certification gate ([`EditSession::check_certification`]): a certified
+    /// certification gate (`pdfcer_core::edit::refusals::check_certification`): a certified
     /// document refuses flatten by name, unlike the `/P >= 2` fill gate.
     ///
     /// # Errors

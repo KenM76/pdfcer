@@ -25,72 +25,84 @@ impl EditSession {
         self.deskew_mut()
             .replace_image(page_index, object_index, image, fit)
     }
+}
 
-    /// The image placement `object_index` on `page_index`, after the gates
-    /// every image edit shares: encryption, certification and hidden
-    /// objects. Paths, text and form XObjects are refused.
-    pub(super) fn editable_placed_image(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-    ) -> Result<ImageObject, EditError> {
-        self.check_content_edit()?;
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        let model = self.objects_mut().page_objects(page_index)?;
-        Ok(pdfcer_deskew::placed_image(&model, object_index)?)
+/// The image placement `object_index` on `page_index`, after the gates
+/// every image edit shares: encryption, certification and hidden
+/// objects. Paths, text and form XObjects are refused.
+pub(super) fn editable_placed_image(
+    session: &mut EditSession,
+    page_index: usize,
+    object_index: usize,
+) -> Result<ImageObject, EditError> {
+    crate::edit::pdfua_title::check_content_edit(session)?;
+    let suppressed = session.core.base.suppressed_object_count();
+    if suppressed > 0 {
+        return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
     }
+    let model = session.objects_mut().page_objects(page_index)?;
+    Ok(pdfcer_deskew::placed_image(&model, object_index)?)
+}
 
-    /// Replace the placement at `span` (a `Do`, or a whole inline image) by
-    /// `invocation(name)`, where `name` is a fresh `/XObject` resource name
-    /// bound to `image_id` on the page. `prior` holds the writes that created
-    /// the image. One undo entry of `kind`; returns `name`.
-    pub(super) fn repoint_image_placement(
-        &mut self,
-        kind: CommandKind,
-        page_index: usize,
-        span: pdfcer_model::span::ByteSpan,
-        image_id: ObjId,
-        mut prior: Vec<ObjectWrite>,
-        invocation: impl FnOnce(&[u8]) -> Vec<u8>,
-    ) -> Result<Vec<u8>, EditError> {
-        let pages = self.pages()?;
-        let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
-            index: page_index,
-            count: pages.len(),
-        })?;
-        let content_id = *page
-            .contents
-            .first()
-            .ok_or(EditError::VectorEditNoContents { page_index })?;
-        let (stream, _) = self.page_content_and_objects(page)?;
-        let name = self.free_name_in(&page.resources, b"XObject", XOBJECT_PREFIX);
-        let (writes, shared) = crate::text_edit::addtext::bind_resource(
-            &self.graph(),
-            page.id,
-            true,
-            b"XObject",
-            &name,
-            Object::Reference(image_id),
-        );
-        prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
-            id,
-            before: self.core.state.get(&id).cloned(),
-            after: Some(value),
-        }));
-        let mut disclosures = Vec::new();
-        if shared {
-            disclosures.push(SHARED_RESOURCES_NOTE.to_owned());
-        }
-        let mut edits = vec![(span.start, span.end(), invocation(&name))];
-        let content = crate::text_edit::edit::splice(&stream.buf, &mut edits);
-        let (command, _) =
-            self.text_edit_command(kind, content_id, page, content, prior, &mut disclosures)?;
-        self.revision_mut().commit(command);
-        Ok(name)
+/// Replace the placement at `span` (a `Do`, or a whole inline image) by
+/// `invocation(name)`, where `name` is a fresh `/XObject` resource name
+/// bound to `image_id` on the page. `prior` holds the writes that created
+/// the image. One undo entry of `kind`; returns `name`.
+pub(super) fn repoint_image_placement(
+    session: &mut EditSession,
+    kind: CommandKind,
+    page_index: usize,
+    span: pdfcer_model::span::ByteSpan,
+    image_id: ObjId,
+    mut prior: Vec<ObjectWrite>,
+    invocation: impl FnOnce(&[u8]) -> Vec<u8>,
+) -> Result<Vec<u8>, EditError> {
+    let pages = session.pages()?;
+    let page = pages.get(page_index).ok_or(EditError::PageOutOfRange {
+        index: page_index,
+        count: pages.len(),
+    })?;
+    let content_id = *page
+        .contents
+        .first()
+        .ok_or(EditError::VectorEditNoContents { page_index })?;
+    let (stream, _) = crate::edit::page_content::page_content_and_objects(session, page)?;
+    let name = crate::edit::page_content::free_name_in(
+        session,
+        &page.resources,
+        b"XObject",
+        XOBJECT_PREFIX,
+    );
+    let (writes, shared) = crate::text_edit::addtext::bind_resource(
+        &session.graph(),
+        page.id,
+        true,
+        b"XObject",
+        &name,
+        Object::Reference(image_id),
+    );
+    prior.extend(writes.into_iter().map(|(id, value)| ObjectWrite {
+        id,
+        before: session.core.state.get(&id).cloned(),
+        after: Some(value),
+    }));
+    let mut disclosures = Vec::new();
+    if shared {
+        disclosures.push(SHARED_RESOURCES_NOTE.to_owned());
     }
+    let mut edits = vec![(span.start, span.end(), invocation(&name))];
+    let content = crate::text_edit::edit::splice(&stream.buf, &mut edits);
+    let (command, _) = crate::edit::page_content::text_edit_command(
+        session,
+        kind,
+        content_id,
+        page,
+        content,
+        prior,
+        &mut disclosures,
+    )?;
+    session.revision_mut().commit(command);
+    Ok(name)
 }
 
 const SHARED_RESOURCES_NOTE: &str = "replace image: the new /XObject entry was added to a \
@@ -103,7 +115,7 @@ impl pdfcer_deskew::ImageReplaceHost for EditSession {
         page_index: usize,
         object_index: usize,
     ) -> Result<ImageObject, EditError> {
-        Self::editable_placed_image(self, page_index, object_index)
+        editable_placed_image(self, page_index, object_index)
     }
 
     fn repoint_replacement(
@@ -114,7 +126,7 @@ impl pdfcer_deskew::ImageReplaceHost for EditSession {
         prior: Vec<ObjectWrite>,
         invocation: impl FnOnce(&[u8]) -> Vec<u8>,
     ) -> Result<Vec<u8>, EditError> {
-        Self::repoint_image_placement(
+        repoint_image_placement(
             self,
             CommandKind::ReplaceImage,
             page_index,

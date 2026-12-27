@@ -9,31 +9,29 @@ use crate::preflight::{PdfaConversionReport, PdfaLevel};
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 
-impl EditSession {
-    /// Move every inline file specification into an object of its own;
-    /// see [`Claims::promote_inline_file_specs`].
-    pub(super) fn promote_inline_file_specs(
-        &mut self,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
-        let mut log = Log {
-            steps: &mut report.steps,
-            disclosures: &mut report.disclosures,
-        };
-        Ok(Claims::new(self).promote_inline_file_specs(&mut log)?)
-    }
+/// Move every inline file specification into an object of its own;
+/// see [`Claims::promote_inline_file_specs`].
+pub(super) fn promote_inline_file_specs(
+    session: &mut EditSession,
+    report: &mut PdfaConversionReport,
+) -> Result<(), EditError> {
+    let mut log = Log {
+        steps: &mut report.steps,
+        disclosures: &mut report.disclosures,
+    };
+    Ok(Claims::new(session).promote_inline_file_specs(&mut log)?)
+}
 
-    /// EO-3, EO-5, EO-6, EO-7; see [`Claims::settle_pdfa_files`].
-    pub(super) fn settle_pdfa_files(
-        &mut self,
-        level: PdfaLevel,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
-        let specs = self.file_specs();
-        let mut log = Log {
-            steps: &mut report.steps,
-            disclosures: &mut report.disclosures,
-        };
-        Ok(Claims::new(self).settle_pdfa_files(level, specs, &mut log)?)
-    }
+/// EO-3, EO-5, EO-6, EO-7; see [`Claims::settle_pdfa_files`].
+pub(super) fn settle_pdfa_files(
+    session: &mut EditSession,
+    level: PdfaLevel,
+    report: &mut PdfaConversionReport,
+) -> Result<(), EditError> {
+    let specs = crate::edit::pdfa_detach::file_specs(session);
+    let mut log = Log {
+        steps: &mut report.steps,
+        disclosures: &mut report.disclosures,
+    };
+    Ok(Claims::new(session).settle_pdfa_files(level, specs, &mut log)?)
 }

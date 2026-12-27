@@ -23,7 +23,7 @@ impl PlaceHost for EditSession {
         layer: Option<ObjId>,
         add: impl FnOnce(&mut Self) -> Result<T, EditError>,
     ) -> Result<T, EditError> {
-        EditSession::on_layer_if(self, page_index, layer, add)
+        crate::edit::content_mark::on_layer_if(self, page_index, layer, add)
     }
 
     fn check_gate(&self, gate: PlaceGate) -> Result<(), EditError> {
@@ -36,14 +36,16 @@ impl PlaceHost for EditSession {
         }
         match gate {
             PlaceGate::Content => {
-                self.check_certification()?;
-                self.forbid_hidden_objects()
+                crate::edit::refusals::check_certification(self)?;
+                forbid_hidden_objects(self)
             }
             PlaceGate::Stamp => {
-                self.check_certification_for_annotation()?;
-                self.forbid_hidden_objects()
+                crate::edit::refusals::check_certification_for_annotation(self)?;
+                forbid_hidden_objects(self)
             }
-            PlaceGate::ArtworkStamp => self.check_certification_for_annotation(),
+            PlaceGate::ArtworkStamp => {
+                crate::edit::refusals::check_certification_for_annotation(self)
+            }
         }
     }
 
@@ -61,7 +63,7 @@ impl PlaceHost for EditSession {
         new_ids: &[ObjId],
         slots: &[PageSlot],
     ) -> Result<Vec<ObjectWrite>, EditError> {
-        EditSession::annots_append(self, page_id, new_ids, slots)
+        crate::edit::authoring::annots_append(self, page_id, new_ids, slots)
     }
 
     fn stage_image_xobject(
@@ -69,7 +71,7 @@ impl PlaceHost for EditSession {
         img: &ImportedImage,
         objects: &mut Vec<ObjectWrite>,
     ) -> Result<(ObjId, Option<ObjId>), EditError> {
-        EditSession::stage_image_xobject(self, img, objects)
+        crate::edit::authoring::stage_image_xobject(self, img, objects)
     }
 
     fn import_value(
@@ -79,7 +81,7 @@ impl PlaceHost for EditSession {
         mapping: &mut BTreeMap<ObjId, ObjId>,
         scratch: &mut BTreeMap<ObjId, Object>,
     ) -> Result<Object, EditError> {
-        EditSession::import_value(self, source, value, mapping, scratch)
+        crate::edit::authoring::import_value(self, source, value, mapping, scratch)
     }
 
     fn source_annotations(source: &DocumentView<'_>, page: ObjId) -> (usize, usize) {
@@ -89,16 +91,14 @@ impl PlaceHost for EditSession {
     }
 }
 
-impl EditSession {
-    /// Refuse creating an object while the base revision still hides some,
-    /// which the new object could expose.
-    fn forbid_hidden_objects(&self) -> Result<(), EditError> {
-        let suppressed = self.core.base.suppressed_object_count();
-        if suppressed > 0 {
-            return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
-        }
-        Ok(())
+/// Refuse creating an object while the base revision still hides some,
+/// which the new object could expose.
+fn forbid_hidden_objects(session: &EditSession) -> Result<(), EditError> {
+    let suppressed = session.core.base.suppressed_object_count();
+    if suppressed > 0 {
+        return Err(EditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
     }
+    Ok(())
 }
 
 impl ImageAddHost for EditSession {
@@ -115,7 +115,7 @@ impl ImageAddHost for EditSession {
             hand_signature,
             ocr_layer: None,
         };
-        self.added_content_snapshot(page_index, marks)
+        crate::edit::content_mark::added_content_snapshot(self, page_index, marks)
     }
 
     fn apply_marks(
@@ -130,10 +130,10 @@ impl ImageAddHost for EditSession {
             hand_signature,
             ocr_layer: None,
         };
-        self.mark_added_content(page_index, before, marks)
+        crate::edit::content_mark::mark_added_content(self, page_index, before, marks)
     }
 
     fn document_is_tagged(&self) -> bool {
-        EditSession::document_is_tagged(self)
+        crate::edit::form_handle::kernel::document_is_tagged(self)
     }
 }

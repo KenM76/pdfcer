@@ -19,7 +19,7 @@ impl ObjectHost for EditSession {
         &mut self,
         page: &Page,
     ) -> Result<(Arc<ContentStream>, Arc<PageObjects>), ContentError> {
-        self.page_content_and_objects_memo(page)
+        crate::edit::page_content::page_content_and_objects_memo(self, page)
     }
 
     fn page_generation(&mut self, page: &Page) -> u64 {

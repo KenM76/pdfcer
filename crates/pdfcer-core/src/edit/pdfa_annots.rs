@@ -11,42 +11,40 @@ use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_preflight::verbs::Claims;
 use pdfcer_preflight::verbs::pdfa_claim::Log;
 
-impl EditSession {
-    /// Make every page annotation's `/F` and `/AP` conform to `level`, as
-    /// one commit, and report it (rule 4: annotations made visible and
-    /// appearance states removed are disclosed).
-    pub(super) fn settle_pdfa_annotations(
-        &mut self,
-        level: PdfaLevel,
-        report: &mut PdfaConversionReport,
-    ) -> Result<(), EditError> {
-        let pages: Vec<ObjId> = self.pages()?.iter().map(|p| p.id).collect();
-        let mut log = Log {
-            steps: &mut report.steps,
-            disclosures: &mut report.disclosures,
-        };
-        Ok(Claims::new(self).settle_pdfa_annotations(level, &pages, &mut log)?)
-    }
+/// Make every page annotation's `/F` and `/AP` conform to `level`, as
+/// one commit, and report it (rule 4: annotations made visible and
+/// appearance states removed are disclosed).
+pub(super) fn settle_pdfa_annotations(
+    session: &mut EditSession,
+    level: PdfaLevel,
+    report: &mut PdfaConversionReport,
+) -> Result<(), EditError> {
+    let pages: Vec<ObjId> = session.pages()?.iter().map(|p| p.id).collect();
+    let mut log = Log {
+        steps: &mut report.steps,
+        disclosures: &mut report.disclosures,
+    };
+    Ok(Claims::new(session).settle_pdfa_annotations(level, &pages, &mut log)?)
+}
 
-    /// The page's `/Annots` entries, through one reference.
-    pub(super) fn page_annots(&self, page: ObjId) -> Vec<Object> {
-        let annots = self
-            .value(page)
-            .and_then(Object::as_dict)
-            .and_then(|d| d.get(b"Annots"));
-        match annots.and_then(|o| self.deref(o)) {
-            Some(Object::Array(items)) => items.clone(),
-            _ => Vec::new(),
-        }
+/// The page's `/Annots` entries, through one reference.
+pub(super) fn page_annots(session: &EditSession, page: ObjId) -> Vec<Object> {
+    let annots = session
+        .value(page)
+        .and_then(Object::as_dict)
+        .and_then(|d| d.get(b"Annots"));
+    match annots.and_then(|o| deref(session, o)) {
+        Some(Object::Array(items)) => items.clone(),
+        _ => Vec::new(),
     }
+}
 
-    /// The name at `key`, following one reference.
-    pub(super) fn name_of(&self, d: &Dict, key: &[u8]) -> Option<Vec<u8>> {
-        pdfcer_preflight::verbs::pdfa_annots::name_of(&self.core, d, key)
-    }
+/// The name at `key`, following one reference.
+pub(super) fn name_of(session: &EditSession, d: &Dict, key: &[u8]) -> Option<Vec<u8>> {
+    pdfcer_preflight::verbs::pdfa_annots::name_of(&session.core, d, key)
+}
 
-    /// `value`, following one reference.
-    pub(super) fn deref<'v>(&'v self, value: &'v Object) -> Option<&'v Object> {
-        self.core.deref(Some(value))
-    }
+/// `value`, following one reference.
+pub(super) fn deref<'v>(session: &'v EditSession, value: &'v Object) -> Option<&'v Object> {
+    session.core.deref(Some(value))
 }

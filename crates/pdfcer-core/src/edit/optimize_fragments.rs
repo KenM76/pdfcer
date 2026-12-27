@@ -13,17 +13,15 @@ use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::{Page, PageTreeError};
 use pdfcer_model::span::ByteSpan;
 
-impl EditSession {
-    /// Merge every run of image strips on `page` as the run now holds it;
-    /// see [`merge_fragments::merge_page_fragments`].
-    pub(super) fn merge_page_fragments(
-        &mut self,
-        page: ObjId,
-        refs: &Referrers,
-        fold: &mut Fold,
-    ) -> Result<(), EditError> {
-        merge_fragments::merge_page_fragments(self, page, refs, fold)
-    }
+/// Merge every run of image strips on `page` as the run now holds it;
+/// see [`merge_fragments::merge_page_fragments`].
+pub(super) fn merge_page_fragments(
+    session: &mut EditSession,
+    page: ObjId,
+    refs: &Referrers,
+    fold: &mut Fold,
+) -> Result<(), EditError> {
+    merge_fragments::merge_page_fragments(session, page, refs, fold)
 }
 
 impl FragmentHost for EditSession {
@@ -33,11 +31,10 @@ impl FragmentHost for EditSession {
         EditSession::pages(self)
     }
     fn page_content(&mut self, page: &Page) -> Result<Arc<ContentStream>, EditError> {
-        self.page_content_and_objects(page)
-            .map(|(content, _)| content)
+        crate::edit::page_content::page_content_and_objects(self, page).map(|(content, _)| content)
     }
     fn next_object_number(&mut self) -> Result<u32, EditError> {
-        self.alloc_number()
+        crate::edit::authoring::alloc_number(self)
     }
     fn repoint_image_placement(
         &mut self,
@@ -47,7 +44,7 @@ impl FragmentHost for EditSession {
         prior: Vec<ObjectWrite>,
         invocation: &dyn Fn(&[u8]) -> Vec<u8>,
     ) -> Result<(), EditError> {
-        EditSession::repoint_image_placement(
+        crate::edit::image_replace::repoint_image_placement(
             self,
             super::CommandKind::ReplaceImage,
             page_index,
@@ -78,6 +75,6 @@ impl FragmentHost for EditSession {
             .collect()
     }
     fn live_objects(&self) -> BTreeSet<ObjId> {
-        EditSession::live_objects(self)
+        crate::edit::optimize_objects::live_objects(self)
     }
 }

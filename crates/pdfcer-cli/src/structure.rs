@@ -312,7 +312,7 @@ fn print_import_report(report: &pdfcer_model::editable::ImportReport) {
 /// A stale export (`base=differs`) would revert every edit made to the
 /// original since it was exported, so it is refused unless the operator
 /// passes `--allow-stale-base`. An enforced certification refuses as
-/// `EditSession::check_certification` does for every edit (§12.8.4 Table
+/// `edit::refusals::check_certification` does for every edit (§12.8.4 Table
 /// 258): an arbitrary object import is at least as broad as any session edit.
 fn refuse_import(
     input: &Path,

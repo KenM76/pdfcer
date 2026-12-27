@@ -44,6 +44,11 @@ impl PasteHost for EditSession {
         anchored: &PastedAnchors,
         disclosures: &mut Vec<String>,
     ) -> Result<Vec<pdfcer_dimension::Resolved>, EditError> {
-        EditSession::attach_pasted_anchors(self, pasted, anchored, disclosures)
+        crate::edit::dimension_anchor_paste::attach_pasted_anchors(
+            self,
+            pasted,
+            anchored,
+            disclosures,
+        )
     }
 }

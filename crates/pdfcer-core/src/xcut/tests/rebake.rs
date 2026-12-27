@@ -172,7 +172,7 @@ fn a_resize_adds_no_key() {
         // bit 4); Print alone keeps the key and lifts the refusal.
         let mut target = dict(&s, id);
         target.insert(pdfcer_model::object::Name::from(b"F"), Object::Integer(4));
-        s.xcut_put_object(id, Object::Dict(target));
+        crate::edit::xcut_probe::xcut_put_object(&mut s, id, Object::Dict(target));
         // Resize re-bakes only an appearance pdfcer drew; a restyle draws it.
         let redraw = MarkupStyle {
             opacity: Some(StyleEdit::Set(0.5)),

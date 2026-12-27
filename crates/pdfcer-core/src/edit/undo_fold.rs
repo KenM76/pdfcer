@@ -14,7 +14,7 @@ impl EditSession {
     /// declined; disclose that the run takes more than one undo.
     /// `count == 0` returns `true`.
     pub fn coalesce_last_same(&mut self, count: usize, kind: CommandKind) -> bool {
-        if self.in_undo_group() {
+        if crate::edit::undo_group::in_undo_group(self) {
             return true;
         }
         if self.core.undo.len() < count

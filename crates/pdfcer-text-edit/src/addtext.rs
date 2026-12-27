@@ -887,7 +887,7 @@ pub fn add_text(doc: &Document, req: &AddTextRequest) -> Result<AddTextOutcome, 
 
 /// Refuse an add-text against a certified PDF whose enforced DocMDP forbids
 /// structural page changes — the [`AddTextError`] sibling of
-/// `EditSession::check_certification` that
+/// `edit::refusals::check_certification` that
 /// `EditSession::add_markup` calls
 /// before it authors page content (§12.8.4 Table 258).
 ///

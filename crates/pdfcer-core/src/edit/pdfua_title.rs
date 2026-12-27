@@ -43,23 +43,23 @@ impl EditSession {
     pub fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
         self.preflight().validate_pdfua(part)
     }
+}
 
-    /// The gate every content or catalog edit passes: the `ModifyContents`
-    /// permission, then the certification check.
-    pub(super) fn check_content_edit(&self) -> Result<(), EditError> {
-        if crate::encryption_gate::forbids(&self.core.base, &[PermissionBit::ModifyContents]) {
-            return Err(EditError::DocumentEncrypted);
-        }
-        self.check_certification()?;
-        Ok(())
+/// The gate every content or catalog edit passes: the `ModifyContents`
+/// permission, then the certification check.
+pub(super) fn check_content_edit(session: &EditSession) -> Result<(), EditError> {
+    if crate::encryption_gate::forbids(&session.core.base, &[PermissionBit::ModifyContents]) {
+        return Err(EditError::DocumentEncrypted);
     }
+    crate::edit::refusals::check_certification(session)?;
+    Ok(())
 }
 
 impl TitleHost for EditSession {
     type Error = EditError;
 
     fn check_metadata_edit(&self) -> Result<(), EditError> {
-        EditSession::check_content_edit(self)
+        check_content_edit(self)
     }
     fn info_title(&self) -> Option<String> {
         self.revision().info_text(InfoField::Title).map(|t| t.text)
@@ -76,10 +76,10 @@ impl TitleHost for EditSession {
         }
     }
     fn grouped<R>(&mut self, kind: CommandKind, f: impl FnOnce(&mut Self) -> R) -> R {
-        EditSession::grouped(self, kind, f)
+        crate::edit::undo_group::grouped(self, kind, f)
     }
     fn undo_top_serial(&self) -> u64 {
-        EditSession::undo_top_serial(self)
+        crate::edit::undo_group::undo_top_serial(self)
     }
 }
 

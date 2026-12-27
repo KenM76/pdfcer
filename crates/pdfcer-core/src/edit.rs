@@ -164,7 +164,7 @@ mod pdfua_artifacts;
 mod pdfua_fix;
 mod pdfua_title;
 mod running_text;
-mod xcut_probe;
+pub(crate) mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,
 };
@@ -283,7 +283,7 @@ use pdfcer_session::session::SessionCore;
 
 /// Standard-14 faces to add to `/AcroForm /DR /Font`, each with its new
 /// object's id, plus the writes creating those objects
-/// ([`EditSession::dr_font_objects`]).
+/// ([`dr_font_objects`](form_handle::kernel::dr_font_objects)).
 type DrFonts = (
     Vec<(pdfcer_fonts::fontdata::Std14, ObjId)>,
     Vec<ObjectWrite>,
@@ -378,7 +378,7 @@ pub struct EditSession {
     /// `page_import`.
     page_import: Option<pdfcer_pageops::verbs::PageImportGuard>,
     /// Whether the BASE document's page tree walked at construction — the
-    /// gate on [`Self::debug_assert_page_tree_still_walks`] (`Pass 111.0`).
+    /// gate on `host_hooks::debug_assert_page_tree_still_walks` (`Pass 111.0`).
     ///
     /// Computed once, in debug builds only, so the postcondition can assert
     /// the thing worth asserting (*no verb turns a readable document into an
@@ -1510,7 +1510,7 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, None)
             .unwrap();
-        let id = s.info_id().unwrap();
+        let id = crate::edit::info_edit::info_id(&s).unwrap();
         let Some(Object::Dict(d)) = s.value(id) else {
             panic!("info is not a dict");
         };
@@ -1524,7 +1524,7 @@ mod tests {
     #[test]
     fn creating_info_writes_both_the_object_and_the_trailer_reference() {
         let mut s = session(pdf_without_info());
-        assert!(s.info_id().is_none());
+        assert!(crate::edit::info_edit::info_id(&s).is_none());
         s.output_mut()
             .set_info_field(InfoField::Title, Some("Fresh"))
             .unwrap();
@@ -1553,7 +1553,10 @@ mod tests {
             .set_info_field(InfoField::Title, Some("Fresh"))
             .unwrap();
         s.undo();
-        assert!(s.info_id().is_none(), "the trailer reference must be gone");
+        assert!(
+            crate::edit::info_edit::info_id(&s).is_none(),
+            "the trailer reference must be gone"
+        );
         assert!(s.revision().dirty_set().is_empty());
         assert!(!s.is_modified());
     }
@@ -1564,7 +1567,7 @@ mod tests {
         s.output_mut()
             .set_info_field(InfoField::Title, Some("Fresh"))
             .unwrap();
-        let id = s.info_id().unwrap();
+        let id = crate::edit::info_edit::info_id(&s).unwrap();
         assert_eq!(id, ObjId::new(4, 0));
         assert!(s.document().get(id).is_none(), "must be a NEW number");
     }
@@ -7964,7 +7967,7 @@ mod session_host_wiring_tests {
 
     fn prime_memo(s: &mut EditSession) {
         let page = page_tree::pages_in(&s.graph()).unwrap().remove(0);
-        s.page_content_and_objects_memo(&page).unwrap();
+        crate::edit::page_content::page_content_and_objects_memo(s, &page).unwrap();
         assert!(memo_state(s).contains("spoiled: false"), "memo primed");
     }
 
@@ -8140,7 +8143,7 @@ mod session_host_wiring_tests {
     #[test]
     fn after_push_folds_every_commit_of_a_group_into_one_entry() {
         let mut s = session();
-        s.grouped(CommandKind::PasteObjects, |s| {
+        crate::edit::undo_group::grouped(&mut s, CommandKind::PasteObjects, |s| {
             apply::commit(s, write(9001, Object::Null));
             apply::commit(s, write(9002, Object::Null));
         });

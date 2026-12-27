@@ -25,59 +25,59 @@ impl EditSession {
     ) -> Result<Vec<pdfcer_vector::hand_sig::HandSignatureMark>, EditError> {
         self.objects_mut().hand_signatures(page_index)
     }
+}
 
-    /// Run the add verb `add`, then put what it added to page `page_index`
-    /// on `layer` when there is one.
-    pub(super) fn on_layer_if<T>(
-        &mut self,
-        page_index: usize,
-        layer: Option<ObjId>,
-        add: impl FnOnce(&mut Self) -> Result<T, EditError>,
-    ) -> Result<T, EditError> {
-        let marks = ContentMarks {
-            layer,
-            hand_signature: None,
-            ocr_layer: None,
-        };
-        self.marked_if(page_index, marks, add)
-    }
+/// Run the add verb `add`, then put what it added to page `page_index`
+/// on `layer` when there is one.
+pub(super) fn on_layer_if<T>(
+    session: &mut EditSession,
+    page_index: usize,
+    layer: Option<ObjId>,
+    add: impl FnOnce(&mut EditSession) -> Result<T, EditError>,
+) -> Result<T, EditError> {
+    let marks = ContentMarks {
+        layer,
+        hand_signature: None,
+        ocr_layer: None,
+    };
+    marked_if(session, page_index, marks, add)
+}
 
-    /// Run the add verb `add`, then wrap what it added to page `page_index`
-    /// in `marks`, as one undo entry labelled as the add.
-    pub(super) fn marked_if<T>(
-        &mut self,
-        page_index: usize,
-        marks: ContentMarks<'_>,
-        add: impl FnOnce(&mut Self) -> Result<T, EditError>,
-    ) -> Result<T, EditError> {
-        if marks.is_empty() {
-            return add(self);
-        }
-        let snapshot = self.added_content_snapshot(page_index, marks)?;
-        let out = add(self)?;
-        self.mark_added_content(page_index, &snapshot, marks)?;
-        Ok(out)
+/// Run the add verb `add`, then wrap what it added to page `page_index`
+/// in `marks`, as one undo entry labelled as the add.
+pub(super) fn marked_if<T>(
+    session: &mut EditSession,
+    page_index: usize,
+    marks: ContentMarks<'_>,
+    add: impl FnOnce(&mut EditSession) -> Result<T, EditError>,
+) -> Result<T, EditError> {
+    if marks.is_empty() {
+        return add(session);
     }
+    let snapshot = added_content_snapshot(session, page_index, marks)?;
+    let out = add(session)?;
+    mark_added_content(session, page_index, &snapshot, marks)?;
+    Ok(out)
+}
 
-    /// Refuse marks that cannot be honoured, then record what page
-    /// `page_index` holds before an add verb runs; see
-    /// [`cm::added_content_snapshot`].
-    pub(super) fn added_content_snapshot(
-        &mut self,
-        page_index: usize,
-        marks: ContentMarks<'_>,
-    ) -> Result<AddedContentSnapshot, EditError> {
-        cm::added_content_snapshot(self, page_index, marks).map_err(EditError::from)
-    }
+/// Refuse marks that cannot be honoured, then record what page
+/// `page_index` holds before an add verb runs; see
+/// [`cm::added_content_snapshot`].
+pub(super) fn added_content_snapshot(
+    session: &mut EditSession,
+    page_index: usize,
+    marks: ContentMarks<'_>,
+) -> Result<AddedContentSnapshot, EditError> {
+    cm::added_content_snapshot(session, page_index, marks).map_err(EditError::from)
+}
 
-    /// Wrap what an add verb just added to page `page_index` in `marks`; see
-    /// [`cm::mark_added_content`].
-    pub(super) fn mark_added_content(
-        &mut self,
-        page_index: usize,
-        before: &AddedContentSnapshot,
-        marks: ContentMarks<'_>,
-    ) -> Result<(), EditError> {
-        cm::mark_added_content(self, page_index, before, marks).map_err(EditError::from)
-    }
+/// Wrap what an add verb just added to page `page_index` in `marks`; see
+/// [`cm::mark_added_content`].
+pub(super) fn mark_added_content(
+    session: &mut EditSession,
+    page_index: usize,
+    before: &AddedContentSnapshot,
+    marks: ContentMarks<'_>,
+) -> Result<(), EditError> {
+    cm::mark_added_content(session, page_index, before, marks).map_err(EditError::from)
 }

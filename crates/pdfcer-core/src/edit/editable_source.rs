@@ -88,11 +88,11 @@ impl EditSession {
     /// # }
     /// ```
     pub fn import_editable(&mut self, edited: &Document) -> Result<ImportReport, EditError> {
-        self.check_content_edit()?;
+        crate::edit::pdfua_title::check_content_edit(self)?;
         let found = diff(&*self, edited);
         let mut objects = Vec::new();
         for (id, value) in found.writes(edited) {
-            let after = self.stage_imported(value, edited);
+            let after = stage_imported(self, value, edited);
             objects.push(ObjectWrite {
                 id,
                 before: self.core.state.get(&id).cloned(),
@@ -129,21 +129,21 @@ impl EditSession {
         }
         Ok(found.report)
     }
+}
 
-    /// `value` from `edited`, with a stream's bytes copied into this
-    /// session's staging buffer. The export dropped `/Filter`, so the bytes
-    /// are literal and `/Length` is set to match.
-    fn stage_imported(&mut self, value: &Object, edited: &Document) -> Object {
-        let Object::Stream(s) = value else {
-            return value.clone();
-        };
-        let data = edited.stream_bytes(s).unwrap_or(&[]);
-        let mut dict = s.dict.clone();
-        dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(data.len()).unwrap_or(0)),
-        );
-        let data_span = self.stage_bytes(data);
-        Object::Stream(Stream { dict, data_span })
-    }
+/// `value` from `edited`, with a stream's bytes copied into this
+/// session's staging buffer. The export dropped `/Filter`, so the bytes
+/// are literal and `/Length` is set to match.
+fn stage_imported(session: &mut EditSession, value: &Object, edited: &Document) -> Object {
+    let Object::Stream(s) = value else {
+        return value.clone();
+    };
+    let data = edited.stream_bytes(s).unwrap_or(&[]);
+    let mut dict = s.dict.clone();
+    dict.insert(
+        Name::from(b"Length"),
+        Object::Integer(i64::try_from(data.len()).unwrap_or(0)),
+    );
+    let data_span = crate::edit::authoring::stage_bytes(session, data);
+    Object::Stream(Stream { dict, data_span })
 }

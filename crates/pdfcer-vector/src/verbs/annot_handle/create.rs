@@ -23,7 +23,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     ///    so the future fix is a plug-in.
     /// 2. **Enforced certification signature ⇒ refused**
     ///    ([`EditError::CertificationForbidsChange`], X11). This reuses the
-    ///    Pass 3.2 [`EditSession::check_certification`] machinery unchanged
+    ///    Pass 3.2 `pdfcer_core::edit::refusals::check_certification` machinery unchanged
     ///    rather than re-deriving §12.8.2.2's per-`/P` gradation. It is
     ///    **deliberately conservative and may over-refuse**: DocMDP Table
     ///    254 permits annotation *addition* at `P = 3`, but the existing

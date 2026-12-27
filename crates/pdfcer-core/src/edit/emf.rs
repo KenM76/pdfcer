@@ -60,18 +60,18 @@ impl EditSession {
         self.import_mut()
             .add_emf_on_layer(page_index, rect, emf, layer)
     }
+}
 
-    fn stamp_emf(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        emf: &ImportedEmf,
-        options: &MarkupOptions,
-    ) -> Result<PlacedEmf, EditError> {
-        pdfcer_import::verbs::place_emf::stamp_emf(self, page_index, rect, emf, |annot| {
-            super::insert_markup_entries(annot, options);
-        })
-    }
+fn stamp_emf(
+    session: &mut EditSession,
+    page_index: usize,
+    rect: Rect,
+    emf: &ImportedEmf,
+    options: &MarkupOptions,
+) -> Result<PlacedEmf, EditError> {
+    pdfcer_import::verbs::place_emf::stamp_emf(session, page_index, rect, emf, |annot| {
+        super::insert_markup_entries(annot, options);
+    })
 }
 
 impl AnnotationsMut<'_> {
@@ -94,10 +94,8 @@ impl AnnotationsMut<'_> {
         options: &MarkupOptions,
     ) -> Result<PlacedEmf, EditError> {
         options.validate()?;
-        self.inner
-            .session
-            .on_layer_if(page_index, options.layer, |s| {
-                s.stamp_emf(page_index, rect, emf, options)
-            })
+        crate::edit::content_mark::on_layer_if(self.inner.session, page_index, options.layer, |s| {
+            stamp_emf(s, page_index, rect, emf, options)
+        })
     }
 }

@@ -41,7 +41,7 @@ impl PdfuaFixHost for EditSession {
     type Error = EditError;
 
     fn check_metadata_edit(&self) -> Result<(), EditError> {
-        EditSession::check_content_edit(self)
+        crate::edit::pdfua_title::check_content_edit(self)
     }
     fn set_document_language(&mut self, tag: &str) -> Result<bool, EditError> {
         self.output_mut().set_document_language(tag)
@@ -116,7 +116,7 @@ impl OutputMut<'_> {
                 wrong.push(index);
             }
         }
-        self.session.grouped(CommandKind::SetPdfuaTabOrder, |s| {
+        crate::edit::undo_group::grouped(self.session, CommandKind::SetPdfuaTabOrder, |s| {
             wrong.iter().try_for_each(|&i| {
                 s.page_ops_mut()
                     .set_page_tabs(i, PageTabs::Structure)

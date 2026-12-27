@@ -75,7 +75,7 @@ impl FixupHost for EditSession {
         ))
     }
     fn undo_top_serial(&self) -> u64 {
-        EditSession::undo_top_serial(self)
+        crate::edit::undo_group::undo_top_serial(self)
     }
     fn fix_pdfua(
         &mut self,
@@ -93,10 +93,20 @@ impl FixupHost for EditSession {
         options: &FixPdfuaOptions,
         disclosures: &mut Vec<String>,
     ) -> Result<PdfuaFixupResult, String> {
-        text(self.check_content_edit())?;
-        Ok(self.grouped(CommandKind::FixPdfua, |me| {
-            pdfcer_preflight::verbs::pdfua_fix::run_pdfua_step(me, step, part, options, disclosures)
-        }))
+        text(crate::edit::pdfua_title::check_content_edit(self))?;
+        Ok(crate::edit::undo_group::grouped(
+            self,
+            CommandKind::FixPdfua,
+            |me| {
+                pdfcer_preflight::verbs::pdfua_fix::run_pdfua_step(
+                    me,
+                    step,
+                    part,
+                    options,
+                    disclosures,
+                )
+            },
+        ))
     }
     fn downsample(
         &mut self,

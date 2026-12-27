@@ -33,7 +33,7 @@ impl ThreeDHost for EditSession {
         layer: Option<ObjId>,
         add: impl FnOnce(&mut Self) -> Result<T, EditError>,
     ) -> Result<T, EditError> {
-        EditSession::on_layer_if(self, page_index, layer, add)
+        crate::edit::content_mark::on_layer_if(self, page_index, layer, add)
     }
 }
 

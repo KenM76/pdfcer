@@ -8,20 +8,18 @@ use pdfcer_xfa::{BoundValue, LayoutPage, MergedForm, PaintOptions, Template, Xfa
 
 pub use pdfcer_xfa::verbs::materialize::{XfaMaterializeOutcome, XfaSignatures};
 
-impl EditSession {
-    fn materialize(
-        &mut self,
-        template: &Template,
-        bound: &[BoundValue],
-        pages: &[LayoutPage],
-        paint: &PaintOptions,
-        fonts: &XfaFonts,
-        signatures: XfaSignatures,
-    ) -> Result<XfaMaterializeOutcome, EditError> {
-        pdfcer_xfa::verbs::materialize::materialize(
-            self, template, bound, pages, paint, fonts, signatures,
-        )
-    }
+fn materialize(
+    session: &mut EditSession,
+    template: &Template,
+    bound: &[BoundValue],
+    pages: &[LayoutPage],
+    paint: &PaintOptions,
+    fonts: &XfaFonts,
+    signatures: XfaSignatures,
+) -> Result<XfaMaterializeOutcome, EditError> {
+    pdfcer_xfa::verbs::materialize::materialize(
+        session, template, bound, pages, paint, fonts, signatures,
+    )
 }
 
 impl FormsMut<'_> {
@@ -71,8 +69,7 @@ impl FormsMut<'_> {
         fonts: &XfaFonts,
         signatures: XfaSignatures,
     ) -> Result<XfaMaterializeOutcome, EditError> {
-        self.session
-            .materialize(template, &[], pages, paint, fonts, signatures)
+        materialize(self.session, template, &[], pages, paint, fonts, signatures)
     }
 
     /// [`Self::materialize_xfa`] for a merged form: under
@@ -92,7 +89,14 @@ impl FormsMut<'_> {
         signatures: XfaSignatures,
     ) -> Result<XfaMaterializeOutcome, EditError> {
         let template = &merged.template;
-        self.session
-            .materialize(template, &merged.bound, pages, paint, fonts, signatures)
+        materialize(
+            self.session,
+            template,
+            &merged.bound,
+            pages,
+            paint,
+            fonts,
+            signatures,
+        )
     }
 }

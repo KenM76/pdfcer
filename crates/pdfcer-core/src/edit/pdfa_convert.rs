@@ -78,7 +78,7 @@ impl PdfaHost for EditSession {
         Some(validate_pdfa(&doc.view(), level))
     }
     fn strip_pdfa_signatures(&mut self, report: &mut PdfaConversionReport) {
-        EditSession::strip_pdfa_signatures(self, report);
+        crate::edit::pdfa_signatures::strip_pdfa_signatures(self, report);
     }
     fn embed_fonts(
         &mut self,
@@ -93,26 +93,32 @@ impl PdfaHost for EditSession {
         steps: &mut Vec<String>,
         disclosures: &mut Vec<String>,
     ) -> Result<pdfcer_preflight::transparency::FlattenTransparencyReport, EditError> {
-        EditSession::flatten_every_page(self, options, flattener, steps, disclosures)
+        crate::edit::flatten_transparency::flatten_every_page(
+            self,
+            options,
+            flattener,
+            steps,
+            disclosures,
+        )
     }
     fn strip_pdfa_actions(
         &mut self,
         level: PdfaLevel,
     ) -> Result<Vec<crate::preflight::RemovedAction>, EditError> {
-        EditSession::strip_pdfa_actions(self, level)
+        crate::edit::pdfa_actions::strip_pdfa_actions(self, level)
     }
     fn settle_pdfa_annotations(
         &mut self,
         level: PdfaLevel,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        EditSession::settle_pdfa_annotations(self, level, report)
+        crate::edit::pdfa_annots::settle_pdfa_annotations(self, level, report)
     }
     fn promote_inline_file_specs(
         &mut self,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        EditSession::promote_inline_file_specs(self, report)
+        crate::edit::pdfa_files::promote_inline_file_specs(self, report)
     }
     fn remove_pdfa_files(
         &mut self,
@@ -120,17 +126,17 @@ impl PdfaHost for EditSession {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) {
-        EditSession::remove_pdfa_files(self, level, conversion, report);
+        crate::edit::pdfa_detach::remove_pdfa_files(self, level, conversion, report);
     }
     fn settle_pdfa_files(
         &mut self,
         level: PdfaLevel,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        EditSession::settle_pdfa_files(self, level, report)
+        crate::edit::pdfa_files::settle_pdfa_files(self, level, report)
     }
     fn settle_pdfa_xfa(&mut self, report: &mut PdfaConversionReport) {
-        EditSession::settle_pdfa_xfa(self, report);
+        crate::edit::pdfa_xfa::settle_pdfa_xfa(self, report);
     }
     fn settle_pdfa_intent(
         &mut self,
@@ -138,7 +144,7 @@ impl PdfaHost for EditSession {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        EditSession::settle_pdfa_intent(self, level, conversion, report)
+        crate::edit::claims::settle_pdfa_intent(self, level, conversion, report)
     }
     fn settle_pdfa_defaults(
         &mut self,
@@ -146,7 +152,7 @@ impl PdfaHost for EditSession {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        EditSession::settle_pdfa_defaults(self, level, conversion, report)
+        crate::edit::pdfa_defaults::settle_pdfa_defaults(self, level, conversion, report)
     }
     fn pdfa_colour_state(&self) -> (PdfaIntent, Vec<crate::preflight::ColourFamily>) {
         let view = self.view();
@@ -173,11 +179,12 @@ impl PdfaHost for EditSession {
             .pages()?
             .into_iter()
             .map(|page| {
-                self.page_annots(page.id)
+                crate::edit::pdfa_annots::page_annots(self, page.id)
                     .iter()
                     .filter_map(|item| {
-                        let d = self.deref(item)?.as_dict()?;
-                        let subtype = self.name_of(d, b"Subtype").unwrap_or_default();
+                        let d = crate::edit::pdfa_annots::deref(self, item)?.as_dict()?;
+                        let subtype = crate::edit::pdfa_annots::name_of(self, d, b"Subtype")
+                            .unwrap_or_default();
                         Some((item.as_reference(), subtype))
                     })
                     .collect()
@@ -214,10 +221,10 @@ impl PdfaHost for EditSession {
         self.forms_mut().regenerate_appearances()
     }
     fn settle_pdfa_widgets(&mut self, report: &mut PdfaConversionReport) -> Result<(), EditError> {
-        EditSession::settle_pdfa_widgets(self, report)
+        crate::edit::pdfa_widgets::settle_pdfa_widgets(self, report)
     }
     fn ensure_document_id(&mut self, report: &mut PdfaConversionReport) -> Result<(), EditError> {
-        EditSession::ensure_document_id(self, report)
+        crate::edit::claims::ensure_document_id(self, report)
     }
     fn write_pdfa_claim(
         &mut self,
@@ -225,6 +232,6 @@ impl PdfaHost for EditSession {
         conversion: &PdfaConversion,
         report: &mut PdfaConversionReport,
     ) -> Result<(), EditError> {
-        EditSession::write_pdfa_claim(self, level, conversion, report)
+        crate::edit::claims::write_pdfa_claim(self, level, conversion, report)
     }
 }

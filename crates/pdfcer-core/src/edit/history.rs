@@ -128,22 +128,6 @@ impl EditSession {
         fold::coalesce(self, count, kind)
     }
 
-    /// [`Self::coalesce_last`] without the undo-group check.
-    pub(super) fn coalesce_top(&mut self, count: usize, kind: CommandKind) -> bool {
-        fold::coalesce_top(&mut self.core.undo, count, kind)
-    }
-
-    /// Apply a command, push it on the undo stack, and invalidate redo.
-    ///
-    /// Clearing the redo stack on a new edit is standard editor
-    /// behaviour (§11.1 states it for completeness rather than because
-    /// it is subtle): the redone future no longer exists once history
-    /// diverges.
-    /// Move the last commit's structure-tree notes into `into`.
-    pub(super) fn take_structure_notes(&mut self, into: &mut Vec<String>) {
-        into.append(&mut self.structure_notes);
-    }
-
     /// Whether the unsaved edits include a **structural** change — a page
     /// added, removed, or moved.
     ///
@@ -155,6 +139,22 @@ impl EditSession {
     pub fn changes_structure(&self) -> bool {
         pdfcer_session::save::changes_structure(&self.core)
     }
+}
+
+/// [`EditSession::coalesce_last`] without the undo-group check.
+pub(super) fn coalesce_top(session: &mut EditSession, count: usize, kind: CommandKind) -> bool {
+    fold::coalesce_top(&mut session.core.undo, count, kind)
+}
+
+/// Apply a command, push it on the undo stack, and invalidate redo.
+///
+/// Clearing the redo stack on a new edit is standard editor
+/// behaviour (§11.1 states it for completeness rather than because
+/// it is subtle): the redone future no longer exists once history
+/// diverges.
+/// Move the last commit's structure-tree notes into `into`.
+pub(super) fn take_structure_notes(session: &mut EditSession, into: &mut Vec<String>) {
+    into.append(&mut session.structure_notes);
 }
 
 impl<'a> Revision<'a> {

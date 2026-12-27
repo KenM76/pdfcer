@@ -23,7 +23,7 @@ impl MarkupAuthorHost for EditSession {
         target: &pdfcer_annot::annot::Annotation,
     ) -> bool {
         matches!(
-            self.delegated_route_for(annot_id, target),
+            crate::edit::authoring::delegated_route_for(self, annot_id, target),
             Some(AnnotationDeletionRoute::Dimension)
         )
     }
@@ -35,7 +35,9 @@ impl MarkupAuthorHost for EditSession {
         after: &Dict,
         new_text: &str,
     ) -> Option<FreeTextRebake> {
-        let regen = self.rebake_free_text_appearance(annot_id, before, after, new_text)?;
+        let regen = crate::edit::authoring::rebake_free_text_appearance(
+            self, annot_id, before, after, new_text,
+        )?;
         Some(FreeTextRebake {
             updated: regen.updated,
             ap_id: regen.ap_id,

@@ -18,7 +18,7 @@ impl XfaHost for EditSession {
         if remove_signatures {
             Ok(self.signing().signature_census().signatures)
         } else {
-            Ok(self.check_certification()?.signatures)
+            Ok(crate::edit::refusals::check_certification(self)?.signatures)
         }
     }
 

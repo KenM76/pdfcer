@@ -11,7 +11,7 @@ impl InkHost for EditSession {
     type Error = EditError;
 
     fn check_ink_edit(&self) -> Result<(), EditError> {
-        self.check_content_edit()?;
+        crate::edit::pdfua_title::check_content_edit(self)?;
         Ok(())
     }
 }
@@ -47,14 +47,14 @@ impl EditSession {
     ) -> Result<InkEditReport, EditError> {
         self.output_mut().spot_to_process(selection)
     }
+}
 
-    /// Stage planned writes: each new stream's data, with its `/Length`.
-    pub(super) fn planned_writes(
-        &mut self,
-        writes: std::collections::BTreeMap<pdfcer_model::object::ObjId, Planned>,
-    ) -> Vec<ObjectWrite> {
-        pdfcer_print_ready::ink_manager::planned_writes(self, writes)
-    }
+/// Stage planned writes: each new stream's data, with its `/Length`.
+pub(super) fn planned_writes(
+    session: &mut EditSession,
+    writes: std::collections::BTreeMap<pdfcer_model::object::ObjId, Planned>,
+) -> Vec<ObjectWrite> {
+    pdfcer_print_ready::ink_manager::planned_writes(session, writes)
 }
 
 impl super::Output<'_> {
