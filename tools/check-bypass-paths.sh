@@ -119,6 +119,7 @@ while IFS= read -r file; do
     */pdfcer-model/src/writer/*) continue ;;
     */pdfcer-redact/src/lib.rs) continue ;;
     */pdfcer-model/src/document.rs) continue ;;
+    */pdfcer-model/src/document/*) continue ;;
     */tests/*) continue ;;
     */pdfcer-text-edit/src/addtext.rs) continue ;;
     */pdfcer-text-edit/src/edit.rs) continue ;;

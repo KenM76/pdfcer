@@ -42,6 +42,8 @@ use super::*;
 /// assertions in `tests/contents_append_shapes.rs` hold that line.
 #[inline]
 fn debug_assert_page_tree_still_walks(session: &EditSession) {
+    #[cfg(not(debug_assertions))]
+    let _ = session;
     #[cfg(debug_assertions)]
     {
         if !session.base_page_tree_walked {

@@ -165,7 +165,7 @@ pub struct CodecNotes {
     /// opacity channel", for which a reader "may create a soft-mask
     /// image **with a `Matte` entry**".
     ///
-    /// Recognized and deferred, never approximated (see [`jpx`]). The
+    /// Recognized and deferred, never approximated (see [`jpx`](crate::jpx)). The
     /// colour samples are returned exactly as stored — i.e. already
     /// composited over that backdrop, which is a recognizable picture
     /// rather than a grey box — and the opacity channel is *not*
@@ -198,7 +198,7 @@ pub struct CodecNotes {
     /// shells disclose it; preflight flags it.
     pub jxl_nonstandard: bool,
     /// LZW framing anomalies seen in the byte-stream prefix of the
-    /// chain (see [`FilterNotes::lzw_framing_anomalies`]).
+    /// chain (see [`FilterNotes::lzw_framing_anomalies`](pdfcer_model::filters::FilterNotes::lzw_framing_anomalies)).
     pub lzw_framing_anomalies: usize,
 }
 
@@ -255,7 +255,7 @@ pub struct CodedImage {
     /// [`CodecNotes::jpx_smask_in_data_preblended`], because that value
     /// means the colour channels were preblended with a backdrop and
     /// reconstructing them needs clause 11's `Matte` machinery (see
-    /// [`jpx`]).
+    /// [`jpx`](crate::jpx)).
     ///
     /// The opacity channel is **always** removed from `samples`
     /// regardless — it is not a colour component, and leaving it

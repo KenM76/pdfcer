@@ -176,7 +176,7 @@ CONSUMER_ROOTS = [
 # field declaration is `pub name: Type` and does not match `.name`, so a
 # struct that only declares a field cannot satisfy this check by accident.
 OPTION_STRUCTS = [
-    ("crates/pdfcer-print/src/lib.rs", "DeviceSettings"),
+    ("crates/pdfcer-print/src/device.rs", "DeviceSettings"),
     ("crates/pdfcer-render/src/font/mod.rs", "RenderOptions"),
 ]
 
@@ -337,8 +337,12 @@ def main() -> int:
         )
         return 2
 
-    apply_body = section(source, "fn apply(")
-    write_body = section(source, "pub fn write_to_string(")
+    # `apply` and `write_to_string` live in sibling modules of lib.rs.
+    module = "\n".join(
+        f.read_text(encoding="utf-8") for f in sorted(SETTINGS.parent.glob("*.rs"))
+    )
+    apply_body = section(module, "fn apply(&mut self, key")
+    write_body = section(module, "pub fn write_to_string(")
     if not apply_body or not write_body:
         fail(
             "could not locate `apply` and/or `write_to_string` in the "

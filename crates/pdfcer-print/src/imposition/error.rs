@@ -47,7 +47,7 @@ pub enum ImpositionError {
     #[error("an N-up grid needs at least one cell; a grid of zero cells would place no pages")]
     ZeroCells,
 
-    /// More cells per sheet than [`MAX_CELLS_PER_SHEET`].
+    /// More cells per sheet than [`MAX_CELLS_PER_SHEET`](super::MAX_CELLS_PER_SHEET).
     #[error(
         "{requested} pages per sheet exceeds the ceiling of {limit}; at that density no page \
          would be legible and the sheet count is almost certainly a typo"
@@ -85,7 +85,7 @@ pub enum ImpositionError {
     },
 
     /// A booklets-per-sheet count of zero or above
-    /// [`MAX_BOOKLETS_PER_SHEET`].
+    /// [`MAX_BOOKLETS_PER_SHEET`](super::MAX_BOOKLETS_PER_SHEET).
     #[error("booklets per sheet must be between 1 and {limit}, not {per_sheet}")]
     BookletBandsOutOfRange {
         /// The count requested.
@@ -100,7 +100,7 @@ pub enum ImpositionError {
     #[error("a single-sided booklet prints every face on one side; it has no front or back pass")]
     BookletSubsetWithSingleSided,
 
-    /// More booklet sheets than [`MAX_BOOKLET_SHEETS`], or a page count
+    /// More booklet sheets than [`MAX_BOOKLET_SHEETS`](super::MAX_BOOKLET_SHEETS), or a page count
     /// whose padding overflows.
     #[error(
         "a booklet of {pages} pages needs more than {limit} sheets, which pdfcer will not lay out"
@@ -141,7 +141,7 @@ pub enum ImpositionError {
         sheet_pt: f64,
     },
 
-    /// More tiles than [`PosterSpec::max_tiles`] allows.
+    /// More tiles than [`PosterSpec::max_tiles`](super::PosterSpec::max_tiles) allows.
     #[error(
         "this poster needs {tiles} sheets, past the limit of {limit}; raise the limit \
          deliberately or reduce the tile scale"
