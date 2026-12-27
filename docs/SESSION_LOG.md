@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2026th filing) — `v0.203.0` release in progress: version bump `cc100793`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `cc10079355228aafa26b3e48c3d29781c14ace5f` ("chore: bump version to 0.203.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on `b94cfe2e3bb76c3744d6a6ebbb6806a232ae5771`, pushed to `main` (carries `Pass 962.1` / `962.2`, filed at `9b11bcb5` in the 2025th filing, plus its xc-tag fix).
+- Contents vs `v0.202.0`: `Pass 960.x` / `961.x` crating, `962.0` arena adapter, `962.1` render hangs, `962.2` arena conformance. Merged tree: model 483+39+33, render 547+731+41 tests green; arena conformance 91/94 (the 2025th filing's 90/94 was the worker's figure), hostile corpus 70/70 open, no hang.
+- Plan: package, GitHub release, OneDrive `pdfcer2` (`pdfcer1` = 0.202.0 stays).
+- Edited: `ROADMAP.md` (Next up head only), `NEXT_SESSION.md` ("Release IN PROGRESS" line), this log. `FEATURES.md`: no change. Decisions: none (next free 238). Next free Pass `962.4`.
+
+**For next session:** CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive slot `pdfcer2`.
+
 ## 2026-12-27 (2025th filing) — `Pass 962.1` and `962.2` shipped (arena hangs and conformance); `962.3` queued
 
 **Filed (engineer-reported; no shell here, git/CI not checked; merged on p946, not yet pushed; tests: crate tests green per worker, merged-tree run by the lead):**
