@@ -291,11 +291,7 @@ pub enum OutlineClipError {
     Content(String),
 }
 
-fn encode_item(
-    item: &OutlineClipItem,
-    depth: usize,
-    loss: &mut OutlineClipLoss,
-) -> Object {
+fn encode_item(item: &OutlineClipItem, depth: usize, loss: &mut OutlineClipLoss) -> Object {
     let mut d = Dict::new();
     d.insert(
         Name::from(b"T"),
@@ -344,11 +340,7 @@ fn encode_item(
     Object::Dict(d)
 }
 
-fn decode_items(
-    objs: &[Object],
-    depth: usize,
-    loss: &mut OutlineClipLoss,
-) -> Vec<OutlineClipItem> {
+fn decode_items(objs: &[Object], depth: usize, loss: &mut OutlineClipLoss) -> Vec<OutlineClipItem> {
     let mut items = Vec::with_capacity(objs.len());
     for obj in objs {
         match decode_item(obj, depth, loss) {
@@ -359,11 +351,7 @@ fn decode_items(
     items
 }
 
-fn decode_item(
-    obj: &Object,
-    depth: usize,
-    loss: &mut OutlineClipLoss,
-) -> Option<OutlineClipItem> {
+fn decode_item(obj: &Object, depth: usize, loss: &mut OutlineClipLoss) -> Option<OutlineClipItem> {
     let d = obj.as_dict()?;
     let title = match d.get(b"T") {
         Some(Object::String(bytes)) => pdfcer_fonts::textstring::decode_text_string(bytes).text,
