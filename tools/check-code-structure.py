@@ -3,7 +3,8 @@
 
 Measures PRODUCTION Rust code only (everything before a file's first
 `#[cfg(test)]`; with `--past-tests`, everything outside test-only items,
-which are skipped to their closing brace; files under `tests/`, `benches/`, `fuzz/` and `examples/`
+which are skipped to their closing brace, and files loaded only through a
+test-only `mod x;`; files under `tests/`, `benches/`, `fuzz/` and `examples/`
 are skipped):
 
 * `fn`   -- a function longer than MAX_FN_LINES lines;
@@ -104,7 +105,60 @@ def production_lines(text: str) -> list[str]:
         while i < len(lines) and lines[i].rstrip() not in (close, close + ";", close + ","):
             i += 1
         i += 1
+        # Only blank lines left: the default measure stops before the attribute,
+        # so the final newline's empty line must not count here either.
+        if all(not rest.strip() for rest in lines[i:]):
+            break
     return out
+
+
+MOD_DECL_RE = re.compile(r"^\s*(?:pub(?:\([a-z:\s]+\))?\s+)?mod\s+(\w+)\s*;")
+PATH_ATTR_RE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
+
+
+def _module_file(decl: Path, name: str, path_attr: str | None) -> Path | None:
+    """The file a `mod name;` in `decl` loads (the Reference's module path rules)."""
+    if path_attr:
+        return (decl.parent / path_attr).resolve()
+    base = decl.parent if decl.name in ("mod.rs", "lib.rs", "main.rs") else decl.parent / decl.stem
+    for cand in (base / f"{name}.rs", base / name / "mod.rs"):
+        if cand.exists():
+            return cand.resolve()
+    return None
+
+
+def test_only_files(paths: list[Path]) -> set[Path]:
+    """Files loaded only by a `#[cfg(test)] mod x;` declaration, and their submodules."""
+    texts = {p.resolve(): p.read_text(encoding="utf-8", errors="replace") for p in paths}
+    found: set[Path] = set()
+
+    def scan(path: Path, text: str, all_mods: bool) -> list[Path]:
+        out, in_test, path_attr = [], False, None
+        for line in text.split("\n"):
+            s = line.strip()
+            if s.startswith("#["):
+                in_test = in_test or s.startswith(TEST_ATTR)
+                m = PATH_ATTR_RE.search(s)
+                path_attr = m.group(1) if m else path_attr
+                continue
+            if not s or s.startswith("//"):
+                continue
+            m = MOD_DECL_RE.match(line)
+            if m and (in_test or all_mods):
+                target = _module_file(path, m.group(1), path_attr)
+                if target is not None:
+                    out.append(target)
+            in_test, path_attr = False, None
+        return out
+
+    pending = [t for p, text in texts.items() for t in scan(p, text, False)]
+    while pending:
+        target = pending.pop()
+        if target in found or target not in texts:
+            continue
+        found.add(target)
+        pending.extend(scan(target, texts[target], True))
+    return found
 
 
 def functions(lines: list[str]):
@@ -169,9 +223,11 @@ def measure(root: Path, past_tests: bool = False) -> dict[str, int]:
     found: dict[str, int] = {}
     helpers: dict[tuple[str, str, str], set[str]] = defaultdict(set)
     methods: dict[str, int] = defaultdict(int)
-    for path in sorted(root.rglob("*.rs")):
+    paths = [p for p in sorted(root.rglob("*.rs")) if not SKIP_DIRS.intersection(p.relative_to(root).parts)]
+    tests_only = test_only_files(paths) if past_tests else set()
+    for path in paths:
         rel = path.relative_to(root)
-        if any(part in SKIP_DIRS for part in rel.parts):
+        if path.resolve() in tests_only:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         lines = production_lines(text) if past_tests else lines_before_first_test(text)
