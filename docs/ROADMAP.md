@@ -116,6 +116,27 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 962.2 — arena conformance: embedded CID CMaps, vertical writing, `/BM` array, shading `/Background`, degenerate-subpath caps — SHIPPED merge `e14caa9933bd71f76356321222a0481dcf7f1fd4`, on p946, 2026-12-27 (2025th filing; from `Pass 962.0`, request `G357`; `pdfcer-render` only)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Not yet pushed at filing. Tests: crate tests green per worker and on the merged tree (model 483+39+33, render 547+731+41); arena 91/94, hostile 70/70 ok. No decision minted.
+- `364261429a5ab44681dd741d1e3d5a2f5aa3cebb`: `/BM` as an array uses its first recognised name (§11.6.3); a shading pattern's `/Background` paints (§8.7.4.3, Table 78); a degenerate subpath with a round cap paints a dot, butt or square paints nothing (§8.5.3.2). Tests: `tests/paint_rules_conformance.rs`.
+- `db33b99304fd440cf5c3d2d3509fb68c4fa4e4fc`: new `src/cid_cmap.rs` (codespace matching by increasing length with the partial-match rule, `cidchar`/`cidrange` then notdef then CID 0, `WMode`, `UseCMap` chain to depth 4, ceilings 200,000 entries / 4,000,000 tokens; §9.7.5, §9.7.6.2-3, Table 120) and vertical writing (`Identity-V`, `DW2` default `[880 -1000]`, `W2`, §9.7.4.3, §9.4.4; vertical `TJ` moves along the column, §9.4.3). Code now carries a `selector` (CID for composite, code for simple); `ToUnicode` stays keyed by the raw code. Tests: `tests/cid_cmap_vertical.rs` plus unit tests.
+- `76d810b2312982a4624c23c91a14b64b77c3eb47`: fuzz target `cid_cmap_parse`: 679,400 runs over 121 s, 0 crashes.
+- **Local arena conformance 84/94 -> 90/94** (worker-reported; the lead's merged re-score is pending). The arena's expectation agreed with the spec on all six fixed cases. Four remain: `Pass 962.3`.
+- **Spec RAG correction** (by `pdfcer-spec-librarian`): `iso32000__s__8.5.md` had said degenerate-subpath stroking is undefined; §8.5.3.2 defines it. Residual, recorded only: under fill-and-stroke (`B`/`b`) with a non-round cap the renderer may drop the device-dependent one-pixel fill of a degenerate subpath.
+- **`FEATURES.md`:** new row "Embedded CID CMaps and vertical writing draw" (core ticked; cli, gui unticked-unknown, not checked); shading-pattern row notes `/Background`. `xc: none "rendering fidelity"`.
+
+### Pass 962.1 — arena render hangs: quadratic xref and dictionary parsing, per-clip full-band paint — SHIPPED merge `8f087c4b0fa57a8d72e955c97792e329f4de901e`, on p946, 2026-12-27 (2025th filing; from `Pass 962.0`, request `G357`; `pdfcer-model` / `pdfcer-render`)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Not yet pushed at filing. Tests: crate tests green per worker and on the merged tree (model 483+39+33, render 547+731+41); arena 91/94, hostile 70/70 ok. No decision minted. All three causes were found and fixed at the cause, not with a timeout.
+- `c24f39e54c3eae9c7e3de7b67f79b75182bda83e` (`pdfcer-model` `xref.rs`): `parse_section_at` and `parse_xref_stream_section` compared each entry against every earlier one (quadratic in entry count); now a `HashSet`, same entry wins. The 300,000-stream `/Contents` file: over 90 s -> 0.85 s open + 1.9 s render. Two synthetic tests (classic table, xref stream).
+- `3a2237606c12864e302251277f0cc3f159b2dbb0` (`pdfcer-model` `parser.rs`): `parse_dict_body` scanned all earlier keys per new key; new `KeyIndex` (`parser/dict_keys.rs`), a hash index engaged past 32 keys, same duplicate winner. 400,000-key direct `/XObject` dictionary: over 90 s -> 0.66 s open, 0.015 s render. Test `wide_dictionary_is_linear_and_keeps_duplicate_semantics`.
+- `b2098e0cf886fcbebac15bf6c770b5929adab173` (`pdfcer-render` new `clip_band.rs`): a solid fill or stroke under a clip with known device bounds paints only the clip's row and column band, byte-identical output; falls back for gradients, patterns, soft masks, banded renders and sides over 8,191 px. `forms_sellos` (25,250 stamps): 117.7 s -> 3.5 s at 1000 px (0.0047 s -> 0.00014 s per stamp). Test `tiny_clip_stamps_paint_only_their_rows_byte_for_byte` (2,000 stamps, path on vs off, identical bytes).
+- **Honest caveat (worker's sabotage run):** the test catches a narrowed column margin but NOT a row band off its 64-row grid nor a disabled column-widening check; those two exactness rules are argued in the code, not test-proven.
+- **Fuzz:** the `parse_object` target covers the parser change; not run this Pass.
+- **Remaining cost:** about 3.3 s of the 3.5 s is `intersect_clip`'s full-canvas mask per clip: `Pass 962.3` (d).
+- **`FEATURES.md`:** no row (robustness); `xc: none "performance/DoS hardening, no new capability"`.
+
 ### Pass 962.0 — PDF Arena adapter: `tools/pdf-arena-adapter` renders pages through `pdfcer-render` for the arena's benchmark protocol — SHIPPED commit `4e24f063c836d050ef1c1bc7ca2966c3a27cd51d` (with housekeeping commit `1dab565ba4a8c9cdcfacb19cf54a7cd31a8a580c`), on p946, 2026-12-27 (2024th filing; inbound `G357` from pdfcer-gui, operator `O489`; tools only)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). No decision minted.
@@ -1146,20 +1167,16 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2024th filing; NEWEST): `Pass 962.0` SHIPPED (`4e24f063`: `tools/pdf-arena-adapter`, request `G357`); in flight: `Pass 962.1` (three render hangs) and `Pass 962.2` (arena conformance failures); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies. Submitting an entry to the arena awaits Ken's explicit go-ahead.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.3`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2025th filing; NEWEST): `Pass 962.1` and `Pass 962.2` SHIPPED (merges `8f087c4b0fa57a8d72e955c97792e329f4de901e`, `e14caa9933bd71f76356321222a0481dcf7f1fd4`; on p946, not yet pushed at filing); `Pass 962.3` queued (remaining arena conformance and a clip-mask speed item); in flight: none from this arc; `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies. Submitting an entry to the arena awaits Ken's explicit go-ahead.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.4`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
-### Pass 962.1 — arena render hangs: 300,000-stream `/Contents`, 400,000-name direct `/XObject`, valid "forms_sellos" — IN FLIGHT (2024th filing; from `Pass 962.0`, request `G357`; core / render)
+### Pass 962.3 — remaining arena conformance and a clip-mask speed item (2025th filing; from `Pass 962.2`, request `G357`; render)
 
-- **Found by:** the PDF Arena hostile corpus run locally (2 hangs over 90 s of 70 files) and the conformance run (1 hang of 94).
-- **Cases:** (1) a page `/Contents` array of 300,000 small streams; (2) a `/Resources /XObject` direct dictionary of 400,000 names; (3) the VALID conformance file `forms_sellos` (form XObjects used as stamps), so a legitimate shape, not only hostile input.
-- **Class:** DoS. The cause is not diagnosed yet; fix at the cause, not with a timeout.
-- **Accept when:** each shape renders (or is refused with a disclosed limit, never a hang) in bounded time; tests use SYNTHETIC inputs generated in the test (arena files are not vendored; `LEGAL.md` §5); the adapter re-run on the local arena corpus no longer hangs.
-
-### Pass 962.2 — arena conformance failures: Type0 CMap, vertical writing, line caps and joins, fill+stroke, soft mask, pattern, `/BM` array — IN FLIGHT (2024th filing; from `Pass 962.0`, request `G357`; render)
-
-- **Cases (9 wrong renders of 94):** Type0 with an embedded CMap; `Identity-V` vertical writing; vertical `TJ` adjustments; lone-point line caps; long miter join; fill+stroke; fine soft mask; pattern background; `/BM` given as an array.
-- **Rule:** each fix is spec-checked per clause (`pdfcer-spec-librarian` if the RAG lacks it) and cites the ISO 32000 clause. **Where the arena contradicts the spec, report it to Ken and do NOT change the renderer.**
-- **Accept when:** each case has a synthetic regression test; the local arena conformance re-run shows the change; any disagreement with the spec is listed.
+- **(a)** `inglete_largo`: a long miter join near 180 degrees renders wrong; suspected tiny-skia join tolerance, undiagnosed.
+- **(b)** `relleno_trazo`: fill-and-stroke needs knockout-group compositing (ISO 32000-1 §11.7.4.4).
+- **(c)** `mascara_fina`: an `/SMask` or `/Mask` at a higher resolution than its image loses detail; the resample happens in the wrong place.
+- **(d)** Perf: `interpret.rs::intersect_clip` allocates a full-canvas mask per clip (about 131 µs each; about 3.3 s of `forms_sellos`' 3.5 s); use a mask pool or a clip-bounded mask.
+- **(e)** The structure baselines for render `interpret.rs` and `shading.rs` shrank and can be lowered.
+- **Accept when:** each item has a synthetic test; the local arena re-score is recorded; an arena-vs-spec disagreement is reported to Ken, not changed.
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 

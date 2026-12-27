@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2025th filing) — `Pass 962.1` and `962.2` shipped (arena hangs and conformance); `962.3` queued
+
+**Filed (engineer-reported; no shell here, git/CI not checked; merged on p946, not yet pushed; tests: crate tests green per worker, merged-tree run by the lead):**
+- `Pass 962.1` SHIPPED, merge `8f087c4b0fa57a8d72e955c97792e329f4de901e`: `c24f39e5` xref entry duplicate check quadratic -> `HashSet` (300,000-stream `/Contents`: over 90 s -> 0.85 s open + 1.9 s render); `3a223760` `parse_dict_body` key scan quadratic -> `KeyIndex` past 32 keys (400,000-key `/XObject`: over 90 s -> 0.66 s open); `b2098e0c` `clip_band.rs` paints a solid fill/stroke only in its clip's row/column band, byte-identical (`forms_sellos`, 25,250 stamps: 117.7 s -> 3.5 s). Full hashes in `ROADMAP.md`.
+- `Pass 962.2` SHIPPED, merge `e14caa9933bd71f76356321222a0481dcf7f1fd4`: `/BM` array, shading `/Background`, degenerate-subpath caps (`36426142`); embedded CID CMaps + vertical writing (`db33b993`, new `cid_cmap.rs`); fuzz `cid_cmap_parse` 679,400 runs / 121 s / 0 crashes (`76d810b2`). Arena conformance 84/94 -> 90/94 (worker; the lead's re-score pending).
+- **Finding (spec RAG):** `iso32000__s__8.5.md` wrongly said degenerate-subpath stroking is undefined; §8.5.3.2 defines it. Corrected by `pdfcer-spec-librarian`. Residual: `B`/`b` with a non-round cap may drop the one-pixel device-dependent fill of a degenerate subpath.
+- **Honest caveat:** the `clip_band` test catches a narrowed column margin but not a row band off its 64-row grid nor a disabled column-widening check; those are argued in code, not test-proven. The fuzz `parse_object` target covers the parser change; not run this Pass.
+- Filed `Pass 962.3` (miter join near 180 degrees; knockout fill+stroke §11.7.4.4; fine soft mask resample; `intersect_clip` full-canvas mask about 131 µs each, about 3.3 s of 3.5 s; structure baselines for `interpret.rs` / `shading.rs`).
+- Decisions: none. `FEATURES.md`: new row for embedded CID CMaps and vertical writing (core ticked only), shading-pattern row notes `/Background`, Planned row for `962.3`.
+- Edited: `ROADMAP.md`, `FEATURES.md`, `NEXT_SESSION.md`, this log.
+
+**For next session:** `Pass 962.3`. Arena submission still awaits Ken's go-ahead. Next free Pass `962.4`, decision `238`.
+
 ## 2026-12-27 (2024th filing) — `Pass 962.0` shipped (PDF Arena adapter, `G357`); `962.1` / `962.2` in flight
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
