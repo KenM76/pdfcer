@@ -1,0 +1,184 @@
+//! PDF Arena adapter for `pdfcer-render`.
+//!
+//! Protocol (the arena's `medir/adaptadores/comun.h`, shared by every entry):
+//!
+//! ```text
+//! pdf-arena-adapter FILE.pdf SIDE_PX PREFIX PAGE [PAGE...]
+//! ```
+//!
+//! Opens the PDF once, renders each requested 1-based page with its longer
+//! side at `SIDE_PX` to `PREFIX_pN.ppm` (binary P6), and prints one JSON line
+//! per step as it finishes, so the harness keeps whatever arrived before its
+//! timeout:
+//!
+//! ```text
+//! {"paso":"motor","nombre":"pdfcer","version":"..."}
+//! {"paso":"abrir","s":0.003,"paginas":12}
+//! {"paso":"pagina","n":1,"s":0.31,"pt":[612,792],"px":[773,1000]}
+//! {"paso":"pagina","n":99,"error":"..."}
+//! ```
+//!
+//! `s` is wall-clock time for the step; writing the PPM is excluded. The page
+//! size in points is the crop box after `/Rotate`, which is what the renderer
+//! rasterizes. Nothing here keys on any particular file: the arena's rules
+//! forbid special-casing its corpus.
+
+use std::io::{BufWriter, Write};
+use std::process::ExitCode;
+use std::time::Instant;
+
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{self, Page};
+use pdfcer_model::view::DocumentView;
+use pdfcer_render::{RenderOptions, render_page_with_view};
+
+fn main() -> ExitCode {
+    // Hostile inputs can recurse deeply; the main thread's default stack on
+    // Windows (1 MB) is far smaller than the renderer's guards assume.
+    let worker = std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(run)
+        .expect("spawn render thread");
+    worker.join().unwrap_or(ExitCode::from(3))
+}
+
+fn run() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() < 4 {
+        eprintln!("usage: pdf-arena-adapter FILE.pdf SIDE_PX PREFIX PAGE [PAGE...]");
+        return ExitCode::from(2);
+    }
+    let side: u32 = match args[1].parse() {
+        Ok(v) if v > 0 => v,
+        _ => {
+            eprintln!("SIDE_PX must be a positive integer");
+            return ExitCode::from(2);
+        }
+    };
+    let prefix = &args[2];
+    event(&format!(
+        r#"{{"paso":"motor","nombre":"pdfcer","version":{}}}"#,
+        json_str(pdfcer_core::build::BuildInfo::current().version)
+    ));
+
+    let t = Instant::now();
+    let opened = std::fs::read(&args[0])
+        .map_err(|e| e.to_string())
+        .and_then(|b| Document::from_bytes(b).map_err(|e| e.to_string()))
+        .and_then(|d| {
+            page_tree::pages(&d)
+                .map(|p| (d, p))
+                .map_err(|e| e.to_string())
+        });
+    let (doc, pages) = match opened {
+        Ok(v) => v,
+        Err(e) => {
+            event(&format!(r#"{{"paso":"abrir","error":{}}}"#, json_str(&e)));
+            return ExitCode::from(1);
+        }
+    };
+    event(&format!(
+        r#"{{"paso":"abrir","s":{:.6},"paginas":{}}}"#,
+        t.elapsed().as_secs_f64(),
+        pages.len()
+    ));
+
+    let view = DocumentView::new(&doc, doc.bytes(), doc.version());
+    let opts = RenderOptions::default();
+    for arg in &args[3..] {
+        let n: usize = arg.parse().unwrap_or(0);
+        match pages.get(n.wrapping_sub(1)) {
+            Some(page) => render_one(&view, page, n, side, prefix, &opts),
+            None => event(&format!(
+                r#"{{"paso":"pagina","n":{n},"error":{}}}"#,
+                json_str(&format!("page {arg} out of range (1..={})", pages.len()))
+            )),
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn render_one(
+    view: &DocumentView<'_>,
+    page: &Page,
+    n: usize,
+    side: u32,
+    prefix: &str,
+    opts: &RenderOptions,
+) {
+    let (w, h) = visible_size(page);
+    let scale = (f64::from(side) / w.max(h).max(1e-6)) as f32;
+    let t = Instant::now();
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        render_page_with_view(view, page, scale, opts)
+    }));
+    let secs = t.elapsed().as_secs_f64();
+    let rendered = match caught {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => return page_error(n, &e.to_string()),
+        Err(_) => return page_error(n, "renderer panicked"),
+    };
+    let (pw, ph) = (rendered.pixmap.width(), rendered.pixmap.height());
+    if let Err(e) = write_ppm(
+        &format!("{prefix}_p{n}.ppm"),
+        pw,
+        ph,
+        rendered.pixmap.data(),
+    ) {
+        return page_error(n, &format!("cannot write PPM: {e}"));
+    }
+    event(&format!(
+        r#"{{"paso":"pagina","n":{n},"s":{secs:.6},"pt":[{w:.3},{h:.3}],"px":[{pw},{ph}]}}"#
+    ));
+}
+
+/// The crop box's size in points after `/Rotate` (ISO 32000-2 §7.7.3.3).
+fn visible_size(page: &Page) -> (f64, f64) {
+    let (w, h) = (page.crop_box.width().abs(), page.crop_box.height().abs());
+    if page.rotate % 180 == 90 {
+        (h, w)
+    } else {
+        (w, h)
+    }
+}
+
+/// Binary PPM (P6). The pixmap is premultiplied RGBA on a white backdrop, so
+/// every pixel is opaque and its RGB is the composited colour.
+fn write_ppm(path: &str, w: u32, h: u32, rgba: &[u8]) -> std::io::Result<()> {
+    let mut out = BufWriter::new(std::fs::File::create(path)?);
+    write!(out, "P6\n{w} {h}\n255\n")?;
+    for px in rgba.as_chunks::<4>().0 {
+        out.write_all(&px[..3])?;
+    }
+    out.flush()
+}
+
+fn page_error(n: usize, msg: &str) {
+    event(&format!(
+        r#"{{"paso":"pagina","n":{n},"error":{}}}"#,
+        json_str(msg)
+    ));
+}
+
+fn event(line: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{line}");
+    let _ = out.flush();
+}
+
+fn json_str(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => {
+                o.push('\\');
+                o.push(c);
+            }
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}

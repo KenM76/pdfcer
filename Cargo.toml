@@ -135,6 +135,7 @@ exclude = [
     # must not appear in THIRD_PARTY_LICENSES.md.
     "tools/icc-census",
     "tools/render-profile",
+    "tools/pdf-arena-adapter",
     "tools/3d-measure",
     "tools/gpu-raster-measure",
     "tools/unembed-sweep",
