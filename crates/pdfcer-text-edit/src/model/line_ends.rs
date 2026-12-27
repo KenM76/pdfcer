@@ -109,52 +109,7 @@ impl EditableTextModel<'_> {
             ends.push(LineEnd::Last);
             return ends;
         }
-        self.inferred_line_ends(block)
-    }
-
-    fn inferred_line_ends(&self, block: &Block) -> Vec<LineEnd> {
-        let lines: Vec<&Line> = block
-            .line_indices
-            .iter()
-            .filter_map(|&li| self.lines.get(li))
-            .collect();
-        let Some(first) = lines.first() else {
-            return Vec::new();
-        };
-        let dir = (f64::from(first.direction.0), f64::from(first.direction.1));
-        let size = f64::from(first.size).max(1.0);
-        let extents: Vec<Option<Extent>> =
-            lines.iter().map(|l| self.extent(l, dir, size)).collect();
-        let start = extents
-            .iter()
-            .flatten()
-            .map(|e| e.start)
-            .fold(f64::INFINITY, f64::min);
-        let widest = extents
-            .iter()
-            .flatten()
-            .map(|e| e.end - start)
-            .fold(0.0, f64::max);
-        let width = cell_wrap_width(block).unwrap_or(widest);
-        let space = self.space_width(&lines, dir, size);
-        let last = lines.len() - 1;
-        (0..lines.len())
-            .map(|i| {
-                if i == last {
-                    return LineEnd::Last;
-                }
-                let (Some(Some(this)), Some(Some(next))) = (extents.get(i), extents.get(i + 1))
-                else {
-                    return LineEnd::Wrap;
-                };
-                let word = next.first_word_end - next.start;
-                if this.end - start + space + word <= width + FIT_TOLERANCE {
-                    LineEnd::Break
-                } else {
-                    LineEnd::Wrap
-                }
-            })
-            .collect()
+        inferred_line_ends(self, block)
     }
 
     /// `block`'s text with [`Self::line_ends`] applied: a wrap joins two
@@ -193,68 +148,116 @@ impl EditableTextModel<'_> {
         }
         out
     }
+}
 
-    /// The line's start, end and first-word end along `dir`, ignoring
-    /// space glyphs; `None` for a line of spaces.
-    fn extent(&self, line: &Line, dir: (f64, f64), size: f64) -> Option<Extent> {
-        let mut out: Option<Extent> = None;
-        let mut in_first_word = true;
+fn inferred_line_ends(model: &EditableTextModel<'_>, block: &Block) -> Vec<LineEnd> {
+    let lines: Vec<&Line> = block
+        .line_indices
+        .iter()
+        .filter_map(|&li| model.lines.get(li))
+        .collect();
+    let Some(first) = lines.first() else {
+        return Vec::new();
+    };
+    let dir = (f64::from(first.direction.0), f64::from(first.direction.1));
+    let size = f64::from(first.size).max(1.0);
+    let extents: Vec<Option<Extent>> = lines.iter().map(|l| extent(model, l, dir, size)).collect();
+    let start = extents
+        .iter()
+        .flatten()
+        .map(|e| e.start)
+        .fold(f64::INFINITY, f64::min);
+    let widest = extents
+        .iter()
+        .flatten()
+        .map(|e| e.end - start)
+        .fold(0.0, f64::max);
+    let width = cell_wrap_width(block).unwrap_or(widest);
+    let space = space_width(model, &lines, dir, size);
+    let last = lines.len() - 1;
+    (0..lines.len())
+        .map(|i| {
+            if i == last {
+                return LineEnd::Last;
+            }
+            let (Some(Some(this)), Some(Some(next))) = (extents.get(i), extents.get(i + 1)) else {
+                return LineEnd::Wrap;
+            };
+            let word = next.first_word_end - next.start;
+            if this.end - start + space + word <= width + FIT_TOLERANCE {
+                LineEnd::Break
+            } else {
+                LineEnd::Wrap
+            }
+        })
+        .collect()
+}
+
+/// The line's start, end and first-word end along `dir`, ignoring
+/// space glyphs; `None` for a line of spaces.
+fn extent(
+    model: &EditableTextModel<'_>,
+    line: &Line,
+    dir: (f64, f64),
+    size: f64,
+) -> Option<Extent> {
+    let mut out: Option<Extent> = None;
+    let mut in_first_word = true;
+    for &gref in &line.glyphs {
+        let g = model.glyph(gref)?;
+        let pos = f64::from(g.x) * dir.0 + f64::from(g.y) * dir.1;
+        let end = pos + f64::from(g.advance);
+        if glyph_text(model.page, gref).trim().is_empty() {
+            in_first_word = out.is_none();
+            continue;
+        }
+        match &mut out {
+            None => {
+                out = Some(Extent {
+                    start: pos,
+                    end,
+                    first_word_end: end,
+                });
+            }
+            Some(e) => {
+                if pos - e.end > WORD_GAP_EM * size {
+                    in_first_word = false;
+                }
+                if in_first_word {
+                    e.first_word_end = end;
+                }
+                e.end = e.end.max(end);
+            }
+        }
+    }
+    out
+}
+
+/// The median space glyph advance in `lines`, else the median gap
+/// between words, else [`FALLBACK_SPACE_EM`] ems.
+fn space_width(model: &EditableTextModel<'_>, lines: &[&Line], dir: (f64, f64), size: f64) -> f64 {
+    let mut spaces = Vec::new();
+    let mut gaps = Vec::new();
+    for line in lines {
+        let mut prev_end: Option<f64> = None;
         for &gref in &line.glyphs {
-            let g = self.glyph(gref)?;
-            let pos = f64::from(g.x) * dir.0 + f64::from(g.y) * dir.1;
-            let end = pos + f64::from(g.advance);
-            if glyph_text(self.page, gref).trim().is_empty() {
-                in_first_word = out.is_none();
+            let Some(g) = model.glyph(gref) else { continue };
+            if glyph_text(model.page, gref) == " " {
+                spaces.push(f64::from(g.advance));
                 continue;
             }
-            match &mut out {
-                None => {
-                    out = Some(Extent {
-                        start: pos,
-                        end,
-                        first_word_end: end,
-                    });
-                }
-                Some(e) => {
-                    if pos - e.end > WORD_GAP_EM * size {
-                        in_first_word = false;
-                    }
-                    if in_first_word {
-                        e.first_word_end = end;
-                    }
-                    e.end = e.end.max(end);
-                }
+            let pos = f64::from(g.x) * dir.0 + f64::from(g.y) * dir.1;
+            if let Some(p) = prev_end
+                && pos - p > WORD_GAP_EM * size
+            {
+                gaps.push(pos - p);
             }
+            prev_end = Some(pos + f64::from(g.advance));
         }
-        out
     }
-
-    /// The median space glyph advance in `lines`, else the median gap
-    /// between words, else [`FALLBACK_SPACE_EM`] ems.
-    fn space_width(&self, lines: &[&Line], dir: (f64, f64), size: f64) -> f64 {
-        let mut spaces = Vec::new();
-        let mut gaps = Vec::new();
-        for line in lines {
-            let mut prev_end: Option<f64> = None;
-            for &gref in &line.glyphs {
-                let Some(g) = self.glyph(gref) else { continue };
-                if glyph_text(self.page, gref) == " " {
-                    spaces.push(f64::from(g.advance));
-                    continue;
-                }
-                let pos = f64::from(g.x) * dir.0 + f64::from(g.y) * dir.1;
-                if let Some(p) = prev_end
-                    && pos - p > WORD_GAP_EM * size
-                {
-                    gaps.push(pos - p);
-                }
-                prev_end = Some(pos + f64::from(g.advance));
-            }
-        }
-        median(spaces)
-            .or_else(|| median(gaps))
-            .unwrap_or(FALLBACK_SPACE_EM * size)
-    }
+    median(spaces)
+        .or_else(|| median(gaps))
+        .unwrap_or(FALLBACK_SPACE_EM * size)
 }
 
 fn median(mut v: Vec<f64>) -> Option<f64> {

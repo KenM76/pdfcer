@@ -262,8 +262,8 @@ impl EditableTextModel<'_> {
         if let Some(li) = self.nearest_line(cur_idx, desired_x, up, |l| l.cell == Some(ci)) {
             return Some(li);
         }
-        if let Some(next) = self.adjacent_cell(ci, desired_x, up) {
-            return self.edge_line_of_cell(next, up);
+        if let Some(next) = adjacent_cell(self, ci, desired_x, up) {
+            return edge_line_of_cell(self, next, up);
         }
         let table = self.cells.get(ci)?.table;
         let column = self.lines.get(cur_idx)?.column;
@@ -274,67 +274,72 @@ impl EditableTextModel<'_> {
                     .is_none_or(|c| c.table != table)
         })
     }
+}
 
-    /// The nearest row above (or below) cell `ci` holding a text cell of the
-    /// same table, and in it the cell under `desired_x`, else one sharing
-    /// `ci`'s columns, else the nearest by x.
-    fn adjacent_cell(&self, ci: usize, desired_x: f32, up: bool) -> Option<usize> {
-        let cur = self.cells.get(ci)?;
-        let last_row = self
+/// The nearest row above (or below) cell `ci` holding a text cell of the
+/// same table, and in it the cell under `desired_x`, else one sharing
+/// `ci`'s columns, else the nearest by x.
+fn adjacent_cell(
+    model: &EditableTextModel<'_>,
+    ci: usize,
+    desired_x: f32,
+    up: bool,
+) -> Option<usize> {
+    let cur = model.cells.get(ci)?;
+    let last_row = model
+        .cells
+        .iter()
+        .filter(|c| c.table == cur.table)
+        .map(|c| c.row + c.row_span)
+        .max()
+        .unwrap_or(0);
+    let rows: Vec<usize> = if up {
+        (0..cur.row).rev().collect()
+    } else {
+        (cur.row + cur.row_span..last_row).collect()
+    };
+    let x = f64::from(desired_x);
+    for row in rows {
+        let best = model
             .cells
             .iter()
-            .filter(|c| c.table == cur.table)
-            .map(|c| c.row + c.row_span)
-            .max()
-            .unwrap_or(0);
-        let rows: Vec<usize> = if up {
-            (0..cur.row).rev().collect()
-        } else {
-            (cur.row + cur.row_span..last_row).collect()
-        };
-        let x = f64::from(desired_x);
-        for row in rows {
-            let best = self
-                .cells
-                .iter()
-                .enumerate()
-                .filter(|&(i, c)| {
-                    i != ci && c.table == cur.table && c.covers_row(row) && self.cell_has_text(i)
-                })
-                .min_by(|a, b| {
-                    let key = |c: &CellRegion| {
-                        let dx = x_distance(c.rect, x);
-                        (dx > 0.0, !c.shares_columns(cur), dx)
-                    };
-                    let (ka, kb) = (key(a.1), key(b.1));
-                    (ka.0, ka.1).cmp(&(kb.0, kb.1)).then(ka.2.total_cmp(&kb.2))
-                });
-            if let Some((i, _)) = best {
-                return Some(i);
-            }
-        }
-        None
-    }
-
-    fn cell_has_text(&self, ci: usize) -> bool {
-        self.lines.iter().any(|l| l.cell == Some(ci))
-    }
-
-    /// The bottom line of cell `ci` when arriving from below (`up`), else
-    /// its top line.
-    fn edge_line_of_cell(&self, ci: usize, up: bool) -> Option<usize> {
-        let members = self
-            .lines
-            .iter()
             .enumerate()
-            .filter(|(_, l)| l.cell == Some(ci));
-        if up {
-            members.min_by(|a, b| a.1.baseline_y.total_cmp(&b.1.baseline_y))
-        } else {
-            members.max_by(|a, b| a.1.baseline_y.total_cmp(&b.1.baseline_y))
+            .filter(|&(i, c)| {
+                i != ci && c.table == cur.table && c.covers_row(row) && cell_has_text(model, i)
+            })
+            .min_by(|a, b| {
+                let key = |c: &CellRegion| {
+                    let dx = x_distance(c.rect, x);
+                    (dx > 0.0, !c.shares_columns(cur), dx)
+                };
+                let (ka, kb) = (key(a.1), key(b.1));
+                (ka.0, ka.1).cmp(&(kb.0, kb.1)).then(ka.2.total_cmp(&kb.2))
+            });
+        if let Some((i, _)) = best {
+            return Some(i);
         }
-        .map(|(i, _)| i)
     }
+    None
+}
+
+fn cell_has_text(model: &EditableTextModel<'_>, ci: usize) -> bool {
+    model.lines.iter().any(|l| l.cell == Some(ci))
+}
+
+/// The bottom line of cell `ci` when arriving from below (`up`), else
+/// its top line.
+fn edge_line_of_cell(model: &EditableTextModel<'_>, ci: usize, up: bool) -> Option<usize> {
+    let members = model
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.cell == Some(ci));
+    if up {
+        members.min_by(|a, b| a.1.baseline_y.total_cmp(&b.1.baseline_y))
+    } else {
+        members.max_by(|a, b| a.1.baseline_y.total_cmp(&b.1.baseline_y))
+    }
+    .map(|(i, _)| i)
 }
 
 /// Horizontal distance from `x` to `rect`'s x-range; 0 inside it.
