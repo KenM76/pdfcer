@@ -1,7 +1,7 @@
 crates/pdfcer-3d-annot/src/sound.rs | arithmetic_side_effects | const MAX_SOUND_BYTES
 crates/pdfcer-3d/src/prc/testw.rs | expect_used,indexing_slicing,unwrap_used | impl W
 crates/pdfcer-annot/src/annot.rs | arithmetic_side_effects | mod appearance_kind;
-crates/pdfcer-annot/src/outline.rs | arithmetic_side_effects | const MAX_OUTLINE_ITEMS
+crates/pdfcer-annot/src/outline/mod.rs | arithmetic_side_effects | const MAX_OUTLINE_ITEMS
 crates/pdfcer-annot/src/widget_frame.rs | arithmetic_side_effects | const ANGLE_EPS
 crates/pdfcer-attach/src/doc_metadata/scan.rs | arithmetic_side_effects | const NOT_COMMENTS
 crates/pdfcer-attach/src/read.rs | arithmetic_side_effects | const MAX_ATTACHMENTS

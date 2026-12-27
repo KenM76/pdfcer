@@ -1,5 +1,4 @@
 dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, pdfcer-image-codec/src/jbig2.rs
-file pdfcer-annot/src/annot.rs | 1816
 file pdfcer-attach/src/read.rs | 1738
 file pdfcer-cli/src/annot_edit.rs | 1903
 file pdfcer-cli/src/arg_types.rs | 1771
@@ -98,7 +97,7 @@ file pdfcer-vector/src/decompose.rs | 4325
 file pdfcer-vector/src/edit.rs | 5083
 file pdfcer-vector/src/snap.rs | 942
 fn pdfcer-3d-annot/src/sound.rs::from_wav | 154
-fn pdfcer-annot/src/annot.rs::model_annotation | 232
+fn pdfcer-annot/src/annot/model.rs::model_annotation | 232
 fn pdfcer-annot/src/verbs/flags.rs::set_annotation_open | 96
 fn pdfcer-annot/src/verbs/reorder.rs::reindex_goto_e_targets | 117
 fn pdfcer-annot/src/verbs/reorder.rs::reorder_annotations | 303
