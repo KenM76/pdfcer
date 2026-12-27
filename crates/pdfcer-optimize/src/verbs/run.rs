@@ -5,26 +5,26 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pdfcer_attach::doc_metadata::MetadataItem;
+use pdfcer_attach::doc_metadata::{MetadataItemId, MetadataRemoval, MetadataRemoveOptions};
+use pdfcer_fontsub::font_unembed::UnembedRequest;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::writer::{
     self, RebuildOptions, RebuildReport, SaveOptions, SaveReport, WriteError,
 };
-use pdfcer_session::apply::{self, SessionHost};
+use pdfcer_session::apply;
 use pdfcer_session::history::Command;
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
+use super::apply_steps;
 use super::fold::Fold;
+use super::merge_fragments::FragmentHost;
 use super::{catalog, gate, packs_under, plan, resubset, unembed};
 use super::{discard_items::plan_discard, discard_objects::plan_discard_objects};
 use crate::resubset_plan::claims_pdfa1;
 use crate::space_audit::{self, ObjectSpace};
-use crate::{
-    CleanupPlan, DiscardObject, ObjectDiscard, OptimizeError, OptimizePlan, OptimizeSettings,
-    OptimizedFile,
-};
+use crate::{DiscardObject, OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile};
 
 const PDFA1_PACK_NOTE: &str =
     "object streams not packed: PDF/A-1 forbids them and cross-reference streams";
@@ -34,49 +34,56 @@ const COMPAT_PACK_NOTE: &str =
 
 /// The session verbs an optimize run commits through. Each folds its entries
 /// into the run's [`Fold`] and reports failures as an [`OptimizeError`].
-pub trait OptimizeHost: SessionHost + Sized {
-    /// Commit `plan`'s link, bookmark and named-destination removals;
-    /// returns the objects removed or rewritten.
+pub trait OptimizeHost: FragmentHost {
+    /// Delete the link annotation `id`; the count of objects removed.
     ///
     /// # Errors
     ///
-    /// A removal failed; the clean-up already committed is undone.
-    fn apply_cleanup(
-        &mut self,
-        plan: &CleanupPlan,
-        fold: &mut Fold,
-    ) -> Result<usize, OptimizeError>;
-    /// Remove the user data in `items`; returns how many were removed.
+    /// The reason it could not be deleted.
+    fn delete_link(&mut self, id: ObjId) -> Result<usize, String>;
+    /// Delete the bookmark `id` and its subtree; the count removed.
     ///
     /// # Errors
     ///
-    /// A removal failed.
-    fn apply_discard(
-        &mut self,
-        items: &[MetadataItem],
-        fold: &mut Fold,
-    ) -> Result<usize, OptimizeError>;
-    /// Remove the object kinds in `items`; returns how many were removed.
+    /// The reason it could not be deleted.
+    fn delete_bookmark(&mut self, id: ObjId) -> Result<usize, String>;
+    /// Remove the named destinations `names`; the count removed.
     ///
     /// # Errors
     ///
-    /// A removal failed.
-    fn apply_discard_objects(
-        &mut self,
-        items: &[ObjectDiscard],
-        smooth_tolerance: f64,
-        fold: &mut Fold,
-    ) -> Result<usize, OptimizeError>;
-    /// Unembed the fonts `plan` names; returns how many were unembedded.
+    /// The reason they could not be removed.
+    fn remove_named_destinations(&mut self, names: &[Vec<u8>]) -> Result<usize, String>;
+    /// The catalog's object id, when the document has one.
+    fn catalog_id(&self) -> Option<ObjId>;
+    /// Remove the metadata items `ids`.
     ///
     /// # Errors
     ///
-    /// The unembed failed.
-    fn apply_unembed(
+    /// The reason the whole request failed.
+    fn remove_metadata(
         &mut self,
-        plan: &OptimizePlan,
-        fold: &mut Fold,
-    ) -> Result<usize, OptimizeError>;
+        ids: &[MetadataItemId],
+        options: &MetadataRemoveOptions,
+    ) -> Result<MetadataRemoval, String>;
+    /// Unembed the fonts of `request`: the count unembedded, or `None` when
+    /// the document has none to unembed.
+    ///
+    /// # Errors
+    ///
+    /// The reason the unembed failed.
+    fn unembed_fonts(&mut self, request: &UnembedRequest) -> Result<Option<usize>, String>;
+    /// Flatten the optional-content layer `layer`, keeping its content.
+    ///
+    /// # Errors
+    ///
+    /// The reason it could not be flattened.
+    fn flatten_layer(&mut self, layer: ObjId) -> Result<(), String>;
+    /// Smooth the line work of `page` to `tolerance`.
+    ///
+    /// # Errors
+    ///
+    /// The reason it could not be smoothed.
+    fn smooth_page(&mut self, page: ObjId, tolerance: f64) -> Result<(), String>;
     /// The document as a full rewrite, as `to_full_bytes` writes it.
     ///
     /// # Errors
@@ -158,10 +165,15 @@ pub fn apply_optimize<H: OptimizeHost>(
     unembed::check_unembed_fresh(host.core(), plan)?;
     resubset::check_resubset_fresh(host.core(), plan)?;
     let mut fold = Fold::new(host, CommandKind::Optimize { count: 0 });
-    let removed = host.apply_cleanup(&plan.cleanup, &mut fold)?
-        + host.apply_discard(&plan.discard, &mut fold)?
-        + host.apply_discard_objects(&plan.discard_objects, plan.smooth_tolerance, &mut fold)?
-        + host.apply_unembed(plan, &mut fold)?;
+    let removed = apply_steps::apply_cleanup(host, &plan.cleanup, &mut fold)?
+        + apply_steps::apply_discard(host, &plan.discard, &mut fold)?
+        + apply_steps::apply_discard_objects(
+            host,
+            &plan.discard_objects,
+            plan.smooth_tolerance,
+            &mut fold,
+        )?
+        + apply_steps::apply_unembed(host, plan, &mut fold)?;
     let mut objects = plan::stream_writes(host.core_mut(), &plan.writes);
     match resubset::resubset_writes(host.core_mut(), plan) {
         Ok(writes) => objects.extend(writes),

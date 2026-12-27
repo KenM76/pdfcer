@@ -23,7 +23,7 @@ const MAX_MERGES: usize = 100_000;
 /// The session operations a fragment merge needs beyond [`SessionHost`].
 pub trait FragmentHost: SessionHost + Sized {
     /// The host's edit error.
-    type Error: From<PageTreeError>;
+    type Error: From<PageTreeError> + std::fmt::Display;
 
     /// The pages as the session now has them.
     ///
