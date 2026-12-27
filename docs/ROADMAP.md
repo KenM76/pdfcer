@@ -116,6 +116,16 @@ wherever it appears.*
 
 ## Shipped
 
+### `v0.203.0` PUBLISHED, 2026-12-27 (2027th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.203.0` is on `3eab0450de1511715836f5089fd09b0b7638bc34` (memory-only commit "memory: speed-mode crating preference" on the 2026th filing `df0e26e4` and bump `cc10079355228aafa26b3e48c3d29781c14ace5f`), contained in `origin/main`. **CI:** success at `3eab0450`.
+- **Carries** (`v0.202.0..v0.203.0`): `Pass 960.0`, `961.x` (as filed), `962.0` (PDF Arena adapter), `962.1` (three hangs), `962.2` (conformance). Merged-tree tests: model 483+39+33, render 547+731+41. Arena conformance 91/94; hostile corpus 70/70 ok.
+- **Portable:** `D:\builds\pdfcer-20261227-0729-cc10079`; the binary reports revision `v0.202.0-53-gdf0e26e4`. Fresh-folder smoke: `--version` 0.203.0; `inspect`, `rotate --degrees 90` and `render-page` on `fixtures/synthetic/cmyk-variants/v0.pdf` exit 0.
+- **GitHub release** "pdfcer 0.203.0": 8 assets, `gh-release.py` PASS: `pdfcer-v0.203.0-windows-x64.zip` (35,644,986 B) + `.sha256`; the three OCR add-ons + `.sha256` reused byte-identical (sha256 verified) from `v0.202.0`.
+- **OneDrive:** `pdfcer2` = 0.203.0 (was 0.201.0); its `pdfcer.exe` reports 0.203.0. `pdfcer1` = 0.202.0 kept as previous. The next release writes `pdfcer1`.
+- **`verify-release.py`:** all ok except the two CI checks, run before CI finished and since green.
+- **crates.io: NOT published**, per decision 231. `FEATURES.md`: no change. No release in flight. Reply to pdfcer-gui `G357` updated with the 0.203.0 results (still PARTIAL: public arena submission awaits the operator).
+
 ### Pass 962.2 — arena conformance: embedded CID CMaps, vertical writing, `/BM` array, shading `/Background`, degenerate-subpath caps — SHIPPED merge `e14caa9933bd71f76356321222a0481dcf7f1fd4`, on p946, 2026-12-27 (2025th filing; from `Pass 962.0`, request `G357`; `pdfcer-render` only)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Not yet pushed at filing. Tests: crate tests green per worker and on the merged tree (model 483+39+33, render 547+731+41); arena 91/94, hostile 70/70 ok. No decision minted.
@@ -205,7 +215,7 @@ Engineer-reported; this role checked no git, CI or backup state (no shell). Open
 - **Gates (engineer-reported):** clippy (workspace, all targets, all features), wasm32 check of the three crates, rustfmt, code-structure (baseline only lowered), public-fns-documented, engine-lint-policy, crate-layering, cross-cutting, forwarders, core-api-verbs, suite-name-absent: all green. `docs/core-api` updated in `10d286ac`.
 - **Delivered:** core library. CLI: the existing `fill-field` disclosure (`crates/pdfcer-cli/src/fields_fill.rs`) calls the scan and now reports unreadable revisions it missed; no new flag. GUI not touched. `FEATURES.md` row "Find AND purge password-field values" updated; boxes unchanged. `xc: none "read-only query, no ObjectKind x Op cell"`.
 
-### `v0.202.0` PUBLISHED, 2026-12-26 (2015th filing); the latest release
+### `v0.202.0` PUBLISHED, 2026-12-26 (2015th filing); superseded as latest by `v0.203.0` (2027th filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.202.0` is on `37d72782` (the 2014th filing; bump `f68ebede`), contained in `origin/main`. **CI:** success at `37d72782`.
 - **Carries** (`v0.201.0..v0.202.0`): `Pass 955.0`, `956.0` (pdfcraft `X191`), and the facade moves `945.5`, `946.0`-`946.3`, `951.0`-`954.0`. `pdfcer-core` is about 8,850 production lines (about 14,100 at `v0.201.0`).
@@ -1167,7 +1177,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2026th filing; NEWEST): `v0.203.0` RELEASE IN PROGRESS.** Bump commit `cc10079355228aafa26b3e48c3d29781c14ace5f` ("chore: bump version to 0.203.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on `b94cfe2e3bb76c3744d6a6ebbb6806a232ae5771`, which is pushed to `main` (carries `Pass 962.1` and `962.2`, filed in the 2025th filing at `9b11bcb5`, plus the xc-tag fix `b94cfe2e`). Contents vs `v0.202.0`: `Pass 960.x` / `961.x` crating, `962.0` PDF Arena adapter, `962.1` three arena render hangs, `962.2` arena conformance. Merged-tree results (engineer-reported): model 483+39+33, render 547+731+41 tests green; arena conformance 91/94, hostile corpus 70/70 open with no hang. Plan: package, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` = 0.202.0 stays). Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell). Edited: `ROADMAP.md` (this head), `NEXT_SESSION.md`, `SESSION_LOG.md`; `FEATURES.md` no change. Everything in the next paragraph still stands except "no release in flight".
+> **Head (2027th filing; NEWEST): `v0.203.0` PUBLISHED (see Shipped); no release in flight; the paragraph below is the superseded 2026th-filing head.** **Head (2026th filing): `v0.203.0` RELEASE IN PROGRESS.** Bump commit `cc10079355228aafa26b3e48c3d29781c14ace5f` ("chore: bump version to 0.203.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on `b94cfe2e3bb76c3744d6a6ebbb6806a232ae5771`, which is pushed to `main` (carries `Pass 962.1` and `962.2`, filed in the 2025th filing at `9b11bcb5`, plus the xc-tag fix `b94cfe2e`). Contents vs `v0.202.0`: `Pass 960.x` / `961.x` crating, `962.0` PDF Arena adapter, `962.1` three arena render hangs, `962.2` arena conformance. Merged-tree results (engineer-reported): model 483+39+33, render 547+731+41 tests green; arena conformance 91/94, hostile corpus 70/70 open with no hang. Plan: package, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` = 0.202.0 stays). Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell). Edited: `ROADMAP.md` (this head), `NEXT_SESSION.md`, `SESSION_LOG.md`; `FEATURES.md` no change. Everything in the next paragraph still stands except "no release in flight".
 >
 > **Head (2025th filing): `Pass 962.1` and `Pass 962.2` SHIPPED (merges `8f087c4b0fa57a8d72e955c97792e329f4de901e`, `e14caa9933bd71f76356321222a0481dcf7f1fd4`; on p946, not yet pushed at filing); `Pass 962.3` queued (remaining arena conformance and a clip-mask speed item); in flight: none from this arc; `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies. Submitting an entry to the arena awaits Ken's explicit go-ahead.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.4`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 

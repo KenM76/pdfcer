@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2027th filing) — `v0.203.0` PUBLISHED
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Annotated tag `v0.203.0` on `3eab0450de1511715836f5089fd09b0b7638bc34`, in `origin/main`, CI success. Carries `960.0`, `961.x`, `962.0`, `962.1`, `962.2`. Arena 91/94, hostile 70/70.
+- Portable `D:\builds\pdfcer-20261227-0729-cc10079`; fresh-folder smoke passed. GitHub release 8 assets (zip 35,644,986 B; OCR add-ons reused from `v0.202.0`), `gh-release.py` PASS. OneDrive `pdfcer2` = 0.203.0, `pdfcer1` = 0.202.0; next release writes `pdfcer1`. crates.io not published (decision 231).
+- Edited: `ROADMAP.md` (new Shipped section, head note, `v0.202.0` no longer latest), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 238). No release in flight.
+
 ## 2026-12-27 (2026th filing) — `v0.203.0` release in progress: version bump `cc100793`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
