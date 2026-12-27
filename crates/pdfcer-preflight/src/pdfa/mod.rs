@@ -23,6 +23,7 @@ mod tests;
 mod xmp;
 
 use crate::claim::{PdfaClaim, detect_pdfa};
+use crate::clause::with_clause;
 use pdfcer_model::PdfVersion;
 use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
@@ -351,12 +352,6 @@ impl Ctx<'_> {
             });
         }
     }
-}
-
-/// `message` with `(clause)` before its final full stop.
-fn with_clause(message: &str, clause: &str) -> String {
-    let body = message.strip_suffix('.').unwrap_or(message);
-    format!("{body} ({clause}).")
 }
 
 /// The document-level part of a PDF/A rule: its coverage notes, and the

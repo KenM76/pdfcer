@@ -16,6 +16,7 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
+use crate::clause::with_clause;
 use pdfcer_model::PdfVersion;
 use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
@@ -382,12 +383,6 @@ impl Ctx<'_> {
             });
         }
     }
-}
-
-/// `message` with `(clause)` before its final full stop.
-fn with_clause(message: &str, clause: &str) -> String {
-    let body = message.strip_suffix('.').unwrap_or(message);
-    format!("{body} ({clause}).")
 }
 
 /// The document-level part of a PDF/X rule.

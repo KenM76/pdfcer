@@ -32,6 +32,7 @@
 
 mod checks;
 pub mod claim;
+mod clause;
 mod cos;
 mod coverage;
 mod fixup;
