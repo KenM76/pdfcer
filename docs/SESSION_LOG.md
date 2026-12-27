@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-26 (2019th filing) — `Pass 958.0` shipped; `Pass 959.0` filed OPEN
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 958.0` SHIPPED: `59b40320` (branch `p958` from `73ffa47a`), merge on p946 after `1a2a3c41`. 17 verbs (13 listed + `info_entries`, `inks`, `alias_ink`, `fork_for_print`) moved to `text()`/`text_mut()`, `output()`/`output_mut()`, `revision()`, `preflight_mut()`; old methods stay deprecated forwarders (`since 0.203.0`) until the GUI replies. No new accessor pair (no budget room; `PreflightMut` cannot host print-ready verbs).
+- 7,836 tests passed, 0 failed, 14 ignored; clippy, rustdoc, rustfmt, nine Python gates green. CLI A/B 341 comparisons (14 cases x 54 fixtures) identical; OCR-layer verbs not A/B-covered. GUI note `note_X166_pass958_verbs_onto_handles.md` filed.
+- **Finding (decision 236):** 49 inherent methods is unreachable by verb moves: 142 after `947.x` (61 public + 81 private; baseline 159 -> 142). The structure gate also stops counting at a file's first `#[cfg(test)]`, hiding `text()` / `text_mut()`. Filed as `Pass 959.0` OPEN.
+- Edited: `ROADMAP.md` (head, Shipped, Next up), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 237; next Pass `960.0`).
+
+**For next session:** `959.0` (helpers off the inherent impl; gate fix); `947.x` still waits on GUI replies.
+
 ## 2026-12-26 (2018th filing) — `Pass 958.0` filed OPEN (decision 236 facade thinning)
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**

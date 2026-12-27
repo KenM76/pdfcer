@@ -116,6 +116,21 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 958.0 — 17 live inherent verbs leave `EditSession` for feature handles — SHIPPED commit `59b40320` (branch `p958` from `73ffa47a`), merge on p946 after `1a2a3c41`, 2026-12-26 (2019th filing; decision 236 item 2; core + cli, behaviour-neutral)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2018th filing. No decision minted; the finding below bears on decision 236.
+- **Moved (13 listed + 4 siblings: `info_entries`, `inks`, `alias_ink`, `fork_for_print`):**
+  - `text_mut()`: `add_ocr_layer`, `remove_ocr_layer` (bodies in `pdfcer-text-edit`); `text()`: `find_ocr_layers`. `OcrPageLayer` moved to `pdfcer_ocr::layer`; the old core path re-exports.
+  - `output_mut()`: `set_info_field`, `set_info_entry` (beside `set_display_doc_title`, which already writes `/Info /Title` + `dc:title`), `convert_colours`, `flatten_transparency`, `alias_ink`, `spot_to_process`, `decorate_for_print`. `output()`: `inks`, `fork_for_print`, `decorated_for_print`, `to_print_ready_bytes`, `to_print_ready_bytes_with_layers`.
+  - `revision()`: `info_entries`. `preflight_mut()` (`pdfcer-preflight`, generic over `HairlineFixHost`): `fix_hairlines`.
+- **No new accessor pair:** no budget room, and `PreflightMut` cannot host the print-ready verbs (`pdfcer-print-ready` depends on `pdfcer-preflight`).
+- **Old methods:** stay `#[deprecated(since = "0.203.0", ...; forwarder: gui)]` forwarders until the GUI replies (`947.x`). CLI callers moved.
+- **Tests:** 7,836 passed, 0 failed, 14 ignored (core, cli, ocr, text-edit, preflight, render, emf). `cargo check --workspace --all-targets --all-features` zero warnings; clippy `-D warnings` clean; rustdoc broken-intra-doc-links denied, clean for core / preflight / text-edit / ocr (8 broken `Self::` links fixed in `print_decoration.rs`); rustfmt clean; nine Python gates green.
+- **CLI A/B** (binary at `73ffa47a` vs HEAD): 14 cases x 54 fixtures = 341 comparisons, all identical. The OCR-layer verbs are not A/B-covered (needs models); core tests only.
+- **Docs / GUI:** `docs/core-api/02-editing-and-saving.md` §1.45 added. Migration note: `D:\Dev\FeatureRequests\pdfcer-gui\note_X166_pass958_verbs_onto_handles.md`.
+- **FINDING (affects decision 236):** "at most 49 inherent methods" is not reachable by verb moves alone. Before `958.0` the type already had about 61 non-deprecated public methods (about 45 accessors + 16 kernel verbs) plus 81 private; the gate counts private ones. After `947.x` deletes the 115 forwarders: 142 inherent methods (61 + 81). `EditSession` baseline lowered 159 -> 142 in `59b40320`. Reaching 50 needs private helpers off the inherent impl and the accessor count revisited. **Gate blind spot:** the structure gate stops counting at a file's first `#[cfg(test)]` line, so `text()` / `text_mut()` (after one) are invisible to it. Both filed as `Pass 959.0` (Next up).
+- **Delivered:** core + cli. `FEATURES.md`: no row edited. `xc: none "receiver change only, behaviour-neutral"`.
+
 ### Pass 957.0 — the stored-password scan never reports "clean" when it could not read what it was asked about — SHIPPED commits `34523ac7` + `10d286ac`, merged `957ee6ac`, 2026-12-26 (2017th filing; pdfcraft `X189` + `X190`; correctness)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2016th filing. No decision minted.
@@ -1088,24 +1103,18 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2018th filing; NEWEST): `Pass 958.0` filed OPEN, IN FLIGHT on branch `p958` (worker, from `73ffa47a`); `Pass 957.0` SHIPPED (merge `957ee6ac`); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `959.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2019th filing; NEWEST): `Pass 958.0` SHIPPED (commit `59b40320`, merge on p946 after `1a2a3c41`); in flight: none; `Pass 959.0` filed OPEN (below); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `960.0`; decision `237`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 
-### Pass 958.0 — the last live inherent verbs leave `EditSession` for feature handles (decision 236 item 2; OPEN, 2018th filing; core + cli, behaviour-neutral)
+### Pass 959.0 — `EditSession` private helpers move off the inherent impl; fix the structure gate's `#[cfg(test)]` blind spot (decision 236 follow-up; OPEN, 2019th filing; core, behaviour-neutral)
 
-Operator, Ken, 2026-12-25 (speed mode): bigger, less-checked batches; merge-time gates and redaction care stay. Worker on branch `p958` from `73ffa47a`. Grep-checked: `958.0` unused before filing.
+Opened by the `958.0` finding (see its Shipped entry): decision 236's "at most 49 inherent methods" is not reachable by verb moves alone. Grep-checked: `959.0` unused before filing.
 
-- **Scope (receiver change only):**
-  - **OCR layer, 3 verbs:** `add_ocr_layer`, `find_ocr_layers`, `remove_ocr_layer` move onto `text_mut()` / `text()` (decision 236 item 2).
-  - **Info dictionary, 2 verbs:** `set_info_field`, `set_info_entry` move onto an existing handle; the worker chooses the handle and justifies it in the commit message.
-  - **Prepress, 8 verbs:** `convert_colours`, `flatten_transparency`, `fix_hairlines`, `spot_to_process`, `decorate_for_print`, `decorated_for_print`, `to_print_ready_bytes`, `to_print_ready_bytes_with_layers` move onto a handle backed by `pdfcer-prepress` / `pdfcer-print-ready` / `pdfcer-ink`. A NEW accessor pair is added only if the 49-method `EditSession` budget still holds after `947.x`; otherwise the worker picks an existing handle and says why.
-  - **Stay on `EditSession`:** `to_incremental_bytes`, `to_full_bytes`.
-- **Old methods:** stay as `#[deprecated]` forwarders until the GUI replies (`947.x`); not deleted here. CLI callers move to the new paths.
-- **GUI:** migration note goes to `D:\Dev\FeatureRequests\pdfcer-gui\` BEFORE the merge is pushed (same convention as `X166`).
-- **API effect:** additive plus deprecations; no `EditError` change; undo unchanged.
-- **Accept when:** CLI A/B byte-identical; public-API diff is additions plus `#[deprecated]` only; `error_variant_identity` still passes; `check-crate-layering.py` reports no new edge (or the one new edge is named); wasm32 `cargo check` on core and render; `cargo tree -p pdfcer-core` / `-p pdfcer-render` show no GUI deps; full gates green.
-- **Cross-cutting:** `xc: none "receiver change only, behaviour-neutral"`. `FEATURES.md`: no box changes.
+- **Why:** after `947.x` deletes the 115 deprecated forwarders `EditSession` will have 142 inherent methods (61 public: about 45 accessors + 16 kernel verbs; 81 private). The structure gate counts private methods. Baseline is 142 (lowered 159 -> 142 in `59b40320`).
+- **Scope:** (1) private helpers move off the inherent impl to free functions or the domain `*Host` impls; (2) revisit the accessor count (about 45); (3) fix `tools/check-code-structure.py`: it stops counting at a file's first `#[cfg(test)]` line, so `text()` / `text_mut()` (after one) are invisible to it.
+- **Accept when:** `EditSession` at or under 50 inherent methods by the gate's own count, with the gate's blind spot fixed so the count is honest; `edit_session_method_budget` then set to 49; A/B identical; no public-API change beyond what `947.x` already plans.
+- **Cross-cutting:** `xc: none "internal move, behaviour-neutral"`. `FEATURES.md`: no box changes.
 
 
 ### Pass 945.x scope reference (shared by `945.3`-`945.5`; all shipped)
