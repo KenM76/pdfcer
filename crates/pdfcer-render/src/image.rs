@@ -153,6 +153,8 @@ use crate::font::RenderPolicy;
 use crate::gstate::Rgb;
 use crate::mask::{self, AlphaPlane};
 
+mod fine_mask;
+
 /// Where an image came from, which decides §8.9.7's stricter rules.
 ///
 /// An inline image may not use `JBIG2Decode` (§7.4.7 states it
@@ -896,24 +898,30 @@ pub(crate) fn decode_cancellable(
         &mut notes,
         &poll,
     );
-    drop_resampled_matte(&mut tr, (width, height), &mut notes);
+    fine_mask::drop_resampled_matte(&mut tr, (width, height), &mut notes);
     check_cancel(cancel)?;
 
-    decode_sampled(
-        doc,
-        dict,
-        &coded,
-        width,
-        height,
-        resources,
-        notes,
-        tr.alpha.as_ref(),
-        tr.colour_key,
-        tr.matte.as_deref(),
-        policy,
-        icc,
-        cancel,
-    )
+    let sampled = |notes: ImageNotes, tr: &Transparency<'_>| {
+        decode_sampled(
+            doc,
+            dict,
+            &coded,
+            width,
+            height,
+            resources,
+            notes,
+            tr.alpha.as_ref(),
+            tr.colour_key,
+            tr.matte.as_deref(),
+            policy,
+            icc,
+            cancel,
+        )
+    };
+    if let Some(fine) = fine_mask::decode(&tr, (width, height), policy, &notes, sampled)? {
+        return Ok(fine);
+    }
+    sampled(notes, &tr)
 }
 
 /// [`ImageError::Cancelled`] once `cancel` is set.
@@ -935,25 +943,6 @@ fn codec_notes(coded: &CodedImage) -> ImageNotes {
         jxl_nonstandard: coded.notes.jxl_nonstandard,
         lzw_framing_anomalies: coded.notes.lzw_framing_anomalies,
         ..ImageNotes::default()
-    }
-}
-
-/// Note a mask whose size differs from the image's, and drop its `/Matte`.
-///
-/// Table 145's `Width` row: with a `Matte` entry the mask "shall be the same
-/// as the `Width` value of the parent image". A mismatched `/Matte` mask is
-/// therefore non-conformant, and un-premultiplying with a resampled alpha
-/// would divide each sample by an alpha that is not its own. The ALPHA is
-/// still honoured; only the colour correction is dropped, by name.
-fn drop_resampled_matte(tr: &mut Transparency<'_>, size: (u32, u32), notes: &mut ImageNotes) {
-    if let Some(plane) = &tr.alpha
-        && plane.dimensions() != size
-    {
-        notes.mask_resampled = true;
-        if tr.matte.is_some() {
-            tr.matte = None;
-            notes.matte_not_undone = Some("matte/dimension-mismatch");
-        }
     }
 }
 

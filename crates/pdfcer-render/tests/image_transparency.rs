@@ -191,7 +191,14 @@ fn a_larger_smask_is_point_sampled_at_texel_centres() {
     // take sample 2i instead and render all four bands at alpha 9.
     let page = render("smask-large.pdf");
     assert_alphas(&page, [0, 85, 170, 255], "8x1 /SMask over a 4x1 base");
-    assert_eq!(page.diagnostics.masks_resampled, 1);
+    // §11.6.5.3: the finer mask keeps its own resolution, so the decoys
+    // (mask samples 0, 2, 4, 6 over device x 10–20, 30–40, …) show too,
+    // and nothing was resampled.
+    for x in [15, 35, 55, 75] {
+        let got = alpha_at(&page, x, 20);
+        assert!(got.abs_diff(9) <= 2, "decoy at x={x}: alpha {got}");
+    }
+    assert_eq!(page.diagnostics.masks_resampled, 0);
 }
 
 #[test]

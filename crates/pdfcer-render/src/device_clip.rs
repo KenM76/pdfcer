@@ -491,7 +491,8 @@ fn clip_edge(poly: &[P], win: Window, edge: u8) -> Vec<P> {
 /// hairline, which inks one pixel per major-axis step, so a diagonal or a
 /// curve gets up to 1/√2 of the ink per unit length that an axis-aligned
 /// run gets. A filled outline inks every direction by area.
-/// `PathStroker` ignores `Stroke::dash`, so the dash is applied here.
+/// `PathStroker` ignores `Stroke::dash`, so the dash is applied here, and
+/// bevels every near-reversal, so [`crate::miter_tip`] restores those miters.
 pub(crate) fn stroke_outline(path: &Path, stroke: &Stroke, ts: Transform) -> Option<Path> {
     let res = PathStroker::compute_resolution_scale(&ts);
     let dashed = match &stroke.dash {
@@ -504,7 +505,10 @@ pub(crate) fn stroke_outline(path: &Path, stroke: &Stroke, ts: Transform) -> Opt
         // A zero-width stroke is a one-pixel hairline in device space.
         solid.width = 1.0 / res;
     }
-    dashed.stroke(&solid, res)
+    let outline = dashed.stroke(&solid, res)?;
+    Some(crate::miter_tip::add_reversal_miters(
+        &dashed, outline, &solid,
+    ))
 }
 
 /// `fill_path` / `stroke_path` that pre-clip out-of-range geometry.
@@ -590,15 +594,43 @@ impl FitPaint for Pixmap {
 
 /// [`Mask::fill_path`] through [`fit`].
 pub(crate) trait FitMask {
-    /// See [`FitMask`].
-    fn fill_path_fit(&mut self, path: &Path, rule: FillRule, anti_alias: bool, ts: Transform);
+    /// See [`FitMask`]. Returns the device rectangle `(x0, y0, x1, y1)`,
+    /// end-exclusive, outside which no sample was written (empty when
+    /// nothing reached the mask).
+    fn fill_path_fit(
+        &mut self,
+        path: &Path,
+        rule: FillRule,
+        anti_alias: bool,
+        ts: Transform,
+    ) -> (u32, u32, u32, u32);
 }
 
 impl FitMask for Mask {
-    fn fill_path_fit(&mut self, path: &Path, rule: FillRule, anti_alias: bool, ts: Transform) {
-        match fit(path, ts, self.width(), self.height()) {
-            Fit::Device(p) => self.fill_path(&p, rule, anti_alias, Transform::identity()),
-            Fit::Nothing => {}
+    fn fill_path_fit(
+        &mut self,
+        path: &Path,
+        rule: FillRule,
+        anti_alias: bool,
+        ts: Transform,
+    ) -> (u32, u32, u32, u32) {
+        let (w, h) = (self.width(), self.height());
+        match fit(path, ts, w, h) {
+            Fit::Device(p) => {
+                self.fill_path(&p, rule, anti_alias, Transform::identity());
+                // One pixel of margin past the rounded-out bounds covers
+                // anti-aliased coverage of a partially covered edge pixel.
+                let b = p.bounds();
+                let lo = |v: f32, max: u32| ((v.floor() - 1.0).max(0.0) as u32).min(max);
+                let hi = |v: f32, max: u32| ((v.ceil() + 1.0).max(0.0) as u32).min(max);
+                (
+                    lo(b.left(), w),
+                    lo(b.top(), h),
+                    hi(b.right(), w),
+                    hi(b.bottom(), h),
+                )
+            }
+            Fit::Nothing => (0, 0, 0, 0),
         }
     }
 }

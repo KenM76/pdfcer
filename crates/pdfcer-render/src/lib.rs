@@ -179,6 +179,7 @@ pub mod cid_cmap;
 /// own docs for the census that justified it.
 mod clip_band;
 pub(crate) mod clip_cache;
+pub(crate) mod clip_pool;
 pub(crate) mod cmyk_buffer;
 pub(crate) mod cmyk_paint;
 pub mod color;
@@ -209,6 +210,7 @@ pub mod mask;
 mod mask_source;
 pub mod mesh;
 pub(crate) mod minify;
+mod miter_tip;
 pub mod overprint;
 mod overprint_preview;
 pub mod page_budget;

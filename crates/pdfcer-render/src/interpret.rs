@@ -124,9 +124,11 @@ use crate::device_clip::{FitMask, FitPaint};
 mod clip_rect;
 mod coverage;
 mod degenerate;
+mod fill_stroke;
 mod shading_record;
 mod soft_mask;
 mod tiling;
+mod traced;
 mod windows;
 
 use std::collections::{BTreeMap, HashMap};
@@ -9675,27 +9677,7 @@ impl<'a> Interpreter<'a> {
         // `trace_paths`), before painting, using the SAME `path`/`ctm` the
         // renderer is about to draw. `None` in ordinary rendering.
         if let Some(trace) = self.trace.as_mut() {
-            let mut nodes = Vec::new();
-            for seg in path.segments() {
-                nodes.push(match seg {
-                    tiny_skia::PathSegment::MoveTo(p) => TracedNode::Move(p.x, p.y),
-                    tiny_skia::PathSegment::LineTo(p) => TracedNode::Line(p.x, p.y),
-                    tiny_skia::PathSegment::CubicTo(a, b, c) => {
-                        TracedNode::Cubic(a.x, a.y, b.x, b.y, c.x, c.y)
-                    }
-                    // A PDF content stream never emits a quadratic; if a
-                    // future path source ever did, lower it to its
-                    // endpoint so the anchor cross-check still holds.
-                    tiny_skia::PathSegment::QuadTo(_, p) => TracedNode::Line(p.x, p.y),
-                    tiny_skia::PathSegment::Close => TracedNode::Close,
-                });
-            }
-            trace.push(TracedPath {
-                nodes,
-                ctm,
-                fill,
-                stroke,
-            });
+            trace.push(traced::traced_path(&path, ctm, fill, stroke));
         }
 
         let (path, stroke) = degenerate::strokable(path, stroke, self.gs.current.line_cap);
@@ -9783,6 +9765,8 @@ impl<'a> Interpreter<'a> {
         let mut overprint_stroke_pending = false;
         // Deferred to after the `clip` borrow ends — see below.
         let mut pattern_fill: Option<FillRule> = None;
+        // §11.7.4.4: a translucent or blending `B` is one knockout object.
+        let mut stroke_done = false;
         if !skip_paint
             && fill
             && let Some(rule) = fill_rule
@@ -9802,7 +9786,14 @@ impl<'a> Interpreter<'a> {
                         self.gs.current.fill_alpha,
                         self.gs.current.blend_mode,
                     );
-                    canvas.fill(&path, &paint, rule, ctm, clip);
+                    if stroke && !overprint_stroke {
+                        stroke_done = fill_stroke::knockout_pair(
+                            self, canvas, &path, &paint, rule, ctm, clip,
+                        );
+                    }
+                    if !stroke_done {
+                        canvas.fill(&path, &paint, rule, ctm, clip);
+                    }
                 }
             } else {
                 // `paints` is false for a Pattern space as well as for
@@ -9817,7 +9808,7 @@ impl<'a> Interpreter<'a> {
         // A solid stroke over a pattern fill waits for the deferred fill
         // (Table 60: `B` fills, then strokes).
         let mut solid_stroke_after_pattern = false;
-        if !skip_paint && stroke && self.color.paints(true) {
+        if !skip_paint && stroke && !stroke_done && self.color.paints(true) {
             if overprint_stroke {
                 overprint_stroke_pending = true;
             } else if nonsep.is_some() {
@@ -10114,11 +10105,11 @@ fn intersect_clip(
 
     let timed = crate::profile::timing_enabled();
     let t0 = timed.then(std::time::Instant::now);
-    let Some(mut mask) = Mask::new(canvas.width(), canvas.height()) else {
+    let Some(mut mask) = cache.pool.take(canvas.width(), canvas.height()) else {
         return;
     };
     let t1 = timed.then(std::time::Instant::now);
-    mask.fill_path_fit(path, rule, anti_alias, ctm);
+    let dirty = mask.fill_path_fit(path, rule, anti_alias, ctm);
     let t2 = timed.then(std::time::Instant::now);
     if let Some(old) = &state.clip {
         // Multiply ONLY inside the new path's device-space bounds.
@@ -10183,14 +10174,7 @@ fn intersect_clip(
             }
         }
     }
-    if let (Some(t0), Some(t1), Some(t2)) = (t0, t1, t2) {
-        let t3 = std::time::Instant::now();
-        crate::profile::note_clip_phases(
-            (t1 - t0).as_nanos() as u64,
-            (t2 - t1).as_nanos() as u64,
-            (t3 - t2).as_nanos() as u64,
-        );
-    }
+    crate::clip_pool::note_phases(t0, t1, t2);
     // Maintain the bbox alongside the mask. `state` is the live graphics
     // state, so `q`/`Q` carry this exactly as they carry the mask — see
     // `GraphicsState::clip_bbox` for why anywhere else is wrong.
@@ -10209,6 +10193,8 @@ fn intersect_clip(
         crate::profile::note_clip(indiv, accum_area);
     }
     let built = std::sync::Arc::new(mask);
+    // The multiply only lowers samples, so `dirty` still bounds the result.
+    cache.pool.keep(&built, dirty);
     // Cached AFTER intersection, keyed on what was intersected WITH, so
     // a hit can hand back this exact `Arc` rather than rebuilding and
     // re-multiplying. `incoming` was cloned before `state.clip` was
