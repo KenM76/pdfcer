@@ -64,7 +64,6 @@ file pdfcer-render/src/shading.rs | 2348
 file pdfcer-render/src/svg.rs | 1223
 file pdfcer-render/src/text.rs | 1430
 file pdfcer-session/src/kind/command.rs | 1139
-file pdfcer-settings/src/lib.rs | 2453
 file pdfcer-settings/src/presets.rs | 947
 file pdfcer-sign/src/sign/apply.rs | 842
 file pdfcer-sign/src/sign/digital_id.rs | 829
@@ -357,8 +356,8 @@ fn pdfcer-render/src/shading.rs::load | 278
 fn pdfcer-render/src/svg.rs::write_fill | 184
 fn pdfcer-render/src/text.rs::load_composite | 87
 fn pdfcer-render/src/text.rs::load_simple | 85
-fn pdfcer-settings/src/lib.rs::apply | 381
-fn pdfcer-settings/src/lib.rs::write_to_string | 566
+fn pdfcer-settings/src/parse.rs::apply | 381
+fn pdfcer-settings/src/write.rs::write_to_string | 566
 fn pdfcer-settings/src/presets.rs::disclosures | 98
 fn pdfcer-settings/src/presets.rs::entries_for | 231
 fn pdfcer-sign/src/sign/apply.rs::check_seed_value | 221
