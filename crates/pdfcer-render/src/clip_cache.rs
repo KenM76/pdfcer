@@ -125,6 +125,8 @@ struct Entry {
 pub(crate) struct ClipCache {
     entries: Vec<Entry>,
     clock: u64,
+    /// Storage for the masks a miss builds.
+    pub(crate) pool: crate::clip_pool::MaskPool,
 }
 
 impl ClipCache {
@@ -132,6 +134,7 @@ impl ClipCache {
         Self {
             entries: Vec::new(),
             clock: 0,
+            pool: crate::clip_pool::MaskPool::default(),
         }
     }
 

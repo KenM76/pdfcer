@@ -10105,11 +10105,11 @@ fn intersect_clip(
 
     let timed = crate::profile::timing_enabled();
     let t0 = timed.then(std::time::Instant::now);
-    let Some(mut mask) = Mask::new(canvas.width(), canvas.height()) else {
+    let Some(mut mask) = cache.pool.take(canvas.width(), canvas.height()) else {
         return;
     };
     let t1 = timed.then(std::time::Instant::now);
-    mask.fill_path_fit(path, rule, anti_alias, ctm);
+    let dirty = mask.fill_path_fit(path, rule, anti_alias, ctm);
     let t2 = timed.then(std::time::Instant::now);
     if let Some(old) = &state.clip {
         // Multiply ONLY inside the new path's device-space bounds.
@@ -10174,14 +10174,7 @@ fn intersect_clip(
             }
         }
     }
-    if let (Some(t0), Some(t1), Some(t2)) = (t0, t1, t2) {
-        let t3 = std::time::Instant::now();
-        crate::profile::note_clip_phases(
-            (t1 - t0).as_nanos() as u64,
-            (t2 - t1).as_nanos() as u64,
-            (t3 - t2).as_nanos() as u64,
-        );
-    }
+    crate::clip_pool::note_phases(t0, t1, t2);
     // Maintain the bbox alongside the mask. `state` is the live graphics
     // state, so `q`/`Q` carry this exactly as they carry the mask — see
     // `GraphicsState::clip_bbox` for why anywhere else is wrong.
@@ -10200,6 +10193,8 @@ fn intersect_clip(
         crate::profile::note_clip(indiv, accum_area);
     }
     let built = std::sync::Arc::new(mask);
+    // The multiply only lowers samples, so `dirty` still bounds the result.
+    cache.pool.keep(&built, dirty);
     // Cached AFTER intersection, keyed on what was intersected WITH, so
     // a hit can hand back this exact `Arc` rather than rebuilding and
     // re-multiplying. `incoming` was cloned before `state.clip` was
