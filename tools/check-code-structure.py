@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Structure gate: long functions, long files, god types, copy-pasted helpers.
 
-Measures PRODUCTION Rust code only (everything before a file's first
-`#[cfg(test)]`; with `--past-tests`, everything outside test-only items,
-which are skipped to their closing brace, and files loaded only through a
-test-only `mod x;`; files under `tests/`, `benches/`, `fuzz/` and `examples/`
+Measures PRODUCTION Rust code only (everything outside test-only items,
+which are skipped to their closing brace, and outside files loaded only
+through a test-only `mod x;`; files under `tests/`, `benches/`, `fuzz/` and `examples/`
 are skipped):
 
 * `fn`   -- a function longer than MAX_FN_LINES lines;
@@ -48,20 +47,6 @@ IMPL_RE = re.compile(r"^(\s*)impl(?:<[^{]*?>)?\s+([A-Z]\w*)(?:<[^{]*>)?\s*\{\s*$
 
 
 TEST_ATTR = ("#[cfg(test)]", "#[cfg(all(test,")
-
-
-def lines_before_first_test(text: str) -> list[str]:
-    """The default measure: everything before a file's first test-only line.
-
-    Blind to production code after a mid-file `#[cfg(test)]` item; kept as the
-    default because `--past-tests` reveals debt the ratchet cannot admit
-    (Pass 959.0 report). Flip the default once that debt is filed and paid.
-    """
-    lines = text.split("\n")
-    for i, line in enumerate(lines):
-        if line.strip().startswith("#[cfg(test)]"):
-            return lines[:i]
-    return lines
 
 
 def production_lines(text: str) -> list[str]:
@@ -218,19 +203,19 @@ def crate_of(path: Path, root: Path) -> str:
     return "."
 
 
-def measure(root: Path, past_tests: bool = False) -> dict[str, int]:
+def measure(root: Path) -> dict[str, int]:
     """Every violation, keyed `<kind> <id>`, valued by its size (0 for `dup`)."""
     found: dict[str, int] = {}
     helpers: dict[tuple[str, str, str], set[str]] = defaultdict(set)
     methods: dict[str, int] = defaultdict(int)
     paths = [p for p in sorted(root.rglob("*.rs")) if not SKIP_DIRS.intersection(p.relative_to(root).parts)]
-    tests_only = test_only_files(paths) if past_tests else set()
+    tests_only = test_only_files(paths)
     for path in paths:
         rel = path.relative_to(root)
         if path.resolve() in tests_only:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        lines = production_lines(text) if past_tests else lines_before_first_test(text)
+        lines = production_lines(text)
         name, crate = rel.as_posix(), crate_of(path, root)
         if len(lines) > MAX_FILE_LINES:
             found[f"file {name}"] = len(lines)
@@ -274,17 +259,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--write-baseline", action="store_true")
-    ap.add_argument("--past-tests", action="store_true",
-                    help="skip only test-only items, measuring code after them (honest; not yet the default)")
     args = ap.parse_args()
     root = Path(args.root)
     baseline_path = Path(__file__).resolve().parent / "code-structure-baseline.txt"
     crates = root / "crates" if (root / "crates").is_dir() else root
-    found = measure(crates, args.past_tests)
+    found = measure(crates)
     baseline = read_baseline(baseline_path)
-    if args.write_baseline and args.past_tests:
-        print("code-structure: --write-baseline measures the default way only")
-        return 2
     if args.write_baseline:
         write_baseline(baseline_path, baseline, found)
         return 0

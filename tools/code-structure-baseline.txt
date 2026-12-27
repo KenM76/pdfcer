@@ -170,7 +170,6 @@ fn pdfcer-cli/src/page_edit.rs::cmd_scale_pages | 122
 fn pdfcer-cli/src/page_edit.rs::cmd_set_page_size | 186
 fn pdfcer-cli/src/pages.rs::cmd_delete_pages | 98
 fn pdfcer-cli/src/pages.rs::cmd_split | 104
-fn pdfcer-cli/src/print.rs::a_magnification_too_large_to_raster_whole_still_tiles | 105
 fn pdfcer-cli/src/print.rs::cmd_print | 863
 fn pdfcer-cli/src/print.rs::cmd_print_preview | 171
 fn pdfcer-cli/src/print.rs::poster_sheets_for_page | 130
