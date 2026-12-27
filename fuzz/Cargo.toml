@@ -881,3 +881,9 @@ name = "pdfa_validate"
 path = "fuzz_targets/pdfa_validate.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "cid_cmap_parse"
+path = "fuzz_targets/cid_cmap_parse.rs"
+test = false
+doc = false
