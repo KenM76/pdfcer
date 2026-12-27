@@ -34,7 +34,7 @@ impl EditSession {
 
 impl PdfxHost for EditSession {
     fn spot_to_process(&mut self, selection: &InkSelection) -> Result<InkEditReport, EditError> {
-        EditSession::spot_to_process(self, selection)
+        self.output_mut().spot_to_process(selection)
     }
     fn convert_colours(
         &mut self,
@@ -42,7 +42,8 @@ impl PdfxHost for EditSession {
         conversion: &ColourConversion,
         converter: &dyn ColourConverter,
     ) -> Result<ConvertColoursReport, EditError> {
-        EditSession::convert_colours(self, scope, conversion, converter)
+        self.output_mut()
+            .convert_colours(scope, conversion, converter)
     }
     fn pages(&self) -> Result<Vec<Page>, EditError> {
         Ok(EditSession::pages(self)?)

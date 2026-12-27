@@ -26,16 +26,17 @@ impl FixupHost for EditSession {
         options: &FlattenOptions,
         flattener: &dyn TransparencyFlattener,
     ) -> Result<FlattenTransparencyReport, String> {
-        text(EditSession::flatten_transparency(
-            self, pages, options, flattener,
-        ))
+        text(
+            self.output_mut()
+                .flatten_transparency(pages, options, flattener),
+        )
     }
     fn fix_hairlines(
         &mut self,
         pages: &[usize],
         min_width_pt: f64,
     ) -> Result<HairlineOutcome, String> {
-        let r = text(EditSession::fix_hairlines(self, pages, min_width_pt))?;
+        let r = text(self.preflight_mut().fix_hairlines(pages, min_width_pt))?;
         let mut out = HairlineOutcome::default();
         out.changed = r.changed;
         out.skipped = r.skipped;
@@ -43,13 +44,13 @@ impl FixupHost for EditSession {
         Ok(out)
     }
     fn alias_ink(&mut self, from: &str, to: &str) -> Result<InkEditReport, String> {
-        text(EditSession::alias_ink(self, from, to))
+        text(self.output_mut().alias_ink(from, to))
     }
     fn inks(&self) -> InkList {
-        EditSession::inks(self)
+        self.output().inks()
     }
     fn spot_to_process(&mut self, selection: &InkSelection) -> Result<InkEditReport, String> {
-        text(EditSession::spot_to_process(self, selection))
+        text(self.output_mut().spot_to_process(selection))
     }
     fn convert_colours(
         &mut self,
@@ -57,9 +58,10 @@ impl FixupHost for EditSession {
         conversion: &ColourConversion,
         converter: &dyn ColourConverter,
     ) -> Result<ConvertColoursReport, String> {
-        text(EditSession::convert_colours(
-            self, scope, conversion, converter,
-        ))
+        text(
+            self.output_mut()
+                .convert_colours(scope, conversion, converter),
+        )
     }
     fn convert_to_pdfx(
         &mut self,

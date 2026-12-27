@@ -340,7 +340,7 @@ fn print_regions(engine: &pdfcer_ocr_host::OcrRunner, iw: u32, ih: u32, placemen
     }
 }
 
-/// Write the layer: through `EditSession::add_ocr_layer` for `--in-place`
+/// Write the layer: through `session.text_mut().add_ocr_layer` for `--in-place`
 /// or `--region-layers` (the route a GUI uses, and the one that can create
 /// layers), else the one-shot. Both call the same `plan_ocr_layer`.
 fn write_layer(
@@ -370,10 +370,13 @@ fn write_layer(
         page_index: index,
         recognised: ocr_page,
     }];
-    let reports = session.add_ocr_layer(&layers, &opts).map_err(|err| {
-        eprintln!("pdfcer: ocr: {err}");
-        exit::EDIT_REFUSED
-    })?;
+    let reports = session
+        .text_mut()
+        .add_ocr_layer(&layers, &opts)
+        .map_err(|err| {
+            eprintln!("pdfcer: ocr: {err}");
+            exit::EDIT_REFUSED
+        })?;
     let Some(report) = reports.into_iter().next() else {
         eprintln!("pdfcer: ocr: nothing was written");
         return Err(exit::EDIT_REFUSED);

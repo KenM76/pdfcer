@@ -180,14 +180,15 @@ fn ocr_page(word: &str) -> OcrPage {
 
 fn ocr(s: &mut EditSession, word: &str, opts: &OcrLayerOptions) {
     let page = ocr_page(word);
-    s.add_ocr_layer(
-        &[OcrPageLayer {
-            page_index: 0,
-            recognised: &page,
-        }],
-        opts,
-    )
-    .expect("the layer is written");
+    s.text_mut()
+        .add_ocr_layer(
+            &[OcrPageLayer {
+                page_index: 0,
+                recognised: &page,
+            }],
+            opts,
+        )
+        .expect("the layer is written");
 }
 
 const LEAKS: &[&[u8]] = &[
@@ -271,14 +272,15 @@ fn an_ocr_word_lands_on_its_box_not_on_the_zoomed_box() {
         confidence_available: true,
         ..OcrPage::default()
     };
-    s.add_ocr_layer(
-        &[OcrPageLayer {
-            page_index: 0,
-            recognised: &page,
-        }],
-        &OcrLayerOptions::new(),
-    )
-    .expect("the layer is written");
+    s.text_mut()
+        .add_ocr_layer(
+            &[OcrPageLayer {
+                page_index: 0,
+                recognised: &page,
+            }],
+            &OcrLayerOptions::new(),
+        )
+        .expect("the layer is written");
     let (x, _) = start_of(&runs(&s), "INVOICE");
     assert!(
         near(x, 72.0),
@@ -433,8 +435,8 @@ fn a_foreign_q_stream_is_not_taken_for_the_wrapper() {
 fn removing_the_ocr_layer_restores_the_original_contents() {
     let mut s = session();
     ocr(&mut s, "INVOICE", &OcrLayerOptions::new());
-    let layer = s.find_ocr_layers().expect("walks").remove(0);
-    s.remove_ocr_layer(&layer).expect("removed");
+    let layer = s.text().find_ocr_layers().expect("walks").remove(0);
+    s.text_mut().remove_ocr_layer(&layer).expect("removed");
     let ids: Vec<u32> = contents(&saved(&s)).iter().map(|(id, _)| id.num).collect();
     assert_eq!(ids, [4, 5]);
 }

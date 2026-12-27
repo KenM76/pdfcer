@@ -195,7 +195,7 @@ pub(crate) fn cmd_set_info(args: &SetInfoArgs<'_>) -> u8 {
     let mut tally = XmpTally::default();
     let mut info_edits = 0usize;
     for (key, value) in &edits {
-        match session.set_info_entry(key, value.as_deref()) {
+        match session.output_mut().set_info_entry(key, value.as_deref()) {
             Ok(outcome) => {
                 info_edits += usize::from(outcome.info_changed);
                 tally.record(input, &outcome);
@@ -277,7 +277,7 @@ pub(crate) fn cmd_list_info(input: &Path, json: bool) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let entries = session.info_entries();
+    let entries = session.revision().info_entries();
     if json {
         let rows: Vec<String> = entries.iter().map(entry_json).collect();
         println!("{{\"entries\":[{}]}}", rows.join(","));

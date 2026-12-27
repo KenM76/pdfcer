@@ -715,7 +715,8 @@ fn a_metadata_only_edit_on_a_signed_document_reports_byte_range_preserved() {
     // end must not render it alone as "still valid" (§12.8.2.2.2).
     let source = signed_doc(false, "2");
     let mut s = session(&source);
-    s.set_info_field(pdfcer_core::edit::InfoField::Title, Some("New"))
+    s.output_mut()
+        .set_info_field(pdfcer_core::edit::InfoField::Title, Some("New"))
         .unwrap();
     assert!(!s.changes_structure());
     assert_eq!(

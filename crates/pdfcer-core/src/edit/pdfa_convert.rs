@@ -161,7 +161,8 @@ impl PdfaHost for EditSession {
         conversion: &crate::prepress::ColourConversion,
         converter: &dyn crate::prepress::ColourConverter,
     ) -> Result<crate::prepress::ConvertColoursReport, EditError> {
-        EditSession::convert_colours(self, scope, conversion, converter)
+        self.output_mut()
+            .convert_colours(scope, conversion, converter)
     }
     fn bake_missing_appearances(&mut self) -> Result<super::BakeAppearancesOutcome, EditError> {
         self.annotations_mut()

@@ -9,6 +9,7 @@ use pdfcer_session::kind::CommandKind;
 
 use super::fixup_plan::{fixup_reach, plan_profile_fixups};
 use super::fixup_steps::{FixupHost, fixup_step};
+use super::hairline_fix::{self as hairline_fix, HairlineFixHost, HairlineFixReport};
 use super::pdfua_fix::{self as pdfua_fix, PdfuaFixHost};
 use super::pdfx_convert::{self as pdfx_convert, PdfxHost};
 use super::ua_artifacts::{self, ArtifactHost, ArtifactMarkReport};
@@ -186,6 +187,38 @@ impl<H: ArtifactHost> PreflightMut<'_, H> {
         pages: &[usize],
     ) -> Result<ArtifactMarkReport, H::Error> {
         ua_artifacts::mark_untagged_as_artifacts(self.session, pages)
+    }
+}
+
+impl<H: HairlineFixHost> PreflightMut<'_, H> {
+    /// Widen every stroke on `pages` (0-based; duplicates ignored) that prints
+    /// thinner than `min_width_pt` points along its thinnest axis, or has line
+    /// width 0, so it prints exactly `min_width_pt` wide (ISO 32000-2
+    /// §8.4.3.2). Each stroke is set in its own user space (`q <w> w … Q`
+    /// around its bytes, the form's own stream for a form leaf), so nothing
+    /// else on the page moves.
+    ///
+    /// A shared form is edited in place, so the widening reaches every place
+    /// it is drawn; [`HairlineFixReport::forms`] says how far. Any pdf
+    /// dimensions among the strokes now print at the new lineweight, which the
+    /// report discloses. Strokes in Type 3 glyphs, tiling patterns,
+    /// annotation appearances and stroked text are not changed
+    /// ([`HAIRLINES_NOT_COVERED`](crate::HAIRLINES_NOT_COVERED)).
+    ///
+    /// The whole run is one undo step.
+    ///
+    /// # Errors
+    ///
+    /// The host's error: an invalid stroke style for a minimum that is not
+    /// finite and positive; a page out of range; the encryption and
+    /// certification refusals every content edit has. A page whose content
+    /// cannot be read is reported in [`HairlineFixReport::skipped`] instead.
+    pub fn fix_hairlines(
+        &mut self,
+        pages: &[usize],
+        min_width_pt: f64,
+    ) -> Result<HairlineFixReport, H::Error> {
+        hairline_fix::fix_hairlines(self.session, pages, min_width_pt)
     }
 }
 

@@ -69,6 +69,7 @@ fn source(catalog_extra: &str) -> Vec<u8> {
 
 fn copy_of(bytes: Vec<u8>) -> PrintReadyCopy {
     EditSession::new(Document::from_bytes(bytes).unwrap())
+        .output()
         .to_print_ready_bytes(FreeTextC::default())
         .unwrap()
 }
@@ -161,7 +162,10 @@ fn a_3d_annotation_added_in_the_session_prints_its_poster() {
         .three_d_mut()
         .add_3d_annotation(0, &spec, &MarkupOptions::default())
         .unwrap();
-    let copy = session.to_print_ready_bytes(FreeTextC::default()).unwrap();
+    let copy = session
+        .output()
+        .to_print_ready_bytes(FreeTextC::default())
+        .unwrap();
     assert_eq!(copy.report.burned, 1, "{:?}", copy.report);
     assert_eq!(copy.report.not_printing, 0);
     let doc = Document::from_bytes(copy.bytes.clone()).unwrap();
@@ -175,7 +179,10 @@ fn the_open_session_is_untouched() {
     let bytes = source("");
     let session = EditSession::new(Document::from_bytes(bytes).unwrap());
     let before = session.to_full_bytes(&SaveOptions::default()).unwrap().0;
-    let _ = session.to_print_ready_bytes(FreeTextC::default()).unwrap();
+    let _ = session
+        .output()
+        .to_print_ready_bytes(FreeTextC::default())
+        .unwrap();
     assert!(!session.can_undo());
     assert_eq!(
         session.to_full_bytes(&SaveOptions::default()).unwrap().0,
@@ -261,6 +268,7 @@ fn encrypted(permissions: Vec<PermissionBit>) -> Vec<u8> {
 
 fn copy_under(bytes: Vec<u8>, password: &[u8]) -> Result<PrintReadyCopy, PrintReadyError> {
     EditSession::new(Document::from_bytes_with_password(bytes, Some(password)).unwrap())
+        .output()
         .to_print_ready_bytes(FreeTextC::default())
 }
 
@@ -369,7 +377,7 @@ fn a_staged_redaction_is_refused_rather_than_printed_as_applied() {
     let mut session = EditSession::new(Document::from_bytes(with_redact_mark()).unwrap());
     session.redaction_mut().apply_redactions_deferred().unwrap();
     assert!(matches!(
-        session.to_print_ready_bytes(FreeTextC::default()),
+        session.output().to_print_ready_bytes(FreeTextC::default()),
         Err(PrintReadyError::Write(WriteError::RedactionPending))
     ));
 }
@@ -453,6 +461,7 @@ fn a_viewers_copy_applies_print_usage_over_what_is_hidden_now() {
     // The operator hid "plain" by hand and "printed" is off by default.
     let current = BTreeSet::from([ObjId::new(5, 0), ObjId::new(6, 0)]);
     let copy = session
+        .output()
         .to_print_ready_bytes_with_layers(FreeTextC::default(), &current)
         .unwrap();
     // noprint goes off, printed comes on, plain stays as the operator left it,
@@ -511,6 +520,7 @@ fn a_base_state_of_off_does_not_survive_into_the_fixed_state() {
     let current = optional_content_default_off(&session.graph());
     assert_eq!(current, BTreeSet::from([ObjId::new(5, 0)]));
     let copy = session
+        .output()
         .to_print_ready_bytes_with_layers(FreeTextC::default(), &current)
         .unwrap();
     let reopened = EditSession::new(Document::from_bytes(copy.bytes.clone()).unwrap());

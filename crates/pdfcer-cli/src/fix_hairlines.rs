@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// `fix-hairlines` — `EditSession::fix_hairlines` over `--pages`.
+/// `fix-hairlines` — `session.preflight_mut().fix_hairlines` over `--pages`.
 ///
 /// ## Contract
 ///
@@ -39,7 +39,7 @@ pub(crate) fn cmd_fix_hairlines(
             return exit::EDIT_REFUSED;
         }
     };
-    let fixed = match session.fix_hairlines(&selected, min_width) {
+    let fixed = match session.preflight_mut().fix_hairlines(&selected, min_width) {
         Ok(r) => r,
         Err(err) => return report_edit_error(input, &err),
     };

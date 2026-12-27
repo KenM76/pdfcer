@@ -303,14 +303,15 @@ fn two_ocr_words_merge_and_stay_invisible() {
         blocks: vec![OcrBlock::new(OcrBlockKind::Paragraph, vec![0, 1])],
         confidence_available: true,
     };
-    s.add_ocr_layer(
-        &[OcrPageLayer {
-            page_index: 0,
-            recognised: &recognised,
-        }],
-        &OcrLayerOptions::new(),
-    )
-    .unwrap();
+    s.text_mut()
+        .add_ocr_layer(
+            &[OcrPageLayer {
+                page_index: 0,
+                recognised: &recognised,
+            }],
+            &OcrLayerOptions::new(),
+        )
+        .unwrap();
     let laid = save(&s);
     assert_eq!(census(&laid), (7, 7), "the layer starts invisible");
     let object = texts(&laid).len() - 1;

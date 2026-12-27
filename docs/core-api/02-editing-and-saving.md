@@ -5925,6 +5925,25 @@ errors are unchanged, and the old `EditSession::<verb>` spellings stay as
 | `forms_mut()` | `promote_inline_dr_fonts` |
 | `annotations_mut()` | `add_replace_text` |
 
+### 1.45 OCR layers, `/Info` editing, prepress and print copies on their handles — `Pass 958.0`
+
+Seventeen more verbs live on handles (decision 236); names, arguments, returns
+and errors are unchanged, and the old `EditSession::<verb>` spellings stay as
+`#[deprecated]` forwarders. No accessor was added: the inherent-method budget
+of 49 is already exceeded by the existing accessors, so the prepress verbs join
+`output()`/`output_mut()` (what a save or a printed copy carries, beside PDF/X
+and `set_display_doc_title`, which already writes `/Info /Title`). `OcrPageLayer`
+moved to `pdfcer_ocr::layer` and is re-exported at `pdfcer_core::edit`.
+
+| Handle | Verbs |
+|---|---|
+| `text()` | `find_ocr_layers` |
+| `text_mut()` | `add_ocr_layer`, `remove_ocr_layer` |
+| `revision()` | `info_entries` (beside `info_text`, `info_bytes`) |
+| `output()` | `inks`, `fork_for_print`, `decorated_for_print`, `to_print_ready_bytes`, `to_print_ready_bytes_with_layers` |
+| `output_mut()` | `set_info_field`, `set_info_entry`, `convert_colours`, `flatten_transparency`, `alias_ink`, `spot_to_process`, `decorate_for_print` |
+| `preflight_mut()` | `fix_hairlines` (generic over `pdfcer_preflight::verbs::hairline_fix::HairlineFixHost`) |
+
 ## 2. Construction, and the session's three read views
 
 ```rust

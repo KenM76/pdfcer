@@ -65,7 +65,7 @@ fn ocr(
     opts: &OcrLayerOptions,
 ) -> Result<Vec<layer::OcrLayerReport>, OcrLayerError> {
     let page = one_word(text);
-    s.add_ocr_layer(
+    s.text_mut().add_ocr_layer(
         &[OcrPageLayer {
             page_index: 0,
             recognised: &page,
@@ -98,9 +98,9 @@ fn save(s: &EditSession) -> Vec<u8> {
 #[test]
 fn a_written_layer_is_found_with_its_engine() {
     let mut s = session();
-    assert!(s.find_ocr_layers().expect("walks").is_empty());
+    assert!(s.text().find_ocr_layers().expect("walks").is_empty());
     ocr(&mut s, "FIRST", &engine_opts()).expect("written");
-    let found = s.find_ocr_layers().expect("walks");
+    let found = s.text().find_ocr_layers().expect("walks");
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].page_index, 0);
     assert_eq!(found[0].engine.as_deref(), Some("test-engine"));
@@ -131,7 +131,7 @@ fn a_rerun_replaces_the_old_layer() {
             .any(|l| l.contains("Replaced 1 earlier OCR layer")),
         "the replacement must be disclosed"
     );
-    assert_eq!(s.find_ocr_layers().expect("walks").len(), 1);
+    assert_eq!(s.text().find_ocr_layers().expect("walks").len(), 1);
     let text = page_text(&save(&s));
     assert!(text.contains("SECONDRUN"), "{text:?}");
     assert!(
@@ -182,7 +182,7 @@ fn stack_policy_keeps_both() {
     )
     .expect("second");
     assert_eq!(reports[0].layers_replaced, 0);
-    assert_eq!(s.find_ocr_layers().expect("walks").len(), 2);
+    assert_eq!(s.text().find_ocr_layers().expect("walks").len(), 2);
     let text = page_text(&save(&s));
     assert!(
         text.contains("FIRST") && text.contains("SECOND"),
@@ -195,13 +195,13 @@ fn removing_a_layer_takes_its_text_and_font_out() {
     let mut s = session();
     let original = page_text(&save(&s));
     ocr(&mut s, "REMOVEME", &engine_opts()).expect("written");
-    let found = s.find_ocr_layers().expect("walks");
+    let found = s.text().find_ocr_layers().expect("walks");
     let layer = &found[0];
     let font_name = layer.font_names[0].clone();
 
-    s.remove_ocr_layer(layer).expect("removed");
+    s.text_mut().remove_ocr_layer(layer).expect("removed");
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::RemoveOcrLayer));
-    assert!(s.find_ocr_layers().expect("walks").is_empty());
+    assert!(s.text().find_ocr_layers().expect("walks").is_empty());
 
     let bytes = save(&s);
     assert_eq!(
@@ -236,9 +236,9 @@ fn removing_a_layer_takes_its_text_and_font_out() {
 fn a_stale_reference_is_refused() {
     let mut s = session();
     ocr(&mut s, "FIRST", &engine_opts()).expect("written");
-    let stale = s.find_ocr_layers().expect("walks").remove(0);
+    let stale = s.text().find_ocr_layers().expect("walks").remove(0);
     ocr(&mut s, "SECOND", &engine_opts()).expect("replaced");
-    let err = s.remove_ocr_layer(&stale).expect_err("stale");
+    let err = s.text_mut().remove_ocr_layer(&stale).expect_err("stale");
     assert!(
         matches!(err, OcrLayerError::LayerNotFound { .. }),
         "{err:?}"
@@ -253,7 +253,7 @@ fn unmarked_invisible_text_is_not_a_layer() {
         .with_render_mode(TextRenderMode::Invisible);
     s.text_mut().add_text(&req).expect("text added");
     assert!(
-        s.find_ocr_layers().expect("walks").is_empty(),
+        s.text().find_ocr_layers().expect("walks").is_empty(),
         "invisible text without the marker is not pdfcer's OCR"
     );
     let reports = ocr(&mut s, "OCRWORD", &engine_opts()).expect("written");

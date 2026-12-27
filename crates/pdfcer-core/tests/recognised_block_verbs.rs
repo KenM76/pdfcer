@@ -51,7 +51,9 @@ fn session() -> EditSession {
         page_index: 0,
         recognised: &recognised,
     };
-    s.add_ocr_layer(&[page], &OcrLayerOptions::new()).unwrap();
+    s.text_mut()
+        .add_ocr_layer(&[page], &OcrLayerOptions::new())
+        .unwrap();
     s
 }
 
@@ -115,7 +117,11 @@ fn one_changed_word_moves_nothing_else() {
     for (b, a) in starts(&before).iter().zip(starts(&after)) {
         assert!((b.1 - a.1).abs() < 0.05, "{b:?} moved to {a:?}");
     }
-    assert_eq!(s.find_ocr_layers().unwrap().len(), 1, "layer stays a layer");
+    assert_eq!(
+        s.text().find_ocr_layers().unwrap().len(),
+        1,
+        "layer stays a layer"
+    );
     assert!(
         r.disclosures.iter().all(|d| !d.starts_with("multi-stream")),
         "only the layer stream is written, nothing folded: {r:?}"

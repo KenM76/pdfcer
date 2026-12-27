@@ -325,7 +325,8 @@ fn rotate_then_undo_then_save_is_byte_identical() {
 fn metadata_edit_then_undo_then_save_is_byte_identical() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("A new title"))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("A new title"))
         .unwrap();
     s.undo();
     assert_eq!(save(&s), base);
@@ -339,7 +340,8 @@ fn creating_info_then_undoing_it_leaves_no_trace() {
     // /Info reference or an orphan object.
     let base = classic_pdf(false, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("Invented"))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Invented"))
         .unwrap();
     assert!(s.is_modified());
     s.undo();
@@ -359,9 +361,11 @@ fn many_edits_all_undone_still_save_byte_identically() {
         s.page_ops_mut().rotate_page_by(page, 180).unwrap();
     }
     for field in InfoField::all().iter().copied() {
-        s.set_info_field(field, Some("x")).unwrap();
+        s.output_mut().set_info_field(field, Some("x")).unwrap();
     }
-    s.set_info_field(InfoField::Title, None).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, None)
+        .unwrap();
     assert!(s.is_modified());
 
     while s.can_undo() {
@@ -379,7 +383,9 @@ fn undo_then_redo_reproduces_exactly_the_same_bytes() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
     s.page_ops_mut().set_page_rotation(1, 270).unwrap();
-    s.set_info_field(InfoField::Author, Some("Ada")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Author, Some("Ada"))
+        .unwrap();
     let direct = save(&s);
 
     s.undo();
@@ -425,7 +431,8 @@ fn a_rotation_survives_a_save_and_a_reload() {
 fn a_metadata_edit_survives_a_save_and_a_reload() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("Quarterly Report"))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Quarterly Report"))
         .unwrap();
     let out = save(&s);
 
@@ -440,7 +447,8 @@ fn non_ascii_metadata_survives_a_save_and_a_reload() {
     // string serializer's hex form.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Subject, Some("Café — 日本語"))
+    s.output_mut()
+        .set_info_field(InfoField::Subject, Some("Café — 日本語"))
         .unwrap();
     let out = save(&s);
 
@@ -461,7 +469,9 @@ fn creating_info_produces_a_reloadable_document_with_the_reference() {
     // dictionary that the trailer does not point at is invisible.
     let base = classic_pdf(false, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Author, Some("Grace")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Author, Some("Grace"))
+        .unwrap();
     let out = save(&s);
 
     let back = Document::from_bytes(out.clone()).unwrap();
@@ -486,7 +496,9 @@ fn creating_info_produces_a_reloadable_document_with_the_reference() {
 fn clearing_a_field_removes_it_from_the_saved_file() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, None).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, None)
+        .unwrap();
     let out = save(&s);
 
     let back = Document::from_bytes(out).unwrap();
@@ -509,7 +521,7 @@ fn several_edits_to_one_object_produce_one_object_in_the_update() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
     for field in InfoField::all().iter().copied() {
-        s.set_info_field(field, Some("value")).unwrap();
+        s.output_mut().set_info_field(field, Some("value")).unwrap();
     }
     let (out, report) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     assert_eq!(report.objects_written, 1);
@@ -527,7 +539,9 @@ fn edits_to_several_objects_append_exactly_those_objects() {
     let mut s = session(&base);
     s.page_ops_mut().set_page_rotation(0, 90).unwrap();
     s.page_ops_mut().set_page_rotation(2, 180).unwrap();
-    s.set_info_field(InfoField::Title, Some("Three")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Three"))
+        .unwrap();
 
     let (out, report) = s.to_incremental_bytes(&SaveOptions::identity()).unwrap();
     assert_eq!(report.objects_written, 3);
@@ -748,7 +762,9 @@ fn a_full_rewrite_of_an_edited_document_also_refreshes_id_one() {
     let base = classic_pdf(true, true);
     let original = file_id(&Document::from_bytes(base.clone()).unwrap()).unwrap();
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Changed"))
+        .unwrap();
     let (out, _) = s.to_full_bytes(&SaveOptions::identity()).unwrap();
     let after = file_id(&Document::from_bytes(out).unwrap()).unwrap();
     assert_eq!(after.0, original.0);
@@ -767,7 +783,9 @@ fn a_metadata_edit_does_not_stamp_a_producer() {
     // must not grow one by accident here.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Changed"))
+        .unwrap();
     let out = save(&s);
     assert_eq!(
         String::from_utf8_lossy(&out).matches("pdfcer ").count(),
@@ -790,7 +808,9 @@ fn a_full_rewrite_can_still_stamp_a_producer_alongside_an_edit() {
     // /Info object without either clobbering the other.
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("Edited")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Edited"))
+        .unwrap();
     let (out, _) = s
         .to_full_bytes(&SaveOptions::default().with_producer(ProducerPolicy::Set))
         .unwrap();
@@ -842,7 +862,9 @@ fn an_edit_never_changes_the_cross_reference_form() {
 fn an_edited_document_does_not_raise_the_pdf_version() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Title, Some("Changed")).unwrap();
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("Changed"))
+        .unwrap();
     let back = Document::from_bytes(save(&s)).unwrap();
     assert_eq!(back.version().to_string(), "1.4");
 
@@ -901,7 +923,8 @@ fn two_successive_edit_saves_chain_into_three_revisions() {
 fn undo_kinds_identify_what_would_be_reversed() {
     let base = classic_pdf(true, true);
     let mut s = session(&base);
-    s.set_info_field(InfoField::Keywords, Some("pdf, test"))
+    s.output_mut()
+        .set_info_field(InfoField::Keywords, Some("pdf, test"))
         .unwrap();
     s.page_ops_mut().set_page_rotation(2, 90).unwrap();
     assert_eq!(

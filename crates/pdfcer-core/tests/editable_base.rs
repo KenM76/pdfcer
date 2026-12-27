@@ -32,7 +32,8 @@ fn reopen(bytes: Vec<u8>) -> Document {
 /// `doc` saved with one session edit: a `/Title` in a new `/Info`.
 fn titled(doc: &Document, title: &str) -> Document {
     let mut s = EditSession::new(reopen(doc.bytes().to_vec()));
-    s.set_info_field(InfoField::Title, Some(title))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some(title))
         .expect("title");
     let (out, _) = save_incremental(
         s.document(),
@@ -111,7 +112,8 @@ fn the_fingerprint_ignores_compression_and_object_streams() {
 fn a_session_fingerprints_as_its_saved_and_reopened_document() {
     let doc = stamp_doc();
     let mut s = EditSession::new(reopen(doc.bytes().to_vec()));
-    s.set_info_field(InfoField::Title, Some("t"))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("t"))
         .expect("title");
     let saved = titled(&doc, "t");
     assert_eq!(editable::fingerprint(&s), editable::fingerprint(&saved));
@@ -121,7 +123,8 @@ fn a_session_fingerprints_as_its_saved_and_reopened_document() {
 #[test]
 fn a_session_export_carries_its_unsaved_edits() {
     let mut s = EditSession::new(stamp_doc());
-    s.set_info_field(InfoField::Title, Some("unsaved"))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("unsaved"))
         .expect("title");
     let export = reopen(editable::export(&s).expect("export"));
     let info = match export.trailer().get(b"Info") {
@@ -174,7 +177,8 @@ fn objects_an_import_adds_are_not_reallocated() {
     assert_eq!(report.added, vec![added]);
     assert_eq!(s.value(added), Some(&Object::Integer(42)));
 
-    s.set_info_field(InfoField::Title, Some("t"))
+    s.output_mut()
+        .set_info_field(InfoField::Title, Some("t"))
         .expect("title");
     let info = match s.trailer_entry(b"Info") {
         Some(Object::Reference(id)) => *id,

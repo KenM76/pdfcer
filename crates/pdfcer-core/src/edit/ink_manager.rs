@@ -17,13 +17,56 @@ impl InkHost for EditSession {
 }
 
 impl EditSession {
+    /// Deprecated: use `session.output().inks()`.
+    #[must_use]
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output().inks(); forwarder: gui"
+    )]
+    pub fn inks(&self) -> InkList {
+        self.output().inks()
+    }
+
+    /// Deprecated: use `session.output_mut().alias_ink(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().alias_ink(..); forwarder: gui"
+    )]
+    pub fn alias_ink(&mut self, from: &str, to: &str) -> Result<InkEditReport, EditError> {
+        self.output_mut().alias_ink(from, to)
+    }
+
+    /// Deprecated: use `session.output_mut().spot_to_process(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().spot_to_process(..); forwarder: gui"
+    )]
+    pub fn spot_to_process(
+        &mut self,
+        selection: &InkSelection,
+    ) -> Result<InkEditReport, EditError> {
+        self.output_mut().spot_to_process(selection)
+    }
+
+    /// Stage planned writes: each new stream's data, with its `/Length`.
+    pub(super) fn planned_writes(
+        &mut self,
+        writes: std::collections::BTreeMap<pdfcer_model::object::ObjId, Planned>,
+    ) -> Vec<ObjectWrite> {
+        pdfcer_print_ready::ink_manager::planned_writes(self, writes)
+    }
+}
+
+impl super::Output<'_> {
     /// Every ink the document names, as [`crate::prepress::inks`] lists
     /// them, with this session's edits applied.
     #[must_use]
     pub fn inks(&self) -> InkList {
-        crate::prepress::inks(&self.view())
+        crate::prepress::inks(&self.session.view())
     }
+}
 
+impl super::OutputMut<'_> {
     /// Print spot ink `from` as `to`: rename the colorant in every
     /// `Separation` and `DeviceN` space that names it (ISO 32000-2
     /// §8.6.6.4, §8.6.6.5), the `DeviceN` attributes keyed by it
@@ -57,9 +100,11 @@ impl EditSession {
     /// [`EditError::DocumentEncrypted`] without the modify permission; the
     /// certification gate.
     pub fn alias_ink(&mut self, from: &str, to: &str) -> Result<InkEditReport, EditError> {
-        pdfcer_print_ready::ink_manager::alias_ink(self, from, to)
+        pdfcer_print_ready::ink_manager::alias_ink(self.session, from, to)
     }
+}
 
+impl super::OutputMut<'_> {
     /// Convert the selected spot inks to process: every colour drawn in a
     /// `Separation` or `DeviceN` space naming only selected spots becomes
     /// `DeviceCMYK`, through the space's own tint transform (ISO 32000-2
@@ -90,14 +135,6 @@ impl EditSession {
         &mut self,
         selection: &InkSelection,
     ) -> Result<InkEditReport, EditError> {
-        pdfcer_print_ready::ink_manager::spot_to_process(self, selection)
-    }
-
-    /// Stage planned writes: each new stream's data, with its `/Length`.
-    pub(super) fn planned_writes(
-        &mut self,
-        writes: std::collections::BTreeMap<pdfcer_model::object::ObjId, Planned>,
-    ) -> Vec<ObjectWrite> {
-        pdfcer_print_ready::ink_manager::planned_writes(self, writes)
+        pdfcer_print_ready::ink_manager::spot_to_process(self.session, selection)
     }
 }

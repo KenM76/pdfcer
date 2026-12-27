@@ -34,9 +34,47 @@ pub struct PrintDecorationReport {
 }
 
 impl EditSession {
+    /// Deprecated: use `session.output_mut().decorate_for_print(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output_mut().decorate_for_print(..); forwarder: gui"
+    )]
+    pub fn decorate_for_print(
+        &mut self,
+        decoration: &PrintDecoration,
+    ) -> Result<PrintDecorationReport, EditError> {
+        self.output_mut().decorate_for_print(decoration)
+    }
+}
+
+impl EditSession {
+    /// Deprecated: use `session.output().fork_for_print()`.
+    #[must_use]
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output().fork_for_print(); forwarder: gui"
+    )]
+    pub fn fork_for_print(&self) -> EditSession {
+        self.output().fork_for_print()
+    }
+
+    /// Deprecated: use `session.output().decorated_for_print(..)`.
+    #[deprecated(
+        since = "0.203.0",
+        note = "use session.output().decorated_for_print(..); forwarder: gui"
+    )]
+    pub fn decorated_for_print(
+        &self,
+        decoration: &PrintDecoration,
+    ) -> Result<(EditSession, PrintDecorationReport), EditError> {
+        self.output().decorated_for_print(decoration)
+    }
+}
+
+impl super::OutputMut<'_> {
     /// **Decorate for print**: stamp `decoration`'s headers and footers
-    /// ([`Self::stamp_running_text`]) and then its printer's marks
-    /// ([`Self::add_printer_marks`]).
+    /// (`page_ops_mut().stamp_running_text`) and then its printer's marks
+    /// (`page_ops_mut().add_printer_marks`).
     ///
     /// Meant for a session that is printed and then dropped, never saved:
     /// the decorations are a printed-copy-only change. All or nothing: if
@@ -45,8 +83,8 @@ impl EditSession {
     ///
     /// # Errors
     ///
-    /// The first refusal of [`Self::stamp_running_text`] or
-    /// [`Self::add_printer_marks`].
+    /// The first refusal of `page_ops_mut().stamp_running_text` or
+    /// `page_ops_mut().add_printer_marks`.
     pub fn decorate_for_print(
         &mut self,
         decoration: &PrintDecoration,
@@ -57,11 +95,11 @@ impl EditSession {
             for stamp in &decoration.running_text {
                 report
                     .running_text
-                    .push(self.page_ops_mut().stamp_running_text(stamp)?);
+                    .push(self.session.page_ops_mut().stamp_running_text(stamp)?);
                 applied += 1;
             }
             if let Some(marks) = &decoration.marks {
-                report.marks = Some(self.page_ops_mut().add_printer_marks(marks)?);
+                report.marks = Some(self.session.page_ops_mut().add_printer_marks(marks)?);
             }
             Ok(())
         })();
@@ -69,7 +107,7 @@ impl EditSession {
             Ok(()) => Ok(report),
             Err(err) => {
                 for _ in 0..applied {
-                    self.undo();
+                    self.session.undo();
                 }
                 Err(err)
             }
@@ -77,30 +115,32 @@ impl EditSession {
     }
 }
 
-impl EditSession {
-    /// **Fork for print**: [`Self::snapshot`], for a printed copy that is
+impl super::Output<'_> {
+    /// **Fork for print**: [`Revision::snapshot`](super::Revision::snapshot), for a printed copy that is
     /// decorated and dropped.
     ///
     /// Today it is exactly a snapshot; print-specific preparation, if any is
-    /// ever needed, goes here and not into [`Self::snapshot`], whose contract
+    /// ever needed, goes here and not into [`Revision::snapshot`](super::Revision::snapshot), whose contract
     /// other readers rely on.
     #[must_use]
     pub fn fork_for_print(&self) -> EditSession {
-        self.revision().snapshot()
+        self.session.revision().snapshot()
     }
+}
 
-    /// [`Self::fork_for_print`] then [`Self::decorate_for_print`] on the
+impl super::Output<'_> {
+    /// [`Self::fork_for_print`] then [`OutputMut::decorate_for_print`](super::OutputMut::decorate_for_print) on the
     /// fork: the decorated printed copy, leaving `self` untouched.
     ///
     /// # Errors
     ///
-    /// As [`Self::decorate_for_print`]; the fork is dropped.
+    /// As [`OutputMut::decorate_for_print`](super::OutputMut::decorate_for_print); the fork is dropped.
     pub fn decorated_for_print(
         &self,
         decoration: &PrintDecoration,
     ) -> Result<(EditSession, PrintDecorationReport), EditError> {
         let mut fork = self.fork_for_print();
-        let report = fork.decorate_for_print(decoration)?;
+        let report = fork.output_mut().decorate_for_print(decoration)?;
         Ok((fork, report))
     }
 }

@@ -138,7 +138,7 @@ use super::OcrPage;
 use super::editable::{ImageTarget, ImageWrite, OcrOutput};
 use super::layer_content::{OcSectionNames, layer_content};
 pub use super::layer_content::{build_layer_content, build_layer_content_on};
-pub use super::layer_report::OcrLayerReport;
+pub use super::layer_report::{OcrLayerReport, OcrPageLayer};
 use super::layout::RegionGroup;
 use std::collections::BTreeMap;
 

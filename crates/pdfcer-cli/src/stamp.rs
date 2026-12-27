@@ -1,4 +1,5 @@
 use super::*;
+use pdfcer_core::edit::InfoField;
 
 /// Implement `pdfcer place-stamp` (`Pass 293.0`; `--as-content`, `Pass 450.0`).
 ///
@@ -532,8 +533,8 @@ pub(crate) fn cmd_stamp_pack(
             return exit::RUNTIME_ERROR;
         }
     };
-
-    if let Err(err) = session.set_info_field(pdfcer_core::edit::InfoField::Title, Some(category)) {
+    let mut output_handle = session.output_mut();
+    if let Err(err) = output_handle.set_info_field(InfoField::Title, Some(category)) {
         eprintln!("pdfcer: stamp-pack: setting the category name: {err}");
         return exit::RUNTIME_ERROR;
     }

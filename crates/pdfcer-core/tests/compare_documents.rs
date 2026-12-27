@@ -414,7 +414,8 @@ mod undo {
     fn at_full_depth_the_marking_evicts_one_old_entry() {
         let (mut s, report) = session_and_report();
         for i in 0..MAX_UNDO_DEPTH {
-            s.set_info_field(InfoField::Title, Some(&format!("t{i}")))
+            s.output_mut()
+                .set_info_field(InfoField::Title, Some(&format!("t{i}")))
                 .expect("sets");
         }
         assert_eq!(s.undo_depth(), MAX_UNDO_DEPTH);

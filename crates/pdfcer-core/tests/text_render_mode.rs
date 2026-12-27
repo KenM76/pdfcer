@@ -234,14 +234,15 @@ fn editing_a_real_ocr_layer_leaves_every_glyph_invisible() {
         confidence_available: true,
         ..OcrPage::default()
     };
-    s.add_ocr_layer(
-        &[OcrPageLayer {
-            page_index: 0,
-            recognised: &recognised,
-        }],
-        &OcrLayerOptions::new(),
-    )
-    .unwrap();
+    s.text_mut()
+        .add_ocr_layer(
+            &[OcrPageLayer {
+                page_index: 0,
+                recognised: &recognised,
+            }],
+            &OcrLayerOptions::new(),
+        )
+        .unwrap();
     s.text_mut()
         .edit_text(
             &EditRequest::find_replace(0, "1NVOICE", "INVOICE"),

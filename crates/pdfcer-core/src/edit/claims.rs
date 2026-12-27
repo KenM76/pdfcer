@@ -75,7 +75,8 @@ impl ConversionHost for EditSession {
         options: &FlattenOptions,
         flattener: &dyn TransparencyFlattener,
     ) -> Result<FlattenTransparencyReport, EditError> {
-        self.flatten_transparency(pages, options, flattener)
+        self.output_mut()
+            .flatten_transparency(pages, options, flattener)
     }
 }
 

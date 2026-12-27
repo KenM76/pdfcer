@@ -136,6 +136,7 @@ fn an_unrelated_edit_leaves_the_3d_objects_byte_identical() {
 
     let mut session = EditSession::new(load());
     session
+        .output_mut()
         .set_info_field(InfoField::Title, Some("unrelated"))
         .expect("set title");
     let (bytes, _) = save_full(
