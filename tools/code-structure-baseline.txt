@@ -36,12 +36,10 @@ file pdfcer-import/src/image_import/mod.rs | 1743
 file pdfcer-import/src/image_import/tiff.rs | 1435
 file pdfcer-layers/src/layers.rs | 1882
 file pdfcer-model/src/crypto/standard.rs | 1439
-file pdfcer-model/src/document.rs | 2148
 file pdfcer-model/src/page_tree.rs | 1383
 file pdfcer-model/src/parser.rs | 1126
 file pdfcer-model/src/recover.rs | 1029
 file pdfcer-model/src/writer/content.rs | 811
-file pdfcer-model/src/writer/mod.rs | 946
 file pdfcer-model/src/writer/save.rs | 1611
 file pdfcer-model/src/xref.rs | 1369
 file pdfcer-pageops/src/assemble.rs | 1513
@@ -275,8 +273,8 @@ fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_merge | 107
 fn pdfcer-model/src/content/inline_image.rs::parse_inline_image | 92
 fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
 fn pdfcer-model/src/crypto/standard.rs::parse | 270
-fn pdfcer-model/src/document.rs::assemble | 194
-fn pdfcer-model/src/document.rs::decrypt_in_place | 157
+fn pdfcer-model/src/document/assemble.rs::assemble | 194
+fn pdfcer-model/src/document/assemble.rs::decrypt_in_place | 157
 fn pdfcer-model/src/lexer.rs::scan_literal_string_body | 104
 fn pdfcer-model/src/page_tree.rs::resolve_page | 191
 fn pdfcer-model/src/page_tree.rs::walk | 82
