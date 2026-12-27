@@ -155,6 +155,17 @@ pub(crate) fn with_lattice_anchor<R>(anchor: (f64, f64), f: impl FnOnce() -> R) 
     f()
 }
 
+/// Whether [`fit`] passes `path` under `ts` through whole, whatever the
+/// target: lattice cuts only, no window.
+pub(crate) fn fits_whole(path: &Path, ts: Transform) -> bool {
+    !exceeds(path, ts, 0.0)
+}
+
+/// The offset [`with_lattice_anchor`] set on this thread, or zero.
+pub(crate) fn lattice_offset() -> (f64, f64) {
+    ANCHOR.with(std::cell::Cell::get)
+}
+
 /// The anchor for a raster whose top-left is page-device `offset` from the
 /// page raster's: that offset when it is a whole pixel within a renderable
 /// page, else zero. A deep-zoom region sits millions of pixels in, where

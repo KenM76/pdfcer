@@ -405,6 +405,7 @@ mod tests {
             ClipRef {
                 mask: None,
                 id: None,
+                bbox: None,
             },
         );
         assert_eq!(buf.pixel(0).c, [0.0, 1.0, 0.0, 0.0]);
@@ -435,6 +436,7 @@ mod tests {
             ClipRef {
                 mask: None,
                 id: None,
+                bbox: None,
             },
         );
         let c = buf.pixel(0).c;
@@ -466,6 +468,7 @@ mod tests {
             ClipRef {
                 mask: None,
                 id: None,
+                bbox: None,
             },
         );
         assert_eq!(buf.pixel(0).a, 0.0);
@@ -500,6 +503,7 @@ mod tests {
             ClipRef {
                 mask: Some(&std::sync::Arc::new(clip)),
                 id: None,
+                bbox: None,
             },
         );
         assert!(buf.pixel(0).a > 0.9, "inside the clip");

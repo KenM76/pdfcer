@@ -382,5 +382,6 @@ const fn no_clip() -> ClipRef<'static> {
     ClipRef {
         mask: None,
         id: None,
+        bbox: None,
     }
 }

@@ -86,6 +86,9 @@ pub(crate) struct ClipRef<'a> {
     pub mask: Option<&'a Arc<Mask>>,
     /// The recorded clip definition — always `None` while painting.
     pub id: Option<ClipId>,
+    /// Device bounds of `mask`'s non-zero region, when known
+    /// (`GraphicsState::clip_bbox`); paints rasterise only those rows.
+    pub bbox: Option<(f32, f32, f32, f32)>,
 }
 
 impl<'a> ClipRef<'a> {
@@ -366,7 +369,10 @@ impl<'a> Canvas<'a> {
         clip: ClipRef<'_>,
     ) {
         match self {
-            Self::Paint(p) => p.fill_path_fit(path, &brush.to_paint(), rule, ctm, clip.coverage()),
+            Self::Paint(p) => {
+                let clip = (clip.coverage(), clip.bbox);
+                crate::clip_band::fill(p, path, &brush.to_paint(), rule, ctm, clip);
+            }
             Self::Knockout(k) => {
                 let bounds = fill_bounds(path, ctm);
                 let (opaque, q_s) = brush.split_shape_and_opacity();
@@ -403,7 +409,8 @@ impl<'a> Canvas<'a> {
     ) {
         match self {
             Self::Paint(p) => {
-                p.stroke_path_fit(path, &brush.to_paint(), stroke, ctm, clip.coverage())
+                let clip = (clip.coverage(), clip.bbox);
+                crate::clip_band::stroke(p, path, &brush.to_paint(), stroke, ctm, clip);
             }
             Self::Knockout(k) => {
                 let bounds = stroke_bounds(path, stroke, ctm);

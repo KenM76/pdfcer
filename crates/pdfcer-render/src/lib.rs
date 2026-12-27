@@ -176,6 +176,7 @@ pub mod cancel;
 pub(crate) mod canvas;
 /// Reuse of identical clip masks within one render — see the module's
 /// own docs for the census that justified it.
+mod clip_band;
 pub(crate) mod clip_cache;
 pub(crate) mod cmyk_buffer;
 pub(crate) mod cmyk_paint;
@@ -456,6 +457,58 @@ mod tests {
             "/Resources << /XObject << /X1 5 0 R >> >>",
             &[(5, stream_object(xobj_dict, xobj_data))],
         )
+    }
+
+    /// Many tiny-BBox form stamps, each filling a huge rectangle through
+    /// its BBox clip (the PDF Arena `forms_sellos` shape): rasterising
+    /// only the clip's rows must change no byte, and must be fast.
+    #[test]
+    fn tiny_clip_stamps_paint_only_their_rows_byte_for_byte() {
+        const N: usize = 2_000;
+        let mut content = String::from("0 0 1 rg ");
+        for i in 0..N {
+            let (x, y) = ((i % 7) as f32 * 2.1 + 0.3, (i / 7) as f32 * 7.13 + 0.4);
+            // Every fourth stamp rotated, so slanted edges cross the band.
+            let (a, b) = if i % 4 == 0 { (0.8, 0.6) } else { (1.0, 0.0) };
+            let form = if i % 3 == 0 { "X2" } else { "X1" };
+            content.push_str(&format!("q {a} {b} {} {a} {x} {y} cm /{form} Do Q ", -b));
+        }
+        content.push_str("q 2 2 m 14 30 l 3 60 l W n 1 0 0 rg -500 -500 2000 4000 re f Q");
+        let (doc, page) = doc_with_extra_objects(
+            &content,
+            "/MediaBox [0 0 16 2048] /Resources << /XObject << /X1 5 0 R /X2 6 0 R >> >>",
+            &[
+                (
+                    5,
+                    stream_object(
+                        "/Type /XObject /Subtype /Form /BBox [0 0 1.6 2]",
+                        b"-300 -300 600 600 re f",
+                    ),
+                ),
+                // Slanted edges crossing the band's rows and the strip's sides.
+                (
+                    6,
+                    stream_object(
+                        "/Type /XObject /Subtype /Form /BBox [0 0 3 3]",
+                        b"-4.3 -5.1 m 7.7 -3.9 l 1.3 8.9 l f",
+                    ),
+                ),
+            ],
+        );
+        let start = std::time::Instant::now();
+        let banded = render_page(&doc, &page, 2.0).unwrap().pixmap;
+        let took = start.elapsed();
+        crate::clip_band::DISABLED.with(|d| d.set(true));
+        let whole = render_page(&doc, &page, 2.0);
+        crate::clip_band::DISABLED.with(|d| d.set(false));
+        assert!(
+            banded.data() == whole.unwrap().pixmap.data(),
+            "banding changed pixels"
+        );
+        // Bottom-left stamp (PDF y up, raster y down) is blue; a gap is white.
+        assert_eq!(pixel(&banded, 6, 4093), (0, 0, 255));
+        assert_eq!(pixel(&banded, 31, 4060), (255, 255, 255));
+        assert!(took.as_secs() < 20, "banded render took {took:?}");
     }
 
     /// `cm` that maps the user-space unit square (§8.9.4) onto the whole
