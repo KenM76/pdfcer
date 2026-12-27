@@ -205,3 +205,17 @@ pub(crate) fn composite_layer(
         }
     }
 }
+
+/// The blend-mode name a `/BM` array selects: "the first blend mode in the
+/// array that it recognizes (or Normal if it recognizes none of them)" (ISO
+/// 32000-1 §11.6.3). "Recognizes" covers the separable and non-separable modes.
+pub(crate) fn blend_name_from_list<'a>(names: impl IntoIterator<Item = &'a [u8]>) -> Vec<u8> {
+    names
+        .into_iter()
+        .find(|n| {
+            crate::gstate::blend_mode_from_name(n).is_some()
+                || NonSeparableBlend::from_name(n).is_some()
+        })
+        .unwrap_or(b"Normal")
+        .to_vec()
+}

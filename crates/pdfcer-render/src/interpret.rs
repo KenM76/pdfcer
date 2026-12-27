@@ -123,6 +123,7 @@ use crate::device_clip::{FitMask, FitPaint};
 
 mod clip_rect;
 mod coverage;
+mod degenerate;
 mod shading_record;
 mod soft_mask;
 mod tiling;
@@ -5060,11 +5061,10 @@ impl<'a> Interpreter<'a> {
         if let Some(bm) = ext.get(b"BM").map(|o| self.doc.resolve(o)) {
             let first = match bm {
                 Object::Name(n) => Some(n.as_bytes().to_vec()),
-                Object::Array(a) => a
-                    .first()
-                    .map(|o| self.doc.resolve(o))
-                    .and_then(Object::as_name)
-                    .map(|n| n.as_bytes().to_vec()),
+                Object::Array(a) => Some(crate::blend_nonsep::blend_name_from_list(
+                    a.iter()
+                        .filter_map(|o| self.doc.resolve(o).as_name().map(|n| n.as_bytes())),
+                )),
                 _ => None,
             };
             if let Some(name) = first {
@@ -7551,9 +7551,8 @@ impl<'a> Interpreter<'a> {
             return false;
         }
 
-        // pattern space -> default space (/Matrix) -> device (base_ctm).
-        // `pre_concat` applies its argument FIRST, which is the order the
-        // sentence above reads in.
+        // pattern space -> default space (/Matrix) -> device (base_ctm),
+        // `pre_concat` applying its argument first.
         let matrix = pattern_matrix(doc, dict);
         let to_device = self.base_ctm.pre_concat(matrix);
         let Some(to_target) = to_device.invert() else {
@@ -7576,6 +7575,7 @@ impl<'a> Interpreter<'a> {
             ctm,
             stroking,
         };
+        tiling::paint_background(&self.gs.current, self.edge_aa, &shading, &area, canvas);
         let Some((mask, region)) = self.pattern_area_mask(&area, canvas) else {
             return false;
         };
@@ -9700,6 +9700,7 @@ impl<'a> Interpreter<'a> {
             });
         }
 
+        let (path, stroke) = degenerate::strokable(path, stroke, self.gs.current.line_cap);
         // Charged before `clip` borrows the state; hidden content is not charged.
         let over_coverage = !crate::profile::skip_paint()
             && !self.oc_hidden()
@@ -9713,13 +9714,8 @@ impl<'a> Interpreter<'a> {
         // `clip` is an `Option<tiny_skia::Mask>` holding a **page-sized**
         // coverage buffer — one byte per device pixel. This used to be a
         // `.clone()`, which meant every fill and every stroke memcpy'd the
-        // whole page before painting anything.
-        //
-        // Measured on a 129,515-path CAD drawing (2026-08-07): ~114,000
-        // paints × a 1 MB mask at scale 1 is ~108 GB of pointless memory
-        // traffic for a single page, and it scales with page area, so the
-        // cost of drawing one hairline grew with the size of the paper it
-        // was drawn on. Nothing needed the copy — `fill_path`/`stroke_path`
+        // whole page before painting anything, at a cost that scaled with
+        // page area. Nothing needed the copy — `fill_path`/`stroke_path`
         // take `Option<&Mask>`, and the clip is not mutated until
         // `intersect_clip` below, which is after the last use.
         let clip = self.gs.current.clip_ref();

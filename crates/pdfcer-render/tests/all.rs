@@ -79,6 +79,7 @@ mod page_budget_bounds_fan_out;
 mod page_budget_bounds_mesh;
 mod page_content_draws_like_the_stamp;
 mod page_overprint;
+mod paint_rules_conformance;
 mod plates_and_coverage_golden;
 mod preserve_calibrated_cmyk;
 mod preview_equals_saved;

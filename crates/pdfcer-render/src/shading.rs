@@ -867,6 +867,9 @@ pub struct Shading {
     /// model is a faithful reading of the dictionary and the route
     /// decision stays at the paint site.
     pub background: Option<Vec<f32>>,
+    /// [`Self::background`] through the page's colour bridges, when it has
+    /// one component per channel of `color_space` and converts.
+    pub background_rgb: Option<Rgb>,
     /// `/BBox`, in the shading's own target coordinate space.
     pub bbox: Option<[f32; 4]>,
     /// `/AntiAlias`, default `false`.
@@ -917,11 +920,6 @@ impl Shading {
         color_diag: &mut ColorDiagnostics,
         diag: &mut ShadingDiagnostics,
     ) -> Option<Self> {
-        // The two policy axes a shading reads, taken from the one struct the
-        // interpreter already carries rather than as two parameters -- the
-        // parameter list crossed clippy's ceiling when the bridge context
-        // joined it (`Pass 243.0`), and the lint was right: `cmyk_intent`
-        // and `mesh_patch_padding` are two fields of one operator setting.
         let intent = policy.cmyk_intent;
         let patch_padding = policy.mesh_patch_padding;
         let resolved = doc.resolve(obj);
@@ -1023,13 +1021,8 @@ impl Shading {
             return None;
         }
 
-        // The page's colour bridges for this space, resolved ONCE per
-        // shading (`Pass 243.0`). Until this Pass a shading's colour was the
-        // one route left that never saw the bridge cache: an `ICCBased` RGB
-        // gradient was Table 66's reinterpretation beside a fill that went
-        // through its profile, and a `Lab` gradient bridged through
-        // `rgb_to_cmyk` beside a fill that separated through the output
-        // intent. Same page, same profile, two colours.
+        // The page's colour bridges for this space, resolved once per
+        // shading, so a gradient converts exactly as a fill in its space does.
         let bridges = icc.bridges_for(&color_space);
         if bridges.is_managed() {
             diag.ramps_managed += 1;
@@ -1173,12 +1166,18 @@ impl Shading {
             Vec::new()
         };
 
+        let background = components(doc, dict, b"Background");
+        let background_rgb = background
+            .as_deref()
+            .filter(|c| c.len() == color_space.components())
+            .and_then(|c| bridges.to_rgb(&color_space, c, intent, color_diag));
         Some(Self {
             geometry,
             color_space,
             function,
             ramp,
-            background: components(doc, dict, b"Background"),
+            background_rgb,
+            background,
             bbox: array_n(doc, dict, b"BBox"),
             anti_alias: boolean(doc, dict, b"AntiAlias"),
             mesh,
