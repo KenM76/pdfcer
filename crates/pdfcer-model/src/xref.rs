@@ -140,7 +140,7 @@
 //! refuses them (fail-clean) — tolerance is a later, corpus-evidenced
 //! addition recorded in `C:\personal_rag\pdf\` first.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::filters::{self, FilterError};
 use crate::object::{Dict, ObjId, Object};
@@ -801,6 +801,7 @@ fn parse_section_at(
     // headers and the trailer.
     let mut cursor = first.span.end();
     let mut entries: Vec<(u32, XrefEntry)> = Vec::new();
+    let mut seen: HashSet<u32> = HashSet::new();
 
     loop {
         // Peek the next token to decide: subsection header (integer),
@@ -884,13 +885,12 @@ fn parse_section_at(
                     let span = ByteSpan::new(entry_pos, 20);
                     let entry = parse_entry(record)
                         .ok_or(XrefError::new(span.start, XrefErrorKind::BadEntry))?;
-                    // Object number = subsection first + index; a
-                    // number defined twice IN THE SAME SECTION is
-                    // spec-invalid but across subsections we just take
-                    // the first occurrence (consistent with the
-                    // section-level "shall not" being writer-side).
+                    // Object number = subsection first + index. A number
+                    // defined twice IN THE SAME SECTION is spec-invalid; the
+                    // first occurrence wins (`seen`: a set, so no quadratic
+                    // scan on a 300,000-entry section).
                     let num = first_num.saturating_add(u32::try_from(k).unwrap_or(u32::MAX));
-                    if !entries.iter().any(|(n, _)| *n == num) {
+                    if seen.insert(num) {
                         entries.push((num, entry));
                     }
                     entry_pos += 20;
@@ -1000,6 +1000,7 @@ fn parse_xref_stream_section(
     ))?;
 
     let mut entries: Vec<(u32, XrefEntry)> = Vec::new();
+    let mut seen: HashSet<u32> = HashSet::new();
     let mut pos = 0usize;
     for (first_num, count) in index {
         if already_merged
@@ -1019,13 +1020,11 @@ fn parse_xref_stream_section(
                 ))?;
             pos = pos.saturating_add(spec.row);
             let num = first_num.saturating_add(u32::try_from(k).unwrap_or(u32::MAX));
-            // A row whose field values fall outside the spec's ranges
-            // (a generation above 65,535, an object number above
-            // `u32`) describes no representable object; it is dropped
-            // rather than failing the load, exactly as §7.5.8.3's
-            // unknown-type rule drops forward-incompatible rows.
+            // A row whose field values fall outside the spec's ranges (a
+            // generation above 65,535, an object number above `u32`) is
+            // dropped, as §7.5.8.3's unknown-type rule drops rows.
             if let Some(entry) = decode_row(row, spec)
-                && !entries.iter().any(|(n, _)| *n == num)
+                && seen.insert(num)
             {
                 entries.push((num, entry));
             }
@@ -1829,5 +1828,61 @@ mod tests {
         buf.extend_from_slice(b"trailer\n<< /Size 1 /Root 1 0 R >>\n");
         buf.extend_from_slice(format!("startxref\n{at}\n%%EOF\n").as_bytes());
         assert!(load_xref_chain(&buf).is_ok());
+    }
+
+    /// A huge section loads in linear time, and a number repeated in a later
+    /// subsection of the same section keeps its FIRST entry. The old
+    /// per-entry scan of the section was quadratic: 300,000 entries took
+    /// minutes.
+    #[test]
+    fn huge_classic_section_is_linear_and_first_occurrence_wins() {
+        const N: usize = 150_000;
+        let mut block = format!("xref\n0 {N}\n");
+        for k in 0..N {
+            block.push_str(&format!("{:010} 00000 n\r\n", 100 + k));
+        }
+        block.push_str("1 1\n0000099999 00000 n\r\n");
+        let trailer = format!("trailer\n<< /Size {N} /Root 1 0 R >>\n");
+        let buf = with_xref_tail(b"", &block, &trailer);
+        let t = std::time::Instant::now();
+        let loaded = load_xref_chain(&buf).unwrap();
+        assert!(t.elapsed() < std::time::Duration::from_secs(20));
+        assert_eq!(loaded.table.len(), N);
+        let first = XrefEntry::InUse {
+            offset: 101,
+            generation: 0,
+        };
+        assert_eq!(loaded.table.get(1), Some(first));
+    }
+
+    /// The same two properties for a cross-reference stream whose `/Index`
+    /// lists every object twice.
+    #[test]
+    fn huge_xref_stream_is_linear_and_first_occurrence_wins() {
+        const N: u32 = 150_000;
+        let mut data = Vec::new();
+        for pass in 0..2u32 {
+            for k in 0..N {
+                data.push(1u8);
+                data.extend_from_slice(&(100 + k + pass * 1_000_000).to_be_bytes());
+                data.extend_from_slice(&[0, 0]);
+            }
+        }
+        let mut buf = format!(
+            "1 0 obj\n<< /Type /XRef /Size {N} /W [1 4 2] /Index [0 {N} 0 {N}] /Root 1 0 R /Length {} >>\nstream\n",
+            data.len()
+        )
+        .into_bytes();
+        buf.extend_from_slice(&data);
+        buf.extend_from_slice(b"\nendstream\nendobj\nstartxref\n0\n%%EOF\n");
+        let t = std::time::Instant::now();
+        let loaded = load_xref_chain(&buf).unwrap();
+        assert!(t.elapsed() < std::time::Duration::from_secs(20));
+        assert_eq!(loaded.table.len(), N as usize);
+        let first = XrefEntry::InUse {
+            offset: 107,
+            generation: 0,
+        };
+        assert_eq!(loaded.table.get(7), Some(first));
     }
 }
