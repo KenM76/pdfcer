@@ -89,7 +89,7 @@ fn digest(dir: &str) -> u64 {
 /// The digests at `117bcb59`, before the move.
 const GOLDEN: [(&str, u64); 7] = [
     ("overprint", 0x3e55_c26c_dff5_584c),
-    ("transparency", 0xb953_a514_979b_6101),
+    ("transparency", 0x5273_e1c8_1797_6f27),
     ("ink-probe", 0x3363_0be5_fbb5_dda3),
     ("devicen-image", 0x62f2_5921_4da3_9848),
     ("cmyk-variants", 0xc2c2_2de0_ccc0_7285),

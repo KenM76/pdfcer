@@ -418,7 +418,7 @@ impl AlphaPlane {
     /// `floor((index + ½)/base_extent × mask_extent)`, computed in integer
     /// arithmetic as `((2·index + 1) · mask_extent) / (2·base_extent)` so
     /// no float rounding can put a boundary texel on the wrong side.
-    fn project(index: u32, base_extent: u32, mask_extent: u32) -> u32 {
+    pub(crate) fn project(index: u32, base_extent: u32, mask_extent: u32) -> u32 {
         if base_extent == 0 || mask_extent == 0 {
             return 0;
         }
