@@ -116,7 +116,7 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 960.0 — structure debt revealed by honest counting paid down; honest counting is the only gate mode — SHIPPED (merges on p946 after `ee727c8e`), 2026-12-27 (2021st filing; tools + 16 crates, behaviour-neutral)
+### Pass 960.0 — structure debt revealed by honest counting paid down; honest counting is the only gate mode — SHIPPED (merges on p946 after `ee727c8e`; worker B merged in `6f34a59d2ad875f36eb97cd04a020580ffa5f0f1`, resolving the code-structure baseline overlap with worker A), 2026-12-27 (2021st filing; tools + 16 crates, behaviour-neutral)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Opened in the 2020th filing (`ee727c8e`). No decision minted. Commits are full hashes in the SESSION_LOG entry.
 - **Gate (`77a9a79c`, `08ab4a56`):** the `+1` off-by-one was trailing blank lines after the last test item. Files loaded only via `#[cfg(test)] mod x;` / `#[path]` now count as test code (163 such files). `08ab4a56` makes honest counting the ONLY mode of `tools/check-code-structure.py`: the `--past-tests` flag and the stop-at-first-`#[cfg(test)]` measure are removed; one stale baseline entry dropped; baseline now 432 entries.
