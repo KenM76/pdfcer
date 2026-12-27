@@ -89,6 +89,8 @@ impl EditSession {
     /// ```
     pub fn import_editable(&mut self, edited: &Document) -> Result<ImportReport, EditError> {
         crate::edit::pdfua_title::check_content_edit(self)?;
-        Ok(pdfcer_session::import_editable::import_editable(self, edited))
+        Ok(pdfcer_session::import_editable::import_editable(
+            self, edited,
+        ))
     }
 }

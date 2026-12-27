@@ -4,10 +4,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use super::optimize_cleanup::Fold;
 use super::{EditError, EditSession, ObjectWrite};
-use crate::optimize::fragments::Referrers;
-use crate::optimize::verbs::merge_fragments::{self, FragmentHost};
+use crate::optimize::verbs::merge_fragments::FragmentHost;
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::{Page, PageTreeError};
@@ -15,15 +13,6 @@ use pdfcer_model::span::ByteSpan;
 
 /// Merge every run of image strips on `page` as the run now holds it;
 /// see [`merge_fragments::merge_page_fragments`].
-pub(super) fn merge_page_fragments(
-    session: &mut EditSession,
-    page: ObjId,
-    refs: &Referrers,
-    fold: &mut Fold,
-) -> Result<(), EditError> {
-    merge_fragments::merge_page_fragments(session, page, refs, fold)
-}
-
 impl FragmentHost for EditSession {
     type Error = EditError;
 
@@ -75,6 +64,6 @@ impl FragmentHost for EditSession {
             .collect()
     }
     fn live_objects(&self) -> BTreeSet<ObjId> {
-        crate::edit::optimize_objects::live_objects(self)
+        crate::optimize::verbs::live::live_objects(&self.core)
     }
 }

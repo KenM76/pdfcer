@@ -16,6 +16,7 @@ use crate::{
 };
 use pdfcer_model::object::{Dict, ObjId, Object, Stream};
 
+mod apply_steps;
 pub mod budget_run;
 pub mod catalog;
 pub mod cleanup;

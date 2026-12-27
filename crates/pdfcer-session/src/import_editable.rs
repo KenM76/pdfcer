@@ -39,7 +39,10 @@ pub fn import_editable<H: SessionHost + EditableSource>(
     if let Some(top) = found.report.added.iter().map(|id| id.num).max() {
         let floor = top.checked_add(1);
         let core = host.core_mut();
-        if core.next_number.is_some_and(|n| floor.is_none_or(|f| n < f)) {
+        if core
+            .next_number
+            .is_some_and(|n| floor.is_none_or(|f| n < f))
+        {
             core.next_number = floor;
         }
     }
