@@ -116,6 +116,17 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 962.0 — PDF Arena adapter: `tools/pdf-arena-adapter` renders pages through `pdfcer-render` for the arena's benchmark protocol — SHIPPED commit `4e24f063c836d050ef1c1bc7ca2966c3a27cd51d` (with housekeeping commit `1dab565ba4a8c9cdcfacb19cf54a7cd31a8a580c`), on p946, 2026-12-27 (2024th filing; inbound `G357` from pdfcer-gui, operator `O489`; tools only)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). No decision minted.
+- **Request:** Ken asked to try pdfcer in PDF Arena (`https://pdf-arena.com/en/`, repo `github.com/devruso-php-caca/pdf-arena`, MIT). Relayed by pdfcer-gui as `G357` / `O489`.
+- **What shipped (`4e24f063`):** detached tool crate `tools/pdf-arena-adapter`, excluded from the workspace like the other `tools/` crates (root `Cargo.toml` exclude list gained it). Protocol: `ADAPTER FILE.pdf SIDE_PX PREFIX PAGE...` renders each page with its longer side at `SIDE_PX` to `PREFIX_pN.ppm` and prints one JSON line per step (`motor`, `abrir`, `pagina`; errors per page). Opens the file once; page size is the crop box after `/Rotate`; per-page `catch_unwind`; 256 MB render-thread stack. **Not in the CLI by design:** a benchmark harness, not an operator feature.
+- **First local measurement** (the arena's generator run locally; the files are NOT vendored): conformance 84 of 94 pass (9 wrong renders, 1 hang); hostile / stability corpus 70 files: 0 crashes, 68 ok, 2 hangs (> 90 s each). Corpus "corrientes" (308 files) generated, not yet scored.
+- **Follow-ups filed:** `Pass 962.1` (three render hangs, DoS-class) and `Pass 962.2` (conformance failures), both in *Next up*.
+- **Housekeeping, same filing (`1dab565b`, "fix(ci): repair the doc-link, bypass-paths and settings-consumed gates after crate splits"):** `origin/main` (`108975fd`) was red on two jobs. `cargo doc` broken intra-doc links (`pdfcer-print` `imposition/error.rs`, `pdfcer-image-codec` `codec.rs`); repository audits: `check-bypass-paths` flagged `pdfcer-model/src/document/` after the `document.rs` split, and `check-settings-consumed` did not follow the `pdfcer-settings` `lib.rs` split into `parse.rs` / `write.rs` or `DeviceSettings`'s move to `pdfcer-print/src/device.rs`. Also a release-build unused-variable warning in `pdfcer-core` `edit/host_hooks.rs`. **Lesson:** the pre-push sweep lacked CI's "repository audits" list and the `cargo doc -D rustdoc::broken_intra_doc_links` job; both must run before every push.
+- **Open with Ken (not decided here):** submitting an entry to the arena is publishing (a PR to an external repo) and needs his explicit go-ahead. Running the arena's Python generator locally was done after a review of its imports (no network or subprocess use found).
+- **Delivered:** tools only; no core / cli / gui capability. `FEATURES.md`: no row (`xc: none "benchmark harness, not a capability"`).
+
 ### Pass 961.0 — decision 236 <= 49 met: 14 public `EditSession` methods move behind `history()` and sub-handles — SHIPPED commits `53736cd9`, `3e11daa3`, `7e736482`, `afc0d866` (branch `p961` from `108975fd`), merge on p946 after `57b32f14`, 2026-12-27 (2023rd filing; decision 237; core + cli + docs/core-api, breaking only behind forwarders)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). Opened by `959.0`, marked in flight in the 2022nd filing (`57b32f14`). Full hashes in the SESSION_LOG entry.
@@ -1135,7 +1146,20 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2023rd filing; NEWEST): `Pass 961.0` SHIPPED (merge on p946 after `57b32f14`; `EditSession` 63 -> 49, decision 236's <= 49 met); in flight: none; `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.0`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+> **Head (2024th filing; NEWEST): `Pass 962.0` SHIPPED (`4e24f063`: `tools/pdf-arena-adapter`, request `G357`); in flight: `Pass 962.1` (three render hangs) and `Pass 962.2` (arena conformance failures); `v0.202.0` is the latest release; no release in flight. `947.x` forwarder deletion stays gated on the GUI's `reply_X166_migrated_<handle>.md` replies. Submitting an entry to the arena awaits Ken's explicit go-ahead.** Next release writes OneDrive `pdfcer2` (`pdfcer1` holds 0.202.0). Next free Pass `962.3`; decision `238`. Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell).
+
+### Pass 962.1 — arena render hangs: 300,000-stream `/Contents`, 400,000-name direct `/XObject`, valid "forms_sellos" — IN FLIGHT (2024th filing; from `Pass 962.0`, request `G357`; core / render)
+
+- **Found by:** the PDF Arena hostile corpus run locally (2 hangs over 90 s of 70 files) and the conformance run (1 hang of 94).
+- **Cases:** (1) a page `/Contents` array of 300,000 small streams; (2) a `/Resources /XObject` direct dictionary of 400,000 names; (3) the VALID conformance file `forms_sellos` (form XObjects used as stamps), so a legitimate shape, not only hostile input.
+- **Class:** DoS. The cause is not diagnosed yet; fix at the cause, not with a timeout.
+- **Accept when:** each shape renders (or is refused with a disclosed limit, never a hang) in bounded time; tests use SYNTHETIC inputs generated in the test (arena files are not vendored; `LEGAL.md` §5); the adapter re-run on the local arena corpus no longer hangs.
+
+### Pass 962.2 — arena conformance failures: Type0 CMap, vertical writing, line caps and joins, fill+stroke, soft mask, pattern, `/BM` array — IN FLIGHT (2024th filing; from `Pass 962.0`, request `G357`; render)
+
+- **Cases (9 wrong renders of 94):** Type0 with an embedded CMap; `Identity-V` vertical writing; vertical `TJ` adjustments; lone-point line caps; long miter join; fill+stroke; fine soft mask; pattern background; `/BM` given as an array.
+- **Rule:** each fix is spec-checked per clause (`pdfcer-spec-librarian` if the RAG lacks it) and cites the ISO 32000 clause. **Where the arena contradicts the spec, report it to Ken and do NOT change the renderer.**
+- **Accept when:** each case has a synthetic regression test; the local arena conformance re-run shows the change; any disagreement with the spec is listed.
 
 > Older superseded heads and parked notes: `docs/history/roadmap-superseded-heads.md`.
 

@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2024th filing) — `Pass 962.0` shipped (PDF Arena adapter, `G357`); `962.1` / `962.2` in flight
+
+**Filed (engineer-reported; no shell here, git/CI not checked):**
+- `Pass 962.0` SHIPPED: `4e24f063c836d050ef1c1bc7ca2966c3a27cd51d`, `tools/pdf-arena-adapter` (detached tool crate, excluded from the workspace; protocol `ADAPTER FILE.pdf SIDE_PX PREFIX PAGE...` writes `PREFIX_pN.ppm` and prints one JSON line per step; crop box after `/Rotate`; per-page `catch_unwind`; 256 MB render-thread stack). Inbound `G357` (pdfcer-gui), operator `O489`. Not in the CLI by design.
+- Housekeeping `1dab565ba4a8c9cdcfacb19cf54a7cd31a8a580c` ("fix(ci): repair the doc-link, bypass-paths and settings-consumed gates after crate splits"), cited under `962.0`: `origin/main` `108975fd` was red on `cargo doc` broken intra-doc links and on repository audits (`check-bypass-paths` after the `pdfcer-model` `document.rs` split; `check-settings-consumed` after the `pdfcer-settings` split and `DeviceSettings`'s move to `pdfcer-print`); plus a release-build unused-variable warning in `pdfcer-core` `edit/host_hooks.rs`.
+- **Finding / lesson:** the pre-push sweep lacked CI's "repository audits" list and the `cargo doc -D rustdoc::broken_intra_doc_links` job; both must run before every push.
+- **Measurement** (arena generator run locally, files not vendored): conformance 84 of 94 pass (9 wrong renders, 1 hang); hostile corpus 70 files: 0 crashes, 68 ok, 2 hangs over 90 s. "corrientes" (308 files) generated, not scored.
+- Filed IN FLIGHT: `Pass 962.1` (300,000-stream `/Contents`; 400,000-name direct `/XObject`; valid `forms_sellos`) and `Pass 962.2` (Type0 embedded CMap, `Identity-V`, vertical `TJ`, lone-point caps, long miter join, fill+stroke, fine soft mask, pattern background, `/BM` array; arena-vs-spec disagreements reported, not changed).
+- Decisions: none. `FEATURES.md`: no row (`xc: none "benchmark harness, not a capability"`).
+- Edited: `ROADMAP.md` (head, Shipped, Next up), `NEXT_SESSION.md`, this log.
+
+**For next session:** work `962.1` then `962.2`. **Ask Ken:** submitting an entry to the arena is publishing (a PR to an external repo) and needs his explicit go-ahead; the local generator run followed a review of its imports (no network or subprocess use found). Next free Pass `962.3`, decision `238`.
+
 ## 2026-12-27 (2023rd filing) — `Pass 961.0` shipped; decision 236's <= 49 met
 
 **Filed (engineer-reported; no shell here, git/CI not checked):**
