@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2037th filing) — `Pass 966.0`-`966.3` filed (degrade, don't cut off); core-ceiling gate `7755a576`
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- Ken asked "If a page hits a limit is there anything we can do to render the whole page in some form?" then "Yes please do that." Four Passes, in flight in worktree `p966` (IDs grep-checked unused): `966.0` repeated identical paints reuse the first coverage (exact; arena `trazos_tenues`), `966.1` budget exhaustion finishes at reduced fidelity under a second hard budget, `966.2` over-budget glyph draws via substitute font or `.notdef` box, `966.3` render in bands when buffers exceed the cap. Disclosure always off-canvas (rule 4). xc: none "renderer robustness, no ObjectKind". Low-res-first progressive render noted under Backlog only, no Pass.
+- Gate `7755a57628d2a41210b4306a5fd08a23267c7149`: `tools/check-core-ceiling.py` + `tools/core-ceiling.txt`, ceiling 4,678 code lines in 115 files; `--lower` only lowers; wired via `check-ci-parity.py`. Prompted by Ken's question whether the everything-in-core pattern is permanently fixed. The 4,678 (code lines) is a different measure from the earlier 9,433 (total production lines), not a drop.
+- Edited: `ROADMAP.md` (Next up head, Backlog line), `FEATURES.md` (one Planned row, all unticked), `NEXT_SESSION.md`, this log. Standing-rules index not edited (lists rules, not gates). Decisions: none (next free 238). Next free Pass `966.4`.
+
+**For next session:** land `966.0`-`966.3` from `p966`; the 2036th-filing `965.1`-`965.5` items remain owed.
+
 ## 2026-12-28 (2036th filing) — `Pass 965.0` SHIPPED: renderer robustness for the PDF Arena review
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
