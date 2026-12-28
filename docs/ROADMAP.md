@@ -126,6 +126,7 @@ Engineer-reported; this role checked no git, CI or backup state (no shell). No d
 - **Gates:** clippy `-D warnings`, rustfmt, `cargo doc` with broken links denied, wasm32 check of `pdfcer-import`, `cargo deny`, `check-core-api-verbs`, `check-code-structure` (baseline only went down, one stale entry) and the CI scripts clean. No new dependency; no manifest touched, so `cargo tree` for core and render is unchanged.
 - **Cross-cutting:** `xc: none "deletes deprecated aliases only; no behaviour change, CLI A/B identical"`. `FEATURES.md`: no change.
 - **Next:** facade thinning of the kept `pub mod` facades (`NEXT_SESSION.md`).
+- **Follow-up:** `08cff974` rustfmt-formats ten files the worker's own fmt check missed (`edit.rs`, `edit/{layers,node_handle/mod,output,pdfa_convert,rc4_append,revision,settings,three_d_handle/mod}.rs`, `tests/page_ops_doc_examples.rs`); formatting only.
 
 ### `v0.203.0` PUBLISHED, 2026-12-27 (2027th filing); the latest release
 

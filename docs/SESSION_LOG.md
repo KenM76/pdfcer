@@ -13,6 +13,7 @@ the affected entry. Maintained by `pdfce-librarian`.
 - `pdfcer-import` re-exports `StampedPage`, `PlacedPageContent`, `PlacedEmf`, `PlacedSvg` at its root (GUI's `G356` ask); `resources_renamed` is 0 for a stamp (form XObject's own `/Resources`, ISO 32000-2 §8.10.2); answered in `reply_G356_ack_forwarders_removing.md`.
 - CLI A/B 85 cases (24 refusals), 0 mismatches, noise 0. Tests: import 143, core 4,492 (2 ignored), cli 1,377 (2 ignored), 0 failed. Clippy, rustfmt, rustdoc links, wasm32, deny, structure, core-api-verbs clean; no manifest change.
 - In flight: none. Next: facade thinning of `edit` (505 GUI uses), `vector` (304), `pageops` (71), `formclip` (15); GUI notice naming each destination crate first. Next free `947.1`, decision `238`. Edited: `ROADMAP.md`, `NEXT_SESSION.md`, this log; `FEATURES.md` no change.
+- Follow-up `08cff974` rustfmt-formats ten files the worker's own fmt check missed (`edit.rs`, `edit/{layers,node_handle/mod,output,pdfa_convert,rc4_append,revision,settings,three_d_handle/mod}.rs`, `tests/page_ops_doc_examples.rs`); formatting only.
 
 ## 2026-12-27 (2029th filing) — `Pass 963.0` shipped (core speed-mode moves)
 
