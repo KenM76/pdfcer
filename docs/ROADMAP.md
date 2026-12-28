@@ -116,6 +116,22 @@ wherever it appears.*
 
 ## Shipped
 
+### Pass 966.4 — everyday pages render about a third faster, profiled first — SHIPPED merge `e14b5143` on p946 (commits `c425fd1ad357ea89aa27f9c2246104d92065d647`, `d41c3cc25d2730ad75b242f086fda915ddbdf910`, `e72e8b5e538757c9c150d4ff744aff75c6ac6b60`, `964a2c12c320c66cb4e4235b0cde38a98d772cd1`, `b3f917e91af5f7758d00c0f5631eaacbc84c47f6`, `94ad66f2ff8df1c28def4bd94e1550ad6aeaa242`), 2026-12-28 (2040th filing; request: Ken, 2026-12-28; `pdfcer-render` + `tools/render-bench`; no decision minted; unreleased, not yet pushed)
+
+Engineer-reported; this role checked no git, CI or backup state (no shell). Performance only: nothing new is exposed; output is pixel-identical.
+- **Profile before:** glyph fill 37-53% of render time, image decode 21-42% (ICC ~11% and tint-hash ~10% on Chrome-style pages), outline drawing ~10% (24% on Type 1 pages, where re-parsing the font added another 9%), heap churn 5-10%. File read, parse, page tree and PPM write are minor.
+- **`c425fd1a`:** fast tabled decode for images of 8 or fewer bits per component (setup moved to new files to keep the image module inside its size limit).
+- **`d41c3cc2`:** the tint cache uses a seeded integer hash, one lookup per entry.
+- **`e72e8b5e`:** glyph outlines cached per font in font units, capped at 2^18 points per font.
+- **`964a2c12`:** a Type 1 font is parsed once per font, not on every `Tj`.
+- **`b3f917e9`:** `tools/render-bench`: per-phase timer and sampling profiler; `bench.py` reproduces the arena's pasar / abrir / ampliar modes; `make_corpus.py` generates a synthetic everyday corpus (nothing downloaded or committed). `94ad66f2`: a doc comment.
+- **Profile after:** glyph filling is ~82% of text-page time (tiny-skia 57%, our fit 25%).
+- **Results (synthetic corpus, 992 px, median ms; p90 in brackets):** pasar per page 149.5 -> 101.7 (375 -> 246); abrir in-process 154.7 -> 103.9 (384 -> 339); ampliar per page 410.4 -> 351.0 (685 -> 634). The arena gap remains large: M1 Pro medians were page turn 26 ms vs MuPDF 4 / fastest reader ~2, open 26 vs 11 / ~4, 4x zoom 83 vs 21 / ~6. The arena figures were measured before this Pass and are not re-measured here.
+- **Pixel A/B:** 438 runs, 503 pages, 0 differences.
+- **Tests:** render + cli 2,717 passed, 0 failed, 4 ignored. Gates clean; core-ceiling unchanged at 4678.
+- **Follow-ons filed OPEN:** `966.5` (glyph fill cost), `966.6` (fonts per document); ICC on photo images is recorded as a request to iccce, not a Pass (see Next up).
+- **Cross-cutting:** `xc: none "performance only"`. `FEATURES.md`: the `966.4` Planned row rewritten as shipped-performance; no box ticked.
+
 ### Pass 966.0-966.2 — a page past its work limits is finished at reduced quality, not cut short — SHIPPED merge `cd730ae6` on p946 (commits `7b6a1f284e4b6f2ee439eb47d9131f8ef48ab378`, `e8fece1f6e847070291585a7c675619741942466`), 2026-12-28 (2038th filing; request: Ken, 2026-12-28; `pdfcer-render` + `-cli` + `tools/pdf-arena-adapter`; no decision minted; unreleased, not yet pushed)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). `966.3` is NOT shipped (stays OPEN, Next up).
@@ -1267,7 +1283,13 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2038th filing; NEWEST): `Pass 966.0`-`966.2` SHIPPED (merge `cd730ae6`, p946, unreleased, not pushed); `966.3` stays OPEN (below). NEW, IN FLIGHT in worktree `p967`: `Pass 966.4` profile and speed up everyday-page rendering (filed now; Ken asked 2026-12-28). PDF Arena medians on an M1 Pro (pdfcer 0.204.0) against MuPDF / the fastest reader: page turn 26 ms vs 4 / ~2; open 26 vs 11 / ~4; 4x zoom 83 vs 21 / ~6. The arena scores 1.0 at max(8 ms, half the fastest mature reader) and 0 at 20x that. Accept when: those three medians fall materially (target set after profiling), render A/B identical. `pdfcer-render`. Next free: Pass `966.5`, decision `238`.**
+> **Head (2040th filing; NEWEST): `Pass 966.4` SHIPPED (merge `e14b5143`, p946, unreleased, not pushed); `966.3` still OPEN (below). Two follow-ons filed OPEN: `966.5`, `966.6`. Next free: Pass `966.7`, decision `238`.**
+>
+> - **`Pass 966.5` cut glyph fill cost. OPEN (2040th filing; Ken's 966.4 request, 2026-12-28).** After `966.4`, glyph filling is ~82% of text-page time (tiny-skia 57%, our fit 25%). **Option A:** a per-glyph coverage mask composited for repeats; likely 2-4x on text pages, but NOT byte-exact, because subpixel rounding feeds tiny-skia's fixed point. Needs either an operator ruling on tiny pixel drift, or a mask keyed on the full position and transform. **Option B:** fill only the glyph's bounding box when nothing is clipped, reusing fit and path buffers; exact, ~10-15%. Accept when: text-page medians fall materially against the `966.4` figures (pasar 101.7 ms, abrir 103.9 ms, ampliar 351.0 ms at 992 px on the synthetic corpus); Option A only after the drift ruling; otherwise A/B identical. `pdfcer-render`. Estimates are the engineer's, not measured.
+> - **`Pass 966.6` cache fonts per document, not per page. OPEN (2040th filing).** In `pasar` each page reloads its embedded fonts, so the `966.4` outline cache starts empty on every page; ~5-10% (engineer's estimate). Accept when: a font used on N pages is loaded once per document; A/B identical. `pdfcer-render` (a cache lifetime change; check whether it touches the core-api surface before starting).
+> - **Request to iccce, NOT a pdfcer Pass (2040th filing):** ICC conversion on photo images costs ~12% on Chrome-style pages. It sits inside the iccce colour project's boundary (decision 064), so pdfcer records it as a request, not as work here. File it through the iccce channel when next convenient.
+>
+> **Head (2038th filing, superseded by the 2040th on "next free" and in-flight state): `Pass 966.0`-`966.2` SHIPPED (merge `cd730ae6`, p946, unreleased, not pushed); `966.3` stays OPEN (below). `Pass 966.4` was filed in worktree `p967` (Ken, 2026-12-28; arena medians on an M1 Pro, pdfcer 0.204.0, against MuPDF / the fastest reader: page turn 26 ms vs 4 / ~2; open 26 vs 11 / ~4; 4x zoom 83 vs 21 / ~6; the arena scores 1.0 at max(8 ms, half the fastest mature reader) and 0 at 20x that). Now shipped, see above.**
 >
 > **Head (2037th filing, superseded on "next free" and in-flight state): four NEW Passes filed, IN FLIGHT in worktree `p966`: degrade instead of cutting a page short. Next free: Pass `966.4`, decision `238` (`966.0`-`966.3` grep-checked unused; this replaces "next free `965.6`" below). Request: Ken, 2026-12-28 ("If a page hits a limit is there anything we can do to render the whole page in some form?" then "Yes please do that"). Every degradation is disclosed OFF-CANVAS (rule 4: status line / CLI report / adapter note; no mark on the page). xc: none "renderer robustness, no ObjectKind". Crates: `pdfcer-render` (+ `-cli` report). Engineer-reported; no shell here.**
 > - *(2038th filing: `966.0`-`966.2` moved to Shipped, merge `cd730ae6`; their bullets are deleted from here.)*

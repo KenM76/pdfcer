@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2040th filing) — `Pass 966.4` SHIPPED (merge `e14b5143`); `966.5`, `966.6` filed OPEN
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- `966.4` (commits `c425fd1ad357ea89aa27f9c2246104d92065d647`, `d41c3cc25d2730ad75b242f086fda915ddbdf910`, `e72e8b5e538757c9c150d4ff744aff75c6ac6b60`, `964a2c12c320c66cb4e4235b0cde38a98d772cd1`, `b3f917e91af5f7758d00c0f5631eaacbc84c47f6`, `94ad66f2ff8df1c28def4bd94e1550ad6aeaa242`): profiled first; tabled image decode, seeded-hash tint cache, per-font glyph outline cache (cap 2^18 points), Type 1 font parsed once per font, plus `tools/render-bench`. Unreleased, not pushed.
+- Synthetic corpus, 992 px, median ms: pasar per page 149.5 -> 101.7, abrir 154.7 -> 103.9, ampliar per page 410.4 -> 351.0. Pixel A/B 438 runs / 503 pages, 0 differences. Render + cli 2,717 passed, 0 failed, 4 ignored; core-ceiling 4678 unchanged.
+- Glyph filling is now ~82% of text-page time; the arena gap to MuPDF is still large (page turn 26 vs 4 ms; arena figures predate this Pass).
+- `966.5` (glyph fill: Option A mask, not byte-exact, needs a drift ruling or a full-key mask; Option B bounding-box fill, exact, ~10-15%) and `966.6` (fonts per document, ~5-10%) filed OPEN. ICC on photo images (~12% on Chrome-style pages) recorded as a request to iccce (decision 064), not a Pass.
+- Edited: `ROADMAP.md` (Shipped entry, Next up head and two items), `FEATURES.md` (the `966.4` row only; no box ticked), `NEXT_SESSION.md`, this log. Next free Pass `966.7`, decision `238`.
+
+**For next session:** `966.3` (banding), then `966.5` / `966.6`; operator ruling needed on tiny pixel drift before `966.5` Option A; `965.1`-`965.5` remain owed.
+
 ## 2026-12-28 (2039th filing) — CI job-name count fix `abf88034`
 
 **Filed (engineer-reported; this role had no shell: no git or CI state checked):**
