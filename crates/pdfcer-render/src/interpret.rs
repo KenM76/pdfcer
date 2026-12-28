@@ -4298,7 +4298,7 @@ impl<'a> Interpreter<'a> {
         // `data` must outlive `program`, which borrows it — declaration
         // order gives the reverse drop order that guarantees it.
         let data = font.data.clone();
-        let program = FontProgram::parse(data.bytes()).ok();
+        let program = data.program().ok();
         if program.is_none() {
             // The program parsed at `Tf` time (or `load` would have
             // failed) but not now — treat as an unusable program, the

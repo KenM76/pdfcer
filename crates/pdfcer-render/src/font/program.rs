@@ -81,7 +81,7 @@ pub enum FontProgram<'a> {
     Cff(ps::cff::CffFontRef<'a>),
     /// Bare PostScript Type 1 (owns its decrypted charstrings —
     /// `Type1Font` decodes eexec into owned buffers, hence no borrow).
-    Type1(ps::type1::Type1Font),
+    Type1(std::sync::Arc<ps::type1::Type1Font>),
 }
 
 impl std::fmt::Debug for FontProgram<'_> {
@@ -151,7 +151,7 @@ impl<'a> FontProgram<'a> {
             // no leading whitespace, so it is a raw match too.
             [0x80, 0x01, ..] => {
                 return ps::type1::Type1Font::new(data)
-                    .map(Self::Type1)
+                    .map(|font| Self::Type1(font.into()))
                     .map_err(|e| ProgramError::Parse(e.to_string()));
             }
             _ => {}
@@ -170,7 +170,7 @@ impl<'a> FontProgram<'a> {
         let trimmed = data.get(start..).unwrap_or(data);
         if let [b'%', b'!', ..] = trimmed {
             return ps::type1::Type1Font::new(trimmed)
-                .map(Self::Type1)
+                .map(|font| Self::Type1(font.into()))
                 .map_err(|e| ProgramError::Parse(e.to_string()));
         }
 
