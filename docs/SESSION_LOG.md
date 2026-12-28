@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2034th filing) — `v0.205.0` release in progress: version bump `227c8834`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `227c8834ac048fbd72b12ca46739eda9e44ff2d7` ("chore: bump version to 0.205.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; 0.204.0 -> 0.205.0 only) on `842c054c`, branch p946.
+- Contents vs `v0.204.0`: `Pass 964.0` (`39f10c14bf4a0e7cdc53d63aca65bbb88d2545b4`, `fdbc097e531f7d44d99bf922745bab3746272ad5`; print-decoration types to `pdfcer-pagemarks`, display-title types re-exported from `pdfcer-preflight`) and the filing of the PDF Arena submission (PR 158).
+- Plan: package, GitHub release, OneDrive `pdfcer2` (`pdfcer1` = 0.204.0 stays).
+- Edited: `ROADMAP.md` (Next up head only), `NEXT_SESSION.md` ("Release IN PROGRESS" line), this log. `FEATURES.md`: no change. Decisions: none (next free 238).
+
+**For next session:** CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive slot `pdfcer2`.
+
 ## 2026-12-28 (2033rd filing) — `Pass 964.0` shipped; PDF Arena PR 158 submitted
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or PR state checked):**
