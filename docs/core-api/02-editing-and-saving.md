@@ -18,7 +18,7 @@ answers *"I want to do X — what do I call, in what order, and what will bite m
 | **Date** | 2026-08-29 |
 | **Verified against** | `5c37c7c` (`git rev-parse --short HEAD`) — *"he gave no reason" was a claim, and it has been corrected* |
 | **Primary subject** | `crates/pdfcer-core/src/edit.rs` (35655) |
-| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 180 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
+| **Covers** | `EditSession` end to end: construction, the command/undo/redo model, **all 49 public methods**, the `EditError` taxonomy, the save path (incremental vs full rewrite), the guard/refusal model (encryption, certification, sidecar version, `/Size` suppression), object allocation and byte staging |
 | **Does NOT cover** | Document loading and the read-only object model → **`01-reading-and-model.md`**. Per-feature capability guides (ce dimensions, forms, annotations, redaction, OCR, printing) → **`03-capabilities.md`**. This document covers the *session mechanics* those features flow through; part 3 covers the features. |
 | **Terminology** | Project rule 15. **ce dimensions** = the dimension objects pdfcer authors (a measurement annotation per `pdfcer_dimension::annot_form` + baked `/AP` + `/PieceInfo` sidecar). **pdf dimensions** = dimensions already present in the page content, exported by CAD. Never bare "dimension". This document only concerns ce dimensions. |
 
@@ -101,60 +101,17 @@ one more command on the same stack (§11.3), never a second undo system.
 
 ---
 
-## 1. Verb index — all 180 public `EditSession` methods
+## 1. Verb index — all 49 public `EditSession` methods
 
-**Count: 180.** Established by brace-matched extraction of the
-`impl EditSession` blocks in `edit.rs` and its `edit/` child modules, matching `pub fn` / `pub const fn`, and checked
-on every run by `tools/check-core-api-verbs.py` — which is what caught this
-figure at 120 when `add_outline_item` landed, and caught it again at 227 when
-`G017` added five (`move_text_run`, `move_text_run_in_form`,
-`delete_text_run_in_form`, `delete_subpath_in_form`, `delete_node_in_form`),
-and again at 232 when `Pass 306.0` added two (`split_text_object`,
-`text_object_split_plan`), and again at 239 when `G024` added three
-(`set_field_format`, `set_field_validation`, `set_field_calculation`),
-and again at 246 when `G030` added two (`move_text_runs`,
-`move_text_runs_in_form`), and again at 248 when `G036` added two
-(`find_ocr_layers`, `remove_ocr_layer`), and again at 249 when `G038`
-added `set_text_run_width`, and again at 250 when `G035` added
-`merge_text_runs`, and again at 253 when `Pass 358.1` added
-`set_layer_properties`, and again at 254 when `Pass 358.2` added `add_layer`, and again at 255
-when `Pass 358.2` added `delete_layer`, and again at 259 when `Pass 358.3` added
-`add_layer_folder`, `rename_layer_folder`, `delete_layer_folder` and `move_layer_node`, and again at 260 when `Pass 358.4` added
-`set_annotation_layer`, and again at 261 when `Pass 358.4` added `set_objects_layer`, and again at 262
-when `Pass 358.5` added `paste_objects_on_layer`, and again at 263 when `Pass 358.6` added `merge_layers`, and again at 264 when `Pass 358.6`
-added `flatten_layers`, and again at 266 when `Pass 360.0` added
-`flatten_annotations` and `annotation_flatten_refusals`, and again at 272 when `Pass 261.0`
-added `add_file_attachment_annotation`, and at 274 when `Pass 261.1` added
-`add_caret_annotation` and `add_replace_text`, and at 275 when `Pass 261.2`
-added `add_sound_annotation`, and at 276 when `Pass 261.3` added
-`add_screen_annotation`, and at 277 when `Pass 142.3` added
-`preview_style_ladder_with_donors`, and at 279 when `Pass 375.0` added `set_crop_boxes` and `resize_pages`, at 283 when Bates numbering added `stamp_bates`, and at 284 when `remove_bates` followed, and at 348 when `G154` added `insert_node`, `convert_node`, `convert_segment` and their three `_in_form` twins, and at 349 when `G160` added `turn_widget`, and at 350 when `G168` added `set_3d_views`, and at 352 when `G164` added `metadata_inventory` and `remove_metadata`, and at 355 when `G165` added `page_scan_image`, `detect_image_skew` and `deskew_image`, and at 356 when `G171` added `coalesce_last_same`, and at 371 when `G198` added `upscale_image`, and at 385 when `Pass 55.10` added `stamp_running_text`, and at 386 when `Pass 55.11` added `add_printer_marks`, and at 387 when `G238` added `decorate_for_print`, and at 388 when `G247` added `set_3d_opening_view`, and at 391 when `G243` added `fork_for_print` and `decorated_for_print`, and at 401 when `Pass 694.2` added `set_page_boxes`, and at 402 when `Pass 700.9` added `fill_rich_text_field`, and at 404 when its follow-up added `set_rich_style_precedence` and `rich_style_precedence`, and at 423 when `Pass 722.0` added `extend_path`, `open_subpath` and their two `_in_form` twins, and at 427 when `G295` added `can_extend_path`, `can_open_subpath` and their two `_in_form` twins, and at 428 when `G301` added `materialize_merged_xfa`, and at 429 when `X101` added `deskew_image_with`, and at 430 when `G317` added `edit_capability_for`, and at 431 when `G319` added `insert_pages_with_options`, and at 432 when `G321` added `fill_rich_text_field_runs`, and at 433 when `G324` added `page_snap_geometry`, and at 436 when `Pass 748.3` added `inks`, `alias_ink` and `spot_to_process`, and at 438 when `Pass 748.1` added `flatten_transparency`, and at 439 when `Pass 748.4` added `convert_colours`, and at 440 when `Pass 748.6` added `convert_to_pdfx`, and at 448 when `Pass 748.8` added `validate_pdfua`, `document_language`, `set_document_language`, `set_display_doc_title`, `set_pdfua_tab_order`, `mark_untagged_as_artifacts`, `write_pdfua_identification` and `fix_pdfua`, and at 450 when `Pass 748.9` added `apply_fixup` and `apply_profile_fixups`, and at 451 when `Pass 756.0` added `snapshot`, and at 452 when `G329` added `set_circular_circle_shown`, and at 454 when `G330` added `set_centre_mark` and `centre_mark_host`, and at 459 when `G332` added `set_dimension_anchor`, `add_dimension_anchored`, `dimension_anchors`, `anchor_dependents` and `last_anchor_resolutions`, and at 460 when `X122` added `attach_file_with`, and at 461 when `G340` added `paste_fields_each`, and at 462 when `Pass 729.1` added `convert_to_pdfa`, and at 463 when `Pass 729.1.d` added `convert_to_pdfa_flattening`, which `Pass 729.1.e` replaced with `convert_to_pdfa_using`, and at 464 when `Pass 647.3g` added `fill_xfa_field_at`, and at 466 when `Pass 805.0` added the ce dimension handle accessors `dimensions` and `dimensions_mut` (the 43 ce dimension verbs stay counted while their `#[deprecated]` forwarders exist; see `03-capabilities.md` §1.3), and at 468 when its step d added the form-field handle accessors `forms` and `forms_mut` (47 form verbs, forwarders likewise counted; see `03-capabilities.md` §2), and at 472 when its step e added the annotation handle accessors `annotations`, `annotations_mut`, `annotation_shapes` and `annotation_shapes_mut` (64 annotation verbs, forwarders likewise counted; see `03-capabilities.md` §3), and at 474 when its step f added the page handle accessors `page_ops` and `page_ops_mut` (26 page verbs, forwarders likewise counted; see §1.8), and at 476 when its step g added the text handle accessors `text` and `text_mut` (40 text verbs, forwarders likewise counted; see §1.9), and at 478 when step h added the redaction handle accessors `redaction` and `redaction_mut` (22 redaction verbs, forwarders likewise counted; see §1.16), and at 480 when step i added the signing handle accessors `signing` and `signing_mut` (6 signing verbs, forwarders likewise counted; see §1.31), and at 481 when step j added the 3D handle accessor `three_d_mut` (5 3D verbs, forwarders likewise counted; see §1.15), and at 487 when step k added `links`/`links_mut`, `outline`/`outline_mut` and `attachments`/`attachments_mut` (19 verbs, forwarders likewise counted; see §1.18, §1.19, §1.21 and the link rows of §1.15), and at 490 when step l added `objects`/`objects_mut` and `nodes_mut` (57 vector object and node verbs, forwarders likewise counted; see §1.10), and at 499 when Pass 953.0 added the font handle accessors `fonts` and `fonts_mut` (8 font and Replace Text verbs, forwarders likewise counted; see §1.44), and at 497 when step m added `optimize`, `optimize_mut`, `deskew_mut`, `import_mut`, `preflight`, `preflight_mut` and `pdfa_mut` (forwarders likewise counted; see §1.30a).
+**Count: 49.** Established by brace-matched extraction of the
+`impl EditSession` blocks in `edit.rs` and its `edit/` child modules, matching
+`pub fn` / `pub const fn`, and checked on every run by
+`tools/check-core-api-verbs.py`, which fails if this file omits a public method
+or states a count that does not match. Every other editing verb is a method of
+a feature handle (§1.30a, §1.30b, §1.32); the tables below write it as
+`<verb>(&self, …)` or `handle().<verb>(…)` and mean the handle call.
 There are no `EditSession` methods in any other file
 (`grep -rn "impl EditSession" crates/pdfcer-core/src/` returns those lines only).
-
-> ### ★ THIS COUNT SAID 108 AND HAD DRIFTED BY EXACTLY EIGHT
->
-> Corrected 2026-08-18. The eight verbs this index had never mentioned:
-> `set_media_box`, `set_media_boxes`, `set_markup_style`,
-> `mark_redactions_by_search_styled`, `mark_redactions_by_pattern_styled`,
-> `flatten_refusal`, `insert_pages`, `widget_rects`.
->
-> **How it was found, and why that matters more than the correction.** The
-> `pdfcer-gui` session wired `insert_pages` and shipped a **wrong operator
-> disclosure** derived from it. They did not misread this document — *this
-> document never mentioned the verb*, so a chat reply was the only
-> description of it in existence, and a chat reply is not reviewable, not
-> versioned, and not something a second reader can check.
->
-> **A consumer-facing API document that omits a verb is worse than one that
-> describes it badly**, because a bad description gets argued with and a
-> missing one gets replaced by whatever the consumer was told once.
->
-> This is now checkable rather than hoped for: `tools/check-core-api-verbs.py`
-> re-derives the list from `edit.rs` and fails if this file omits any public
-> method or states a count that does not match. The drift was possible for as
-> long as it was because nothing compared the two artefacts — the count was
-> *stated* as derived, which reads exactly like being *kept* derived.
 
 Read the columns as: **I want to…** → **call this** → **returns / what that means**.
 
@@ -299,9 +256,7 @@ Every page verb in this section, plus `set_page_boxes`, `scale_pages`,
 
 The handle is `page_ops`, not `pages`: `EditSession::pages()` (the page
 list) and `page_slots()` stay on the session. Names, arguments, returns and
-errors are unchanged. The old `EditSession::<verb>` spellings remain as
-`#[deprecated]` forwarders until pdfcer-gui replies
-`reply_X166_migrated_pages.md`. Tables below that write `<verb>(&mut self, …)`
+errors are unchanged. Tables below that write `<verb>(&mut self, …)`
 mean the handle call.
 
 | I want to… | Call | Returns |
@@ -396,9 +351,7 @@ the handle is generic over the `TextMutHost` trait, which `EditSession` implemen
 (its `Error` is `EditError`). The public path `edit::TextEditsMut` is unchanged.
 
 The names `text`/`text_mut` collide with no existing `EditSession` method.
-Names, arguments, returns and errors are unchanged. The old
-`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders until
-pdfcer-gui replies `reply_X166_migrated_text.md`. Tables that write
+Names, arguments, returns and errors are unchanged. Tables that write
 `<verb>(&self, …)`/`(&mut self, …)` for these verbs mean the handle call.
 
 > ### ★★ FORM-XOBJECT TEXT IS EDITABLE AS OF `Pass 119.0` — and the old warning here is REVERSED
@@ -592,7 +545,7 @@ pdfcer-gui replies `reply_X166_migrated_text.md`. Tables that write
 | Add an invisible OCR text layer to one or more pages | `add_ocr_layer(&mut self, &[OcrPageLayer<'_>], &OcrLayerOptions) -> Result<Vec<OcrLayerReport>, OcrLayerError>` | **ONE undo entry for the whole run**, however many pages. Reads the SESSION graph, not the base. A page already carrying a pdfcer layer is handled per `OcrLayerOptions::existing` (default `Replace`; the replaced layer comes off in the same undo entry). `OcrLayerOptions::with_output(OcrOutput::EditableText(..))` (G234) writes Acrobat's "Editable Text and Images" output instead: recognised words leave the scan as visible text, suspects stay; see `03-capabilities.md`. CLI: `ocr --output-type editable [--min-confidence N] [--image-codec match\|flate]`. |
 | List the OCR layers pdfcer wrote | `find_ocr_layers(&self) -> Result<Vec<ocr::marker::OcrLayerRef>, PageTreeError>` | **`Pass 318.0`**, pdfcer-gui request G036. Pure query over the session state. Only layers carrying pdfcer's `/pdfc_OCR` marker are listed; invisible text other software wrote is never reported. |
 | Remove one OCR layer pdfcer wrote | `remove_ocr_layer(&mut self, &OcrLayerRef) -> Result<OcrLayerRemoval, OcrLayerError>` | **`Pass 318.0`**; the `OcrLayerRemoval` outcome (`Pass 500.3`, G122) names the group the text was on and whether that group is now empty, so a shell can offer to delete it; `region_groups` (G173) does the same for each `on_region_layer` group the layer used. One undo entry, `CommandKind::RemoveOcrLayer`. The layer's stream leaves `/Contents`; its font leaves `/Font` unless the page's remaining content still selects that name; both objects are freed when no other page references them. A reference that no longer matches the page is refused (`LayerNotFound`), never applied to whatever sits there now. |
-| Give ONE page a private copy of a shared form XObject | `objects_mut().unshare_form(page_index, form: ObjId) -> Result<UnshareFormReport, EditError>` (`session.unshare_form` is a deprecated forwarder) | Copy-on-write. Refuses a **nested** invocation by name. |
+| Give ONE page a private copy of a shared form XObject | `objects_mut().unshare_form(page_index, form: ObjId) -> Result<UnshareFormReport, EditError>` | Copy-on-write. Refuses a **nested** invocation by name. |
 
 #### ★ The FOUR entry points that take a `find` and a pin all resolve it the same way (`Pass 148.0`)
 
@@ -1188,9 +1141,7 @@ delete, paint, stroke style, group/ungroup, restack, cut/paste,
 `page_objects` and their `_in_form` twins — are on `objects_mut()`
 (`ObjectsMut<'_>`); `copy_objects`, `copy_selection`, `paste_preview` and
 `transform_preview` are on `objects()` (`Objects<'_>`, `Copy`). Examples
-below still show the receiver as `session.`; read it as the handle. The old
-`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders until
-pdfcer-gui replies `reply_X166_migrated_objects.md`.
+below still show the receiver as `session.`; read it as the handle.
 
 Eleven of the thirteen return `Result<Vec<String>, EditError>`. **The
 `Vec<String>` is the disclosure list**
@@ -2485,9 +2436,7 @@ always errors.
 `annotations_mut().three_d()` on the session, which returns `ThreeDMut<'_>` (exclusive borrow; no
 feature gate). Every 3D verb mutates, so there is no read handle; the `_mut`
 name leaves `three_d()` free for one and collides with no existing
-`EditSession` method. Names, arguments, returns and errors are unchanged. The
-old `EditSession::<verb>` spellings remain as `#[deprecated]` forwarders until
-pdfcer-gui replies `reply_X166_migrated_3d.md`.
+`EditSession` method. Names, arguments, returns and errors are unchanged.
 
 > #### ★★ `Pass 155.1` — the rectangle is derived from the ARTWORK, and which rule was used is REPORTED
 >
@@ -2566,9 +2515,7 @@ pdfcer-gui replies `reply_X166_migrated_3d.md`.
 `link` is called on `links()` (`Links<'_>`, `Copy`, shared borrow);
 `add_link`, `set_link_target`, `set_link_border` and
 `add_named_destination` (§1.21) on `links_mut()` (`LinksMut<'_>`,
-exclusive borrow). No feature gate. The old `EditSession::<verb>`
-spellings remain as `#[deprecated]` forwarders until pdfcer-gui replies
-`reply_X166_migrated_links_attachments.md`.
+exclusive borrow). No feature gate.
 
 > #### ★ `reshape_annotation` — the per-subtype matrix, and the two things a shell will otherwise get wrong
 >
@@ -3246,9 +3193,7 @@ no behaviour.
 The names `redaction`/`redaction_mut` collide with no existing
 `EditSession` method. `delete_annotation` still routes a `/Redact` mark
 to `delete_redaction_mark`. Names, arguments, returns and errors are
-unchanged. The old `EditSession::<verb>` spellings remain as
-`#[deprecated]` forwarders until pdfcer-gui replies
-`reply_X166_migrated_redaction.md`. Tables here and in §1.13 and §1.15
+unchanged. Tables here and in §1.13 and §1.15
 that write `<verb>(&self, …)`/`(&mut self, …)` for these verbs mean the
 handle call.
 
@@ -3283,7 +3228,7 @@ Both take `&mut self` despite changing nothing (they read `self.view()`).
 `cut_attachment` and `paste_attachment` (§1.30); `copy_attachment` is on
 `attachments()` (`Attachments<'_>`, `Copy`). `add_file_attachment_annotation`
 is an annotation and stays on `annotations_mut()`. Decision 234,
-`Pass 805.0` step k; the old spellings are `#[deprecated]` forwarders.
+`Pass 805.0` step k.
 
 | I want to… | Call | Returns |
 |---|---|---|
@@ -3310,7 +3255,7 @@ Every bookmark verb here and in §1.29 is called on `outline_mut()`
 (`OutlineItemsMut<'_>`, exclusive borrow), except `copy_outline_item`, which
 is on `outline()` (`OutlineItems<'_>`, `Copy`). The types are not named
 `Outline` because the read model already uses that name. Decision 234,
-`Pass 805.0` step k; the old spellings are `#[deprecated]` forwarders.
+`Pass 805.0` step k.
 
 > #### ★ Added 2026-08-19 — `Pass 103.0`
 >
@@ -3938,6 +3883,9 @@ needs no comparator and cannot drift from the standard.
 CLI: `pdfcer add-named-dest --name X --page N [--top Y]`, then
 `add-bookmark --dest-name X` (mutually exclusive with `--page`).
 ### 1.22 ce dimensions (22) — detail in part 3
+
+The ce dimension verbs are on `dimensions(&self)` (`Dimensions<'_>`, queries)
+and `dimensions_mut(&mut self)` (`DimensionsMut<'_>`, edits); `03-capabilities.md` §1.3.
 
 > #### ★ Group membership, renaming and deletion — added 2026-08-19
 >
@@ -4785,7 +4733,7 @@ constructed, then committed, under one `&mut`.
 
 | I want to… | Call | Returns |
 |---|---|---|
-| Place a raster image | `import_mut().add_image(spec: &NewImage<'_>) -> Result<ImageAuthorOutcome, EditError>` (`session.add_image` is a deprecated forwarder) | `{ image_id, soft_mask_id, content_id, resource_name, placed_rect, disclosures }`. Image XObject + optional `/SMask` + `q…cm…Do…Q` overlay stream + page patches, ONE undo entry. Additive — originals stay byte-verbatim. |
+| Place a raster image | `import_mut().add_image(spec: &NewImage<'_>) -> Result<ImageAuthorOutcome, EditError>` | `{ image_id, soft_mask_id, content_id, resource_name, placed_rect, disclosures }`. Image XObject + optional `/SMask` + `q…cm…Do…Q` overlay stream + page patches, ONE undo entry. Additive — originals stay byte-verbatim. |
 | Replace a placed image's pixels | `replace_image(&mut self, page_index: usize, object_index: usize, image: &ImportedImage, fit: ImageFit) -> Result<ImageReplaceOutcome, EditError>` | `Pass 548.0` (G156). `object_index` indexes `page_objects`. The image's `Do`, or its whole inline `BI … EI` (§8.9.7), is replaced in the content stream by a `Do` of a new image XObject, so the CTM in force (position, size, rotation, clip, opacity, layer) and the stacking order are kept. The image fills the unit square under that CTM (§8.9.4): `ImageFit::Stretch` fills it exactly; `ImageFit::Contain` keeps the new picture's aspect, measured against the old image's extent on the page (the lengths of the CTM's two unit-square edges), and centres it under an extra `q … cm … Q`. EXIF orientation is applied as `add_image` applies it. Only this placement changes: other placements of the old XObject keep drawing it, and its bytes remain in an incremental save. `ImageReplaceOutcome { image_id, soft_mask_id, resource_name, replaced: Option<ObjId> (None = was inline), disclosures: ImageAuthorDisclosures }` (`#[non_exhaustive]`); `disclosures.letterboxed` means the new picture does not fill the old area. One undo entry, `CommandKind::ReplaceImage`. Errors: `ReplaceImageOnOther { index, kind }` (new; `kind` is `"path"`, `"text"` or `"form"`), `ImageRectDegenerate`, `VectorEditError::ObjectOutOfRange`, `PageOutOfRange`, `VectorEditNoContents`, `DocumentEncrypted`, `CertificationForbidsChange`, `ObjectCreationWouldExposeHiddenObjects`. CLI: `pdfcer replace-image IN --page N --object I --image FILE [--stretch] [--compression … --quality Q] -o OUT`; output `image_obj= smask= name= replaced=N|inline fit= letterboxed= distorted= eff_dpi= low_res= compression_applied=`. |
 | Find a page's scan image | `page_scan_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError>` | `Pass 557.0` (G165). The `page_objects` index of the page's largest image by area on the page (`|det CTM|`); form XObjects are not counted. `None` when the page draws no image. Errors as `page_objects`. |
 | Measure a scan's skew | `detect_image_skew(&mut self, page_index: usize, object_index: usize) -> Result<Option<deskew::SkewEstimate>, EditError>` | `Pass 557.0` (G165). Read-only. `SkewEstimate { angle_degrees, confidence }` (`#[non_exhaustive]`): positive = the content rises to the right (counter-clockwise as displayed), measured in the image's own sample grid, so an image placed rotated on the page is measured before that rotation. Projection-profile search over ±`deskew::MAX_SKEW_DEGREES` (15); precision about 1 px over the length of the text lines. `confidence` is 0..1 (1 − median score / best score); below about 0.2 the angle is a guess. `Ok(None)` when the image holds too little ink to measure. Errors as `deskew_image`, without the angle checks. The same measurement on raw 8-bit grey is `deskew::detect_skew(width, height, grey)`. |
@@ -5568,9 +5516,7 @@ operator has to get the order of right.
 ### 1.32 Verbs moved onto feature handles (`Pass 946.1`)
 
 These four `EditSession` verbs moved to the feature handles that already
-exist; names, arguments, returns and errors are unchanged. The old
-`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders until
-pdfcer-gui replies `reply_X166_migrated_<handle>.md`. Tables elsewhere in this file that
+exist; names, arguments, returns and errors are unchanged. Tables elsewhere in this file that
 write `<verb>(&self, …)`/`(&mut self, …)` for them mean the handle call.
 
 | Old | New |
@@ -5595,9 +5541,7 @@ byte-identical incremental save (§5); the move changes no behaviour.
   `add_validation_material`.
 
 The names `signing`/`signing_mut` collide with no existing `EditSession`
-method. Names, arguments, returns and errors are unchanged. The old
-`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders
-until pdfcer-gui replies `reply_X166_migrated_signing.md`. Tables here
+method. Names, arguments, returns and errors are unchanged. Tables here
 and in §1.6 that write `<verb>(&self, …)`/`(&mut self, …)` for these
 verbs mean the handle call. Fill & Sign marks (`hand_signatures`) and
 the certification refusals of form filling are not signing verbs and
@@ -5718,7 +5662,7 @@ stay where they are.
 | **Stamp a header or footer line** | `stamp_running_text(&mut self, stamp: &running_text::RunningText) -> Result<running_text::RunningTextOutcome, EditError>` | One line per selected page (`stamp.pages`, 0-based, sorted and de-duplicated; `None` = every page). `RunningText::new(kind, text)` → `kind` `Header` (top) or `Footer` (bottom), `align` `Left`/`Center`/`Right` (default `Center`), `margin` 36 pt, `font_size` 10 pt. `{page}` (`running_text::PAGE_TOKEN`) becomes the 1-based page number and `{pages}` (`PAGES_TOKEN`) the page count; `RunningText::label(page, pages)` previews it. Drawn exactly as a `stamp_bates` label (same writer): non-embedded Helvetica (WinAnsi), upright on the page as displayed, page content byte-verbatim, marked `/Artifact <</Type /Pagination /Subtype /Header>>` (or `/Footer`; ISO 32000-1 §14.8.2.2 Table 330). `RunningTextOutcome { pages, first_label }`. ONE undo entry, `CommandKind::StampRunningText`. Refuses before any write: the `stamp_bates` session refusals; `EditError::RunningText(RunningTextError::Empty / Unencodable(char) / Geometry / NoPages / TooWide { page, line, width, room })` — `TooWide` measures every selected page's filled line against its room as `stamp_bates` does, naming the first that overflows; `PageOutOfRange`. **Not yet:** a removal verb, a watermark, date tokens, font/colour choice. CLI: `print --header/--footer` (stamped on the in-memory session for the printed copy only; never saved).
 | **Add printer's marks** | `add_printer_marks(&mut self, marks: &printer_marks::PrinterMarks) -> Result<printer_marks::PrinterMarksOutcome, EditError>` | Grows each selected page (`marks.pages`, 0-based; `None` = every page) past its trim box and draws the marks in the new band (ISO 32000-1 §14.11.2). `PrinterMarks::all(label)` / `none(label)`, then the flags `trim` (corner crop marks), `bleed` (bleed marks, skipped where bleed = trim), `registration` (targets at each side's midpoint), `color_bars` (10 CMYK patches along the top), `page_info` (`"label   page n of N"`, Helvetica ≤ 7 pt, bottom band; `info_line(n, count)` previews it); sizes `offset` 6 pt (gap from the trim; widened to clear the bleed), `length` 18 pt, `line_width` 0.25 pt. Per page: `/MediaBox` = `/CropBox` = trim expanded by gap + length; `/TrimBox`, `/BleedBox`, `/ArtBox` written as they resolved (a missing trim box takes the crop box, listed in `PrinterMarksOutcome::trim_assumed`); a clip stream to the bleed box goes before the page's own content streams (byte-identical) and the marks stream after. Marks paint in `[/Separation /All /DeviceCMYK …]` so they land on every plate, inside `/Artifact <</Type /Page>>` (§14.8.2.2 Table 330). `PrinterMarksOutcome { pages, trim_assumed, grown_by }` (`grown_by` = widest band, pt). ONE undo entry, `CommandKind::AddPrinterMarks`. Refuses before any write: the `stamp_bates` session refusals; `EditError::PrinterMarks(PrinterMarksError::NoMarks / Geometry { what, value } / Unencodable(char) / NoPages)`; `PageOutOfRange`. **Not yet:** `/PrinterMark` annotations (§14.11.3), mark style choices, a removal verb. CLI: `print --marks trim,bleed,registration,color-bars,info|all` (printed copy only; never saved), and `print --separations` prints one grey plate per ink. |
 | **Decorate a copy for print** | `decorate_for_print(&mut self, decoration: &PrintDecoration) -> Result<PrintDecorationReport, EditError>` | For a session printed and then dropped, never saved. `PrintDecoration` (`#[non_exhaustive]`, `Default`, `is_empty()`): `running_text: Vec<running_text::RunningText>` (stamped in order by `stamp_running_text`), then `marks: Option<printer_marks::PrinterMarks>` (`add_printer_marks`). `PrintDecorationReport { running_text: Vec<RunningTextOutcome> (same order), marks: Option<PrinterMarksOutcome> }`. All or nothing: a refused step undoes the steps before it, then returns that step's error. One undo entry per step. Colour (grayscale/black-only) is a raster step after rendering: `pdfcer_print::output_color::apply_output_color`. CLI: `print --header/--footer/--marks`. |
-| **Clear a print copy's page content** (`X078`) | `clear_page_content(&mut self, keep_annotation: impl Fn(&[u8]) -> bool) -> Result<usize, EditError>` (deprecated forwarder of `page_ops_mut().clear_page_content(..)`) | Removes every page's `/Contents` (an absent `/Contents` is an empty page, ISO 32000-1 §7.7.3.3 Table 30) and unlinks from `/Annots` every annotation whose `/Subtype` bytes `keep_annotation` rejects; returns the number unlinked. `/Resources` and the page boxes stay. For a "form fields only" print with decoration: on the print copy, clear with `\|s\| AnnotationScope::FormFieldsOnly.paints_class(AnnotationClass::of_subtype(s))` (pdfcer-render), then `decorate_for_print`, then render with `AnnotationScope::Document` -- `FormFieldsOnly` skips all page content, so rendering it directly would drop the decoration too. ONE undo entry, `CommandKind::ClearPageContent`; nothing recorded when no page changes. Refuses before any write with the `stamp_running_text` session refusals. CLI: `print --comments fields-only` with `--header/--footer/--marks`. |
+| **Clear a print copy's page content** (`X078`) | `clear_page_content(&mut self, keep_annotation: impl Fn(&[u8]) -> bool) -> Result<usize, EditError>` (on `page_ops_mut()`) | Removes every page's `/Contents` (an absent `/Contents` is an empty page, ISO 32000-1 §7.7.3.3 Table 30) and unlinks from `/Annots` every annotation whose `/Subtype` bytes `keep_annotation` rejects; returns the number unlinked. `/Resources` and the page boxes stay. For a "form fields only" print with decoration: on the print copy, clear with `\|s\| AnnotationScope::FormFieldsOnly.paints_class(AnnotationClass::of_subtype(s))` (pdfcer-render), then `decorate_for_print`, then render with `AnnotationScope::Document` -- `FormFieldsOnly` skips all page content, so rendering it directly would drop the decoration too. ONE undo entry, `CommandKind::ClearPageContent`; nothing recorded when no page changes. Refuses before any write with the `stamp_running_text` session refusals. CLI: `print --comments fields-only` with `--header/--footer/--marks`. |
 | **Snapshot of an open session** (`Pass 756.0`, O458) | `snapshot(&self) -> EditSession` | The general form of the print fork below, for any reader that needs the document as edited on another thread (preflight, comparison, export, print). It shares the parsed base and copies the overlay, with no serialise or reparse, so it costs the edits made so far. It sees every unsaved edit made before the call and none made to `self` after it; nothing done to the snapshot reaches `self`. `self` is only borrowed: its undo/redo, checkpoints and caches are untouched. The snapshot starts with an empty history and its own checkpoint identity, and keeps `self`'s settings and redaction state. `fork_for_print` is a caller of this; rely on `snapshot` for non-print readers. |
 | **Print copy of an open session** (`G243`) | `fork_for_print(&self) -> EditSession`; `decorated_for_print(&self, decoration: &PrintDecoration) -> Result<(EditSession, PrintDecorationReport), EditError>` | `fork_for_print` is `snapshot` for a printed copy: an independent session showing what `self` shows now, with no serialise or reparse: it shares the parsed base and copies the overlay, so it costs the edits made so far. `self` is only borrowed: its undo/redo, checkpoints and caches are untouched, and nothing done to the fork reaches it. The fork starts with an empty history and its own checkpoint identity, and keeps `self`'s settings and redaction state (a pending deferred redaction still refuses ordinary saves on the fork). `decorated_for_print` forks and runs `decorate_for_print` on the fork; on a refusal the fork is dropped. Render or print the fork, then drop it. |
 | **Print-ready copy** (`G273`) | `to_print_ready_bytes(&self, free_text_c: FreeTextC) -> Result<PrintReadyCopy, PrintReadyError>`; `to_print_ready_bytes_with_layers(&self, free_text_c: FreeTextC, current_off: &BTreeSet<ObjId>) -> Result<PrintReadyCopy, PrintReadyError>` for an interactive viewer: `current_off` is the layers hidden on screen now, `Print` usage (ISO 32000-1 §8.11.4.5) applies over it, and the result is written as the copy's default state with `/AS` removed; report `layers_changed_for_print`. The plain call keeps the document's default layer state, as the clause requires of a batch print; report `layers_with_print_setting` | One finished PDF for a print service that takes a file and may not draw annotations itself. Takes the document as it stands, unsaved edits included; `self` is only borrowed and gains no undo entry. An annotation prints by ISO 32000-1 §12.5.3 Table 165: Hidden clear and Print set, whatever NoView says, unless Invisible applies to a non-standard type. Those burn over the page in `/Annots` order, every type included (3D poster, form field, media, locked, action-carrying), keeping `/CA`, `/OC` and NoRotate placement. Everything else interactive is absent: the copy has no `/Annots`, `/AcroForm` or `/Perms`, and is rebuilt without object streams or anything unreachable, so an embedded 3D model, an unprinted note and earlier revisions are not in the file. Numbering changes, so it is never an edit of the source. A markup annotation or field with no look gets the one pdfcer draws. `PrintReadyCopy { bytes, report }`, both `#[non_exhaustive]`. `PrintReadyReport`: `burned`, `printed_not_on_screen`, `redaction_marks` (a burned mark removes nothing), `not_printing`, `lost: Vec<PrintReadyLoss { page_index, subtype, reason }>` (set to print, nothing to paint; a Link or Widget with no look is not listed), `appearances_drawn`, `fields_generated`, `decrypted`, `signatures_dropped`, `layers_with_print_setting` (left to the print service), `dynamic_xfa` (the copy holds placeholder pages), `disclosures: Vec<String>` (the above as sentences; show them off-canvas). **Encrypted:** the copy is unencrypted, since a print service takes no password; hand it over and drop it. **Errors** (`PrintReadyError`): `PrintingForbidden` when a non-owner password lacks Table 22 bit 3; `LowQualityPrintingOnly` when it lacks bit 12 (rasterise the pages instead); `Edit(EditError)`, e.g. objects hidden by a certification; `Write(WriteError)`, including `RedactionPending` and `HybridFullRewrite` for an encrypted hybrid-reference file. CLI: `pdfcer print-ready`. |
@@ -5835,9 +5779,7 @@ Every verb also refuses (as a `Failed` step, not an `Err`)
 ### 1.41 Revision, settings, layers and output handles (8 accessors) — `Pass 946.0`
 
 Verbs on these four areas live on handles (decision 236). Names, arguments,
-returns and errors are unchanged; the old `EditSession::<verb>` spellings remain
-as `#[deprecated]` forwarders until pdfcer-gui replies
-`reply_X166_migrated_<handle>.md`. Tables elsewhere in this document that write
+returns and errors are unchanged. Tables elsewhere in this document that write
 `<verb>(&self, …)` for these verbs mean the handle call.
 
 | Accessor | Borrow | Holds |
@@ -5863,8 +5805,6 @@ history queries move to `history()` (`History<'_>`, `Copy`) and `history_mut()`
 existing handle and return the same type as before, so migrating is a path
 change only. Each sub-handle consumes its parent handle
 (`let shapes = session.annotations_mut().shapes();` keeps the full borrow).
-Every old path stays as a `#[deprecated(since = "0.203.0")]` forwarder until
-pdfcer-gui replies `reply_X166_migrated_<handle>.md`.
 
 | Old (moved in 0.203.0) | New |
 |---|---|
@@ -5889,11 +5829,12 @@ pdfcer-gui replies `reply_X166_migrated_<handle>.md`.
 
 These `EditSession` verbs moved to feature handles; names, arguments, returns
 and errors are unchanged, except that `place_page_artwork` on the handle returns
-the import crate's `StampedPage` (the forwarder still returns `PlacedArtwork`).
-The old spellings remain as `#[deprecated]` forwarders until pdfcer-gui replies
-`reply_X166_migrated_<handle>.md`. `PdfaMut`, `OptimizeView`, `OptimizeMut`,
+the import crate's `StampedPage`. `PdfaMut`, `OptimizeView`, `OptimizeMut`,
 `DeskewMut`, `ImportMut`, `Preflight` and `PreflightMut` are aliases of the
 feature crates' generic handles over `EditSession`.
+The accessors are `preflight(&self)`, `preflight_mut(&mut self)`,
+`deskew_mut(&mut self)` and `import_mut(&mut self)`; the optimize and PDF/A
+handles are sub-handles of `output()`/`output_mut()`.
 
 | Old | New |
 |---|---|
@@ -5932,8 +5873,7 @@ feature crates' generic handles over `EditSession`.
 ### 1.43 Form refusals and previews, and page stamping on their handles — `Pass 946.2`
 
 Twelve more verbs live on the feature handles (decision 236); names, arguments,
-returns and errors are unchanged, and the old `EditSession::<verb>` spellings
-stay as `#[deprecated]` forwarders. Redaction, signing and attachment verbs were
+returns and errors are unchanged. Redaction, signing and attachment verbs were
 already on `redaction()`/`redaction_mut()`, `signing()`/`signing_mut()` and
 `attachments()`/`attachments_mut()`.
 
@@ -5947,8 +5887,7 @@ already on `redaction()`/`redaction_mut()`, `signing()`/`signing_mut()` and
 
 `fonts()` (queries) and `fonts_mut()` (edits) are the font handles, generic over
 `pdfcer_fontsub::verbs::session::FontSubHost`; names, arguments, returns and
-errors are unchanged, and the old `EditSession::<verb>` spellings stay as
-`#[deprecated]` forwarders.
+errors are unchanged.
 
 | Handle | Verbs |
 |---|---|
@@ -5960,8 +5899,7 @@ errors are unchanged, and the old `EditSession::<verb>` spellings stay as
 ### 1.45 OCR layers, `/Info` editing, prepress and print copies on their handles — `Pass 958.0`
 
 Seventeen more verbs live on handles (decision 236); names, arguments, returns
-and errors are unchanged, and the old `EditSession::<verb>` spellings stay as
-`#[deprecated]` forwarders. No accessor was added: the inherent-method budget
+and errors are unchanged. No accessor was added: the inherent-method budget
 of 49 is already exceeded by the existing accessors, so the prepress verbs join
 `output()`/`output_mut()` (what a save or a printed copy carries, beside PDF/X
 and `set_display_doc_title`, which already writes `/Info /Title`). `OcrPageLayer`

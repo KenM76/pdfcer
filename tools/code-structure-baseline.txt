@@ -41,7 +41,7 @@ file pdfcer-model/src/parser.rs | 1126
 file pdfcer-model/src/recover.rs | 1029
 file pdfcer-model/src/writer/content.rs | 811
 file pdfcer-model/src/writer/save.rs | 1611
-file pdfcer-model/src/xref.rs | 1369
+file pdfcer-model/src/xref.rs | 1368
 file pdfcer-pageops/src/assemble.rs | 1513
 file pdfcer-print/src/devmode.rs | 974
 file pdfcer-redact/src/image.rs | 1451
@@ -281,7 +281,7 @@ fn pdfcer-model/src/writer/save.rs::save_full | 402
 fn pdfcer-model/src/writer/xref_out.rs::build_xref_stream | 93
 fn pdfcer-model/src/xref.rs::load_xref_chain | 135
 fn pdfcer-model/src/xref.rs::parse_section_at | 129
-fn pdfcer-model/src/xref.rs::parse_xref_stream_section | 113
+fn pdfcer-model/src/xref.rs::parse_xref_stream_section | 112
 fn pdfcer-pageops/src/assemble.rs::assemble | 244
 fn pdfcer-pageops/src/assemble.rs::build_acroform | 125
 fn pdfcer-pageops/src/assemble.rs::finish | 95
