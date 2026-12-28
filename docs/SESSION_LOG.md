@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2033rd filing) — `Pass 964.0` shipped; PDF Arena PR 158 submitted
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or PR state checked):**
+- `Pass 964.0` (decision 236, speed mode): commits `39f10c14bf4a0e7cdc53d63aca65bbb88d2545b4`, `fdbc097e531f7d44d99bf922745bab3746272ad5` (rustfmt). `PrintDecoration` / `PrintDecorationReport` -> `pdfcer-pagemarks`; `DocTitleSource` / `DocTitleOutcome` become re-exports of `pdfcer-preflight`'s `Source` / `TitleOutcome` (both `#[non_exhaustive]`, `Source` gains `Hash`). Core production lines 9,490 -> 9,433 (-57). Tests 0 failed: pagemarks 66, preflight 106, core 4,492, cli 1,377; clippy, rustfmt, rustdoc links, wasm32, CI scripts clean. No CLI A/B (types only); no new dependency; GUI uses none.
+- **Finding:** core's remaining `edit/` is `impl <Feature>Host for EditSession` (orphan rule) plus inherent methods on `Output` / `OutputMut`; relocation is exhausted. Further shrink needs the GUI's facade re-export migration (`note_X166_facade_reexports_destinations.md`, awaiting reply). Skipped (private `EditSession` state): `image_replace::repoint_image_placement`, `decorate_for_print` body, `authoring.rs` helpers.
+- `G357` arena submission (operator go-ahead 2026-12-28): PR https://github.com/devruso-php-caca/pdf-arena/pull/158 from `KenM76/pdf-arena` `add-pdfcer`; `compilar()` recipe builds `pdf-arena-adapter` at rev `1bafedc9` and was verified from the public `v0.204.0` tag on Windows. Reply `reply_G357_submitted_pr158.md`. Awaiting maintainer review.
+- Edited: `ROADMAP.md` (two Shipped entries, Next up head), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 238).
+
+**For next session:** check PR 158's review status; next release `v0.205.0` writes OneDrive `pdfcer2`; facade deletion waits on the GUI's reply to the facade-destinations note.
+
 ## 2026-12-28 (2032nd filing) — `v0.204.0` PUBLISHED
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
