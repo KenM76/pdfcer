@@ -1,4 +1,4 @@
-//! `EditSession::unembed_preview` / `unembed_fonts` over real fixtures; the session-free
+//! `Fonts::unembed_preview` / `unembed_fonts` over real fixtures; the session-free
 //! unit tests live beside `pdfcer_fontsub::font_unembed`.
 
 #![allow(

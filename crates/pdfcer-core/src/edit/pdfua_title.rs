@@ -4,11 +4,11 @@
 //! ISO 14289-2 §5).
 
 use super::{CommandKind, EditError, EditSession, InfoField, OutputMut, PermissionBit};
-use crate::preflight::{PdfuaPart, PdfuaReport};
+use crate::preflight::PdfuaPart;
 use pdfcer_metadata::xmp_rewrite::Policy;
 use pdfcer_preflight::verbs::ua_title::{self, Source, TitleHost};
 
-/// Where the title [`EditSession::set_display_doc_title`] shows came from.
+/// Where the title [`OutputMut::set_display_doc_title`](crate::edit::OutputMut::set_display_doc_title) shows came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DocTitleSource {
@@ -21,7 +21,7 @@ pub enum DocTitleSource {
     CopiedFromInfo,
 }
 
-/// What [`EditSession::set_display_doc_title`] did.
+/// What [`OutputMut::set_display_doc_title`](crate::edit::OutputMut::set_display_doc_title) did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DocTitleOutcome {
@@ -31,18 +31,6 @@ pub struct DocTitleOutcome {
     pub source: DocTitleSource,
     /// Whether a new XMP metadata stream was created to hold `dc:title`.
     pub packet_created: bool,
-}
-
-impl EditSession {
-    /// Moved: [`Preflight::validate_pdfua`](crate::edit::Preflight).
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.preflight().validate_pdfua(..); forwarder: gui"
-    )]
-    pub fn validate_pdfua(&self, part: PdfuaPart) -> PdfuaReport {
-        self.preflight().validate_pdfua(part)
-    }
 }
 
 /// The gate every content or catalog edit passes: the `ModifyContents`
@@ -136,7 +124,7 @@ impl OutputMut<'_> {
     /// Claim PDF/UA conformance in the XMP metadata: `pdfuaid:part` (and,
     /// for PDF/UA-2, `pdfuaid:rev` `2024`), ISO 14289-1 §5 / ISO 14289-2 §5.
     ///
-    /// The claim is written only when [`EditSession::validate_pdfua`] finds nothing
+    /// The claim is written only when [`Preflight::validate_pdfua`](crate::edit::Preflight::validate_pdfua) finds nothing
     /// failing but the identification itself (and, for PDF/UA-2, the file
     /// is PDF 2.0); anything else withholds it, so pdfcer never claims
     /// conformance for a file its checks show does not conform. Passing is

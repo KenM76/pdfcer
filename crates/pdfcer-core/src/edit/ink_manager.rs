@@ -16,39 +16,6 @@ impl InkHost for EditSession {
     }
 }
 
-impl EditSession {
-    /// Deprecated: use `session.output().inks()`.
-    #[must_use]
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output().inks(); forwarder: gui"
-    )]
-    pub fn inks(&self) -> InkList {
-        self.output().inks()
-    }
-
-    /// Deprecated: use `session.output_mut().alias_ink(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().alias_ink(..); forwarder: gui"
-    )]
-    pub fn alias_ink(&mut self, from: &str, to: &str) -> Result<InkEditReport, EditError> {
-        self.output_mut().alias_ink(from, to)
-    }
-
-    /// Deprecated: use `session.output_mut().spot_to_process(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().spot_to_process(..); forwarder: gui"
-    )]
-    pub fn spot_to_process(
-        &mut self,
-        selection: &InkSelection,
-    ) -> Result<InkEditReport, EditError> {
-        self.output_mut().spot_to_process(selection)
-    }
-}
-
 /// Stage planned writes: each new stream's data, with its `/Length`.
 pub(super) fn planned_writes(
     session: &mut EditSession,

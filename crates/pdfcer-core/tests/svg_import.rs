@@ -1,4 +1,4 @@
-//! SVG import (`svg_import::import`) and placement (`EditSession::add_svg`,
+//! SVG import (`svg_import::import`) and placement (`ImportMut::add_svg`,
 //! `add_svg_stamp`): what is written, what is disclosed, what is refused.
 //! Pixel parity against resvg lives in `pdfcer-render/tests/svg_import.rs`.
 #![cfg(feature = "svg-import")]

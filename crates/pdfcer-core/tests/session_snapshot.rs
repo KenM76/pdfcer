@@ -1,4 +1,4 @@
-//! `EditSession::snapshot`: a snapshot sees the edits made before it and
+//! `Revision::snapshot`: a snapshot sees the edits made before it and
 //! none made to the original after it. Fixtures are built inline (rule 7).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

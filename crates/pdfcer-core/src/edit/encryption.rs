@@ -38,7 +38,7 @@ impl Output<'_> {
     ///
     /// - [`EncryptError::AlreadyEncrypted`] — the document already carries an
     ///   `/Encrypt` dictionary; re-encryption is decrypt-then-encrypt, which
-    ///   is [`remove_encryption`](EditSession::remove_encryption) followed by this.
+    ///   is [`remove_encryption`](crate::edit::OutputMut::remove_encryption) followed by this.
     /// - [`EncryptError::SignedDocument`] — a full-rewrite encrypt re-encrypts
     ///   every byte a signature covered and so **breaks every prior signature
     ///   by construction** (ETSI EN 319 142-1 §5.5). Refused by name rather
@@ -74,13 +74,13 @@ impl OutputMut<'_> {
     /// # Errors
     ///
     /// - [`EncryptError::NotEncrypted`] — the document is not encrypted; use
-    ///   [`set_encryption`](EditSession::set_encryption).
+    ///   [`set_encryption`](crate::edit::Output::set_encryption).
     /// - [`EncryptError::NotOwner`] — the session was not opened with the owner
     ///   password. Carries the `AuthKind` that DID open it, so the caller can
     ///   tell the operator which password is needed BEFORE the control is
     ///   pressed (the reply's ask to `pdfceGUI`).
     /// - [`EncryptError::SignedDocument`], [`EncryptError::Rng`],
-    ///   [`EncryptError::Write`] — as [`set_encryption`](EditSession::set_encryption).
+    ///   [`EncryptError::Write`] — as [`set_encryption`](crate::edit::Output::set_encryption).
     pub fn set_permissions(
         &mut self,
         settings: &EncryptionSettings,

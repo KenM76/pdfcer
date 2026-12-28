@@ -2,48 +2,6 @@
 
 use super::*;
 
-impl EditSession {
-    /// Deprecated: use `session.forms().fill_refusal(..)`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms().fill_refusal(..); forwarder: gui"
-    )]
-    pub fn fill_refusal(&self) -> Option<EditError> {
-        self.forms().fill_refusal()
-    }
-
-    /// Deprecated: use `session.forms().flatten_refusal(..)`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms().flatten_refusal(..); forwarder: gui"
-    )]
-    pub fn flatten_refusal(&self) -> Option<EditError> {
-        self.forms().flatten_refusal()
-    }
-
-    /// Deprecated: use `session.forms().deletion_refusal(..)`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms().deletion_refusal(..); forwarder: gui"
-    )]
-    pub fn deletion_refusal(&self) -> Option<EditError> {
-        self.forms().deletion_refusal()
-    }
-
-    /// Deprecated: use `session.forms().rename_refusal(..)`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms().rename_refusal(..); forwarder: gui"
-    )]
-    pub fn rename_refusal(&self) -> Option<EditError> {
-        self.forms().rename_refusal()
-    }
-}
-
 /// Refuse a structural change that an **enforced** certification
 /// signature forbids (§12.8.4 Table 258).
 ///
@@ -96,7 +54,7 @@ pub(super) fn check_certification_for_annotation(session: &EditSession) -> Resul
 /// The shared preamble for [`EditSession::flatten_fields`]: encryption, the
 /// **strict** certification gate, and the `/Size`-suppression guard.
 ///
-/// Extracted from `flatten_fields`'s body so [`EditSession::flatten_refusal`] can
+/// Extracted from `flatten_fields`'s body so [`Forms::flatten_refusal`](crate::edit::Forms::flatten_refusal) can
 /// be the same expression rather than a second transcription of it.
 pub(super) fn flatten_guards(session: &EditSession) -> Result<(), EditError> {
     Ok(pdfcer_forms::verbs::flatten::flatten_guards(&session.core)?)

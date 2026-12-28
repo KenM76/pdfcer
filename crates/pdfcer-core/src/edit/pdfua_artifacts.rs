@@ -8,20 +8,6 @@ use pdfcer_model::page_tree::{Page, PageTreeError};
 pub use pdfcer_preflight::verbs::ua_artifacts::ArtifactMarkReport;
 use pdfcer_preflight::verbs::ua_artifacts::{ArtifactHost, ArtifactRefusal};
 
-impl EditSession {
-    /// Moved: [`PreflightMut::mark_untagged_as_artifacts`](crate::edit::PreflightMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.preflight_mut().mark_untagged_as_artifacts(..); forwarder: gui"
-    )]
-    pub fn mark_untagged_as_artifacts(
-        &mut self,
-        pages: &[usize],
-    ) -> Result<ArtifactMarkReport, EditError> {
-        self.preflight_mut().mark_untagged_as_artifacts(pages)
-    }
-}
-
 impl ArtifactHost for EditSession {
     type Error = EditError;
 

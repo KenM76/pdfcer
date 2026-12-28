@@ -1,6 +1,6 @@
 //! Forwarders onto `pdfcer_forms::verbs::annot_burn`, shared by
 //! [`EditSession::flatten_annotations`] and
-//! [`EditSession::to_print_ready_bytes`].
+//! [`Output::to_print_ready_bytes`](crate::edit::Output::to_print_ready_bytes).
 
 use super::{
     AnnotBurn, AnnotFlattenOutcome, AnnotFlattenRefusalReason, EditError, EditSession, ObjectWrite,

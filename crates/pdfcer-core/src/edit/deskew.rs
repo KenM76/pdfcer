@@ -19,63 +19,9 @@ impl EditSession {
     pub const fn deskew_mut(&mut self) -> DeskewMut<'_> {
         DeskewMut::new(self)
     }
-
-    /// Moved: [`DeskewMut::page_scan_image`](crate::edit::DeskewMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.deskew_mut().page_scan_image(..); forwarder: gui"
-    )]
-    pub fn page_scan_image(&mut self, page_index: usize) -> Result<Option<usize>, EditError> {
-        self.deskew_mut().page_scan_image(page_index)
-    }
-
-    /// Moved: [`DeskewMut::detect_image_skew`](crate::edit::DeskewMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.deskew_mut().detect_image_skew(..); forwarder: gui"
-    )]
-    pub fn detect_image_skew(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-    ) -> Result<Option<SkewEstimate>, EditError> {
-        self.deskew_mut()
-            .detect_image_skew(page_index, object_index)
-    }
-
-    /// Moved: [`DeskewMut::deskew_image`](crate::edit::DeskewMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.deskew_mut().deskew_image(..); forwarder: gui"
-    )]
-    pub fn deskew_image(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        angle_degrees: f64,
-    ) -> Result<ImageDeskew, EditError> {
-        self.deskew_mut()
-            .deskew_image(page_index, object_index, angle_degrees)
-    }
-
-    /// Moved: [`DeskewMut::deskew_image_with`](crate::edit::DeskewMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.deskew_mut().deskew_image_with(..); forwarder: gui"
-    )]
-    pub fn deskew_image_with(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        angle_degrees: f64,
-        encoding: DeskewEncoding,
-    ) -> Result<ImageDeskew, EditError> {
-        self.deskew_mut()
-            .deskew_image_with(page_index, object_index, angle_degrees, encoding)
-    }
 }
 
-/// [`EditSession::page_scan_image`] on any [`DocumentView`], read-only: the
+/// [`DeskewMut::page_scan_image`](crate::edit::DeskewMut::page_scan_image) on any [`DocumentView`], read-only: the
 /// index, into the page's decomposition, of the
 /// page's largest image by area. On [`EditSession::view`] it is the index
 /// [`objects_mut().page_objects`](crate::edit::EditSession::objects_mut) uses.
@@ -91,9 +37,9 @@ pub fn page_scan_image(
     Ok(pdfcer_deskew::view_page_scan_image(view, page_index)?)
 }
 
-/// [`EditSession::detect_image_skew`] on any [`DocumentView`], read-only:
+/// [`DeskewMut::detect_image_skew`](crate::edit::DeskewMut::detect_image_skew) on any [`DocumentView`], read-only:
 /// the same angle and confidence, so a shell can measure on a worker thread
-/// and commit with [`EditSession::deskew_image`]. `object_index` is as in
+/// and commit with [`DeskewMut::deskew_image`](crate::edit::DeskewMut::deskew_image). `object_index` is as in
 /// [`page_scan_image`].
 ///
 /// The session method's edit refusals (encryption permissions,
@@ -105,7 +51,7 @@ pub fn page_scan_image(
 /// As [`page_scan_image`], plus [`EditError::DeskewUnsupported`] and
 /// [`EditError::ReplaceImageOnOther`] and
 /// [`crate::vector::VectorEditError::ObjectOutOfRange`] as
-/// [`EditSession::deskew_image`] reports them.
+/// [`DeskewMut::deskew_image`](crate::edit::DeskewMut::deskew_image) reports them.
 pub fn detect_image_skew(
     view: &DocumentView<'_>,
     page_index: usize,

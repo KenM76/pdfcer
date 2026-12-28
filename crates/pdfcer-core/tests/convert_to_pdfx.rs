@@ -1,4 +1,4 @@
-//! `EditSession::convert_to_pdfx` over synthetic fixtures, with a mock
+//! `PreflightMut::convert_to_pdfx` over synthetic fixtures, with a mock
 //! colour converter and a fake flattener (the real ones are tested in
 //! pdfcer-render and pdfcer-emf). ISO 15930-1/-4/-6/-7.
 

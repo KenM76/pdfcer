@@ -1,6 +1,6 @@
 //! # OCR as an **edit to the open session**, not a different file somewhere
 //!
-//! Integration test for [`EditSession::add_ocr_layer`].
+//! Integration test for `TextEditsMut::add_ocr_layer`.
 //!
 //! # What was wrong, and it reached the operator
 //!

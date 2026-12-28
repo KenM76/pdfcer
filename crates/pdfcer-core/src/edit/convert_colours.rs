@@ -1,29 +1,12 @@
 //! Convert colours: every colour drawn in a chosen set of source spaces,
 //! moved to one destination profile as one undoable edit.
 
-use super::{CommandKind, EditError, EditSession};
+use super::{CommandKind, EditError};
 use crate::prepress::{
     ColourConversion, ColourConverter, ConvertColoursReport, ConvertPlan, ConvertScope, PlanError,
 };
 use pdfcer_model::object::ObjId;
 use pdfcer_print_ready::InkHost as _;
-
-impl EditSession {
-    /// Deprecated: use `session.output_mut().convert_colours(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().convert_colours(..); forwarder: gui"
-    )]
-    pub fn convert_colours(
-        &mut self,
-        scope: &ConvertScope,
-        conversion: &ColourConversion,
-        converter: &dyn ColourConverter,
-    ) -> Result<ConvertColoursReport, EditError> {
-        self.output_mut()
-            .convert_colours(scope, conversion, converter)
-    }
-}
 
 impl super::OutputMut<'_> {
     /// Convert every colour `scope` draws in `conversion`'s source spaces
@@ -82,7 +65,7 @@ impl super::OutputMut<'_> {
     /// use pdfcer_core::prepress::{ColourConversion, ColourDestination, ConvertScope};
     ///
     /// let conversion = ColourConversion::new(ColourDestination::Profile(profile));
-    /// let report = session.convert_colours(&ConvertScope::All, &conversion, converter)?;
+    /// let report = session.output_mut().convert_colours(&ConvertScope::All, &conversion, converter)?;
     /// for count in &report.by_source {
     ///     println!("{}: {} paints", count.source.name(), count.paints);
     /// }

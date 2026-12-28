@@ -1,4 +1,4 @@
-//! `EditSession::convert_colours` over synthetic fixtures with a mock
+//! `OutputMut::convert_colours` over synthetic fixtures with a mock
 //! converter (the real one is pdfcer-render's, tested there). ISO 32000-2
 //! §8.6.8, §8.9.5, §8.6.6.3, §8.7.4.5.3, §14.11.5.
 

@@ -11,7 +11,7 @@ pub use pdfcer_annot::stamp_file::{
 ///
 /// `stamps[i]` names page `i` as `(internal, display)`. The category name is
 /// the file's `/Info` `/Title` — set it with
-/// [`crate::edit::EditSession::set_info_field`]; this verb owns the name tree
+/// [`OutputMut::set_info_field`](crate::edit::OutputMut::set_info_field); this verb owns the name tree
 /// only, because a `/Title` is an ordinary metadata edit.
 ///
 /// Entries past the last page are **skipped and reported** rather than

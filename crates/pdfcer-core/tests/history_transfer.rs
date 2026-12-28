@@ -1,4 +1,4 @@
-//! `EditSession::export_history` / `import_history` (pdfcer-gui request
+//! `Revision::export_history` / `import_history` (pdfcer-gui request
 //! G184): a session's unsaved edits and undo/redo history move to a session
 //! opened from the same base bytes, and nothing changes on a refusal.
 

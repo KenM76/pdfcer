@@ -1,4 +1,4 @@
-//! `EditSession::add_printer_marks`: each marked page grows past its trim box,
+//! `PageOpsMut::add_printer_marks`: each marked page grows past its trim box,
 //! keeps its trim, bleed and art boxes and its own content, and gains marks
 //! as a `/Page` artifact outside the trim. Fixtures are built inline (rule 7).
 

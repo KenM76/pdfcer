@@ -2,7 +2,7 @@
 //!
 //! ## Why this file exists at all
 //!
-//! [`EditSession::fill_refusal`] and [`EditSession::deletion_refusal`] look
+//! `Forms::fill_refusal` and `Forms::deletion_refusal` look
 //! like the same query and are not. Filling takes the **`/P`-aware** gate,
 //! because a certified document at `/P >= 2` is frequently certified
 //! precisely TO allow form filling (§12.8.4 Table 254). Deleting a field is a

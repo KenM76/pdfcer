@@ -32,10 +32,11 @@
 
 mod annot_burn;
 mod annot_restyle;
-mod bake_appearances;
 mod flatten_transparency;
 mod text_capability;
-pub use bake_appearances::{BakeAppearancesOutcome, BakedAppearance, SkippedAppearance};
+pub use pdfcer_vector::verbs::bake_appearances::{
+    BakeAppearancesOutcome, BakedAppearance, SkippedAppearance,
+};
 pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
 /// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
 /// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
@@ -122,10 +123,8 @@ pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
 mod editable_source;
 mod emf;
-mod markup_snap;
 mod paste_host;
 mod place_host;
-mod print_content;
 mod print_decoration;
 mod print_ready;
 mod snapshot;
@@ -133,7 +132,6 @@ pub use print_ready::{
     PrintReadyCopy, PrintReadyError, PrintReadyLoss, PrintReadyReport, check_print_permission,
 };
 mod page_boxes;
-mod printer_marks;
 mod redact_outside;
 pub use pdfcer_attach::embed::media_type_for_name;
 pub use pdfcer_attach::verbs::AttachFileOptions;
@@ -163,7 +161,6 @@ mod hairlines;
 mod pdfua_artifacts;
 mod pdfua_fix;
 mod pdfua_title;
-mod running_text;
 pub(crate) mod xcut_probe;
 pub use annot_restyle::{
     AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,
@@ -179,7 +176,6 @@ mod info_edit;
 mod markup_respan;
 mod metadata_remove;
 mod optimize;
-mod optimize_budget;
 mod optimize_fragments;
 mod optimize_smooth;
 pub(crate) mod region;
@@ -196,7 +192,6 @@ pub use history::{History, HistoryMut};
 mod host_hooks;
 mod layers;
 pub use layers::{LayersMut, LayersView};
-mod ocr_bates;
 mod page_content;
 mod read;
 mod revision;
@@ -211,15 +206,13 @@ mod undo_fold;
 mod undo_group;
 pub use deskew::DeskewEncoding;
 pub use deskew::{ImageDeskew, MIN_DESKEW_DEGREES};
-mod upscale_image;
-pub use upscale_image::ImageUpscale;
+pub use pdfcer_deskew::ImageUpscale;
 mod image_replace;
 pub use image_replace::ImageReplaceOutcome;
 mod text_form_reshape;
 pub use pdfcer_forms::verbs::turn_widget::WidgetTurn;
 pub use pdfcer_text_edit::verbs::run_format::FormTextOutcome;
 mod image_stamp;
-mod page_artwork;
 mod rc4_append;
 #[cfg(feature = "svg-import")]
 mod svg;
@@ -230,7 +223,7 @@ mod xfa_sync;
 
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
-pub use page_artwork::PlacedPageContent;
+pub use pdfcer_import::PlacedPageContent;
 pub use pdfcer_metadata::{
     AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue,
     ReservedInfoKey, SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions,
@@ -244,14 +237,12 @@ pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 
 use std::collections::BTreeMap;
 
-use pdfcer_forms::annot_author::{self, CaretSpec, FileAttachmentSpec, MarkupSpec};
+use pdfcer_forms::annot_author::{self, FileAttachmentSpec, MarkupSpec};
 use pdfcer_model::crypto::PermissionBit;
 // `Pass 292.0`: the stamp-parameter types live in `annot`, where the parse
 // they describe lives, and are re-exported here because `EditSession` is where
 // a caller meets them.
 pub use pdfcer_annot::annot::{StampLabelParameters, StampSizeSource};
-use pdfcer_fontsub::font_embed_missing::{EmbedPlan, EmbedRequest};
-use pdfcer_fontsub::font_unembed::{UnembedPlan, UnembedRequest};
 use pdfcer_import::image_import::ImportedImage;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
@@ -313,7 +304,7 @@ pub use pdfcer_encrypt::{EncryptError, EncryptionSettings};
 
 /// The message every encrypted-document edit refusal carries. It names no
 /// shell control; a shell finds which cause applies with
-/// [`EditSession::encryption_refusal_cause`] and words the remedy itself.
+/// [`Output::encryption_refusal_cause`](crate::edit::Output::encryption_refusal_cause) and words the remedy itself.
 pub use pdfcer_edit_error::EditError;
 pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 

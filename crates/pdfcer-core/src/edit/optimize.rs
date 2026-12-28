@@ -4,74 +4,16 @@
 use super::{EditError, EditSession, LayerContentPolicy};
 use crate::optimize::verbs::cleanup_session::{self, NamedDestError};
 use crate::optimize::verbs::run::OptimizeHost;
-use crate::optimize::{OptimizeError, OptimizePlan, OptimizeSettings, OptimizedFile};
 use pdfcer_attach::doc_metadata::{MetadataItemId, MetadataRemoval, MetadataRemoveOptions};
 use pdfcer_fontsub::font_unembed::UnembedRequest;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::ObjId;
-use pdfcer_model::writer::{RebuildOptions, RebuildReport, SaveOptions, SaveReport, WriteError};
+use pdfcer_model::writer::{SaveOptions, SaveReport, WriteError};
 
 /// Read-only optimize verbs.
 pub type OptimizeView<'a> = crate::optimize::verbs::handle::OptimizeView<'a, EditSession>;
 /// Mutating optimize verbs.
 pub type OptimizeMut<'a> = crate::optimize::verbs::handle::OptimizeMut<'a, EditSession>;
-
-impl EditSession {
-    /// Deprecated: use `session.output().optimize()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output().optimize(); forwarder: gui"
-    )]
-    pub const fn optimize(&self) -> OptimizeView<'_> {
-        self.output().optimize()
-    }
-
-    /// Deprecated: use `session.output_mut().optimize()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().optimize(); forwarder: gui"
-    )]
-    pub const fn optimize_mut(&mut self) -> OptimizeMut<'_> {
-        self.output_mut().optimize()
-    }
-
-    /// Moved: [`OptimizeView::plan_optimize`](crate::edit::OptimizeView).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output().optimize().plan_optimize(..); forwarder: gui"
-    )]
-    pub fn plan_optimize(
-        &self,
-        settings: &OptimizeSettings,
-    ) -> Result<OptimizePlan, OptimizeError> {
-        self.output().optimize().plan_optimize(settings)
-    }
-
-    /// Moved: [`OptimizeMut::apply_optimize`](crate::edit::OptimizeMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output_mut().optimize().apply_optimize(..); forwarder: gui"
-    )]
-    pub fn apply_optimize(&mut self, plan: &OptimizePlan) -> Result<usize, OptimizeError> {
-        self.output_mut().optimize().apply_optimize(plan)
-    }
-
-    /// Moved: [`OptimizeView::save_optimized`](crate::edit::OptimizeView).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output().optimize().save_optimized(..); forwarder: gui"
-    )]
-    pub fn save_optimized(
-        &self,
-        plan: &OptimizePlan,
-        options: &SaveOptions,
-        structure: &RebuildOptions,
-    ) -> Result<(OptimizedFile, Option<RebuildReport>), WriteError> {
-        self.output()
-            .optimize()
-            .save_optimized(plan, options, structure)
-    }
-}
 
 impl OptimizeHost for EditSession {
     fn delete_link(&mut self, id: ObjId) -> Result<usize, String> {

@@ -1,4 +1,4 @@
-//! `EditSession::set_layer_properties`: a layer's name, default
+//! `LayersMut::set_layer_properties`: a layer's name, default
 //! visibility, lock, print/export state and intent (ISO 32000-1 §8.11).
 
 use pdfcer_core::edit::{

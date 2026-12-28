@@ -1,4 +1,4 @@
-//! `EditSession::stamp_running_text`: a header or footer lands on each page as
+//! `PageOpsMut::stamp_running_text`: a header or footer lands on each page as
 //! a `/Pagination /Header` (or `/Footer`) artifact with its tokens filled,
 //! the page's own content untouched. Fixtures are built inline (rule 7).
 

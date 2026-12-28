@@ -1,5 +1,5 @@
-//! The Ink Manager: `prepress::inks`, `EditSession::alias_ink` and
-//! `EditSession::spot_to_process` over synthetic fixtures (ISO 32000-2
+//! The Ink Manager: `prepress::inks`, `OutputMut::alias_ink` and
+//! `OutputMut::spot_to_process` over synthetic fixtures (ISO 32000-2
 //! §8.6.6.4, §8.6.6.5, §8.6.7). Every edit assertion reads the session's
 //! view or its saved bytes.
 

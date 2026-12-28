@@ -1,4 +1,4 @@
-//! `EditSession::place_page_content`: one page of another document drawn in
+//! `ImportMut::place_page_content`: one page of another document drawn in
 //! a page's content as a form XObject, `q cm /Fx Do Q`, with no annotation.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

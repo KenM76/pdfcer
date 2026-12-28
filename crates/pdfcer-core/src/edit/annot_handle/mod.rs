@@ -45,7 +45,7 @@ pub type AnnotationShapes<'a> = shape_handle::AnnotationShapes<'a, EditSession>;
 /// Reshape edits on markup vertices and ink strokes: each verb commits one
 /// undoable command, exactly as the session verb it replaced.
 ///
-/// Obtain it with [`EditSession::annotation_shapes_mut`].
+/// Obtain it with [`AnnotationsMut::shapes`](crate::edit::AnnotationsMut::shapes).
 pub type AnnotationShapesMut<'a> = shape_handle::AnnotationShapesMut<'a, EditSession>;
 
 impl shape_handle::ReshapeHost for EditSession {
@@ -63,24 +63,6 @@ impl EditSession {
         AnnotationsMut {
             inner: annot_handle::AnnotationsMut::new(self),
         }
-    }
-
-    /// Deprecated: use `session.annotations().shapes()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.annotations().shapes(); forwarder: gui"
-    )]
-    pub fn annotation_shapes(&self) -> AnnotationShapes<'_> {
-        self.annotations().shapes()
-    }
-
-    /// Deprecated: use `session.annotations_mut().shapes()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.annotations_mut().shapes(); forwarder: gui"
-    )]
-    pub fn annotation_shapes_mut(&mut self) -> AnnotationShapesMut<'_> {
-        self.annotations_mut().shapes()
     }
 }
 

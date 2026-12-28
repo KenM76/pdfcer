@@ -1,4 +1,4 @@
-//! [`EditSession::to_print_ready_bytes`]: the delegators onto
+//! [`Output::to_print_ready_bytes`](crate::edit::Output::to_print_ready_bytes): the delegators onto
 //! `pdfcer_print_ready::print_ready`, and the host surface it asks of the
 //! session.
 
@@ -16,7 +16,7 @@ pub use pdfcer_print_ready::{PrintReadyCopy, PrintReadyLoss, PrintReadyReport};
 
 use super::AnnotFlattenRefusalReason;
 
-/// Why [`EditSession::to_print_ready_bytes`] gave no copy.
+/// Why [`Output::to_print_ready_bytes`](crate::edit::Output::to_print_ready_bytes) gave no copy.
 pub type PrintReadyError = pdfcer_print_ready::PrintReadyError<EditError>;
 
 impl PrintReadyHost for EditSession {
@@ -69,34 +69,6 @@ impl PrintReadyHost for EditSession {
     ) -> Result<pdfcer_print_ready::print_ready::BurnOverlay, EditError> {
         let mut unused = AnnotFlattenOutcome::default();
         crate::edit::annot_burn::burn_overlay(self, burns, page_id, slots, objects, &mut unused)
-    }
-}
-
-impl EditSession {
-    /// Deprecated: use `session.output().to_print_ready_bytes(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output().to_print_ready_bytes(..); forwarder: gui"
-    )]
-    pub fn to_print_ready_bytes(
-        &self,
-        free_text_c: FreeTextC,
-    ) -> Result<PrintReadyCopy, PrintReadyError> {
-        self.output().to_print_ready_bytes(free_text_c)
-    }
-
-    /// Deprecated: use `session.output().to_print_ready_bytes_with_layers(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output().to_print_ready_bytes_with_layers(..); forwarder: gui"
-    )]
-    pub fn to_print_ready_bytes_with_layers(
-        &self,
-        free_text_c: FreeTextC,
-        current_off: &BTreeSet<ObjId>,
-    ) -> Result<PrintReadyCopy, PrintReadyError> {
-        self.output()
-            .to_print_ready_bytes_with_layers(free_text_c, current_off)
     }
 }
 

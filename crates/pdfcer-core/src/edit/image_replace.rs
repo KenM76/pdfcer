@@ -1,31 +1,12 @@
 //! Replace a placed image's pixels in place (pdfcer-gui request G156).
 
-use super::{CommandKind, EditError, EditSession, ImageFit, ObjectWrite};
+use super::{CommandKind, EditError, EditSession, ObjectWrite};
 use crate::vector::ImageObject;
 pub use pdfcer_deskew::ImageReplaceOutcome;
-use pdfcer_import::image_import::ImportedImage;
 use pdfcer_model::object::{ObjId, Object};
 
 /// The `/XObject` resource-name prefix a replacement is bound under.
 const XOBJECT_PREFIX: &str = "pdfcerIm";
-
-impl EditSession {
-    /// Moved: [`DeskewMut::replace_image`](crate::edit::DeskewMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.deskew_mut().replace_image(..); forwarder: gui"
-    )]
-    pub fn replace_image(
-        &mut self,
-        page_index: usize,
-        object_index: usize,
-        image: &ImportedImage,
-        fit: ImageFit,
-    ) -> Result<ImageReplaceOutcome, EditError> {
-        self.deskew_mut()
-            .replace_image(page_index, object_index, image, fit)
-    }
-}
 
 /// The image placement `object_index` on `page_index`, after the gates
 /// every image edit shares: encryption, certification and hidden

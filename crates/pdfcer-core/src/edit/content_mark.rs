@@ -13,20 +13,6 @@ use pdfcer_text_edit::verbs::content_mark as cm;
 
 pub use cm::{AddedContentSnapshot, ContentMarks};
 
-impl EditSession {
-    /// Moved: [`ObjectsMut::hand_signatures`](crate::edit::ObjectsMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.objects_mut().hand_signatures(..); forwarder: gui"
-    )]
-    pub fn hand_signatures(
-        &mut self,
-        page_index: usize,
-    ) -> Result<Vec<pdfcer_vector::hand_sig::HandSignatureMark>, EditError> {
-        self.objects_mut().hand_signatures(page_index)
-    }
-}
-
 /// Run the add verb `add`, then put what it added to page `page_index`
 /// on `layer` when there is one.
 pub(super) fn on_layer_if<T>(

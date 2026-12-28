@@ -13,13 +13,3 @@ impl handle::NodeHost for EditSession {
     type Error = EditError;
 }
 
-impl EditSession {
-    /// Deprecated: use `session.objects_mut().nodes()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.objects_mut().nodes(); forwarder: gui"
-    )]
-    pub const fn nodes_mut(&mut self) -> NodesMut<'_> {
-        self.objects_mut().nodes()
-    }
-}

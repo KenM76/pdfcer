@@ -8,7 +8,7 @@
 //!    dropping the outline.
 //! 2. Optional content is resolved to the requested visibility: every layer
 //!    the default configuration registers is deleted, hidden ones with their
-//!    content (`EditSession::delete_layer`).
+//!    content (`LayersMut::delete_layer`).
 //! 3. With annotations on, fields then annotations are flattened into page
 //!    content; anything that cannot be flattened is removed and named.
 //! 4. Form XObjects wholly outside the rectangle are dropped; ones crossing

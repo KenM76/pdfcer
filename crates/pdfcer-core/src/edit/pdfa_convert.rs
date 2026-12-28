@@ -4,7 +4,7 @@
 
 use super::{EditError, EditSession};
 use crate::preflight::{
-    PdfaConversion, PdfaConversionReport, PdfaEngines, PdfaIntent, PdfaLevel, PdfaReport,
+    PdfaConversion, PdfaConversionReport, PdfaIntent, PdfaLevel, PdfaReport,
     validate_pdfa,
 };
 use pdfcer_model::document::Document;
@@ -14,46 +14,6 @@ use pdfcer_print_ready::InkHost as _;
 
 /// PDF/A conversion verbs.
 pub type PdfaMut<'a> = pdfcer_pdfa_convert::PdfaMut<'a, EditSession>;
-
-impl EditSession {
-    /// Deprecated: use `session.output_mut().pdfa()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().pdfa(); forwarder: gui"
-    )]
-    pub const fn pdfa_mut(&mut self) -> PdfaMut<'_> {
-        self.output_mut().pdfa()
-    }
-
-    /// Moved: [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output_mut().pdfa().convert_to_pdfa(..); forwarder: gui"
-    )]
-    pub fn convert_to_pdfa(
-        &mut self,
-        level: PdfaLevel,
-        conversion: &PdfaConversion,
-    ) -> Result<PdfaConversionReport, EditError> {
-        self.output_mut().pdfa().convert_to_pdfa(level, conversion)
-    }
-
-    /// Moved: [`PdfaMut::convert_to_pdfa_using`](crate::edit::PdfaMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output_mut().pdfa().convert_to_pdfa_using(..); forwarder: gui"
-    )]
-    pub fn convert_to_pdfa_using(
-        &mut self,
-        level: PdfaLevel,
-        conversion: &PdfaConversion,
-        engines: PdfaEngines<'_>,
-    ) -> Result<PdfaConversionReport, EditError> {
-        self.output_mut()
-            .pdfa()
-            .convert_to_pdfa_using(level, conversion, engines)
-    }
-}
 
 impl PdfaHost for EditSession {
     fn forbids_modify_contents(&self) -> bool {

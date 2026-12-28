@@ -1,4 +1,4 @@
-//! [`EditSession::flatten_transparency`]: the delegator onto
+//! [`OutputMut::flatten_transparency`](crate::edit::OutputMut::flatten_transparency): the delegator onto
 //! `pdfcer_print_ready::flatten_transparency`, and the whole-document form
 //! conversions use.
 
@@ -13,23 +13,6 @@ impl FlattenHost for EditSession {
 
     fn flatten_guards(&self) -> Result<(), EditError> {
         crate::edit::refusals::flatten_guards(self)
-    }
-}
-
-impl EditSession {
-    /// Deprecated: use `session.output_mut().flatten_transparency(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().flatten_transparency(..); forwarder: gui"
-    )]
-    pub fn flatten_transparency(
-        &mut self,
-        pages: &[usize],
-        options: &FlattenOptions,
-        flattener: &dyn TransparencyFlattener,
-    ) -> Result<FlattenTransparencyReport, EditError> {
-        self.output_mut()
-            .flatten_transparency(pages, options, flattener)
     }
 }
 

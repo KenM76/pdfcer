@@ -1,4 +1,4 @@
-//! [`EditSession::decorate_for_print`]: the headers, footers and printer's
+//! [`OutputMut::decorate_for_print`](crate::edit::OutputMut::decorate_for_print): the headers, footers and printer's
 //! marks that go on a printed copy only.
 
 use super::{EditError, EditSession};
@@ -23,7 +23,7 @@ impl PrintDecoration {
     }
 }
 
-/// What [`EditSession::decorate_for_print`] added.
+/// What [`OutputMut::decorate_for_print`](crate::edit::OutputMut::decorate_for_print) added.
 #[derive(Debug, Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct PrintDecorationReport {
@@ -31,44 +31,6 @@ pub struct PrintDecorationReport {
     pub running_text: Vec<RunningTextOutcome>,
     /// The printer's marks outcome, when marks were asked for.
     pub marks: Option<PrinterMarksOutcome>,
-}
-
-impl EditSession {
-    /// Deprecated: use `session.output_mut().decorate_for_print(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().decorate_for_print(..); forwarder: gui"
-    )]
-    pub fn decorate_for_print(
-        &mut self,
-        decoration: &PrintDecoration,
-    ) -> Result<PrintDecorationReport, EditError> {
-        self.output_mut().decorate_for_print(decoration)
-    }
-}
-
-impl EditSession {
-    /// Deprecated: use `session.output().fork_for_print()`.
-    #[must_use]
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output().fork_for_print(); forwarder: gui"
-    )]
-    pub fn fork_for_print(&self) -> EditSession {
-        self.output().fork_for_print()
-    }
-
-    /// Deprecated: use `session.output().decorated_for_print(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output().decorated_for_print(..); forwarder: gui"
-    )]
-    pub fn decorated_for_print(
-        &self,
-        decoration: &PrintDecoration,
-    ) -> Result<(EditSession, PrintDecorationReport), EditError> {
-        self.output().decorated_for_print(decoration)
-    }
 }
 
 impl super::OutputMut<'_> {

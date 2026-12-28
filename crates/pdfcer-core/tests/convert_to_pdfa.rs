@@ -1,4 +1,4 @@
-//! `EditSession::convert_to_pdfa` over synthetic fixtures. ISO 19005-1/-2/-3;
+//! `PdfaMut::convert_to_pdfa` over synthetic fixtures. ISO 19005-1/-2/-3;
 //! spec RAG `pdfa__req__*.md`.
 
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};

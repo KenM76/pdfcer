@@ -1,4 +1,4 @@
-//! `EditSession::stamp_bates`: labels land in order, upright on the displayed
+//! `PageOpsMut::stamp_bates`: labels land in order, upright on the displayed
 //! page, as `/Pagination /Bates` artifacts, unmoved by a transformation the
 //! page leaves in effect, and without hiding inherited resources.
 //!

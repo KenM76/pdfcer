@@ -1,4 +1,4 @@
-//! The lossy attachment step of [`EditSession::convert_to_pdfa`], run by
+//! The lossy attachment step of [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut::convert_to_pdfa), run by
 //! [`pdfcer_preflight::verbs::pdfa_detach`].
 
 use super::EditSession;

@@ -1,4 +1,4 @@
-//! PDF/UA fixups: the language and tab-order verbs, and [`EditSession::fix_pdfua`],
+//! PDF/UA fixups: the language and tab-order verbs, and [`PreflightMut::fix_pdfua`](crate::edit::PreflightMut::fix_pdfua),
 //! which runs every fixup in order and re-validates (ISO 14289-1, ISO 14289-2).
 
 use super::{CommandKind, EditError, EditSession, OutputMut, PageTabs};
@@ -11,31 +11,6 @@ use pdfcer_preflight::verbs::ua_title::{self, TitleOutcome};
 pub use pdfcer_preflight::{
     FixPdfuaOptions, FixPdfuaReport, PdfuaFixup, PdfuaFixupOutcome, PdfuaFixupResult,
 };
-
-impl EditSession {
-    /// Moved: [`Preflight::document_language`](crate::edit::Preflight).
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.preflight().document_language(..); forwarder: gui"
-    )]
-    pub fn document_language(&self) -> Option<String> {
-        self.preflight().document_language()
-    }
-
-    /// Moved: [`PreflightMut::fix_pdfua`](crate::edit::PreflightMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.preflight_mut().fix_pdfua(..); forwarder: gui"
-    )]
-    pub fn fix_pdfua(
-        &mut self,
-        part: PdfuaPart,
-        options: &FixPdfuaOptions,
-    ) -> Result<FixPdfuaReport, EditError> {
-        self.preflight_mut().fix_pdfua(part, options)
-    }
-}
 
 impl PdfuaFixHost for EditSession {
     type Error = EditError;

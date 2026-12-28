@@ -2,17 +2,6 @@
 
 use super::*;
 
-impl EditSession {
-    /// Moved: [`ObjectsMut::page_content_generation`](crate::edit::ObjectsMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.objects_mut().page_content_generation(..); forwarder: gui"
-    )]
-    pub fn page_content_generation(&mut self, page_index: usize) -> Result<u64, EditError> {
-        self.objects_mut().page_content_generation(page_index)
-    }
-}
-
 /// Paste `clip` at `at` on the page, with no optional-content layer assignment.
 pub(super) fn paste_objects_unlayered(
     session: &mut EditSession,

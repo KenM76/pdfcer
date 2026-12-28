@@ -1,4 +1,4 @@
-//! `EditSession::checkpoint` / `rollback`: abandoning a gesture of several
+//! `Revision::checkpoint` / `rollback`: abandoning a gesture of several
 //! verbs restores the document and both history stacks.
 
 use pdfcer_core::edit::{CheckpointError, EditSession, MAX_UNDO_DEPTH};
