@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2036th filing) — `Pass 965.0` SHIPPED: renderer robustness for the PDF Arena review
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- `Pass 965.0` merged into p946 as `92fef70e`; commits and results are in the ROADMAP Shipped entry. Fixed: JBIG2 export-run hang (vendored `hayro-jbig2` 0.3.0 + guard), soft-mask recursion and per-page mask cache, charstring work cap (CFF 1 MiB; Type 1 subr bound), sub-pixel dash as solid at duty-cycle alpha, `/Contents` flattening cap, stitching-function node cap, `/UserUnit` sizing. The renderer's notes now print when a page is cut short (was silent).
+- Results (release adapter, 1000 px, 60 s timeout): `jbig2_exporta_nada` 60 s -> 0.2 s; `smask_propia` crash -> 0.2 s; `smask_ramas` -> 1.1 s; `subrs_ramas` 4.4 GB -> 5 MB; `trazos_tenues` -> 5.7 s; `type1_subrs` 6.6 GB -> 3 MB. Tests 3,556 passed / 0 failed / 4 ignored; 17 new; clippy clean; render A/B 426 files / 467 pages pixel-identical.
+- **Not reproduced:** 300,000 xref entries at one object.
+- **Filed OPEN (Next up head):** `965.1` deep page tree, `965.2` shared inherited resources (core API change, GUI notice), `965.3` un-vendor `hayro-jbig2` (0.5+), `965.4` CFF2 meter, `965.5` dash segments above 0.5 px.
+- Edited: `ROADMAP.md` (Shipped entry, Next up head), `FEATURES.md` (two new rows, core + cli ticked), `NEXT_SESSION.md`, this log. Decisions: none (next free 238). Next free Pass `965.6`.
+
+**For next session:** check the arena repo for messages; `965.1`-`965.5`; then facade thinning (GUI notice first). Release `v0.206.0` would write `pdfcer1`.
+
 ## 2026-12-28 (2035th filing) — `v0.205.0` PUBLISHED; PDF Arena PR 158 merged and reviewed
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
