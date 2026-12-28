@@ -8,7 +8,9 @@ use crate::preflight::PdfuaPart;
 use pdfcer_metadata::xmp_rewrite::Policy;
 use pdfcer_preflight::verbs::ua_title::{self, TitleHost};
 
-pub use pdfcer_preflight::verbs::ua_title::{Source as DocTitleSource, TitleOutcome as DocTitleOutcome};
+pub use pdfcer_preflight::verbs::ua_title::{
+    Source as DocTitleSource, TitleOutcome as DocTitleOutcome,
+};
 
 /// The gate every content or catalog edit passes: the `ModifyContents`
 /// permission, then the certification check.
