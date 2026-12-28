@@ -14,6 +14,8 @@ use std::hash::{BuildHasher, Hasher};
 pub(super) struct TintHash(u64);
 
 impl TintHash {
+    /// A builder with a fresh seed drawn from the standard library's
+    /// per-process random keys.
     pub(super) fn new() -> Self {
         Self(std::hash::RandomState::new().hash_one(0x7105_u64))
     }
