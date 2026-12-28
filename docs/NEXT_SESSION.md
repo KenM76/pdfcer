@@ -127,6 +127,7 @@ Check every session: the OPEN rows of `D:\Dev\FeatureRequests\pdfce_FeatureReque
 - `D:\Dev\pdfcer` itself is a stale checkout; work in `.claude\worktrees\x-filing`. Librarian dispatches must name the worktree path.
 - Read CI colour from GitHub (`gh run list -b main`) after every push; local gates do not show it.
 - **The pre-push sweep is not CI.** `origin/main` (`108975fd`) was red because the sweep lacked CI's "repository audits" list and the `cargo doc` job with `-D rustdoc::broken_intra_doc_links`. Run both before every push (`1dab565b`).
+- Adding a step to the CI `audits` job means bumping the count in its name ("(40 checks)") in the same commit, or `check-ci-job-names.py` fails CI (`abf88034`).
 - A/B harness needs identical output file names per side and normalised backslash paths, else false mismatches.
 - `check-register-entry-size.py` and `check-cited-commits-exist.py` are not run from the engineer side.
 - This hand-off is engineer-reported; git and CI were not re-checked when it was written.

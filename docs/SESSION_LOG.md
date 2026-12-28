@@ -4,6 +4,13 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2039th filing) — CI job-name count fix `abf88034`
+
+**Filed (engineer-reported; this role had no shell: no git or CI state checked):**
+- `abf880347388e12696bbc29276dafa6456a27213` renames the CI job "repository audits (39 checks)" to "(40 checks)" in `.github/workflows/ci.yml`. `7755a57628d2a41210b4306a5fd08a23267c7149` had added the core-ceiling step to that job, so the name was stale; `tools/check-ci-job-names.py` failed CI on push `f62b2ae0` ("job 'audits' says '(39 checks)' and runs 40").
+- Lesson: a step added to the `audits` job bumps its name count in the same commit.
+- No ROADMAP or FEATURES change. Edited: this log, `NEXT_SESSION.md`.
+
 ## 2026-12-28 (2038th filing) — `Pass 966.0`-`966.2` SHIPPED (merge `cd730ae6`); `966.3` OPEN; `Pass 966.4` filed
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
