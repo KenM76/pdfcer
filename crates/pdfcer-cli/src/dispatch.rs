@@ -1487,6 +1487,7 @@ pub(crate) fn run() -> ExitCode {
             output,
             no_annotations,
             fast_subpixel,
+            exact_glyphs,
             max_cmyk_buffer_bytes,
             max_image_memory,
             max_image_pixels,
@@ -1525,6 +1526,7 @@ pub(crate) fn run() -> ExitCode {
             &output,
             !no_annotations,
             fast_subpixel,
+            exact_glyphs,
             max_cmyk_buffer_bytes.as_deref(),
             crate::image_limits::ImageLimitFlags {
                 max_image_memory: max_image_memory.as_deref(),
@@ -1569,6 +1571,7 @@ pub(crate) fn run() -> ExitCode {
             spot_colorant_device_model,
             no_annotations,
             fast_subpixel,
+            exact_glyphs,
             max_cmyk_buffer_bytes,
             max_image_memory,
             max_image_pixels,
@@ -1615,6 +1618,7 @@ pub(crate) fn run() -> ExitCode {
             spot_colorant_device_model: spot_colorant_device_model.as_deref(),
             annotations: !no_annotations,
             fast_subpixel,
+            exact_glyphs,
             max_cmyk_buffer_bytes: max_cmyk_buffer_bytes.as_deref(),
             image_limits: crate::image_limits::ImageLimitFlags {
                 max_image_memory: max_image_memory.as_deref(),

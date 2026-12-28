@@ -5977,6 +5977,22 @@ pub(crate) enum Command {
         /// so a raster always carries the count of what it left out.
         #[arg(long)]
         fast_subpixel: bool,
+        /// Fill every glyph from its outline at its exact position, instead
+        /// of drawing repeated glyphs from a cached coverage mask.
+        ///
+        /// The default draws each distinct glyph once per size, angle and
+        /// quarter-pixel position, then stamps it, which makes text-heavy
+        /// pages markedly faster. The price is that a glyph may sit up to
+        /// 1/8 pixel from its exact place and its edge pixels may differ by
+        /// a few levels. Stroked, clipping and invisible text, pattern and
+        /// soft-mask fills, and blend modes other than Normal are always
+        /// drawn exactly.
+        ///
+        /// Use this when you compare rasters byte for byte, or measure
+        /// against another renderer. `glyphs_from_mask_cache` on the result
+        /// line counts the glyphs that were stamped (0 with this flag).
+        #[arg(long)]
+        exact_glyphs: bool,
         /// Override the memory ceiling on the PRINT-COLOUR blending
         /// buffer for this render, e.g. `1gib`, `512mb`, `268435456`,
         /// `default`, or `0` to refuse it entirely.
@@ -6320,6 +6336,11 @@ pub(crate) enum Command {
         /// `subpixel_culled=` on the result line says how much was dropped.
         #[arg(long)]
         fast_subpixel: bool,
+        /// Fill every glyph from its outline instead of stamping cached
+        /// glyph masks (see `render-page --exact-glyphs`): slower on text,
+        /// but every glyph at its exact position.
+        #[arg(long)]
+        exact_glyphs: bool,
         /// Override the `max_cmyk_buffer_bytes` setting for this run only
         /// (`64MiB`, `1.5G`…). See `render-page --max-cmyk-buffer-bytes`.
         #[arg(long, value_name = "SIZE")]

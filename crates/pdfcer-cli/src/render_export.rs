@@ -44,6 +44,8 @@ pub(crate) struct RenderFlags<'a> {
     pub(crate) font_env: pdfcer_render::FontEnvironment,
     /// `--fast-subpixel`.
     pub(crate) fast_subpixel: bool,
+    /// `--exact-glyphs`.
+    pub(crate) exact_glyphs: bool,
     /// `--probe-ink X,Y`.
     pub(crate) probe_ink: Option<&'a str>,
     /// `--print-state`.
@@ -82,6 +84,7 @@ pub(crate) fn resolve_render_options(
         annotations,
         font_env,
         fast_subpixel,
+        exact_glyphs,
         probe_ink,
         print_state,
         scale,
@@ -281,6 +284,10 @@ pub(crate) fn resolve_render_options(
     // the reason `RenderOptions`'s own docs give: the type is
     // `#[non_exhaustive]`, so field assignment is the documented way in.
     render_options.subpixel_culling = fast_subpixel;
+    // `--exact-glyphs`: every glyph filled from its outline.
+    if exact_glyphs {
+        render_options.glyph_raster = pdfcer_render::GlyphRaster::Exact;
+    }
     // `--probe-ink X,Y`. A malformed pair is refused HERE, before the
     // render, because it is an operator mistake and nothing about the
     // document can fix it -- unlike a coordinate that is well-formed but
@@ -441,6 +448,7 @@ pub(crate) fn cmd_render_page(
     output: &Path,
     annotations: bool,
     fast_subpixel: bool,
+    exact_glyphs: bool,
     max_cmyk_buffer_bytes: Option<&str>,
     image_limits: crate::image_limits::ImageLimitFlags<'_>,
     probe_ink: Option<&str>,
@@ -525,6 +533,7 @@ numbered 1..={})",
             annotations,
             font_env,
             fast_subpixel,
+            exact_glyphs,
             probe_ink,
             print_state,
             scale,
@@ -707,7 +716,8 @@ page_crop_box_clipped={} page_crop_box_unusable={} cmyk_spots_flattened={} \
 annots_widget_drawn={} annots_geometry_drawn={} content_truncated={} \
 annots_need_appearances_redrawn={} annots_state_fallback={} \
 cmyk_spot_planes={} cmyk_spots_flattened_roster={} \
-cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={} content_approximated={}",
+cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={} content_approximated={} \
+glyphs_from_mask_cache={}",
         d.glyphs_substituted,
         d.glyphs_notdef,
         d.fonts_unsupported,
@@ -1005,6 +1015,7 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={} content_appro
         d.cmyk_spots_flattened_ceiling,
         d.cmyk_spots_flattened_allocation,
         d.content_approximated,
+        d.glyphs_from_mask_cache,
     )
 }
 
@@ -1134,6 +1145,7 @@ pub(crate) fn cmd_copy_page(args: CopyPageArgs<'_>) -> u8 {
             annotations,
             font_env,
             fast_subpixel: false,
+            exact_glyphs: false,
             probe_ink: None,
             print_state: false,
             scale,
@@ -1534,6 +1546,8 @@ pub(crate) struct ExportImageArgs<'a> {
     pub(crate) spot_colorant_device_model: Option<&'a str>,
     pub(crate) annotations: bool,
     pub(crate) fast_subpixel: bool,
+    /// `--exact-glyphs`.
+    pub(crate) exact_glyphs: bool,
     pub(crate) max_cmyk_buffer_bytes: Option<&'a str>,
     /// `--max-image-memory` and `--max-image-pixels`.
     pub(crate) image_limits: crate::image_limits::ImageLimitFlags<'a>,
@@ -1610,6 +1624,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
         spot_colorant_device_model,
         annotations,
         fast_subpixel,
+        exact_glyphs,
         max_cmyk_buffer_bytes,
         image_limits,
         font_dirs,
@@ -1782,6 +1797,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
             annotations,
             font_env,
             fast_subpixel,
+            exact_glyphs,
             probe_ink: None,
             print_state,
             scale,

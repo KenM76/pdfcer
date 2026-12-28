@@ -2415,7 +2415,9 @@ mod poster_tiling_tests {
         // An A4 printable area, near enough — the exact paper does not
         // matter, only that the page needs more than one sheet of it.
         let printable_pt = (560.0, 770.0);
-        let options = pdfcer_render::RenderOptions::default();
+        // A recorded list draws every glyph exactly, so the reference must too.
+        let options = pdfcer_render::RenderOptions::default()
+            .with_glyph_raster(pdfcer_render::GlyphRaster::Exact);
 
         for tile_scale in [1.5_f64, 2.0, 3.0] {
             let spec = pdfcer_print::imposition::PosterSpec {
