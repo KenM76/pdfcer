@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2041st filing) — `Pass 966.5` + `966.6` SHIPPED (merge `19c47f92`); decision 238; `966.7` filed OPEN
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- Ken, asked whether to take the 2-4x glyph mask cache with sub-pixel drift or stay byte-exact: "Do both. It is great to have options. We'll default to the fastest." Decision 238 (`docs/decisions/238-glyph-raster-fast-default-exact-option.md`, `ARCHITECTURE.md` §12): `GlyphRaster { Fast, Exact }`, Fast default.
+- Commits `0b43b4139cfdb68e093868fcad97fecc09a87c75`, `2674e5ca8c2eac44849c2f978c59609e4b57fe1a`, `ffc6012692a4c35b96df7823f33a13c4f499f69d`, `4dc9696912775ffbed575c5f6d29de2ebc5c195f`, `7c2511b1419ff0e4ca2f51d850948f755eed6a72`, `8279b61e4ac460fc6b0e558d4da4de3afdd2ac0f`, `15b2dccf0236c4198b4dd22b96e377c96024bcd0`, `6f8e15aeaf1e650233e8d6206f42d0c91d14201e`; merged `19c47f92`. Unreleased, not pushed.
+- Exact vs pre-Pass: 503 pages, 0 differing pixels. Fast vs exact: 208 of 503 pages, 1.27% of pixels, max channel delta 112. pdfium render-parity (2,915 files): identical buckets. pasar per page 92.1 -> 92.0 exact -> 27.1 fast ms (median, synthetic corpus). Negative: bounding-box fill saves nothing; buffer reuse is noise.
+- `966.7` (fast glyphs on a replayed recorded page: `record_page`, GUI pan/zoom, poster tiling) filed OPEN. Next free Pass `966.8`, decision `239`.
+- Edited: `ROADMAP.md` (Shipped entry, Next up head, `966.5`/`966.6` bullets removed, `966.7` added), `FEATURES.md` (new Implemented row core + cli, `966.7` Planned row, `966.4` row), `ARCHITECTURE.md` §12, the decision file, `NEXT_SESSION.md`, this log.
+
+**Owed:** the engineer is inspecting the worst page (`rl_type1` page 1, 992 px, 11.1% changed) visually before release; 112 is larger than "sub-pixel drift" suggested. GUI must be told about `GlyphRaster` and the replay limit (in `NEXT_SESSION.md`).
+
 ## 2026-12-28 (2040th filing) — `Pass 966.4` SHIPPED (merge `e14b5143`); `966.5`, `966.6` filed OPEN
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
