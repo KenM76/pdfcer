@@ -33,4 +33,3 @@ impl EditSession {
         RevisionMut { session: self }
     }
 }
-

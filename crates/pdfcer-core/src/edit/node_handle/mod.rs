@@ -12,4 +12,3 @@ pub type NodesMut<'a> = handle::NodesMut<'a, EditSession>;
 impl handle::NodeHost for EditSession {
     type Error = EditError;
 }
-

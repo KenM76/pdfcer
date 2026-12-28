@@ -34,10 +34,10 @@ mod annot_burn;
 mod annot_restyle;
 mod flatten_transparency;
 mod text_capability;
+pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
 pub use pdfcer_vector::verbs::bake_appearances::{
     BakeAppearancesOutcome, BakedAppearance, SkippedAppearance,
 };
-pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
 /// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
 /// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
 pub type AnnotationBatchOutcome<R> =

@@ -84,4 +84,3 @@ impl super::Output<'_> {
             .map(|e| e.refusal_cause())
     }
 }
-

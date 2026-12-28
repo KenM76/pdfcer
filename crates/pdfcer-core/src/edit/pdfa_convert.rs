@@ -4,8 +4,7 @@
 
 use super::{EditError, EditSession};
 use crate::preflight::{
-    PdfaConversion, PdfaConversionReport, PdfaIntent, PdfaLevel, PdfaReport,
-    validate_pdfa,
+    PdfaConversion, PdfaConversionReport, PdfaIntent, PdfaLevel, PdfaReport, validate_pdfa,
 };
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;

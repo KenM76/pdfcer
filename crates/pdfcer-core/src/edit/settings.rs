@@ -32,4 +32,3 @@ impl EditSession {
         SessionSettingsMut { session: self }
     }
 }
-

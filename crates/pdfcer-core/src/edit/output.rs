@@ -53,4 +53,3 @@ impl<'a> OutputMut<'a> {
         OptimizeMut::new(self.session)
     }
 }
-

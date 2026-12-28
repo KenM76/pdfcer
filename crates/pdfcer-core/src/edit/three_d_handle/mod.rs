@@ -76,4 +76,3 @@ impl<'a> AnnotationsMut<'a> {
         ThreeDMut::new(self.inner.session)
     }
 }
-

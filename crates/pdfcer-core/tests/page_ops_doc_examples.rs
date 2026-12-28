@@ -56,7 +56,10 @@ mod set_crop_boxes {
         session
             .page_ops_mut()
             .set_crop_boxes(&[0], CropBoxEdit::Reset)?;
-        assert!(!session.history().is_modified(), "set then reset is net zero");
+        assert!(
+            !session.history().is_modified(),
+            "set then reset is net zero"
+        );
         Ok(())
     }
 }
@@ -111,7 +114,10 @@ mod set_page_boxes {
             PageBox::Trim,
             CropBoxEdit::Reset,
         )])?;
-        assert!(!session.history().is_modified(), "set then reset is net zero");
+        assert!(
+            !session.history().is_modified(),
+            "set then reset is net zero"
+        );
         Ok(())
     }
 }
