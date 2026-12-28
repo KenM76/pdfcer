@@ -128,8 +128,8 @@ impl Placed {
     }
 }
 
-impl From<pdfcer_import::verbs::place_artwork::StampedPage> for Placed {
-    fn from(p: pdfcer_import::verbs::place_artwork::StampedPage) -> Self {
+impl From<pdfcer_import::StampedPage> for Placed {
+    fn from(p: pdfcer_import::StampedPage) -> Self {
         Self {
             obj: p.annot_id,
             form: p.form_id,

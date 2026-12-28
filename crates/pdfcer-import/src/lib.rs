@@ -24,3 +24,10 @@ pub mod jpeg_write;
 pub mod svg_import;
 #[doc(hidden)]
 pub mod verbs;
+
+// The outcomes of the import handle's placement verbs: `verbs` is host
+// plumbing and hidden, so these root paths are their documented home.
+pub use verbs::place_artwork::{PlacedPageContent, StampedPage};
+pub use verbs::place_emf::PlacedEmf;
+#[cfg(feature = "svg")]
+pub use verbs::place_svg::PlacedSvg;
