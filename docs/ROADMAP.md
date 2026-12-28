@@ -128,7 +128,17 @@ Engineer-reported; this role checked no git, CI or backup state (no shell). No d
 - **Next:** facade thinning of the kept `pub mod` facades (`NEXT_SESSION.md`).
 - **Follow-up:** `08cff974` rustfmt-formats ten files the worker's own fmt check missed (`edit.rs`, `edit/{layers,node_handle/mod,output,pdfa_convert,rc4_append,revision,settings,three_d_handle/mod}.rs`, `tests/page_ops_doc_examples.rs`); formatting only.
 
-### `v0.203.0` PUBLISHED, 2026-12-27 (2027th filing); the latest release
+### `v0.204.0` PUBLISHED, 2026-12-28 (2032nd filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.204.0` is on `1bafedc9084e0e8aff5634ce99aa3ddd8d732fd7` (the bump); `main` was at `2ad794b2afcf71421ca40e764110d525e3b345b5` when CI ran. **CI:** run 52223226848, success.
+- **Breaking for library users:** the release notes say the deletion of the 131 deprecated `EditSession` forwarders (`Pass 947.0`) is a breaking change for anything that called them; use the handles.
+- **Carries** (`v0.203.0..v0.204.0`): `Pass 962.3` (arena conformance 94/94), `963.0`, `947.0` + rustfmt `08cff974`.
+- **Portable:** `D:\builds\pdfcer-20261227-2239-1bafedc`. Fresh-folder smoke: `--version` 0.204.0; `inspect` ok; `rotate` on `inherited-resources.pdf` ok and re-inspects; `render-page` ok; `rotate` on `certified-locked.pdf` refused as designed.
+- **GitHub release** "pdfcer 0.204.0": 8 assets, `gh-release.py` PASS at local sizes: `pdfcer-v0.204.0-windows-x64.zip` (sha256 `114ad31b8ae307db56a82ff0e62f6809adb12edd1b6303a0e99e460da841ec6e`) + `.sha256`; the three OCR add-ons + `.sha256` reused unchanged from `v0.202.0`.
+- **OneDrive:** `pdfcer1` = 0.204.0; `pdfcer2` = 0.203.0 kept as previous. **The next release writes `pdfcer2`.**
+- **`verify-release.py v0.204.0`:** clean. crates.io: NOT published (decision 231). `FEATURES.md`: no change. No release in flight.
+
+### `v0.203.0` PUBLISHED, 2026-12-27 (2027th filing); superseded as latest by `v0.204.0` (2032nd filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.203.0` is on `3eab0450de1511715836f5089fd09b0b7638bc34` (memory-only commit "memory: speed-mode crating preference" on the 2026th filing `df0e26e4` and bump `cc10079355228aafa26b3e48c3d29781c14ace5f`), contained in `origin/main`. **CI:** success at `3eab0450`.
 - **Carries** (`v0.202.0..v0.203.0`): `Pass 960.0`, `961.x` (as filed), `962.0` (PDF Arena adapter), `962.1` (three hangs), `962.2` (conformance). Merged-tree tests: model 483+39+33, render 547+731+41. Arena conformance 91/94; hostile corpus 70/70 ok.
@@ -1200,7 +1210,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2031st filing; NEWEST): `v0.204.0` RELEASE IN PROGRESS.** Bump commit `1bafedc9084e0e8aff5634ce99aa3ddd8d732fd7` ("chore: bump version to 0.204.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; 0.203.0 -> 0.204.0 only) on `d631881a` (branch p946). Contents vs `v0.203.0`: `Pass 962.3` (PDF Arena conformance 94/94), `Pass 963.0` (`import_editable` and optimize run steps out of core), `Pass 947.0` (all 131 deprecated `EditSession` forwarders deleted; `pdfcer-import` root re-exports `StampedPage` etc.; core 9,498 production lines) and rustfmt follow-up `08cff974`. Plan: package, GitHub release, OneDrive slot `pdfcer1` (`pdfcer2` = 0.203.0 stays). Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell). `FEATURES.md` no change. Decisions: none (next free 238). The 2030th-filing head below still stands except "no release in flight".
+> **Head (2032nd filing; NEWEST): `v0.204.0` PUBLISHED (see Shipped); no release in flight; OneDrive `pdfcer1` = 0.204.0, next release writes `pdfcer2`. Next: facade thinning of `edit` / `vector` / `pageops` / `formclip`, GUI notice first. The 2031st-filing paragraph below is superseded.** **Head (2031st filing): `v0.204.0` RELEASE IN PROGRESS.** Bump commit `1bafedc9084e0e8aff5634ce99aa3ddd8d732fd7` ("chore: bump version to 0.204.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; 0.203.0 -> 0.204.0 only) on `d631881a` (branch p946). Contents vs `v0.203.0`: `Pass 962.3` (PDF Arena conformance 94/94), `Pass 963.0` (`import_editable` and optimize run steps out of core), `Pass 947.0` (all 131 deprecated `EditSession` forwarders deleted; `pdfcer-import` root re-exports `StampedPage` etc.; core 9,498 production lines) and rustfmt follow-up `08cff974`. Plan: package, GitHub release, OneDrive slot `pdfcer1` (`pdfcer2` = 0.203.0 stays). Engineer-reported; git, CI, GitHub, OneDrive not checked from here (no shell). `FEATURES.md` no change. Decisions: none (next free 238). The 2030th-filing head below still stands except "no release in flight".
 >
 > **Head (2030th filing): `Pass 947.0` SHIPPED (merge `874b0699`, on p946; see Shipped). In flight: none. Next step: facade thinning of the kept `pub mod` facades `edit` (505 GUI uses), `vector` (304), `pageops` (71), `formclip` (15); the GUI asks for a notice naming each destination crate first. Next free Pass `947.1`, decision `238` (both grep-checked unused). Engineer-reported; no shell here. The paragraphs below are superseded heads.**
 >

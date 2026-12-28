@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2032nd filing) — `v0.204.0` PUBLISHED
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Annotated tag `v0.204.0` on `1bafedc9084e0e8aff5634ce99aa3ddd8d732fd7` (the bump); `main` at `2ad794b2afcf71421ca40e764110d525e3b345b5` when CI ran; run 52223226848 success. Carries `962.3`, `963.0`, `947.0` + rustfmt `08cff974`.
+- Portable `D:\builds\pdfcer-20261227-2239-1bafedc`; fresh-folder smoke passed (`--version` 0.204.0; `inspect`, `rotate`, `render-page` ok; `rotate` on `certified-locked.pdf` refused as designed).
+- GitHub release 8 assets (zip sha256 `114ad31b8ae307db56a82ff0e62f6809adb12edd1b6303a0e99e460da841ec6e`; OCR add-ons reused from `v0.202.0`), `gh-release.py` PASS. Release notes call the forwarder removal breaking for library users.
+- OneDrive `pdfcer1` = 0.204.0, `pdfcer2` = 0.203.0; next release writes `pdfcer2`. `verify-release.py v0.204.0` clean.
+- Edited: `ROADMAP.md` (new Shipped section, Next up head), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 238). No release in flight.
+
+**For next session:** facade thinning of `edit` (505 GUI uses), `vector` (304), `pageops` (71), `formclip` (15); file the GUI notice naming each destination crate first.
+
 ## 2026-12-27 (2031st filing) — `v0.204.0` release in progress: version bump `1bafedc9`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
