@@ -66,7 +66,10 @@ fn render(pdf: &[u8], index: usize, mode: GlyphRaster) -> (Vec<u8>, usize) {
     let page = page_tree::pages(&doc).expect("pages").remove(index);
     let options = RenderOptions::default().with_glyph_raster(mode);
     let out = render_page_with_view(&doc.view(), &page, 2.0, &options).expect("renders");
-    (out.pixmap.data().to_vec(), out.diagnostics.glyphs_substituted)
+    (
+        out.pixmap.data().to_vec(),
+        out.diagnostics.glyphs_substituted,
+    )
 }
 
 /// [`render`] on a fresh thread, whose caches are empty.
