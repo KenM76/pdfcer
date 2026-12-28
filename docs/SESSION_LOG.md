@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2030th filing) — `Pass 947.0` shipped (131 forwarders deleted)
+
+**Filed (engineer-reported; no shell here, git/CI not checked; merge `874b0699` on p946):**
+- Commits `6e6b84760b2b1aec46c01f2ca6221eb27cf69f0b`, `dcce1193372e1984b416d070cac09a7ee9292e24`, `6177bf8b12f8d1fa098caa1a5e83a1d365beea50`, `6ea82e709e20c2f2641674b63e052fbf2d412ff1`, `442a863a67bbe0a7039b2e08cb24faa45d6ed5c7`, `a15844d6d904042579673b22e411d381f88e0541`.
+- All 131 deprecated `EditSession` forwarders and nine forwarder-only modules deleted; callers use the handles; `EditSession` 49 public methods; core production lines 11,210 -> 9,498 (-1,712).
+- Authority: `reply_G356_gui_migrated_ready_for_v0.204.md` plus ten `reply_X166_migrated_*.md` (GUI calls none).
+- `pdfcer-import` re-exports `StampedPage`, `PlacedPageContent`, `PlacedEmf`, `PlacedSvg` at its root (GUI's `G356` ask); `resources_renamed` is 0 for a stamp (form XObject's own `/Resources`, ISO 32000-2 §8.10.2); answered in `reply_G356_ack_forwarders_removing.md`.
+- CLI A/B 85 cases (24 refusals), 0 mismatches, noise 0. Tests: import 143, core 4,492 (2 ignored), cli 1,377 (2 ignored), 0 failed. Clippy, rustfmt, rustdoc links, wasm32, deny, structure, core-api-verbs clean; no manifest change.
+- In flight: none. Next: facade thinning of `edit` (505 GUI uses), `vector` (304), `pageops` (71), `formclip` (15); GUI notice naming each destination crate first. Next free `947.1`, decision `238`. Edited: `ROADMAP.md`, `NEXT_SESSION.md`, this log; `FEATURES.md` no change.
+
 ## 2026-12-27 (2029th filing) — `Pass 963.0` shipped (core speed-mode moves)
 
 **Filed (engineer-reported; no shell here, git/CI not checked; merge `bd33d590917a477d564a32ffe237e7df1d03239f` on p946, not yet pushed):**
