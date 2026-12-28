@@ -4664,7 +4664,7 @@ impl<'a> Interpreter<'a> {
         let (Some(program), Some(tobj)) = (program, self.text) else {
             return;
         };
-        let Some(path) = crate::font::program::counted_outline(program, gid, &mut self.diag) else {
+        let Some(path) = font.data.outline(program, gid, &mut self.diag) else {
             return;
         };
         let Some(path) = path.transform(ts.glyph_to_user(tobj.tm, program.upem()).to_f32()) else {

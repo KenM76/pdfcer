@@ -63,19 +63,19 @@ use std::sync::Arc;
 /// threads without copying. The renderer never *obtains* bytes — it
 /// only ever receives them (R19).
 #[derive(Clone)]
-pub struct FontData(Arc<dyn AsRef<[u8]> + Send + Sync>);
+pub struct FontData(program::FontBytes, Arc<program::OutlineCache>);
 
 impl FontData {
     /// Wrap owned bytes.
     #[must_use]
     pub fn new(bytes: Vec<u8>) -> Self {
-        Self(Arc::new(bytes))
+        Self(Arc::new(bytes), Arc::default())
     }
 
     /// Wrap a static slice (the bundled faces — zero-copy).
     #[must_use]
     pub fn from_static(bytes: &'static [u8]) -> Self {
-        Self(Arc::new(bytes))
+        Self(Arc::new(bytes), Arc::default())
     }
 
     /// The raw bytes.
