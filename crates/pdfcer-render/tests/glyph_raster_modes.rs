@@ -132,6 +132,23 @@ fn plain_filled_text_is_stamped_and_stays_close_to_exact() {
 }
 
 #[test]
+fn aliased_edges_are_stamped_too() {
+    let (doc, page) = page("BT /F1 14 Tf 10 150 Td (Supersampled glyphs) Tj ET", "");
+    let render = |mode| {
+        let mut options = RenderOptions::default().with_glyph_raster(mode);
+        options.edge_antialiasing = pdfcer_render::EdgeAntialiasing::Supersampled;
+        render_page_with_view(&doc.view(), &page, 1.0, &options).expect("renders")
+    };
+    let (fast, exact) = (render(GlyphRaster::Fast), render(GlyphRaster::Exact));
+    assert!(fast.diagnostics.glyphs_from_mask_cache > 10);
+    let (changed, _) = drift(&fast, &exact);
+    assert!(
+        changed * 50 < fast.pixmap.data().len() / 4,
+        "{changed} changed"
+    );
+}
+
+#[test]
 fn a_repeat_render_is_identical_whatever_the_cache_holds() {
     let (doc, page) = page("BT /F1 14 Tf 10 150 Td (abcabc) Tj ET", "");
     let first = render(&doc, &page, 1.5, GlyphRaster::Fast);

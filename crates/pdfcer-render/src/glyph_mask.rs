@@ -45,6 +45,7 @@ struct Key {
     gid: u32,
     linear: [u32; 4],
     phase: (u8, u8),
+    anti_alias: bool,
 }
 
 struct GlyphMask {
@@ -112,13 +113,12 @@ fn paint(
     };
     let clip = clip.coverage();
     if brush.blend != BlendMode::SourceOver
-        || !brush.anti_alias
         || crate::device_clip::row_origin() != 0
         || clip.is_some_and(|m| m.width() != px.width() || m.height() != px.height())
     {
         return false;
     }
-    let Some((key, base)) = key_of(glyph, device) else {
+    let Some((key, base)) = key_of(glyph, device, brush.anti_alias) else {
         return false;
     };
     let Some(mask) = lookup(key, glyph) else {
@@ -132,7 +132,7 @@ fn paint(
 
 /// The cache key and the whole-pixel device origin the mask is placed at.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // bounded above
-fn key_of(glyph: &Glyph<'_>, d: Mat64) -> Option<(Key, (i64, i64))> {
+fn key_of(glyph: &Glyph<'_>, d: Mat64, anti_alias: bool) -> Option<(Key, (i64, i64))> {
     let all = [d.sx, d.ky, d.kx, d.sy, d.tx, d.ty];
     if !all.iter().all(|v| v.is_finite()) || d.tx.abs() > MAX_OFFSET || d.ty.abs() > MAX_OFFSET {
         return None;
@@ -149,6 +149,7 @@ fn key_of(glyph: &Glyph<'_>, d: Mat64) -> Option<(Key, (i64, i64))> {
         gid: glyph.2,
         linear,
         phase: (px, py),
+        anti_alias,
     };
     Some((key, (bx, by)))
 }
@@ -212,7 +213,7 @@ fn rasterise(key: Key, glyph: &Glyph<'_>) -> Option<GlyphMask> {
     }
     let mut mask = Mask::new(w as u32, h as u32)?;
     let ts = ts.post_translate(-(origin.0 as f32), -(origin.1 as f32));
-    mask.fill_path(&outline, FillRule::Winding, true, ts);
+    mask.fill_path(&outline, FillRule::Winding, key.anti_alias, ts);
     Some(GlyphMask {
         origin,
         width: w as usize,
