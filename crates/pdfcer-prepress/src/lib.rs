@@ -4,7 +4,7 @@
 //!
 //! Everything here reads a [`pdfcer_model::view::DocumentView`] and returns
 //! reports or planned object writes; applying a plan is `pdfcer-core`'s edit
-//! session (`EditSession::convert_colours`, `spot_to_process`, `alias_ink`),
+//! session (`OutputMut::convert_colours`, `spot_to_process`, `alias_ink`),
 //! which also re-exports this crate at `pdfcer_core::prepress`. [`walk`] is the
 //! colour-use content walk the ink inventory and `pdfcer_core::preflight`
 //! share. No GUI or network dependency; builds for wasm32.

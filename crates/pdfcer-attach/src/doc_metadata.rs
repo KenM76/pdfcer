@@ -250,7 +250,7 @@ pub struct MetadataRemoval {
     pub disclosures: Vec<String>,
     /// Something was removed, so the data leaves the file only on a full
     /// rewrite that unpacks object streams
-    /// (`pdfcer_core::edit::EditSession::to_full_bytes_decomposing_containers`).
+    /// (`pdfcer_core::edit::Revision::to_full_bytes_decomposing_containers`).
     /// A caller saving incrementally must tell the operator
     /// [`FULL_REWRITE_NOTE`]; one saving that way need not.
     pub needs_full_rewrite: bool,

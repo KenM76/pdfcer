@@ -800,7 +800,7 @@ pub fn save_full_encrypted(
 
 /// Rewrite the whole document as one revision, re-serialising EVERY string and
 /// stream through an identity encoder — the plaintext sibling of
-/// [`save_full_encrypted`] (`Pass 5.4`, `EditSession::remove_encryption`).
+/// [`save_full_encrypted`] (`Pass 5.4`, `OutputMut::remove_encryption`).
 ///
 /// # Why this is distinct from [`save_full`]
 ///

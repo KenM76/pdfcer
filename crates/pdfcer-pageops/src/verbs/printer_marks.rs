@@ -23,7 +23,7 @@ struct Shared {
     all: ObjId,
 }
 
-/// `EditSession::add_printer_marks`.
+/// `PageOpsMut::add_printer_marks`.
 pub fn add_printer_marks<H: SessionHost + ?Sized>(
     host: &mut H,
     marks: &PrinterMarks,

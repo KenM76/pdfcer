@@ -56,7 +56,7 @@ impl<H: FormsHost> FormsMut<'_, H> {
     ///
     /// # Why the STRICT certification gate, not the fill gate
     ///
-    /// [`EditSession::fill_refusal`] uses the `/P`-aware gate, which permits filling
+    /// `Forms::fill_refusal` uses the `/P`-aware gate, which permits filling
     /// a certified document at `/P >= 2` — because filling is what such a
     /// document is often certified TO allow. Creating a field is a
     /// **structural** change to the form itself, which is precisely what a

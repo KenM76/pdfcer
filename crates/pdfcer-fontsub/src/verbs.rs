@@ -1,5 +1,5 @@
-//! The commands behind `EditSession::unembed_fonts` and
-//! `EditSession::embed_fonts`: a plan in, one undoable [`Command`] out.
+//! The commands behind `FontsMut::unembed_fonts` and
+//! `FontsMut::embed_fonts`: a plan in, one undoable [`Command`] out.
 //!
 //! The session owns the guards, the plan and the commit; these build the
 //! object writes from the session state.

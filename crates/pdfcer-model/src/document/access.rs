@@ -277,7 +277,7 @@ impl Document {
     ///
     /// `dirty` is the **save-time diff against the base revision**, and
     /// the only thing that should compute one is
-    /// `pdfcer_core::edit::EditSession::dirty_set` — see
+    /// `pdfcer_core::edit::Revision::dirty_set` — see
     /// `ARCHITECTURE.md` §11.1 for the "union of every command ever run"
     /// bug that a hand-built dirty set reintroduces. An empty one gives
     /// byte-identical output.

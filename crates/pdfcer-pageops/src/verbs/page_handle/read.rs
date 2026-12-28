@@ -39,7 +39,7 @@ impl<H: PageHost> PageOps<'_, H> {
     ///    in the ordinary case: the only reference point either edition designates
     ///    for an annotation's position (§12.5.3, scoped there to `NoZoom`/`NoRotate`).
     /// 2. **Two annotations share a row when their top edges are within
-    ///    [`EditSession::tab_row_tolerance`] of the row's FIRST member** — not of
+    ///    `SessionSettings::tab_row_tolerance` of the row's FIRST member** — not of
     ///    each other. See `group_and_order` for why anchored rather
     ///    than chained.
     /// 3. **Ties break on the other axis, then on `/Annots` index.**

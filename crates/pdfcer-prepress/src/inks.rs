@@ -44,7 +44,7 @@ pub struct InkUse {
     /// The colorant name as text that keeps distinct names distinct: UTF-8
     /// as is, `#` and any byte that is not UTF-8 as `#XX` (the escape of
     /// ISO 32000-1 §7.3.5), so `Spot#80` is byte 0x80 and `Spot#2380` the
-    /// literal `Spot#80`. `EditSession::alias_ink` and
+    /// literal `Spot#80`. `OutputMut::alias_ink` and
     /// [`InkSelection`] take this spelling; [`ink_name_bytes`] reverses it.
     pub name: String,
     /// Process or spot.
@@ -61,7 +61,7 @@ pub struct InkUse {
     pub uses: usize,
 }
 
-/// Which inks `EditSession::spot_to_process` converts.
+/// Which inks `OutputMut::spot_to_process` converts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InkSelection {
     /// Every spot ink.

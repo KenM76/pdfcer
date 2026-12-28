@@ -61,7 +61,7 @@ impl<H: TextMutHost> TextEditsMut<'_, H> {
     ///   and splicing them in with `page_ops_mut().insert_pages`, so `/Count`
     ///   propagation, object renumbering and stream re-staging are the code
     ///   that already does those;
-    /// - the fold is [`EditSession::coalesce_last`].
+    /// - the fold is `HistoryMut::coalesce_last`.
     ///
     /// There is no second wrapper, no second emitter and no second splice. The
     /// module documentation on [`crate::placetext`] carries the
@@ -72,7 +72,7 @@ impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// An import is `1 + N` commands underneath (one insert, one add per
     /// non-blank page) folded into a single
     /// [`CommandKind::PlaceText`]. The fold is **checked, not assumed**:
-    /// [`EditSession::coalesce_last`] returns `false` when the undo stack is shorter
+    /// `HistoryMut::coalesce_last` returns `false` when the undo stack is shorter
     /// than the group, which happens when an import needs more commands than
     /// [`MAX_UNDO_DEPTH`] (an import of more than 255 non-blank pages). In that
     /// case **every page was still placed** — only the grouping failed — and

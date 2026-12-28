@@ -10,7 +10,7 @@ use pdfcer_session::kind::CommandKind;
 use super::stamp::check_page_stamp;
 use super::{PageEditError, commit_writes};
 
-/// `EditSession::clear_page_content`: drop every page's `/Contents` and each
+/// `PageOpsMut::clear_page_content`: drop every page's `/Contents` and each
 /// annotation whose `/Subtype` bytes `keep_annotation` rejects (ISO 32000-1
 /// §7.7.3.3 Table 30: no `/Contents` is an empty page). Returns how many
 /// annotations were unlinked.

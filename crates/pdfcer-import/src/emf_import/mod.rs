@@ -2,7 +2,7 @@
 //!
 //! [`import`] plays an EMF's GDI records into one PDF content stream in the
 //! picture's own frame, placed by
-//! `pdfcer_core::edit::EditSession::add_emf`. Nothing is
+//! `pdfcer_core::edit::ImportMut::add_emf`. Nothing is
 //! rasterised: paths stay paths, clips stay clips, bitmaps the file carries
 //! become image XObjects and text becomes text in a standard-14 face.
 //!

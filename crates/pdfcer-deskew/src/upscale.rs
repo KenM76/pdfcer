@@ -9,7 +9,7 @@ use pdfcer_session::kind::CommandKind;
 use crate::deskew::{Target, deskew_target, do_operator, stage_resampled};
 use crate::host::{DeskewFault, DeskewHost};
 
-/// What `EditSession::upscale_image` did.
+/// What `DeskewMut::upscale_image` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ImageUpscale {
@@ -38,7 +38,7 @@ pub struct ImageUpscale {
 
 /// Enlarge placed image `object_index`'s samples by `upscale`'s factor and
 /// kernel as one undo entry ([`CommandKind::UpscaleImage`]);
-/// `EditSession::upscale_image` documents the behaviour and each refusal.
+/// `DeskewMut::upscale_image` documents the behaviour and each refusal.
 ///
 /// # Errors
 ///

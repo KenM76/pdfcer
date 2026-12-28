@@ -4,7 +4,7 @@
 //! # The tag
 //!
 //! The content-authoring verbs (`EditSession::add_markup_as_content`,
-//! `EditSession::add_text`, `EditSession::add_image` in `pdfcer-core`) wrap what they write
+//! `EditSession::add_text`, `ImportMut::add_image` in `pdfcer-core`) wrap what they write
 //! in one marked-content sequence (ISO 32000-1 §14.6, Table 320) when asked:
 //!
 //! ```text

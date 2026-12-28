@@ -165,7 +165,7 @@ fn redraw_empty<H: FormHost + ?Sized>(
     )
 }
 
-/// Body of `EditSession::purge_password_values`.
+/// Body of `FormsMut::purge_password_values`.
 ///
 /// # Errors
 ///

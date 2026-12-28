@@ -29,7 +29,7 @@ pub struct ProfileRule {
     /// The severity of every finding the rule produces.
     pub severity: Severity,
     /// The fixups that answer it, run in order by
-    /// `pdfcer_core::edit::EditSession::apply_profile_fixups`. Empty: none named
+    /// `pdfcer_core::edit::PreflightMut::apply_profile_fixups`. Empty: none named
     /// (a run may still use [`Fixup::suggested`]).
     pub fixups: Vec<Fixup>,
 }

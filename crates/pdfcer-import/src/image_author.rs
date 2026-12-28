@@ -52,7 +52,7 @@ pub enum ImageFit {
     Stretch,
 }
 
-/// An image to be placed on a page by `EditSession::add_image`.
+/// An image to be placed on a page by `ImportMut::add_image`.
 ///
 /// # Why this borrows an [`ImportedImage`] instead of taking file bytes
 ///

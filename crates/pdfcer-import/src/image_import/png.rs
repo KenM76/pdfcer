@@ -57,7 +57,7 @@
 //! entry as a deferred feature and paints the base image opaque. So a
 //! correctly-authored transparent PNG looks opaque in pdfcer's own preview
 //! while looking right in Acrobat. That gap is disclosed by
-//! `pdfcer_core::edit::EditSession::add_image` rather
+//! `pdfcer_core::edit::ImportMut::add_image` rather
 //! than hidden, because an operator who is not told will reasonably conclude
 //! the transparency was lost.
 //!

@@ -1,21 +1,21 @@
 //! The PDF/UA fixups and their report (ISO 14289-1, ISO 14289-2). The edits
-//! themselves are `EditSession::fix_pdfua` in pdfcer-core.
+//! themselves are `PreflightMut::fix_pdfua` in pdfcer-core.
 
 use crate::PdfuaReport;
 
-/// One PDF/UA fixup, in the order `EditSession::fix_pdfua` (pdfcer-core) runs them.
+/// One PDF/UA fixup, in the order `PreflightMut::fix_pdfua` (pdfcer-core) runs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PdfuaFixup {
-    /// Catalog `/Lang` (`EditSession::set_document_language` (pdfcer-core)).
+    /// Catalog `/Lang` (`OutputMut::set_document_language` (pdfcer-core)).
     Language,
-    /// `/DisplayDocTitle` and `dc:title` (`EditSession::set_display_doc_title` (pdfcer-core)).
+    /// `/DisplayDocTitle` and `dc:title` (`OutputMut::set_display_doc_title` (pdfcer-core)).
     DisplayDocTitle,
-    /// `/Tabs` on annotated pages (`EditSession::set_pdfua_tab_order` (pdfcer-core)).
+    /// `/Tabs` on annotated pages (`OutputMut::set_pdfua_tab_order` (pdfcer-core)).
     TabOrder,
-    /// Untagged content as artifacts (`EditSession::mark_untagged_as_artifacts` (pdfcer-core)).
+    /// Untagged content as artifacts (`PreflightMut::mark_untagged_as_artifacts` (pdfcer-core)).
     Artifacts,
-    /// The `pdfuaid` claim (`EditSession::write_pdfua_identification` (pdfcer-core)).
+    /// The `pdfuaid` claim (`OutputMut::write_pdfua_identification` (pdfcer-core)).
     Identification,
 }
 
@@ -85,7 +85,7 @@ impl PdfuaFixupResult {
     }
 }
 
-/// What `EditSession::fix_pdfua` (pdfcer-core) may use that the document cannot say.
+/// What `PreflightMut::fix_pdfua` (pdfcer-core) may use that the document cannot say.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FixPdfuaOptions {
@@ -115,7 +115,7 @@ impl FixPdfuaOptions {
     }
 }
 
-/// What `EditSession::fix_pdfua` (pdfcer-core) did and the verdict afterwards.
+/// What `PreflightMut::fix_pdfua` (pdfcer-core) did and the verdict afterwards.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct FixPdfuaReport {
@@ -123,7 +123,7 @@ pub struct FixPdfuaReport {
     pub results: Vec<PdfuaFixupResult>,
     /// What pdfcer inferred or could not reach, in sentences.
     pub disclosures: Vec<String>,
-    /// `EditSession::validate_pdfua` (pdfcer-core) run after the fixups.
+    /// `Preflight::validate_pdfua` (pdfcer-core) run after the fixups.
     pub validation: PdfuaReport,
 }
 

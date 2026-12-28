@@ -1,4 +1,4 @@
-//! What `pdfcer_core::edit::EditSession::flatten_transparency` takes, what it
+//! What `pdfcer_core::edit::OutputMut::flatten_transparency` takes, what it
 //! hands the flattener, and what it reports.
 //!
 //! The compositing itself needs a renderer, which `pdfcer-core` cannot
@@ -296,7 +296,7 @@ impl PageFlattenReport {
     }
 }
 
-/// What `pdfcer_core::edit::EditSession::flatten_transparency` did.
+/// What `pdfcer_core::edit::OutputMut::flatten_transparency` did.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
 pub struct FlattenTransparencyReport {

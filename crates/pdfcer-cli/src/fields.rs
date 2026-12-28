@@ -385,7 +385,7 @@ the signature, and removing it would destroy it.",
     }
 }
 
-/// `promote-dr-fonts`: `EditSession::promote_inline_dr_fonts`, then save.
+/// `promote-dr-fonts`: `FormsMut::promote_inline_dr_fonts`, then save.
 pub(crate) fn cmd_promote_dr_fonts(
     input: &Path,
     output: &Path,

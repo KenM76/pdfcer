@@ -949,7 +949,7 @@ impl TextRun {
     /// answering [`Editability::Editable`] and every caller improves without
     /// changing.
     ///
-    /// Same shape as `EditSession::adopt_preview` and `vertex_edit_preview`,
+    /// Same shape as `Forms::adopt_preview` and `vertex_edit_preview`,
     /// asked for the same stated reason: *a verb with no preflight makes the
     /// UI find out by pressing* — and here pressing costs the operator a
     /// sentence they had already typed.

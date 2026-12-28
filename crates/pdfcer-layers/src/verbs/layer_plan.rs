@@ -17,7 +17,7 @@ use super::layer_oc::{OcNames, OcRewrite, rewrite_oc_sections};
 
 type Plan<T> = Result<T, LayerEditError>;
 
-/// The reading half of `EditSession::merge_layers`.
+/// The reading half of `LayersMut::merge_layers`.
 #[derive(Default)]
 pub(crate) struct LayerMergePlan {
     /// Objects whose `/Resources /Properties` bind a name to a merged group.
@@ -30,7 +30,7 @@ pub(crate) struct LayerMergePlan {
     pub memberships: Vec<ObjId>,
 }
 
-/// The reading half of `EditSession::delete_layer`.
+/// The reading half of `LayersMut::delete_layer`.
 #[derive(Default)]
 pub(crate) struct LayerDeletePlan {
     /// Objects whose `/Resources /Properties` bind a name to the layer.
@@ -45,7 +45,7 @@ pub(crate) struct LayerDeletePlan {
     pub removed_annots: Vec<(ObjId, ObjId, Option<ObjId>)>,
 }
 
-/// Everything `EditSession::merge_layers` must retarget outside the
+/// Everything `LayersMut::merge_layers` must retarget outside the
 /// configuration: resource owners binding a merged group, annotations
 /// and XObjects whose `/OC` is one, and membership dictionaries naming
 /// one.
@@ -157,7 +157,7 @@ pub(crate) fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Pla
     Ok(plan)
 }
 
-/// Everything `EditSession::delete_layer` must touch outside the
+/// Everything `LayersMut::delete_layer` must touch outside the
 /// configuration, found without writing anything: the refusals happen
 /// here.
 pub(crate) fn plan_layer_delete(

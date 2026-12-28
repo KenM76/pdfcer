@@ -27,7 +27,7 @@ pub enum OcrLayerError {
     ///
     /// # Why this is a refusal and not a silent merge
     ///
-    /// `pdfcer_core::edit::EditSession::add_ocr_layer` plans every page against
+    /// `pdfcer_core::edit::TextEditsMut::add_ocr_layer` plans every page against
     /// the graph as it stands **before** the command is committed — that is
     /// what lets a multi-page run be one undo entry. Two entries for one page
     /// would therefore both append to that page's *original* `/Contents`, and

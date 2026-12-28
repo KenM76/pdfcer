@@ -40,13 +40,13 @@ pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
 #[derive(Debug, Clone, thiserror::Error)]
 #[non_exhaustive]
 pub enum EditError {
-    /// `EditSession::set_info_entry` was given a key it does not edit.
+    /// `OutputMut::set_info_entry` was given a key it does not edit.
     #[error("/Info key {key:?} is not editable as text")]
     InfoKeyReserved {
         /// Which key.
         key: ReservedInfoKey,
     },
-    /// `EditSession::set_info_entry` was given a key no PDF name can be.
+    /// `OutputMut::set_info_entry` was given a key no PDF name can be.
     #[error("not a usable /Info key: {problem:?}")]
     InvalidInfoKey {
         /// What is wrong with it.
@@ -310,7 +310,7 @@ pub enum EditError {
         /// The width given.
         given: f64,
     },
-    /// `EditSession::replace_image` was given a page object that is not an
+    /// `DeskewMut::replace_image` was given a page object that is not an
     /// image: a path, text, or a form XObject.
     #[error("page object {index} is {kind}, not an image")]
     ReplaceImageOnOther {
@@ -319,7 +319,7 @@ pub enum EditError {
         /// `"path"`, `"text"` or `"form"`.
         kind: &'static str,
     },
-    /// `EditSession::deskew_image` or `EditSession::detect_image_skew`
+    /// `DeskewMut::deskew_image` or `DeskewMut::detect_image_skew`
     /// cannot work on this image; `reason` says why (an inline image, a soft
     /// mask, an undecodable codestream, an angle out of range).
     #[error("this image cannot be deskewed: {reason}")]
@@ -327,7 +327,7 @@ pub enum EditError {
         /// Why, in a sentence fragment.
         reason: String,
     },
-    /// `EditSession::upscale_image` cannot work on this image; `reason`
+    /// `DeskewMut::upscale_image` cannot work on this image; `reason`
     /// says why (an inline image, a soft mask, an undecodable codestream,
     /// a factor of 1, a result over the pixel ceiling).
     #[error("this image cannot be upscaled: {reason}")]
@@ -2176,7 +2176,7 @@ pub enum EditError {
         /// What the caller actually supplied.
         given: usize,
     },
-    /// `EditSession::unembed_fonts` selected no font it could act on.
+    /// `FontsMut::unembed_fonts` selected no font it could act on.
     ///
     /// An error rather than a successful no-op, because "nothing happened"
     /// and "it worked" must not share an exit path: a caller that asked to
@@ -2192,7 +2192,7 @@ pub enum EditError {
         /// How many fonts were examined and refused.
         blocked: usize,
     },
-    /// `EditSession::embed_fonts` selected no font it could act on.
+    /// `FontsMut::embed_fonts` selected no font it could act on.
     ///
     /// The mirror of `Self::NoFontsToUnembed` and an error for the same
     /// reason: "nothing happened" and "it worked" must not share an exit
@@ -2212,7 +2212,7 @@ pub enum EditError {
         /// How many fonts were examined and refused.
         blocked: usize,
     },
-    /// `EditSession::convert_to_pdfa` was asked to convert a signed
+    /// `PdfaMut::convert_to_pdfa` was asked to convert a signed
     /// document without `crate::preflight::PdfaConversion::allow_signed`:
     /// the conversion changes what every signature covers (spec RAG
     /// `pdfa__req__interactive.md` IA-X2).
@@ -2280,7 +2280,7 @@ pub enum EditError {
         /// The name that was requested.
         value: String,
     },
-    /// `EditSession::set_document_language` was given a tag not shaped
+    /// `OutputMut::set_document_language` was given a tag not shaped
     /// like a BCP 47 language tag, `/^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$/`
     /// (ISO 32000-1 §14.9.2.1; ISO 14289-1 §7.2 ¶3, veraPDF 7.2-29). Nothing
     /// was written.
@@ -2292,7 +2292,7 @@ pub enum EditError {
         /// The tag as given.
         tag: String,
     },
-    /// `EditSession::set_display_doc_title` found no title to show: no
+    /// `OutputMut::set_display_doc_title` found no title to show: no
     /// `dc:title` in the XMP metadata, no `/Info /Title`, and none supplied.
     /// pdfcer never invents one.
     #[error(
@@ -2300,7 +2300,7 @@ pub enum EditError {
          there is nothing for the title bar to show; supply a title"
     )]
     DocumentTitleMissing,
-    /// `EditSession::mark_untagged_as_artifacts` needs a structure tree
+    /// `PreflightMut::mark_untagged_as_artifacts` needs a structure tree
     /// (`/StructTreeRoot`, ISO 32000-1 §14.7.2) to tell tagged content from
     /// untagged; an untagged document needs tagging, not artifacts.
     #[error(
@@ -2315,7 +2315,7 @@ pub enum EditError {
         /// Why, in a phrase.
         reason: &'static str,
     },
-    /// `EditSession::write_pdfua_identification` withheld the
+    /// `OutputMut::write_pdfua_identification` withheld the
     /// `pdfuaid:part` claim because the document still fails validation
     /// (ISO 14289-1 §5, ISO 14289-2 §5). Nothing was written.
     #[error(
@@ -2397,7 +2397,7 @@ pub enum EditError {
         /// Why it is refused.
         reason: AnnotFlattenRefusalReason,
     },
-    /// `EditSession::flatten_transparency` was given a raster resolution
+    /// `OutputMut::flatten_transparency` was given a raster resolution
     /// outside the accepted range, or not a number.
     #[error("raster resolution {ppi} ppi is outside {min}..={max}")]
     FlattenPpiOutOfRange {
@@ -2408,7 +2408,7 @@ pub enum EditError {
         /// The highest accepted.
         max: f64,
     },
-    /// `EditSession::flatten_transparency` could not flatten a page;
+    /// `OutputMut::flatten_transparency` could not flatten a page;
     /// nothing was written.
     #[error("page {} could not be flattened: {reason}", page.saturating_add(1))]
     TransparencyFlattenFailed {
@@ -3249,7 +3249,7 @@ pub enum EditError {
     #[error(transparent)]
     ScaleRefused(#[from] pdfcer_pageops::ScaleRefusal),
     /// A Bates stamp request that cannot be written
-    /// (`EditSession::stamp_bates`).
+    /// (`PageOpsMut::stamp_bates`).
     #[error(transparent)]
     Bates(#[from] pdfcer_pagemarks::bates::BatesError),
     /// An XFA field value that cannot be written
@@ -3267,7 +3267,7 @@ pub enum EditError {
         /// Signature dictionaries found.
         signatures: usize,
     },
-    /// `EditSession::alias_ink` with a name it cannot alias.
+    /// `OutputMut::alias_ink` with a name it cannot alias.
     #[error("cannot alias the ink \"{name}\": {reason}")]
     InkNameRefused {
         /// The name refused; empty for an empty name.
@@ -3275,7 +3275,7 @@ pub enum EditError {
         /// One clause.
         reason: &'static str,
     },
-    /// `EditSession::alias_ink` could not alias safely, and changed
+    /// `OutputMut::alias_ink` could not alias safely, and changed
     /// nothing: its search was cut short, or a rename would change an
     /// object a refused `DeviceN` space shares.
     #[error("cannot alias the ink: {reason}")]
@@ -3283,7 +3283,7 @@ pub enum EditError {
         /// One sentence.
         reason: String,
     },
-    /// `EditSession::convert_colours` cannot run: no usable destination
+    /// `OutputMut::convert_colours` cannot run: no usable destination
     /// profile, no output intent to take one from, or no source selected.
     #[error("cannot convert colours: {reason}")]
     ColourConversionRefused {
@@ -3295,11 +3295,11 @@ pub enum EditError {
     #[error(transparent)]
     ThreeD(#[from] pdfcer_threed::ThreeDEmbedError),
     /// A header or footer that cannot be written
-    /// (`EditSession::stamp_running_text`).
+    /// (`PageOpsMut::stamp_running_text`).
     #[error(transparent)]
     RunningText(#[from] pdfcer_pagemarks::running_text::RunningTextError),
     /// Printer's marks that cannot be drawn
-    /// (`EditSession::add_printer_marks`).
+    /// (`PageOpsMut::add_printer_marks`).
     #[error(transparent)]
     PrinterMarks(#[from] pdfcer_pagemarks::printer_marks::PrinterMarksError),
 }

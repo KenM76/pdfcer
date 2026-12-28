@@ -1,7 +1,7 @@
 //! Editing the document information dictionary (ISO 32000-1 §14.3.3) and
 //! keeping the catalog's XMP packet (§14.3.2) in step with it
-//! (`EditSession::set_info_field`, `EditSession::set_info_entry`,
-//! `EditSession::info_entries`).
+//! (`OutputMut::set_info_field`, `OutputMut::set_info_entry`,
+//! `Revision::info_entries`).
 //!
 //! `/Info` key → XMP property (spec RAG `xmp__ref__info_to_xmp_mapping.md`):
 //! `Title` → `dc:title` (Alt), `Author` → `dc:creator` (Seq), `Subject` →
@@ -21,7 +21,7 @@ const PDFX_NS: &str = "http://ns.adobe.com/pdfx/1.3/";
 pub const MAX_KEY_BYTES: usize = 127;
 
 /// One entry of the document information dictionary, as
-/// `EditSession::info_entries` returns it.
+/// `Revision::info_entries` returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct InfoEntry {
@@ -36,7 +36,7 @@ pub struct InfoEntry {
 #[non_exhaustive]
 pub enum InfoValue {
     /// A text string (every standard key except `/Trapped`, and what
-    /// `EditSession::set_info_entry` writes). Dates are text strings too.
+    /// `OutputMut::set_info_entry` writes). Dates are text strings too.
     Text(InfoText),
     /// A name, such as `/Trapped`'s `/True`, `/False` or `/Unknown`.
     Name(Vec<u8>),
@@ -127,7 +127,7 @@ impl XmpSkip {
 }
 
 /// How `/Info` edits treat the XMP packet; set with
-/// `EditSession::set_xmp_sync`. The default is the safe answer to each
+/// `SessionSettingsMut::set_xmp_sync`. The default is the safe answer to each
 /// question the standards leave open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct XmpSyncOptions {
@@ -195,7 +195,7 @@ pub enum AuthorItems {
     SplitOnSemicolons,
 }
 
-/// An `/Info` key `EditSession::set_info_entry` will not write.
+/// An `/Info` key `OutputMut::set_info_entry` will not write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReservedInfoKey {
@@ -211,7 +211,7 @@ pub enum ReservedInfoKey {
 
 impl ReservedInfoKey {
     /// The reserved key `key` names, if any: exactly the keys
-    /// `EditSession::set_info_entry` refuses with
+    /// `OutputMut::set_info_entry` refuses with
     /// `EditError::InfoKeyReserved`, since it asks this. `key` is the
     /// decoded name bytes without `/`, as in [`InfoEntry::key`]; matching
     /// is exact and case-sensitive.
@@ -298,7 +298,7 @@ pub fn property_for(key: &[u8]) -> Option<Property> {
 
 /// A decoded PDF text string, and whether the decode was exact.
 ///
-/// Returned by `EditSession::info_text` so a front end can show the value
+/// Returned by `Revision::info_text` so a front end can show the value
 /// and know whether showing it back and saving it again would be lossless.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

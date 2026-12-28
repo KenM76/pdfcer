@@ -164,7 +164,7 @@ impl<H: DimensionHost> DimensionsMut<'_, H> {
     /// Setting a group to the visibility it already has still records one undo
     /// entry, matching [`DimensionsMut::set_dimension_display`] and for its reason: a
     /// TOGGLE whose undo behaviour is sometimes-present is worse than one that
-    /// always records. This is the opposite of `EditSession::set_info_field` and
+    /// always records. This is the opposite of `OutputMut::set_info_field` and
     /// [`DimensionsMut::set_dimension_label`], which are not toggles.
     ///
     /// # Errors

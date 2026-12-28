@@ -288,7 +288,7 @@ impl OcrLayerOptions {
     }
 
     /// Write the text on optional-content group `group` (one registered in
-    /// `/OCProperties /OCGs`, e.g. from `EditSession::add_layer`), so a
+    /// `/OCProperties /OCGs`, e.g. from `LayersMut::add_layer`), so a
     /// Layers panel lists it and can hide it. The group's `/OC` section
     /// (ISO 32000-1 §8.11.3.2) nests inside the OCR marker, so the layer is
     /// still found and removed whole; the page's `/Properties` gains a name
@@ -337,7 +337,7 @@ pub struct OcrLayerOutcome {
 /// - [`add_ocr_layer`] is a one-shot on an immutable [`Document`]: it takes
 ///   object numbers from `next_object_number()` and stages content bytes at
 ///   `doc.bytes().len()`.
-/// - `pdfcer_core::edit::EditSession::add_ocr_layer` is a session command: it
+/// - `pdfcer_core::edit::TextEditsMut::add_ocr_layer` is a session command: it
 ///   takes numbers from the session's allocator and stages bytes through the
 ///   session's own R45 buffer, and it does this for **several pages under one
 ///   undo entry**.
@@ -631,7 +631,7 @@ pub fn add_ocr_layer(
         OcrOutput::EditableText(_) => crate::redact_image::image_use_census(doc, &pages),
         _ => BTreeMap::new(),
     };
-    // The plan is shared with `EditSession::add_ocr_layer`; only where
+    // The plan is shared with `TextEditsMut::add_ocr_layer`; only where
     // numbers and staged bytes come from differs.
     let strip = existing_layer_strip(&doc.view(), page, page_index, opts)?;
     let prep = plan_ocr_layer(page, ocr_page, opts, &strip, &doc.view(), &uses)?;

@@ -117,8 +117,8 @@ impl<H: AnnotHost> Annotations<'_, H> {
     /// ([`EditError::AnnotationIsWidget`]). Gate a per-annotation control on
     /// this *and* on the annotation's own flags and subtype.
     ///
-    /// The third member of the [`EditSession::fill_refusal`] /
-    /// [`EditSession::deletion_refusal`] family, and a **third distinct answer** —
+    /// The third member of the `Forms::fill_refusal` /
+    /// `Forms::deletion_refusal` family, and a **third distinct answer** —
     /// a shell that reused either of the others to gate an annotation-delete
     /// control would get it wrong in both directions:
     ///
@@ -163,7 +163,7 @@ impl<H: AnnotHost> Annotations<'_, H> {
 
     /// Every annotation on page `page_index`, other than pop-ups, that
     /// [`AnnotationsMut::flatten_annotations`] would refuse, and why. Document-level
-    /// refusals are [`EditSession::flatten_refusal`]'s. A pure query.
+    /// refusals are `Forms::flatten_refusal`'s. A pure query.
     ///
     /// # Errors
     ///

@@ -8,7 +8,7 @@ use pdfcer_optimize::image::predict::{self, Predictor};
 
 use crate::deskew::Target;
 
-/// How `EditSession::deskew_image_with` encodes the new image.
+/// How `DeskewMut::deskew_image_with` encodes the new image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum DeskewEncoding {

@@ -9,7 +9,7 @@
 //! aids such as cut marks and colour bars) and stroked in the
 //! `/Separation /All` colour space (§8.6.6.4), so they image on every plate.
 //!
-//! Pure types and geometry; `pdfcer_core::edit::EditSession::add_printer_marks`
+//! Pure types and geometry; `pdfcer_core::edit::PageOpsMut::add_printer_marks`
 //! writes them.
 
 use crate::bates::{helvetica_width, winansi_bytes, winansi_code};
@@ -154,7 +154,7 @@ pub enum PrinterMarksError {
     NoPages,
 }
 
-/// What `pdfcer_core::edit::EditSession::add_printer_marks` did.
+/// What `pdfcer_core::edit::PageOpsMut::add_printer_marks` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct PrinterMarksOutcome {

@@ -4,11 +4,11 @@
 //! 1. **Settings.** An [`OptimizeSettings`] comes from a [`Preset`], a
 //!    profile file ([`profile`]), or code. It names a default action for every
 //!    eligible stream, an ordered list of [`Rule`]s, and per-object overrides.
-//! 2. **Plan.** `EditSession::plan_optimize` performs every encoding in
+//! 2. **Plan.** `OptimizeView::plan_optimize` performs every encoding in
 //!    memory and returns an [`OptimizePlan`]. Its per-object sizes are real
 //!    results, not estimates, so the plan is also the dry run.
-//! 3. **Apply and save.** `EditSession::apply_optimize` commits the plan as
-//!    one undoable command. `EditSession::save_optimized` writes a full
+//! 3. **Apply and save.** `OptimizeMut::apply_optimize` commits the plan as
+//!    one undoable command. `OptimizeView::save_optimized` writes a full
 //!    rewrite, rebuilds its structure under [`OptimizeSettings::structure`],
 //!    and keeps the original instead when the result is not smaller.
 //!
@@ -28,7 +28,7 @@
 //! Precedence: a per-object override beats every rule, a later rule beats an
 //! earlier one, and any rule beats the default.
 //!
-//! The session verbs (`EditSession::plan_optimize` and the rest) and
+//! The session verbs (`OptimizeView::plan_optimize` and the rest) and
 //! `lower_version`, which opens a session, live in `pdfcer-core`, which
 //! re-exports this crate as `pdfcer_core::optimize`. [`space_audit`]
 //! attributes a file's bytes to content categories.
@@ -662,7 +662,7 @@ impl OptimizePlan {
     }
 }
 
-/// The outcome of `EditSession::save_optimized`.
+/// The outcome of `OptimizeView::save_optimized`.
 ///
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

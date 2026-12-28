@@ -102,7 +102,7 @@ pub fn unfiltered_stream(core: &mut SessionCore, mut dict: Dict, data: &[u8]) ->
 ///
 /// # Errors
 ///
-/// See `EditSession::set_info_field`.
+/// See `OutputMut::set_info_field`.
 pub fn set_info_field<H: SessionHost + ?Sized>(
     host: &mut H,
     options: XmpSyncOptions,
@@ -120,7 +120,7 @@ pub fn set_info_field<H: SessionHost + ?Sized>(
 ///
 /// # Errors
 ///
-/// See `EditSession::set_info_entry`.
+/// See `OutputMut::set_info_entry`.
 pub fn set_info_entry<H: SessionHost + ?Sized>(
     host: &mut H,
     options: XmpSyncOptions,

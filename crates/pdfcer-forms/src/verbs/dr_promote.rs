@@ -40,7 +40,7 @@ fn inline_dr_fonts(core: &SessionCore) -> Vec<(Vec<u8>, Dict)> {
         .unwrap_or_default()
 }
 
-/// Body of `EditSession::promote_inline_dr_fonts`.
+/// Body of `FormsMut::promote_inline_dr_fonts`.
 ///
 /// # Errors
 ///

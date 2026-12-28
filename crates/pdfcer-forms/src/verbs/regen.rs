@@ -97,7 +97,7 @@ fn fold_appearance(
     });
 }
 
-/// Body of `EditSession::regenerate_appearances`.
+/// Body of `FormsMut::regenerate_appearances`.
 ///
 /// # Errors
 ///

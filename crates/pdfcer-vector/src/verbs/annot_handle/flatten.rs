@@ -39,7 +39,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     ///   on that page.
     /// - [`AnnotEditError::AnnotationNotFlattenable`] — a named annotation is
     ///   refused.
-    /// - The [`EditSession::flatten_refusal`] set: [`AnnotEditError::DocumentEncrypted`],
+    /// - The `Forms::flatten_refusal` set: [`AnnotEditError::DocumentEncrypted`],
     ///   [`AnnotEditError::CertificationForbidsChange`],
     ///   [`AnnotEditError::ObjectCreationWouldExposeHiddenObjects`]; and
     ///   [`AnnotEditError::ObjectNumbersExhausted`], [`AnnotEditError::PageTree`].

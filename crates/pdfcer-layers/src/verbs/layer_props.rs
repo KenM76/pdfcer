@@ -95,7 +95,7 @@ pub(crate) fn require_layer(core: &SessionCore, layer: ObjId) -> Result<ObjId, L
     Ok(catalog_id)
 }
 
-/// Body of `EditSession::set_layer_properties`.
+/// Body of `LayersMut::set_layer_properties`.
 ///
 /// # Errors
 ///
@@ -268,7 +268,7 @@ fn edit_usage(
     });
 }
 
-/// Body of `EditSession::add_layer`.
+/// Body of `LayersMut::add_layer`.
 ///
 /// # Errors
 ///

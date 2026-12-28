@@ -31,7 +31,7 @@ pub enum ProducerPolicy {
     ///
     /// ## Contrast with an operator metadata edit (Pass 3.1)
     ///
-    /// `pdfcer_core::edit::EditSession::set_info_field` **does** create an
+    /// `pdfcer_core::edit::OutputMut::set_info_field` **does** create an
     /// `/Info` dictionary when the base file has none, and that is not
     /// an inconsistency. R41 forbids pdfcer writing *its own* identity
     /// into a file the operator did not ask it to mark. An operator who

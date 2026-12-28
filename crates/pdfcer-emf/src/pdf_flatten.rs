@@ -40,7 +40,7 @@ use crate::patch::{PxRect, composites, merge, px_rect};
 /// let doc = Document::from_bytes(std::fs::read("../../fixtures/synthetic/hello.pdf")?)?;
 /// let mut session = EditSession::new(doc);
 /// let report =
-///     session.flatten_transparency(&[0], &FlattenOptions::new(), &RecordingFlattener::new())?;
+///     session.output_mut().flatten_transparency(&[0], &FlattenOptions::new(), &RecordingFlattener::new())?;
 /// assert!(!report.changed, "hello.pdf is opaque");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```

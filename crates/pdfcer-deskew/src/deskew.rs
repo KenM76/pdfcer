@@ -12,11 +12,11 @@ use pdfcer_vector::{ImageObject, ImageSource, PageObjects, VectorObject};
 use crate::encode::{self, DeskewEncoding};
 use crate::host::{DeskewFault, DeskewHost};
 
-/// The smallest correction `EditSession::deskew_image` performs; a smaller
+/// The smallest correction `DeskewMut::deskew_image` performs; a smaller
 /// one would resample every pixel for no visible change.
 pub const MIN_DESKEW_DEGREES: f64 = 0.01;
 
-/// What `EditSession::deskew_image` did.
+/// What `DeskewMut::deskew_image` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ImageDeskew {
@@ -54,7 +54,7 @@ pub(crate) struct Target {
 }
 
 /// Measure the skew of placed image `object_index` on page `page_index`;
-/// `EditSession::detect_image_skew` documents it.
+/// `DeskewMut::detect_image_skew` documents it.
 ///
 /// # Errors
 ///
@@ -90,7 +90,7 @@ pub fn detect_skew_of(
 }
 
 /// Rotate placed image `object_index`'s samples by `angle_degrees` as one
-/// undo entry ([`CommandKind::DeskewImage`]); `EditSession::deskew_image_with`
+/// undo entry ([`CommandKind::DeskewImage`]); `DeskewMut::deskew_image_with`
 /// documents the behaviour and each refusal.
 ///
 /// # Errors

@@ -320,7 +320,7 @@ impl DirtySet {
 
     /// Attach the session's authored-stream staging buffer (R45).
     ///
-    /// Called by `pdfcer_core::edit::EditSession::dirty_set` when the session
+    /// Called by `pdfcer_core::edit::Revision::dirty_set` when the session
     /// carries authored streams. The buffer's bytes are the raw
     /// (still-filter-encoded, but Pass 6.1 authors raw appearances)
     /// payloads that replacement `Stream` values' spans index into, in the

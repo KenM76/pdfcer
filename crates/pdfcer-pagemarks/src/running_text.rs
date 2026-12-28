@@ -2,7 +2,7 @@
 //! `/Artifact << /Type /Pagination /Subtype /Header >>` (or `/Footer`)
 //! marked-content sequence (ISO 32000-1 §14.8.2.2, Table 330).
 //!
-//! Pure types; `pdfcer_core::edit::EditSession::stamp_running_text` writes it.
+//! Pure types; `pdfcer_core::edit::PageOpsMut::stamp_running_text` writes it.
 //! Drawn exactly as a Bates label is ([`crate::bates`]): non-embedded
 //! Helvetica, `WinAnsiEncoding`, upright on the displayed page.
 
@@ -132,7 +132,7 @@ impl RunningText {
     }
 }
 
-/// What `pdfcer_core::edit::EditSession::stamp_running_text` wrote.
+/// What `pdfcer_core::edit::PageOpsMut::stamp_running_text` wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RunningTextOutcome {

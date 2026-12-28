@@ -1,4 +1,4 @@
-//! The writes `EditSession::convert_to_pdfx` owns: the `/GTS_PDFX`
+//! The writes `PreflightMut::convert_to_pdfx` owns: the `/GTS_PDFX`
 //! output intent's condition entries, and the claim in Info and XMP.
 
 use super::{Claims, ObjectNumbersExhausted};
@@ -255,7 +255,7 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
         })
     }
 
-    /// Step 5 of `EditSession::convert_to_pdfx`: the claim, as one
+    /// Step 5 of `PreflightMut::convert_to_pdfx`: the claim, as one
     /// commit.
     pub fn write_pdfx_claim(
         &mut self,

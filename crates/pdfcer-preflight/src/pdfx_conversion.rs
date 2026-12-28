@@ -1,4 +1,4 @@
-//! What `pdfcer_core::edit::EditSession::convert_to_pdfx` is asked for and what
+//! What `pdfcer_core::edit::PreflightMut::convert_to_pdfx` is asked for and what
 //! it reports. The steps it runs and the claim it writes are described on
 //! the verb.
 
@@ -9,7 +9,7 @@ use pdfcer_prepress::{
     ConvertColoursReport, InkEditReport, InkSelection, IntentChoice, PdfxOutputIntent,
 };
 
-/// How `pdfcer_core::edit::EditSession::convert_to_pdfx` converts.
+/// How `pdfcer_core::edit::PreflightMut::convert_to_pdfx` converts.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct PdfxConversion {
@@ -131,7 +131,7 @@ impl PdfxConversion {
     }
 }
 
-/// What `pdfcer_core::edit::EditSession::convert_to_pdfx` did.
+/// What `pdfcer_core::edit::PreflightMut::convert_to_pdfx` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct PdfxConversionReport {

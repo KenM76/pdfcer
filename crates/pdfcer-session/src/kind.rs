@@ -8,7 +8,7 @@ pub use command::CommandKind;
 
 /// The standard document-information-dictionary text fields an operator
 /// may edit (§14.3.3, Table 317). Any other key goes through
-/// `EditSession::set_info_entry`.
+/// `OutputMut::set_info_entry`.
 ///
 /// A closed enum rather than an arbitrary key, for two reasons. The
 /// first is ordinary API hygiene: a typo'd key would silently create a

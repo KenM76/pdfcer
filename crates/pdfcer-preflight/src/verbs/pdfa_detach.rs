@@ -1,4 +1,4 @@
-//! The lossy attachment step of `EditSession::convert_to_pdfa`: embedded
+//! The lossy attachment step of `PdfaMut::convert_to_pdfa`: embedded
 //! files the level forbids (spec RAG `pdfa__req__embedded_oc_misc.md` rows
 //! EO-1, EO-2 at 1b; EO-4 at 2b; ISO 19005-1 §6.1.11, -2 §6.8). Removed only
 //! when the caller asks; otherwise disclosed and left for the validation to

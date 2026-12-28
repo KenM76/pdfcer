@@ -1,6 +1,6 @@
 //! # Transparency flattened into page content (`Pass 748.1`)
 //!
-//! [`RecordingFlattener`] through `EditSession::flatten_transparency`. The
+//! [`RecordingFlattener`] through `OutputMut::flatten_transparency`. The
 //! oracle is the renderer: the flattened page, saved and reopened, renders
 //! like the original did, and its content no longer uses transparency.
 

@@ -7,7 +7,7 @@ use pdfcer_preflight::transparency::{
 use pdfcer_preflight::{PdfaLevel, PdfaReport, PdfaVerdict};
 use pdfcer_prepress::{ColourConverter, ConvertColoursReport};
 
-/// The engines `EditSession::convert_to_pdfa_using` may call.
+/// The engines `PdfaMut::convert_to_pdfa_using` may call.
 /// pdfcer rasterises and converts colour through nothing else; a step
 /// whose engine is `None` is skipped and what it would have fixed is
 /// disclosed.
@@ -55,7 +55,7 @@ impl std::fmt::Debug for PdfaEngines<'_> {
     }
 }
 
-/// How `EditSession::convert_to_pdfa` converts.
+/// How `PdfaMut::convert_to_pdfa` converts.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
 pub struct PdfaConversion {
@@ -65,7 +65,7 @@ pub struct PdfaConversion {
     /// `None` adds no intent, and a page painting device colour then fails
     /// validation.
     pub output_profile: Option<Vec<u8>>,
-    /// Fonts to embed first (`EditSession::embed_fonts`).
+    /// Fonts to embed first (`FontsMut::embed_fonts`).
     /// `None` embeds nothing.
     pub embed: Option<EmbedRequest>,
     /// Seconds since 1970-01-01 UTC, written as `/ModDate` and
@@ -100,7 +100,7 @@ pub struct PdfaConversion {
     pub remove_attachments: bool,
     /// How transparency is flattened at PDF/A-1b, which forbids it
     /// (ISO 19005-1 §6.4). Used only by
-    /// `EditSession::convert_to_pdfa_using` with a flattener.
+    /// `PdfaMut::convert_to_pdfa_using` with a flattener.
     pub flatten: FlattenOptions,
     /// ICC profiles to install as default colour spaces at PDF/A-2 and -3
     /// (ISO 19005-2 §6.2.4.3; ISO 32000-2 §8.6.5.6): one whose data
@@ -192,7 +192,7 @@ impl PdfaConversion {
 
 pub use pdfcer_preflight::verbs::pdfa_actions::RemovedAction;
 
-/// What `EditSession::convert_to_pdfa` did.
+/// What `PdfaMut::convert_to_pdfa` did.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct PdfaConversionReport {
@@ -210,7 +210,7 @@ pub struct PdfaConversionReport {
     /// The font embedding, when asked for and anything was embedded.
     pub fonts: Option<EmbedPlan>,
     /// The transparency flatten, at PDF/A-1b through
-    /// `EditSession::convert_to_pdfa_using` with a flattener.
+    /// `PdfaMut::convert_to_pdfa_using` with a flattener.
     pub flatten: Option<FlattenTransparencyReport>,
     /// The colour conversion to the output intent's profile, when one ran.
     pub colours: Option<ConvertColoursReport>,

@@ -2,7 +2,7 @@
 //! source spaces (`DeviceRGB`, `ICCBased` RGB and grey, `Lab`, `CalRGB`,
 //! `CalGray`, `DeviceGray`, and `DeviceCMYK` read through a supplied
 //! profile) into one destination profile's device space,
-//! for `EditSession::convert_colours`.
+//! for `OutputMut::convert_colours`.
 //!
 //! pdfcer does not convert colour itself (decision 064): it finds every
 //! colour, hands each value to a [`ColourConverter`] the shell supplies
@@ -24,7 +24,7 @@ use pdfcer_model::object::ObjId;
 pub use embed::{describe, embed_writes};
 pub use objects::{ConvertPlan, PlanError, plan_convert_colours};
 
-/// The colour engine behind `EditSession::convert_colours`.
+/// The colour engine behind `OutputMut::convert_colours`.
 ///
 /// pdfcer-core finds the colours; an implementation converts them. pdfcer
 /// ships one in pdfcer-render (`IcccerConverter`), backed by icccer.
@@ -222,7 +222,7 @@ pub enum IntentChoice {
     ObjectsOwn,
 }
 
-/// Which part of the document `EditSession::convert_colours`
+/// Which part of the document `OutputMut::convert_colours`
 /// converts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConvertScope {
@@ -234,7 +234,7 @@ pub enum ConvertScope {
     Pages(Vec<usize>),
 }
 
-/// What `EditSession::convert_colours` converts, and how.
+/// What `OutputMut::convert_colours` converts, and how.
 ///
 /// Build one with [`Self::new`] and set the public fields to change the
 /// defaults.
@@ -367,7 +367,7 @@ pub struct Unconverted {
     pub reason: String,
 }
 
-/// What `EditSession::convert_colours` did to the output
+/// What `OutputMut::convert_colours` did to the output
 /// intents.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -385,7 +385,7 @@ pub enum OutputIntentChange {
     },
 }
 
-/// What `EditSession::convert_colours` changed.
+/// What `OutputMut::convert_colours` changed.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct ConvertColoursReport {

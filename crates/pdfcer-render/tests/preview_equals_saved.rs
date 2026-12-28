@@ -1100,7 +1100,7 @@ fn redaction_mark_preview_equals_saved() {
 // =====================================================================
 //
 // These two close the loop the `transparency_not_previewed` disclosure
-// was opened for. `EditSession::add_image` wrote correct transparency
+// was opened for. `ImportMut::add_image` wrote correct transparency
 // from the day it shipped; `pdfcer-render` deferred it, so a transparent
 // PNG looked opaque in pdfcer and right in Acrobat — the file was correct
 // and the preview lied about it. The dedicated pixel proofs live in

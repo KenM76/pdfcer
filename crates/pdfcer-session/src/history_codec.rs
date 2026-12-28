@@ -1,4 +1,4 @@
-//! The byte codec under `EditSession::export_history`: LEB128 integers,
+//! The byte codec under `Revision::export_history`: LEB128 integers,
 //! length-prefixed byte strings and a tagged COS [`Object`] encoding.
 //!
 //! The reader treats its input as untrusted: every count is checked against

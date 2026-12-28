@@ -1,7 +1,7 @@
 //! The importer's local object table and the per-form content writer.
 //!
 //! Objects are numbered locally (`ObjId::new(index + 1, 0)`) so an import is
-//! a pure value; `pdfcer_core::edit::EditSession::add_svg` renumbers them into
+//! a pure value; `pdfcer_core::edit::ImportMut::add_svg` renumbers them into
 //! the document at commit.
 
 // Moved from pdfcer-core unchanged (decision 230); its arithmetic predates

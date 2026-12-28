@@ -1,7 +1,7 @@
 //! Fixups: the named edits a profile rule can call for, the scope one is
 //! applied over, the engines a caller supplies, and what a run reports.
 //!
-//! The edit itself is `pdfcer_core::edit::EditSession::apply_fixup`; nothing in
+//! The edit itself is `pdfcer_core::edit::PreflightMut::apply_fixup`; nothing in
 //! this module writes.
 
 #![allow(clippy::arithmetic_side_effects)] // pre-lint debt moved from core (decision 230)
@@ -25,15 +25,15 @@ use pdfcer_samples::ResampleMethod;
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Fixup {
-    /// `pdfcer_core::edit::EditSession::flatten_transparency` on the scope's
+    /// `pdfcer_core::edit::OutputMut::flatten_transparency` on the scope's
     /// pages. Needs [`FixupTools::flattener`].
     FlattenTransparency(FlattenOptions),
-    /// `pdfcer_core::edit::EditSession::fix_hairlines` on the scope's pages.
+    /// `pdfcer_core::edit::PreflightMut::fix_hairlines` on the scope's pages.
     FixHairlines {
         /// The width every thinner stroke is widened to, in points.
         min_width_pt: f64,
     },
-    /// `pdfcer_core::edit::EditSession::alias_ink`: every use of the spot ink
+    /// `pdfcer_core::edit::OutputMut::alias_ink`: every use of the spot ink
     /// `from` becomes `to`. Document-wide under any scope.
     AliasInk {
         /// The ink renamed.
@@ -41,16 +41,16 @@ pub enum Fixup {
         /// The ink it becomes.
         to: String,
     },
-    /// `pdfcer_core::edit::EditSession::spot_to_process` for every spot ink not
+    /// `pdfcer_core::edit::OutputMut::spot_to_process` for every spot ink not
     /// in `keep`. Document-wide under any scope.
     SpotToProcess {
         /// Inks left as spots, compared exactly.
         keep: Vec<String>,
     },
-    /// `pdfcer_core::edit::EditSession::convert_colours` on the scope's pages.
+    /// `pdfcer_core::edit::OutputMut::convert_colours` on the scope's pages.
     /// Needs [`FixupTools::converter`].
     ConvertColours(ColourConversion),
-    /// `pdfcer_core::edit::EditSession::convert_to_pdfx`, document-wide. Needs
+    /// `pdfcer_core::edit::PreflightMut::convert_to_pdfx`, document-wide. Needs
     /// both engines; the claim is written only when the file then
     /// validates. Not available inside an outer undo group.
     ConvertToPdfx {
@@ -59,7 +59,7 @@ pub enum Fixup {
         /// How. Boxed: it is far larger than the other variants.
         conversion: Box<PdfxConversion>,
     },
-    /// `pdfcer_core::edit::EditSession::fix_pdfua`, or one of its parts when
+    /// `pdfcer_core::edit::PreflightMut::fix_pdfua`, or one of its parts when
     /// `step` is set. Document-wide under any scope.
     FixPdfua {
         /// The ISO 14289 part.
@@ -70,8 +70,8 @@ pub enum Fixup {
         step: Option<PdfuaFixup>,
     },
     /// Downsample images drawn above `above_ppi` to `to_ppi`, through
-    /// `pdfcer_core::edit::EditSession::plan_optimize` and
-    /// `pdfcer_core::edit::EditSession::apply_optimize`. Under a finding or rule
+    /// `pdfcer_core::edit::OptimizeView::plan_optimize` and
+    /// `pdfcer_core::edit::OptimizeMut::apply_optimize`. Under a finding or rule
     /// scope only the images those findings point at are resampled. An
     /// image is measured where it is drawn largest; the pipeline never
     /// writes a larger stream, so an image whose resampled encoding is not
@@ -187,7 +187,7 @@ fn colour_suggestion(families: &[ColourFamily]) -> Option<Fixup> {
     (c.device_rgb || c.icc_rgb || c.cal_rgb || c.lab || c.grey).then_some(Fixup::ConvertColours(c))
 }
 
-/// What one `pdfcer_core::edit::EditSession::apply_fixup` call covers.
+/// What one `pdfcer_core::edit::PreflightMut::apply_fixup` call covers.
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
 pub enum FixupScope<'a> {
@@ -411,8 +411,8 @@ impl FixupStep {
     }
 }
 
-/// What `pdfcer_core::edit::EditSession::apply_fixup` or
-/// `pdfcer_core::edit::EditSession::apply_profile_fixups` did.
+/// What `pdfcer_core::edit::PreflightMut::apply_fixup` or
+/// `pdfcer_core::edit::PreflightMut::apply_profile_fixups` did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct FixupReport {

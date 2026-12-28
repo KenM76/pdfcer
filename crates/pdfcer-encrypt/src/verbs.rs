@@ -84,7 +84,7 @@ fn save_encrypted<H: EncryptHost + ?Sized>(
         .map_err(EncryptError::Write)
 }
 
-/// Workspace-internal body of `EditSession::set_encryption`.
+/// Workspace-internal body of `Output::set_encryption`.
 ///
 /// # Errors
 ///
@@ -105,7 +105,7 @@ pub fn set_encryption<H: EncryptHost + ?Sized>(
     save_encrypted(host, options, &params)
 }
 
-/// Workspace-internal body of `EditSession::set_permissions`.
+/// Workspace-internal body of `OutputMut::set_permissions`.
 ///
 /// # Errors
 ///
@@ -128,7 +128,7 @@ pub fn set_permissions<H: EncryptHost + ?Sized>(
     save_encrypted(host, options, &params)
 }
 
-/// Workspace-internal body of `EditSession::remove_encryption`.
+/// Workspace-internal body of `OutputMut::remove_encryption`.
 ///
 /// # Errors
 ///

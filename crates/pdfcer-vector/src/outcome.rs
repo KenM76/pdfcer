@@ -176,7 +176,7 @@ impl PaintRefusal {
 /// exactly one stream object to write.
 ///
 /// Decision 076 ruled that this is **edit-in-place, disclosed**, with
-/// `EditSession::unshare_form` as the operator's option, and `Pass 188.0`
+/// `ObjectsMut::unshare_form` as the operator's option, and `Pass 188.0`
 /// carries that ruling over from text editing to geometry unchanged. This
 /// struct is the disclosure half. A shell turns it into an offer —
 /// *"this drawing is used on 12 pages; make this page's copy separate?"* —
