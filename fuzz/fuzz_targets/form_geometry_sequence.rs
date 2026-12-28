@@ -116,11 +116,13 @@ fuzz_target!(|data: &[u8]| {
 
         let ok = match op {
             0 => session
-                .nodes_mut()
+                .objects_mut()
+                .nodes()
                 .move_node_in_form(page_index, leaf, param % 8, Point { x, y })
                 .is_ok(),
             1 => session
-                .nodes_mut()
+                .objects_mut()
+                .nodes()
                 .move_nodes_in_form(
                     page_index,
                     leaf,
@@ -134,7 +136,8 @@ fuzz_target!(|data: &[u8]| {
                 )
                 .is_ok(),
             2 => session
-                .nodes_mut()
+                .objects_mut()
+                .nodes()
                 .move_handle_in_form(
                     page_index,
                     leaf,
@@ -148,7 +151,8 @@ fuzz_target!(|data: &[u8]| {
                 )
                 .is_ok(),
             3 => session
-                .nodes_mut()
+                .objects_mut()
+                .nodes()
                 .move_subpath_in_form(page_index, leaf, param % 4, x, y)
                 .is_ok(),
             4 => session
@@ -182,10 +186,10 @@ fuzz_target!(|data: &[u8]| {
     // panic — a form edit stages ONE object write, so a command whose `before`
     // and `after` disagree about the object's shape shows up here.
     for _ in 0..applied {
-        session.undo();
+        session.history_mut().undo();
     }
     for _ in 0..applied {
-        session.redo();
+        session.history_mut().redo();
     }
 
     // The saved bytes must parse. A form edit rewrites a stream AND its

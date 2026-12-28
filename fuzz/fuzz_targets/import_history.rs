@@ -1,4 +1,4 @@
-//! Fuzz target: `EditSession::import_history` (pdfcer-gui request G184).
+//! Fuzz target: `RevisionMut::import_history` (pdfcer-gui request G184).
 //!
 //! The input follows a valid header for a fixed synthetic base, so decoding
 //! reaches the overlay, the command kinds and the object codec rather than
@@ -40,7 +40,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
     let _ = session.to_incremental_bytes(&SaveOptions::identity());
-    while session.undo().is_some() {}
-    while session.redo().is_some() {}
+    while session.history_mut().undo().is_some() {}
+    while session.history_mut().redo().is_some() {}
     let _ = session.to_incremental_bytes(&SaveOptions::identity());
 });

@@ -318,17 +318,18 @@ fn exercise_edit_history(data: &[u8]) {
             }
             Step::SetInfo { field, value } => {
                 applied_anything |= session
+                    .output_mut()
                     .set_info_field(field, Some(probe_value(value)))
                     .is_ok();
             }
             Step::ClearInfo { field } => {
-                applied_anything |= session.set_info_field(field, None).is_ok();
+                applied_anything |= session.output_mut().set_info_field(field, None).is_ok();
             }
             Step::Undo => {
-                session.undo();
+                session.history_mut().undo();
             }
             Step::Redo => {
-                session.redo();
+                session.history_mut().redo();
             }
         }
     }
@@ -337,7 +338,7 @@ fn exercise_edit_history(data: &[u8]) {
     }
 
     let opts = SaveOptions::identity();
-    let modified = session.is_modified();
+    let modified = session.history().is_modified();
     if let Ok((out, report)) = session.to_incremental_bytes(&opts) {
         // The state and the bytes must agree about whether anything
         // changed. A report claiming byte identity for a modified
@@ -366,9 +367,9 @@ fn exercise_edit_history(data: &[u8]) {
     }
 
     // THE contract: undo everything, and the save is the input again.
-    while session.undo().is_some() {}
+    while session.history_mut().undo().is_some() {}
     assert!(
-        !session.is_modified(),
+        !session.history().is_modified(),
         "undoing every command left the session modified"
     );
     match session.to_incremental_bytes(&opts) {

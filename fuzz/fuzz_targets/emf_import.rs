@@ -1,5 +1,5 @@
 //! Fuzz target: EMF import and placement (`emf_import::import`,
-//! `EditSession::add_emf`).
+//! `ImportMut::add_emf`).
 //!
 //! Every byte is pdfcer's own parsing: record framing, the header, object
 //! tables, the DC stack, poly and path records, clip regions, DIB headers
@@ -40,6 +40,7 @@ fuzz_target!(|data: &[u8]| {
         ury: 90.0,
     };
     let placed = session
+        .import_mut()
         .add_emf(0, rect, &emf)
         .expect("a valid import places");
     assert_eq!(placed.notes, *emf.notes());

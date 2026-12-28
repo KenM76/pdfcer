@@ -352,9 +352,9 @@ fuzz_target!(|data: &[u8]| {
         // it is exactly the state a later verb should be run against.
         if op == 7 {
             if param % 2 == 0 {
-                let _ = session.undo();
+                let _ = session.history_mut().undo();
             } else {
-                let _ = session.redo();
+                let _ = session.history_mut().redo();
             }
             continue;
         }
@@ -514,7 +514,7 @@ fuzz_target!(|data: &[u8]| {
     // on undo and leave the rest rewritten, and the difference is visible
     // nowhere except in the saved bytes.
     if applied > 0 {
-        while session.undo().is_some() {}
+        while session.history_mut().undo().is_some() {}
         if let Ok((bytes, report)) = session.to_incremental_bytes(&SaveOptions::identity()) {
             assert!(
                 report.byte_identical && bytes == original,

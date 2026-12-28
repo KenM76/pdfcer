@@ -1,5 +1,5 @@
 //! Fuzz target: content-stream compaction in the optimizer (`content(...)`,
-//! `pdfcer_core::edit::EditSession::plan_optimize` / `apply_optimize`).
+//! `pdfcer_core::edit::OptimizeView::plan_optimize` / `apply_optimize`).
 //!
 //! The first byte picks the settings (its high bit splits the rest into two
 //! page content streams); the rest becomes the content of a one-page PDF,
@@ -90,10 +90,15 @@ fuzz_target!(|data: &[u8]| {
     let mut settings = OptimizeSettings::new();
     settings.content = Some(patch);
     let mut session = EditSession::new(doc);
-    let Ok(plan) = session.plan_optimize(&settings) else {
+    let Ok(plan) = session.output().optimize().plan_optimize(&settings) else {
         return;
     };
-    if session.apply_optimize(&plan).is_ok() {
+    if session
+        .output_mut()
+        .optimize()
+        .apply_optimize(&plan)
+        .is_ok()
+    {
         let _ = session.to_full_bytes(&Default::default());
     }
 });
