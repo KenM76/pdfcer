@@ -153,7 +153,10 @@ use crate::font::RenderPolicy;
 use crate::gstate::Rgb;
 use crate::mask::{self, AlphaPlane};
 
+mod fast_texels;
 mod fine_mask;
+mod side_planes;
+mod tint_hash;
 
 /// Where an image came from, which decides §8.9.7's stricter rules.
 ///
@@ -747,6 +750,14 @@ pub struct CmykTexels {
     pub cmy: Pixmap,
     /// `K`, replicated across all three channels so any one of them reads it.
     pub k: Pixmap,
+}
+
+/// Two texel-sized planes for [`CmykTexels`], or `None` when either cannot
+/// be allocated.
+fn cmyk_planes(width: u32, height: u32) -> Option<CmykTexels> {
+    let cmy = try_pixmap(width, height).ok()?;
+    let k = try_pixmap(width, height).ok()?;
+    Some(CmykTexels { cmy, k })
 }
 
 /// Decode an image XObject or inline image into RGBA texels.
@@ -1481,51 +1492,8 @@ fn decode_sampled(
         Space::Indexed { ink, .. } => ink.as_ref(),
         _ => None,
     };
-    // Table 149's row for this image, and — for an `/Indexed` image — the
-    // per-entry authored tints it selects over. Hoisted here for exactly the
-    // reason the two tables above are: the texel loop cannot re-match on
-    // `space` without moving out of it.
-    //
-    // Two shapes reach row 3: a DIRECT `Separation`/`DeviceN` image, whose
-    // tints are the texel's own components, and an `/Indexed` image over such
-    // a base, whose tints come from the palette. Both are common in print
-    // files — the suite's own overprint patches use the second exclusively.
-    //
-    // Every other row is deliberately dropped to `None` here rather than
-    // carried: a process source is `c_s` in all three of Table 149's columns,
-    // so an ordinary paint of it already IS the overprint result and there is
-    // nothing for the compositor to select between.
-    let op_kind: Option<crate::overprint::SourceKind> = match &space {
-        Space::Indexed {
-            base_icc_managed: false,
-            overprint: Some(o),
-            ..
-        } => Some(o.kind.clone()),
-        Space::Special { cs, .. } => match crate::overprint::classify(
-            cs,
-            true,
-            // NOT a policy read, deliberately, and this is the one place
-            // in the codebase where passing a literal is MORE honest than
-            // threading the operator's setting through.
-            //
-            // `in_image_sample` is `true` here, and `classify` refuses to
-            // upgrade a sampled image under ANY scope — Table 149 gives
-            // `DeviceCmykDirect` the qualifier "and not in a sampled image",
-            // so a CMYK image already falls to `OtherProcess` where `OPM 0`
-            // and `OPM 1` are identical. Reading `policy.overprint_zero_tint_scope`
-            // here would imply the operator's choice reaches this call. It
-            // cannot, and a reader would have to go and prove that.
-            //
-            // Pinned by `a_grey_image_is_never_upgraded_whatever_the_scope`,
-            // so if the `!in_image_sample` guard is ever removed this becomes
-            // a failing test rather than a stale comment.
-            pdfcer_color::policy::OverprintZeroTintScope::DeviceCmykOnly,
-        ) {
-            Some(k @ crate::overprint::SourceKind::SeparationOrDeviceN { .. }) => Some(k),
-            _ => None,
-        },
-        _ => None,
-    };
+    // Table 149's row for this image (see `side_planes::overprint_source`).
+    let op_kind = side_planes::overprint_source(&space);
     let palette_op_table: Option<&Vec<[f32; 4]>> = match &space {
         Space::Indexed {
             base_icc_managed: false,
@@ -1547,31 +1515,8 @@ fn decode_sampled(
         } => Some(&o.spot_entries),
         _ => None,
     };
-    let (spot_colorants, spot_components): (Vec<SpotColorant>, Vec<usize>) =
-        match (&space, &op_kind) {
-            (
-                Space::Indexed {
-                    overprint: Some(o), ..
-                },
-                Some(_),
-            ) => (o.spot_colorants.clone(), Vec::new()),
-            (Space::Special { cs, .. }, Some(kind)) => {
-                let slots = crate::overprint::authored_spots(kind, &vec![0.0_f32; readable]);
-                let colorants = slots
-                    .iter()
-                    .map(|(component, name, _)| {
-                        (
-                            std::sync::Arc::from(*name),
-                            std::sync::Arc::new(crate::overprint::spot_lut(
-                                cs, *component, readable, intent,
-                            )),
-                        )
-                    })
-                    .collect();
-                (colorants, slots.iter().map(|(c, _, _)| *c).collect())
-            }
-            _ => (Vec::new(), Vec::new()),
-        };
+    let (spot_colorants, spot_components) =
+        side_planes::spot_colorants(&space, op_kind.as_ref(), readable, intent);
 
     // §8.9.6.4's ranges are counted against the IMAGE's colour space, so
     // the component count is the one resolved above — 1 for `Indexed`
@@ -1712,37 +1657,19 @@ fn decode_sampled(
     // same `Space::to_cmyk` applied to the base.
     let carries_ink = space.yields_cmyk(&mut scratch_diag)
         || matches!(space, Space::Indexed { ink: Some(_), .. });
-    let mut ink = if carries_ink {
-        match (
-            try_pixmap(width, height).ok(),
-            try_pixmap(width, height).ok(),
-        ) {
-            (Some(cmy), Some(k)) => Some(CmykTexels { cmy, k }),
-            // Out of memory for the extra planes is not a reason to fail the
-            // image: the sRGB path still works and merely bridges, which is
-            // what happened before this existed.
-            _ => None,
-        }
-    } else {
-        None
-    };
+    // Out of memory for the extra planes is not a reason to fail the image:
+    // the sRGB path still works and merely bridges.
+    let mut ink = carries_ink.then(|| cmyk_planes(width, height)).flatten();
     // The overprint planes, on the same terms as the ink planes above: two
     // texel-sized pixmaps, allocated whenever the space is row 3, because
     // whether the PAGE composites in ink is a decision made after the decode
     // and an image is cached across pages. A failed allocation is not a
     // failed image — the sRGB path still paints, and the overprint path then
     // discloses that it could not run rather than painting silently wrongly.
-    let mut op_planes = if op_kind.is_some() {
-        match (
-            try_pixmap(width, height).ok(),
-            try_pixmap(width, height).ok(),
-        ) {
-            (Some(cmy), Some(k)) => Some(CmykTexels { cmy, k }),
-            _ => None,
-        }
-    } else {
-        None
-    };
+    let mut op_planes = op_kind
+        .is_some()
+        .then(|| cmyk_planes(width, height))
+        .flatten();
     // One tint plane per spot colorant, on the same all-or-nothing terms:
     // if any plane cannot be allocated none are kept, and the image then
     // flattens every spot exactly as it did before this Pass. A partial set
@@ -1774,8 +1701,38 @@ fn decode_sampled(
     // in the middle of a photograph. `ColorRamp::new` refuses the same thing
     // for the same reason, one line of its own.
     let mut ink_incomplete = false;
+    let fast = palette.is_none()
+        && !keying
+        && !suppressed
+        && !spots_carried
+        && matte.is_none()
+        && ink.is_none()
+        && op_planes.is_none()
+        && readable == components;
+    let texels = fast_texels::Texels {
+        data,
+        stride,
+        bits: layout.bits,
+        step: layout.components,
+        comps: readable,
+        width,
+        height,
+        ramp: &ramp,
+        clamp: &clamp_range,
+        space: &space,
+        intent,
+        alpha,
+        resample: policy.mask_resample,
+        cancel,
+    };
+    let rows =
+        if fast && fast_texels::fill(&texels, &mut pixmap, &mut tint_cache, &mut scratch_diag)? {
+            0
+        } else {
+            height as usize
+        };
 
-    for y in 0..height as usize {
+    for y in 0..rows {
         // Per row: one relaxed load against `width` texels of colour work.
         check_cancel(cancel)?;
         let row_bit_base = y.saturating_mul(stride).saturating_mul(8);
@@ -2342,7 +2299,7 @@ struct TintCache {
     /// it is per **distinct tuple** exactly as the sRGB answer has always
     /// been. Measured on the five-colorant `DeviceN` patch that opened the
     /// Pass: 292 distinct tuples behind 25,870 texels.
-    seen: std::collections::HashMap<u64, (Rgb, Option<[f32; 4]>)>,
+    seen: std::collections::HashMap<u64, (Rgb, Option<[f32; 4]>), tint_hash::TintHash>,
     /// Bits per component, for packing the key.
     bits: u32,
     /// How many components participate in the key.
@@ -2362,7 +2319,7 @@ impl TintCache {
     fn new(bits: u32, components: usize) -> Self {
         let packable = components > 0 && bits > 0 && (components as u32).saturating_mul(bits) <= 64;
         Self {
-            seen: std::collections::HashMap::new(),
+            seen: std::collections::HashMap::with_hasher(tint_hash::TintHash::new()),
             bits,
             components,
             packable,
@@ -2394,14 +2351,10 @@ impl TintCache {
         comps: &[f32],
     ) -> (Rgb, Option<[f32; 4]>) {
         match self.key(raw) {
-            Some(k) => {
-                if let Some(hit) = self.seen.get(&k) {
-                    return *hit;
-                }
-                let both = Self::convert(space, intent, comps, &mut self.diag);
-                self.seen.insert(k, both);
-                both
-            }
+            Some(k) => *self
+                .seen
+                .entry(k)
+                .or_insert_with(|| Self::convert(space, intent, comps, &mut self.diag)),
             None => Self::convert(space, intent, comps, &mut self.diag),
         }
     }

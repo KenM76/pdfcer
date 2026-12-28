@@ -4305,7 +4305,7 @@ impl<'a> Interpreter<'a> {
         // `data` must outlive `program`, which borrows it — declaration
         // order gives the reverse drop order that guarantees it.
         let data = font.data.clone();
-        let program = FontProgram::parse(data.bytes()).ok();
+        let program = data.program().ok();
         if program.is_none() {
             // The program parsed at `Tf` time (or `load` would have
             // failed) but not now — treat as an unusable program, the
@@ -4671,7 +4671,7 @@ impl<'a> Interpreter<'a> {
         let (Some(program), Some(tobj)) = (program, self.text) else {
             return;
         };
-        let Some(path) = crate::font::program::counted_outline(program, gid, &mut self.diag) else {
+        let Some(path) = font.data.outline(program, gid, &mut self.diag) else {
             return;
         };
         let Some(path) = path.transform(ts.glyph_to_user(tobj.tm, program.upem()).to_f32()) else {
