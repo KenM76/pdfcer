@@ -150,6 +150,7 @@ LOCAL = {
     "tools/check-code-structure.py": "python tools/check-code-structure.py",
     "tools/check-crate-size.py": "python tools/check-crate-size.py",
     "tools/check-crate-layering.py": "python tools/check-crate-layering.py",
+    "tools/check-core-ceiling.py": "python tools/check-core-ceiling.py",
     "tools/check-forwarders.py": "python tools/check-forwarders.py",
     "tools/check-panic-allows.py": "python tools/check-panic-allows.py",
     "tools/check-session-write-path.py": "python tools/check-session-write-path.py",

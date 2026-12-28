@@ -584,6 +584,10 @@ jobs:
       # a feature-to-feature edge needs a listed reason (decision 235).
       - name: check crates are not tangled together
         run: python tools/check-crate-layering.py
+      # pdfcer-core only shrinks and gains no file: a feature gets its own
+      # crate from its first commit (tools/check-core-ceiling.py).
+      - name: check pdfcer-core stays under its ceiling
+        run: python tools/check-core-ceiling.py
       # A `#[deprecated]` forwarder left when a verb moved onto a feature
       # handle carries its release and whether pdfcer-gui calls it; an engine
       # one fails two releases on (decision 234 item 3a).
