@@ -19,6 +19,7 @@
 
 pub mod bates;
 pub mod page_labels;
+pub mod print_decoration;
 pub mod print_presets;
 pub mod printer_marks;
 pub mod running_text;

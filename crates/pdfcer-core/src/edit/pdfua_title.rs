@@ -6,32 +6,9 @@
 use super::{CommandKind, EditError, EditSession, InfoField, OutputMut, PermissionBit};
 use crate::preflight::PdfuaPart;
 use pdfcer_metadata::xmp_rewrite::Policy;
-use pdfcer_preflight::verbs::ua_title::{self, Source, TitleHost};
+use pdfcer_preflight::verbs::ua_title::{self, TitleHost};
 
-/// Where the title [`OutputMut::set_display_doc_title`](crate::edit::OutputMut::set_display_doc_title) shows came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum DocTitleSource {
-    /// The XMP metadata already had a `dc:title`.
-    Existing,
-    /// The caller supplied it; it was written to `/Info /Title` and to
-    /// `dc:title`.
-    Supplied,
-    /// The document's `/Info /Title`, copied into `dc:title`.
-    CopiedFromInfo,
-}
-
-/// What [`OutputMut::set_display_doc_title`](crate::edit::OutputMut::set_display_doc_title) did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct DocTitleOutcome {
-    /// Whether anything was written (one undo entry when true).
-    pub changed: bool,
-    /// Where the title came from.
-    pub source: DocTitleSource,
-    /// Whether a new XMP metadata stream was created to hold `dc:title`.
-    pub packet_created: bool,
-}
+pub use pdfcer_preflight::verbs::ua_title::{Source as DocTitleSource, TitleOutcome as DocTitleOutcome};
 
 /// The gate every content or catalog edit passes: the `ModifyContents`
 /// permission, then the certification check.
@@ -110,17 +87,9 @@ impl OutputMut<'_> {
         &mut self,
         title: Option<&str>,
     ) -> Result<DocTitleOutcome, EditError> {
-        let done = ua_title::set_display_doc_title(self.session, title)?;
-        Ok(DocTitleOutcome {
-            changed: done.changed,
-            source: match done.source {
-                Source::Existing => DocTitleSource::Existing,
-                Source::Supplied => DocTitleSource::Supplied,
-                Source::CopiedFromInfo => DocTitleSource::CopiedFromInfo,
-            },
-            packet_created: done.packet_created,
-        })
+        ua_title::set_display_doc_title(self.session, title)
     }
+
     /// Claim PDF/UA conformance in the XMP metadata: `pdfuaid:part` (and,
     /// for PDF/UA-2, `pdfuaid:rev` `2024`), ISO 14289-1 §5 / ISO 14289-2 §5.
     ///

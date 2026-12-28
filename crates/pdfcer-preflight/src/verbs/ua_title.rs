@@ -92,7 +92,8 @@ pub trait TitleHost: SessionHost + Sized {
 }
 
 /// Where a display title came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Source {
     /// The XMP packet already had `dc:title`.
     Existing,
@@ -104,6 +105,7 @@ pub enum Source {
 
 /// What [`set_display_doc_title`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TitleOutcome {
     /// Whether any command was committed.
     pub changed: bool,
