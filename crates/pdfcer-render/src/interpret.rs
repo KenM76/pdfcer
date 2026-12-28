@@ -1840,7 +1840,7 @@ impl Diagnostics {
     }
 
     /// Record a distinct operator/construct name for the sample list.
-    fn note(&mut self, name: &[u8]) {
+    pub(crate) fn note(&mut self, name: &[u8]) {
         push_sample(&mut self.sample_ops, &String::from_utf8_lossy(name));
     }
 
@@ -4661,18 +4661,8 @@ impl<'a> Interpreter<'a> {
         let (Some(program), Some(tobj)) = (program, self.text) else {
             return;
         };
-        let path = match program.outline(gid) {
-            Ok(Some(path)) => path,
-            Err(crate::font::program::ProgramError::OverBudget(_)) => {
-                self.diag.content_truncated += 1;
-                self.diag
-                    .note(b"ContentTruncated(glyph charstring past MAX_GLYPH_CHARSTRING_BYTES)");
-                return;
-            }
-            // An empty outline is legitimate (a space); a draw failure
-            // is not, but both are already reflected in what is on the
-            // page, and `glyphs_notdef` covers selection failures.
-            Ok(None) | Err(_) => return,
+        let Some(path) = crate::font::program::counted_outline(program, gid, &mut self.diag) else {
+            return;
         };
         let Some(path) = path.transform(ts.glyph_to_user(tobj.tm, program.upem()).to_f32()) else {
             self.diag.tolerated += 1;

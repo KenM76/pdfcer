@@ -40,7 +40,6 @@ pub(crate) mod sfnt;
 /// plain-data `FontEmbedPlan` that `pdfcer-core::font_embed` emits from.
 pub mod subset;
 /// Type 1 → bare CFF, so SVG export can keep Type 1 text (G033).
-pub(crate) mod charstring_meter;
 pub(crate) mod type1_cff;
 /// Web-loadable sfnt subsets for SVG `<text>` export (G033).
 pub(crate) mod webfont;

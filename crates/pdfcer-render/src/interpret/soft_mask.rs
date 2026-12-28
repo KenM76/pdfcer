@@ -21,7 +21,7 @@ use crate::display_list::Op;
 use crate::gstate::{GraphicsState, Rgb};
 use crate::mask_memo::MaskKey;
 use crate::mask_source::{MaskSource, transfer_table};
-use crate::page_budget::Refusal;
+use crate::page_budget::{PageBudget, Refusal};
 
 /// A built soft mask, and on an export recording what it was built from.
 pub(super) type BuiltMask = crate::mask_memo::Built;
@@ -89,7 +89,7 @@ impl Interpreter<'_> {
             _ => return None,
         };
         let id = sm.get(b"G")?.as_reference();
-        if self.mask_recursion_refused(id) {
+        if recursion_refused(self.depth, &self.active, &mut self.diag, id) {
             return None;
         }
         let transfer = self.mask_transfer(sm);
@@ -103,7 +103,14 @@ impl Interpreter<'_> {
         let resources = self.mask_resources(&g_dict);
         let cs = self.mask_group_cs(&g_dict, resources);
         let backdrop = luminosity.then(|| self.soft_mask_backdrop(&cs, sm));
-        let key = self.mask_key(id, sm, resources, canvas);
+        let inherited = std::ptr::eq(resources, self.inherited_resources());
+        let key = mask_key(
+            id,
+            sm,
+            inherited.then_some(resources),
+            self.gs.current.ctm,
+            canvas,
+        );
         if let Some(built) = key.as_ref().and_then(|k| self.budget.masks.get(k)) {
             return Some(built);
         }
@@ -114,7 +121,7 @@ impl Interpreter<'_> {
             resources,
             space: cs.blend_space(),
         };
-        if self.mask_buffer_refused(canvas) {
+        if buffer_refused(self.budget, &mut self.diag, canvas) {
             return None;
         }
         let mut buf = Pixmap::new(canvas.width(), canvas.height())?;
@@ -142,59 +149,6 @@ impl Interpreter<'_> {
             self.budget.masks.insert(key, &built);
         }
         Some(built)
-    }
-
-    /// Whether the mask group `id` is refused for nesting: past
-    /// [`MAX_XOBJECT_DEPTH`], or already running (a mask whose group sets
-    /// that same mask), counted as a form overflow is.
-    fn mask_recursion_refused(&mut self, id: Option<ObjId>) -> bool {
-        let note: &[u8] = if self.depth >= MAX_XOBJECT_DEPTH {
-            b"gs /SMask (mask group nesting past MAX_XOBJECT_DEPTH)"
-        } else if id.is_some_and(|id| self.active.contains(&id)) {
-            b"gs /SMask (mask group sets its own mask - cycle)"
-        } else {
-            return false;
-        };
-        self.diag.xobject_depth_overflows += 1;
-        self.diag.note(note);
-        true
-    }
-
-    /// Charge the mask buffer's pixels to the page's coverage ceiling, so
-    /// mask builds that each paint little still cost what they allocate
-    /// and composite. `true` (counted) once the ceiling is spent.
-    fn mask_buffer_refused(&mut self, canvas: &Canvas<'_>) -> bool {
-        let pixels = u64::from(canvas.width()) * u64::from(canvas.height());
-        if self.budget.cover(pixels, pixels) {
-            return false;
-        }
-        self.diag.content_truncated += 1;
-        self.diag.note(Refusal::Coverage.note());
-        true
-    }
-
-    /// The memo key for a build of the mask group `id`.
-    fn mask_key(
-        &self,
-        id: Option<ObjId>,
-        sm: &Dict,
-        resources: &Dict,
-        canvas: &Canvas<'_>,
-    ) -> Option<MaskKey> {
-        let inherited = std::ptr::eq(resources, self.inherited_resources());
-        let entries = format!("{:?}|{:?}|{:?}", sm.get(b"S"), sm.get(b"BC"), sm.get(b"TR"));
-        Some(MaskKey::new(
-            id?,
-            entries,
-            if inherited {
-                std::ptr::from_ref(resources).cast()
-            } else {
-                std::ptr::null()
-            },
-            self.gs.current.ctm,
-            (canvas.width(), canvas.height()),
-            canvas.records_export(),
-        ))
     }
 
     /// `/TR` as a one-in one-out function; `None` for `/Identity`, an
@@ -486,4 +440,58 @@ fn mask_from_buffer(buf: &Pixmap, luminosity: bool, table: Option<&[u8; 256]>) -
         *data.get_mut(i)? = table.map_or(q, |t| t.get(usize::from(q)).copied().unwrap_or(q));
     }
     Some(mask)
+}
+
+/// Whether the mask group `id` is refused for nesting: past
+/// [`MAX_XOBJECT_DEPTH`], or already running (a mask whose group sets that
+/// same mask), counted as a form overflow is.
+fn recursion_refused(
+    depth: usize,
+    active: &[ObjId],
+    diag: &mut Diagnostics,
+    id: Option<ObjId>,
+) -> bool {
+    let note: &[u8] = if depth >= MAX_XOBJECT_DEPTH {
+        b"gs /SMask (mask group nesting past MAX_XOBJECT_DEPTH)"
+    } else if id.is_some_and(|id| active.contains(&id)) {
+        b"gs /SMask (mask group sets its own mask - cycle)"
+    } else {
+        return false;
+    };
+    diag.xobject_depth_overflows += 1;
+    diag.note(note);
+    true
+}
+
+/// Charge the mask buffer's pixels to the page's coverage ceiling, so mask
+/// builds that each paint little still cost what they allocate and
+/// composite. `true` (counted) once the ceiling is spent.
+fn buffer_refused(budget: &PageBudget, diag: &mut Diagnostics, canvas: &Canvas<'_>) -> bool {
+    let pixels = u64::from(canvas.width()) * u64::from(canvas.height());
+    if budget.cover(pixels, pixels) {
+        return false;
+    }
+    diag.content_truncated += 1;
+    diag.note(Refusal::Coverage.note());
+    true
+}
+
+/// The memo key for a build of the mask group `id`; `inherited` is the
+/// resources the `gs` ran under, when the group uses them.
+fn mask_key(
+    id: Option<ObjId>,
+    sm: &Dict,
+    inherited: Option<&Dict>,
+    ctm: tiny_skia::Transform,
+    canvas: &Canvas<'_>,
+) -> Option<MaskKey> {
+    let entries = format!("{:?}|{:?}|{:?}", sm.get(b"S"), sm.get(b"BC"), sm.get(b"TR"));
+    Some(MaskKey::new(
+        id?,
+        entries,
+        inherited.map_or(std::ptr::null(), |r| std::ptr::from_ref(r).cast()),
+        ctm,
+        (canvas.width(), canvas.height()),
+        canvas.records_export(),
+    ))
 }

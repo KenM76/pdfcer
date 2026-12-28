@@ -18,6 +18,9 @@
 use std::cell::Cell;
 
 use skrifa::GlyphId;
+
+use super::{FontProgram, ProgramError};
+use crate::interpret::Diagnostics;
 use skrifa::outline::pen::OutlinePen;
 use skrifa::raw::ps::cff::index::Index;
 use skrifa::raw::ps::cff::{CffFontRef, Subfont};
@@ -29,6 +32,26 @@ use skrifa::raw::types::Fixed;
 /// Charstring bytes one glyph may enter, counting each subroutine body
 /// once per call.
 pub(crate) const MAX_GLYPH_CHARSTRING_BYTES: usize = 1 << 20;
+
+/// `program`'s outline of `gid`, with an [`ProgramError::OverBudget`]
+/// glyph counted in `content_truncated`. An empty outline is legitimate
+/// (a space); another draw failure is already reflected in what is on the
+/// page, and `glyphs_notdef` covers selection failures.
+pub(crate) fn outline(
+    program: &FontProgram<'_>,
+    gid: u32,
+    diag: &mut Diagnostics,
+) -> Option<tiny_skia::Path> {
+    match program.outline(gid) {
+        Ok(path) => path,
+        Err(ProgramError::OverBudget(_)) => {
+            diag.content_truncated += 1;
+            diag.note(b"ContentTruncated(glyph charstring past MAX_GLYPH_CHARSTRING_BYTES)");
+            None
+        }
+        Err(_) => None,
+    }
+}
 
 /// Why a metered draw failed.
 #[derive(Debug)]

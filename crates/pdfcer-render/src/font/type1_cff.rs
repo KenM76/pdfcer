@@ -32,7 +32,7 @@ const FIRST_CUSTOM_SID: usize = 391;
 pub(crate) fn convert(font: &Type1Font, used: impl IntoIterator<Item = u16>) -> Option<Vec<u8>> {
     if font.upem() != 1000
         || font.matrix() != FontMatrix::IDENTITY
-        || !super::charstring_meter::type1_subrs_bounded(font)
+        || !super::program::type1_subrs_bounded(font)
     {
         return None;
     }

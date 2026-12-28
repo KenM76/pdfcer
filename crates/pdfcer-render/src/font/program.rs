@@ -47,7 +47,10 @@ use skrifa::raw::{FontData as RawFontData, ps};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tiny_skia::PathBuilder;
 
-use super::charstring_meter::{MeteredError, draw_cff, type1_subrs_bounded};
+mod charstring_meter;
+
+use charstring_meter::{MeteredError, draw_cff};
+pub(crate) use charstring_meter::{outline as counted_outline, type1_subrs_bounded};
 
 /// `(platform, encoding)` of the Microsoft Unicode BMP cmap subtable —
 /// §9.6.6.4 Branch A's first chain (`code → name → Unicode → glyph`).
