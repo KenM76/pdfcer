@@ -87,6 +87,13 @@ impl MaskMemo {
 }
 
 #[cfg(test)]
+// Test code: a failed expectation should panic with its message.
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 mod tests {
     use super::*;
 
