@@ -4214,7 +4214,7 @@ impl<'a> Interpreter<'a> {
                 self.diag.note(b"Tf(missing resource)");
                 None
             }
-            Some(d) => match crate::text::load(self.doc, d, self.fonts) {
+            Some(d) => match crate::font_memo::load(self.doc, d, self.fonts) {
                 Ok(font) => {
                     // R63: name the substitute in the bucket matching its
                     // trust level — bundled and supplied are disclosed
@@ -4231,7 +4231,7 @@ impl<'a> Interpreter<'a> {
                     {
                         list.push(font.base_font.clone());
                     }
-                    Some(Arc::new(font))
+                    Some(font)
                 }
                 Err(reason) => {
                     // The whole font is out of this Pass's scope: its
