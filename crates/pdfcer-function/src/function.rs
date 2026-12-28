@@ -104,6 +104,7 @@
 //! | [`MAX_PS_NESTING`] | 32 | **pdfcer policy** — no spec equivalent |
 //! | [`MAX_SAMPLED_INPUTS`] | 8 | **pdfcer policy**, spec-sanctioned (§7.10.2) |
 //! | [`MAX_FUNCTION_DEPTH`] | 8 | **pdfcer policy** — no spec equivalent |
+//! | [`MAX_FUNCTION_NODES`] | 65,536 | **pdfcer policy** — no spec equivalent |
 //!
 //! The distinction between the first row and the rest is not pedantry. The
 //! 100-entry stack is a conformance fact: §7.10.5.1 says an implementation
@@ -159,6 +160,10 @@ use pdfcer_model::object::{Dict, Object, Stream};
 use pdfcer_model::view::DocumentView;
 
 mod breaks;
+mod stitching_load;
+
+use std::cell::Cell;
+use stitching_load::{Depth, load_stitching};
 
 // ---------------------------------------------------------------------------
 // Resource bounds
@@ -241,6 +246,12 @@ pub const MAX_SAMPLED_INPUTS: usize = 8;
 /// recursive structure walker. Eight levels is far beyond the one or two
 /// levels real stitching functions use.
 pub const MAX_FUNCTION_DEPTH: usize = 8;
+
+/// Maximum number of functions one [`PdfFunction::load`] builds, counting
+/// every type 3 sub-function — **pdfcer policy**. A `/Functions` array
+/// naming one sub-function 30 times, nested to [`MAX_FUNCTION_DEPTH`], would
+/// otherwise build 30^8 copies.
+pub const MAX_FUNCTION_NODES: usize = 65_536;
 
 /// Sample widths `/BitsPerSample` may take (§7.10.2 Table 39).
 ///
@@ -420,6 +431,15 @@ pub enum FunctionError {
     /// undefined.
     #[error("/Functions is empty; a stitching function needs at least one sub-function")]
     NoSubFunctions,
+
+    /// A function tree loaded more than [`MAX_FUNCTION_NODES`] functions.
+    /// Stitching functions that name the same sub-function many times fan
+    /// out exponentially within [`MAX_FUNCTION_DEPTH`].
+    #[error("function tree exceeded pdfcer's limit of {limit} sub-functions")]
+    TooManySubFunctions {
+        /// [`MAX_FUNCTION_NODES`].
+        limit: usize,
+    },
 
     /// Two sub-functions of a type 3 disagree on output dimensionality.
     /// §7.10.4: *"The output dimensionality of all functions shall be the
@@ -751,7 +771,7 @@ impl PdfFunction {
     /// [`FunctionError::OutputArity`]). See the module docs on refusal posture:
     /// a malformed function is never repaired into a plausible one.
     pub fn load(view: &DocumentView<'_>, obj: &Object) -> Result<Self, FunctionError> {
-        Self::load_at_depth(view, obj, 0)
+        Self::load_at_depth(view, obj, Depth::top(&Cell::new(MAX_FUNCTION_NODES)))
     }
 
     /// [`PdfFunction::load`] with the type 3 recursion counter threaded
@@ -759,9 +779,9 @@ impl PdfFunction {
     fn load_at_depth(
         view: &DocumentView<'_>,
         obj: &Object,
-        depth: usize,
+        depth: Depth<'_>,
     ) -> Result<Self, FunctionError> {
-        if depth > MAX_FUNCTION_DEPTH {
+        if depth.level > MAX_FUNCTION_DEPTH {
             return Err(FunctionError::NestingTooDeep {
                 limit: MAX_FUNCTION_DEPTH,
             });
@@ -1859,156 +1879,6 @@ struct Stitching {
     encode: Vec<[f64; 2]>,
     /// *n*, taken from sub-function 0 and verified equal for all the others.
     outputs: usize,
-}
-
-/// Build a [`Stitching`], validating Table 41 and the partition rule.
-///
-/// # Errors
-///
-/// [`FunctionError`] — see [`PdfFunction::load`].
-fn load_stitching(
-    view: &DocumentView<'_>,
-    dict: &Dict,
-    domain: &[[f64; 2]],
-    range: Option<&[[f64; 2]]>,
-    depth: usize,
-) -> Result<Stitching, FunctionError> {
-    // §7.10.4: "Domain shall be of size 2 (that is, m = 1)".
-    if domain.len() != 1 {
-        return Err(FunctionError::NotOneInput {
-            function_type: 3,
-            got: domain.len(),
-        });
-    }
-    let bounds_of_domain = domain.first().copied().unwrap_or([0.0, 1.0]);
-
-    // --- /Functions ------------------------------------------------------
-    let entries: Vec<Object> = entry(view, dict, b"Functions")
-        .and_then(Object::as_array)
-        .ok_or(FunctionError::MissingEntry {
-            key: "Functions",
-            function_type: 3,
-        })?
-        // Cloned because each sub-function load re-borrows the view, and a
-        // borrow of the array would alias that. The array holds at most a
-        // handful of references; this is not a hot path (load, not eval).
-        .to_vec();
-    if entries.is_empty() {
-        return Err(FunctionError::NoSubFunctions);
-    }
-
-    let mut functions = Vec::with_capacity(entries.len());
-    let mut outputs = 0usize;
-    for (index, sub) in entries.iter().enumerate() {
-        let f = PdfFunction::load_at_depth(view, sub, depth + 1)?;
-        // §7.10.4: "an array of k 1-input functions".
-        if f.inputs() != 1 {
-            return Err(FunctionError::BadEntry {
-                key: "Functions",
-                detail: format!(
-                    "sub-function {index} takes {} inputs; stitching sub-functions take one",
-                    f.inputs()
-                ),
-            });
-        }
-        // §7.10.4: "The output dimensionality of all functions shall be the
-        // same". Sub-function 0 sets it.
-        if index == 0 {
-            outputs = f.outputs();
-        } else if f.outputs() != outputs {
-            return Err(FunctionError::SubFunctionArity {
-                index,
-                expected: outputs,
-                got: f.outputs(),
-            });
-        }
-        functions.push(f);
-    }
-    let k = functions.len();
-
-    // Table 38's consistency rule, applied to the one place a type 3 can
-    // contradict itself: /Range says n, the sub-functions say something else.
-    if let Some(r) = range
-        && r.len() != outputs
-    {
-        return Err(FunctionError::BadArrayLength {
-            key: "Range",
-            expected: outputs * 2,
-            got: r.len() * 2,
-        });
-    }
-
-    // --- /Bounds ---------------------------------------------------------
-    let bounds = numbers(view, dict, "Bounds")?.ok_or(FunctionError::MissingEntry {
-        key: "Bounds",
-        function_type: 3,
-    })?;
-    // §7.10.4: "an array of k − 1 numbers"; "The value of k may be 1, in which
-    // case the Bounds array shall be empty".
-    if bounds.len() + 1 != k {
-        return Err(FunctionError::BadArrayLength {
-            key: "Bounds",
-            expected: k - 1,
-            got: bounds.len(),
-        });
-    }
-    // "Bounds elements shall be in order of increasing value, and each value
-    // shall be within the domain defined by Domain."
-    //
-    // Two deliberate readings, both narrower than a maximally strict one:
-    //
-    //  * EQUAL adjacent bounds are ACCEPTED. The partition rule is written with
-    //    strict `<`, but `[b, b)` is an unambiguously empty interval whose
-    //    sub-function is simply never selected — there is nothing to guess.
-    //    Refusing it would reject files over a defect with no observable
-    //    consequence. Only a strictly DECREASING pair is refused, because that
-    //    has no reading at all.
-    //  * A bound EQUAL to Domain_0 or Domain_1 is accepted, for the same
-    //    reason and because §7.10.4 explicitly contemplates the second case
-    //    ("If the last bound … is equal to Domain_1 …").
-    let mut previous = f64::NEG_INFINITY;
-    for (i, &b) in bounds.iter().enumerate() {
-        if b < previous {
-            return Err(FunctionError::BadBounds {
-                detail: format!(
-                    "element {i} ({b}) is less than element {} ({previous})",
-                    i - 1
-                ),
-            });
-        }
-        if b < bounds_of_domain[0] || b > bounds_of_domain[1] {
-            return Err(FunctionError::BadBounds {
-                detail: format!(
-                    "element {i} ({b}) is outside /Domain [{}, {}]",
-                    bounds_of_domain[0], bounds_of_domain[1]
-                ),
-            });
-        }
-        previous = b;
-    }
-
-    // --- /Encode ---------------------------------------------------------
-    let encode = pairs(view, dict, b"Encode")?.ok_or(FunctionError::MissingEntry {
-        key: "Encode",
-        function_type: 3,
-    })?;
-    if encode.len() != k {
-        return Err(FunctionError::BadArrayLength {
-            key: "Encode",
-            expected: k * 2,
-            got: encode.len() * 2,
-        });
-    }
-    // /Encode pairs are NOT checked with `check_ordered`: unlike /Domain and
-    // /Range they are a mapping, not an interval, and `[1 0]` is the documented
-    // domain-reversal idiom (see this type's docs).
-
-    Ok(Stitching {
-        functions,
-        bounds,
-        encode,
-        outputs,
-    })
 }
 
 impl Stitching {
@@ -4649,6 +4519,49 @@ mod tests {
             err,
             FunctionError::NestingTooDeep {
                 limit: MAX_FUNCTION_DEPTH
+            }
+        );
+    }
+
+    /// Type 3 functions each naming the next level 30 times stay within
+    /// [`MAX_FUNCTION_DEPTH`] but would build 30^7 functions. Catches a
+    /// load with no total-function budget.
+    #[test]
+    fn type3_fanning_sub_functions_are_budgeted() {
+        let mut objects = BTreeMap::new();
+        objects.insert(
+            ObjId::new(8, 0),
+            Object::Dict(dict(&[
+                (b"FunctionType", Object::Integer(2)),
+                (b"Domain", arr(&[0.0, 1.0])),
+                (b"N", Object::Integer(1)),
+            ])),
+        );
+        for n in 1..8 {
+            let next = Object::Reference(ObjId::new(n + 1, 0));
+            let bounds: Vec<f64> = (1..30).map(|i| f64::from(i) / 30.0).collect();
+            let encode: Vec<f64> = (0..30).flat_map(|_| [0.0, 1.0]).collect();
+            objects.insert(
+                ObjId::new(n, 0),
+                Object::Dict(dict(&[
+                    (b"FunctionType", Object::Integer(3)),
+                    (b"Domain", arr(&[0.0, 1.0])),
+                    (b"Functions", Object::Array(vec![next; 30])),
+                    (b"Bounds", arr(&bounds)),
+                    (b"Encode", arr(&encode)),
+                ])),
+            );
+        }
+        let graph = TestGraph {
+            objects,
+            trailer: Dict::new(),
+        };
+        let view = DocumentView::new(&graph, b"", V17);
+        let err = PdfFunction::load(&view, &Object::Reference(ObjId::new(1, 0))).unwrap_err();
+        assert_eq!(
+            err,
+            FunctionError::TooManySubFunctions {
+                limit: MAX_FUNCTION_NODES
             }
         );
     }
