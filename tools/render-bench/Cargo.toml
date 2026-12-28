@@ -1,0 +1,25 @@
+# Render timing + in-process sampling profiler for pdfcer-render (Windows).
+# A benchmark tool, detached from the root workspace so it never enters the
+# shipping dependency graph or THIRD_PARTY_LICENSES.md.
+[package]
+name = "render-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+pdfcer-model = { path = "../../crates/pdfcer-model" }
+pdfcer-render = { path = "../../crates/pdfcer-render" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_SystemInformation", "Win32_System_LibraryLoader"] }
+
+[profile.release]
+opt-level = 3
+debug = "line-tables-only"
+
+[patch.crates-io]
+hayro-jbig2 = { path = "../../vendor/hayro-jbig2" }
