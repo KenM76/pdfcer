@@ -146,7 +146,7 @@ fn reach(bounds: Option<Rect>, w: u32, h: u32, clip: Option<(f32, f32, f32, f32)
 
 /// A user-space line width in device pixels: the larger axis scale, and
 /// at least one pixel, since a zero-width line still paints a hairline.
-fn device_width(width: f32, ctm: Transform) -> f32 {
+pub(super) fn device_width(width: f32, ctm: Transform) -> f32 {
     let sx = ctm.sx.hypot(ctm.ky);
     let sy = ctm.kx.hypot(ctm.sy);
     (width * sx.max(sy)).max(1.0)

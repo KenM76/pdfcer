@@ -125,7 +125,9 @@ mod clip_rect;
 mod coverage;
 mod dash_coverage;
 mod degenerate;
+mod empty_path;
 mod fill_stroke;
+mod repeat;
 mod shading_record;
 mod soft_mask;
 mod tiling;
@@ -2572,12 +2574,10 @@ pub fn trace_paths(
         base_ctm,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
-        // Empty per stream, deliberately: a form XObject or a pattern
-        // is a separate Interpreter, and a tint transform is cheap
-        // enough to re-sample once per stream. Sharing the cache
-        // across streams would mean keying it on the SPACE as well as
-        // the name, since two streams can define different spaces
-        // under colliding colorant names.
+        // Empty per stream: a form or pattern is a separate Interpreter, and
+        // sharing the cache would mean keying it on the SPACE as well as the
+        // name, since two streams can define different spaces under
+        // colliding colorant names. A tint transform is cheap to re-sample.
         spot_luts: std::cell::RefCell::new(HashMap::new()),
         // Zero per stream: a form XObject, a pattern and a Type 3 glyph
         // procedure each build their own interpreter, and each folds its
@@ -2622,6 +2622,7 @@ pub fn trace_paths(
         pens: Vec::new(),
         bt_serial: 0,
         clip_cache: crate::clip_cache::ClipCache::new(),
+        repeat: repeat::Repeat::default(),
         font_cache: HashMap::new(),
         color: crate::color::ColorState::new(),
         depth: 0,
@@ -2699,12 +2700,10 @@ fn run_nested(
         base_ctm,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
-        // Empty per stream, deliberately: a form XObject or a pattern
-        // is a separate Interpreter, and a tint transform is cheap
-        // enough to re-sample once per stream. Sharing the cache
-        // across streams would mean keying it on the SPACE as well as
-        // the name, since two streams can define different spaces
-        // under colliding colorant names.
+        // Empty per stream: a form or pattern is a separate Interpreter, and
+        // sharing the cache would mean keying it on the SPACE as well as the
+        // name, since two streams can define different spaces under
+        // colliding colorant names. A tint transform is cheap to re-sample.
         spot_luts: std::cell::RefCell::new(HashMap::new()),
         // Zero per stream: a form XObject, a pattern and a Type 3 glyph
         // procedure each build their own interpreter, and each folds its
@@ -2745,6 +2744,7 @@ fn run_nested(
         pens: Vec::new(),
         bt_serial: 0,
         clip_cache: crate::clip_cache::ClipCache::new(),
+        repeat: repeat::Repeat::default(),
         font_cache: HashMap::new(),
         color: crate::color::ColorState::new(),
         depth,
@@ -2863,12 +2863,10 @@ pub(crate) fn run_form_at_on(
         base_ctm,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
-        // Empty per stream, deliberately: a form XObject or a pattern
-        // is a separate Interpreter, and a tint transform is cheap
-        // enough to re-sample once per stream. Sharing the cache
-        // across streams would mean keying it on the SPACE as well as
-        // the name, since two streams can define different spaces
-        // under colliding colorant names.
+        // Empty per stream: a form or pattern is a separate Interpreter, and
+        // sharing the cache would mean keying it on the SPACE as well as the
+        // name, since two streams can define different spaces under
+        // colliding colorant names. A tint transform is cheap to re-sample.
         spot_luts: std::cell::RefCell::new(HashMap::new()),
         // Zero per stream: a form XObject, a pattern and a Type 3 glyph
         // procedure each build their own interpreter, and each folds its
@@ -2916,6 +2914,7 @@ pub(crate) fn run_form_at_on(
         pens: Vec::new(),
         bt_serial: 0,
         clip_cache: crate::clip_cache::ClipCache::new(),
+        repeat: repeat::Repeat::default(),
         font_cache: HashMap::new(),
         color: crate::color::ColorState::new(),
         depth: 0,
@@ -3258,6 +3257,9 @@ struct Interpreter<'a> {
     /// content stream: masks are keyed partly on device size, and a
     /// cache outliving one render would be a leak and a hazard.
     clip_cache: crate::clip_cache::ClipCache,
+    /// The last paint, so an identical repeat that cannot change the canvas
+    /// is skipped ([`repeat`]).
+    repeat: repeat::Repeat,
     /// `Tf` results keyed by resource name.
     ///
     /// Loading a font walks the whole §9.6.6 encoding ladder over 256
@@ -3344,7 +3346,8 @@ impl<'a> Interpreter<'a> {
     }
 
     fn execute(&mut self, op: &Operation<'_>, content: &ContentStream, canvas: &mut Canvas<'_>) {
-        let Some(name) = op.operator_name(&content.buf) else {
+        let name = repeat::observe(self, op.operator_name(&content.buf));
+        let Some(name) = name else {
             // The only non-operator "operation" the projection yields is
             // a complete inline image (§8.9.7) — one indivisible
             // graphics object, params already normalized out of the
@@ -3389,9 +3392,8 @@ impl<'a> Interpreter<'a> {
         // determined by the graphics state in effect each time this glyph
         // is painted by a text-showing operator."
         //
-        // Ignored, not diagnosed as a defect: the clause makes this the
-        // DEFINED behaviour for a conformant reader, so a file that does it
-        // is being read correctly rather than tolerated. `tolerated` would
+        // Ignored, not diagnosed: the clause makes this DEFINED behaviour, so
+        // such a file is read correctly, not tolerated, and `tolerated` would
         // report a shortfall that is not one.
         //
         // Counted, though, because it is a real thing pdfcer did to the
@@ -9646,28 +9648,8 @@ impl<'a> Interpreter<'a> {
         let pending_clip = self.pending_clip.take();
 
         let Some(path) = builder.finish() else {
-            // Empty/degenerate path: nothing to paint, and a pending
-            // clip over an empty path clips everything out — model
-            // that with an empty mask.
-            if pending_clip.is_some()
-                && let Some(mask) = Mask::new(canvas.width(), canvas.height())
-            {
-                // Recorded as a clip with NO path, which is what an empty
-                // clip IS: it admits nothing, and it does not multiply by
-                // whatever was in force before it. See `ClipDef::path`.
-                self.gs.current.clip_id = canvas.record_clip(ClipDef {
-                    path: None,
-                    rule: FillRule::Winding,
-                    ctm,
-                    parent: self.gs.current.clip_id,
-                });
-                self.gs.current.clip = Some(std::sync::Arc::new(mask));
-                // An all-zero mask admits nothing, so the bbox is EMPTY —
-                // not `None`, which means "no clip at all" and is the
-                // opposite. Left > right, so every paint tests as outside,
-                // which is exactly what an everything-clipped-out state is.
-                self.gs.current.clip_bbox = Some((f32::MAX, f32::MAX, f32::MIN, f32::MIN));
-                crate::profile::note_clip(0.0, 0.0);
+            if pending_clip.is_some() {
+                empty_path::clip_out(self, ctm, canvas);
             }
             return;
         };
@@ -9681,8 +9663,11 @@ impl<'a> Interpreter<'a> {
         }
 
         let (path, stroke) = degenerate::strokable(path, stroke, self.gs.current.line_cap);
+        let paints = (fill_rule.filter(|_| fill), stroke);
+        let repeat = repeat::begin(self, &path, ctm, paints, pending_clip.is_some(), canvas);
         // Charged before `clip` borrows the state; hidden content is not charged.
         let over_coverage = !crate::profile::skip_paint()
+            && !repeat.skips()
             && !self.oc_hidden()
             && !self.only_invisible_text()
             && self.path_coverage_spent(&path, ctm, fill && fill_rule.is_some(), stroke, canvas);
@@ -9722,7 +9707,8 @@ impl<'a> Interpreter<'a> {
         let skip_paint = crate::profile::skip_paint()
             || self.oc_hidden()
             || self.only_invisible_text()
-            || over_coverage;
+            || over_coverage
+            || repeat.skips();
         // A NON-SEPARABLE BLEND MODE REPLACES the ordinary paint, exactly
         // as overprint does — it is a different compositing rule, not a
         // post-pass over a normal one. Painting normally first would knock
@@ -9910,6 +9896,7 @@ impl<'a> Interpreter<'a> {
         }
 
         // NOW tighten the clip (§8.5.4: after the path is painted).
+        repeat::end(self, &repeat, !skip_paint, canvas);
         if let Some(rule) = pending_clip {
             intersect_clip(
                 &mut self.gs.current,

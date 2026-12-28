@@ -92,6 +92,7 @@ mod reflowed_output_renders;
 mod region_matches_full_page;
 mod render_honours_user_unit;
 mod rendering_intent;
+mod repeated_paints;
 mod replacement_faces;
 mod resubset_fonts_render_the_same;
 mod rgb_into_a_cmyk_group;
