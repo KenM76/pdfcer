@@ -20,7 +20,10 @@ fn page(content: &str) -> RenderedPage {
     );
     let objects: Vec<(u32, &str)> = vec![
         (1, "<< /Type /Catalog /Pages 2 0 R >>"),
-        (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 80] >>"),
+        (
+            2,
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 80] >>",
+        ),
         (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>"),
         (4, &contents),
     ];
@@ -37,7 +40,11 @@ fn many_thick_strokes_with_a_sub_pixel_dash_finish_quickly() {
     }
     let start = Instant::now();
     let r = page(&content);
-    assert!(start.elapsed() < Duration::from_secs(30), "{:?}", start.elapsed());
+    assert!(
+        start.elapsed() < Duration::from_secs(30),
+        "{:?}",
+        start.elapsed()
+    );
     let averaged = |n: &String| n.contains("stroked at its ink coverage");
     assert!(r.diagnostics.sample_ops.iter().any(averaged));
     assert_eq!(r.diagnostics.content_truncated, 0);
@@ -54,7 +61,12 @@ fn one_sub_pixel_dash_paints_the_grey_it_averages_to() {
 #[test]
 fn a_resolvable_dash_is_still_dashed() {
     let r = page("0 g 20 w [10 10] 0 d 0 40 m 100 40 l S\n");
-    assert!(!r.diagnostics.sample_ops.iter().any(|n| n.contains("ink coverage")));
+    assert!(
+        !r.diagnostics
+            .sample_ops
+            .iter()
+            .any(|n| n.contains("ink coverage"))
+    );
     assert_eq!(r.pixmap.pixel(5, 40).unwrap().red(), 0);
     assert_eq!(r.pixmap.pixel(15, 40).unwrap().red(), 255);
 }
