@@ -4,6 +4,16 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-27 (2031st filing) — `v0.204.0` release in progress: version bump `1bafedc9`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `1bafedc9084e0e8aff5634ce99aa3ddd8d732fd7` ("chore: bump version to 0.204.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`; 0.203.0 -> 0.204.0 only) on `d631881a`, branch p946.
+- Contents vs `v0.203.0`: `Pass 962.3` (arena conformance 94/94), `963.0` (`import_editable` and optimize steps out of core), `947.0` (131 deprecated `EditSession` forwarders deleted; `pdfcer-import` root re-exports `StampedPage` etc.; core 9,498 production lines) plus rustfmt follow-up `08cff974`.
+- Plan: package, GitHub release, OneDrive `pdfcer1` (`pdfcer2` = 0.203.0 stays).
+- Edited: `ROADMAP.md` (Next up head only), `NEXT_SESSION.md` ("Release IN PROGRESS" line), this log. `FEATURES.md`: no change. Decisions: none (next free 238).
+
+**For next session:** CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive slot `pdfcer1`.
+
 ## 2026-12-27 (2030th filing) — `Pass 947.0` shipped (131 forwarders deleted)
 
 **Filed (engineer-reported; no shell here, git/CI not checked; merge `874b0699` on p946):**
