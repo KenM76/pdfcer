@@ -141,7 +141,24 @@ Engineer-reported; this role checked no git, CI or backup state (no shell). No d
 - **Next:** facade thinning of the kept `pub mod` facades (`NEXT_SESSION.md`).
 - **Follow-up:** `08cff974` rustfmt-formats ten files the worker's own fmt check missed (`edit.rs`, `edit/{layers,node_handle/mod,output,pdfa_convert,rc4_append,revision,settings,three_d_handle/mod}.rs`, `tests/page_ops_doc_examples.rs`); formatting only.
 
-### `v0.204.0` PUBLISHED, 2026-12-28 (2032nd filing); the latest release
+### `v0.205.0` PUBLISHED, 2026-12-28 (2035th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.205.0` is on `227c8834ac048fbd72b12ca46739eda9e44ff2d7` (the bump, filed in `d56fea1770cd6aee4c44b5c3a69ad3a167f10f65`); both on `origin/main`. **CI:** green on `main` at `d56fea17`.
+- **Carries** (`v0.204.0..v0.205.0`): `Pass 964.0` (`39f10c14`, `fdbc097e`) + the Arena submission filing `842c054c`.
+- **Portable:** `D:\builds\pdfcer-20261228-0253-227c883`. Fresh-folder smoke OK: `--version` 0.205.0; `inspect`; `rotate --degrees 90` + re-inspect; `render-page` 15,307 bytes.
+- **GitHub release** "pdfcer 0.205.0": 8 assets: `pdfcer-v0.205.0-windows-x64.zip` (sha256 `93a7312646f4f5d5b35904efbdbeb1e1839d3d04a01ea8ba8d4cf35f4964d46`) + `.sha256`; the three OCR add-ons (ocrcer, ocrs, tesseract) + `.sha256` reused unchanged from `v0.204.0`.
+- **OneDrive:** `deploy-onedrive` wrote slot `pdfcer2` (6 items, 88,025,449 bytes = 0.205.0); `pdfcer1` = 0.204.0 kept as previous. **The next release writes `pdfcer1`.**
+- **`verify-release.py v0.205.0`:** every check ok except "working tree clean", which failed only because of uncommitted `.claude/agent-memory` notes (no release content). crates.io: NOT published (decision 231). `FEATURES.md`: no change. No release in flight.
+
+### PDF Arena review received: PR 158 MERGED 2026-12-28; pdfcer 0.204.0 measured (2035th filing)
+
+Engineer-reported; the PR and the arena repo were not checked from here. `devruso-php-caca/pdf-arena#158` (`G357`) merged. Their results for pdfcer 0.204.0: stress 1/16, conformance 99/101, robustness 193/199 (+fuzz 150/150), 292/320 ordinary pages, 679/795 real PDFs; **2,380/2,425 overall** (98.1%). They removed the Foxit-fonts "parientes" note from `medir/contrincantes/pdfcer.json`.
+- **Crash:** stack exhausted on `smask_propia`. **Hangs:** `jbig2_exporta_nada`, `trazos_tenues`, `smask_ramas`, `subrs_ramas`, `type1_subrs` (the last two ask 6-12 GB). **Errors:** `abismo` (`/UserUnit`), `infinito` (deep page tree).
+- **Resource blow-ups:** nested `/Contents` arrays, fanning stitching functions and huge inherited resources over 5,000 pages reach 12 GB; 300,000 xref entries pointing at one object hang it.
+- **Fuzzy-never-sneaky concern:** when a cap is hit the page is cut short SILENTLY; it must be disclosed.
+- **Status: these are bugs owed, to fix next, not deferred.** Standing rule (Ken, 2026-12-28): check the arena PR and repo for messages every session.
+
+### `v0.204.0` PUBLISHED, 2026-12-28 (2032nd filing); superseded as latest by `v0.205.0` (2035th filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.204.0` is on `1bafedc9084e0e8aff5634ce99aa3ddd8d732fd7` (the bump); `main` was at `2ad794b2afcf71421ca40e764110d525e3b345b5` when CI ran. **CI:** run 52223226848, success.
 - **Breaking for library users:** the release notes say the deletion of the 131 deprecated `EditSession` forwarders (`Pass 947.0`) is a breaking change for anything that called them; use the handles.

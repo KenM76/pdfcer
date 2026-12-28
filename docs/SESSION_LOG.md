@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2035th filing) — `v0.205.0` PUBLISHED; PDF Arena PR 158 merged and reviewed
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Annotated tag `v0.205.0` on `227c8834ac048fbd72b12ca46739eda9e44ff2d7` (the bump), filed in `d56fea1770cd6aee4c44b5c3a69ad3a167f10f65`; both pushed to `origin/main`; CI green on `main` at `d56fea17`. Carries `Pass 964.0` (`39f10c14`, `fdbc097e`) + the Arena submission filing `842c054c`.
+- Portable `D:\builds\pdfcer-20261228-0253-227c883`; fresh-folder smoke OK (`--version` 0.205.0, `inspect`, `rotate --degrees 90` + re-inspect, `render-page` 15,307 bytes).
+- GitHub release 8 assets (zip sha256 `93a7312646f4f5d5b35904efbdbeb1e1839d3d04a01ea8ba8d4cf35f4964d46`; the three OCR add-ons reused unchanged from `v0.204.0`).
+- OneDrive slot `pdfcer2` = 0.205.0 (6 items, 88,025,449 bytes); `pdfcer1` = 0.204.0; next release writes `pdfcer1`.
+- `verify-release.py v0.205.0`: all ok except "working tree clean", failing only on uncommitted `.claude/agent-memory` notes (no release content).
+- **PDF Arena:** PR `devruso-php-caca/pdf-arena#158` MERGED 2026-12-28; pdfcer 0.204.0 measured: stress 1/16, conformance 99/101, robustness 193/199 (+fuzz 150/150), 292/320 ordinary pages, 679/795 real PDFs, 2,380/2,425 overall. Their review: crash (stack exhausted) on `smask_propia`; hangs on `jbig2_exporta_nada`, `trazos_tenues`, `smask_ramas`, `subrs_ramas`, `type1_subrs` (last two ask 6-12 GB); errors on `abismo` (`/UserUnit`) and `infinito` (deep page tree); nested `/Contents` arrays, fanning stitching functions and huge inherited resources over 5,000 pages reach 12 GB; 300,000 xref entries at one object hang it; **when caps are hit the page is cut short SILENTLY (fuzzy-never-sneaky concern)**. They removed the Foxit-fonts "parientes" note from `medir/contrincantes/pdfcer.json`. **These are bugs owed, to fix next, not deferred.**
+- **Standing rule (Ken, 2026-12-28): check the arena PR / repo for messages every session.**
+- Edited: `ROADMAP.md` (new Shipped sections), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 238). No release in flight.
+
+**For next session:** check the arena repo for messages; fix the arena-reported crash, hangs, errors and memory blow-ups, and disclose capped pages; then facade thinning (GUI notice first).
+
 ## 2026-12-28 (2034th filing) — `v0.205.0` release in progress: version bump `227c8834`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
