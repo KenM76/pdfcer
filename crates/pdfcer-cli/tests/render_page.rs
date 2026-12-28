@@ -601,6 +601,8 @@ fn renders_a_single_page_to_png_with_the_stable_stdout_line() {
             "cmyk_spots_flattened_roster",
             "cmyk_spots_flattened_ceiling",
             "cmyk_spots_flattened_allocation",
+            // Appended: paints and glyphs drawn approximately past a limit.
+            "content_approximated",
         ],
         "metrics key order is part of the stable contract"
     );

@@ -1,7 +1,9 @@
 //! A page's painted area is bounded across the whole render (`Pass 703.0`,
 //! `X067` F028; ARCHITECTURE.md §10.1). Past `MIN_COVERAGE` device pixels
 //! (or `COVERAGE_PER_CANVAS` canvases, if larger), the rest of the page is
-//! left out and counted in `content_truncated`.
+//! drawn without edge anti-aliasing and counted in `content_approximated`;
+//! past `REDUCED_COVERAGE_FACTOR` times that, it is left out and counted in
+//! `content_truncated`.
 //!
 //! The charged paints use `Separation /None`, which charges its reach but
 //! draws nothing (§8.6.6.4), so a debug build reaches the ceiling without
@@ -11,7 +13,9 @@
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_render::RenderedPage;
-use pdfcer_render::page_budget::{BLENDED_PAINT_WEIGHT, COVERAGE_PER_CANVAS, MIN_COVERAGE};
+use pdfcer_render::page_budget::{
+    BLENDED_PAINT_WEIGHT, COVERAGE_PER_CANVAS, MIN_COVERAGE, REDUCED_COVERAGE_FACTOR,
+};
 
 /// The page side in points, rendered at scale 1.
 const SIDE: u64 = 4000;
@@ -56,7 +60,7 @@ fn page(count: u64, op: &str) -> Vec<u8> {
         content.push_str(op);
         content.push('\n');
     }
-    content.push_str("1 0 0 rg 100 100 200 200 re f\n");
+    content.push_str("1 0 0 rg 100.5 100 200 200 re f\n");
     pdf(&content)
 }
 
@@ -72,6 +76,13 @@ fn red_drawn(p: &RenderedPage) -> bool {
     (px.red(), px.green(), px.blue()) == (255, 0, 0)
 }
 
+/// Whether the red square's half-covered left edge column was blended.
+fn red_edge_antialiased(p: &RenderedPage) -> bool {
+    let y = u32::try_from(SIDE - 200).expect("fits");
+    let px = p.pixmap.pixel(100, y).expect("on the page");
+    px.green() != 0 && px.green() != 255
+}
+
 /// Full-page fills that spend the ceiling.
 fn fills_to_ceiling() -> u64 {
     let canvas = SIDE * SIDE;
@@ -82,8 +93,20 @@ fn fills_to_ceiling() -> u64 {
 const FULL_FILL: &str = "0 0 4000 4000 re f";
 
 #[test]
-fn fills_past_the_ceiling_leave_the_rest_of_the_page_out() {
+fn fills_past_the_ceiling_are_drawn_without_antialiasing() {
     let p = render(page(fills_to_ceiling() + 50, FULL_FILL));
+    assert_eq!(p.diagnostics.content_truncated, 0);
+    assert!(p.diagnostics.content_approximated > 50);
+    assert!(red_drawn(&p));
+    assert!(!red_edge_antialiased(&p));
+}
+
+#[test]
+fn fills_past_the_hard_ceiling_leave_the_rest_of_the_page_out() {
+    let p = render(page(
+        fills_to_ceiling() * REDUCED_COVERAGE_FACTOR + 50,
+        FULL_FILL,
+    ));
     assert!(p.diagnostics.content_truncated > 0);
     assert!(
         !red_drawn(&p),
@@ -95,12 +118,14 @@ fn fills_past_the_ceiling_leave_the_rest_of_the_page_out() {
 fn fills_under_the_ceiling_draw_everything() {
     let p = render(page(fills_to_ceiling() - 10, FULL_FILL));
     assert_eq!(p.diagnostics.content_truncated, 0);
+    assert_eq!(p.diagnostics.content_approximated, 0);
     assert!(red_drawn(&p));
+    assert!(red_edge_antialiased(&p));
 }
 
 #[test]
 fn translucent_fills_spend_the_ceiling_sooner() {
-    let fills = fills_to_ceiling() / BLENDED_PAINT_WEIGHT + 50;
+    let fills = fills_to_ceiling() * REDUCED_COVERAGE_FACTOR / BLENDED_PAINT_WEIGHT + 50;
     let p = render(page(fills, &format!("q /G0 gs {FULL_FILL} Q")));
     assert!(p.diagnostics.content_truncated > 0);
     assert!(!red_drawn(&p));
@@ -111,6 +136,7 @@ fn opaque_fills_keep_the_full_ceiling() {
     let fills = fills_to_ceiling() / BLENDED_PAINT_WEIGHT + 50;
     let p = render(page(fills, &format!("q {FULL_FILL} Q")));
     assert_eq!(p.diagnostics.content_truncated, 0);
+    assert_eq!(p.diagnostics.content_approximated, 0);
     assert!(red_drawn(&p));
 }
 
@@ -120,6 +146,7 @@ fn diagonal_hairlines_are_charged_by_length_not_bounding_box() {
     // the ceiling well inside this count.
     let p = render(page(fills_to_ceiling() * 4, "0 0 m 4000 4000 l S"));
     assert_eq!(p.diagnostics.content_truncated, 0);
+    assert_eq!(p.diagnostics.content_approximated, 0);
     assert!(red_drawn(&p));
 }
 

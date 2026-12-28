@@ -1592,11 +1592,17 @@ pub struct Diagnostics {
     /// [`crate::page_budget::MAX_NESTED_PAINTS`] was spent, or because
     /// holding them would have passed
     /// [`crate::page_budget::MAX_PAGE_CONTENT`], plus each fill, stroke,
-    /// glyph, shading or image skipped once the render's coverage ceiling
-    /// ([`crate::page_budget::COVERAGE_PER_CANVAS`]) was spent, and each
-    /// glyph past its charstring ceiling. Their content is missing from
-    /// the raster; the reason is in [`Diagnostics::sample_ops`].
+    /// glyph, shading or image skipped once
+    /// [`crate::page_budget::REDUCED_COVERAGE_FACTOR`] times the render's
+    /// coverage ceiling was spent. Their content is missing from the
+    /// raster; the reason is in [`Diagnostics::sample_ops`].
     pub content_truncated: usize,
+    /// Paints drawn approximately instead of left out because a work limit
+    /// was spent: fills, strokes, glyphs, shadings and images past the
+    /// coverage ceiling ([`crate::page_budget::COVERAGE_PER_CANVAS`]),
+    /// drawn without edge anti-aliasing, and glyphs past their charstring
+    /// ceiling, drawn as `.notdef`. The reason is in [`Self::sample_ops`].
+    pub content_approximated: usize,
     /// Type 3 glyph procedures executed (§9.6.5).
     ///
     /// A census, not a shortfall: this is how many glyphs pdfcer drew by
@@ -2098,13 +2104,12 @@ polarity unverifiable (decision 006 R30)",
         self.strokes_width_fixed += other.strokes_width_fixed;
         self.xobject_depth_overflows += other.xobject_depth_overflows;
         self.content_truncated += other.content_truncated;
+        self.content_approximated += other.content_approximated;
         self.type3_glyph_procs_run += other.type3_glyph_procs_run;
         self.type3_glyphs_missing += other.type3_glyphs_missing;
         self.type3_colors_ignored += other.type3_colors_ignored;
-        // Annotation counters are page-level (a nested form never sets
-        // them), so in practice `other` contributes zero here — but the
-        // merge is written out in full so it stays correct if that ever
-        // changes, rather than silently dropping a counter.
+        // Annotation counters are page-level, so `other` contributes zero
+        // here; merged anyway so a counter is never silently dropped.
         self.annotations_total += other.annotations_total;
         self.annotations_painted += other.annotations_painted;
         self.annotations_hidden += other.annotations_hidden;
@@ -9672,17 +9677,8 @@ impl<'a> Interpreter<'a> {
             && !self.only_invisible_text()
             && self.path_coverage_spent(&path, ctm, fill && fill_rule.is_some(), stroke, canvas);
         // Paint under the CURRENT clip (the deferred-W rule: the new
-        // clip must NOT affect this paint).
-        //
-        // # BORROWED, never cloned
-        //
-        // `clip` is an `Option<tiny_skia::Mask>` holding a **page-sized**
-        // coverage buffer — one byte per device pixel. This used to be a
-        // `.clone()`, which meant every fill and every stroke memcpy'd the
-        // whole page before painting anything, at a cost that scaled with
-        // page area. Nothing needed the copy — `fill_path`/`stroke_path`
-        // take `Option<&Mask>`, and the clip is not mutated until
-        // `intersect_clip` below, which is after the last use.
+        // clip must NOT affect this paint). BORROWED, never cloned: the
+        // mask is page-sized, and it is not mutated until `intersect_clip`.
         let clip = self.gs.current.clip_ref();
         crate::profile::note_paint(
             clip.mask.is_some(),

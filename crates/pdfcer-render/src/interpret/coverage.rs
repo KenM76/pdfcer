@@ -1,22 +1,27 @@
 //! The interpreter side of the page-wide coverage ceiling
 //! ([`crate::page_budget::COVERAGE_PER_CANVAS`], ARCHITECTURE.md §10.1).
 //! Each fill, stroke, shading and image is charged the device area it can
-//! reach before it paints. Once the ceiling is spent, everything left on
-//! the page is skipped and counted in `Diagnostics::content_truncated`.
+//! reach before it paints. Past the ceiling, paints are drawn without edge
+//! anti-aliasing and counted in `Diagnostics::content_approximated`; past
+//! [`crate::page_budget::REDUCED_COVERAGE_FACTOR`] times it, everything left
+//! on the page is skipped and counted in `Diagnostics::content_truncated`.
 
 use pdfcer_model::content::Operation;
 use tiny_skia::{FillRule, Path, PathSegment, Rect, Transform};
 
 use super::Interpreter;
 use crate::canvas::Canvas;
-use crate::page_budget::{BLENDED_PAINT_WEIGHT, MeshMeter, Refusal};
+use crate::page_budget::{
+    BLENDED_PAINT_WEIGHT, Fidelity, HARD_COVERAGE_NOTE, MeshMeter, REDUCED_COVERAGE_NOTE, Refusal,
+};
 
 impl<'a> Interpreter<'a> {
     /// Charge a paint whose device-space bounds are `bounds` (`None`: the
     /// whole clip) and whose painted area cannot exceed `cap` pixels.
     /// `fill` and `stroke` say which alphas apply; a fill-only paint (`sh`,
     /// an image) passes `fill` alone. Returns `true` when the paint must be
-    /// skipped.
+    /// skipped. A paint past the ceiling turns edge anti-aliasing off for
+    /// the rest of this stream: every later charge is past it too.
     pub(super) fn coverage_spent(
         &mut self,
         bounds: Option<Rect>,
@@ -28,12 +33,20 @@ impl<'a> Interpreter<'a> {
         let area = reach(bounds, w, h, self.gs.current.clip_bbox);
         let area = cap.map_or(area, |c| area.min(c));
         let area = area.saturating_mul(self.paint_weight(fill, stroke));
-        if self.budget.cover(area, u64::from(w) * u64::from(h)) {
-            return false;
+        match self.budget.cover_tiered(area, u64::from(w) * u64::from(h)) {
+            Some(Fidelity::Full) => false,
+            Some(Fidelity::Reduced) => {
+                self.edge_aa = false;
+                self.diag.content_approximated += 1;
+                self.diag.note(REDUCED_COVERAGE_NOTE);
+                false
+            }
+            None => {
+                self.diag.content_truncated += 1;
+                self.diag.note(HARD_COVERAGE_NOTE);
+                true
+            }
         }
-        self.diag.content_truncated += 1;
-        self.diag.note(Refusal::Coverage.note());
-        true
     }
 
     /// [`Self::coverage_spent`] for a path painted under `ctm`. A stroke is

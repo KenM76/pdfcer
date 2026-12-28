@@ -11,7 +11,7 @@ impl Diagnostics {
     /// DIVERGENCE counter means the page was painted differently from what
     /// the document asks; a non-zero value is a reason the screen may not be
     /// what a press or another conforming reader shows.
-    pub const DIVERGENCE_KEYS: [&'static str; 16] = [
+    pub const DIVERGENCE_KEYS: [&'static str; 17] = [
         "overprint_refused",
         "overprint_images_unsupported",
         "overprint_process_images_unsupported",
@@ -28,6 +28,7 @@ impl Diagnostics {
         "color.patterns_unpainted",
         "shading.refused",
         "content_truncated",
+        "content_approximated",
     ];
 
     /// Every DIVERGENCE counter as `(key, value)`, zero values included.
@@ -39,10 +40,10 @@ impl Diagnostics {
     /// ```
     /// let d = pdfcer_render::Diagnostics::default();
     /// assert!(d.divergences().all(|(_, n)| n == 0));
-    /// assert_eq!(d.divergences().count(), 16);
+    /// assert_eq!(d.divergences().count(), 17);
     /// ```
     pub fn divergences(&self) -> impl Iterator<Item = (&'static str, u64)> {
-        let values: [u64; 16] = [
+        let values: [u64; 17] = [
             widen(self.overprint_refused),
             widen(self.overprint_images_unsupported),
             widen(self.overprint_process_images_unsupported),
@@ -59,6 +60,7 @@ impl Diagnostics {
             widen(self.color.patterns_unpainted),
             widen(self.shading.refused),
             widen(self.content_truncated),
+            widen(self.content_approximated),
         ];
         Self::DIVERGENCE_KEYS.into_iter().zip(values)
     }

@@ -6,7 +6,9 @@
 //! eight of its own glyphs is 8^64 paints, at every depth the limit allows.
 //! A budget counted across the whole render bounds that, and a coverage
 //! ceiling bounds the pixels painted by streams that do not nest at all.
-//! Past either, the remaining content is left out and
+//! Past the coverage ceiling paints are drawn at reduced fidelity up to a
+//! hard ceiling ([`REDUCED_COVERAGE_FACTOR`]); past that or the nesting
+//! budget, the remaining content is left out and
 //! [`crate::interpret::Diagnostics::content_truncated`] counts each stream
 //! or paint that was skipped (ARCHITECTURE.md §10.1).
 
@@ -57,6 +59,32 @@ pub const MESH_PIXEL_WEIGHT: u64 = 48;
 /// its setup, and the whole cost of a triangle outside the paint area.
 pub const MESH_TRIANGLE_COST: u64 = 16;
 
+/// How many times the coverage ceiling paths, glyphs, shadings and images
+/// may paint in all. Past the ceiling and up to this multiple of it, each
+/// one is drawn without edge anti-aliasing and counted in
+/// [`crate::interpret::Diagnostics::content_approximated`]; only past this
+/// hard ceiling is the rest left out. Mesh work and soft-mask buffers have
+/// no cheaper drawing and stop at the ceiling itself. Measured: dropping
+/// anti-aliasing makes a wide curved stroke about 4.6 times cheaper but a
+/// rectangle fill no cheaper (its cost is compositing), so a fill-only page
+/// takes up to this many times as long as the ceiling alone allows.
+pub const REDUCED_COVERAGE_FACTOR: u64 = 2;
+
+/// How [`PageBudget::cover_tiered`] lets a paint through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fidelity {
+    /// Within the coverage ceiling.
+    Full,
+    /// Past the ceiling, within [`REDUCED_COVERAGE_FACTOR`] times it.
+    Reduced,
+}
+
+fn coverage_limit(canvas_pixels: u64) -> u64 {
+    canvas_pixels
+        .saturating_mul(COVERAGE_PER_CANVAS)
+        .max(MIN_COVERAGE)
+}
+
 /// Why [`PageBudget::enter`] refused a stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
@@ -78,6 +106,14 @@ impl Refusal {
         }
     }
 }
+
+/// The note for a paint left out past the hard ceiling.
+pub(crate) const HARD_COVERAGE_NOTE: &[u8] =
+    b"ContentTruncated(painted area past REDUCED_COVERAGE_FACTOR x COVERAGE_PER_CANVAS)";
+
+/// The note for a paint drawn at reduced fidelity past the ceiling.
+pub(crate) const REDUCED_COVERAGE_NOTE: &[u8] =
+    b"ContentApproximated(painted area past COVERAGE_PER_CANVAS, drawn without anti-aliasing)";
 
 /// One render's running totals. Created once at each root entry point and
 /// borrowed by every nested interpreter.
@@ -175,9 +211,22 @@ impl PageBudget {
     /// render's coverage ceiling is spent; every later paint is refused
     /// too, so the rest of the page is left out rather than holes.
     pub(crate) fn cover(&self, pixels: u64, canvas_pixels: u64) -> bool {
-        let limit = canvas_pixels
-            .saturating_mul(COVERAGE_PER_CANVAS)
-            .max(MIN_COVERAGE);
+        self.charge_within(pixels, coverage_limit(canvas_pixels))
+    }
+
+    /// [`Self::cover`] for a paint with a reduced-fidelity drawing: `None`
+    /// once [`REDUCED_COVERAGE_FACTOR`] times the ceiling is spent.
+    pub(crate) fn cover_tiered(&self, pixels: u64, canvas_pixels: u64) -> Option<Fidelity> {
+        let limit = coverage_limit(canvas_pixels);
+        if self.charge_within(pixels, limit) {
+            return Some(Fidelity::Full);
+        }
+        let hard = limit.saturating_mul(REDUCED_COVERAGE_FACTOR);
+        self.charge_within(pixels, hard)
+            .then_some(Fidelity::Reduced)
+    }
+
+    fn charge_within(&self, pixels: u64, limit: u64) -> bool {
         let spent = self.coverage.get();
         if spent >= limit {
             return false;
@@ -259,6 +308,20 @@ mod tests {
         assert!(budget.cover(1, canvas));
         assert!(!budget.cover(0, canvas));
         assert!(!budget.cover(1, canvas));
+    }
+
+    #[test]
+    fn coverage_past_the_ceiling_is_reduced_then_refused() {
+        let budget = PageBudget::default();
+        let canvas = MIN_COVERAGE / COVERAGE_PER_CANVAS;
+        assert_eq!(
+            budget.cover_tiered(MIN_COVERAGE, canvas),
+            Some(Fidelity::Full)
+        );
+        assert!(!budget.cover(1, canvas));
+        let rest = MIN_COVERAGE * (REDUCED_COVERAGE_FACTOR - 1);
+        assert_eq!(budget.cover_tiered(rest, canvas), Some(Fidelity::Reduced));
+        assert_eq!(budget.cover_tiered(0, canvas), None);
     }
 
     #[test]
