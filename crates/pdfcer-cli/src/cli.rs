@@ -5950,33 +5950,8 @@ pub(crate) enum Command {
         /// render still discloses how many annotations the page carries.
         #[arg(long)]
         no_annotations: bool,
-        /// Skip geometry smaller than half a device pixel, trading a
-        /// little fidelity for speed at low zoom.
-        ///
-        /// OFF by default, because it is LOSSY: a form that small is not
-        /// invisible, it contributes anti-aliased coverage, and a page
-        /// carrying hundreds of them looks measurably lighter without
-        /// them. pdfcer does not trade fidelity for speed on its own
-        /// account -- the exact `/BBox` cull is always on
-        /// and needs no flag; this is the inexact one, so it is yours to
-        /// ask for.
-        ///
-        /// Worth it when a page holds a great deal of detail far below
-        /// the resolution you are viewing it at -- a CAD sheet or a map at
-        /// page-fit zoom. Measured on the gen-scale-demo banana, whole
-        /// page: 1 468 ms -> 108 ms, with ZERO pixels different, because
-        /// at that zoom the dropped objects are 1/70th of a pixel each.
-        ///
-        /// The loss shows up in between, not at the bottom: on the same
-        /// page in a 1 pt window it changes 18 of 400 pixels at 20x and 82
-        /// of 3 600 at 60x, by up to a quarter of a channel. Largest
-        /// exactly where the speed-up is smallest.
-        ///
-        /// `subpixel_culled` on the result line reports how many objects
-        /// were dropped, and is printed whether or not the flag is set --
-        /// so a raster always carries the count of what it left out.
-        #[arg(long)]
-        fast_subpixel: bool,
+        #[command(flatten)]
+        raster: crate::raster_flags::RasterFlags,
         /// Override the memory ceiling on the PRINT-COLOUR blending
         /// buffer for this render, e.g. `1gib`, `512mb`, `268435456`,
         /// `default`, or `0` to refuse it entirely.
@@ -6316,10 +6291,8 @@ pub(crate) enum Command {
         /// reported either way.
         #[arg(long)]
         no_annotations: bool,
-        /// Drop sub-pixel geometry (LOSSY; see `render-page --fast-subpixel`).
-        /// `subpixel_culled=` on the result line says how much was dropped.
-        #[arg(long)]
-        fast_subpixel: bool,
+        #[command(flatten)]
+        raster: crate::raster_flags::RasterFlags,
         /// Override the `max_cmyk_buffer_bytes` setting for this run only
         /// (`64MiB`, `1.5G`…). See `render-page --max-cmyk-buffer-bytes`.
         #[arg(long, value_name = "SIZE")]

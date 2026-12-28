@@ -50,7 +50,7 @@ fn digest(dir: &str) -> u64 {
         .collect();
     files.sort();
     let mut h = Fnv(0xcbf2_9ce4_8422_2325);
-    let opts = RenderOptions::default();
+    let opts = RenderOptions::default().with_glyph_raster(pdfcer_render::GlyphRaster::Exact);
     for file in files {
         let Ok(doc) = Document::from_bytes(std::fs::read(&file).unwrap()) else {
             continue;

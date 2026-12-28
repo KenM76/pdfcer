@@ -197,7 +197,7 @@
 //!               cmyk_spots_flattened_roster=<n> \
 //!               cmyk_spots_flattened_ceiling=<n> \
 //!               cmyk_spots_flattened_allocation=<n> \
-//!               content_approximated=<n>
+//!               content_approximated=<n> glyphs_from_mask_cache=<n>
 //! ```
 //!
 //! **`render-page` prints a SECOND line when `--probe-ink X,Y` is
@@ -304,6 +304,7 @@
 //! | `cmyk_spots_flattened_ceiling` | `cmyk_spots_flattened_ceiling` | "how many found no room for a plane under `--max-cmyk-buffer-bytes`?" (a page too large for one buffer is banded so every spot fits; this counts only a ceiling too small for even a one-row band with the plane) |
 //! | `cmyk_spots_flattened_allocation` | `cmyk_spots_flattened_allocation` | "how many planes did the system refuse to allocate?" (the three reasons sum to `cmyk_spots_flattened`) |
 //! | `content_approximated` | `content_approximated` | "how many paints and glyphs were drawn approximately instead of left out because a work limit was spent?" (DIVERGENCE: fills, strokes, glyphs, shadings and images past the coverage ceiling are drawn without edge anti-aliasing; a glyph past its charstring ceiling is drawn as a `.notdef` box. The reason goes to stderr) |
+//! | `glyphs_from_mask_cache` | `glyphs_from_mask_cache` | "how many glyphs were stamped from a cached coverage mask instead of filled from their outline?" (the default glyph mode; each such glyph may sit up to 1/8 pixel from its exact place, with edge pixels a few levels off. Zero under `--exact-glyphs`) |
 //! | `annots_hidden` | `annotations_hidden` | "how many annotations did the DOCUMENT suppress?" (§12.5.3 Table 165's Hidden and NoView flags — a census of pdfcer obeying the file, not a shortfall, honoured AND counted under R50 because content the operator cannot see is still disclosed) |
 //! | `annots_state_missing` | `annotations_appearance_state_missing` | "how many annotations carry a state subdictionary whose state could not be selected?" (§12.5.5 NOTE 3 — `/AS` absent against a multi-entry subdictionary, or naming a state that is not in it. Displayed as NOTHING, never guessed: a checkbox that should read "on" reads as blank, and this is the only thing that says why) |
 //! | `annots_widget` | `annotations_widget` | "how much of this page's annotation load is FORM FIELDS?" (§12.5.6.19 — census, a subset of `annots`. Widgets are ~88 % of organic annotations, so their share is what drives forms prioritisation rather than anything about this page's correctness) |
@@ -548,6 +549,7 @@ mod ocr_models;
 use ocr_models::*;
 /// `export-image --emf-plates`: one vector metafile per plate.
 mod export_emf_plates;
+mod raster_flags;
 mod render_export;
 /// Overprint and separation preview flags.
 mod viewer_preview;

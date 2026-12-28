@@ -42,8 +42,8 @@ pub(crate) struct RenderFlags<'a> {
     /// The font environment `build_font_environment` produced from
     /// `--font-dir`. Moved in: it becomes `RenderOptions::fonts`.
     pub(crate) font_env: pdfcer_render::FontEnvironment,
-    /// `--fast-subpixel`.
-    pub(crate) fast_subpixel: bool,
+    /// `--fast-subpixel` and `--exact-glyphs`.
+    pub(crate) raster: crate::raster_flags::RasterFlags,
     /// `--probe-ink X,Y`.
     pub(crate) probe_ink: Option<&'a str>,
     /// `--print-state`.
@@ -81,7 +81,7 @@ pub(crate) fn resolve_render_options(
         image_limits,
         annotations,
         font_env,
-        fast_subpixel,
+        raster,
         probe_ink,
         print_state,
         scale,
@@ -277,10 +277,7 @@ pub(crate) fn resolve_render_options(
         .with_missing_as(settings.missing_as)
         .with_free_text_c(settings.free_text_c);
     render_options.fonts = font_env;
-    // `--fast-subpixel`. Assigned rather than set through a builder for
-    // the reason `RenderOptions`'s own docs give: the type is
-    // `#[non_exhaustive]`, so field assignment is the documented way in.
-    render_options.subpixel_culling = fast_subpixel;
+    raster.apply(&mut render_options);
     // `--probe-ink X,Y`. A malformed pair is refused HERE, before the
     // render, because it is an operator mistake and nothing about the
     // document can fix it -- unlike a coordinate that is well-formed but
@@ -440,7 +437,7 @@ pub(crate) fn cmd_render_page(
     region: Option<&str>,
     output: &Path,
     annotations: bool,
-    fast_subpixel: bool,
+    raster: crate::raster_flags::RasterFlags,
     max_cmyk_buffer_bytes: Option<&str>,
     image_limits: crate::image_limits::ImageLimitFlags<'_>,
     probe_ink: Option<&str>,
@@ -524,7 +521,7 @@ numbered 1..={})",
             image_limits,
             annotations,
             font_env,
-            fast_subpixel,
+            raster,
             probe_ink,
             print_state,
             scale,
@@ -705,9 +702,8 @@ icc_managed_paints={} icc_unmanaged_paints={} \
 overprint_process_images_unsupported={} annots_icon_painted={} page_resources_defaulted={} \
 page_crop_box_clipped={} page_crop_box_unusable={} cmyk_spots_flattened={} \
 annots_widget_drawn={} annots_geometry_drawn={} content_truncated={} \
-annots_need_appearances_redrawn={} annots_state_fallback={} \
-cmyk_spot_planes={} cmyk_spots_flattened_roster={} \
-cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={} content_approximated={}",
+annots_need_appearances_redrawn={} annots_state_fallback={} cmyk_spot_planes={} cmyk_spots_flattened_roster={} cmyk_spots_flattened_ceiling={} \
+cmyk_spots_flattened_allocation={} content_approximated={} glyphs_from_mask_cache={}",
         d.glyphs_substituted,
         d.glyphs_notdef,
         d.fonts_unsupported,
@@ -1005,6 +1001,7 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={} content_appro
         d.cmyk_spots_flattened_ceiling,
         d.cmyk_spots_flattened_allocation,
         d.content_approximated,
+        d.glyphs_from_mask_cache,
     )
 }
 
@@ -1133,7 +1130,7 @@ pub(crate) fn cmd_copy_page(args: CopyPageArgs<'_>) -> u8 {
             image_limits: crate::image_limits::ImageLimitFlags::default(),
             annotations,
             font_env,
-            fast_subpixel: false,
+            raster: crate::raster_flags::RasterFlags::default(),
             probe_ink: None,
             print_state: false,
             scale,
@@ -1533,7 +1530,8 @@ pub(crate) struct ExportImageArgs<'a> {
     pub(crate) overprint_zero_tint_scope: Option<&'a str>,
     pub(crate) spot_colorant_device_model: Option<&'a str>,
     pub(crate) annotations: bool,
-    pub(crate) fast_subpixel: bool,
+    /// `--fast-subpixel` and `--exact-glyphs`.
+    pub(crate) raster: crate::raster_flags::RasterFlags,
     pub(crate) max_cmyk_buffer_bytes: Option<&'a str>,
     /// `--max-image-memory` and `--max-image-pixels`.
     pub(crate) image_limits: crate::image_limits::ImageLimitFlags<'a>,
@@ -1609,7 +1607,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
         overprint_zero_tint_scope,
         spot_colorant_device_model,
         annotations,
-        fast_subpixel,
+        raster,
         max_cmyk_buffer_bytes,
         image_limits,
         font_dirs,
@@ -1781,7 +1779,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
             image_limits,
             annotations,
             font_env,
-            fast_subpixel,
+            raster,
             probe_ink: None,
             print_state,
             scale,

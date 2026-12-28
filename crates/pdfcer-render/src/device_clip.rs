@@ -255,8 +255,9 @@ fn quad_to_cubic(p0: P, c: P, p: P) -> [P; 4] {
 /// after, which is exact, so a band's edges are the whole page's shifted.
 fn in_range(path: &Path, ts: Transform) -> Option<Path> {
     let lin = Transform::from_row(ts.sx, ts.ky, ts.kx, ts.sy, 0.0, 0.0);
+    let (pb, mut pts) = SPARE.with_borrow_mut(|s| (s.0.take(), std::mem::take(&mut s.1)));
     let mut out = LatticeOut {
-        pb: PathBuilder::new(),
+        pb: pb.unwrap_or_default(),
         t: (f64::from(ts.tx), f64::from(ts.ty)),
         origin: row_origin(),
         anchor: ANCHOR.with(std::cell::Cell::get),
@@ -269,7 +270,6 @@ fn in_range(path: &Path, ts: Transform) -> Option<Path> {
         y1: f64::INFINITY,
     };
     let (mut last, mut start): (P, P) = ((0.0, 0.0), (0.0, 0.0));
-    let mut pts: Vec<P> = Vec::new();
     for seg in path.segments() {
         pts.clear();
         match seg {
@@ -307,7 +307,29 @@ fn in_range(path: &Path, ts: Transform) -> Option<Path> {
             last = p;
         }
     }
+    if pts.capacity() <= SPARE_POINTS {
+        pts.clear();
+        SPARE.with_borrow_mut(|s| s.1 = pts);
+    }
     out.pb.finish()
+}
+
+thread_local! {
+    /// Buffers [`in_range`] reuses across calls: a page fills thousands of
+    /// small glyph paths, and growing fresh vectors for each was measurable.
+    static SPARE: std::cell::RefCell<(Option<PathBuilder>, Vec<P>)> =
+        const { std::cell::RefCell::new((None, Vec::new())) };
+}
+
+/// Points of spare storage kept per buffer; a larger one is dropped rather
+/// than held for the thread's life.
+const SPARE_POINTS: usize = 1 << 16;
+
+/// Hands a device path [`fit`] produced back for reuse.
+fn recycle(p: Path) {
+    if p.len() <= SPARE_POINTS {
+        SPARE.with_borrow_mut(|s| s.0 = Some(p.clear()));
+    }
 }
 
 /// Path output for [`in_range`]: lattice cuts, `f32` rounding, row origin.
@@ -549,6 +571,7 @@ impl FitPaint for PixmapMut<'_> {
                 let origin = row_origin() as f32;
                 paint.shader.transform(ts.post_translate(0.0, -origin));
                 self.fill_path(&p, &paint, rule, Transform::identity(), mask);
+                recycle(p);
             }
             Fit::Nothing => {}
         }

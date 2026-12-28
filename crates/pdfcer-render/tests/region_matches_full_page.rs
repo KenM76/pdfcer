@@ -327,7 +327,8 @@ fn assert_replay_matches(
     region: Rect,
     what: &str,
 ) {
-    let options = RenderOptions::default();
+    // A recorded list draws every glyph exactly, so the fresh side must too.
+    let options = RenderOptions::default().with_glyph_raster(pdfcer_render::GlyphRaster::Exact);
     let fresh = render_page_region(&doc.view(), page, scale, region, &options)
         .unwrap_or_else(|e| panic!("{what}: fresh region render: {e}"));
     let list = record_page(&doc.view(), page, scale, 7, &options)

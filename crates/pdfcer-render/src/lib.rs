@@ -193,6 +193,8 @@ pub mod edit_preview;
 pub mod export;
 mod export_sites;
 pub mod font;
+mod font_memo;
+mod glyph_mask;
 mod gouraud;
 #[cfg(feature = "gpu")]
 mod gpu;
@@ -274,7 +276,7 @@ pub use display_list::{
     display_list_budget, record_page,
 };
 pub use font::{
-    EdgeAntialiasing, FallbackKey, FontData, FontEnvironment, GlyphSource, InkProbe,
+    EdgeAntialiasing, FallbackKey, FontData, FontEnvironment, GlyphRaster, GlyphSource, InkProbe,
     InkProbeSource, PageBackdrop, RenderOptions, RenderPolicy, SUPERSAMPLE_FACTOR, StrokeDisplay,
 };
 pub use interpret::{BlendSpaceFrom, Diagnostics};

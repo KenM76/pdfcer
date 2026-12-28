@@ -603,6 +603,8 @@ fn renders_a_single_page_to_png_with_the_stable_stdout_line() {
             "cmyk_spots_flattened_allocation",
             // Appended: paints and glyphs drawn approximately past a limit.
             "content_approximated",
+            // Appended: glyphs stamped from the mask cache (the default mode).
+            "glyphs_from_mask_cache",
         ],
         "metrics key order is part of the stable contract"
     );
@@ -657,6 +659,35 @@ fn r20_counters_disclose_a_substituted_font_on_stdout_and_stderr() {
         err.contains("Helvetica"),
         "R20: the substituted face must be NAMED on stderr: {err:?}"
     );
+}
+
+/// The value of `key=` on a metrics line.
+fn metric(line: &str, key: &str) -> u64 {
+    line.split_whitespace()
+        .find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no {key}= in {line:?}"))
+}
+
+#[test]
+fn exact_glyphs_turns_off_the_glyph_mask_cache_and_says_so() {
+    let dir = TempDir::new("exact-glyphs");
+    let pdf = dir.write(
+        "text.pdf",
+        &multipage_pdf(&["BT /F1 12 Tf 10 40 Td (Hello hello hello) Tj ET"]),
+    );
+    let png = dir.join("text.png");
+    let (pdf, png) = (pdf.to_str().unwrap(), png.to_str().unwrap());
+    let fast = run(&["render-page", pdf, "-o", png]);
+    assert_eq!(code(&fast), 0, "stderr: {}", stderr(&fast));
+    assert!(metric(&stdout(&fast), "glyphs_from_mask_cache") > 0);
+    for verb in [["render-page", "-o"], ["export-image", "-o"]] {
+        let out = run(&[verb[0], pdf, verb[1], png, "--exact-glyphs"]);
+        assert_eq!(code(&out), 0, "{verb:?} stderr: {}", stderr(&out));
+        if verb[0] == "render-page" {
+            assert_eq!(metric(&stdout(&out), "glyphs_from_mask_cache"), 0);
+        }
+    }
 }
 
 /// A subtractive page fixture: a `/Group /CS /DeviceCMYK` page whose
