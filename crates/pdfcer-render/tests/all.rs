@@ -11,6 +11,7 @@ mod appearance_placement;
 mod augment_request_from_a_shell;
 mod bake_appearances;
 mod cancel_stops_the_work;
+mod charstring_budget;
 mod cid_cmap_vertical;
 mod cid_subset_augment;
 mod cid_subset_extend;
