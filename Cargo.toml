@@ -115,6 +115,8 @@ exclude = [
     # Vendored OCRcer (tools/sync-ocrcer.py): a byte copy of another project,
     # linted and tested there, not here.
     "vendor/ocrcer-core",
+    # hayro-jbig2 0.3.0 with one termination fix (vendor/hayro-jbig2/VENDORED).
+    "vendor/hayro-jbig2",
     "tools/difftest",
     "tools/corpus-report",
     "tools/roundtrip",
@@ -275,3 +277,7 @@ overflow-checks = false
 
 [profile.test.package.tiny-skia]
 overflow-checks = false
+
+# hayro-jbig2 0.3.0 plus a termination fix: vendor/hayro-jbig2/VENDORED.
+[patch.crates-io]
+hayro-jbig2 = { path = "vendor/hayro-jbig2" }

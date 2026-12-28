@@ -887,3 +887,7 @@ name = "cid_cmap_parse"
 path = "fuzz_targets/cid_cmap_parse.rs"
 test = false
 doc = false
+
+# hayro-jbig2 0.3.0 plus a termination fix: vendor/hayro-jbig2/VENDORED.
+[patch.crates-io]
+hayro-jbig2 = { path = "../vendor/hayro-jbig2" }
