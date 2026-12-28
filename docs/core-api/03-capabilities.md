@@ -5275,6 +5275,28 @@ pixels, one interpretation per tile, counted in `Diagnostics::supersample_tiles`
 (0 = one pass). Only an output raster past `MAX_PIXMAP_EDGE` is refused. `pixel_factor()` returns 1 or 4. It is a raster setting
 only; no export writes it. Detail: `docs/edge-antialiasing.md`.
 
+`glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Fast` (the default) or
+`Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
+linear transform, edge mode and quarter-pixel position, and stamps that
+coverage mask for every repeat: a glyph can sit up to 1/8 px from where
+`Exact` puts it and edge pixels can differ by a few levels; widths, layout
+and colour do not change. `Exact` fills every outline where it falls and is
+the byte-stable choice for golden images and pixel comparisons. `Fast` falls
+back to `Exact` per glyph for stroke, clip and invisible render modes,
+pattern paints, soft masks, non-Normal blend modes, overprint, knockout and
+ink (CMYK) canvases, banded rasters and glyphs larger than 256 px. A
+`record_page` display list always replays exact glyphs. Stamped glyphs are
+counted in `Diagnostics::glyphs_from_mask_cache` (0 under `Exact`). The mask
+cache is per thread and capped at 16 MiB; a mask depends only on its key, so
+a render never depends on what was rendered before it. The enum is
+`#[non_exhaustive]`. CLI: `render-page --exact-glyphs` and `export-image
+--exact-glyphs`; `render-page` prints `glyphs_from_mask_cache=`.
+
+Embedded fonts are kept across pages and documents on one thread (64 fonts,
+64 MiB of program bytes), keyed on a digest of the font dictionary and every
+object and raw stream it reaches, so a page turn reuses parsed programs and
+outlines and an edited font is never served stale. It changes no pixel.
+
 `preserve_calibrated_cmyk: bool` (`with_preserve_calibrated_cmyk`, default
 `false`) keeps an `ICCBased` N = 4 colour's numbers as the ink when the page
 composites in ink (a CMYK page group or output intent), instead of
