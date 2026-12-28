@@ -488,10 +488,7 @@ ce dimension verb lives on a handle, not on `EditSession` itself:
   exclusively) for the 30 mutating verbs; call one verb per handle, e.g.
   `session.dimensions_mut().add_dimension(..)?`.
 
-Names, arguments, return types and errors are unchanged. The old
-`EditSession::<verb>` spellings remain as `#[deprecated]` forwarders so a
-consumer migrates at its own pace; each is deleted once pdfcer-gui replies
-`reply_X166_migrated_dimensions.md` on the request channel. The tables below
+Names, arguments, return types and errors are unchanged. The tables below
 write `EditSession::<verb>` for brevity: read it as
 `EditSession::dimensions().<verb>` (read) or `dimensions_mut().<verb>`
 (mutate). The form-field verbs follow the same shape through `forms()` /
@@ -942,9 +939,7 @@ verbs `button_action`, `copy_field`, `copy_fields`, `export_form_data`,
 `field_defaults` and `widget_rects`; `session.forms_mut()` returns
 `FormsMut<'_>` (exclusive borrow) for the 41 mutating ones, e.g.
 `session.forms_mut().fill_text_field(..)?`. Names, arguments, returns and
-errors are unchanged; the old `EditSession::<verb>` spellings remain as
-`#[deprecated]` forwarders until pdfcer-gui replies
-`reply_X166_migrated_forms.md`. Tables below that write `EditSession::<verb>`
+errors are unchanged. Tables below that write `EditSession::<verb>`
 mean the handle call. A shell that goes looking for `forms::fill(…)` will not
 find it.
 
@@ -2382,8 +2377,6 @@ Every annotation verb on `EditSession` lives on a handle:
 
 Names, arguments, returns and errors are unchanged. Bind the handle once
 when calling several verbs (`let mut annots = session.annotations_mut();`).
-The old `EditSession::<verb>` spellings remain as `#[deprecated]`
-forwarders until pdfcer-gui replies `reply_X166_migrated_annotations.md`.
 Tables below that write `EditSession::<verb>` mean the handle call.
 
 ### 3.1 What it can do, and the two limits

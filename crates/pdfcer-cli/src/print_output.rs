@@ -180,7 +180,7 @@ impl PrintOutput {
     ///
     /// `fields-only` skips all page content, which would drop the header,
     /// footer and marks with it. So when any of them is asked for, the
-    /// copy's pages are emptied first ([`EditSession::clear_page_content`],
+    /// copy's pages are emptied first (`PageOpsMut::clear_page_content`,
     /// keeping only form-field annotations) and the job renders with
     /// `document`: the decoration is then the only page content. Call it
     /// before [`Self::stamp`].

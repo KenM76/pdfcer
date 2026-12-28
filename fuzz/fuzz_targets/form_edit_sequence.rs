@@ -197,7 +197,7 @@ fuzz_target!(|data: &[u8]| {
     // the name and leave the rewritten actions behind — and the ONLY way
     // to see that is to undo and compare bytes.
     if applied > 0 {
-        while session.undo().is_some() {}
+        while session.history_mut().undo().is_some() {}
         if let Ok((bytes, report)) = session.to_incremental_bytes(&SaveOptions::identity()) {
             assert!(
                 report.byte_identical && bytes == original,

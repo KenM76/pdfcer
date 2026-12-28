@@ -1,5 +1,5 @@
 //! The byte-budget ladder behind
-//! `EditSession::optimize_to_budget`.
+//! `OptimizeMut::optimize_to_budget`.
 //!
 //! Step 0 is the operator's settings as given. Steps 1 to 11 add one rule
 //! for colour and grey images (inserted first, so the operator's own rules
@@ -66,7 +66,7 @@ impl BudgetAttempt {
 }
 
 /// The result of
-/// `EditSession::optimize_to_budget`.
+/// `OptimizeMut::optimize_to_budget`.
 ///
 /// The session holds `plan` applied, as one undoable command.
 #[derive(Debug, Clone)]
@@ -74,7 +74,7 @@ impl BudgetAttempt {
 pub struct BudgetFit {
     /// The chosen step's plan.
     pub plan: OptimizePlan,
-    /// The chosen step's file, as `EditSession::save_optimized` returns it.
+    /// The chosen step's file, as `OptimizeView::save_optimized` returns it.
     ///
     pub file: OptimizedFile,
     /// The structure rebuild's report, when one ran.

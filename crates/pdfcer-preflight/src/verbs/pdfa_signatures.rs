@@ -1,4 +1,4 @@
-//! The signature step of `EditSession::convert_to_pdfa`, run only with
+//! The signature step of `PdfaMut::convert_to_pdfa`, run only with
 //! `PdfaConversion::remove_signatures`: a converter's changes break every
 //! signature, so the converted file stops claiming them (spec RAG
 //! `pdfa__req__interactive.md` IA-X2: refuse or strip, never silent).

@@ -29,7 +29,7 @@ pub(crate) struct FixPdfuaArgs<'a> {
     pub(crate) verify_undo: bool,
 }
 
-/// `fix-pdfua` — `EditSession::fix_pdfua`, one undo step.
+/// `fix-pdfua` — `PreflightMut::fix_pdfua`, one undo step.
 ///
 /// ## Contract
 ///

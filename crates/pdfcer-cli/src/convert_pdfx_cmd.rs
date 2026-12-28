@@ -1,5 +1,5 @@
 //! `convert-pdfx`: convert a document to one PDF/X level and claim it only
-//! when the converted file validates (`EditSession::convert_to_pdfx`).
+//! when the converted file validates (`PreflightMut::convert_to_pdfx`).
 
 use super::*;
 

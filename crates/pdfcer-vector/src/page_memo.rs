@@ -59,7 +59,7 @@ pub(crate) struct PageObjectsCache {
 /// It was, and that was wrong in a way nothing reported. The old key was
 /// `(content_id, staged span of content_id)`, on the reasoning that the only
 /// thing that could change a page's model was a rewrite of its content
-/// object. `EditSession::add_image` disproves it: it appends a **new**
+/// object. `ImportMut::add_image` disproves it: it appends a **new**
 /// content stream and adds an `/XObject` resource, touching neither
 /// `content_id` nor its span. The memo therefore served the pre-insert model
 /// back to every caller — including the editing verbs, which address objects

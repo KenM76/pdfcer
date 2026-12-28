@@ -1,5 +1,5 @@
 //! Fuzz target: SVG import and placement (`svg_import::import`,
-//! `EditSession::add_svg`).
+//! `ImportMut::add_svg`).
 //!
 //! usvg parses the XML and resolves CSS; pdfcer's own code is the
 //! pre-scan (gzip ceiling, nesting depth over `use`/clip/mask/pattern
@@ -43,6 +43,7 @@ fuzz_target!(|data: &[u8]| {
         ury: 90.0,
     };
     let placed = session
+        .import_mut()
         .add_svg(0, rect, &svg)
         .expect("a valid import places");
     assert_eq!(placed.notes, *svg.notes());

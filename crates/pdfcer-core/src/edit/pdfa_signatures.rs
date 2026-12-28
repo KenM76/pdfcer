@@ -1,4 +1,4 @@
-//! The signature step of [`EditSession::convert_to_pdfa`], run by
+//! The signature step of [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut::convert_to_pdfa), run by
 //! [`pdfcer_preflight::verbs::pdfa_signatures`].
 
 use super::EditSession;

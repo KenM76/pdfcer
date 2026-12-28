@@ -1,4 +1,4 @@
-//! The widget-appearance step of [`EditSession::convert_to_pdfa`]; the body is
+//! The widget-appearance step of [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut::convert_to_pdfa); the body is
 //! `pdfcer_forms::verbs::pdfa_widgets`.
 
 use super::{EditError, EditSession};

@@ -12,7 +12,7 @@
 //!
 //! Nothing in this module mutates a document. It produces an
 //! [`UnembedPlan`] — a description of what *would* happen — and
-//! `EditSession::unembed_fonts`
+//! `FontsMut::unembed_fonts`
 //! executes it through the command log. The split exists because rule 4
 //! (fuzzy, never sneaky) requires the operator to see the consequences
 //! before they become document state, and a preview that ran different code
@@ -610,7 +610,7 @@ impl UnembedPlan {
 /// identities against `graph`.
 ///
 /// Pure: reads the graph, allocates a plan, changes nothing. The committing
-/// side (`EditSession::unembed_fonts`)
+/// side (`FontsMut::unembed_fonts`)
 /// calls exactly this function and then executes what it returns, so the
 /// preview and the commit cannot diverge.
 ///

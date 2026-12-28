@@ -34,7 +34,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     ///    follow-up.
     /// 3. **Object creation that would expose `/Size`-hidden objects ⇒
     ///    refused** ([`EditError::ObjectCreationWouldExposeHiddenObjects`]),
-    ///    the same guard [`EditSession::set_info_field`] applies.
+    ///    the same guard `OutputMut::set_info_field` applies.
     /// 4. **Geometry with no points ⇒ refused** ([`EditError::EmptyGeometry`]).
     ///
     /// # Errors
@@ -232,7 +232,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     ///   pilcrow are pdfcer's own drawing — the standard defines no artwork.
     /// - Advisory only, as in every reader: page content is not changed.
     ///
-    /// To propose replacing existing text, use [`EditSession::add_replace_text`].
+    /// To propose replacing existing text, use `AnnotationsMut::add_replace_text`.
     ///
     /// # Errors
     ///

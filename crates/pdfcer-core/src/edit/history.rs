@@ -30,93 +30,10 @@ impl EditSession {
     }
 }
 
-impl EditSession {
-    /// Deprecated: use `session.history().is_modified()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history().is_modified(); forwarder: gui"
-    )]
-    pub fn is_modified(&self) -> bool {
-        self.history().is_modified()
-    }
-
-    /// Deprecated: use `session.history().can_undo()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history().can_undo(); forwarder: gui"
-    )]
-    pub fn can_undo(&self) -> bool {
-        self.history().can_undo()
-    }
-
-    /// Deprecated: use `session.history().can_redo()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history().can_redo(); forwarder: gui"
-    )]
-    pub fn can_redo(&self) -> bool {
-        self.history().can_redo()
-    }
-
-    /// Deprecated: use `session.history_mut().undo()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history_mut().undo(); forwarder: gui"
-    )]
-    pub fn undo(&mut self) -> Option<CommandKind> {
-        self.history_mut().undo()
-    }
-
-    /// Deprecated: use `session.history_mut().redo()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history_mut().redo(); forwarder: gui"
-    )]
-    pub fn redo(&mut self) -> Option<CommandKind> {
-        self.history_mut().redo()
-    }
-
-    /// Deprecated: use `session.history().undo_depth()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history().undo_depth(); forwarder: gui"
-    )]
-    pub fn undo_depth(&self) -> usize {
-        self.history().undo_depth()
-    }
-
-    /// Deprecated: use `session.history().changes_structure()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history().changes_structure(); forwarder: gui"
-    )]
-    pub fn changes_structure(&self) -> bool {
-        self.history().changes_structure()
-    }
-
-    /// Deprecated: use `session.history_mut().coalesce_last(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history_mut().coalesce_last(..); forwarder: gui"
-    )]
-    pub fn coalesce_last(&mut self, count: usize, kind: CommandKind) -> bool {
-        self.history_mut().coalesce_last(count, kind)
-    }
-
-    /// Deprecated: use `session.history_mut().coalesce_last_same(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.history_mut().coalesce_last_same(..); forwarder: gui"
-    )]
-    pub fn coalesce_last_same(&mut self, count: usize, kind: CommandKind) -> bool {
-        self.history_mut().coalesce_last_same(count, kind)
-    }
-}
-
 impl History<'_> {
     /// Whether anything currently differs from the base revision.
     ///
-    /// Asks the same question [`EditSession::dirty_set`] does, so a
+    /// Asks the same question [`Revision::dirty_set`](crate::edit::Revision::dirty_set) does, so a
     /// "unsaved changes" indicator can never disagree with what a save
     /// would actually write. In particular an edit-then-undo reports
     /// `false`.
@@ -148,7 +65,7 @@ impl History<'_> {
     /// added, removed, or moved.
     ///
     /// Computed from the page tree rather than from the command history,
-    /// for the same reason [`EditSession::dirty_set`] is: an edit that
+    /// for the same reason [`Revision::dirty_set`](crate::edit::Revision::dirty_set) is: an edit that
     /// has been undone is not a change, and asking history would say it
     /// was.
     #[must_use]
@@ -254,7 +171,7 @@ impl HistoryMut<'_> {
     }
 }
 
-/// [`EditSession::coalesce_last`] without the undo-group check.
+/// [`HistoryMut::coalesce_last`](crate::edit::HistoryMut::coalesce_last) without the undo-group check.
 pub(super) fn coalesce_top(session: &mut EditSession, count: usize, kind: CommandKind) -> bool {
     fold::coalesce_top(&mut session.core.undo, count, kind)
 }
@@ -271,20 +188,20 @@ pub(super) fn take_structure_notes(session: &mut EditSession, into: &mut Vec<Str
 }
 
 impl<'a> Revision<'a> {
-    /// What [`EditSession::undo`] would undo, without doing it — for a
+    /// What [`HistoryMut::undo`](crate::edit::HistoryMut::undo) would undo, without doing it — for a
     /// front end that labels its Undo control with the operation name.
     #[must_use]
     pub fn undo_kind(&self) -> Option<CommandKind> {
         self.session.core.undo.last().map(|c| c.kind)
     }
-    /// What [`EditSession::redo`] would redo, without doing it.
+    /// What [`HistoryMut::redo`](crate::edit::HistoryMut::redo) would redo, without doing it.
     #[must_use]
     pub fn redo_kind(&self) -> Option<CommandKind> {
         self.session.core.redo.last().map(|c| c.kind)
     }
     /// Every undoable command, newest first: the first item is what
-    /// [`EditSession::undo`] undoes next, the `n`th is reached by `n` undos.
-    /// Its length is [`EditSession::undo_depth`].
+    /// [`HistoryMut::undo`](crate::edit::HistoryMut::undo) undoes next, the `n`th is reached by `n` undos.
+    /// Its length is [`History::undo_depth`](crate::edit::History::undo_depth).
     ///
     /// ```
     /// # use pdfcer_core::edit::{CommandKind, EditSession};
@@ -296,8 +213,8 @@ impl<'a> Revision<'a> {
     pub fn undo_kinds(self) -> impl ExactSizeIterator<Item = CommandKind> + 'a {
         self.session.core.undo.iter().rev().map(|c| c.kind)
     }
-    /// Every redoable command, newest first, as [`EditSession::undo_kinds`]
-    /// is for undo. Its length is [`EditSession::redo_depth`]; any new edit
+    /// Every redoable command, newest first, as [`Revision::undo_kinds`](crate::edit::Revision::undo_kinds)
+    /// is for undo. Its length is [`Revision::redo_depth`](crate::edit::Revision::redo_depth); any new edit
     /// empties it.
     pub fn redo_kinds(self) -> impl ExactSizeIterator<Item = CommandKind> + 'a {
         self.session.core.redo.iter().rev().map(|c| c.kind)

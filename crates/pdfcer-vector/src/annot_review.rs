@@ -189,7 +189,7 @@ pub struct ReviewStateAdded {
     pub state: ReviewState,
 }
 
-/// What `EditSession::add_replace_text` authored.
+/// What `AnnotationsMut::add_replace_text` authored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReplaceTextAdded {
     /// The `/Caret` — the group's primary, carrying the replacement text.
@@ -292,7 +292,7 @@ pub struct TextAnnotStyleChange {
     pub keys_not_drawn: Vec<String>,
 }
 
-/// What `EditSession::place_page_artwork` placed, and what it decided
+/// What `ImportMut::place_page_artwork` placed, and what it decided
 /// (`Pass 293.0`).
 ///
 /// Every field but the two ids is a disclosure. A stamp placement makes four

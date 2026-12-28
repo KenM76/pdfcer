@@ -1,4 +1,4 @@
-//! [`EditSession::snapshot`]: an independent copy of what a session shows now.
+//! [`Revision::snapshot`](crate::edit::Revision::snapshot): an independent copy of what a session shows now.
 
 use super::{EditSession, Revision};
 

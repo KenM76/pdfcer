@@ -26,7 +26,7 @@ pub struct ImageReplaceOutcome {
     /// replaced image was inline (§8.9.7). It stays in the file: other
     /// placements may draw it, and an incremental save keeps its bytes.
     pub replaced: Option<ObjId>,
-    /// The same facts `EditSession::add_image` reports. The rectangle
+    /// The same facts `ImportMut::add_image` reports. The rectangle
     /// they are measured against is the replaced image's own extent, so
     /// `letterboxed` means the new image does not fill the old one's area.
     pub disclosures: ImageAuthorDisclosures,

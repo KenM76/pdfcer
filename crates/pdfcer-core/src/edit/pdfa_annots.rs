@@ -1,4 +1,4 @@
-//! The annotation step of [`EditSession::convert_to_pdfa`]: annotation
+//! The annotation step of [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut::convert_to_pdfa): annotation
 //! flags and the shape of the appearance dictionary (spec RAG
 //! `pdfa__req__interactive.md` rows IA-1 to IA-10).
 //!

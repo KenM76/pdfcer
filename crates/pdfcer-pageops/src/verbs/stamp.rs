@@ -216,7 +216,7 @@ pub fn write_page_labels(
     Ok(objects)
 }
 
-/// `EditSession::stamp_running_text`.
+/// `PageOpsMut::stamp_running_text`.
 pub fn stamp_running_text<H: SessionHost + ?Sized>(
     host: &mut H,
     stamp: &RunningText,
@@ -261,7 +261,7 @@ pub fn stamp_running_text<H: SessionHost + ?Sized>(
     ))
 }
 
-/// `EditSession::stamp_bates`.
+/// `PageOpsMut::stamp_bates`.
 pub fn stamp_bates<H: SessionHost + ?Sized>(
     host: &mut H,
     stamp: &BatesStamp,
@@ -397,7 +397,7 @@ fn remove_page_labels(
     })
 }
 
-/// `EditSession::remove_bates`.
+/// `PageOpsMut::remove_bates`.
 pub fn remove_bates<H: SessionHost + ?Sized>(
     host: &mut H,
     pages: Option<&[usize]>,

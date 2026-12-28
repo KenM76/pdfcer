@@ -1,6 +1,6 @@
 //! Bates numbering: the label format and where a label sits on a page.
 //!
-//! Pure functions only; `pdfcer_core::edit::EditSession::stamp_bates` writes the
+//! Pure functions only; `pdfcer_core::edit::PageOpsMut::stamp_bates` writes the
 //! stamp. A label is drawn in Helvetica (a standard-14 font, never embedded)
 //! with `WinAnsiEncoding` (ISO 32000-1 §9.6.2.2, Annex D.2), so a label is
 //! limited to characters that encoding has; anything else is refused rather
@@ -151,7 +151,7 @@ impl BatesPosition {
     }
 }
 
-/// A Bates stamping request for `pdfcer_core::edit::EditSession::stamp_bates`.
+/// A Bates stamping request for `pdfcer_core::edit::PageOpsMut::stamp_bates`.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct BatesStamp {
@@ -192,7 +192,7 @@ impl BatesStamp {
     }
 }
 
-/// What `pdfcer_core::edit::EditSession::stamp_bates` did.
+/// What `pdfcer_core::edit::PageOpsMut::stamp_bates` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BatesOutcome {
@@ -410,7 +410,7 @@ fn winansi_char(code: u8) -> char {
         .unwrap_or('\u{FFFD}')
 }
 
-/// What `pdfcer_core::edit::EditSession::remove_bates` took off.
+/// What `pdfcer_core::edit::PageOpsMut::remove_bates` took off.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct BatesRemoval {

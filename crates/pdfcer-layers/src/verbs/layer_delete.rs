@@ -26,7 +26,7 @@ use crate::layers::{Layer, read_layers};
 type Staged = BTreeMap<ObjId, Object>;
 type Load<'a> = &'a dyn Fn(ObjId) -> Option<Object>;
 
-/// Body of `EditSession::delete_layer`.
+/// Body of `LayersMut::delete_layer`.
 ///
 /// # Errors
 ///
@@ -215,7 +215,7 @@ fn joined_labels(layers: &[&Layer]) -> String {
         .join(", ")
 }
 
-/// Body of `EditSession::flatten_layers`.
+/// Body of `LayersMut::flatten_layers`.
 ///
 /// # Errors
 ///
@@ -297,7 +297,7 @@ pub fn flatten_layers<H: SessionHost + ?Sized>(
     Ok(outcome)
 }
 
-/// Body of `EditSession::merge_layers`.
+/// Body of `LayersMut::merge_layers`.
 ///
 /// # Errors
 ///

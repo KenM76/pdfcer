@@ -4,7 +4,7 @@
 //! fonts, no file or network access) and converts the simplified tree into
 //! a Form XObject whose `/BBox` is the SVG's viewport, in SVG pixels
 //! (1 px = 0.75 pt at placement's natural size). The result is a pure value;
-//! `pdfcer_core::edit::EditSession::add_svg` writes it into a document.
+//! `pdfcer_core::edit::ImportMut::add_svg` writes it into a document.
 //!
 //! Carried as vector content: paths, fills, strokes (width, caps, joins,
 //! dashes, miter limit), linear and radial gradients (shading patterns,
@@ -183,7 +183,7 @@ impl SvgImportNotes {
 }
 
 /// An SVG converted to PDF objects, ready for
-/// `pdfcer_core::edit::EditSession::add_svg`.
+/// `pdfcer_core::edit::ImportMut::add_svg`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportedSvg {
     width: f64,

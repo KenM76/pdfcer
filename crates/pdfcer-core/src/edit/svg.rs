@@ -1,46 +1,13 @@
 //! Placing an imported SVG ([`pdfcer_import::svg_import`]) as vector content:
-//! [`EditSession::add_svg`] into the page content, [`EditSession::add_svg_stamp`]
+//! [`ImportMut::add_svg`](crate::edit::ImportMut::add_svg) into the page content, [`EditSession::add_svg_stamp`]
 //! as a `/Stamp` annotation's appearance.
 
 use super::AnnotationsMut;
 use super::{EditError, EditSession, MarkupOptions};
 use pdfcer_import::svg_import::ImportedSvg;
-use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::Rect;
 
-pub use pdfcer_import::verbs::place_svg::PlacedSvg;
-
-impl EditSession {
-    /// Moved: [`ImportMut::add_svg`](crate::edit::ImportMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.import_mut().add_svg(..); forwarder: gui"
-    )]
-    pub fn add_svg(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        svg: &ImportedSvg,
-    ) -> Result<PlacedSvg, EditError> {
-        self.import_mut().add_svg(page_index, rect, svg)
-    }
-
-    /// Moved: [`ImportMut::add_svg_on_layer`](crate::edit::ImportMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.import_mut().add_svg_on_layer(..); forwarder: gui"
-    )]
-    pub fn add_svg_on_layer(
-        &mut self,
-        page_index: usize,
-        rect: Rect,
-        svg: &ImportedSvg,
-        layer: Option<ObjId>,
-    ) -> Result<PlacedSvg, EditError> {
-        self.import_mut()
-            .add_svg_on_layer(page_index, rect, svg, layer)
-    }
-}
+pub use pdfcer_import::PlacedSvg;
 
 fn stamp_svg(
     session: &mut EditSession,
@@ -65,7 +32,7 @@ impl AnnotationsMut<'_> {
     ///
     /// # Errors
     ///
-    /// The [`MarkupOptions`] refusals; then as [`EditSession::add_svg`], except that
+    /// The [`MarkupOptions`] refusals; then as [`ImportMut::add_svg`](crate::edit::ImportMut::add_svg), except that
     /// the gate is the annotation one (`/P` 2 certification permits it).
     pub fn add_svg_stamp(
         &mut self,

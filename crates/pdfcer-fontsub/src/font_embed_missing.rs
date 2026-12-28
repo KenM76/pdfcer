@@ -15,7 +15,7 @@
 //!
 //! Nothing here mutates a document. It produces an [`EmbedPlan`] — a
 //! description of what *would* happen — and
-//! `EditSession::embed_fonts`
+//! `FontsMut::embed_fonts`
 //! executes it through the command log. Rule 4 (fuzzy, never sneaky) requires
 //! the operator to see the consequences first, and a preview that ran
 //! different code from the commit would be a disclosure that could lie.
@@ -1169,7 +1169,7 @@ fn locate<'a>(graph: &DocumentView<'_>, record: &'a FontRecord) -> Located<'a> {
 /// Build the plan for `request` over `inventory`.
 ///
 /// Pure: reads the graph, allocates a plan, changes nothing. The committing
-/// side (`EditSession::embed_fonts`)
+/// side (`FontsMut::embed_fonts`)
 /// calls exactly this function and then executes what it returns, so the
 /// preview and the commit cannot diverge.
 ///

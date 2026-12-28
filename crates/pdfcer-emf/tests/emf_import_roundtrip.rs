@@ -1,6 +1,6 @@
 //! EMF export → EMF import round trip: a page exported by
 //! `emf::export_emf`, imported by `emf_import::import` and placed with
-//! `EditSession::add_emf` over a blank page of the same size, renders like
+//! `ImportMut::add_emf` over a blank page of the same size, renders like
 //! the original page. The importer is the reader under test; the exporter
 //! is the independent writer whose records it must understand.
 

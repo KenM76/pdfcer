@@ -5,7 +5,7 @@
 //! are what is sent, at actual size.
 //!
 //! Each source page is drawn as a form XObject
-//! (`EditSession::place_page_content`), which maps its crop box onto a
+//! (`ImportMut::place_page_content`), which maps its crop box onto a
 //! rectangle without turning it. A page that must turn is therefore placed
 //! upright on a sheet whose media box is turned, and the sheet's `/Rotate`
 //! (ISO 32000-1 §7.7.3.3 Table 30) turns the whole sheet back onto the

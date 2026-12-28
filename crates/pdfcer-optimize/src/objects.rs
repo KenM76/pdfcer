@@ -24,7 +24,7 @@
 //! - object data: see `object_data`;
 //! - form fields, multimedia and 3D models: see [`annots`].
 //! - flatten layers: each layer visible in the default configuration
-//!   (§8.11.4.3) is deleted by `EditSession::delete_layer`, keeping what it
+//!   (§8.11.4.3) is deleted by `LayersMut::delete_layer`, keeping what it
 //!   draws; a hidden one is the `hidden-layer` user-data kind's.
 //!
 //! - search index: the catalog's `/PieceInfo /SearchIndex` (a §14.5 data

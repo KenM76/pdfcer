@@ -111,14 +111,14 @@ pub enum CommandKind {
     SetLinkTarget,
     /// `EditSession::set_link_border`.
     SetLinkBorder,
-    /// A placed image's pixels were replaced by `EditSession::replace_image`
+    /// A placed image's pixels were replaced by `DeskewMut::replace_image`
     /// (pdfcer-gui request G156).
     ReplaceImage,
-    /// A placed image was straightened by `EditSession::deskew_image`
+    /// A placed image was straightened by `DeskewMut::deskew_image`
     /// (pdfcer-gui request G165).
     DeskewImage,
     /// A placed image's samples were enlarged by
-    /// `EditSession::upscale_image` (pdfcer-gui request G198).
+    /// `DeskewMut::upscale_image` (pdfcer-gui request G198).
     UpscaleImage,
     /// One `/Ink` stroke, or one point inside one stroke, was edited and the
     /// annotation's appearance re-baked from the new `/InkList`
@@ -433,22 +433,22 @@ pub enum CommandKind {
     /// `EditSession::remove_metadata` removed metadata items, with the
     /// verbs it ran folded in.
     RemoveMetadata,
-    /// `EditSession::alias_ink` renamed a colorant.
+    /// `OutputMut::alias_ink` renamed a colorant.
     AliasInk,
-    /// `EditSession::spot_to_process` converted spot inks to process.
+    /// `OutputMut::spot_to_process` converted spot inks to process.
     SpotToProcess,
-    /// `EditSession::convert_colours` converted colours to a destination
+    /// `OutputMut::convert_colours` converted colours to a destination
     /// profile.
     ConvertColours,
-    /// `EditSession::convert_to_pdfx` converted the document to a PDF/X
+    /// `PreflightMut::convert_to_pdfx` converted the document to a PDF/X
     /// level and wrote its claim, with the verbs it ran folded in.
     ConvertToPdfx,
-    /// `EditSession::convert_to_pdfa` converted the document to a PDF/A
+    /// `PdfaMut::convert_to_pdfa` converted the document to a PDF/A
     /// level and wrote its claim, with the verbs it ran folded in.
     ConvertToPdfa,
-    /// `EditSession::purge_password_values` — §12.7.4.3 Table 228 bit 14.
+    /// `FormsMut::purge_password_values` — §12.7.4.3 Table 228 bit 14.
     PurgePasswordValues,
-    /// `EditSession::promote_inline_dr_fonts` moved inline `/AcroForm /DR
+    /// `FormsMut::promote_inline_dr_fonts` moved inline `/AcroForm /DR
     /// /Font` entries into indirect objects.
     PromoteInlineDrFonts,
     /// `EditSession::add_validation_material` wrote certificates, CRLs or
@@ -506,7 +506,7 @@ pub enum CommandKind {
         count: usize,
     },
     /// Transparency was flattened on pages
-    /// (`EditSession::flatten_transparency`). One undo entry.
+    /// (`OutputMut::flatten_transparency`). One undo entry.
     FlattenTransparency {
         /// How many pages were rewritten.
         pages: usize,
@@ -605,21 +605,21 @@ pub enum CommandKind {
     /// provenance, tagged-untagged, inheritance-safe resources) is returned by
     /// that method, not carried on the command.
     AddText,
-    /// One Bates numbering run (`EditSession::stamp_bates`): a shared
+    /// One Bates numbering run (`PageOpsMut::stamp_bates`): a shared
     /// font and `q` stream plus one label stream per stamped page.
     StampBates,
-    /// One Bates removal (`EditSession::remove_bates`): the stamped pages'
+    /// One Bates removal (`PageOpsMut::remove_bates`): the stamped pages'
     /// `/Contents` and `/Resources` restored without the labels.
     RemoveBates,
-    /// One header or footer (`EditSession::stamp_running_text`): a shared
+    /// One header or footer (`PageOpsMut::stamp_running_text`): a shared
     /// font and `q` stream plus one line stream per stamped page.
     StampRunningText,
-    /// One printer's-marks pass (`EditSession::add_printer_marks`): a
+    /// One printer's-marks pass (`PageOpsMut::add_printer_marks`): a
     /// shared font and colour space, then per page new boxes and a clip and
     /// marks stream around the untouched content.
     AddPrinterMarks,
     /// One clear of a printed copy's pages
-    /// (`EditSession::clear_page_content`): every page's `/Contents`
+    /// (`PageOpsMut::clear_page_content`): every page's `/Contents`
     /// removed and the rejected annotations unlinked from `/Annots`.
     ClearPageContent,
     /// One plain-text IMPORT: `pages` blank pages were created and the text was
@@ -645,7 +645,7 @@ pub enum CommandKind {
     },
     /// An invisible OCR text layer (ISO 32000-1 §9.3.6 Table 106 rendering
     /// mode 3) was written onto one **or more** pages by
-    /// `EditSession::add_ocr_layer`: a content stream and a Standard-14 font
+    /// `TextEditsMut::add_ocr_layer`: a content stream and a Standard-14 font
     /// per page, plus each page's rewritten dictionary.
     ///
     /// **One command for the whole run, however many pages.** Recognising
@@ -655,11 +655,11 @@ pub enum CommandKind {
     /// byte-identically.
     AddOcrLayer,
     /// One OCR layer pdfcer wrote was taken off its page by
-    /// `EditSession::remove_ocr_layer`: the page dictionary rewritten, the
+    /// `TextEditsMut::remove_ocr_layer`: the page dictionary rewritten, the
     /// layer's stream and font freed where nothing else references them.
     RemoveOcrLayer,
     /// A shared form XObject was cloned and **this page's** reference(s)
-    /// re-pointed at the copy, by `EditSession::unshare_form` — the
+    /// re-pointed at the copy, by `ObjectsMut::unshare_form` — the
     /// "option" half of decision 076's edit-in-place default.
     ///
     /// Two objects change: the new copy, and the page dictionary (whose
@@ -851,37 +851,37 @@ pub enum CommandKind {
         /// The resulting default visibility.
         visible: bool,
     },
-    /// A layer's properties were edited (`EditSession::set_layer_properties`,
+    /// A layer's properties were edited (`LayersMut::set_layer_properties`,
     /// §8.11.2.1 Table 98, §8.11.4.3 Table 101) — ONE undo entry.
     SetLayerProperties {
         /// The optional content group that was edited.
         layer: ObjId,
     },
-    /// A layer was created (`EditSession::add_layer`, §8.11.2) — ONE undo
+    /// A layer was created (`LayersMut::add_layer`, §8.11.2) — ONE undo
     /// entry.
     AddLayer {
         /// The new optional content group.
         layer: ObjId,
     },
-    /// A layer was deleted (`EditSession::delete_layer`, §8.11) — ONE undo
+    /// A layer was deleted (`LayersMut::delete_layer`, §8.11) — ONE undo
     /// entry covering the configuration, resources and every rewritten
     /// content stream.
     DeleteLayer {
         /// The optional content group that was deleted.
         layer: ObjId,
     },
-    /// Layers were merged into another (`EditSession::merge_layers`,
+    /// Layers were merged into another (`LayersMut::merge_layers`,
     /// §8.11) — ONE undo entry covering the configuration, the resource
     /// bindings, annotations, XObjects and membership dictionaries.
     MergeLayers {
         /// The optional content group the others were merged into.
         target: ObjId,
     },
-    /// Every layer was flattened into the page (`EditSession::flatten_layers`,
+    /// Every layer was flattened into the page (`LayersMut::flatten_layers`,
     /// §8.11) — ONE undo entry.
     FlattenLayers,
     /// The layer panel's arrangement was edited — a folder added, renamed or
-    /// removed, or an entry moved (`EditSession::add_layer_folder` and its
+    /// removed, or an entry moved (`LayersMut::add_layer_folder` and its
     /// siblings, §8.11.4.3 Table 101 `/Order`) — ONE undo entry.
     EditLayerOrder,
     /// An annotation was put on a layer or taken off one
@@ -892,7 +892,7 @@ pub enum CommandKind {
         annot: ObjId,
     },
     /// Page objects were put on a layer or taken off every layer
-    /// (`EditSession::set_objects_layer`, `/OC` marked content,
+    /// (`LayersMut::set_objects_layer`, `/OC` marked content,
     /// §8.11.3.2) — ONE undo entry covering the content stream and the
     /// resource binding.
     SetObjectsLayer {
@@ -936,21 +936,21 @@ pub enum CommandKind {
     SetObjectPaint,
     /// `EditSession::set_object_stroke_style`.
     SetObjectStrokeStyle,
-    /// `EditSession::fix_hairlines`.
+    /// `PreflightMut::fix_hairlines`.
     FixHairlines,
-    /// `EditSession::set_document_language`.
+    /// `OutputMut::set_document_language`.
     SetDocumentLanguage,
-    /// `EditSession::set_display_doc_title`.
+    /// `OutputMut::set_display_doc_title`.
     SetDisplayDocTitle,
-    /// `EditSession::mark_untagged_as_artifacts`.
+    /// `PreflightMut::mark_untagged_as_artifacts`.
     MarkUntaggedAsArtifacts,
-    /// `EditSession::set_pdfua_tab_order`.
+    /// `OutputMut::set_pdfua_tab_order`.
     SetPdfuaTabOrder,
-    /// `EditSession::write_pdfua_identification`.
+    /// `OutputMut::write_pdfua_identification`.
     WritePdfuaIdentification,
-    /// `EditSession::fix_pdfua`.
+    /// `PreflightMut::fix_pdfua`.
     FixPdfua,
-    /// `EditSession::apply_fixup` and `EditSession::apply_profile_fixups`.
+    /// `PreflightMut::apply_fixup` and `PreflightMut::apply_profile_fixups`.
     ApplyFixup,
     /// `EditSession::restack_objects`.
     RestackObjects,
@@ -1069,17 +1069,17 @@ pub enum CommandKind {
     /// (§7.8.2) and the originals stay byte-verbatim.
     AddImage,
     /// An SVG drawing was placed in a page's content as a Form XObject
-    /// (`EditSession::add_svg`): the form and its resources, a new content
+    /// (`ImportMut::add_svg`): the form and its resources, a new content
     /// stream appended to `/Contents`, and the page's `/Resources`, as one
     /// entry. Additive like [`Self::AddImage`].
     AddSvg,
     /// An EMF picture was placed in a page's content as a Form XObject
-    /// (`EditSession::add_emf`): the form, its images, a new content
+    /// (`ImportMut::add_emf`): the form, its images, a new content
     /// stream appended to `/Contents`, and the page's `/Resources`, as one
     /// entry. Additive like [`Self::AddImage`].
     AddEmf,
     /// A page of another document was placed in a page's content as a Form
-    /// XObject (`EditSession::place_page_content`): the form and its
+    /// XObject (`ImportMut::place_page_content`): the form and its
     /// imported resources, a new content stream appended to `/Contents`, and
     /// the page's `/Resources`, as one entry. Additive like
     /// [`Self::AddImage`].
@@ -1088,7 +1088,7 @@ pub enum CommandKind {
     /// `/FontFile*` entry struck from each descriptor, `/CIDSet` and
     /// `/CharSet` struck with it, the §9.6.4 subset tag dropped from
     /// `/BaseFont` and `/FontName` together, and the program streams freed
-    /// — all as ONE undo entry. See `EditSession::unembed_fonts`.
+    /// — all as ONE undo entry. See `FontsMut::unembed_fonts`.
     ///
     /// SUBTRACTIVE, and the first destructive operation pdfcer performs on a
     /// font. One entry however many fonts, for the same reason
@@ -1109,7 +1109,7 @@ pub enum CommandKind {
     /// standard-14 font that §9.6.2.2 let omit them — a synthesised
     /// `/FontDescriptor`, `/Widths`, `/FirstChar`, `/LastChar` and
     /// `/Encoding`, all as ONE undo entry. See
-    /// `EditSession::embed_fonts`.
+    /// `FontsMut::embed_fonts`.
     ///
     /// ADDITIVE, and the constructive mirror of [`Self::UnembedFonts`]. One
     /// entry however many fonts, for the same reason: "embed every font that
@@ -1125,7 +1125,7 @@ pub enum CommandKind {
     /// A hand-edited export was compiled back into the session
     /// (`EditSession::import_editable`).
     ImportEditable,
-    /// `EditSession::apply_optimize` rewrote streams as an optimize plan
+    /// `OptimizeMut::apply_optimize` rewrote streams as an optimize plan
     /// chose (decision 191). One entry for the whole plan.
     Optimize {
         /// How many objects the plan rewrote.

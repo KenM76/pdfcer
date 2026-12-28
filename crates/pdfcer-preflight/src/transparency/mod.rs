@@ -1,5 +1,5 @@
 //! Where a page uses transparency (ISO 32000-2 §11), found by a resource
-//! scan, and the types `pdfcer_core::edit::EditSession::flatten_transparency`
+//! scan, and the types `pdfcer_core::edit::OutputMut::flatten_transparency`
 //! takes and reports.
 //!
 //! The scan reads dictionaries only; it never decodes a content stream. A

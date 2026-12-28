@@ -1,4 +1,4 @@
-//! The XFA step of `EditSession::convert_to_pdfa` (spec RAG
+//! The XFA step of `PdfaMut::convert_to_pdfa` (spec RAG
 //! `pdfa__req__interactive.md` IA-13, IA-14, IA-X1; ISO 19005-2/-3 §6.4.2).
 //!
 //! A static or hybrid XFA form's pages and AcroForm fields are the document,

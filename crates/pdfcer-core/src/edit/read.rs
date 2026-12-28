@@ -61,7 +61,7 @@ impl EditSession {
     ///
     /// The returned view must never reach the writer — see
     /// [`DocumentView`]'s own doc comment and decision 018 §10 hazard 1.
-    /// Saving goes through [`EditSession::dirty_set`], which hands the
+    /// Saving goes through [`Revision::dirty_set`](crate::edit::Revision::dirty_set), which hands the
     /// writer the staging buffer under its own contract.
     #[must_use]
     pub fn view(&self) -> DocumentView<'_> {

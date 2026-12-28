@@ -1,5 +1,5 @@
 //! Fuzz target: image rewrites in the optimizer
-//! (`pdfcer_core::edit::EditSession::plan_optimize` / `apply_optimize`).
+//! (`pdfcer_core::edit::OptimizeView::plan_optimize` / `apply_optimize`).
 //!
 //! The first byte picks an image action (downsample, JPEG, grey, bilevel,
 //! palette, PNG-predicted Flate, RunLength, a pixel cap for an image drawn on no
@@ -53,10 +53,15 @@ fuzz_target!(|data: &[u8]| {
     settings.streams = streams;
     settings.structure.merge_duplicates = pick & 0x80 != 0;
     let mut session = EditSession::new(doc);
-    let Ok(plan) = session.plan_optimize(&settings) else {
+    let Ok(plan) = session.output().optimize().plan_optimize(&settings) else {
         return;
     };
-    if session.apply_optimize(&plan).is_ok() {
+    if session
+        .output_mut()
+        .optimize()
+        .apply_optimize(&plan)
+        .is_ok()
+    {
         let _ = session.to_full_bytes(&Default::default());
     }
 });

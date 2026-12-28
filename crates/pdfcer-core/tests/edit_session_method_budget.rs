@@ -1,7 +1,7 @@
-//! `EditSession` keeps exactly 49 non-deprecated inherent methods (decisions
+//! `EditSession` keeps exactly 49 inherent methods (decisions
 //! 236 and 237): every other verb lives on a feature handle. Counted the way
 //! `tools/check-code-structure.py` counts: each `fn` directly inside an
-//! `impl EditSession {` block, minus `#[deprecated]` forwarders.
+//! `impl EditSession {` block.
 
 use std::path::Path;
 
@@ -9,7 +9,6 @@ const BUDGET: usize = 49;
 
 fn count_in(text: &str, found: &mut Vec<String>) {
     let mut indent: Option<String> = None;
-    let mut deprecated = false;
     let mut lines = text.lines();
     while let Some(line) = lines.next() {
         if line.trim_start().starts_with("#[cfg(test)]") {
@@ -28,13 +27,8 @@ fn count_in(text: &str, found: &mut Vec<String>) {
         }
         let body = line.strip_prefix(ind.as_str()).unwrap_or("");
         let trimmed = line.trim_start();
-        if trimmed.starts_with("#[deprecated") {
-            deprecated = true;
-        } else if body.starts_with("    ") && !body.starts_with("     ") && is_fn(trimmed) {
-            if !deprecated {
-                found.push(trimmed.to_owned());
-            }
-            deprecated = false;
+        if body.starts_with("    ") && !body.starts_with("     ") && is_fn(trimmed) {
+            found.push(trimmed.to_owned());
         }
     }
 }

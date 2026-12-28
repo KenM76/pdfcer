@@ -106,7 +106,7 @@ impl Revision<'_> {
     /// An ordinary full rewrite copies object streams verbatim, so the
     /// previous value of an edited compressed object survives inside its old
     /// container. Use this when that value must not survive — after
-    /// [`EditSession::purge_password_values`]. Objects in untouched containers are
+    /// [`FormsMut::purge_password_values`](pdfcer_forms::verbs::form_handle::FormsMut::purge_password_values). Objects in untouched containers are
     /// still copied byte-identical.
     ///
     /// # Errors

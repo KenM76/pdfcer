@@ -1,4 +1,4 @@
-//! [`CommandKind`] by variant NAME for `EditSession::export_history`, so a
+//! [`CommandKind`] by variant NAME for `Revision::export_history`, so a
 //! history written by one build reads in another as long as every kind it
 //! names still exists; a renamed or removed kind is refused by name.
 //!

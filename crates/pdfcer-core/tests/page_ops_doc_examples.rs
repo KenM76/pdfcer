@@ -1,6 +1,5 @@
 //! The `PageOpsMut` doc examples, run against `EditSession` here because
 //! `pdfcer-pageops` cannot depend on `pdfcer-core`.
-#![allow(deprecated)] // examples may reach a forwarder
 
 mod set_media_box {
     use pdfcer_core::edit::{EditSession, MediaBoxEntry};
@@ -30,7 +29,7 @@ mod set_media_box {
         // Back to the original size writes nothing at all: §11.1's
         // net-zero rule, reached without undo.
         session.page_ops_mut().set_media_box(0, was)?;
-        assert!(!session.is_modified());
+        assert!(!session.history().is_modified());
         Ok(())
     }
 }
@@ -57,7 +56,7 @@ mod set_crop_boxes {
         session
             .page_ops_mut()
             .set_crop_boxes(&[0], CropBoxEdit::Reset)?;
-        assert!(!session.is_modified(), "set then reset is net zero");
+        assert!(!session.history().is_modified(), "set then reset is net zero");
         Ok(())
     }
 }
@@ -112,7 +111,7 @@ mod set_page_boxes {
             PageBox::Trim,
             CropBoxEdit::Reset,
         )])?;
-        assert!(!session.is_modified(), "set then reset is net zero");
+        assert!(!session.history().is_modified(), "set then reset is net zero");
         Ok(())
     }
 }
@@ -136,8 +135,8 @@ mod scale_pages {
 
         assert_eq!(report.pages[0].placement.scale, 0.5);
         assert_eq!(session.pages()?[0].media_box.width(), was.width() / 2.0);
-        session.undo();
-        assert!(!session.is_modified());
+        session.history_mut().undo();
+        assert!(!session.history().is_modified());
         Ok(())
     }
 }

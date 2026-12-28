@@ -1,7 +1,7 @@
 //! # `pdfcer-encrypt` -- authoring and removing encryption.
 //!
 //! [`EncryptionSettings`] and [`EncryptError`], and the three save transforms
-//! behind `EditSession::set_encryption`, `set_permissions` and
+//! behind `Output::set_encryption`, `set_permissions` and
 //! `remove_encryption` ([`verbs`]). `pdfcer-core` re-exports the types as
 //! `edit::EncryptionSettings` / `edit::EncryptError`.
 #![forbid(unsafe_code)]
@@ -20,8 +20,8 @@ pub mod verbs;
 
 use pdfcer_model::writer::WriteError;
 
-/// What to encrypt with, for `EditSession::set_encryption` /
-/// `EditSession::set_permissions` (`Pass 5.4`).
+/// What to encrypt with, for `Output::set_encryption` /
+/// `OutputMut::set_permissions` (`Pass 5.4`).
 ///
 /// AES-256 `/R` 6 is the only scheme pdfcer authors (the requester's explicit
 /// ask, W17's `shall not`), so this struct carries no cipher/revision choice —
@@ -100,11 +100,11 @@ impl EncryptionSettings {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum EncryptError {
-    /// `EditSession::set_encryption` on a document that already carries an
+    /// `Output::set_encryption` on a document that already carries an
     /// `/Encrypt` dictionary. Re-encryption is
-    /// `EditSession::remove_encryption` then
-    /// `EditSession::set_encryption`, or
-    /// `EditSession::set_permissions` to re-key in one step.
+    /// `OutputMut::remove_encryption` then
+    /// `Output::set_encryption`, or
+    /// `OutputMut::set_permissions` to re-key in one step.
     #[error(
         "the document is already encrypted; remove encryption first, or use set_permissions to re-key"
     )]

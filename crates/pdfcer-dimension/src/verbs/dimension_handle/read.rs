@@ -150,7 +150,7 @@ impl<'a, H: DimensionHost> Dimensions<'a, H> {
     /// the narrower `*_refusal` shape a shell needs in order to grey a menu
     /// item, with the resulting label and vertex count in it as well.
     /// Shipping both would be two entry points for one question, which is a
-    /// cost paid forever — the same call made when `EditSession::adopt_preview`
+    /// cost paid forever — the same call made when `Forms::adopt_preview`
     /// subsumed the `adopt_refusal` that was asked for.
     ///
     /// # It cannot disagree with the verb

@@ -16,7 +16,7 @@ impl<H: ObjectsHost> ObjectsMut<'_, H> {
     ///
     /// The edit is in place: it changes every place the containing form is
     /// drawn, and the outcome says how many (decision 076;
-    /// [`EditSession::unshare_form`] is the operator's option). Every one of them
+    /// `ObjectsMut::unshare_form` is the operator's option). Every one of them
     /// renders as before.
     ///
     /// # Errors

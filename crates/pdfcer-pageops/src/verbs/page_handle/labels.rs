@@ -11,7 +11,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// lexicographic order, and a conforming reader may binary-search it.
     ///
     /// The category name is the file's `/Info` `/Title`; set it with
-    /// [`EditSession::set_info_field`]. The two are separate verbs because
+    /// `OutputMut::set_info_field`. The two are separate verbs because
     /// `/Title` is an ordinary metadata edit that this one has no business
     /// owning.
     ///

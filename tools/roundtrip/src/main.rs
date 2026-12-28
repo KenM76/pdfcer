@@ -684,13 +684,14 @@ fn check_mutation(doc: &Document, source: &[u8], stats: &mut Stats) -> Option<Ou
     } else {
         (
             session
+                .output_mut()
                 .set_info_field(InfoField::Title, Some("pdfcer round-trip probe"))
                 .is_err(),
             None,
             None,
         )
     };
-    if refused || !session.is_modified() {
+    if refused || !session.history().is_modified() {
         // A named refusal (a page object that is not a dictionary) or a
         // document with nothing editable. Outside this gate's
         // denominator; counted so the percentage stays honest.
@@ -771,7 +772,7 @@ fn check_mutation(doc: &Document, source: &[u8], stats: &mut Stats) -> Option<Ou
 
     // Check 3: THE contract. Undo everything, save, and the result must
     // be the input file, byte for byte (ARCHITECTURE.md §11.1).
-    while session.undo().is_some() {}
+    while session.history_mut().undo().is_some() {}
     match session.to_incremental_bytes(&opts) {
         Ok((undone, _)) if undone == source => {
             stats.undo_byte_identical += 1;

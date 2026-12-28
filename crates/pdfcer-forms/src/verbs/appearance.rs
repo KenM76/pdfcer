@@ -140,7 +140,7 @@ fn attach_ap(
 ///
 /// The single §12.7.3.3 appearance engine (R49) — shared by
 /// `EditSession::fill_text_field`, `EditSession::set_choice_value`,
-/// `EditSession::regenerate_appearances`, and form-data import — so
+/// `FormsMut::regenerate_appearances`, and form-data import — so
 /// every path that authors a widget appearance authors it identically.
 #[allow(clippy::too_many_arguments)]
 pub fn regen_field_appearance(

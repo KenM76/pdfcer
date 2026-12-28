@@ -5,63 +5,6 @@ use super::{EditError, EditSession, InfoEditOutcome, InfoEntry, InfoField, XmpSy
 use pdfcer_metadata::verbs::{self};
 use pdfcer_model::object::ObjId;
 
-impl EditSession {
-    /// Deprecated: use `session.output_mut().set_info_field(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().set_info_field(..); forwarder: gui"
-    )]
-    pub fn set_info_field(
-        &mut self,
-        field: InfoField,
-        value: Option<&str>,
-    ) -> Result<InfoEditOutcome, EditError> {
-        self.output_mut().set_info_field(field, value)
-    }
-
-    /// Deprecated: use `session.output_mut().set_info_entry(..)`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.output_mut().set_info_entry(..); forwarder: gui"
-    )]
-    pub fn set_info_entry(
-        &mut self,
-        key: &[u8],
-        value: Option<&str>,
-    ) -> Result<InfoEditOutcome, EditError> {
-        self.output_mut().set_info_entry(key, value)
-    }
-
-    /// Deprecated: use `session.revision().info_entries()`.
-    #[must_use]
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.revision().info_entries(); forwarder: gui"
-    )]
-    pub fn info_entries(&self) -> Vec<InfoEntry> {
-        self.revision().info_entries()
-    }
-
-    /// Moved: `session.settings_mut().set_xmp_sync(..)`.
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.settings_mut().set_xmp_sync(..); forwarder: gui"
-    )]
-    pub const fn set_xmp_sync(&mut self, options: XmpSyncOptions) {
-        self.settings_mut().set_xmp_sync(options)
-    }
-
-    /// Moved: `session.settings().xmp_sync()`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.settings().xmp_sync(); forwarder: gui"
-    )]
-    pub const fn xmp_sync(&self) -> XmpSyncOptions {
-        self.settings().xmp_sync()
-    }
-}
-
 /// The `/Info` object id from the **working** trailer, so a
 /// just-created dictionary is visible immediately.
 pub(super) fn info_id(session: &EditSession) -> Option<ObjId> {

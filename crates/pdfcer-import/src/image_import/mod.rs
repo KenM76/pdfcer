@@ -3,7 +3,7 @@
 //! The **write** direction of `pdfcer_image_codec`. That module reads image
 //! XObjects *out of* a document so `pdfcer-render` can paint them; this one
 //! builds an image XObject *from* an external raster file so
-//! `pdfcer_core::edit::EditSession::add_image` can place
+//! `pdfcer_core::edit::ImportMut::add_image` can place
 //! it on a page. The two never share code, because they are not inverses:
 //! decoding must tolerate every producer's output, and importing must emit
 //! exactly one shape that pdfcer chose.
@@ -1023,7 +1023,7 @@ pub struct ImportNotes {
     pub bmp_pixel_offset_repaired: Option<(u32, u32)>,
     /// The image uses a feature that requires a PDF version newer than 1.0,
     /// with the version it requires. Compared against the document's own
-    /// header by `pdfcer_core::edit::EditSession::add_image`.
+    /// header by `pdfcer_core::edit::ImportMut::add_image`.
     pub requires_pdf_version: Option<PdfFeature>,
     /// Where the resolution in [`ImportedImage::dpi`] came from.
     pub dpi_source: DpiSource,
@@ -1226,7 +1226,7 @@ impl PdfFeature {
 /// dictionary values a PDF image XObject needs.
 ///
 /// Produced by [`import`] and consumed by
-/// `pdfcer_core::edit::EditSession::add_image`. The two
+/// `pdfcer_core::edit::ImportMut::add_image`. The two
 /// steps are separate on purpose: this one is pure and fallible, touches no
 /// document, and yields every disclosure — so a front end can show the
 /// operator what will happen *before* the document changes.

@@ -1,4 +1,4 @@
-//! `EditSession::purge_password_values` and the decomposing full save,
+//! `FormsMut::purge_password_values` and the decomposing full save,
 //! against stored-password fixtures like `pdfcer_attach::password_history`'s.
 
 #![allow(

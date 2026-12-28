@@ -1,5 +1,5 @@
 //! `to-pdfa`: convert a document to one PDF/A level and claim it only when
-//! the converted file validates (`EditSession::convert_to_pdfa`).
+//! the converted file validates (`PdfaMut::convert_to_pdfa`).
 
 use super::*;
 

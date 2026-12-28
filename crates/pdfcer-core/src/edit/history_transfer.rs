@@ -1,5 +1,5 @@
 //! Moving an edit session, undo history included, to another process:
-//! [`EditSession::export_history`] and [`EditSession::import_history`]
+//! [`Revision::export_history`](crate::edit::Revision::export_history) and [`RevisionMut::import_history`](crate::edit::RevisionMut::import_history)
 //! (pdfcer-gui request G184).
 //!
 //! The export is the session's overlay — every touched object's current
@@ -10,7 +10,7 @@
 //! staging bytes the export carries, so the base must be byte-identical.
 //!
 //! Format: `PDFCERHIST` magic, a version, the base length and digest, then the
-//! fields in [`EditSession::export_history`]'s order (see `history_codec`).
+//! fields in [`Revision::export_history`](crate::edit::Revision::export_history)'s order (see `history_codec`).
 
 use sha2::{Digest, Sha256};
 

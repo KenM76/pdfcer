@@ -1,7 +1,6 @@
 //! Whether this session's saves may keep an RC4 document's encryption
 //! (decision 190).
 
-use super::EditSession;
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::document::EncryptedRefusal;
 use pdfcer_model::writer::Rc4Append;
@@ -86,43 +85,3 @@ impl super::Output<'_> {
     }
 }
 
-impl EditSession {
-    /// Moved: `session.output_mut().set_rc4_append(..)`.
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output_mut().set_rc4_append(..); forwarder: gui"
-    )]
-    pub fn set_rc4_append(&mut self, policy: Rc4Append) {
-        self.output_mut().set_rc4_append(policy);
-    }
-
-    /// Moved: `session.output().rc4_append()`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output().rc4_append(); forwarder: gui"
-    )]
-    pub fn rc4_append(&self) -> Option<Rc4Append> {
-        self.output().rc4_append()
-    }
-
-    /// Moved: `session.output().encryption_refusal(..)`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output().encryption_refusal(..); forwarder: gui"
-    )]
-    pub fn encryption_refusal(&self, bits: &[PermissionBit]) -> Option<EncryptedRefusal> {
-        self.output().encryption_refusal(bits)
-    }
-
-    /// Moved: `session.output().encryption_refusal_cause()`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.output().encryption_refusal_cause(); forwarder: gui"
-    )]
-    pub fn encryption_refusal_cause(&self) -> Option<EncryptedRefusal> {
-        self.output().encryption_refusal_cause()
-    }
-}

@@ -51,7 +51,7 @@
 //! a `/DCTDecode` result is always 8 bits per component (Table 89), and a
 //! non-empty image always has non-zero dimensions. An inconsistent
 //! `ImportedImage` is a bug even when nothing panicked, because
-//! `EditSession::add_image` writes those fields into a dictionary that
+//! `ImportMut::add_image` writes those fields into a dictionary that
 //! describes bytes it does not re-check.
 //!
 //! ## The cost gate, and why it is not a weakening

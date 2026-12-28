@@ -18,7 +18,7 @@ impl<H: NodeHost> NodesMut<'_, H> {
     ///
     /// A form is one set of bytes and may be drawn many times. This edit
     /// changed all of them, and the outcome says how many. That is the
-    /// disclosure decision 076 requires; `EditSession::unshare_form` is the option
+    /// disclosure decision 076 requires; `ObjectsMut::unshare_form` is the option
     /// beside it, not a precondition.
     ///
     /// # Errors

@@ -1,4 +1,4 @@
-//! EMF import (`emf_import::import`) and placement (`EditSession::add_emf`,
+//! EMF import (`emf_import::import`) and placement (`ImportMut::add_emf`,
 //! `add_emf_stamp`): what is written, what is disclosed, what is refused.
 //! Every fixture is built here, record by record, from [MS-EMF]. The
 //! export → import pixel round trip lives in

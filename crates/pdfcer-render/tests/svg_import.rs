@@ -1,4 +1,4 @@
-//! SVG import parity: an SVG placed with `EditSession::add_svg`, saved,
+//! SVG import parity: an SVG placed with `ImportMut::add_svg`, saved,
 //! reopened and rendered by pdfcer must match resvg's raster of the same
 //! SVG. resvg is the oracle because it consumes the very `usvg` tree the
 //! importer reads, so a mismatch is the importer's translation, not a

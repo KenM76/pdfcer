@@ -18,63 +18,6 @@ impl EditSession {
         SessionGraph { session: self }
     }
 
-    /// Deprecated: use `session.annotations_mut().add_replace_text(..)`.
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.annotations_mut().add_replace_text(..); forwarder: gui"
-    )]
-    pub fn add_replace_text(
-        &mut self,
-        page_index: usize,
-        caret: &CaretSpec,
-        struck: &[annot_author::Quad],
-        options: &MarkupOptions,
-    ) -> Result<ReplaceTextAdded, EditError> {
-        self.annotations_mut()
-            .add_replace_text(page_index, caret, struck, options)
-    }
-
-    /// Deprecated: use `session.forms().reset_preview(..)`.
-    #[must_use]
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms().reset_preview(..); forwarder: gui"
-    )]
-    pub fn reset_preview(&self, only: Option<&[String]>) -> Vec<ResetPreviewRow> {
-        self.forms().reset_preview(only)
-    }
-
-    /// Deprecated: use `session.forms_mut().purge_password_values(..)`.
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms_mut().purge_password_values(..); forwarder: gui"
-    )]
-    pub fn purge_password_values(&mut self) -> Result<PasswordPurgeOutcome, EditError> {
-        self.forms_mut().purge_password_values()
-    }
-
-    /// Deprecated: use `session.forms_mut().regenerate_appearances(..)`.
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms_mut().regenerate_appearances(..); forwarder: gui"
-    )]
-    pub fn regenerate_appearances(&mut self) -> Result<RegenOutcome, EditError> {
-        self.forms_mut().regenerate_appearances()
-    }
-
-    /// Deprecated: use `session.forms().adopt_preview(..)`.
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.forms().adopt_preview(..); forwarder: gui"
-    )]
-    pub fn adopt_preview(
-        &self,
-        widget: ObjId,
-        name: Option<&str>,
-    ) -> Result<AdoptOutcome, EditError> {
-        self.forms().adopt_preview(widget, name)
-    }
-
     /// The longest ce-dimension text override
     /// [`crate::edit::DimensionsMut::set_dimension_label`] accepts, in characters (`Pass 175.0`).
     ///
@@ -199,7 +142,7 @@ pub(super) fn delegated_route_for(
 ///
 /// The counter is **not** rewound on undo — §7.5.4/§7.5.7 never reuse
 /// a number, so a skipped one is harmless, and rewinding would risk a
-/// collision with a redo. Matches [`EditSession::set_info_field`].
+/// collision with a redo. Matches [`OutputMut::set_info_field`](crate::edit::OutputMut::set_info_field).
 pub(super) fn alloc_number(session: &mut EditSession) -> Result<u32, EditError> {
     session
         .core
@@ -239,7 +182,7 @@ pub(super) fn import_value(
     )?)
 }
 
-/// The shared body of [`EditSession::adopt_widget`] and [`EditSession::adopt_preview`]
+/// The shared body of [`EditSession::adopt_widget`] and [`Forms::adopt_preview`](crate::edit::Forms::adopt_preview)
 /// — every guard, the resolved outcome, and the writes that would land.
 ///
 /// Read-only and side-effect-free. Splitting it out is what makes the

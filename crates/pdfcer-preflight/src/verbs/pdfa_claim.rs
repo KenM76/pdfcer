@@ -1,4 +1,4 @@
-//! The writes `EditSession::convert_to_pdfa` owns: the `/GTS_PDFA1`
+//! The writes `PdfaMut::convert_to_pdfa` owns: the `/GTS_PDFA1`
 //! output intent, the file identifier, and the claim in Info and XMP.
 
 use super::pdfx_claim::{DC_NS, PDF_NS, SKELETON, XMP_NS, dates, name, text_object};

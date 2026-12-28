@@ -15,7 +15,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// text — the same quads a shell passes to `add_markup` when it creates
     /// a markup from a character selection, so a re-span from a new
     /// character span is "compute the span's quads, pass them here". They
-    /// are written in the session's [`crate::edit::EditSession::quad_point_order`].
+    /// are written in the session's `SessionSettings::quad_point_order`.
     ///
     /// `/M` is rewritten only when `modified` is `Some`; pdfcer reads no
     /// clock.

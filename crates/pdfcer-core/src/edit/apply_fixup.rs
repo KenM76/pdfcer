@@ -3,7 +3,6 @@
 //! lives in `pdfcer_preflight::verbs::fixup_plan`.
 
 use super::EditSession;
-use crate::preflight::{Fixup, FixupReport, FixupScope, FixupTools, PreflightReport, Profile};
 pub(super) use pdfcer_preflight::verbs::fixup_plan::Reach;
 
 /// Read-only preflight verbs.
@@ -21,36 +20,6 @@ impl EditSession {
     /// The mutating preflight verbs.
     pub const fn preflight_mut(&mut self) -> PreflightMut<'_> {
         PreflightMut::new(self)
-    }
-
-    /// Moved: [`PreflightMut::apply_fixup`](crate::edit::PreflightMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.preflight_mut().apply_fixup(..); forwarder: gui"
-    )]
-    pub fn apply_fixup(
-        &mut self,
-        fixup: &Fixup,
-        scope: &FixupScope<'_>,
-        tools: &FixupTools<'_>,
-    ) -> FixupReport {
-        self.preflight_mut().apply_fixup(fixup, scope, tools)
-    }
-
-    /// Moved: [`PreflightMut::apply_profile_fixups`](crate::edit::PreflightMut).
-    #[deprecated(
-        since = "0.202.0",
-        note = "use session.preflight_mut().apply_profile_fixups(..); forwarder: gui"
-    )]
-    pub fn apply_profile_fixups(
-        &mut self,
-        profile: &Profile,
-        report: &PreflightReport,
-        tools: &FixupTools<'_>,
-        suggest: bool,
-    ) -> FixupReport {
-        self.preflight_mut()
-            .apply_profile_fixups(profile, report, tools, suggest)
     }
 }
 

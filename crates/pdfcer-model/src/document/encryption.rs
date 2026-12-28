@@ -165,8 +165,8 @@ impl Document {
     /// "remove encryption" needs at the model level — the writer then emits
     /// plaintext because the bytes it re-serialises already are.
     ///
-    /// `Pass 5.4`: used by `pdfcer_core::EditSession::remove_encryption` and
-    /// `pdfcer_core::EditSession::set_permissions` (which re-keys, so it first
+    /// `Pass 5.4`: used by `pdfcer_core::edit::OutputMut::remove_encryption` and
+    /// `pdfcer_core::edit::OutputMut::set_permissions` (which re-keys, so it first
     /// clears the old state, then the writer freshly encrypts).
     #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
     pub fn clear_encryption(&mut self) {

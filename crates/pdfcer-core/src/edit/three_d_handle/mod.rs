@@ -1,5 +1,5 @@
 //! The 3D-model feature handle. Every verb mutates, so there is only
-//! [`ThreeDMut`], reached by [`EditSession::three_d_mut`]; the `_mut` name
+//! [`ThreeDMut`], reached by [`AnnotationsMut::three_d`](crate::edit::AnnotationsMut::three_d); the `_mut` name
 //! leaves `three_d()` free for a read handle.
 
 mod host;
@@ -77,13 +77,3 @@ impl<'a> AnnotationsMut<'a> {
     }
 }
 
-impl EditSession {
-    /// Deprecated: use `session.annotations_mut().three_d()`.
-    #[deprecated(
-        since = "0.203.0",
-        note = "use session.annotations_mut().three_d(); forwarder: gui"
-    )]
-    pub fn three_d_mut(&mut self) -> ThreeDMut<'_> {
-        self.annotations_mut().three_d()
-    }
-}

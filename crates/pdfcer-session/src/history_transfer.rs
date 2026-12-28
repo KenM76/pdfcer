@@ -1,6 +1,6 @@
 //! Moving an edit session, undo history included, to another process
-//! (pdfcer-gui request G184): the codec half of `EditSession::export_history`
-//! and `EditSession::import_history`.
+//! (pdfcer-gui request G184): the codec half of `Revision::export_history`
+//! and `RevisionMut::import_history`.
 //!
 //! The export is the overlay -- every touched object's current value,
 //! deletions, the working trailer, authored stream bytes -- plus the undo and
@@ -24,7 +24,7 @@ use crate::session::SessionCore;
 const MAGIC: &[u8] = b"PDFCERHIST";
 const VERSION: u64 = 1;
 
-/// Why `EditSession::import_history` refused. A refusal changes nothing.
+/// Why `RevisionMut::import_history` refused. A refusal changes nothing.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum HistoryError {
@@ -67,7 +67,7 @@ impl From<Malformed> for HistoryError {
     }
 }
 
-/// What `EditSession::import_history` restored.
+/// What `RevisionMut::import_history` restored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct HistoryImport {

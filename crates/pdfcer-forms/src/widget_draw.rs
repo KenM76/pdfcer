@@ -6,7 +6,7 @@
 //! dynamically at viewing time"; §12.5.2's `/AP` row lets a handler supply
 //! its own appearance for any widget. The obligation is on pixels, not
 //! bytes: [`WidgetAppearances`] lays a widget out exactly as
-//! `pdfcer_core::edit::EditSession::regenerate_appearances` would, and hands the
+//! `pdfcer_core::edit::FormsMut::regenerate_appearances` would, and hands the
 //! result to a renderer. The document is untouched.
 
 // Moved from pdfcer-core unchanged (decision 230); its arithmetic predates

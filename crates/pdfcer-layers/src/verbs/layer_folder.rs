@@ -177,7 +177,7 @@ fn outcome(changed: bool, path: Vec<usize>, follows_layer: bool) -> LayerOrderOu
     }
 }
 
-/// Body of `EditSession::add_layer_folder`.
+/// Body of `LayersMut::add_layer_folder`.
 ///
 /// # Errors
 ///
@@ -216,7 +216,7 @@ pub fn add_layer_folder<H: SessionHost + ?Sized>(
     Ok(outcome(changed, path, follows_layer))
 }
 
-/// Body of `EditSession::rename_layer_folder`.
+/// Body of `LayersMut::rename_layer_folder`.
 ///
 /// # Errors
 ///
@@ -260,7 +260,7 @@ pub fn rename_layer_folder<H: SessionHost + ?Sized>(
     Ok(outcome(changed, at.to_vec(), false))
 }
 
-/// Body of `EditSession::delete_layer_folder`.
+/// Body of `LayersMut::delete_layer_folder`.
 ///
 /// # Errors
 ///
@@ -306,7 +306,7 @@ pub fn delete_layer_folder<H: SessionHost + ?Sized>(
     Ok(outcome(changed, at.to_vec(), follows_layer))
 }
 
-/// Body of `EditSession::move_layer_node`.
+/// Body of `LayersMut::move_layer_node`.
 ///
 /// # Errors
 ///

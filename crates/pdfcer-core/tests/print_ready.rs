@@ -1,4 +1,4 @@
-//! `EditSession::to_print_ready_bytes` (pdfcer-gui request G273). Every claim
+//! `Output::to_print_ready_bytes` (pdfcer-gui request G273). Every claim
 //! is checked on the re-opened copy, from outside the crate.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

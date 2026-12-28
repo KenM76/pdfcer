@@ -12,7 +12,7 @@ impl<H: ObjectsHost> ObjectsMut<'_, H> {
     /// all lie in one invocation of one form, as for
     /// `Self::move_objects_in_form`. The edit is in place: it changes every
     /// place the form is drawn, and [`FormPaintOutcome::reach`] says how many
-    /// (decision 076; [`EditSession::unshare_form`] is the operator's option).
+    /// (decision 076; `ObjectsMut::unshare_form` is the operator's option).
     ///
     /// # Errors
     ///

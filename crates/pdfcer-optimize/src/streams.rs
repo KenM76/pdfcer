@@ -17,7 +17,7 @@ pub const GENERIC: [&[u8]; 6] = [
 ];
 
 /// One planned stream replacement, applied by
-/// `EditSession::apply_optimize`.
+/// `OptimizeMut::apply_optimize`.
 #[derive(Debug, Clone, PartialEq)]
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub struct Rewrite {

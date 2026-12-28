@@ -1,7 +1,7 @@
 //! The OCR-layer session verbs over the session base (decision 230):
 //! guards, per-page planning, the per-page writes and the layer removal.
 //!
-//! Workspace-internal: `pdfcer_core::edit::EditSession::add_ocr_layer` and
+//! Workspace-internal: `pdfcer_core::edit::TextEditsMut::add_ocr_layer` and
 //! `remove_ocr_layer` are one-line delegators onto these, taking any
 //! [`SessionHost`](pdfcer_session::apply::SessionHost) so the wrapper's commit hooks run as they always did.
 //! The one-commit-per-command rule holds: each verb commits exactly once,
@@ -173,7 +173,7 @@ fn write_ocr_images(
     Ok(clones)
 }
 
-/// Workspace-internal body of `EditSession::add_ocr_layer`: one
+/// Workspace-internal body of `TextEditsMut::add_ocr_layer`: one
 /// `AddOcrLayer` command for every page, committed after every refusal.
 ///
 /// # Errors
@@ -219,7 +219,7 @@ pub fn add_ocr_layer<H: SessionHost + ?Sized>(
     Ok(reports)
 }
 
-/// Workspace-internal body of `EditSession::remove_ocr_layer`.
+/// Workspace-internal body of `TextEditsMut::remove_ocr_layer`.
 ///
 /// # Errors
 ///

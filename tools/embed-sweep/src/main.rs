@@ -380,7 +380,7 @@ fn measure(
     }
 
     let mut session = EditSession::new(doc);
-    let plan = session.embed_preview(&request);
+    let plan = session.fonts().embed_preview(&request);
     let blocked = count_blockers(&plan);
     if plan.targets.is_empty() {
         return Outcome::NothingToDo {
@@ -398,7 +398,7 @@ fn measure(
     let targets = plan.targets.len();
     let added = plan.bytes_added_uncompressed();
 
-    if let Err(e) = session.embed_fonts(&request) {
+    if let Err(e) = session.fonts_mut().embed_fonts(&request) {
         return Outcome::ApplyRefused(e.to_string());
     }
     // An INCREMENTAL save, deliberately, and the opposite choice from the

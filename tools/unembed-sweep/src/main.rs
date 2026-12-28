@@ -19,7 +19,7 @@
 //! ```text
 //!   Document::from_bytes(corpus file)
 //!     │
-//!     │  EditSession::unembed_fonts(AllRemovable)
+//!     │  FontsMut::unembed_fonts(AllRemovable)
 //!     ▼
 //!   EditSession  ── to_full_bytes ──►  Vec<u8>      ← the ONLY save mode
 //!                                        │            that reclaims bytes
@@ -255,7 +255,7 @@ fn measure(path: &Path, out_dir: &Path, write_output: bool, rel: &str) -> Outcom
 
     let mut session = EditSession::new(doc);
     let request = UnembedRequest::all_removable();
-    let plan = session.unembed_preview(&request);
+    let plan = session.fonts().unembed_preview(&request);
     let blocked = count_blockers(&plan);
     if plan.targets.is_empty() {
         return Outcome::NothingToDo { blocked };
@@ -264,7 +264,7 @@ fn measure(path: &Path, out_dir: &Path, write_output: bool, rel: &str) -> Outcom
     let reclaim = plan.bytes_reclaimable();
     let target_ids: Vec<_> = plan.targets.iter().map(|t| t.id).collect();
 
-    if let Err(e) = session.unembed_fonts(&request) {
+    if let Err(e) = session.fonts_mut().unembed_fonts(&request) {
         return Outcome::ApplyRefused(e.to_string());
     }
     // A FULL REWRITE, deliberately: it is the only save mode that actually

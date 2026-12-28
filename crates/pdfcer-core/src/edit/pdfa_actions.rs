@@ -1,4 +1,4 @@
-//! The action strip of [`EditSession::convert_to_pdfa`], run by
+//! The action strip of [`PdfaMut::convert_to_pdfa`](crate::edit::PdfaMut::convert_to_pdfa), run by
 //! [`pdfcer_preflight::verbs::pdfa_actions`].
 
 use super::{EditError, EditSession};

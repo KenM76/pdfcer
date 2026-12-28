@@ -523,7 +523,7 @@ impl WidgetEdit {
     /// §12.5.6.19 Table 189).
     ///
     /// The image becomes a form XObject the size of the image in points,
-    /// written by the same image writer as `EditSession::add_image`, so
+    /// written by the same image writer as `ImportMut::add_image`, so
     /// alpha becomes an `/SMask`. The appearance is redrawn with the icon
     /// placed by `/MK /IF`; a button without `/IF` gets Table 247's default
     /// (always scale, proportionally, centred), which pdfcer writes.

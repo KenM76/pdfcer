@@ -1,4 +1,4 @@
-//! Abandoning a gesture of several verbs: [`EditSession::checkpoint`] and
+//! Abandoning a gesture of several verbs: [`Revision::checkpoint`](crate::edit::Revision::checkpoint) and
 //! [`RevisionMut::rollback`], delegating to [`pdfcer_session::checkpoint`].
 
 use super::{Revision, RevisionMut};
@@ -31,7 +31,7 @@ impl RevisionMut<'_> {
     /// The commands pushed since are undone **without** going onto the redo
     /// stack, so Redo cannot re-apply part of an abandoned gesture, and the
     /// redo stack the first of those commands cleared comes back. Commands
-    /// the gesture folded with [`EditSession::coalesce_last`](crate::edit::EditSession::coalesce_last) are undone as one.
+    /// the gesture folded with [`HistoryMut::coalesce_last`](crate::edit::HistoryMut::coalesce_last) are undone as one.
     ///
     /// # Errors
     ///
