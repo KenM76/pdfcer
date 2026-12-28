@@ -109,6 +109,7 @@ mod soft_mask_transfer;
 mod soft_proof;
 mod stray_q_and_text_pen;
 mod stroke_display_hairline;
+mod sub_pixel_dash;
 mod subset_allocated_code;
 mod subset_augment;
 mod subset_post_names;

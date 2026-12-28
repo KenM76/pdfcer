@@ -123,6 +123,7 @@ use crate::device_clip::{FitMask, FitPaint};
 
 mod clip_rect;
 mod coverage;
+mod dash_coverage;
 mod degenerate;
 mod fill_stroke;
 mod shading_record;
@@ -158,6 +159,7 @@ use crate::font::{FontEnvironment, RenderPolicy, StrokeDisplay};
 use crate::gstate::{GStateStack, GraphicsState, LineCap, LineJoin, Mat64, Rgb};
 use crate::image::{self, ImageError, ImageNotes, ImageOrigin};
 use crate::text::{LoadedFont, TextObject};
+use dash_coverage::paint_averaging_dash;
 use pdfcer_image_codec::sampling::{MagnifyFilter, MinifyFilter};
 
 /// Maximum nesting of `Do`-invoked form XObjects (pdfcer policy,
@@ -3770,22 +3772,22 @@ impl<'a> Interpreter<'a> {
             }
 
             // ---- path painting (Table 60) + clipping (Table 61) ----
-            b"S" => self.paint(canvas, false, true, None),
+            b"S" => paint_averaging_dash(self, canvas, false, true, None),
             b"s" => {
                 self.path.close();
-                self.paint(canvas, false, true, None);
+                paint_averaging_dash(self, canvas, false, true, None);
             }
             b"f" | b"F" => self.paint(canvas, true, false, Some(FillRule::Winding)),
             b"f*" => self.paint(canvas, true, false, Some(FillRule::EvenOdd)),
-            b"B" => self.paint(canvas, true, true, Some(FillRule::Winding)),
-            b"B*" => self.paint(canvas, true, true, Some(FillRule::EvenOdd)),
+            b"B" => paint_averaging_dash(self, canvas, true, true, Some(FillRule::Winding)),
+            b"B*" => paint_averaging_dash(self, canvas, true, true, Some(FillRule::EvenOdd)),
             b"b" => {
                 self.path.close();
-                self.paint(canvas, true, true, Some(FillRule::Winding));
+                paint_averaging_dash(self, canvas, true, true, Some(FillRule::Winding));
             }
             b"b*" => {
                 self.path.close();
-                self.paint(canvas, true, true, Some(FillRule::EvenOdd));
+                paint_averaging_dash(self, canvas, true, true, Some(FillRule::EvenOdd));
             }
             b"n" => self.paint(canvas, false, false, None),
             b"W" => self.pending_clip = Some(FillRule::Winding),
