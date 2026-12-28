@@ -156,6 +156,7 @@ use crate::mask::{self, AlphaPlane};
 mod fast_texels;
 mod fine_mask;
 mod side_planes;
+mod tint_hash;
 
 /// Where an image came from, which decides §8.9.7's stricter rules.
 ///
@@ -2298,7 +2299,7 @@ struct TintCache {
     /// it is per **distinct tuple** exactly as the sRGB answer has always
     /// been. Measured on the five-colorant `DeviceN` patch that opened the
     /// Pass: 292 distinct tuples behind 25,870 texels.
-    seen: std::collections::HashMap<u64, (Rgb, Option<[f32; 4]>)>,
+    seen: std::collections::HashMap<u64, (Rgb, Option<[f32; 4]>), tint_hash::TintHash>,
     /// Bits per component, for packing the key.
     bits: u32,
     /// How many components participate in the key.
@@ -2318,7 +2319,7 @@ impl TintCache {
     fn new(bits: u32, components: usize) -> Self {
         let packable = components > 0 && bits > 0 && (components as u32).saturating_mul(bits) <= 64;
         Self {
-            seen: std::collections::HashMap::new(),
+            seen: std::collections::HashMap::with_hasher(tint_hash::TintHash::new()),
             bits,
             components,
             packable,
@@ -2350,14 +2351,10 @@ impl TintCache {
         comps: &[f32],
     ) -> (Rgb, Option<[f32; 4]>) {
         match self.key(raw) {
-            Some(k) => {
-                if let Some(hit) = self.seen.get(&k) {
-                    return *hit;
-                }
-                let both = Self::convert(space, intent, comps, &mut self.diag);
-                self.seen.insert(k, both);
-                both
-            }
+            Some(k) => *self
+                .seen
+                .entry(k)
+                .or_insert_with(|| Self::convert(space, intent, comps, &mut self.diag)),
             None => Self::convert(space, intent, comps, &mut self.diag),
         }
     }
