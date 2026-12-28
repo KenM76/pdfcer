@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2038th filing) — `Pass 966.0`-`966.2` SHIPPED (merge `cd730ae6`); `966.3` OPEN; `Pass 966.4` filed
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- `966.0` (`7b6a1f284e4b6f2ee439eb47d9131f8ef48ab378`): identical repeated paint checked once, skipped once it no longer changes the canvas; exact. Deviation from the filed criterion: a translucent run that keeps changing the canvas is still painted in full (no cached-coverage compositing). `966.1` + `966.2` (`e8fece1f6e847070291585a7c675619741942466`): paints past the first ceiling draw without anti-aliasing up to 2x it, only beyond that is content left out, disclosed via Diagnostics `content_approximated` and a stderr note (CLI `render-page`, arena adapter); an over-budget glyph draws as a hollow `.notdef` box (the substitute-face route was not reachable for embedded fonts). Merged `cd730ae6`; unreleased, not pushed.
+- Results: A/B 426 files / 467 pages, 0 differing; `trazos_tenues` 2.38 s -> 0.05 s with nothing left out; cost up to ~2x on synthetic hostile files (6.0 -> 10.8 s at 1200 px). Tests: render 559 + 749 + 41 doctests; cli 138 + 1,239. Clippy, rustfmt clean; core-ceiling 4678/4678.
+- `966.3` stays OPEN with a plan (count refused buffers, re-render in bands as `replan_for_spots` does); the silent skip of a refused buffer is a disclosure gap to close there.
+- `Pass 966.4` filed, in flight in worktree `p967` (Ken, 2026-12-28): everyday-page speed; arena medians pdfcer 0.204.0 page turn 26 ms vs MuPDF 4, open 26 vs 11, 4x zoom 83 vs 21. Next free Pass `966.5`, decision `238`.
+- Edited: `ROADMAP.md`, `FEATURES.md` (shipped row ticked core + cli; two new Planned rows), `NEXT_SESSION.md`, this log.
+
+**For next session:** land `966.4` from `p967`; then `966.3`; `965.1`-`965.5` remain owed.
+
 ## 2026-12-28 (2037th filing) — `Pass 966.0`-`966.3` filed (degrade, don't cut off); core-ceiling gate `7755a576`
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
