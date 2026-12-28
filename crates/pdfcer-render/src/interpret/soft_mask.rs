@@ -7,19 +7,24 @@ use std::sync::Arc;
 use pdfcer_function::function::PdfFunction;
 use pdfcer_model::content::ContentChunks;
 use pdfcer_model::graph::ObjectGraph;
-use pdfcer_model::object::{Dict, Object};
+use pdfcer_model::object::{Dict, ObjId, Object};
 use tiny_skia::{FillRule, Mask, PathBuilder, Pixmap};
 
-use super::{Diagnostics, Interpreter, intersect_clip, matrix_entry64, rect_entry, run_nested};
+use super::{
+    Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, intersect_clip, matrix_entry64, rect_entry,
+    run_nested,
+};
 use crate::canvas::Canvas;
 use crate::color::ColorSpace;
 use crate::compositor::BlendSpace;
 use crate::display_list::Op;
 use crate::gstate::{GraphicsState, Rgb};
+use crate::mask_memo::MaskKey;
 use crate::mask_source::{MaskSource, transfer_table};
+use crate::page_budget::Refusal;
 
 /// A built soft mask, and on an export recording what it was built from.
-pub(super) type BuiltMask = (Mask, Option<Arc<MaskSource>>);
+pub(super) type BuiltMask = crate::mask_memo::Built;
 
 /// The mask group's `/Group /CS`, resolved once for its blending space and
 /// its `/BC`.
@@ -44,6 +49,7 @@ impl GroupCs {
 
 /// The mask group's stream, read once for both runs of it.
 struct MaskGroup<'g> {
+    id: Option<ObjId>,
     dict: &'g Dict,
     raw: &'g [u8],
     resources: &'g Dict,
@@ -82,6 +88,10 @@ impl Interpreter<'_> {
             Object::Name(n) if n.as_bytes() == b"Alpha" => false,
             _ => return None,
         };
+        let id = sm.get(b"G")?.as_reference();
+        if self.mask_recursion_refused(id) {
+            return None;
+        }
         let transfer = self.mask_transfer(sm);
         let Object::Stream(stream) = doc.resolve(sm.get(b"G")?) else {
             return None;
@@ -93,12 +103,20 @@ impl Interpreter<'_> {
         let resources = self.mask_resources(&g_dict);
         let cs = self.mask_group_cs(&g_dict, resources);
         let backdrop = luminosity.then(|| self.soft_mask_backdrop(&cs, sm));
+        let key = self.mask_key(id, sm, resources, canvas);
+        if let Some(built) = key.as_ref().and_then(|k| self.budget.masks.get(k)) {
+            return Some(built);
+        }
         let group = MaskGroup {
+            id,
             dict: &g_dict,
             raw,
             resources,
             space: cs.blend_space(),
         };
+        if self.mask_buffer_refused(canvas) {
+            return None;
+        }
         let mut buf = Pixmap::new(canvas.width(), canvas.height())?;
         // The `/BBox` clip is built on the buffer's own canvas: on a
         // recording canvas it would become a clip definition the buffer's
@@ -119,7 +137,64 @@ impl Interpreter<'_> {
                 subtractive: group.space == BlendSpace::Subtractive,
             })
         });
-        Some((mask, source))
+        let built = (mask, source);
+        if let Some(key) = key {
+            self.budget.masks.insert(key, &built);
+        }
+        Some(built)
+    }
+
+    /// Whether the mask group `id` is refused for nesting: past
+    /// [`MAX_XOBJECT_DEPTH`], or already running (a mask whose group sets
+    /// that same mask), counted as a form overflow is.
+    fn mask_recursion_refused(&mut self, id: Option<ObjId>) -> bool {
+        let note: &[u8] = if self.depth >= MAX_XOBJECT_DEPTH {
+            b"gs /SMask (mask group nesting past MAX_XOBJECT_DEPTH)"
+        } else if id.is_some_and(|id| self.active.contains(&id)) {
+            b"gs /SMask (mask group sets its own mask - cycle)"
+        } else {
+            return false;
+        };
+        self.diag.xobject_depth_overflows += 1;
+        self.diag.note(note);
+        true
+    }
+
+    /// Charge the mask buffer's pixels to the page's coverage ceiling, so
+    /// mask builds that each paint little still cost what they allocate
+    /// and composite. `true` (counted) once the ceiling is spent.
+    fn mask_buffer_refused(&mut self, canvas: &Canvas<'_>) -> bool {
+        let pixels = u64::from(canvas.width()) * u64::from(canvas.height());
+        if self.budget.cover(pixels, pixels) {
+            return false;
+        }
+        self.diag.content_truncated += 1;
+        self.diag.note(Refusal::Coverage.note());
+        true
+    }
+
+    /// The memo key for a build of the mask group `id`.
+    fn mask_key(
+        &self,
+        id: Option<ObjId>,
+        sm: &Dict,
+        resources: &Dict,
+        canvas: &Canvas<'_>,
+    ) -> Option<MaskKey> {
+        let inherited = std::ptr::eq(resources, self.inherited_resources());
+        let entries = format!("{:?}|{:?}|{:?}", sm.get(b"S"), sm.get(b"BC"), sm.get(b"TR"));
+        Some(MaskKey::new(
+            id?,
+            entries,
+            if inherited {
+                std::ptr::from_ref(resources).cast()
+            } else {
+                std::ptr::null()
+            },
+            self.gs.current.ctm,
+            (canvas.width(), canvas.height()),
+            canvas.records_export(),
+        ))
     }
 
     /// `/TR` as a one-in one-out function; `None` for `/Identity`, an
@@ -227,9 +302,10 @@ impl Interpreter<'_> {
             inner,
             canvas,
             self.depth + 1,
-            // A real copy of the recursion guard, so a form reached
-            // through its own soft mask is still caught.
-            self.active.clone(),
+            // A real copy of the recursion guard, holding the group too, so
+            // a form or mask group reached through its own soft mask is
+            // caught.
+            self.active.iter().copied().chain(g.id).collect(),
             self.cancel,
             self.budget,
             self.policy,
