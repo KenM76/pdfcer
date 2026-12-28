@@ -36,6 +36,8 @@ pub(crate) struct MaskKey {
 }
 
 impl MaskKey {
+    /// The key for one build; `ctm` is compared bit for bit, so only an
+    /// identical transform reuses a mask.
     pub(crate) fn new(
         group: ObjId,
         smask: String,
@@ -71,6 +73,7 @@ pub(crate) struct MaskMemo {
 }
 
 impl MaskMemo {
+    /// A copy of the mask built for `key`, if one was kept.
     pub(crate) fn get(&self, key: &MaskKey) -> Option<Built> {
         self.masks.borrow().get(key).cloned()
     }

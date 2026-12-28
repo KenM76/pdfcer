@@ -24,7 +24,7 @@
 //! forbid special-casing its corpus.
 //!
 //! What the renderer left out or approximated on a page (a work limit spent,
-//! refused nesting, render notes) goes to stderr as `pdfcer: page N: ...`.
+//! refused nesting, render and image notes) goes to stderr as `pdfcer: page N: ...`.
 
 use std::io::{BufWriter, Write};
 use std::process::ExitCode;
@@ -110,7 +110,9 @@ fn render_one(
     opts: &RenderOptions,
 ) {
     let (w, h) = visible_size(page);
-    let scale = (f64::from(side) / w.max(h).max(1e-6)) as f32;
+    // The renderer multiplies `scale` by `/UserUnit` (Table 30), so divide
+    // it out here to keep the longest edge at `side` pixels.
+    let scale = (f64::from(side) / (w.max(h) * page.user_unit).max(1e-6)) as f32;
     let t = Instant::now();
     let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         render_page_with_view(view, page, scale, opts)
@@ -156,6 +158,12 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
         eprintln!(
             "pdfcer: page {n}: note: render notes: {}",
             d.sample_ops.join(", ")
+        );
+    }
+    if !d.image_notes.is_empty() {
+        eprintln!(
+            "pdfcer: page {n}: note: image notes: {}",
+            d.image_notes.join(", ")
         );
     }
 }

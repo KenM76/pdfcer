@@ -2,6 +2,7 @@ use super::*;
 
 /// The image-decode budget (decision 227).
 pub(crate) mod image_limits;
+mod render_notes;
 
 /// The render-affecting flags `render-page` and `export-image` share, as
 /// one value (`Pass 248.0`).
@@ -2436,17 +2437,7 @@ meant to be hidden",
             d.soft_masks_ignored
         );
     }
-    if (d.unknown_ops > 0 || d.deferred_ops > 0) && !d.sample_ops.is_empty() {
-        eprintln!(
-            "pdfcer: note: {} unknown and {} deferred content operator(s); \
-first distinct names: {}",
-            d.unknown_ops,
-            d.deferred_ops,
-            d.sample_ops.join(", ")
-        );
-    } else if !d.sample_ops.is_empty() {
-        eprintln!("pdfcer: note: render notes: {}", d.sample_ops.join(", "));
-    }
+    render_notes::report(d);
     if d.contents_streams_unresolved > 0 {
         eprintln!(
             "pdfcer: note: {} /Contents entr(y/ies) on this page name an object that is NOT \
