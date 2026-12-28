@@ -17,3 +17,7 @@ pdfcer-render = { path = "../../crates/pdfcer-render" }
 
 [profile.release]
 opt-level = 3
+
+# hayro-jbig2 0.3.0 plus a termination fix: vendor/hayro-jbig2/VENDORED.
+[patch.crates-io]
+hayro-jbig2 = { path = "../../vendor/hayro-jbig2" }

@@ -153,6 +153,7 @@ mod refusal_names_a_font;
 mod region_ops;
 mod remove_metadata_cli;
 mod render_need_appearances;
+mod render_notes;
 mod render_page;
 mod render_widget_state;
 mod reset_form_cli;

@@ -5460,8 +5460,19 @@ and a patch its subdivision grid points before evaluation. Past the
 ceiling the rest of that mesh is left undrawn and the mesh counts once. A
 stroke is charged no more than its length times its width; a clip-only
 path (`n`) and hidden content are not charged. All of these are
-constants, not `RenderOptions` settings. A non-zero value on a hostile file is the bound
-working; the raster is missing that content and should say so.
+constants, not `RenderOptions` settings. Each soft-mask build charges its
+canvas-sized buffer to the same ceiling. It also counts each glyph not drawn
+because its charstring work passed 1 MiB (each CFF subroutine body counted
+per call; a Type 1 font whose subroutines expand past that draws no
+glyphs). A non-zero value on a hostile file is the bound
+working; the raster is missing that content and should say so. The reason
+is in `sample_ops`, which `pdfcer render` prints as its render notes.
+
+A dash pattern whose device period is under half a pixel is painted solid at
+its ink fraction (stroke alpha times on-length over period, a round or
+square cap adding the line width per dash). It is not a divergence counter:
+the averaged grey is what the unresolvable dashes render as. It is noted in
+`sample_ops`.
 
 ### 7.3b The ink probe — what is in the colorant buffer, before it stops existing
 

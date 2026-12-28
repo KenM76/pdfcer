@@ -22,6 +22,9 @@
 //! size in points is the crop box after `/Rotate`, which is what the renderer
 //! rasterizes. Nothing here keys on any particular file: the arena's rules
 //! forbid special-casing its corpus.
+//!
+//! What the renderer left out or approximated on a page (a work limit spent,
+//! refused nesting, render and image notes) goes to stderr as `pdfcer: page N: ...`.
 
 use std::io::{BufWriter, Write};
 use std::process::ExitCode;
@@ -107,7 +110,9 @@ fn render_one(
     opts: &RenderOptions,
 ) {
     let (w, h) = visible_size(page);
-    let scale = (f64::from(side) / w.max(h).max(1e-6)) as f32;
+    // The renderer multiplies `scale` by `/UserUnit` (Table 30), so divide
+    // it out here to keep the longest edge at `side` pixels.
+    let scale = (f64::from(side) / (w.max(h) * page.user_unit).max(1e-6)) as f32;
     let t = Instant::now();
     let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         render_page_with_view(view, page, scale, opts)
@@ -118,6 +123,7 @@ fn render_one(
         Ok(Err(e)) => return page_error(n, &e.to_string()),
         Err(_) => return page_error(n, "renderer panicked"),
     };
+    disclose(n, &rendered.diagnostics);
     let (pw, ph) = (rendered.pixmap.width(), rendered.pixmap.height());
     if let Err(e) = write_ppm(
         &format!("{prefix}_p{n}.ppm"),
@@ -130,6 +136,36 @@ fn render_one(
     event(&format!(
         r#"{{"paso":"pagina","n":{n},"s":{secs:.6},"pt":[{w:.3},{h:.3}],"px":[{pw},{ph}]}}"#
     ));
+}
+
+/// Print to stderr what the renderer left out or approximated on page `n`
+/// (a work limit spent, a refused nesting, a render note), so a short page
+/// is never silent. stdout keeps the arena's protocol.
+fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
+    if d.content_truncated > 0 {
+        eprintln!(
+            "pdfcer: page {n}: warning: content truncated: {} paint(s), glyph(s) or content stream(s) left out because a page work limit was spent",
+            d.content_truncated
+        );
+    }
+    if d.xobject_depth_overflows > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} form or soft-mask invocation(s) refused as too deeply nested or cyclic",
+            d.xobject_depth_overflows
+        );
+    }
+    if !d.sample_ops.is_empty() {
+        eprintln!(
+            "pdfcer: page {n}: note: render notes: {}",
+            d.sample_ops.join(", ")
+        );
+    }
+    if !d.image_notes.is_empty() {
+        eprintln!(
+            "pdfcer: page {n}: note: image notes: {}",
+            d.image_notes.join(", ")
+        );
+    }
 }
 
 /// The crop box's size in points after `/Rotate` (ISO 32000-2 §7.7.3.3).

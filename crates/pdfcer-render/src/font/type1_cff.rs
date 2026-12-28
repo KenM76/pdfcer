@@ -27,9 +27,13 @@ use skrifa::raw::ps::type1::Type1Font;
 const FIRST_CUSTOM_SID: usize = 391;
 
 /// Build a bare CFF program from `font`, with outlines for `.notdef` and
-/// every glyph in `used`.
+/// every glyph in `used`; `None` also when its subroutines expand past
+/// the per-glyph charstring ceiling.
 pub(crate) fn convert(font: &Type1Font, used: impl IntoIterator<Item = u16>) -> Option<Vec<u8>> {
-    if font.upem() != 1000 || font.matrix() != FontMatrix::IDENTITY {
+    if font.upem() != 1000
+        || font.matrix() != FontMatrix::IDENTITY
+        || !super::program::type1_subrs_bounded(font)
+    {
         return None;
     }
     let count = u16::try_from(font.num_glyphs()).ok().filter(|&n| n > 0)?;

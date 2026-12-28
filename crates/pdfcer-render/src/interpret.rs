@@ -123,6 +123,7 @@ use crate::device_clip::{FitMask, FitPaint};
 
 mod clip_rect;
 mod coverage;
+mod dash_coverage;
 mod degenerate;
 mod fill_stroke;
 mod shading_record;
@@ -158,6 +159,7 @@ use crate::font::{FontEnvironment, RenderPolicy, StrokeDisplay};
 use crate::gstate::{GStateStack, GraphicsState, LineCap, LineJoin, Mat64, Rgb};
 use crate::image::{self, ImageError, ImageNotes, ImageOrigin};
 use crate::text::{LoadedFont, TextObject};
+use dash_coverage::paint_averaging_dash;
 use pdfcer_image_codec::sampling::{MagnifyFilter, MinifyFilter};
 
 /// Maximum nesting of `Do`-invoked form XObjects (pdfcer policy,
@@ -1589,8 +1591,9 @@ pub struct Diagnostics {
     /// holding them would have passed
     /// [`crate::page_budget::MAX_PAGE_CONTENT`], plus each fill, stroke,
     /// glyph, shading or image skipped once the render's coverage ceiling
-    /// ([`crate::page_budget::COVERAGE_PER_CANVAS`]) was spent. Their
-    /// content is missing from the raster; the reason is in the notes.
+    /// ([`crate::page_budget::COVERAGE_PER_CANVAS`]) was spent, and each
+    /// glyph past its charstring ceiling. Their content is missing from
+    /// the raster; the reason is in [`Diagnostics::sample_ops`].
     pub content_truncated: usize,
     /// Type 3 glyph procedures executed (§9.6.5).
     ///
@@ -1840,7 +1843,7 @@ impl Diagnostics {
     }
 
     /// Record a distinct operator/construct name for the sample list.
-    fn note(&mut self, name: &[u8]) {
+    pub(crate) fn note(&mut self, name: &[u8]) {
         push_sample(&mut self.sample_ops, &String::from_utf8_lossy(name));
     }
 
@@ -3770,22 +3773,22 @@ impl<'a> Interpreter<'a> {
             }
 
             // ---- path painting (Table 60) + clipping (Table 61) ----
-            b"S" => self.paint(canvas, false, true, None),
+            b"S" => paint_averaging_dash(self, canvas, false, true, None),
             b"s" => {
                 self.path.close();
-                self.paint(canvas, false, true, None);
+                paint_averaging_dash(self, canvas, false, true, None);
             }
             b"f" | b"F" => self.paint(canvas, true, false, Some(FillRule::Winding)),
             b"f*" => self.paint(canvas, true, false, Some(FillRule::EvenOdd)),
-            b"B" => self.paint(canvas, true, true, Some(FillRule::Winding)),
-            b"B*" => self.paint(canvas, true, true, Some(FillRule::EvenOdd)),
+            b"B" => paint_averaging_dash(self, canvas, true, true, Some(FillRule::Winding)),
+            b"B*" => paint_averaging_dash(self, canvas, true, true, Some(FillRule::EvenOdd)),
             b"b" => {
                 self.path.close();
-                self.paint(canvas, true, true, Some(FillRule::Winding));
+                paint_averaging_dash(self, canvas, true, true, Some(FillRule::Winding));
             }
             b"b*" => {
                 self.path.close();
-                self.paint(canvas, true, true, Some(FillRule::EvenOdd));
+                paint_averaging_dash(self, canvas, true, true, Some(FillRule::EvenOdd));
             }
             b"n" => self.paint(canvas, false, false, None),
             b"W" => self.pending_clip = Some(FillRule::Winding),
@@ -4661,10 +4664,7 @@ impl<'a> Interpreter<'a> {
         let (Some(program), Some(tobj)) = (program, self.text) else {
             return;
         };
-        let Ok(Some(path)) = program.outline(gid) else {
-            // An empty outline is legitimate (a space); a draw failure
-            // is not, but both are already reflected in what is on the
-            // page, and `glyphs_notdef` covers selection failures.
+        let Some(path) = crate::font::program::counted_outline(program, gid, &mut self.diag) else {
             return;
         };
         let Some(path) = path.transform(ts.glyph_to_user(tobj.tm, program.upem()).to_f32()) else {

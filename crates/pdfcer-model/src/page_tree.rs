@@ -47,6 +47,8 @@ use crate::graph::ObjectGraph;
 use crate::object::{Dict, ObjId, Object};
 use crate::view::DocumentView;
 
+mod contents;
+
 /// Maximum page-tree nesting depth (pdfcer policy, ARCHITECTURE.md
 /// §10): legitimate trees are shallow (balanced fan-out ~25–50); a
 /// deeper chain is damage or hostility.
@@ -416,6 +418,12 @@ pub enum PageTreeError {
     /// blank page.
     #[error("page /Contents is neither a stream nor an array of streams")]
     BadContents,
+    /// The page's `/Contents`, with nested arrays flattened, names more
+    /// than 100 000 entries (pdfcer guard). Nested arrays that share
+    /// elements fan out exponentially; this bounds the walk's total work,
+    /// as [`MAX_TREE_DEPTH`] bounds its depth.
+    #[error("page /Contents expands past 100000 entries")]
+    ContentsTooLarge,
 }
 
 /// Inheritable-attribute state carried down the walk (raw objects —
@@ -956,13 +964,13 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
             Object::Stream(_) => (vec![*r], 0, 0),
             // A reference to an ARRAY of streams is also legal
             // (substitutability, §7.3.10) — recurse into the array.
-            Object::Array(items) => contents_from_array(doc, items, 0)?,
+            Object::Array(items) => contents::from_array(doc, items)?,
             // §7.3.10 + Table 30: the whole `Contents` value is the null
             // object, which reads as absent — an empty page, disclosed.
             Object::Null => (Vec::new(), 1, 0),
             _ => return Err(PageTreeError::BadContents),
         },
-        Some(Object::Array(items)) => contents_from_array(doc, items, 0)?,
+        Some(Object::Array(items)) => contents::from_array(doc, items)?,
         Some(_) => return Err(PageTreeError::BadContents),
     };
 
@@ -1060,79 +1068,6 @@ fn clip_to_media(written: Rect, media_box: Rect, default: Rect) -> (Rect, BoxRes
         Some(r) => (r, BoxResolution::Clipped),
         None => (default, BoxResolution::Unusable),
     }
-}
-
-/// The deepest nesting [`contents_from_array`] will flatten before refusing.
-///
-/// Realistically the damage is ONE level deep — a wrapped reference — and two
-/// only if a damaged page was damaged again. The bound is generous rather than
-/// tight because its job is to stop unbounded recursion on hostile input, not
-/// to second-guess an unusual file (`ARCHITECTURE.md` §10).
-const MAX_CONTENTS_NESTING: usize = 8;
-
-/// Collect the stream ids of a `Contents` array, degrading unresolvable
-/// elements, FLATTENING nested arrays, and rejecting wrong-typed ones.
-///
-/// Returns the ids that resolved to real streams, in order, plus the count
-/// of elements that resolved to null (§7.3.10) and so contribute nothing.
-/// The surviving elements still concatenate in order — Table 30's "the
-/// division between streams may occur only at the boundaries between
-/// lexical tokens" means a dropped element leaves a *shorter* content
-/// stream, never a syntactically broken one.
-///
-/// # Errors
-///
-/// [`PageTreeError::BadContents`] if an element is not an indirect
-/// reference at all, or resolves to something other than a stream or null
-/// — a type error, which stays an error (see the caller's commentary).
-fn contents_from_array<G: ObjectGraph + ?Sized>(
-    doc: &G,
-    items: &[Object],
-    depth: usize,
-) -> Result<(Vec<ObjId>, usize, usize), PageTreeError> {
-    if depth > MAX_CONTENTS_NESTING {
-        return Err(PageTreeError::BadContents);
-    }
-    let mut ids = Vec::with_capacity(items.len());
-    let mut unresolved = 0usize;
-    let mut flattened = 0usize;
-    for item in items {
-        match (item.as_reference(), doc.resolve(item)) {
-            (Some(id), Object::Stream(_)) => ids.push(id),
-            // A reference whose target is missing from the file: §7.3.10
-            // says this IS the null object, not an error. Count and skip.
-            (Some(_), Object::Null) => unresolved += 1,
-            // A DIRECT null element (`[ 4 0 R null 6 0 R ]`): §7.3.9 makes
-            // it equivalent to an omitted value. Nothing is missing from
-            // the file, so it is skipped WITHOUT counting — the count is
-            // reserved for content that should have been there and wasn't.
-            (None, Object::Null) => {}
-            // A NESTED ARRAY. Not legal, and specifically the damage a
-            // pdfcer build older than `Pass 111.0` wrote into any page whose
-            // `/Contents` was an indirect reference to an array (see
-            // `Page::contents_flattened`). Flattened rather than refused,
-            // because the repair is EXACT — the nesting carries no
-            // information and the streams inside it are already in the order
-            // Table 30 concatenates them — and because refusing costs the
-            // operator a document pdfcer itself damaged.
-            //
-            // Depth-guarded (`MAX_CONTENTS_NESTING`) rather than trusted:
-            // this is a recursive walk over attacker-controllable structure,
-            // which `ARCHITECTURE.md` §10 requires a bound on. A cycle
-            // (`38 0 obj [ 38 0 R ] endobj`) terminates by depth, not by
-            // luck.
-            (_, Object::Array(inner)) => {
-                let (mut nested, unres, flat) = contents_from_array(doc, inner, depth + 1)?;
-                ids.append(&mut nested);
-                unresolved += unres;
-                flattened += flat + 1;
-            }
-            // Anything else — a number, a dict, a reference to a non-stream
-            // — is a type error.
-            _ => return Err(PageTreeError::BadContents),
-        }
-    }
-    Ok((ids, unresolved, flattened))
 }
 
 /// The first stream of pdfcer's overlay wrapper: a save (`q`) placed before a
@@ -1787,6 +1722,30 @@ mod tests {
             pages(&doc).unwrap_err(),
             PageTreeError::MissingRequired("MediaBox")
         );
+    }
+
+    /// Nested `/Contents` arrays that each name the next level 40 times stay
+    /// under the nesting cap but fan out to 40^7 streams; the walk stops at
+    /// its entry budget instead of building them.
+    #[test]
+    fn fanning_nested_contents_are_refused_not_expanded() {
+        let level = |next: u32| format!("[{}]", vec![format!("{next} 0 R"); 40].join(" "));
+        let mut objects: Vec<(u32, String)> = vec![
+            (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
+            (
+                2,
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 10 10] >>".into(),
+            ),
+            (3, "<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>".into()),
+            (4, "<< /Length 0 >>\nstream\n\nendstream".into()),
+        ];
+        for n in 5..12 {
+            objects.push((n, level(n + 1)));
+        }
+        objects.push((12, level(4)));
+        let refs: Vec<(u32, &str)> = objects.iter().map(|(n, b)| (*n, b.as_str())).collect();
+        let doc = build_pdf(&refs);
+        assert_eq!(pages(&doc).unwrap_err(), PageTreeError::ContentsTooLarge);
     }
 
     #[test]

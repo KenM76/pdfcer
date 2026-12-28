@@ -1,0 +1,10 @@
+source = https://crates.io/crates/hayro-jbig2 (version 0.3.0)
+upstream-commit = a2354aebaf86f5ab13e5fd6b6b0521306488bf9d (LaurenzV/hayro, path hayro-jbig2)
+license = Apache-2.0 OR MIT (LICENSE-APACHE, LICENSE-MIT, unchanged)
+wired-by = [patch.crates-io] in Cargo.toml, tools/pdf-arena-adapter/Cargo.toml, fuzz/Cargo.toml
+changes:
+  Cargo.toml: dropped [[example]] and [dev-dependencies] (examples, tests and benches are not vendored)
+  src/decode/symbol.rs export_symbols: cap the export-run count at 2*total+2 (T.88 6.5.10 sets none;
+    an all-zero run stream looped forever). Same bound as upstream 0.5.
+drop-when: pdfcer moves to hayro-jbig2 >= 0.5 (its API differs; 0.5 non-strict also stops reporting
+  truncated streams, which pdfcer's tests pin, so the move is its own Pass)

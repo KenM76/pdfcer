@@ -47,6 +47,11 @@ use skrifa::raw::{FontData as RawFontData, ps};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tiny_skia::PathBuilder;
 
+mod charstring_meter;
+
+use charstring_meter::{MeteredError, draw_cff};
+pub(crate) use charstring_meter::{outline as counted_outline, type1_subrs_bounded};
+
 /// `(platform, encoding)` of the Microsoft Unicode BMP cmap subtable —
 /// §9.6.6.4 Branch A's first chain (`code → name → Unicode → glyph`).
 const CMAP_MS_UNICODE: (u16, u16) = (3, 1);
@@ -104,6 +109,11 @@ pub enum ProgramError {
     /// The glyph id is not in the font.
     #[error("glyph {0} not in font")]
     MissingGlyph(u32),
+    /// Drawing the glyph would enter more charstring bytes than one glyph
+    /// may (1 MiB, each subroutine counted per call), or the Type 1
+    /// font's subroutines expand past that.
+    #[error("glyph {0}: charstring work past the per-glyph ceiling")]
+    OverBudget(u32),
 }
 
 impl<'a> FontProgram<'a> {
@@ -437,7 +447,9 @@ impl<'a> FontProgram<'a> {
     ///
     /// # Errors
     ///
-    /// [`ProgramError::MissingGlyph`] / [`ProgramError::Draw`].
+    /// [`ProgramError::MissingGlyph`] / [`ProgramError::Draw`];
+    /// [`ProgramError::OverBudget`] when a CFF or Type 1 glyph's charstring
+    /// work passes the per-glyph ceiling.
     pub fn outline(&self, gid: u32) -> Result<Option<tiny_skia::Path>, ProgramError> {
         let gid = GlyphId::new(gid);
         let mut pen = SkiaPen::default();
@@ -462,10 +474,15 @@ impl<'a> FontProgram<'a> {
                 let subfont = cff
                     .subfont(sub_index, &[])
                     .map_err(|e| ProgramError::Draw(gid.to_u32(), e.to_string()))?;
-                cff.draw(&subfont, gid, &[], None, &mut pen)
-                    .map_err(|e| ProgramError::Draw(gid.to_u32(), e.to_string()))?;
+                draw_cff(cff, &subfont, gid, &mut pen).map_err(|e| match e {
+                    MeteredError::Budget => ProgramError::OverBudget(gid.to_u32()),
+                    MeteredError::Font(e) => ProgramError::Draw(gid.to_u32(), e.to_string()),
+                })?;
             }
             Self::Type1(t1) => {
+                if !type1_subrs_bounded(t1) {
+                    return Err(ProgramError::OverBudget(gid.to_u32()));
+                }
                 t1.draw(gid, None, &mut pen)
                     .map_err(|e| ProgramError::Draw(gid.to_u32(), e.to_string()))?;
             }
@@ -488,7 +505,7 @@ impl FontProgram<'_> {
             .subfont(cff.subfont_index(glyph).unwrap_or(0), &[])
             .ok()?;
         let mut pen = SkiaPen::default();
-        let advance = cff.draw(&subfont, glyph, &[], None, &mut pen).ok()?;
+        let advance = draw_cff(cff, &subfont, glyph, &mut pen).ok()?;
         let bounds = pen.builder.finish().map(|p| p.bounds());
         Some((advance.unwrap_or(0.0), bounds))
     }

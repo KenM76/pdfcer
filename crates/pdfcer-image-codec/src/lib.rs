@@ -2240,6 +2240,23 @@ mod tests {
     }
 
     #[test]
+    fn jbig2_export_runs_that_never_advance_are_corrupt() {
+        // T.88 6.5.10 bounds the export runs only by the symbol count, so
+        // a stream whose arithmetic decoder yields zero-length runs forever
+        // never ended. One page information segment, then a one-symbol
+        // arithmetic symbol dictionary (template 0, nominal AT pixels) whose
+        // 8 coded bytes were found by a seeded search to decode that way.
+        let mut s = vec![0, 0, 0, 0, 0x30, 0, 1, 0, 0, 0, 19];
+        s.extend_from_slice(&[0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        s.extend_from_slice(&[0, 0, 0, 1, 0x00, 0x00, 1, 0, 0, 0, 26]);
+        s.extend_from_slice(&[0, 0, 3, 0xFF, 0xFD, 0xFF, 2, 0xFE, 0xFE, 0xFE]);
+        s.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1]);
+        s.extend_from_slice(&[0x07, 0x1E, 0x5F, 0xE0, 0x09, 0x95, 0x22, 0xDD]);
+        let err = decode_fixture(&s, &jbig2_dict(vec![])).unwrap_err();
+        assert!(matches!(err, ImageCodecError::Corrupt { .. }), "{err:?}");
+    }
+
+    #[test]
     fn jbig2_corrupt_segments_err() {
         let dict = jbig2_dict(vec![]);
         for bad in [&b""[..], b"not jbig2 at all", &[0xFF; 40]] {

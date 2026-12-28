@@ -2,6 +2,7 @@ use super::*;
 
 /// The image-decode budget (decision 227).
 pub(crate) mod image_limits;
+mod render_notes;
 
 /// The render-affecting flags `render-page` and `export-image` share, as
 /// one value (`Pass 248.0`).
@@ -2436,15 +2437,7 @@ meant to be hidden",
             d.soft_masks_ignored
         );
     }
-    if (d.unknown_ops > 0 || d.deferred_ops > 0) && !d.sample_ops.is_empty() {
-        eprintln!(
-            "pdfcer: note: {} unknown and {} deferred content operator(s); \
-first distinct names: {}",
-            d.unknown_ops,
-            d.deferred_ops,
-            d.sample_ops.join(", ")
-        );
-    }
+    render_notes::report(d);
     if d.contents_streams_unresolved > 0 {
         eprintln!(
             "pdfcer: note: {} /Contents entr(y/ies) on this page name an object that is NOT \
@@ -2573,7 +2566,7 @@ cyclic; their content is missing from the raster",
     }
     if d.content_truncated > 0 {
         eprintln!(
-            "pdfcer: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent (nested paints, held content, painted area or decoded size); that content is missing from the raster",
+            "pdfcer: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent (nested paints, held content, painted area, decoded size or glyph charstring work; see the render notes); that content is missing from the raster",
             d.content_truncated
         );
     }

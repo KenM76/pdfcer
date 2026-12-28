@@ -87,6 +87,8 @@ pub(crate) struct PageBudget {
     held: Cell<usize>,
     coverage: Cell<u64>,
     mesh_cuts: Cell<usize>,
+    /// Soft masks built so far, shared by every nested interpreter.
+    pub(crate) masks: crate::mask_memo::MaskMemo,
 }
 
 /// Charges one mesh paint's triangles and patches against a

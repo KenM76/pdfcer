@@ -2020,7 +2020,7 @@ limitations under the License.
 ### Apache License 2.0
 
 Used by:
-- [ecdsa 0.17.0](https://github.com/RustCrypto/signatures)
+- [ecdsa 0.17.1](https://github.com/RustCrypto/signatures)
 - [rfc6979 0.6.0](https://github.com/RustCrypto/signatures)
 
 ```
@@ -3113,7 +3113,7 @@ Used by:
 - [crypto-common 0.2.2](https://github.com/RustCrypto/traits)
 - [der 0.8.2](https://github.com/RustCrypto/formats)
 - [digest 0.11.3](https://github.com/RustCrypto/traits)
-- [elliptic-curve 0.14.1](https://github.com/RustCrypto/traits)
+- [elliptic-curve 0.14.3](https://github.com/RustCrypto/traits)
 - [hmac 0.13.0](https://github.com/RustCrypto/MACs)
 - [hybrid-array 0.4.14](https://github.com/RustCrypto/hybrid-array)
 - [inout 0.2.2](https://github.com/RustCrypto/utils)
@@ -4104,11 +4104,11 @@ limitations under the License.
 ### Apache License 2.0
 
 Used by:
+- [hayro-jbig2 0.3.0](https://github.com/LaurenzV/hayro)
 - [anyhow 1.0.104](https://github.com/dtolnay/anyhow)
 - [fdeflate 0.3.7](https://github.com/image-rs/fdeflate)
 - [flatbuffers 24.12.23](https://github.com/google/flatbuffers)
 - [hayro-ccitt 0.3.0](https://github.com/LaurenzV/hayro)
-- [hayro-jbig2 0.3.0](https://github.com/LaurenzV/hayro)
 - [hayro-jpeg2000 0.4.0](https://github.com/LaurenzV/hayro)
 - [i_overlay 9.1.0](https://github.com/iShape-Rust/iOverlay)
 - [itoa 1.0.18](https://github.com/dtolnay/itoa)
