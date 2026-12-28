@@ -1531,6 +1531,13 @@ pub struct Diagnostics {
     /// raster carries the count of what it left out rather than the
     /// operator having to remember which flags produced it (rule 4).
     pub subpixel_culled: usize,
+    /// Glyphs composited from a cached coverage mask under
+    /// [`crate::GlyphRaster::Fast`] instead of having their outline filled.
+    ///
+    /// **LOSSY**: such a glyph sits up to 1/8 device pixel from its exact
+    /// position and its edge coverage may differ by a few levels. Zero
+    /// under [`crate::GlyphRaster::Exact`].
+    pub glyphs_from_mask_cache: usize,
     /// Strokes whose declared width was **thinned** by
     /// [`StrokeDisplay::Hairline`]'s one-device-pixel ceiling (`Pass 254.0`,
     /// extended `Pass 254.1`).
@@ -2100,6 +2107,7 @@ polarity unverifiable (decision 006 R30)",
         self.forms_culled += other.forms_culled;
         self.images_culled += other.images_culled;
         self.subpixel_culled += other.subpixel_culled;
+        self.glyphs_from_mask_cache += other.glyphs_from_mask_cache;
         self.strokes_hairlined += other.strokes_hairlined;
         self.strokes_width_fixed += other.strokes_width_fixed;
         self.xobject_depth_overflows += other.xobject_depth_overflows;
@@ -4753,12 +4761,7 @@ impl<'a> Interpreter<'a> {
             && self.gs.current.text.strokes()
             && self.color.paints(true)
             && self.overprint_would_change(true, self.overprint_spot_planes(canvas));
-        if op_fill {
-            self.diag.overprint_effective += 1;
-        }
-        if op_stroke {
-            self.diag.overprint_effective += 1;
-        }
+        self.diag.overprint_effective += usize::from(op_fill) + usize::from(op_stroke);
 
         // See the note above `paint_nonseparable`: text takes the same
         // composite as a path, and forgetting it is a documented past defect
@@ -4783,7 +4786,11 @@ impl<'a> Interpreter<'a> {
             // (§9.3.6: filling has "the same effects for a text object
             // as… for a path object"; counters in `o`/`e` are wound in
             // the opposite direction by the font, not by even-odd).
-            canvas.fill(&path, &paint, FillRule::Winding, ctm, clip);
+            let glyph = crate::glyph_mask::Glyph(&font.data, program, gid, tobj.tm);
+            let (gs, mode) = (&self.gs.current, self.policy.glyph_raster);
+            if !glyph.paint(&paint, clip, canvas, gs, mode, &mut self.diag) {
+                canvas.fill(&path, &paint, FillRule::Winding, ctm, clip);
+            }
         }
         if !skip_paint
             && ns_glyph.is_none()

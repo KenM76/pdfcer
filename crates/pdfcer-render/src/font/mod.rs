@@ -22,6 +22,8 @@ pub(crate) mod augment;
 pub use augment::InstalledFaceAugmenter;
 /// Installed faces for the replacement-face ladder (decision 178).
 mod face_catalog;
+mod raster_knobs;
+pub use raster_knobs::{EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay};
 mod installed_faces;
 mod xfa_faces;
 pub use face_catalog::FaceCatalog;
@@ -561,6 +563,10 @@ pub struct RenderOptions {
     /// Whether shape, clip and image edges are antialiased. Default
     /// [`EdgeAntialiasing::On`]; see that type for when `Off` is right.
     pub edge_antialiasing: EdgeAntialiasing,
+    /// How glyph outlines are rasterised. Default [`GlyphRaster::Fast`];
+    /// [`GlyphRaster::Exact`] for reference and pixel-comparison renders.
+    /// Disclosed by `Diagnostics::glyphs_from_mask_cache`.
+    pub glyph_raster: GlyphRaster,
     /// Annotations to leave out of this render, by object identity.
     /// **Default empty.**
     ///
@@ -1114,6 +1120,8 @@ pub struct RenderPolicy<'a> {
     pub stroke_display: StrokeDisplay,
     /// See [`RenderOptions::edge_antialiasing`].
     pub edge_antialiasing: EdgeAntialiasing,
+    /// See [`RenderOptions::glyph_raster`].
+    pub glyph_raster: GlyphRaster,
     /// See [`RenderOptions::print_intent`]. Read by the annotation walk.
     pub print_intent: bool,
     /// See [`RenderOptions::omit_annotations`]. Read by the annotation walk.
@@ -1143,177 +1151,6 @@ pub struct RenderPolicy<'a> {
     pub markup_without_ap: crate::MarkupWithoutAp,
     /// See [`RenderOptions::free_text_c`].
     pub free_text_c: crate::FreeTextC,
-}
-
-/// Whether the edges of filled and stroked shapes, clips and images are
-/// antialiased (`Pass 700.1`).
-///
-/// # Why it can be turned off
-///
-/// Antialiasing gives each edge pixel a partial coverage and composites the
-/// shapes one after another. Where two shapes ABUT — a knockout tile beside
-/// its neighbour, a trapped object beside its hole — each covers half of the
-/// shared pixels, and `½ over ½` leaves a quarter of the backdrop showing: a
-/// faint seam the page does not contain. ISO 32000-1 §10.6.5 leaves smoothing
-/// to the device, and at print resolution the stair-step it hides is far
-/// below what the eye resolves, while the seam is not.
-///
-/// `Off` paints each pixel whose centre the shape covers (§10.6.4's scan
-/// conversion rule), so abutting shapes tile exactly. It is a raster choice
-/// only: no export writes it into a file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
-pub enum EdgeAntialiasing {
-    /// Antialias every edge. The default, and right for a screen.
-    #[default]
-    On,
-    /// Hard edges, so abutting shapes leave no seam. For print resolutions.
-    Off,
-    /// Smooth AND seam-free: the page is drawn with hard edges at
-    /// [`SUPERSAMPLE_FACTOR`]× the requested resolution and box-filtered
-    /// down. Abutting shapes tile exactly at the fine resolution, so no
-    /// backdrop leaks between them, while every edge still gets
-    /// `factor²` coverage levels. Costs `factor²` the pixels and time.
-    Supersampled,
-}
-
-/// The per-axis oversampling of [`EdgeAntialiasing::Supersampled`].
-pub const SUPERSAMPLE_FACTOR: u32 = 4;
-
-impl EdgeAntialiasing {
-    /// Whether the rasterizer antialiases each edge itself. `false` for
-    /// [`Self::Supersampled`], whose smoothing comes from the downsample.
-    #[must_use]
-    pub const fn is_on(self) -> bool {
-        matches!(self, Self::On)
-    }
-
-    /// Fine raster pixels per output pixel along each axis: 1, or
-    /// [`SUPERSAMPLE_FACTOR`] for [`Self::Supersampled`]. Device-pixel
-    /// thresholds (the thinnest stroke, sub-pixel culling) scale by it so
-    /// they keep meaning one OUTPUT pixel.
-    #[must_use]
-    pub const fn pixel_factor(self) -> u32 {
-        match self {
-            Self::Supersampled => SUPERSAMPLE_FACTOR,
-            Self::On | Self::Off => 1,
-        }
-    }
-}
-
-/// How strokes are drawn relative to their declared width (`Pass 254.0`).
-///
-/// A DISPLAY convention, set by a shell for its interactive canvas — NOT an
-/// export knob. Every export (PNG/JPEG/SVG/EMF/DXF/PDF) renders with the
-/// document's real widths; a hairline raster is a reading aid, never something
-/// that follows the operator into a file (`pdfcer-gui` request 2026-09-05).
-///
-/// # Why an enum and not a `bool`
-///
-/// There is a **third**, opposite convention with an equal claim to the name
-/// "thin lines": Acrobat's *enhance thin lines*, which thickens strokes that
-/// would fall below one device pixel so they do not fade. `hairline: bool`
-/// would then have to mean "one of the two", and the field would be unable to
-/// say which. It is not implemented here — it is only the reason the shape of
-/// this type is an enum.
-///
-/// # Where the spec sits, and where it does not
-///
-/// ISO 32000-1 §8.4.3.2 defines the line-width parameter and gives `0 w` the
-/// meaning *"the thinnest line that can be rendered at device resolution: 1
-/// device pixel wide"*, and §10.6.4 *Scan Conversion Rules* (renumbered
-/// §10.7.4 in ISO 32000-2) sets the minimum-coverage floor that keeps a
-/// sub-pixel stroke visible. Both are FLOORS, and pdfcer implements them in
-/// [`Actual`](Self::Actual) — see the floor in `Interpreter::stroke_params`.
-///
-/// **No clause authorises a ceiling.** Thinning a stroke the file declared
-/// wide has no basis in the standard and is not offered as one: it is a
-/// reading aid the operator switches on, applied at display time only, and it
-/// never reaches emitted bytes (`w`, `/LW` and `/SA` round-trip untouched
-/// under R34 — this is a render-radius decision, like the zoom). The standard
-/// does not even contain the word *hairline*: measured zero hits in ISO
-/// 32000-1 and zero in ISO 32000-2, so it is an industry term used here for
-/// what it communicates, never cited as a spec concept.
-#[derive(Debug, Clone, Copy, Default)]
-#[non_exhaustive]
-pub enum StrokeDisplay {
-    /// Draw every stroke at its declared width, mapped through the CTM (with
-    /// the pre-existing one-device-pixel floor, §8.4.3.2). The default.
-    #[default]
-    Actual,
-    /// The CAD "line weights OFF" convention (AutoCAD `LWDISPLAY` off): CAP
-    /// every stroke's DEVICE width at one pixel, so a fat 8 px stroke reads as
-    /// 1 px and adjacent geometry stops merging into a blob. A CEILING, not a
-    /// set — combined with pdfcer's existing sub-pixel floor, every stroke
-    /// ends up ~1 device pixel. FILLS are untouched (only `S`/`s`/`B`/`B*`
-    /// strokes change): a filled region is geometry, not a drafting weight.
-    /// This is the OPPOSITE of Acrobat's "enhance thin lines" (which makes thin
-    /// things thicker); this makes thick things thinner.
-    ///
-    /// # A CEILING, not a set — what happens to an already-thin stroke
-    ///
-    /// Nothing. A stroke whose device width is already at or below one pixel
-    /// is drawn exactly as [`Actual`](Self::Actual) would draw it — which,
-    /// because of pdfcer's §8.4.3.2/§10.6.4 floor, means one device pixel in
-    /// both modes. A page of hairlines therefore renders **byte-identically**
-    /// with this mode on and off, and `Diagnostics::strokes_hairlined` reports
-    /// `0` for it. The mode can only ever remove weight, never add it.
-    ///
-    /// # What it applies to
-    ///
-    /// Every stroking paint, because the cap lives at the single point where
-    /// stroke geometry is resolved: path strokes (`S`, `s`, `B`, `B*`, `b`,
-    /// `b*`), stroked TEXT (§9.3.6 render modes 1/2/5/6 — §9.3.6 requires the
-    /// line width to be interpreted in user space for text exactly as for a
-    /// path, so a stroked title block thins with the drawing rather than
-    /// standing out against it), and the same operators inside form XObjects,
-    /// tiling patterns, Type 3 glyph procedures and annotation appearance
-    /// streams. Dash patterns, caps, joins and the miter limit are untouched:
-    /// a dashed centreline stays a dashed centreline, drawn thin.
-    Hairline,
-    /// Every stroke drawn at exactly `device_px` DEVICE pixels, whatever
-    /// width the file declared, thinner and thicker alike: the print
-    /// "line weights off, one fixed width" option (G039).
-    ///
-    /// Device pixels because that is the space the stroke is resolved in; a
-    /// print shell converts millimetres or points with the job's resolution
-    /// (`mm / 25.4 × dpi`). Same reach as [`Hairline`](Self::Hairline):
-    /// path strokes, stroked text, forms, patterns, Type 3 procedures and
-    /// appearance streams; dashes, caps and joins untouched; fills untouched.
-    ///
-    /// Unlike `Hairline` this is a SET, so it can make a line thicker.
-    /// `Diagnostics::strokes_width_fixed` counts the strokes whose width it
-    /// changed in either direction. A non-finite or non-positive `device_px`
-    /// renders as [`Actual`](Self::Actual) and counts nothing.
-    Fixed {
-        /// The stroke width, in device pixels.
-        device_px: f32,
-    },
-}
-
-/// Bitwise on `device_px`, so equality is a true equivalence (reflexive even
-/// for NaN) and agrees with [`Hash`].
-impl PartialEq for StrokeDisplay {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Actual, Self::Actual) | (Self::Hairline, Self::Hairline) => true,
-            (Self::Fixed { device_px: a }, Self::Fixed { device_px: b }) => {
-                a.to_bits() == b.to_bits()
-            }
-            _ => false,
-        }
-    }
-}
-
-impl Eq for StrokeDisplay {}
-
-impl std::hash::Hash for StrokeDisplay {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        std::mem::discriminant(self).hash(state);
-        if let Self::Fixed { device_px } = self {
-            device_px.to_bits().hash(state);
-        }
-    }
 }
 
 impl Default for RenderOptions {
@@ -1346,6 +1183,7 @@ impl Default for RenderOptions {
             // hairline display, never an export.
             stroke_display: StrokeDisplay::Actual,
             edge_antialiasing: EdgeAntialiasing::default(),
+            glyph_raster: GlyphRaster::default(),
             omit_annotations: Vec::new(),
             // Every class painted — the pre-existing "annotations on"
             // behaviour, spelled as a scope. See `AnnotationScope`'s type
@@ -1562,6 +1400,13 @@ impl RenderOptions {
     #[must_use]
     pub fn with_edge_antialiasing(mut self, edges: EdgeAntialiasing) -> Self {
         self.edge_antialiasing = edges;
+        self
+    }
+
+    /// Set [`Self::glyph_raster`].
+    #[must_use]
+    pub fn with_glyph_raster(mut self, mode: GlyphRaster) -> Self {
+        self.glyph_raster = mode;
         self
     }
 
@@ -1959,6 +1804,7 @@ impl RenderOptions {
             subpixel_culling: self.subpixel_culling,
             stroke_display: self.stroke_display,
             edge_antialiasing: self.edge_antialiasing,
+            glyph_raster: self.glyph_raster,
             print_intent: self.print_intent,
             omit_annotations: self.omit_annotations.as_slice(),
             invisible_text: self.invisible_text,
@@ -2098,6 +1944,8 @@ mod render_policy_tests {
                 stroke_display: crate::font::StrokeDisplay::Actual,
                 // Not set by any `with_*` above — same carried-field assertion.
                 edge_antialiasing: crate::font::EdgeAntialiasing::On,
+                // Not set by any `with_*` above — same carried-field assertion.
+                glyph_raster: crate::font::GlyphRaster::Fast,
                 // NOT the default (`false`).
                 preserve_calibrated_cmyk: true,
                 omit_annotations: &[],

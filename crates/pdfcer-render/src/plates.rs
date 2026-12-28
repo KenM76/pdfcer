@@ -61,10 +61,20 @@ pub fn render_plates(
         return Ok(Plates::Composite(pixmap));
     }
     let mut plates = Vec::with_capacity(inks.len());
-    unpack(&mut plates, &pixmap, &first, (scale, page));
+    unpack(
+        &mut plates,
+        &pixmap,
+        &first,
+        (scale, page, options.glyph_raster),
+    );
     for group in inks.get(first.len()..).unwrap_or_default().chunks(4) {
         let (_, pixmap) = render_packed(view, page, scale, options, group.to_vec())?;
-        unpack(&mut plates, &pixmap, group, (scale, page));
+        unpack(
+            &mut plates,
+            &pixmap,
+            group,
+            (scale, page, options.glyph_raster),
+        );
     }
     Ok(Plates::Separated(plates))
 }
@@ -89,13 +99,18 @@ fn render_packed(
 }
 
 /// Split a [`packed`] raster into labelled plates for `names`, in order.
-fn unpack(plates: &mut Vec<Plate>, packed: &Pixmap, names: &[String], (scale, page): (f32, &Page)) {
+fn unpack(
+    plates: &mut Vec<Plate>,
+    packed: &Pixmap,
+    names: &[String],
+    (scale, page, glyphs): (f32, &Page, crate::GlyphRaster),
+) {
     for (channel, ink) in names.iter().enumerate() {
         let Some(mut pixmap) = Pixmap::new(packed.width(), packed.height()) else {
             continue;
         };
         pdfcer_separations::plate_channel_grey(packed.data(), channel, pixmap.data_mut());
-        label(&mut pixmap, ink, scale, page);
+        label(&mut pixmap, ink, (scale, glyphs), page);
         plates.push(Plate {
             ink: ink.clone(),
             pixmap,
@@ -176,8 +191,8 @@ pub use pdfcer_separations::to_plate_grey;
 /// just inside the trim's right edge when the page has a marks band below
 /// its trim (at least 10 pt between trim and crop, clear of the page-info
 /// line and the corner marks), else at the lower-left corner.
-fn label(plate: &mut Pixmap, ink: &str, scale: f32, page: &Page) {
-    let Some(stamp) = label_pixmap(ink, scale) else {
+fn label(plate: &mut Pixmap, ink: &str, (scale, glyphs): (f32, crate::GlyphRaster), page: &Page) {
+    let Some(stamp) = label_pixmap(ink, scale, glyphs) else {
         return;
     };
     let inset = (2.0 * scale).round() as i32;
@@ -198,7 +213,7 @@ fn label(plate: &mut Pixmap, ink: &str, scale: f32, page: &Page) {
     );
 }
 
-fn label_pixmap(ink: &str, scale: f32) -> Option<Pixmap> {
+fn label_pixmap(ink: &str, scale: f32, glyphs: crate::GlyphRaster) -> Option<Pixmap> {
     let text: String = ink
         .chars()
         .map(|c| match c {
@@ -212,7 +227,8 @@ fn label_pixmap(ink: &str, scale: f32) -> Option<Pixmap> {
     let pdf = one_page_pdf(width, 8.0, &content);
     let doc = pdfcer_model::document::Document::from_bytes(pdf).ok()?;
     let page = doc.page_list().ok()?.into_iter().next()?;
-    crate::render_page(&doc, &page, scale)
+    let options = crate::RenderOptions::default().with_glyph_raster(glyphs);
+    crate::render_page_with_view(&doc.view(), &page, scale, &options)
         .ok()
         .map(|r| r.pixmap)
 }
@@ -255,7 +271,7 @@ mod tests {
 
     #[test]
     fn a_label_renders() {
-        let p = label_pixmap("Magenta", 2.0).expect("label renders");
+        let p = label_pixmap("Magenta", 2.0, crate::GlyphRaster::Exact).expect("label renders");
         assert!(p.width() > 40);
         assert!(p.data().as_chunks::<4>().0.iter().any(|px| px[0] < 128));
     }

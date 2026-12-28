@@ -40,6 +40,17 @@ struct Outlines {
 }
 
 impl FontData {
+    /// An id equal for every clone of this face and unique among faces
+    /// whose [`Self::cache_guard`] is still held.
+    pub(crate) fn cache_identity(&self) -> usize {
+        Arc::as_ptr(&self.1) as usize
+    }
+
+    /// Holds [`Self::cache_identity`] unique without keeping the face alive.
+    pub(crate) fn cache_guard(&self) -> std::sync::Weak<OutlineCache> {
+        Arc::downgrade(&self.1)
+    }
+
     /// [`FontProgram::parse`] of [`FontData::bytes`], reusing an earlier
     /// Type 1 parse.
     pub(crate) fn program(&self) -> Result<FontProgram<'_>, ProgramError> {
