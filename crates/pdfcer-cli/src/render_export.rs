@@ -707,7 +707,7 @@ page_crop_box_clipped={} page_crop_box_unusable={} cmyk_spots_flattened={} \
 annots_widget_drawn={} annots_geometry_drawn={} content_truncated={} \
 annots_need_appearances_redrawn={} annots_state_fallback={} \
 cmyk_spot_planes={} cmyk_spots_flattened_roster={} \
-cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
+cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={} content_approximated={}",
         d.glyphs_substituted,
         d.glyphs_notdef,
         d.fonts_unsupported,
@@ -736,10 +736,9 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         d.annotations_out_of_scope,
         usize::from(d.page_content_suppressed),
         need_appearances,
-        // Per-reason breakdown of `unsupported` (R20): always emitted in
-        // a fixed order, even at zero, so the line stays diffable. Sum ==
-        // `unsupported`. `unusable_program` non-zero = an embedded program
-        // pdfcer could not parse (the class that hid the TrueType misroute).
+        // Per-reason breakdown of `unsupported` (R20): always emitted in a
+        // fixed order, even at zero, so the line stays diffable. Sum ==
+        // `unsupported`; `unusable_program` = an unparsable embedded program.
         unsupported_reason(d, "Type3"),
         unsupported_reason(d, "NonIdentityCmap"),
         unsupported_reason(d, "VerticalWriting"),
@@ -1005,6 +1004,7 @@ cmyk_spots_flattened_ceiling={} cmyk_spots_flattened_allocation={}",
         d.cmyk_spots_flattened_roster,
         d.cmyk_spots_flattened_ceiling,
         d.cmyk_spots_flattened_allocation,
+        d.content_approximated,
     )
 }
 
@@ -2566,8 +2566,14 @@ cyclic; their content is missing from the raster",
     }
     if d.content_truncated > 0 {
         eprintln!(
-            "pdfcer: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent (nested paints, held content, painted area, decoded size or glyph charstring work; see the render notes); that content is missing from the raster",
+            "pdfcer: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent (nested paints, held content, painted area or decoded size; see the render notes); that content is missing from the raster",
             d.content_truncated
+        );
+    }
+    if d.content_approximated > 0 {
+        eprintln!(
+            "pdfcer: note: content approximated: {} paint(s) or glyph(s) drawn at reduced quality because a page work limit was spent (painted area: drawn without anti-aliasing; glyph charstring work: drawn as .notdef; see the render notes)",
+            d.content_approximated
         );
     }
     if d.tolerated > 0 {

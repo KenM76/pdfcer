@@ -144,8 +144,14 @@ fn render_one(
 fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
     if d.content_truncated > 0 {
         eprintln!(
-            "pdfcer: page {n}: warning: content truncated: {} paint(s), glyph(s) or content stream(s) left out because a page work limit was spent",
+            "pdfcer: page {n}: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent",
             d.content_truncated
+        );
+    }
+    if d.content_approximated > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: content approximated: {} paint(s) or glyph(s) drawn at reduced quality because a page work limit was spent",
+            d.content_approximated
         );
     }
     if d.xobject_depth_overflows > 0 {

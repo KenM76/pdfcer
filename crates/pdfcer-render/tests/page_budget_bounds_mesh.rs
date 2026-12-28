@@ -2,8 +2,9 @@
 //! (`Pass 703.1`, `X067` F079/F080): each triangle costs the pixels its
 //! device bounds reach, weighted by `MESH_PIXEL_WEIGHT`, so overlapping
 //! triangles and repeated `sh` paints cannot run unbounded. Past the
-//! ceiling the rest of the mesh and of the page is left out and counted in
-//! `content_truncated`.
+//! ceiling the rest of the mesh is left out and counted in
+//! `content_truncated`; the page's later paths are drawn at reduced
+//! fidelity (`content_approximated`).
 //!
 //! The ceiling is spent first with `Separation /None` fills, which charge
 //! their reach but draw nothing (§8.6.6.4), leaving one canvas of headroom.
@@ -129,11 +130,12 @@ fn overlapping_mesh_triangles_spend_the_ceiling() {
         (0, 255, 0),
         "the mesh draws its first triangles and stops before its last"
     );
-    assert_ne!(
+    assert_eq!(
         rgb(&p, 200, 200),
         (255, 0, 0),
-        "the fill after the cut mesh must be left out"
+        "the fill after the cut mesh is drawn at reduced fidelity"
     );
+    assert!(p.diagnostics.content_approximated > 0);
 }
 
 #[test]

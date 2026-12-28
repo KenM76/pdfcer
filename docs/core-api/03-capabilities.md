@@ -5430,7 +5430,7 @@ not available*, which is a property of the raster.
 `Diagnostics::divergences(&self) -> impl Iterator<Item = (&'static str, u64)>`
 yields every DIVERGENCE counter, zero values included, keyed as `pdfcer
 render`'s metrics line prints it (`overprint_refused`, `color.patterns_unpainted`,
-`shading.refused`, …). `Diagnostics::DIVERGENCE_KEYS: [&str; 16]` is the same
+`shading.refused`, …). `Diagnostics::DIVERGENCE_KEYS: [&str; 17]` is the same
 list in the same order. A non-zero value means part of the page was painted
 differently from what the document asks. Walk the iterator rather than naming
 fields: a counter added later appears without a code change. A unit test in
@@ -5448,23 +5448,28 @@ the page's work budget was spent (`pdfcer_render::page_budget`):
 and `MAX_PAGE_CONTENT` (512 MiB) of decoded content held at once by the
 streams on the stack. Depths 0 and 1 are free. It also counts each
 fill, stroke, glyph, `sh` or image skipped once the page has painted past
-its coverage ceiling: the device area each paint can reach, summed over the
-render, against `COVERAGE_PER_CANVAS` (256) canvases or `MIN_COVERAGE`
-(2^33 pixels), whichever is larger. A translucent or blended paint (a
+`REDUCED_COVERAGE_FACTOR` (2) times its coverage ceiling: the device area
+each paint can reach, summed over the render, against `COVERAGE_PER_CANVAS`
+(256) canvases or `MIN_COVERAGE` (2^33 pixels), whichever is larger.
+Between the ceiling and that hard ceiling a fill, stroke, glyph, `sh` or
+image is still drawn, without edge anti-aliasing, and counted in
+**`content_approximated`** instead. A translucent or blended paint (a
 constant alpha below 1, or a blend mode other than `Normal`) is charged
 `BLENDED_PAINT_WEIGHT` (16) pixels per pixel, since compositing costs about
 14 times an opaque overwrite. A mesh shading (types 4 to 7) is charged
 per triangle as it rasterises: `MESH_TRIANGLE_COST` (16) plus the pixels
 of the triangle's device bounds, each weighted `MESH_PIXEL_WEIGHT` (48),
 and a patch its subdivision grid points before evaluation. Past the
-ceiling the rest of that mesh is left undrawn and the mesh counts once. A
+ceiling itself (meshes have no cheaper drawing) the rest of that mesh is
+left undrawn and the mesh counts once. A
 stroke is charged no more than its length times its width; a clip-only
 path (`n`) and hidden content are not charged. All of these are
 constants, not `RenderOptions` settings. Each soft-mask build charges its
-canvas-sized buffer to the same ceiling. It also counts each glyph not drawn
-because its charstring work passed 1 MiB (each CFF subroutine body counted
-per call; a Type 1 font whose subroutines expand past that draws no
-glyphs). A non-zero value on a hostile file is the bound
+canvas-sized buffer to the same ceiling, and is refused past the ceiling
+itself. A glyph whose charstring work passes 1 MiB (each CFF subroutine
+body counted per call; every glyph of a Type 1 font whose subroutines
+expand past that) is drawn as a hollow `.notdef` box, half an em wide, and
+counted in `content_approximated`. A non-zero value on a hostile file is the bound
 working; the raster is missing that content and should say so. The reason
 is in `sample_ops`, which `pdfcer render` prints as its render notes.
 

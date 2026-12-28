@@ -12,8 +12,9 @@
 //! * **Type 1** keeps its charstrings private to `read-fonts`, so its
 //!   subroutines are bounded statically: each one's expansion through the
 //!   subroutines it calls with a literal number. A font with one past the
-//!   ceiling draws no glyphs. A subroutine number computed at run time
-//!   (hint replacement's `callothersubr pop callsubr`) is not followed.
+//!   ceiling draws every glyph as a `.notdef` box. A subroutine number
+//!   computed at run time (hint replacement's `callothersubr pop callsubr`)
+//!   is not followed.
 
 use std::cell::Cell;
 
@@ -33,10 +34,12 @@ use skrifa::raw::types::Fixed;
 /// once per call.
 pub(crate) const MAX_GLYPH_CHARSTRING_BYTES: usize = 1 << 20;
 
-/// `program`'s outline of `gid`, with an [`ProgramError::OverBudget`]
-/// glyph counted in `content_truncated`. An empty outline is legitimate
-/// (a space); another draw failure is already reflected in what is on the
-/// page, and `glyphs_notdef` covers selection failures.
+/// `program`'s outline of `gid`. An [`ProgramError::OverBudget`] glyph is
+/// drawn as a hollow `.notdef` box instead, counted in
+/// `content_approximated`: the font's own `.notdef` may be blank or over
+/// budget too, and a gap would hide that a glyph is there. An empty outline
+/// is legitimate (a space); another draw failure is already reflected in
+/// what is on the page, and `glyphs_notdef` covers selection failures.
 pub(crate) fn outline(
     program: &FontProgram<'_>,
     gid: u32,
@@ -45,12 +48,34 @@ pub(crate) fn outline(
     match program.outline(gid) {
         Ok(path) => path,
         Err(ProgramError::OverBudget(_)) => {
-            diag.content_truncated += 1;
-            diag.note(b"ContentTruncated(glyph charstring past MAX_GLYPH_CHARSTRING_BYTES)");
-            None
+            diag.content_approximated += 1;
+            diag.note(
+                b"ContentApproximated(glyph charstring past MAX_GLYPH_CHARSTRING_BYTES, drawn as .notdef)",
+            );
+            notdef_box(program.upem())
         }
         Err(_) => None,
     }
+}
+
+/// A hollow box in font units (y up), half an em wide and 0.7 em tall.
+fn notdef_box(upem: f32) -> Option<tiny_skia::Path> {
+    let em = |v: f32| v * upem;
+    let mut pb = tiny_skia::PathBuilder::new();
+    pb.push_rect(tiny_skia::Rect::from_ltrb(
+        em(0.05),
+        0.0,
+        em(0.55),
+        em(0.7),
+    )?);
+    // The inner rectangle runs the other way, so a nonzero fill leaves it open.
+    let (l, b, r, t) = (em(0.1), em(0.05), em(0.5), em(0.65));
+    pb.move_to(l, b);
+    pb.line_to(l, t);
+    pb.line_to(r, t);
+    pb.line_to(r, b);
+    pb.close();
+    pb.finish()
 }
 
 /// Why a metered draw failed.

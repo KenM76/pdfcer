@@ -157,3 +157,75 @@ fn a_shallow_type1_font_still_draws() {
     let gid = font.glyph_for_name("A").unwrap();
     assert_eq!(font.outline(gid), Ok(None));
 }
+
+/// A one-page PDF showing the over-budget glyph at 200 pt in `font`
+/// embedded as `/FontFile` (Type 1, `A`) or `/FontFile3 /Type1C` (CFF,
+/// whose glyph 1 is `space` in the default ISOAdobe charset).
+fn page_showing_a(font: &[u8], cff: bool) -> pdfcer_render::RenderedPage {
+    let (key, extra) = if cff {
+        ("FontFile3", " /Subtype /Type1C")
+    } else {
+        ("FontFile", "")
+    };
+    let code = if cff { 32 } else { 65 };
+    let content = format!("BT /F1 200 Tf 50 50 Td <{code:02x}> Tj ET").into_bytes();
+    let objects: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".to_vec(),
+        format!("<< /Type /Font /Subtype /Type1 /BaseFont /Fan /FirstChar {code} /LastChar {code} /Widths [600] /FontDescriptor 6 0 R >>").into_bytes(),
+        [format!("<< /Length {} >>\nstream\n", content.len()).as_bytes(), &content, b"\nendstream"].concat(),
+        format!("<< /Type /FontDescriptor /FontName /Fan /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 1000 /Descent 0 /CapHeight 700 /StemV 80 /{key} 7 0 R >>").into_bytes(),
+        [format!("<< /Length {}{extra} >>\nstream\n", font.len()).as_bytes(), font, b"\nendstream"].concat(),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(body);
+        out.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend_from_slice(
+        format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
+    );
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .as_bytes(),
+    );
+    let doc = pdfcer_model::document::Document::from_bytes(out).unwrap();
+    let pages = pdfcer_model::page_tree::pages(&doc).unwrap();
+    pdfcer_render::render_page(&doc, &pages[0], 1.0).unwrap()
+}
+
+/// Whether any pixel is not white.
+fn inked(p: &pdfcer_render::RenderedPage) -> bool {
+    p.pixmap
+        .data()
+        .chunks(4)
+        .any(|px| px[..3] != [255, 255, 255])
+}
+
+#[test]
+fn an_over_budget_glyph_is_drawn_as_a_notdef_box() {
+    for (font, cff) in [(fanning_type1(10, 10), false), (fanning_cff(10, 30), true)] {
+        let p = page_showing_a(&font, cff);
+        assert_eq!(p.diagnostics.content_approximated, 1, "cff={cff}");
+        assert_eq!(p.diagnostics.content_truncated, 0, "cff={cff}");
+        assert!(inked(&p), "cff={cff}: the glyph must not be a gap");
+        // The box is hollow: its centre (50 + 0.3 em, 50 + 0.35 em) is white.
+        let px = p.pixmap.pixel(110, 300 - 120).unwrap();
+        assert_eq!(
+            (px.red(), px.green(), px.blue()),
+            (255, 255, 255),
+            "cff={cff}"
+        );
+    }
+}
