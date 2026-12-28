@@ -1591,8 +1591,9 @@ pub struct Diagnostics {
     /// holding them would have passed
     /// [`crate::page_budget::MAX_PAGE_CONTENT`], plus each fill, stroke,
     /// glyph, shading or image skipped once the render's coverage ceiling
-    /// ([`crate::page_budget::COVERAGE_PER_CANVAS`]) was spent. Their
-    /// content is missing from the raster; the reason is in the notes.
+    /// ([`crate::page_budget::COVERAGE_PER_CANVAS`]) was spent, and each
+    /// glyph past its charstring ceiling. Their content is missing from
+    /// the raster; the reason is in [`Diagnostics::sample_ops`].
     pub content_truncated: usize,
     /// Type 3 glyph procedures executed (§9.6.5).
     ///

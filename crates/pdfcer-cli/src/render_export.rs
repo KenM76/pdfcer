@@ -2444,6 +2444,8 @@ first distinct names: {}",
             d.deferred_ops,
             d.sample_ops.join(", ")
         );
+    } else if !d.sample_ops.is_empty() {
+        eprintln!("pdfcer: note: render notes: {}", d.sample_ops.join(", "));
     }
     if d.contents_streams_unresolved > 0 {
         eprintln!(
@@ -2573,7 +2575,7 @@ cyclic; their content is missing from the raster",
     }
     if d.content_truncated > 0 {
         eprintln!(
-            "pdfcer: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent (nested paints, held content, painted area or decoded size); that content is missing from the raster",
+            "pdfcer: warning: content truncated: {} paint(s) or content stream(s) left out because a page work limit was spent (nested paints, held content, painted area, decoded size or glyph charstring work; see the render notes); that content is missing from the raster",
             d.content_truncated
         );
     }
