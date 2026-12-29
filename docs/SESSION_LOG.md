@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2045th filing) — arena PR 174 merged; `Pass 970.x` arc filed; no release until it is worked through
+
+**Filed (engineer-reported; this role had no shell: no git, CI or GitHub state checked):**
+- Arena follow-up SENT as `devruso-php-caca/pdf-arena` pull request 174 on 2026-12-28, pinning the tag commit `086b173eec0b942f1c5bd0cd712921f886c04f41`. The arena's `cargo install --locked --git --rev` recipe was measured to build at the tag and report 0.206.0, so the lock-refresh commit `4c0c8b5a` was not needed for it (the 2044th filing's open question is closed). MERGED 2026-12-29 and re-measured.
+- Arena-reported scores, 0.204.0 -> 0.206.0 (their numbers, not ours): stress 1 -> 2 of 16; conformance 99/101 -> 120/124; robustness 193/199 -> 207/211; ordinary pages 292/320 -> 395/400; real PDFs 679/795 -> 681/795; internet pages 2380/2425 -> 2377/2425; page-turn score 0.31 -> 0.50, open 0.35 -> 0.49, zoom 0.14 -> 0.23.
+- **Operator ruling 2026-12-29, verbatim:** "Try to fix everything before you make a new release." No release until the arena failure arc is worked through; anything not fixable is reported to the operator with the reason, not silently left.
+- Filed `Pass 970.0`-`970.6` "PDF Arena 0.206.0 failures" (Next up). `970.0` IN FLIGHT on branch `p970`; the rest OPEN. `970` was free (grepped `docs/` and `crates/`: no `967`-`970` IDs in use). Inventory: `D:\builds\arena206\INVENTORY.md` (out of tree; third-party repros never enter the repo). `965.1` absorbed into `970.5`; `966.3` related to `970.5`.
+- Edited: `ROADMAP.md` (Next up head + arc, `v0.206.0` arena lines, `965.1` pointer), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 239; Pass `971.0`).
+
+**For next session:** work `970.0` (branch `p970`), then `970.1`-`970.6`; report to the operator any item that cannot be fixed, with the reason; release only after that.
+
 ## 2026-12-28 (2044th filing) — `v0.206.0` PUBLISHED
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
