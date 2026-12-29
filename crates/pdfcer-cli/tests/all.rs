@@ -189,6 +189,7 @@ mod text_form_reshape;
 mod text_locate;
 mod text_object_split_cli;
 mod text_opacity;
+mod threads;
 mod three_d;
 mod three_d_gltf;
 mod to_pdfa;

@@ -19,7 +19,10 @@ path = "src/main.rs"
 # Mirrors `pdfcer-core`'s strippable-capability features so a lighter CLI is
 # one flag rather than a manifest edit. Default ON: `--no-default-features`
 # is the deliberate act, never the accident.
-default = ["jpx", "jxl", "jxl-write", "ocrs", "ocrcer", "paddle", "ocr-vl", "signing", "3d", "svg-import"]
+default = ["jpx", "jxl", "jxl-write", "ocrs", "ocrcer", "paddle", "ocr-vl", "signing", "3d", "svg-import", "parallel"]
+# Verbs that draw several pages draw them on `--threads` threads (decision
+# 242). Without it `--threads` is still accepted and every count is serial.
+parallel = ["pdfcer-render/parallel"]
 jpx = ["pdfcer-core/jpx", "pdfcer-render/jpx"]
 jxl = ["pdfcer-core/jxl", "pdfcer-render/jxl"]
 # `export-image --format jxl` (`Pass 696.0`). Without it that format refuses

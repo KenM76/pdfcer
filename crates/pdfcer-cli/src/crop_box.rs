@@ -192,46 +192,68 @@ fn plan_edits(
         detected: 0,
         blank: 0,
     };
-    for &index in targets {
-        let edit = match a.request {
-            CropRequest::Set(r) => CropBoxEdit::Set(r),
-            CropRequest::Reset => CropBoxEdit::Reset,
-            CropRequest::WhiteMargins { margin } => {
-                let page = pages.get(index).ok_or("page index out of range")?;
-                let found = pdfcer_render::white_margin_crop(&session.view(), page, margin)
-                    .map_err(|e| format!("--remove-white-margins: {e}"))?;
-                let Some(found) = found else {
-                    plan.blank += 1;
+    let margins = |job: usize| match a.request {
+        CropRequest::WhiteMargins { margin } => {
+            let page = pages.get(*targets.get(job)?)?;
+            Some(pdfcer_render::white_margin_crop(
+                &session.view(),
+                page,
+                margin,
+            ))
+        }
+        _ => None,
+    };
+    let jobs = match a.request {
+        CropRequest::WhiteMargins { .. } => targets.len(),
+        _ => 0,
+    };
+    crate::threads::in_order(jobs, margins, |fed| -> Result<(), String> {
+        for &index in targets {
+            let fed = fed.next().flatten();
+            let edit = match a.request {
+                CropRequest::Set(r) => CropBoxEdit::Set(r),
+                CropRequest::Reset => CropBoxEdit::Reset,
+                CropRequest::WhiteMargins { margin } => {
+                    let page = pages.get(index).ok_or("page index out of range")?;
+                    let found = fed
+                        .unwrap_or_else(|| {
+                            pdfcer_render::white_margin_crop(&session.view(), page, margin)
+                        })
+                        .map_err(|e| format!("--remove-white-margins: {e}"))?;
+                    let Some(found) = found else {
+                        plan.blank += 1;
+                        eprintln!(
+                            "pdfcer: note: page {}: nothing painted; its {} box is left as is.",
+                            index + 1,
+                            a.page_box.name()
+                        );
+                        continue;
+                    };
+                    let (c, f) = (found.content, found.crop);
+                    plan.detected += 1;
                     eprintln!(
-                        "pdfcer: note: page {}: nothing painted; its {} box is left as is.",
-                        index + 1,
-                        a.page_box.name()
-                    );
-                    continue;
-                };
-                let (c, f) = (found.content, found.crop);
-                plan.detected += 1;
-                eprintln!(
-                    "pdfcer: note: page {}: content found within [{:.2} {:.2} {:.2} {:.2}] \
+                        "pdfcer: note: page {}: content found within [{:.2} {:.2} {:.2} {:.2}] \
                      (inferred from a {} dpi render); the {} box is set to \
                      [{:.2} {:.2} {:.2} {:.2}].",
-                    index + 1,
-                    c.llx,
-                    c.lly,
-                    c.urx,
-                    c.ury,
-                    (72.0 * pdfcer_render::WHITE_MARGIN_SCALE) as u32,
-                    a.page_box.name(),
-                    f.llx,
-                    f.lly,
-                    f.urx,
-                    f.ury
-                );
-                CropBoxEdit::Set(f)
-            }
-        };
-        plan.edits.push(PageBoxEdit::new(index, target, edit));
-    }
+                        index + 1,
+                        c.llx,
+                        c.lly,
+                        c.urx,
+                        c.ury,
+                        (72.0 * pdfcer_render::WHITE_MARGIN_SCALE) as u32,
+                        a.page_box.name(),
+                        f.llx,
+                        f.lly,
+                        f.urx,
+                        f.ury
+                    );
+                    CropBoxEdit::Set(f)
+                }
+            };
+            plan.edits.push(PageBoxEdit::new(index, target, edit));
+        }
+        Ok(())
+    })?;
     Ok(plan)
 }
 

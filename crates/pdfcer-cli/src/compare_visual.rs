@@ -45,7 +45,9 @@ pub(crate) struct VisualArgs {
 
 /// Build the options from `args`; page lists are 0-based, already parsed.
 pub(crate) fn options(args: &VisualArgs, pages: PageLists) -> Result<VisualCompareOptions, String> {
-    let mut o = VisualCompareOptions::default().with_pages(pages.0, pages.1);
+    let mut o = VisualCompareOptions::default()
+        .with_pages(pages.0, pages.1)
+        .with_threads(crate::threads::requested());
     if let Some(dpi) = args.dpi {
         if !(dpi.is_finite() && (10.0..=600.0).contains(&dpi)) {
             return Err(format!("--dpi {dpi}: must be 10-600"));

@@ -31,6 +31,7 @@ pub(crate) fn run() -> ExitCode {
 
     let _ = CLI_LOAD_OPTIONS.set(cli.on_malformed.to_load_options());
     crate::cli::CLI_RC4_APPEND.store(cli.allow_rc4_append, std::sync::atomic::Ordering::Relaxed);
+    crate::threads::set(cli.threads);
     if let Err(code) = crate::settings::install(cli.settings.as_deref(), cli.no_settings) {
         return ExitCode::from(code);
     }
@@ -550,7 +551,6 @@ pub(crate) fn run() -> ExitCode {
             shadow_alpha,
             shadow_cutoff,
             shininess_scale,
-            threads,
             pick,
             project,
         } => {
@@ -605,7 +605,7 @@ pub(crate) fn run() -> ExitCode {
                 shadow_alpha,
                 shadow_cutoff,
                 shininess_scale,
-                threads,
+                threads: crate::threads::requested(),
                 pick: &pick,
                 project: &project,
             })
