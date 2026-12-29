@@ -140,7 +140,6 @@ fn classify_error(e: &DocError, tally: &mut Tally) {
             let k = match r {
                 RecoverError::NoObjects => "NoObjects",
                 RecoverError::NoCatalog => "NoCatalog",
-                RecoverError::Encrypted => "Encrypted",
                 RecoverError::TooManyEntries => "TooManyEntries",
                 _ => "OtherRecoverError",
             };

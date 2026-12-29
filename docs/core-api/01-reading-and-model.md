@@ -346,7 +346,7 @@ your dominant open cost — put it on a worker thread (see §5.3, the
 | `PasswordRequired` | decryptable in principle; empty password already tried silently and failed | **prompt and retry** |
 | `PasswordRequiresNormalisation` | `/R` 5 + non-ASCII password; pdfcer does not implement SASLprep so a *correct* password can be rejected | **do NOT say "wrong password"** — say pdfcer cannot verify this one |
 | `Header(PdfError)` | not a PDF, and recovery also found nothing | report "not a PDF" |
-| `Xref(XrefError)` | unrecoverable xref failure, or the encrypted-and-damaged case | not recoverable |
+| `Xref(XrefError)` | unrecoverable xref failure | not recoverable |
 | `BadObject{id,offset,source}` | an xref-declared object failed to parse | not recoverable |
 | `ObjectIdMismatch{expected,found,offset}` | table and body disagree | not recoverable |
 | `ObjectStreamMissing{container,num}` | type-2 entry names an absent container | not recoverable |
@@ -430,7 +430,8 @@ if doc.loaded_via_recovery() {                       // document.rs
     let r = doc.recovery().expect("just checked");    // document.rs -> &RecoveryReport
     // recover.rs — reason, file_level_objects, objstm_objects,
     // last_wins_collisions, stream_lengths_recovered,
-    // missing_endobj_recovered, trailer_source, offset_start
+    // missing_endobj_recovered, objects_dropped, candidates_unexamined,
+    // objstm_encrypted_skipped, trailer_source, offset_start
     show_banner(r);
     disable_incremental_save();
 }
@@ -447,6 +448,19 @@ refusal.
 `RecoveryReport` is a *counted* disclosure by design (project rule 4,
 "fuzzy, never sneaky"): show the counts, do not summarise them to "the file
 was repaired".
+
+Recovery parses each scanned candidate, and parsing is metered: past about
+sixteen times the file's size in parse work (plus 64 MiB) the remaining
+candidates are left unparsed and counted in `candidates_unexamined`. Non-zero
+means a **partial** document: objects defined later in the file are absent.
+If nothing was confirmed by then, the open fails with
+`RecoverError::WorkLimit { unexamined }` instead.
+
+An **encrypted** file recovers too, and needs its password exactly as an
+intact one does (same `PasswordRequired` / `Encryption(_)` errors; §7.6.1
+leaves object headers plaintext, so the scan reads them). Its object streams
+are ciphertext, so their members cannot be listed: they are counted in
+`objstm_encrypted_skipped`, and non-zero means a **partial** document.
 
 
 ### 3.6b A file that contradicts itself OPENS, and says what pdfcer decided (`Pass 283.0`)
@@ -607,7 +621,8 @@ All are pdfcer policy per `ARCHITECTURE.md` §10.1 unless noted.
 | `objstm::MAX_OBJSTM_OBJECTS` | 1,000,000 | `/N` before allocation |
 | `filters::MAX_DECODED_LEN` | 256 MiB | decompression bomb, enforced **incrementally** |
 | `filters::MAX_DECODE_RATIO` | 64 | windowed decode (`StreamDecoder`, `ContentChunks`): budget is `max(MAX_DECODED_LEN, 64 × encoded length)`; past it the prefix is kept and `ReadStatus::BudgetSpent` / `ChunkTruncation::Budget` reported |
-| `page_tree::MAX_TREE_DEPTH` | 64 | page-tree nesting |
+| `page_tree::MAX_TREE_DEPTH` | 64 | page-tree nesting, `page_slots` only (`pages`/`pages_in`/`pages_tolerant` walk iteratively, no depth cap) |
+| `page_tree::MAX_TREE_NODES` | 4,000,000 | page-tree objects one walk visits |
 | `page_tree::MAX_PAGES` | 1,000,000 | page count |
 | `crypto::r5::MAX_PASSWORD_LEN` | 127 B | `/R` 5 truncation (spec) |
 | `linearization::LINEARIZATION_SCAN_WINDOW` | 1024 B | **spec-mandated** (Annex F.3.3), not policy |
@@ -620,10 +635,9 @@ All are pdfcer policy per `ARCHITECTURE.md` §10.1 unless noted.
 - **T-3.2 `PasswordRequiresNormalisation` must not be shown as "wrong
   password".** `document.rs`: doing so *"would send the operator to
   re-check a password that was correct."*
-- **T-3.3 A damaged **and** encrypted file reports as
-  `DocError::Xref(XrefErrorKind::EncryptionUnsupported)`, not as a recovery
-  error** (`document.rs`). Do not route it into your "file damaged"
-  branch.
+- **T-3.3 A damaged **and** encrypted file is recovered** (§3.6) and then
+  authenticated like any other: its password errors are the ordinary ones.
+  `XrefErrorKind::EncryptionUnsupported` is never raised.
 - **T-3.4 Object-level failures never trigger recovery.** `recover.rs`:
   recovery is scoped strictly to the xref-parse stage, so `BadObject`,
   `ObjectIdMismatch`, `ObjectStream*` after a clean xref load are terminal.
@@ -886,7 +900,7 @@ GUI wants `pages`/`pages_in`.
 | Field | Type | Notes |
 |---|---|---|
 | `id` | `ObjId` | always known (pages are reached via indirect `Kids`) |
-| `resources` | `Dict` | resolved: own, inherited, explicit empty, or **defaulted** — see the next row |
+| `resources` | `Arc<Dict>` | resolved: own, inherited, explicit empty, or **defaulted** — see the next row. Pages inheriting one dictionary share one `Arc` (5,000 pages inheriting 50,000 `/ExtGState` keys hold one copy, not 5,000); `(*page.resources).clone()` for an owned `Dict` |
 | `resources_defaulted` | `bool` | **see below** (`Pass 290.0`) |
 | `media_box` | `Rect` | normalised, user space, points |
 | `crop_box` | `Rect` | the **effective** crop box: the written one ∩ `media_box` (ISO 32000-2 §14.11.2.1), defaulting to `media_box`; **this is what you clip display to** (Table 30). Do not intersect it again |
@@ -960,9 +974,10 @@ because §7.9.5 allows the corners in either order. Construct via
 ### 6.4 `PageTreeError` — `page_tree.rs`, `#[non_exhaustive]`
 
 `NoPageTreeRoot` · `BadKid(ObjId)` · `Cycle(ObjId)` ·
-`TooDeep` · `TooManyPages` · `MissingRequired(&'static str)`
- · `BadResources` · `BadRectangle(&'static str)` ·
-`BadRotate(i64)` · `BadContents`. **Ten variants.**
+`TooDeep` (`page_slots` only) · `TooManyPages` · `TooManyNodes` ·
+`MissingRequired(&'static str)` · `BadResources` ·
+`BadRectangle(&'static str)` · `BadRotate(i64)` · `BadContents` ·
+`ContentsTooLarge`. **Twelve variants.**
 
 ★ `MissingRequired` means `MediaBox` and nothing else since `Pass 290.0`.
 An absent `/Resources` no longer fails the page — see `resources_defaulted`

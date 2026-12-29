@@ -532,7 +532,7 @@ pub fn plan_ocr_layer(
         font_subdict_base.remove(name);
     }
     let font_name = pick_font_name(&font_subdict_base);
-    let mut resources_base = page.resources.clone();
+    let mut resources_base = (*page.resources).clone();
     resources_base.remove(b"Font");
 
     let (names, new_bindings) = section_names(graph, page, opts)?;

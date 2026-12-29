@@ -37,10 +37,11 @@
 //! recoverable, and §7.3.7 says type is "almost always inferable from
 //! context". `Count` is a cross-check only, never trusted — a damaged
 //! `Count` must not truncate the walk (RAG guard note). `Kids` cycles
-//! and hostile depth are guarded ([`MAX_TREE_DEPTH`], [`MAX_PAGES`],
+//! and hostile size are guarded ([`MAX_TREE_NODES`], [`MAX_PAGES`],
 //! plus a visited-set — ARCHITECTURE.md §10 policy values, not spec).
-
-use std::collections::HashSet;
+//! The page walk is iterative, so depth needs no cap of its own;
+//! [`page_slots`], which keeps every slot's ancestor chain, still stops at
+//! [`MAX_TREE_DEPTH`].
 
 use crate::document::Document;
 use crate::graph::ObjectGraph;
@@ -48,14 +49,27 @@ use crate::object::{Dict, ObjId, Object};
 use crate::view::DocumentView;
 
 mod contents;
+mod slots;
 mod tolerant;
+mod walk;
 
+use walk::{ResourceShare, Walk, walk};
+
+pub use slots::{InheritedRaw, PageSlot, page_slots};
 pub use tolerant::{PageTreeRepair, TolerantPages, pages_tolerant};
 
-/// Maximum page-tree nesting depth (pdfcer policy, ARCHITECTURE.md
-/// §10): legitimate trees are shallow (balanced fan-out ~25–50); a
-/// deeper chain is damage or hostility.
+/// Maximum page-tree nesting depth for [`page_slots`] (pdfcer policy,
+/// ARCHITECTURE.md §10), whose slots each carry their ancestor chain, so
+/// depth times pages bounds its memory. [`pages`], [`pages_in`] and
+/// [`pages_tolerant`] walk iteratively and have no depth cap: §7.7.3 sets
+/// none, and a deep but finite tree opens.
 pub const MAX_TREE_DEPTH: usize = 64;
+
+/// Maximum number of page-tree objects (nodes and leaves) one walk visits
+/// (pdfcer policy, ARCHITECTURE.md §10.1). With the visited-set (each
+/// object is entered once) it bounds the walk's work and its stack, whatever
+/// the tree's shape.
+pub const MAX_TREE_NODES: usize = 4 * MAX_PAGES;
 
 /// Maximum number of pages walked (pdfcer policy, ARCHITECTURE.md
 /// §10.1): bounds allocation against a hostile tree. Far beyond any
@@ -183,7 +197,7 @@ pub struct Page {
     /// explicit empty dictionary, or (when the attribute is on neither the
     /// page nor any ancestor) the empty dictionary pdfcer supplied, which
     /// [`Self::resources_defaulted`] discloses.
-    pub resources: Dict,
+    pub resources: std::sync::Arc<Dict>,
     /// `true` when `/Resources` was on **neither the page nor any
     /// ancestor**, and this page's [`Self::resources`] is therefore the
     /// empty dictionary pdfcer supplied rather than one the file wrote.
@@ -365,12 +379,15 @@ pub enum PageTreeError {
     /// A node was visited twice — the tree has a cycle.
     #[error("page tree cycle at object {0}")]
     Cycle(ObjId),
-    /// Nesting exceeded [`MAX_TREE_DEPTH`] (pdfcer guard).
+    /// Nesting exceeded [`MAX_TREE_DEPTH`] in [`page_slots`] (pdfcer guard).
     #[error("page tree exceeds MAX_TREE_DEPTH ({MAX_TREE_DEPTH})")]
     TooDeep,
     /// More than [`MAX_PAGES`] leaves (pdfcer guard).
     #[error("page tree exceeds MAX_PAGES ({MAX_PAGES})")]
     TooManyPages,
+    /// More than [`MAX_TREE_NODES`] page-tree objects (pdfcer guard).
+    #[error("page tree exceeds MAX_TREE_NODES ({MAX_TREE_NODES})")]
+    TooManyNodes,
     /// A required inheritable attribute resolved nowhere on the path to
     /// the root (§7.7.3.4: "a value shall be supplied in an ancestor
     /// node").
@@ -424,7 +441,7 @@ pub enum PageTreeError {
     /// The page's `/Contents`, with nested arrays flattened, names more
     /// than 100 000 entries (pdfcer guard). Nested arrays that share
     /// elements fan out exponentially; this bounds the walk's total work,
-    /// as [`MAX_TREE_DEPTH`] bounds its depth.
+    /// as [`MAX_TREE_NODES`] bounds the tree's.
     #[error("page /Contents expands past 100000 entries")]
     ContentsTooLarge,
 }
@@ -493,215 +510,10 @@ pub fn pages_in<G: ObjectGraph + ?Sized>(graph: &G) -> Result<Vec<Page>, PageTre
         visited: root_id.into_iter().collect(),
         out: Vec::new(),
         repairs: None,
+        resources: ResourceShare::default(),
     };
-    walk(graph, root, Inherited::default(), 0, &mut acc)?;
+    walk(graph, root, &mut acc)?;
     Ok(acc.out)
-}
-
-/// One page's **structural** position in the tree: which node holds it,
-/// where in that node's `Kids`, and what its ancestors are.
-///
-/// [`Page`] answers *"what does this page look like?"*; this answers
-/// *"where does this page live?"*, which is the only question a
-/// structural operation asks. Splitting them keeps the renderer's type
-/// free of bookkeeping it has no use for, and keeps this type free of
-/// the expensive attribute resolution a delete does not need.
-///
-/// `inherited` carries the **raw, unresolved** values an ancestor
-/// supplies for the four inheritable attributes (§7.7.3.4), and it is
-/// the reason this type is worth building at all. When a page moves to a
-/// different parent — a reorder across nodes, an extract into a fresh
-/// document — the attributes it used to inherit may no longer reach it.
-/// Writing the *raw* value back onto the page (usually a single
-/// reference) preserves rendering exactly, whereas writing a *resolved*
-/// value would inline an entire resource dictionary and change bytes far
-/// beyond the edit.
-#[derive(Debug, Clone)]
-pub struct PageSlot {
-    /// The page object's identity.
-    pub id: ObjId,
-    /// The `Pages` node whose `Kids` array holds this page, if the walk
-    /// reached that node by reference (it always does in a well-formed
-    /// file — Table 29 requires `Kids` elements to be indirect).
-    pub parent: Option<ObjId>,
-    /// This page's index within `parent`'s `Kids` array.
-    pub index_in_parent: usize,
-    /// Every ancestor `Pages` node, **root first**, excluding the page
-    /// itself. A delete must decrement `/Count` on all of them.
-    pub ancestors: Vec<ObjId>,
-    /// What the ancestors supply for the four inheritable attributes,
-    /// unresolved. `None` for an attribute no ancestor sets.
-    pub inherited: InheritedRaw,
-}
-
-/// The raw inheritable-attribute values an ancestor chain supplies
-/// (§7.7.3.4 — exactly four attributes; see the module docs).
-///
-/// Deliberately **not** merged with the page's own entries: the whole
-/// point is to know what would be *lost* if the page left this chain.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct InheritedRaw {
-    /// Nearest ancestor `/Resources`.
-    pub resources: Option<Object>,
-    /// Nearest ancestor `/MediaBox`.
-    pub media_box: Option<Object>,
-    /// Nearest ancestor `/CropBox`.
-    pub crop_box: Option<Object>,
-    /// Nearest ancestor `/Rotate`.
-    pub rotate: Option<Object>,
-}
-
-impl InheritedRaw {
-    /// The `(key, value)` pairs a page would need written onto it to
-    /// keep these attributes after leaving this ancestor chain.
-    ///
-    /// Only entries the page does not already carry itself are
-    /// returned, because a page's own entry always wins (§7.7.3.4) and
-    /// restating it would modify an object pdfcer was not asked to
-    /// modify (§5).
-    #[must_use]
-    pub fn materialize_for(&self, page: &Dict) -> Vec<(&'static [u8], Object)> {
-        let mut out = Vec::new();
-        for (key, value) in [
-            (&b"Resources"[..], &self.resources),
-            (&b"MediaBox"[..], &self.media_box),
-            (&b"CropBox"[..], &self.crop_box),
-            (&b"Rotate"[..], &self.rotate),
-        ] {
-            // `contains_key` collapses a null-valued entry to absent
-            // (§7.3.7), which is the right test: a page carrying
-            // `/Rotate null` inherits, exactly as one with no entry does.
-            if let Some(v) = value
-                && !page.contains_key(key)
-            {
-                out.push((key, v.clone()));
-            }
-        }
-        out
-    }
-}
-
-/// Walk the page tree recording each page's **structural position**
-/// rather than its resolved appearance.
-///
-/// Same traversal, same guards, same tolerance as [`pages_in`] — and
-/// deliberately a separate function rather than an extra field on
-/// [`Page`], because resolving `Resources`/`MediaBox` can *fail* for a
-/// damaged file (`MissingRequired`) and a structural operation should
-/// not be blocked by an attribute it never reads. A page with no
-/// `MediaBox` anywhere is still a page that can be deleted.
-///
-/// # Errors
-///
-/// [`PageTreeError`] — structural damage or a guard violation. Notably
-/// **not** [`PageTreeError::MissingRequired`], which this walk cannot
-/// produce.
-pub fn page_slots<G: ObjectGraph + ?Sized>(graph: &G) -> Result<Vec<PageSlot>, PageTreeError> {
-    let catalog = graph.catalog_dict().ok_or(PageTreeError::NoPageTreeRoot)?;
-    let root_id = catalog
-        .get(b"Pages")
-        .and_then(Object::as_reference)
-        .ok_or(PageTreeError::NoPageTreeRoot)?;
-    let root = graph
-        .resolved(root_id)
-        .as_dict()
-        .ok_or(PageTreeError::NoPageTreeRoot)?;
-
-    let mut out = Vec::new();
-    let mut visited: HashSet<ObjId> = [root_id].into_iter().collect();
-    walk_slots(
-        graph,
-        root_id,
-        root,
-        &InheritedRaw::default(),
-        &[],
-        0,
-        &mut visited,
-        &mut out,
-    )?;
-    Ok(out)
-}
-
-/// Recursive half of [`page_slots`].
-#[allow(clippy::too_many_arguments)] // every argument is walk state; a
-// struct here would only rename the same eight values.
-fn walk_slots<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    node_id: ObjId,
-    node: &Dict,
-    inherited: &InheritedRaw,
-    ancestors: &[ObjId],
-    depth: usize,
-    visited: &mut HashSet<ObjId>,
-    out: &mut Vec<PageSlot>,
-) -> Result<(), PageTreeError> {
-    if depth > MAX_TREE_DEPTH {
-        return Err(PageTreeError::TooDeep);
-    }
-    let here = InheritedRaw {
-        resources: node
-            .get(b"Resources")
-            .cloned()
-            .or_else(|| inherited.resources.clone()),
-        media_box: node
-            .get(b"MediaBox")
-            .cloned()
-            .or_else(|| inherited.media_box.clone()),
-        crop_box: node
-            .get(b"CropBox")
-            .cloned()
-            .or_else(|| inherited.crop_box.clone()),
-        rotate: node
-            .get(b"Rotate")
-            .cloned()
-            .or_else(|| inherited.rotate.clone()),
-    };
-    let mut chain = ancestors.to_vec();
-    chain.push(node_id);
-
-    let Some(kids) = node
-        .get(b"Kids")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_array)
-    else {
-        return Err(PageTreeError::NoPageTreeRoot);
-    };
-
-    for (index, kid) in kids.iter().enumerate() {
-        let Some(kid_id) = kid.as_reference() else {
-            return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
-        };
-        if !visited.insert(kid_id) {
-            return Err(PageTreeError::Cycle(kid_id));
-        }
-        let Some(kid_dict) = graph.resolved(kid_id).as_dict() else {
-            return Err(PageTreeError::BadKid(kid_id));
-        };
-        if is_pages_node(graph, kid_dict) {
-            walk_slots(
-                graph,
-                kid_id,
-                kid_dict,
-                &here,
-                &chain,
-                depth + 1,
-                visited,
-                out,
-            )?;
-        } else {
-            if out.len() >= MAX_PAGES {
-                return Err(PageTreeError::TooManyPages);
-            }
-            out.push(PageSlot {
-                id: kid_id,
-                parent: Some(node_id),
-                index_in_parent: index,
-                ancestors: chain.clone(),
-                inherited: here.clone(),
-            });
-        }
-    }
-    Ok(())
 }
 
 /// Node-kind dispatch: `/Type` where present, structural fallback
@@ -723,86 +535,6 @@ fn is_pages_node<G: ObjectGraph + ?Sized>(graph: &G, node: &Dict) -> bool {
     }
 }
 
-/// The walk's accumulators. `repairs` is `Some` only for [`pages_tolerant`].
-struct Walk<'r> {
-    visited: HashSet<ObjId>,
-    out: Vec<Page>,
-    repairs: Option<&'r mut Vec<PageTreeRepair>>,
-}
-
-/// Recursive top-down walk (see module docs for why top-down).
-fn walk<'a, G: ObjectGraph + ?Sized>(
-    doc: &'a G,
-    node: &'a Dict,
-    inherited: Inherited<'a>,
-    depth: usize,
-    acc: &mut Walk<'_>,
-) -> Result<(), PageTreeError> {
-    if depth > MAX_TREE_DEPTH {
-        return Err(PageTreeError::TooDeep);
-    }
-    // Layer this node's own inheritable entries over what came down.
-    // Values stay raw here; leaves resolve them (module docs).
-    let inherited = Inherited {
-        resources: node.get(b"Resources").or(inherited.resources),
-        media_box: node.get(b"MediaBox").or(inherited.media_box),
-        crop_box: node.get(b"CropBox").or(inherited.crop_box),
-        rotate: node.get(b"Rotate").or(inherited.rotate),
-    };
-    if !is_pages_node(doc, node) {
-        // A root that is itself a Page (malformed: a root must be a Pages
-        // node); [`pages_tolerant`] reads it as a one-page tree.
-        return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
-    }
-    let kids = node
-        .get(b"Kids")
-        .map(|o| doc.resolve(o))
-        .and_then(Object::as_array)
-        .ok_or(PageTreeError::NoPageTreeRoot)?;
-    for kid in kids {
-        match walk_kid(doc, kid, &inherited, depth, acc) {
-            Err(error) if acc.repairs.is_some() && tolerant::is_skippable(&error) => {
-                let kid = kid.as_reference();
-                if let Some(repairs) = acc.repairs.as_deref_mut() {
-                    repairs.push(PageTreeRepair::KidSkipped { kid, error });
-                }
-            }
-            other => other?,
-        }
-    }
-    Ok(())
-}
-
-/// One `Kids` element: recurse into a node, or resolve a leaf.
-fn walk_kid<'a, G: ObjectGraph + ?Sized>(
-    doc: &'a G,
-    kid: &'a Object,
-    inherited: &Inherited<'a>,
-    depth: usize,
-    acc: &mut Walk<'_>,
-) -> Result<(), PageTreeError> {
-    // Kids "shall only be page objects or other page tree nodes",
-    // referenced indirectly (Table 29).
-    let Some(kid_id) = kid.as_reference() else {
-        return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
-    };
-    if !acc.visited.insert(kid_id) {
-        return Err(PageTreeError::Cycle(kid_id));
-    }
-    let Some(kid_dict) = doc.resolve(kid).as_dict() else {
-        return Err(PageTreeError::BadKid(kid_id));
-    };
-    if is_pages_node(doc, kid_dict) {
-        return walk(doc, kid_dict, inherited.clone(), depth + 1, acc);
-    }
-    if acc.out.len() >= MAX_PAGES {
-        return Err(PageTreeError::TooManyPages);
-    }
-    let page = resolve_page(doc, kid_id, kid_dict, inherited)?;
-    acc.out.push(page);
-    Ok(())
-}
-
 /// Resolve one leaf into a [`Page`], applying the §7.7.3.4 resolution
 /// order and defaults documented in the module docs.
 fn resolve_page<G: ObjectGraph + ?Sized>(
@@ -810,6 +542,7 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     id: ObjId,
     page: &Dict,
     inherited: &Inherited<'_>,
+    share: &mut ResourceShare,
 ) -> Result<Page, PageTreeError> {
     // Resources: own → ancestor; §7.7.3.3 Table 30 calls it "required;
     // inheritable". NOTE the empty-vs-absent distinction is preserved
@@ -888,15 +621,7 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     // array or a stream has no spec-sanctioned reading and still fails the
     // page — laundering those into an empty dictionary would hide a real
     // structural defect behind a page that merely renders emptier.
-    let (resources, resources_defaulted) = match page
-        .get(b"Resources")
-        .or(inherited.resources)
-        .map(|o| doc.resolve(o))
-    {
-        Some(Object::Dict(d)) => (d.clone(), false),
-        None | Some(Object::Null) => (Dict::new(), true),
-        Some(_) => return Err(PageTreeError::BadResources),
-    };
+    let (resources, resources_defaulted) = share.page_resources(doc, page, inherited.resources)?;
 
     let media_box = page
         .get(b"MediaBox")
@@ -1042,7 +767,7 @@ impl Page {
         };
         Self {
             id,
-            resources: Dict::new(),
+            resources: std::sync::Arc::default(),
             resources_defaulted: false,
             media_box,
             crop_box,
@@ -1555,6 +1280,35 @@ mod tests {
     /// defaulted before consulting the ancestor would silently strip every
     /// font from every page of a file that inherits its resources (the
     /// §7.7.3.4 pattern, which is common).
+    #[test]
+    fn pages_inheriting_one_resource_dictionary_share_it() {
+        let doc = build_pdf(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (
+                2,
+                "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 10 10] \
+                 /Resources 6 0 R >>",
+            ),
+            (3, "<< /Type /Page /Parent 2 0 R >>"),
+            (4, "<< /Type /Page /Parent 2 0 R >>"),
+            (
+                5,
+                "<< /Type /Page /Parent 2 0 R /Resources << /Font << >> >> >>",
+            ),
+            (6, "<< /Font << /F1 9 0 R >> >>"),
+        ]);
+        let pages = pages(&doc).unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &pages[0].resources,
+            &pages[1].resources
+        ));
+        assert!(!std::sync::Arc::ptr_eq(
+            &pages[0].resources,
+            &pages[2].resources
+        ));
+        assert!(pages[1].resources.contains_key(b"Font"));
+    }
+
     #[test]
     fn an_inherited_resource_dictionary_is_not_a_default() {
         let doc = build_pdf(&[

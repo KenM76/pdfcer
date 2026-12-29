@@ -107,7 +107,7 @@ pub(crate) fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Pla
                 }
             }
         }
-        queue.push((page.resources.clone(), resources_owner(core, page.id)));
+        queue.push(((*page.resources).clone(), resources_owner(core, page.id)));
     }
 
     let mut budget = 10_000_usize;
@@ -230,7 +230,7 @@ pub(crate) fn plan_layer_delete(
             }
         }
         queue.push((
-            page.resources.clone(),
+            (*page.resources).clone(),
             resources_owner(core, page.id),
             page.contents.clone(),
         ));

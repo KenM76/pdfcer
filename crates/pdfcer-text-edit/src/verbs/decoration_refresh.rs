@@ -156,7 +156,7 @@ fn recompute(view: &DocumentView<'_>, pages: &[Page], id: ObjId, raw: &[u8]) -> 
                 index,
                 page,
                 ContentStreamRef::Page,
-                page.resources.clone(),
+                (*page.resources).clone(),
                 cs,
             ))
         })

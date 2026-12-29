@@ -41,7 +41,7 @@ impl Host {
         let pages = pages_in(view.graph()).map_err(|_| refused())?;
         let page = pages.get(page_index).ok_or_else(refused)?;
         let model = decompose_page(&view, page, Matrix::IDENTITY).map_err(|_| refused())?;
-        Ok((page.resources.clone(), model))
+        Ok(((*page.resources).clone(), model))
     }
 }
 

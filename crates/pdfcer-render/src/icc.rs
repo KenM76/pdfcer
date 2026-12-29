@@ -340,7 +340,7 @@ impl IccBridge {
 /// How one colour conversion runs: its rendering intent and whether black
 /// point compensation applies. Both belong in every cache key, because a
 /// chain built with BPC is a different transform.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Conversion {
     pub(crate) intent: RenderingIntent,
     bpc: bool,

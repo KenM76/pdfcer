@@ -1048,7 +1048,7 @@ pub fn plan_add_text(
         None => Dict::new(),
     };
     let font_name = pick_font_name(&font_subdict_base);
-    let mut resources_base = page.resources.clone();
+    let mut resources_base = (*page.resources).clone();
     resources_base.remove(b"Font");
 
     // Face selection and the encode table — the SHARED setup (below) both this

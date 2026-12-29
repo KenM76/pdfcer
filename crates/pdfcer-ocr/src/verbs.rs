@@ -303,7 +303,7 @@ fn ocr_layer_stripped_page(
         for name in &strip.font_names {
             fonts.remove(name);
         }
-        let mut resources = page.resources.clone();
+        let mut resources = (*page.resources).clone();
         resources.insert(Name::from(b"Font"), Object::Dict(fonts));
         new_page.insert(Name::from(b"Resources"), Object::Dict(resources));
     }

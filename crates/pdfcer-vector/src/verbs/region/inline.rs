@@ -91,7 +91,7 @@ fn one_pass(
     let view = doc.view();
     let objects = decompose_page(&view, page, Matrix::IDENTITY)?;
     let content = ContentStream::from_page(&view, page)?;
-    let mut resources = page.resources.clone();
+    let mut resources = (*page.resources).clone();
     let mut edits: Vec<(ByteSpan, Vec<u8>)> = Vec::new();
     let mut refused: Vec<&'static str> = Vec::new();
     for form in objects.objects.iter().filter_map(|o| match o {

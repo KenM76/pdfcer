@@ -125,11 +125,8 @@
 //! resolve an indirect `/O`, `/U` or `/CF`.
 //!
 //! So this layer *detects* and reports; [`crate::document::Document`]
-//! decides. [`XrefErrorKind::EncryptionUnsupported`] survives for the one
-//! case that genuinely belongs here — a document whose cross-reference
-//! machinery is broken **and** which is encrypted, where rebuild-by-scan
-//! would have to parse ciphertext to find objects (see
-//! [`crate::recover`]).
+//! decides — on the recovery path too, since rebuild-by-scan reads only
+//! the plaintext parts of an encrypted file (see [`crate::recover`]).
 //!
 //! ## Entry format enforced strictly (§7.5.4)
 //!
@@ -327,21 +324,12 @@ pub enum XrefErrorKind {
     /// damaged or unsupported-filter stream).
     #[error("cross-reference stream could not be decoded: {0}")]
     XrefStreamDecode(#[from] FilterError),
-    /// The document is encrypted (§7.6) **and** its cross-reference
-    /// machinery could not be read, so rebuild-by-scan would have to find
-    /// objects in ciphertext.
-    ///
-    /// **No longer raised for a merely encrypted document.** Since
-    /// [`crate::crypto`] implements the `/Standard` handler, an encrypted
-    /// file with an intact cross-reference table is loaded and decrypted
-    /// (or refused with a *specific* reason — a named cipher, a named
-    /// handler, a password prompt). This variant now means exactly what its
-    /// name says in the recovery context: encryption that blocks
-    /// *recovery*, raised by [`crate::document`] when
-    /// [`crate::recover::RecoverError::Encrypted`] comes back.
-    #[error(
-        "encrypted documents (\u{a7}7.6) cannot be recovered by scanning: object bodies are ciphertext"
-    )]
+    /// Never raised. An encrypted file with a broken cross-reference is
+    /// rebuilt by scan and decrypted like any other (§7.6.1 leaves object
+    /// headers plaintext); one pdfcer cannot decrypt is refused through
+    /// [`crate::document::DocError`]'s encryption variants. Kept so code
+    /// matching on it still compiles.
+    #[error("encrypted document could not be loaded (\u{a7}7.6)")]
     EncryptionUnsupported,
     /// A subsection header line wasn't `first count` (two
     /// non-negative integers).

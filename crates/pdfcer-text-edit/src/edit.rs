@@ -2364,7 +2364,7 @@ impl EditPlanTarget {
         Ok(Self {
             content_id,
             extra_emptied: page.contents.len().saturating_sub(1) as u64,
-            resources: page.resources.clone(),
+            resources: (*page.resources).clone(),
             form: None,
             invocations: None,
         })

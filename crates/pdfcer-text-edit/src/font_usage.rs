@@ -55,7 +55,7 @@ pub(crate) fn map_private(doc: &DocumentView<'_>, font: ObjId, map: ObjId) -> Re
     let pages = pdfcer_model::page_tree::pages_in(doc).map_err(|_| shared())?;
     let reached = |o: &Object| reaches_avoiding(doc, o, map, Some(font));
     for page in &pages {
-        if reached(&Object::Dict(page.resources.clone())) {
+        if reached(&Object::Dict((*page.resources).clone())) {
             return Err(shared());
         }
         let annots = doc

@@ -58,11 +58,14 @@
 //! [`MAX_NESTING_DEPTH`] bounds recursion (the spec bounds nothing
 //! here; a `[[[[…` bomb must not overflow the stack).
 
-use crate::lexer::{LexError, Lexer, Token, TokenKind, is_regular};
+use crate::lexer::{LexError, Lexer, Token, TokenKind};
 use crate::object::{Dict, IndirectObject, Name, ObjId, Object, Provenance, Stream};
 use crate::span::ByteSpan;
 
 mod dict_keys;
+mod stream_extent;
+
+pub(crate) use stream_extent::ParseMeter;
 
 /// Maximum container (array/dictionary) nesting depth.
 ///
@@ -420,6 +423,8 @@ pub struct Parser<'a> {
     /// says pdfcer chose; only the pair says what it chose BETWEEN, which is
     /// what a shell needs to offer the swap.
     duplicate_keys: Vec<DuplicateKeyRecord>,
+    /// Shared across the parses of one recovery or load; see [`ParseMeter`].
+    meter: Option<&'a ParseMeter>,
 }
 
 impl<'a> Parser<'a> {
@@ -436,7 +441,20 @@ impl<'a> Parser<'a> {
             missing_endobj_recovered: 0,
             duplicate_key_policy: DuplicateKeyPolicy::Refuse,
             duplicate_keys: Vec::new(),
+            meter: None,
         }
+    }
+
+    /// Share `meter` with this parse (builder form).
+    #[must_use]
+    pub(crate) const fn with_meter(mut self, meter: &'a ParseMeter) -> Self {
+        self.meter = Some(meter);
+        self
+    }
+
+    /// How far into the buffer this parser has read.
+    pub(crate) const fn scanned_to(&self) -> usize {
+        self.lexer.pos()
     }
 
     /// Set the `/Length`-disagreement policy (builder form).
@@ -982,146 +1000,6 @@ impl<'a> Parser<'a> {
             data_span: ByteSpan::from_range(data_start..data_end),
         })
     }
-
-    /// The `/Length`-disagreement fork: under [`StreamLengthPolicy::Strict`]
-    /// re-raise `strict_err` unchanged; under
-    /// [`StreamLengthPolicy::RecoverFromEndstream`] re-derive the data
-    /// extent from the `endstream` keyword.
-    ///
-    /// ## Why the keyword is a legitimate authority here
-    ///
-    /// §7.3.8.2 Table 5 defines `/Length` *as* "the number of bytes from
-    /// the beginning of the line following the keyword `stream` to the last
-    /// byte just before the keyword `endstream`". The keyword is therefore
-    /// not a heuristic landmark invented by this function — it is the other
-    /// half of the spec's own definition. When the two halves disagree, the
-    /// keyword is the one that is still physically present in the bytes,
-    /// which is why every mature reader (qpdf, pdfium, poppler, pdf.js)
-    /// prefers it during damage recovery.
-    ///
-    /// ## Why the scan starts at `data_start`, not at the stored end
-    ///
-    /// The stored length can be wrong in either direction. Too short (the
-    /// dominant real-world case: a file whose `/Length` values were
-    /// computed for LF line endings and then converted to CRLF, so every
-    /// stream grew by one byte per line) leaves `endstream` *after* the
-    /// stored end; too long leaves it *before*. Scanning forward from the
-    /// first data byte finds the first terminator in both directions, so a
-    /// single rule covers both. The cost is that a stream whose binary data
-    /// happens to contain the literal bytes `endstream` is truncated at
-    /// that point — acceptable only because this path is unreachable except
-    /// on a file whose cross-reference machinery has already failed, where
-    /// the alternative outcome is not "correct data" but "no document".
-    ///
-    /// ## The EOL back-off
-    ///
-    /// §7.3.8.1 says an EOL marker "should" precede `endstream` and is not
-    /// counted in `/Length`. One such marker (`\r\n`, `\n`, or a lone `\r`)
-    /// is therefore removed from the end of the derived span. Exactly one —
-    /// removing more would eat real data from a stream that legitimately
-    /// ends in blank lines.
-    ///
-    /// ## `/Length` is rewritten to match
-    ///
-    /// The returned [`Stream`]'s dictionary carries the **derived** length,
-    /// not the file's stale one, so the dictionary and the data span never
-    /// disagree. See the inline commentary at the rewrite for why this is a
-    /// correctness requirement rather than tidiness.
-    ///
-    /// # Errors
-    ///
-    /// `strict_err` verbatim under `Strict`; the same error under
-    /// `RecoverFromEndstream` when no `endstream` keyword follows the data
-    /// at all (nothing to recover *from*, so the refusal stands — recovery
-    /// never invents an extent out of nothing).
-    fn recover_stream_extent(
-        &mut self,
-        dict: Dict,
-        data_start: usize,
-        strict_err: ParseError,
-    ) -> Result<Stream, ParseError> {
-        if self.stream_length_policy != StreamLengthPolicy::RecoverFromEndstream {
-            return Err(strict_err);
-        }
-        let Some(kw_at) = find_keyword(self.buf, data_start, b"endstream") else {
-            return Err(strict_err);
-        };
-        // Back off exactly one EOL marker (§7.3.8.1: "should" be there, and
-        // it is not part of the data).
-        let mut data_end = kw_at;
-        if data_end > data_start && self.buf.get(data_end - 1) == Some(&b'\n') {
-            data_end -= 1;
-        }
-        if data_end > data_start && self.buf.get(data_end - 1) == Some(&b'\r') {
-            data_end -= 1;
-        }
-
-        // Resume token scanning at the keyword so the caller's `endobj`
-        // expectation is evaluated exactly as on the clean path.
-        self.lexer = Lexer::at(self.buf, kw_at);
-        self.peeked.clear();
-        let end_tok = self.expect_any()?;
-        if !self.is_keyword(&end_tok, b"endstream") {
-            return Err(strict_err);
-        }
-
-        // Rewrite `/Length` to the extent actually found.
-        //
-        // This is not cosmetic — it is required for correctness, and the
-        // round-trip harness is what proves it. `Stream` carries the
-        // dictionary and the data span as two statements of one fact, and
-        // the rest of the crate reads them independently: the filter layer
-        // decodes `data_span`, while the writer re-emits `dict` verbatim.
-        // Leaving the stale number in the dictionary next to a repaired
-        // span would make pdfcer *emit* the very inconsistency it just
-        // recovered from — a saved file whose `/Length` under-runs its own
-        // data, i.e. a file pdfcer itself would then refuse to reload.
-        //
-        // §5.6's "never normalize" is not in tension here: it governs clean
-        // passthrough, and this branch is unreachable except on a document
-        // whose cross-reference machinery already failed, which always
-        // saves as a full rewrite. Correcting a provably-wrong length is
-        // the only way such a rewrite can be a valid PDF at all.
-        //
-        // If `/Length` was an indirect reference (§7.3.10 EXAMPLE 3), it is
-        // replaced by a direct integer and the length object is simply left
-        // unreferenced — harmless, and more honest than updating a separate
-        // object the writer may not re-emit.
-        let mut dict = dict;
-        dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(data_end - data_start).unwrap_or(0)),
-        );
-
-        self.stream_lengths_recovered += 1;
-        Ok(Stream {
-            dict,
-            data_span: ByteSpan::from_range(data_start..data_end),
-        })
-    }
-}
-
-/// First occurrence of `needle` in `buf` at or after `from` that stands as
-/// its own token — i.e. the byte after it is not a regular character, so
-/// `endstreamx` never matches.
-///
-/// The byte *before* is deliberately NOT constrained: a stream whose
-/// declared length was too long, or whose final EOL is missing, can put
-/// `endstream` flush against the last data byte, and refusing that shape
-/// would defeat the recovery this helper exists for.
-fn find_keyword(buf: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
-    let hay = buf.get(from..)?;
-    let n = needle.len();
-    let mut base = 0usize;
-    while let Some(rel) = hay.get(base..)?.windows(n).position(|w| w == needle) {
-        let at = base + rel;
-        let after_ok = !hay.get(at + n).is_some_and(|&b| is_regular(b));
-        if after_ok {
-            return Some(from + at);
-        }
-        base = at + 1;
-    }
-    None
 }
 
 #[cfg(test)]

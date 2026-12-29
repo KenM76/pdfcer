@@ -144,7 +144,7 @@ fn saved_page(bytes: Vec<u8>) -> (Document, String, Dict) {
     let doc = Document::from_bytes(bytes).unwrap();
     let pages = page_tree::pages(&doc).unwrap();
     let content = decoded(&doc, &Object::Reference(pages[0].contents[0]));
-    let res = pages[0].resources.clone();
+    let res = (*pages[0].resources).clone();
     (doc, content, res)
 }
 
@@ -258,7 +258,7 @@ fn last_stream(bytes: Vec<u8>) -> (Document, String, Dict) {
     let pages = page_tree::pages(&doc).unwrap();
     let last = *pages[0].contents.last().unwrap();
     let content = decoded(&doc, &Object::Reference(last));
-    let res = pages[0].resources.clone();
+    let res = (*pages[0].resources).clone();
     (doc, content, res)
 }
 

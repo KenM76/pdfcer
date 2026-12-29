@@ -86,7 +86,7 @@ impl DeskewHost for EditSession {
         Ok(self
             .pages()?
             .get(page_index)
-            .map(|p| p.resources.clone())
+            .map(|p| (*p.resources).clone())
             .unwrap_or_default())
     }
 

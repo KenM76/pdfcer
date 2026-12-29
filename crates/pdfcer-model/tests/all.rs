@@ -3,4 +3,5 @@
 //! the gate fails when a test file is missing from this list.
 
 mod encrypted_append;
+mod encrypted_recovery;
 mod unit_lexer;
