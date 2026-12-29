@@ -116,7 +116,7 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 966.7 — replayed pages use the fast glyph mode — SHIPPED merge `869aee88` on p946 (commits `d59bbf1012331ffdea9e4ac60737b58daded1d23`, `8e246f727d869a11c9da09f8b15afa733c37c82d`, `94afa57f420c608f0ae79bf15cb16a5681d53f28`, `4d2c9645a8cf6c09ffc84bda339d3c5b81810a48`), 2026-12-28 (2042nd filing; `pdfcer-render` + `tools/render-bench`; no decision minted; unreleased, not yet pushed; release 0.206.0 about to be cut)
+### Pass 966.7 — replayed pages use the fast glyph mode — SHIPPED merge `869aee88` on p946 (commits `d59bbf1012331ffdea9e4ac60737b58daded1d23`, `8e246f727d869a11c9da09f8b15afa733c37c82d`, `94afa57f420c608f0ae79bf15cb16a5681d53f28`, `4d2c9645a8cf6c09ffc84bda339d3c5b81810a48`), 2026-12-28 (2042nd filing; `pdfcer-render` + `tools/render-bench`; no decision minted; pushed to `origin/main` with `9f663eaf4`; unreleased, release `v0.206.0` in progress, 2043rd filing)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). **Corrected premise:** the 2041st filing said GUI pan/zoom goes through replay. That was wrong: pdfcer-gui's render worker renders directly and has had Fast since `966.5`; its only `record_page` call feeds the GPU card. The beneficiaries are CLI poster tiling and any CPU replay path. The GUI note `note_X190_glyph_raster_fast_default.md` was corrected by the engineer.
 - **`d59bbf10`:** `Op::Fill` carries a hidden `GlyphStamp` (face, glyph id, device transform); replay stamps Fast glyphs from the mask cache. The Layer replay arm moved to its own file. The GPU parity test records with Exact.
@@ -1313,7 +1313,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2042nd filing; NEWEST): `Pass 966.7` SHIPPED (merge `869aee88`, p946, unreleased, not pushed; release 0.206.0 about to be cut); `966.5`/`966.6` (merge `19c47f92`) and the 2041st filing are PUSHED, CI passed; `966.3` still OPEN (below); `966.8` filed OPEN. Next free: Pass `966.9`, decision `239`.**
+> **Head (2043rd filing; NEWEST): `v0.206.0` RELEASE IN PROGRESS.** Bump `f9e9c62114a6761f9a02ea5ebe81fdfd1b933f7a` ("chore: bump version to 0.206.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`), branch p946. Carries, since `v0.205.0`: `966.0`-`966.2` (whole page rendered past the paint ceiling), `966.4` (everyday-page speed), `966.5`/`966.6` (`GlyphRaster` Fast default / Exact; fonts kept per document), `966.7` (fast glyphs on replay) and the core-ceiling gate (`7755a576`). `966.7` (merge `869aee88`) and the 2042nd filing `9f663eaf4` are PUSHED to `origin/main` (engineer-reported). Not yet tagged, packaged or deployed; **it writes OneDrive `pdfcer1`** (`pdfcer2` = 0.205.0 stays). `966.3` still OPEN (below); `966.8` OPEN. Next free: Pass `966.9`, decision `239`.
 >
 > - **`Pass 966.8` exact replay not always byte-identical to exact direct rendering. OPEN (2042nd filing).** At a region starting at fractional page coordinates (300 dpi: one tile differed by 3 bytes on one row) a replay in `GlyphRaster::Exact` differs from rendering the same region directly. Predates `966.7`; Fast does not show it. Accept when: exact replay equals exact direct render byte for byte across tile grids and row bands with fractional origins, or the difference is traced to a named cause and disclosed. `pdfcer-render`.
 >

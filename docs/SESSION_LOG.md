@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2043rd filing) — `v0.206.0` release in progress: version bump `f9e9c621`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `f9e9c62114a6761f9a02ea5ebe81fdfd1b933f7a` ("chore: bump version to 0.206.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`) on `9f663eaf4`, branch p946.
+- Correction: the 2042nd filing `9f663eaf4` and merge `869aee8873bb0459a3143dea63cedb83428be250` (`Pass 966.7`) are PUSHED to `origin/main`; the "not pushed" wording is fixed in `ROADMAP.md` and `NEXT_SESSION.md`.
+- Contents vs `v0.205.0`: `Pass 966.0`-`966.2` (whole page rendered past the paint ceiling), `966.4` (everyday-page speed), `966.5`/`966.6` (`GlyphRaster` Fast default / Exact; fonts kept per document), `966.7` (fast glyphs on replay), core-ceiling gate `7755a576`.
+- Plan: tag, package, GitHub release, OneDrive `pdfcer1` (`pdfcer2` = 0.205.0 stays). Not yet tagged, packaged or deployed.
+- Edited: `ROADMAP.md` (Next up head, `966.7` header), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 239).
+
+**For next session:** CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive slot `pdfcer1`.
+
 ## 2026-12-28 (2042nd filing) — `Pass 966.7` SHIPPED (merge `869aee88`); `966.8` filed OPEN; 2041st filing pushed
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
