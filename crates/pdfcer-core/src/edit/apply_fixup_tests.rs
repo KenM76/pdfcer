@@ -8,12 +8,12 @@
 use crate::edit::{CommandKind, EditSession, FixPdfuaOptions, PdfuaFixup};
 use crate::optimize::ResampleMethod;
 use crate::optimize::tests::build;
-use crate::pageops::tests_support::build_pdf_bytes;
 use crate::preflight::{
     self, Check, Fixup, FixupOutcome, FixupScope, FixupTools, PdfuaPart, Profile, ProfileRule,
     Severity, hairlines_in,
 };
 use crate::test_pdf::stream;
+use crate::tests::support::build_pdf_bytes;
 use pdfcer_model::document::Document;
 use pdfcer_model::filters::flate;
 use pdfcer_preflight::transparency::FlattenOptions;

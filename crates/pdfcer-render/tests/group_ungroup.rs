@@ -9,10 +9,10 @@
 )]
 
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::vector::{GroupError, ImageSource, VectorObject, is_group_form};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::render_page;
+use pdfcer_vector::{GroupError, ImageSource, VectorObject, is_group_form};
 
 /// 0 blue square; 1 a thick mitred stroke under a rotating `cm`; 2 a green
 /// square away from the rest; 3 a half-transparent grey square over 0, whose

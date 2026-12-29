@@ -3,7 +3,9 @@
 //! usage applications, no-op edits, an unusable `/Order` and a nameless
 //! layer (ISO 32000-1 §7.3.10, §8.11.2.1, §8.11.4.3–§8.11.4.5).
 
-use pdfcer_core::edit::{EditSession, LayerEdit, LayerOutputState};
+use pdfcer_attach::layer_edit::LayerEdit;
+use pdfcer_attach::layers::LayerOutputState;
+use pdfcer_core::edit::EditSession;
 use pdfcer_core::layers::{Layer, Layers, read_layers};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;

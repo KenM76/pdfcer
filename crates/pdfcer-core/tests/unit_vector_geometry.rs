@@ -1,4 +1,4 @@
-//! Tests for `pdfcer_core::vector::geometry`, run against its public API.
+//! Tests for `pdfcer_vector::geometry`, run against its public API.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -6,7 +6,7 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::vector::geometry::*;
+use pdfcer_vector::geometry::*;
 
 fn approx(a: Point, b: Point) -> bool {
     (a.x - b.x).abs() < 1e-9 && (a.y - b.y).abs() < 1e-9

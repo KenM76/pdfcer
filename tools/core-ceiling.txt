@@ -1,6 +1,6 @@
 # pdfcer-core code-line ceiling and file list (tools/check-core-ceiling.py).
 # Only ever lowered or shortened: run the gate with --lower after a move out.
-ceiling = 4678
+ceiling = 4541
 build.rs
 compare.rs
 deskew.rs
@@ -103,16 +103,13 @@ edit/xfa_materialize.rs
 edit/xfa_sync.rs
 encryption_gate.rs
 export/mod.rs
-formclip.rs
 layers.rs
 lib.rs
 optimize/mod.rs
-pageops/mod.rs
 preflight/mod.rs
 prepress/mod.rs
 stamp_file.rs
 test_pdf.rs
 text_edit.rs
-vector/mod.rs
 xcut.rs
 xcut/dump.rs

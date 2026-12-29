@@ -3,7 +3,7 @@
 
 use super::*;
 
-use pdfcer_core::pageops::region::{RegionError, RegionExport, RegionReport, extract_region};
+use pdfcer_region::{RegionError, RegionExport, RegionReport, extract_region};
 
 /// The operator's arguments, gathered so the command stays one call.
 pub(crate) struct RegionArgs<'a> {
@@ -44,10 +44,11 @@ pub(crate) fn cmd_extract_region(args: &RegionArgs<'_>) -> u8 {
     if let Some(hidden) = hidden {
         state = state.with_hidden_layers(hidden);
     }
-    let (bytes, report) = match extract_region(&doc.view(), page, rect, &state) {
-        Ok(pair) => pair,
-        Err(err) => return report_region_error(args.input, &err),
-    };
+    let (bytes, report) =
+        match extract_region::<pdfcer_core::edit::EditSession>(&doc.view(), page, rect, &state) {
+            Ok(pair) => pair,
+            Err(err) => return report_region_error(args.input, &err),
+        };
     if let Err(err) = write_output(args.output, &bytes) {
         eprintln!("pdfcer: {}: {err}", args.output.display());
         return exit::IO_ERROR;

@@ -10,13 +10,14 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{EditSession, NewImage};
-use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_core::edit::EditSession;
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+use pdfcer_import::image_author::NewImage;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::{AxisConstraint, Point};
 
 fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();

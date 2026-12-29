@@ -8,11 +8,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{EditError, EditSession, VertexEdit};
-use pdfcer_core::vector::Point;
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_dimension::verbs::VertexEdit;
 use pdfcer_dimension::{CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::Point;
 use std::path::Path;
 
 fn hello() -> EditSession {

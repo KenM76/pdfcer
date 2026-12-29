@@ -198,12 +198,9 @@ fn a_form_reached_only_through_another_form_is_refused() {
 
     // The INNER form: named by the outer form's resources, never by the page's.
     let pages = s.pages().expect("page tree");
-    let model = pdfcer_core::vector::decompose_page(
-        &s.view(),
-        &pages[0],
-        pdfcer_core::vector::Matrix::IDENTITY,
-    )
-    .expect("decomposes");
+    let model =
+        pdfcer_vector::decompose_page(&s.view(), &pages[0], pdfcer_vector::Matrix::IDENTITY)
+            .expect("decomposes");
     let inner = *model.leaves[0]
         .containment
         .last()

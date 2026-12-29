@@ -55,8 +55,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{Bounds, Point, VectorObject};
 use pdfcer_model::document::Document;
+use pdfcer_vector::{Bounds, Point, VectorObject};
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {

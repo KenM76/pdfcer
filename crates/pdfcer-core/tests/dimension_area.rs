@@ -10,7 +10,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession, decode_text_string};
-use pdfcer_core::vector::{Point, polygon_area};
 use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionId, DimensionKind, NumberFormat, ScaleState, Unit,
     deserialize_model, serialize_model, sidecar_version,
@@ -18,6 +17,7 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{Point, polygon_area};
 
 /// Catalog(1) → pages(2) → page(3), 400 × 400.
 fn minimal_pdf() -> Vec<u8> {
@@ -294,7 +294,7 @@ fn switching_to_area_is_refused_for_a_ce_dimension_without_vertices_or_an_open_p
     let linear = DimensionKind::Linear {
         a: Point::new(100.0, 200.0),
         b: Point::new(300.0, 200.0),
-        constraint: pdfcer_core::vector::AxisConstraint::Horizontal,
+        constraint: pdfcer_vector::AxisConstraint::Horizontal,
         offset: 0.0,
         text_along: 0.0,
         extension_gap: [None; 2],

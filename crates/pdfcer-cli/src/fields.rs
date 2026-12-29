@@ -31,7 +31,7 @@ pub(crate) fn cmd_find_text(input: &Path, needle: &str, ignore_case: bool) -> u8
     // "what a zero means" block below — that is the whole reason.
     let found = session.text_mut().search_text(
         needle,
-        &pdfcer_core::edit::TextSearchOptions::default()
+        &pdfcer_text_edit::search::TextSearchOptions::default()
             .with_case_insensitive(ignore_case)
             .with_wildcards(true),
     );
@@ -306,7 +306,7 @@ pub(crate) fn cmd_reset_form(
 }
 
 /// Prints one line per previewed field and returns how many would change.
-fn print_reset_preview(preview: &[pdfcer_core::edit::ResetPreviewRow]) -> usize {
+fn print_reset_preview(preview: &[pdfcer_forms::verbs::ResetPreviewRow]) -> usize {
     let mut clearing = 0usize;
     for row in preview {
         if let Some(reason) = row.ineligible {
@@ -339,7 +339,7 @@ fn print_reset_preview(preview: &[pdfcer_core::edit::ResetPreviewRow]) -> usize 
 
 fn print_reset_dry_run_summary(
     input: &Path,
-    preview: &[pdfcer_core::edit::ResetPreviewRow],
+    preview: &[pdfcer_forms::verbs::ResetPreviewRow],
     clearing: usize,
 ) {
     println!(
@@ -364,7 +364,7 @@ clear. Re-run with --apply --output FILE to perform it.",
 
 /// `widgets` is controls redrawn on the page, `reset` values changed in
 /// the form; a field shown in several places makes them differ.
-fn print_reset_applied(input: &Path, out: &pdfcer_core::edit::ResetOutcome) {
+fn print_reset_applied(input: &Path, out: &pdfcer_forms::verbs::ResetOutcome) {
     println!(
         "reset-form {} reset={} defaulted={} removed={} widgets={} skipped={} applied={}",
         input.display(),
@@ -692,7 +692,7 @@ with '?' (Base-14 Latin only)",
 }
 
 /// [`print_layout_disclosure`] for a verb that redrew as a side effect.
-pub(crate) fn print_layout(subject: &str, l: &pdfcer_core::edit::LayoutDisclosure) {
+pub(crate) fn print_layout(subject: &str, l: &pdfcer_forms::verbs::LayoutDisclosure) {
     print_layout_disclosure(
         subject,
         l.applied_autosize,

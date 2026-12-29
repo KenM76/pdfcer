@@ -3,12 +3,12 @@
 //! keeps its own.
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{
-    Matrix, RestackLimitReason, StackMove, VectorEditError, VectorObject, decompose_page,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{
+    Matrix, RestackLimitReason, StackMove, VectorEditError, VectorObject, decompose_page,
+};
 
 /// 0 blue square; 1 green/red stroked dashed square (2 w); 2 yellow square
 /// under a translating `cm`; 3 grey square under `/GS1` (`/ca 0.5`); 4 text

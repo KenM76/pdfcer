@@ -11,7 +11,9 @@
 use std::collections::BTreeMap;
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::formclip::{FieldCopyNaming, FieldPastePolicy, FieldSetPastePolicy, PasteTooltip};
+use pdfcer_forms::formclip::{
+    FieldCopyNaming, FieldPastePolicy, FieldSetPastePolicy, PasteTooltip,
+};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};

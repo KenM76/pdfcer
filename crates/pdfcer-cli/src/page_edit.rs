@@ -1,4 +1,7 @@
 use super::*;
+use pdfcer_fonts::vartext::Quadding;
+use pdfcer_pageops::page_change::{CropFollow, MediaBoxChange, MediaBoxEntry};
+use pdfcer_text_edit::search::TextSearchOptions;
 
 /// Implement `pdfcer rotate-page`.
 ///
@@ -125,7 +128,7 @@ pub(crate) struct SheetArg<'a> {
 ///
 /// # What it prints, and why the counters are counters
 ///
-/// Each page produces a [`pdfcer_core::edit::MediaBoxChange`], and three
+/// Each page produces a [`pdfcer_pageops::page_change::MediaBoxChange`], and three
 /// of its fields are consequences the operator cannot see in the file:
 /// a crop box the new sheet no longer contains, a sheet that lost area,
 /// and a size outside Annex C.2's recommended range. Under rule 4 the
@@ -145,7 +148,6 @@ pub(crate) fn cmd_set_page_size(
     mode: SaveMode,
     verify_undo: bool,
 ) -> u8 {
-    use pdfcer_core::edit::CropFollow;
     use pdfcer_model::paper::{Orientation, PaperSize};
 
     let &SheetArg {
@@ -237,9 +239,9 @@ pub(crate) fn cmd_set_page_size(
             );
         }
         match change.entry {
-            pdfcer_core::edit::MediaBoxEntry::ExplicitWritten => explicit += 1,
-            pdfcer_core::edit::MediaBoxEntry::BaseSpellingKept => base_kept += 1,
-            pdfcer_core::edit::MediaBoxEntry::InheritedSoOwnEntryRemoved => inherited_removed += 1,
+            MediaBoxEntry::ExplicitWritten => explicit += 1,
+            MediaBoxEntry::BaseSpellingKept => base_kept += 1,
+            MediaBoxEntry::InheritedSoOwnEntryRemoved => inherited_removed += 1,
             // `MediaBoxEntry` is #[non_exhaustive]; a future variant must
             // not silently vanish from the counters.
             _ => {}
@@ -357,9 +359,9 @@ pub(crate) fn cmd_scale_pages(
     output: &Path,
     mode: SaveMode,
     verify_undo: bool,
-    shared: pdfcer_core::pageops::SharedMeasure,
+    shared: pdfcer_pageops::SharedMeasure,
 ) -> u8 {
-    use pdfcer_core::pageops::{OrientationPolicy, ScaleMode, ScaleRequest};
+    use pdfcer_pageops::{OrientationPolicy, ScaleMode, ScaleRequest};
 
     let (width, height) = match parse_scale_size(size) {
         Ok(wh) => wh,
@@ -564,7 +566,7 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     // between the two routes (R92). `--note-author` alone still writes a `/T`;
     // `MarkupNote` is `#[non_exhaustive]`, hence the builder.
     let note = if args.note.is_some() || args.note_author.is_some() || args.note_date.is_some() {
-        let mut n = pdfcer_core::edit::MarkupNote::new(args.note.clone().unwrap_or_default());
+        let mut n = MarkupNote::new(args.note.clone().unwrap_or_default());
         if let Some(a) = args.note_author.clone() {
             n = n.by(a);
         }
@@ -578,10 +580,10 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     // A parse failure is refused BEFORE the session is opened, so a bad
     // pattern leaves the file untouched rather than partway through.
     let dash = match parse_dash_edit(args.dash) {
-        Ok(Some(pdfcer_core::edit::StyleEdit::Set(d))) => Some(d),
+        Ok(Some(StyleEdit::Set(d))) => Some(d),
         // `--dash solid` on an AUTHORING call is the default, not an edit:
         // there is no existing dash to clear.
-        Ok(Some(pdfcer_core::edit::StyleEdit::Clear) | None) => None,
+        Ok(Some(StyleEdit::Clear) | None) => None,
         Err(msg) => {
             eprintln!("pdfcer: {msg}");
             return exit::EDIT_REFUSED;
@@ -601,8 +603,8 @@ pub(crate) fn cmd_annotate(args: &AnnotateArgs<'_>) -> u8 {
     };
     // The reporting route: the CLI discloses by printing (rule 11), and the
     // non-reporting verb would drop a shrunk or clipped stamp label silently.
-    let mut authored_text: Option<pdfcer_core::edit::TextAnnotOutcome> = None;
-    let mut drawn: Option<pdfcer_core::edit::MarkupContentOutcome> = None;
+    let mut authored_text: Option<pdfcer_vector::annot_outcome::TextAnnotOutcome> = None;
+    let mut drawn: Option<pdfcer_vector::annot_outcome::MarkupContentOutcome> = None;
     if args.background.is_some() && args.kind != AnnotKindArg::Freetext {
         eprintln!(
             "pdfcer: {}: --background fills a freetext box; {:?} has no background",
@@ -739,7 +741,6 @@ pub(crate) struct RedactMarkArgs<'a> {
 /// `redact-mark`: author reviewable `/Redact` marks (the non-destructive
 /// MARK phase). Removal is a separate `redact-apply`.
 pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
-    use pdfcer_fonts::vartext::Quadding;
     use pdfcer_forms::annot_author::{Quad, RedactAppearance};
 
     let (source, mut session) = match open_for_edit(args.input) {
@@ -797,8 +798,7 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
             Err(err) => return report_edit_error(args.input, &err),
         }
     } else if let Some(query) = args.search {
-        let options =
-            pdfcer_core::edit::TextSearchOptions::default().with_case_insensitive(args.ignore_case);
+        let options = TextSearchOptions::default().with_case_insensitive(args.ignore_case);
         // Not the `Vec<ObjId>` sibling: the diagnostics separate "the term is
         // not here" from "the text was never readable".
         match session.redaction_mut().search_and_mark_redactions_styled(
@@ -881,7 +881,7 @@ pub(crate) fn cmd_redact_mark(args: &RedactMarkArgs<'_>) -> u8 {
 
 /// Notes each bleed, trim or art box the new sheet no longer contains;
 /// returns how many.
-fn note_production_boxes(change: &pdfcer_core::edit::MediaBoxChange) -> usize {
+fn note_production_boxes(change: &MediaBoxChange) -> usize {
     let boxes = [
         ("BleedBox", change.bleed_box_outside),
         ("TrimBox", change.trim_box_outside),

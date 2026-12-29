@@ -4,8 +4,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, FieldEdit, LayoutDisclosure, WidgetEdit};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::LayoutDisclosure;
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
+use pdfcer_forms::verbs::widget_edit_types::WidgetEdit;
 use pdfcer_model::document::Document;
 
 fn assemble(bodies: &[String]) -> Vec<u8> {

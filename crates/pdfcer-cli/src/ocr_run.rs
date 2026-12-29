@@ -366,7 +366,7 @@ fn write_layer(
     } else {
         opts
     };
-    let layers = [pdfcer_core::edit::OcrPageLayer {
+    let layers = [pdfcer_ocr::layer::OcrPageLayer {
         page_index: index,
         recognised: ocr_page,
     }];
@@ -428,7 +428,7 @@ fn region_layers(
             Some(id) => id,
             None => session
                 .layers_mut()
-                .add_layer(&name, &pdfcer_core::edit::LayerEdit::new())
+                .add_layer(&name, &pdfcer_attach::layer_edit::LayerEdit::new())
                 .map_err(|err| {
                     eprintln!("pdfcer: ocr: --region-layers: {name}: {err}");
                     exit::EDIT_REFUSED

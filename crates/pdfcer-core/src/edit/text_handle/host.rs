@@ -72,7 +72,7 @@ fn marking_error(e: EditError) -> crate::text_edit::AddTextError {
 
 impl TextMutHost for EditSession {
     type Error = EditError;
-    type Position = crate::pageops::InsertPosition;
+    type Position = pdfcer_pageops::InsertPosition;
 
     fn format_refusal(e: pdfcer_vector::verbs::ObjectEditError) -> crate::text_edit::FormatError {
         super::super::text_form_reshape::map_refusal(e)

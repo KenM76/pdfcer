@@ -24,11 +24,9 @@
 //! - a structure the byte walk does not model exactly is REFUSED rather than
 //!   approximated.
 
-use pdfcer_core::vector::edit::plan_delete_subpath;
-use pdfcer_core::vector::{
-    Matrix, NoXObjects, PathObject, VectorEditError, VectorObject, decompose,
-};
 use pdfcer_model::content::ContentStream;
+use pdfcer_vector::edit::plan_delete_subpath;
+use pdfcer_vector::{Matrix, NoXObjects, PathObject, VectorEditError, VectorObject, decompose};
 
 /// Decompose a content stream and hand back its single path object.
 fn only_path(cs: &ContentStream) -> PathObject {

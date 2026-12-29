@@ -50,12 +50,13 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::AnnotFlags;
-use pdfcer_core::edit::{EditError, EditSession, ResizeOptions};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec, StickyIcon, TextAnnotSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::annot_review::ResizeOptions;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/annot/demo-annotated.pdf")

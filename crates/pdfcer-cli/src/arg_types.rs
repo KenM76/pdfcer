@@ -443,7 +443,7 @@ impl CompressionArg {
 
 /// Which of a node's two Bézier handles [`Command::HandleMove`] moves.
 ///
-/// A `clap`-side mirror of [`pdfcer_core::vector::Handle`] rather than a
+/// A `clap`-side mirror of [`pdfcer_vector::Handle`] rather than a
 /// re-export: the core type is not a `ValueEnum`, and making it one would put
 /// a CLI-parsing concern into the GUI-free core crate.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -456,10 +456,10 @@ pub(crate) enum HandleArg {
 
 impl HandleArg {
     /// The core enum this stands for.
-    pub(crate) const fn to_core(self) -> pdfcer_core::vector::Handle {
+    pub(crate) const fn to_core(self) -> pdfcer_vector::Handle {
         match self {
-            HandleArg::Incoming => pdfcer_core::vector::Handle::Incoming,
-            HandleArg::Outgoing => pdfcer_core::vector::Handle::Outgoing,
+            HandleArg::Incoming => pdfcer_vector::Handle::Incoming,
+            HandleArg::Outgoing => pdfcer_vector::Handle::Outgoing,
         }
     }
 
@@ -621,11 +621,11 @@ pub(crate) enum ConstraintArg {
 
 impl ConstraintArg {
     /// The `pdfcer_core` constraint this maps to.
-    pub(crate) const fn to_core(self) -> pdfcer_core::vector::AxisConstraint {
+    pub(crate) const fn to_core(self) -> pdfcer_vector::AxisConstraint {
         match self {
-            ConstraintArg::Aligned => pdfcer_core::vector::AxisConstraint::Aligned,
-            ConstraintArg::Horizontal => pdfcer_core::vector::AxisConstraint::Horizontal,
-            ConstraintArg::Vertical => pdfcer_core::vector::AxisConstraint::Vertical,
+            ConstraintArg::Aligned => pdfcer_vector::AxisConstraint::Aligned,
+            ConstraintArg::Horizontal => pdfcer_vector::AxisConstraint::Horizontal,
+            ConstraintArg::Vertical => pdfcer_vector::AxisConstraint::Vertical,
         }
     }
 }
@@ -847,7 +847,7 @@ pub(crate) enum BorderArg {
     Underline,
 }
 
-impl From<BorderArg> for pdfcer_core::edit::BorderStyle {
+impl From<BorderArg> for pdfcer_annot::style::BorderStyle {
     fn from(arg: BorderArg) -> Self {
         match arg {
             BorderArg::Solid => Self::Solid,
@@ -879,7 +879,7 @@ pub(crate) enum VisibilityArg {
     Hidden,
 }
 
-impl From<VisibilityArg> for pdfcer_core::edit::Visibility {
+impl From<VisibilityArg> for pdfcer_annot::style::Visibility {
     fn from(arg: VisibilityArg) -> Self {
         match arg {
             VisibilityArg::Visible => Self::VisibleAndPrints,
@@ -955,7 +955,7 @@ pub(crate) enum NamedActionArg {
     LastPage,
 }
 
-impl From<NamedActionArg> for pdfcer_core::edit::NamedAction {
+impl From<NamedActionArg> for pdfcer_forms::field_action::NamedAction {
     fn from(arg: NamedActionArg) -> Self {
         match arg {
             NamedActionArg::NextPage => Self::NextPage,
@@ -966,7 +966,7 @@ impl From<NamedActionArg> for pdfcer_core::edit::NamedAction {
     }
 }
 
-impl From<GotoViewArg> for pdfcer_core::edit::PageView {
+impl From<GotoViewArg> for pdfcer_forms::field_action::PageView {
     fn from(arg: GotoViewArg) -> Self {
         match arg {
             GotoViewArg::WholePage => Self::WholePage,
@@ -1047,7 +1047,7 @@ impl std::str::FromStr for LayerPathArg {
 }
 
 /// `layer-delete`'s `--content`, the CLI face of
-/// [`pdfcer_core::edit::LayerContentPolicy`].
+/// [`pdfcer_attach::layer_edit::LayerContentPolicy`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum LayerContentArg {
     /// Keep what the layer drew, always visible and on no layer.
@@ -1059,10 +1059,10 @@ pub(crate) enum LayerContentArg {
 
 impl LayerContentArg {
     /// The core policy this names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::edit::LayerContentPolicy {
+    pub(crate) const fn to_core(self) -> pdfcer_attach::layer_edit::LayerContentPolicy {
         match self {
-            Self::Keep => pdfcer_core::edit::LayerContentPolicy::KeepUnlayered,
-            Self::Remove => pdfcer_core::edit::LayerContentPolicy::RemoveContent,
+            Self::Keep => pdfcer_attach::layer_edit::LayerContentPolicy::KeepUnlayered,
+            Self::Remove => pdfcer_attach::layer_edit::LayerContentPolicy::RemoveContent,
         }
     }
 
@@ -1076,7 +1076,7 @@ impl LayerContentArg {
 }
 
 /// `layer-flatten`'s `--hidden`, the CLI face of
-/// [`pdfcer_core::edit::HiddenLayerPolicy`].
+/// [`pdfcer_attach::layer_edit::HiddenLayerPolicy`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum HiddenLayerArg {
     /// Refuse while any layer is hidden when the document opens.
@@ -1089,11 +1089,11 @@ pub(crate) enum HiddenLayerArg {
 
 impl HiddenLayerArg {
     /// The core policy this names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::edit::HiddenLayerPolicy {
+    pub(crate) const fn to_core(self) -> pdfcer_attach::layer_edit::HiddenLayerPolicy {
         match self {
-            Self::Refuse => pdfcer_core::edit::HiddenLayerPolicy::Refuse,
-            Self::Remove => pdfcer_core::edit::HiddenLayerPolicy::Remove,
-            Self::Show => pdfcer_core::edit::HiddenLayerPolicy::Show,
+            Self::Refuse => pdfcer_attach::layer_edit::HiddenLayerPolicy::Refuse,
+            Self::Remove => pdfcer_attach::layer_edit::HiddenLayerPolicy::Remove,
+            Self::Show => pdfcer_attach::layer_edit::HiddenLayerPolicy::Show,
         }
     }
 
@@ -1108,7 +1108,7 @@ impl HiddenLayerArg {
 }
 
 /// `text-object-split`'s `--granularity`, the CLI face of
-/// [`pdfcer_core::vector::SplitGranularity`].
+/// [`pdfcer_vector::SplitGranularity`].
 ///
 /// A separate enum rather than a re-export because clap needs `ValueEnum`, and
 /// deriving it on the core type would put a shell concern in `pdfcer-core` —
@@ -1125,10 +1125,10 @@ pub(crate) enum SplitGranularityArg {
 
 impl SplitGranularityArg {
     /// The core enum this names.
-    pub(crate) const fn to_core(self) -> pdfcer_core::vector::SplitGranularity {
+    pub(crate) const fn to_core(self) -> pdfcer_vector::SplitGranularity {
         match self {
-            Self::Run => pdfcer_core::vector::SplitGranularity::Run,
-            Self::Line => pdfcer_core::vector::SplitGranularity::Line,
+            Self::Run => pdfcer_vector::SplitGranularity::Run,
+            Self::Line => pdfcer_vector::SplitGranularity::Line,
         }
     }
 

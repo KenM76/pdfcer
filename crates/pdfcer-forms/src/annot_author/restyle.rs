@@ -63,7 +63,7 @@ pub struct MarkupStyle {
     /// ⚠️ For every subtype except `Square` and `Circle` this **moves
     /// `/Rect`**: the rectangle is derived from the geometry plus a margin
     /// that contains the stroke and any arrowheads, so a wider pen needs a
-    /// bigger box. Reported in `pdfcer_core::edit::MarkupStyleChange::rect_after`.
+    /// bigger box. Reported in `pdfcer_vector::annot_outcome::MarkupStyleChange::rect_after`.
     pub width: Option<f64>,
     /// `/CA` — the annotation's constant opacity, `0.0`–`1.0`
     /// (§12.5.2, Table 164).
@@ -103,7 +103,7 @@ pub struct MarkupStyle {
     /// A restyle that does not mention `dash` preserves the existing one.
     ///
     /// Ignored by the text-markup family, which has no border; ask
-    /// `pdfcer_core::edit::MarkupStyleSupport::takes_border` rather than assuming.
+    /// `pdfcer_annot::markup_note::MarkupStyleSupport::takes_border` rather than assuming.
     pub dash: Option<StyleEdit<BorderDash>>,
     /// `/BE` — the cloudy border effect (§12.5.4, Table 167), `Pass 264.3`.
     ///
@@ -119,7 +119,7 @@ pub struct MarkupStyle {
     /// a cloud made straight becomes a plain `/Polygon`; the subtype is
     /// `/Polygon` either way. Anything else is
     /// `pdfcer_core::edit::EditError::StylePropertyNotApplicable`; ask
-    /// `pdfcer_core::edit::MarkupStyleSupport::takes_border_effect`.
+    /// `pdfcer_annot::markup_note::MarkupStyleSupport::takes_border_effect`.
     pub border_effect: Option<StyleEdit<f64>>,
 }
 
@@ -199,7 +199,7 @@ pub struct TextAnnotStyle {
     /// Re-sizing a label can make it stop fitting the rectangle it is in, so
     /// the re-bake runs the SAME fit policy the authoring path runs (see
     /// [`Self::stamp_fit`]) and reports the outcome in
-    /// `pdfcer_core::edit::TextAnnotStyleChange::stamp_label_fit`. Writing `/DA` without
+    /// `pdfcer_vector::annot_review::TextAnnotStyleChange::stamp_label_fit`. Writing `/DA` without
     /// touching `/Rect` would re-open the clipped-stamp trap `Pass 287.0`
     /// closed, through a different route.
     pub font_size: Option<f64>,
@@ -225,7 +225,7 @@ pub struct TextAnnotStyle {
     /// is replaced and wrapped within its box, since its wrapping cannot be
     /// measured and wrapping keeps the text inside the rectangle. **Rich
     /// text**: `/RC` and `/DS` are removed and `/Contents` is drawn, reported
-    /// in `pdfcer_core::edit::TextAnnotStyleChange::rich_text_dropped`. Ignored on the other
+    /// in `pdfcer_vector::annot_review::TextAnnotStyleChange::rich_text_dropped`. Ignored on the other
     /// subtypes.
     pub redraw_as_plain: bool,
     /// `/CA`, the annotation's constant opacity `0.0`–`1.0` (§12.5.2 Table

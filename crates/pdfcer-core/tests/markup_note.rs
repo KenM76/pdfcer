@@ -36,7 +36,8 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::Rect;

@@ -3,9 +3,9 @@
 //! was drawn.
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{Bounds, Matrix, VectorObject};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{Bounds, Matrix, VectorObject};
 
 /// `Fm0` (own `/Resources` with a font) placed at `2 0 0 2 10 10 cm`:
 /// leaf 0 a square, leaf 1 a line, leaf 2 text in `/F1`. `Fm1` (no

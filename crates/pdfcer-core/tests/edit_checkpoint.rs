@@ -1,9 +1,10 @@
 //! `Revision::checkpoint` / `rollback`: abandoning a gesture of several
 //! verbs restores the document and both history stacks.
 
-use pdfcer_core::edit::{CheckpointError, EditSession, MAX_UNDO_DEPTH};
+use pdfcer_core::edit::{CheckpointError, EditSession};
 use pdfcer_core::text_edit::{EditOptions, EditRequest, FormatOptions, FormatRequest};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_session::apply::MAX_UNDO_DEPTH;
 
 use crate::text_render_mode::page;
 

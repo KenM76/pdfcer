@@ -9,8 +9,10 @@
     clippy::indexing_slicing
 )]
 
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_attach::verbs::AttachFileOptions;
 use pdfcer_attach::{AttachmentKind, attachment_bytes, list_attachments};
-use pdfcer_core::edit::{AttachFileOptions, EditError, EditSession, MarkupNote, MarkupOptions};
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::{AttachmentIcon, FileAttachmentSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Name, ObjId, Object};

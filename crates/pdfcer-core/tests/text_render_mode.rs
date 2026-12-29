@@ -6,7 +6,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, OcrPageLayer};
+use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{
     AddTextError, AddTextRequest, EditOptions, EditRequest, FormatError, FormatOptions,
     FormatRequest, StyleSynthesis, TextRenderMode, add_text,
@@ -15,6 +15,7 @@ use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_ocr::layer::OcrLayerOptions;
+use pdfcer_ocr::layer::OcrPageLayer;
 use pdfcer_ocr::{OcrPage, RecognizedWord};
 use pdfcer_text::text_extract::{self, ExtractOptions};
 

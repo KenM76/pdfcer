@@ -10,14 +10,14 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::formclip::{FieldClipSet, FieldCopyNaming, FieldSetPastePolicy, PasteTooltip};
-use pdfcer_core::pageops::{DocumentView, InsertPosition};
-use pdfcer_core::vector::ClipError;
+use pdfcer_forms::formclip::{FieldClipSet, FieldCopyNaming, FieldSetPastePolicy, PasteTooltip};
 use pdfcer_forms::forms;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree;
+use pdfcer_pageops::{DocumentView, InsertPosition};
+use pdfcer_vector::ClipError;
 use std::path::Path;
 
 fn session(rel: &str) -> EditSession {

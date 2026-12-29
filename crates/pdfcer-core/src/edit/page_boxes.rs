@@ -4,10 +4,12 @@
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)] // Tests fail loudly.
 mod tests {
-    use super::super::{CommandKind, CropBoxEdit, CropBoxEntry, EditSession, PageBox};
+    use super::super::{CommandKind, EditSession};
     use super::super::{EditError, PageBoxEdit};
     use pdfcer_model::document::Document;
     use pdfcer_model::page_tree::Rect;
+    use pdfcer_pageops::page_box::PageBox;
+    use pdfcer_pageops::page_change::{CropBoxEdit, CropBoxEntry};
 
     const PAGES: usize = 3;
 

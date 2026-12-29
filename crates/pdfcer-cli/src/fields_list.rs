@@ -109,7 +109,7 @@ outline_actions={} js_actions_anywhere={} actions_scanned={} action_scan_truncat
 /// as `JavaScript`). Read from each button's first widget, as
 /// `EditSession::button_action` does. Empty when the form has no push button.
 fn push_button_actions(input: &Path, form: &AcroForm) -> HashMap<String, String> {
-    use pdfcer_core::edit::ButtonActionState;
+    use pdfcer_forms::field_action::ButtonActionState;
     let mut out = HashMap::new();
     let push = |f: &&Field| {
         f.button_kind == Some(pdfcer_forms::forms::ButtonKind::Push)
@@ -211,7 +211,7 @@ widgets={} ap={} fillable={} readonly={} aa={} caption={caption} rich={rich} act
 }
 
 fn print_widget_lines(field: &Field) {
-    use pdfcer_core::edit::Visibility;
+    use pdfcer_annot::style::Visibility;
     for (i, w) in field.widgets.iter().enumerate() {
         let rect = w.rect.map_or_else(
             || "-".to_owned(),

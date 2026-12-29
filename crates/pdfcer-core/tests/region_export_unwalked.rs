@@ -1,4 +1,4 @@
-//! `pageops::extract_region` on content it cannot place or does not cut
+//! `pdfcer_region::extract_region` on content it cannot place or does not cut
 //! (request X191, `Pass 955.0`).
 //!
 //! Each page is 400×400 and the region is `[50 50 250 250]`. The cases: a
@@ -12,12 +12,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::region::{RegionExport, RegionReport, extract_region};
 use pdfcer_model::document::Document;
 use pdfcer_model::filters::decode_stream;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_region::{RegionExport, RegionReport, extract_region};
 
 const REGION: Rect = Rect {
     llx: 50.0,
@@ -79,7 +79,8 @@ fn pdf(resources: &str, content: &str, extra: &[String]) -> Vec<u8> {
 
 fn export(bytes: Vec<u8>) -> (Document, RegionReport) {
     let session = EditSession::new(Document::from_bytes(bytes).unwrap());
-    let (out, report) = extract_region(&session.view(), 0, REGION, &RegionExport::new()).unwrap();
+    let (out, report) =
+        extract_region::<EditSession>(&session.view(), 0, REGION, &RegionExport::new()).unwrap();
     (Document::from_bytes(out).unwrap(), report)
 }
 

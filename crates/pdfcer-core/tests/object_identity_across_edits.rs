@@ -48,9 +48,9 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{Matrix, decompose_page, remap_index_after_delete};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::{Matrix, decompose_page, remap_index_after_delete};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -77,8 +77,8 @@ fn object_fingerprints(session: &EditSession) -> Vec<String> {
             format!(
                 "{}:{:.2},{:.2},{:.2},{:.2}",
                 match o {
-                    pdfcer_core::vector::VectorObject::Path(_) => "path",
-                    pdfcer_core::vector::VectorObject::Text(_) => "text",
+                    pdfcer_vector::VectorObject::Path(_) => "path",
+                    pdfcer_vector::VectorObject::Text(_) => "text",
                     _ => "other",
                 },
                 b.min.x,

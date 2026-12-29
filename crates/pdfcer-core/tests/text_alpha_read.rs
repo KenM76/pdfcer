@@ -6,9 +6,9 @@
 
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{FormatOptions, FormatRequest};
-use pdfcer_core::vector::decompose::{TextRun, VectorObject};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::decompose::{TextRun, VectorObject};
 
 fn pdf(objects: &[(u32, String)]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
@@ -239,7 +239,7 @@ fn a_transparency_group_form_starts_opaque() {
     }
 }
 
-fn leaf_paths(s: &mut EditSession) -> Vec<pdfcer_core::vector::decompose::PathObject> {
+fn leaf_paths(s: &mut EditSession) -> Vec<pdfcer_vector::decompose::PathObject> {
     s.objects_mut()
         .page_objects(0)
         .unwrap()

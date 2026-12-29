@@ -9,7 +9,8 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::{CaretSpec, CaretSymbol, Quad};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Name, ObjId, Object};

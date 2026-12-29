@@ -6,9 +6,9 @@
 use std::io::Write as _;
 use std::path::Path;
 
-use pdfcer_core::edit::{
-    CommandKind, EditError, EditSession, LayerEdit, MarkupNote, MarkupOptions,
-};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_attach::layer_edit::LayerEdit;
+use pdfcer_core::edit::{CommandKind, EditError, EditSession, MarkupOptions};
 use pdfcer_import::svg_import::{self, SvgFeature, SvgImportError};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;

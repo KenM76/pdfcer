@@ -184,7 +184,7 @@ fn marks_from_search_carry_the_operators_chosen_appearance() {
         .redaction_mut()
         .mark_redactions_by_search_styled(
             "SECRET",
-            &crate::edit::TextSearchOptions::default(),
+            &pdfcer_text_edit::search::TextSearchOptions::default(),
             &appearance,
         )
         .unwrap();

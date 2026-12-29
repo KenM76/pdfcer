@@ -50,7 +50,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_annot::annot::{ReplyType, page_annotations};
-use pdfcer_core::edit::{AnnotationDeletionRoute, EditError, EditSession};
+use pdfcer_annot::annot_change::AnnotationDeletionRoute;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;

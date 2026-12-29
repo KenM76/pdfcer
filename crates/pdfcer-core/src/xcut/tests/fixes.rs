@@ -86,7 +86,7 @@ fn a_self_playing_screen_points_at_its_pasted_copy() {
     let (s, id) = fixture::self_playing_screen();
     let clip = copy(&s, id).unwrap();
     let carried = clip.annotations.first().unwrap();
-    let crate::vector::ClipAnnotation::Raw(raw) = carried else {
+    let pdfcer_vector::ClipAnnotation::Raw(raw) = carried else {
         panic!("not raw: {carried:?}");
     };
     assert!(
@@ -115,7 +115,7 @@ fn a_rotated_markup_paste_rebakes_and_keeps_the_sentinel() {
     let before = super::runner::dump(&s, id);
     let clip = copy(&s, id).unwrap();
     let depth = s.history().undo_depth();
-    let quarter = crate::vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
+    let quarter = pdfcer_vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
     let outcome = s.objects_mut().paste_objects(0, &clip, quarter).unwrap();
     let pasted = *annots(&s, 0).last().unwrap();
     let after = super::runner::dump(&s, pasted);
@@ -171,8 +171,8 @@ fn key_set(s: &crate::edit::EditSession, id: pdfcer_model::object::ObjId) -> Vec
 fn a_transformed_markup_paste_adds_no_key() {
     use crate::xcut::CLIPBOARD_MARKUP as MARKUP;
     use crate::xcut::{Change, Expect, Op, expect};
-    let quarter = crate::vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
-    let turn_and_grow = crate::vector::Matrix::new(0.0, 2.0, -2.0, 0.0, 500.0, 0.0);
+    let quarter = pdfcer_vector::Matrix::new(0.0, 1.0, -1.0, 0.0, 400.0, 0.0);
+    let turn_and_grow = pdfcer_vector::Matrix::new(0.0, 2.0, -2.0, 0.0, 500.0, 0.0);
     let dropped: Vec<&str> = MARKUP
         .iter()
         .filter_map(|c| match c {

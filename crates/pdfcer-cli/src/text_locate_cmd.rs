@@ -1,16 +1,16 @@
 //! `text-locate`: map searched text to the editable runs that draw it
-//! (`pdfcer_core::vector::locate_text_runs`), so a script can go from "the
+//! (`pdfcer_vector::locate_text_runs`), so a script can go from "the
 //! word I can see" to the `--object`/`--leaf` + `--run` operands the
 //! `text-run-*` verbs take.
 
 use super::*;
 use pdfcer_core::text_edit::synth::{StyleSynthesis, detect_at};
-use pdfcer_core::vector::{
-    DocumentFonts, FontResolver, Matrix, PageObjects, TextRunRef, decompose_page, locate_text_run,
-};
 use pdfcer_model::object::Dict;
 use pdfcer_text::text_extract::{
     ExtractOptions, GlyphProvenance, TextRun as ExtractedRun, extract_page,
+};
+use pdfcer_vector::{
+    DocumentFonts, FontResolver, Matrix, PageObjects, TextRunRef, decompose_page, locate_text_run,
 };
 
 /// One `match` line per occurrence of `find` in the page's extracted runs,

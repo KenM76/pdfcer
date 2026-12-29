@@ -78,11 +78,11 @@ impl LayersMut<'_> {
     ///   in the selection carries its own `/OC` (§8.11.3.3), which a
     ///   content-stream section can only intersect, not replace.
     /// - [`EditError::VectorEdit`] wrapping
-    ///   [`ObjectOutOfRange`](crate::vector::VectorEditError::ObjectOutOfRange),
-    ///   [`LayerSectionHoldsTaggedContent`](crate::vector::VectorEditError::LayerSectionHoldsTaggedContent),
-    ///   [`LayerSectionCrossesNesting`](crate::vector::VectorEditError::LayerSectionCrossesNesting)
-    ///   or [`LayerSpanUnbalanced`](crate::vector::VectorEditError::LayerSpanUnbalanced)
-    ///   — see [`crate::vector::plan_set_layer`].
+    ///   [`ObjectOutOfRange`](pdfcer_vector::VectorEditError::ObjectOutOfRange),
+    ///   [`LayerSectionHoldsTaggedContent`](pdfcer_vector::VectorEditError::LayerSectionHoldsTaggedContent),
+    ///   [`LayerSectionCrossesNesting`](pdfcer_vector::VectorEditError::LayerSectionCrossesNesting)
+    ///   or [`LayerSpanUnbalanced`](pdfcer_vector::VectorEditError::LayerSpanUnbalanced)
+    ///   — see [`pdfcer_vector::plan_set_layer`].
     /// - [`EditError::PageOutOfRange`], [`EditError::VectorEditNoContents`],
     ///   [`EditError::DocumentEncrypted`] and the certification gate.
     ///

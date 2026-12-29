@@ -3,7 +3,8 @@
 //! object identity, and survives save and reopen.
 
 use pdfcer_annot::annot::AnnotFlags;
-use pdfcer_core::edit::{CommandKind, EditError, EditSession, MarkupNote};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec, Quad, TextMarkupKind};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;

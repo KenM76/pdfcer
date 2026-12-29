@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
 use pdfcer_model::document::Document;
+use pdfcer_vector::{Matrix, VectorObject, decompose_page};
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 

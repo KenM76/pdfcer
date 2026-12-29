@@ -131,7 +131,7 @@ pub enum DimensionKind {
     ///
     /// The two picked lines bound four angles, and which one the operator
     /// meant was decided at pick time by where they clicked
-    /// (`pdfcer_core::vector::linepick`). Storing the lines would throw that
+    /// (`pdfcer_vector::linepick`). Storing the lines would throw that
     /// decision away and force every later regeneration to re-derive it —
     /// re-deriving a choice the operator already made is how a dimension
     /// silently becomes a different dimension after a scale change.

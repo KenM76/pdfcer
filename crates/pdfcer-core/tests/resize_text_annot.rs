@@ -51,13 +51,14 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{EditSession, ResizeOptions};
+use pdfcer_core::edit::EditSession;
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_forms::annot_author::{Color, MarkupSpec, TextAnnotSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::annot_review::ResizeOptions;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/annot/demo-annotated.pdf")

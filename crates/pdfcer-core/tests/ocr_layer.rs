@@ -381,8 +381,8 @@ fn the_disclosure_report_is_populated() {
 /// selected and edited as such.
 #[test]
 fn each_recognised_line_reads_back_as_one_run_and_lines_group_into_a_paragraph() {
-    use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
     use pdfcer_text::block_layout::{LayoutOptions, analyze_layout};
+    use pdfcer_vector::{Matrix, VectorObject, decompose_page};
 
     let line = |y: f64, words: [(&str, f64, f64); 3]| {
         words.map(|(t, x0, x1)| word(t, x0, y, x1, y + 12.0))

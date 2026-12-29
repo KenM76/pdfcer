@@ -1,7 +1,9 @@
 //! A `/Line`'s `/IC` (ISO 32000-1 §12.5.6.7 Table 175) fills its closed
 //! line endings (pdfcer-gui request G153).
 
-use pdfcer_core::edit::{EditSession, MarkupStyle, MarkupStyleSupport, StyleEdit};
+use pdfcer_annot::markup_note::MarkupStyleSupport;
+use pdfcer_core::edit::EditSession;
+use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit};
 use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};

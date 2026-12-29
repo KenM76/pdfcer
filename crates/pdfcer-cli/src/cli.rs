@@ -705,7 +705,7 @@ pub(crate) enum Command {
         /// Output naming template. Placeholders: `{stem}` `{n}`
         /// `{start}` `{end}`; `{n}` is zero-padded to the part count so
         /// the files sort correctly.
-        #[arg(long, default_value = pdfcer_core::pageops::split::DEFAULT_NAME_TEMPLATE)]
+        #[arg(long, default_value = pdfcer_pageops::split::DEFAULT_NAME_TEMPLATE)]
         name_template: String,
         /// Overwrite existing files in the output directory.
         #[arg(long)]
@@ -14208,7 +14208,7 @@ pub(crate) enum Command {
     /// Read-only; nothing is written. One `object …` line per selectable
     /// object, then an `object-list …` summary line. The `index=` on each
     /// line IS the value those three editing subcommands take as `--object`:
-    /// both come from the same `pdfcer_core::vector::decompose_page` walk, in
+    /// both come from the same `pdfcer_vector::decompose_page` walk, in
     /// the same paint order, so the correspondence is exact and not a
     /// convention this subcommand invents.
     ///
@@ -14218,7 +14218,7 @@ pub(crate) enum Command {
     /// and `dimension-add --points` use.
     ///
     /// `--hit X,Y` additionally answers "which object would a click here
-    /// select?" by calling the SAME `pdfcer_core::vector::hit_test_point_deep`
+    /// select?" by calling the SAME `pdfcer_vector::hit_test_point_deep`
     /// the GUI's object-edit tool calls, so the answer is authoritative for
     /// the GUI's behaviour rather than a second implementation of it.
     ///

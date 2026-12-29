@@ -64,7 +64,8 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::{page_annotations, rotation_degrees};
-use pdfcer_core::edit::{EditError, EditSession, RectDerivation};
+use pdfcer_annot::annot_change::RectDerivation;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;

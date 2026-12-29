@@ -47,7 +47,8 @@
 //! answers — the same trick `set_markup_style` uses, with one more degree of
 //! freedom.
 
-use pdfcer_core::edit::{EditError, EditSession, MarkupNote, MarkupOptions};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
 use pdfcer_fonts::vartext::{Quadding, TextColor};
 use pdfcer_forms::annot_author::{
     Color, StampName, StampStyle, StickyIcon, TextAnnotSpec, text_spec_from_dict,

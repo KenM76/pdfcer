@@ -3,11 +3,12 @@
 //! opacity already in force is refused, and fading back to the opacity
 //! outside the wrapper takes the wrapper out.
 
-use pdfcer_core::edit::{EditSession, PaintRefusalReason};
-use pdfcer_core::vector::{ImageObject, Matrix, StrokeStyle, VectorObject, decompose_page};
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::outcome::PaintRefusalReason;
+use pdfcer_vector::{ImageObject, Matrix, StrokeStyle, VectorObject, decompose_page};
 
 const IMAGE: &str = "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 \
                      /ColorSpace /DeviceGray /Length 1 >>\nstream\nA\nendstream";
@@ -118,7 +119,7 @@ fn fade(a: f64) -> StrokeStyle {
     }
 }
 
-fn set(s: &mut EditSession, objs: &[usize], a: f64) -> pdfcer_core::edit::PaintOutcome {
+fn set(s: &mut EditSession, objs: &[usize], a: f64) -> pdfcer_vector::outcome::PaintOutcome {
     s.objects_mut()
         .set_object_stroke_style(0, objs, &fade(a))
         .unwrap()

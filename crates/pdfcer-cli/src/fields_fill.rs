@@ -386,7 +386,7 @@ password-values on it to see which fields.",
 
 /// Name each purged field, each inherited value left in place, and the
 /// read-only fields purged along with the rest.
-fn report_purged(outcome: &pdfcer_core::edit::PasswordPurgeOutcome) {
+fn report_purged(outcome: &pdfcer_forms::verbs::PasswordPurgeOutcome) {
     for name in &outcome.fields_purged {
         println!(
             "purged field={} read_only={}",

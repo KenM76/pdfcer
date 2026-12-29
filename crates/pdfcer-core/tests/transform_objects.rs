@@ -36,13 +36,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    Matrix, MixedSelection, NoXObjects, Point, SingularPolicy, TransformOptions, VectorEditError,
-    decompose, plan_transform_many,
-};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{
+    Matrix, MixedSelection, NoXObjects, Point, SingularPolicy, TransformOptions, VectorEditError,
+    decompose, plan_transform_many,
+};
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -95,7 +95,7 @@ fn plan_all(src: &str, m: Matrix, opts: TransformOptions) -> Result<Vec<u8>, Vec
 }
 
 /// The page-space bounding box of object `index` after re-decomposing `src`.
-fn bbox_of(src: &str, index: usize) -> pdfcer_core::vector::Bounds {
+fn bbox_of(src: &str, index: usize) -> pdfcer_vector::Bounds {
     let cs = ContentStream::parse(src.as_bytes().to_vec()).unwrap();
     let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
     model.objects[index].page_bbox()

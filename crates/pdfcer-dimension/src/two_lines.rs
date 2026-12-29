@@ -2,7 +2,7 @@
 //!
 //! # What this module is for
 //!
-//! `pdfcer_core::vector::linepick` answers the *geometric* question — are these
+//! `pdfcer_vector::linepick` answers the *geometric* question — are these
 //! two lines parallel, collinear, or angled, and if angled, which of the four
 //! angles did the operator point at. It deliberately stops there: it knows
 //! nothing about ce dimensions, and returns a `TwoLineRelation` rather than

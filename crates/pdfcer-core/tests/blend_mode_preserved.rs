@@ -46,11 +46,14 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{EditSession, MarkupStyle, ResizeOptions, StyleEdit, VertexEdit};
+use pdfcer_core::edit::EditSession;
+use pdfcer_dimension::verbs::VertexEdit;
+use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit};
 use pdfcer_forms::annot_author::{Color, MarkupSpec, Quad, TextMarkupKind};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::ObjId;
+use pdfcer_vector::annot_review::ResizeOptions;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -314,7 +317,7 @@ fn copy_paste_first(s: &mut EditSession) -> ObjId {
     let clip = s.annotations().copy_annotations(0, &[0]).expect("copy");
     let depth = s.history().undo_depth();
     s.objects_mut()
-        .paste_objects(0, &clip, pdfcer_core::vector::Matrix::translate(50.0, 0.0))
+        .paste_objects(0, &clip, pdfcer_vector::Matrix::translate(50.0, 0.0))
         .expect("paste");
     assert_eq!(
         s.history().undo_depth(),

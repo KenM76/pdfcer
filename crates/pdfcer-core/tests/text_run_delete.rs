@@ -28,13 +28,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::vector::edit::plan_delete_text_run;
-use pdfcer_core::vector::{
-    Matrix, PlannedEdit, RunPositioning, TextObject, VectorEditError, VectorObject, decompose_page,
-};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::edit::plan_delete_text_run;
+use pdfcer_vector::{
+    Matrix, PlannedEdit, RunPositioning, TextObject, VectorEditError, VectorObject, decompose_page,
+};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -290,9 +290,9 @@ fn aiming_the_text_verb_at_a_path_object_is_refused() {
 // `hit_test_text_runs` — WHICH run, not merely whether
 // ---------------------------------------------------------------------------
 
-use pdfcer_core::vector::{Point, hit_test_text_runs};
+use pdfcer_vector::{Point, hit_test_text_runs};
 
-fn page_model(name: &str) -> pdfcer_core::vector::PageObjects {
+fn page_model(name: &str) -> pdfcer_vector::PageObjects {
     let bytes = std::fs::read(fixture(name)).expect("fixture");
     let doc = Document::from_bytes(bytes).expect("parses");
     let pages = page_tree::pages(&doc).expect("pages");
@@ -400,7 +400,7 @@ stream\n{form}\nendstream",
 /// the object-taking form can name one of its runs.
 #[test]
 fn a_run_inside_a_form_is_hit_through_the_leaf() {
-    use pdfcer_core::vector::hit_test_text_runs_of;
+    use pdfcer_vector::hit_test_text_runs_of;
     let mut s = EditSession::new(Document::from_bytes(form_text_pdf()).unwrap());
     let model = s.objects_mut().page_objects(0).unwrap();
     let text = model
@@ -424,7 +424,7 @@ fn a_run_inside_a_form_is_hit_through_the_leaf() {
 /// The index form delegates: on a page object both answer alike.
 #[test]
 fn the_index_form_and_the_object_form_agree() {
-    use pdfcer_core::vector::hit_test_text_runs_of;
+    use pdfcer_vector::hit_test_text_runs_of;
     let model = page_model("runs-two-explicit.pdf");
     let VectorObject::Text(t) = &model.objects[0] else {
         panic!("object 0 is not text");

@@ -4,15 +4,18 @@
 
 use super::fixture;
 use super::runner::{annots, copy};
-use crate::edit::{EditSession, MarkupStyle, MarkupStyleSupport, StyleEdit, VertexEdit};
-use crate::vector::Matrix;
+use crate::edit::EditSession;
 use crate::xcut::CLIPBOARD_MARKUP as MARKUP;
 use crate::xcut::{Change, Expect, ObjectKind, Op, expect};
+use pdfcer_annot::markup_note::MarkupStyleSupport;
+use pdfcer_dimension::verbs::VertexEdit;
+use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit};
 use pdfcer_forms::annot_author::{Color, Quad};
 use pdfcer_model::editable::EditableSource;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::Matrix;
 
 /// The markup kinds the clipboard policy re-bakes.
 fn markup_kinds() -> impl Iterator<Item = ObjectKind> {
@@ -181,7 +184,7 @@ fn a_resize_adds_no_key() {
         };
         s.annotations_mut().set_markup_style(id, &redraw).unwrap();
         let want = key_set(&s, id);
-        let opts = crate::edit::ResizeOptions::default();
+        let opts = pdfcer_vector::annot_review::ResizeOptions::default();
         if let Err(e) = s
             .annotations_mut()
             .resize_annotation(id, (100.0, 100.0), 1.5, 1.5, &opts)

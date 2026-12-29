@@ -8,12 +8,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{
+use pdfcer_model::content::ContentStream;
+use pdfcer_model::document::Document;
+use pdfcer_vector::{
     Bounds, Matrix, NoXObjects, Point, TransformOptions, VectorEditError, decompose,
     plan_transform_each,
 };
-use pdfcer_model::content::ContentStream;
-use pdfcer_model::document::Document;
 
 const IMAGE: &str = "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 \
      /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n\u{0}\nendstream";
@@ -290,8 +290,8 @@ fn kinds(s: &mut EditSession) -> Vec<&'static str> {
         .objects
         .iter()
         .map(|o| match o {
-            pdfcer_core::vector::VectorObject::Path(_) => "path",
-            pdfcer_core::vector::VectorObject::Text(_) => "text",
+            pdfcer_vector::VectorObject::Path(_) => "path",
+            pdfcer_vector::VectorObject::Text(_) => "text",
             _ => "other",
         })
         .collect()

@@ -7,7 +7,7 @@ centrelines; the object clipboard format; and pure planners for node, path,
 text-run, transform, paint, layer, group and restack edits, each returning the
 new content bytes. The read side every vector edit, hit test, table detector
 and exporter builds on.
-`pdfcer-core` re-exports this crate as `pdfcer_core::vector` and applies the
+`pdfcer-core` re-exports this crate as `pdfcer_vector` and applies the
 plans inside its edit session, so undo, save and the dirty set stay there.
 
 Part of [pdfcer](https://github.com/KenM76/pdfcer), an MIT-licensed PDF engine

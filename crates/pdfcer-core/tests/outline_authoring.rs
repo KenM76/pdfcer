@@ -948,7 +948,7 @@ fn a_defined_but_dangling_name_still_collides() {
     let mut s = EditSession::new(Document::from_bytes(doc).expect("fixture must parse"));
 
     // Premise: the key is present and reaches nothing.
-    let resolver = pdfcer_core::pageops::references::DestinationResolver::new(&s.graph());
+    let resolver = pdfcer_pageops::references::DestinationResolver::new(&s.graph());
     assert!(
         resolver.lookup(b"ghost").is_some(),
         "the key must be DEFINED — otherwise this tests nothing"

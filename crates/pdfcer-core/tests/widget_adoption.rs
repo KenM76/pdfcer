@@ -28,10 +28,8 @@ use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 
-use pdfcer_core::pageops::{
-    DeletedPageLabels, InsertPosition, InsertedPageLabels, SeparationPolicy,
-};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{DeletedPageLabels, InsertPosition, InsertedPageLabels, SeparationPolicy};
 
 const ACROFORM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -683,7 +681,10 @@ fn unlabelled_doc(pages: usize) -> Vec<u8> {
     build(&refs)
 }
 
-fn insert(target: Vec<u8>, source: Vec<u8>) -> (EditSession, pdfcer_core::edit::InsertOutcome) {
+fn insert(
+    target: Vec<u8>,
+    source: Vec<u8>,
+) -> (EditSession, pdfcer_pageops::outcome::InsertOutcome) {
     let src = Document::from_bytes(source).expect("source must parse");
     let mut session = EditSession::new(Document::from_bytes(target).expect("target must parse"));
     let outcome = session

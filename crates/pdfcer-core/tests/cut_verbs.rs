@@ -38,12 +38,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::Matrix;
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_forms::forms;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::Matrix;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -326,7 +326,7 @@ fn cutting_a_field_carries_it_and_removes_it_as_one_undo_entry() {
 /// A cut field pastes into another document — the point of cutting it.
 #[test]
 fn a_cut_field_pastes_into_another_document() {
-    use pdfcer_core::formclip::{FieldPastePolicy, PasteTooltip};
+    use pdfcer_forms::formclip::{FieldPastePolicy, PasteTooltip};
     let mut source = session("forms/rich-field-form.pdf");
     let cut = source
         .forms_mut()

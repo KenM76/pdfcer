@@ -26,11 +26,11 @@
 //! writer bug and a reader bug would have to agree to hide.
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::InsertPosition;
 
 // `ACROFORM` -- the pdfbox corpus path -- was here until 2026-09-12. It is
 // gone because nothing in this file needs it any more: all eight tests that
@@ -844,7 +844,7 @@ fn a_renamed_destination_takes_its_bookmarks_with_it() {
         "/../../fixtures/synthetic/outline/named-dests.pdf"
     );
     let src = Document::from_bytes(std::fs::read(path).expect("fixture")).expect("parse");
-    let src_names = pdfcer_core::pageops::references::DestinationResolver::new(&src).named_count();
+    let src_names = pdfcer_pageops::references::DestinationResolver::new(&src).named_count();
     assert!(
         src_names > 0,
         "premise: the source DEFINES named destinations — without this the \
@@ -918,7 +918,7 @@ so a colliding key overwrote rather than renamed: {pages:?}"
     );
 
     // No two destinations may share a key.
-    let keys: Vec<Vec<u8>> = pdfcer_core::pageops::references::DestinationResolver::new(&merged)
+    let keys: Vec<Vec<u8>> = pdfcer_pageops::references::DestinationResolver::new(&merged)
         .iter()
         .map(|(k, _)| k.to_vec())
         .collect();
@@ -1023,7 +1023,7 @@ fn the_reported_counts_match_what_landed() {
     );
     assert_eq!(
         out.named_destinations_carried,
-        pdfcer_core::pageops::references::DestinationResolver::new(&merged).named_count(),
+        pdfcer_pageops::references::DestinationResolver::new(&merged).named_count(),
         "named_destinations_carried must equal what the merged document defines"
     );
     assert_eq!(out.named_destinations_renamed, 0, "nothing to collide with");
@@ -1236,7 +1236,7 @@ fn an_offline_merge_keeps_every_sources_labels() {
     let b = labelled_doc(3, "", &[]);
     let c = labelled_doc(2, "/PageLabels << /Nums [0 << /P (Cover) >>] >>", &[]);
     let (bytes, report) =
-        pdfcer_core::pageops::merge(&[a.view(), b.view(), c.view()], &[], &[]).expect("merge");
+        pdfcer_pageops::merge(&[a.view(), b.view(), c.view()], &[], &[]).expect("merge");
     assert_eq!(report.pages, 7);
     assert_eq!(report.page_label_ranges, 3);
     assert_eq!(
@@ -1254,8 +1254,7 @@ fn an_offline_merge_keeps_every_sources_labels() {
 fn an_offline_merge_of_unlabelled_files_writes_no_label_tree() {
     let a = labelled_doc(2, "", &[]);
     let b = labelled_doc(1, "", &[]);
-    let (bytes, report) =
-        pdfcer_core::pageops::merge(&[a.view(), b.view()], &[], &[]).expect("merge");
+    let (bytes, report) = pdfcer_pageops::merge(&[a.view(), b.view()], &[], &[]).expect("merge");
     assert_eq!(report.page_label_ranges, 0);
     assert!(labels_in(bytes).is_none());
 }

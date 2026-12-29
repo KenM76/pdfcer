@@ -2,13 +2,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    AxisConstraint, Point, SnapCandidate, SnapConfig, SnapKind, SnapSource, VectorObject,
-    hidden_objects, snap_candidates_skipping, snap_candidates_with_markups,
-};
 use pdfcer_dimension::{CentreMarkSpec, DEFAULT_GROUP_ID, DimensionKind, FitCircle, resolve_style};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
+use pdfcer_vector::{
+    AxisConstraint, Point, SnapCandidate, SnapConfig, SnapKind, SnapSource, VectorObject,
+    hidden_objects, snap_candidates_skipping, snap_candidates_with_markups,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 

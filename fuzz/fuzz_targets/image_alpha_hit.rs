@@ -12,9 +12,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::vector::{DocumentImageAlpha, Matrix, Point, decompose_page, hit_test_point_with};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::{DocumentImageAlpha, Matrix, Point, decompose_page, hit_test_point_with};
 
 fuzz_target!(|data: &[u8]| {
     let [kind, w, h, bpc, flags, a, b, c, d, rest @ ..] = data else {

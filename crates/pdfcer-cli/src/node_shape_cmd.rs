@@ -3,8 +3,9 @@
 //! is, continue an open path, or open a closed one.
 
 use super::*;
-use pdfcer_core::edit::{EditError, EditSession, FormSurgeryOutcome};
-use pdfcer_core::vector::{NodeKind, Point, Segment, SegmentKind};
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_vector::outcome::FormSurgeryOutcome;
+use pdfcer_vector::{NodeKind, Point, Segment, SegmentKind};
 
 /// The path node a node-shape command acts on, and how to save.
 #[derive(Debug, Clone, clap::Args)]

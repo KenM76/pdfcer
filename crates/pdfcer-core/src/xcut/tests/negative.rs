@@ -6,13 +6,13 @@ use std::io::Write as _;
 use super::fixture::{self, SENTINEL, SENTINEL_DATA, SENTINEL_KEY};
 use super::runner::{copy, dump, paste};
 use crate::edit::EditSession;
-use crate::vector::ClipAnnotation;
 use crate::xcut::CLIPBOARD_RAW as RAW;
 use crate::xcut::ObjectKind;
 use crate::xcut::dump::compare;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, Name, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::ClipAnnotation;
 
 /// Where each needle survives in a saved file: its raw bytes, any string in
 /// any object (object-stream members included, as the parser expands them)

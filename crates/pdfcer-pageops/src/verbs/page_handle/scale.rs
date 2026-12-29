@@ -89,7 +89,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// ```ignore
     /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::EditSession;
-    /// use pdfcer_core::pageops::ScaleRequest;
+    /// use pdfcer_pageops::ScaleRequest;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let bytes: Vec<u8> =

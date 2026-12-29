@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use crate::edit::{CommandKind, EditError, EditSession};
-use crate::pageops::tests_support::build_pdf_bytes;
+use crate::tests::support::build_pdf_bytes;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};

@@ -2,10 +2,11 @@
 //! `set_object_stroke_style_in_form` (pdfcer-gui request G142): colour, width,
 //! dash and opacity for paths inside a form XObject, addressed by leaf index.
 
-use pdfcer_core::edit::{EditError, EditSession, PaintRefusalReason};
-use pdfcer_core::vector::{PathObject, PathPaint, Rgb, StrokeStyle, VectorObject};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::outcome::PaintRefusalReason;
+use pdfcer_vector::{PathObject, PathPaint, Rgb, StrokeStyle, VectorObject};
 
 /// Leaves 0 and 1: stroked paths in `Fm0`, which has DIRECT `/Resources`.
 /// Leaf 2: text in `Fm0`. Leaf 3: a path in `Fm1`, which has no `/Resources`.

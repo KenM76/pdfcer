@@ -4,8 +4,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditError, EditSession, FieldEdit};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{Dict, Object};

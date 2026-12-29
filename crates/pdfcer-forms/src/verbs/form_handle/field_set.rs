@@ -96,7 +96,7 @@ impl<H: FormsHost> FormsMut<'_, H> {
     ///
     /// ```ignore
     /// # use pdfcer_core::edit::EditSession;
-    /// # use pdfcer_core::formclip::FieldSetPastePolicy;
+    /// # use pdfcer_forms::formclip::FieldSetPastePolicy;
     /// # fn demo(s: &mut EditSession) -> Result<(), pdfcer_core::edit::EditError> {
     /// // A onto page 1 and B onto page 3, each as another widget of its
     /// // field, 10 pt right of and below where it was copied.

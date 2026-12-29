@@ -32,8 +32,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditError, EditSession, NewCheckBox, NewPushButton, NewTextField};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewPushButton, NewTextField};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
@@ -545,9 +546,10 @@ fn push_ap_bytes(s: &EditSession, id: pdfcer_model::object::ObjId) -> String {
 
 #[test]
 fn a_push_button_da_edit_redraws_the_caption_and_a_second_edit_still_can() {
-    use pdfcer_core::edit::{FieldAppearance, FieldEdit};
     use pdfcer_fonts::fontdata::Std14;
     use pdfcer_fonts::vartext::TextColor;
+    use pdfcer_forms::verbs::author_spec::FieldAppearance;
+    use pdfcer_forms::verbs::field_edit_types::FieldEdit;
     let mut s = session("dimension/plain-base.pdf");
     s.forms_mut()
         .add_push_button(&NewPushButton::new(0, "Submit", rect(), "Send it").declining_tooltip())

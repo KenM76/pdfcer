@@ -2,13 +2,14 @@
 //! dash and constant alpha on chosen paths, and the `PathObject` fields that
 //! read them back.
 
-use pdfcer_core::edit::{EditError, EditSession, PaintRefusalReason};
-use pdfcer_core::vector::{
-    Dash, Matrix, PathObject, StrokeStyle, VectorEditError, VectorObject, decompose_page,
-};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::outcome::PaintRefusalReason;
+use pdfcer_vector::{
+    Dash, Matrix, PathObject, StrokeStyle, VectorEditError, VectorObject, decompose_page,
+};
 
 /// Object 0: a plain stroked square. 1: text. 2: a path under `[2 2] 1 d`.
 /// 3: a path under `/GS0 gs` (`/D [[4 1] 0]`, `/CA 0.5`, `/ca 0.25`).

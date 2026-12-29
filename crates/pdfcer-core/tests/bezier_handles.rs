@@ -29,11 +29,11 @@
 //! the operator set", which is a good reason not to trust a reading of them
 //! that only one test agrees with.
 
-use pdfcer_core::vector::edit::{Handle, plan_move_handle};
-use pdfcer_core::vector::{
+use pdfcer_model::content::ContentStream;
+use pdfcer_vector::edit::{Handle, plan_move_handle};
+use pdfcer_vector::{
     Matrix, NoXObjects, PathObject, Point, Segment, VectorEditError, VectorObject, decompose,
 };
-use pdfcer_model::content::ContentStream;
 
 fn parse(bytes: &[u8]) -> ContentStream {
     ContentStream::parse(bytes.to_vec()).expect("fixture parses")

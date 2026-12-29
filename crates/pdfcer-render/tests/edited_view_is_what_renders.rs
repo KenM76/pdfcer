@@ -54,10 +54,10 @@ use std::path::{Path, PathBuf};
 
 use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::AddTextRequest;
-use pdfcer_core::vector::{AxisConstraint, Matrix, Point, VectorObject, decompose_page};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_model::document::Document;
 use pdfcer_render::render_page_view;
+use pdfcer_vector::{AxisConstraint, Matrix, Point, VectorObject, decompose_page};
 
 /// A committed synthetic fixture with real page content and its own
 /// `/Resources` (provenance: `fixtures/synthetic/addtext/PROVENANCE.md`).

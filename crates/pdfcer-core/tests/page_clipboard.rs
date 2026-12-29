@@ -22,8 +22,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_model::document::Document;
+use pdfcer_pageops::InsertPosition;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {
@@ -104,7 +104,7 @@ fn a_page_clip_crosses_documents_through_its_bytes() {
     // `PageClip` is `#[non_exhaustive]`, so nothing outside the crate can
     // build one with a struct literal, and a clip a shell can write and never
     // read is not a clipboard. An in-crate test would never have noticed.
-    let carried = pdfcer_core::pageops::PageClip::from_bytes(clip.to_bytes().to_vec())
+    let carried = pdfcer_pageops::PageClip::from_bytes(clip.to_bytes().to_vec())
         .expect("a clip round-trips through its own bytes");
     assert_eq!(carried.pages, clip.pages);
 
@@ -218,7 +218,7 @@ fn the_paste_reports_what_a_page_insert_reports() {
 fn a_page_clip_that_is_not_a_pdf_is_refused() {
     let mut s = session("hello.pdf");
     assert!(
-        pdfcer_core::pageops::PageClip::from_bytes(b"not a pdf at all".to_vec()).is_err(),
+        pdfcer_pageops::PageClip::from_bytes(b"not a pdf at all".to_vec()).is_err(),
         "the refusal happens when the clip is BUILT, which is the earliest \
          point the operator can be told -- not when they try to paste it",
     );

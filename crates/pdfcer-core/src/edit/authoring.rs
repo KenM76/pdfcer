@@ -45,7 +45,7 @@ pub(super) fn named_destination_reference(
     session: &EditSession,
     name: &[u8],
 ) -> Result<Object, EditError> {
-    crate::pageops::references::DestinationResolver::new(&session.view())
+    pdfcer_pageops::references::DestinationResolver::new(&session.view())
         .reference_to(name)
         .ok_or_else(|| EditError::NamedDestinationNotFound {
             name: String::from_utf8_lossy(name).into_owned(),
@@ -291,7 +291,7 @@ impl SessionSettingsMut<'_> {
     /// the errata channels and why the default is Table 31's.
     ///
     /// **Setting this never suppresses the disclosure.** A `/W` page's
-    /// [`TabSequence::notes`] names the contradiction and the reading
+    /// [`TabSequence::notes`](pdfcer_pageops::tab_order::TabSequence::notes) names the contradiction and the reading
     /// applied whichever way this is set — the operator is choosing a
     /// reading, not choosing to stop being told there are two.
     pub const fn set_widget_tab_tail(&mut self, tail: WidgetTabTail) {
@@ -316,7 +316,7 @@ impl SessionSettingsMut<'_> {
     /// §12.5.1 states no tolerance at all, which is why this is adjustable
     /// rather than a constant: the number is pdfcer's, so an operator whose
     /// forms disagree with it needs somewhere to say so. Whatever it is set
-    /// to is named in the [`TabSequence::notes`] of every row- or
+    /// to is named in the [`TabSequence::notes`](pdfcer_pageops::tab_order::TabSequence::notes) of every row- or
     /// column-ordered page.
     pub const fn set_tab_row_tolerance(&mut self, points: f64) {
         if points.is_finite() {

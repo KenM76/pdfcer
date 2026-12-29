@@ -55,9 +55,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    ButtonAction, EditError, EditSession, FdfOptions, NamedAction, PageView, SubmitFormat,
-    SubmitScope, SubmitSpec,
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_forms::field_action::{
+    ButtonAction, FdfOptions, NamedAction, PageView, SubmitFormat, SubmitScope, SubmitSpec,
 };
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
@@ -1048,7 +1048,7 @@ fn a_same_prefix_sibling_is_not_a_descendant() {
         .set_button_action(
             "Go",
             Some(ButtonAction::ResetForm {
-                scope: pdfcer_core::edit::ResetScope::Only(vec!["Nameless".to_owned()]),
+                scope: pdfcer_forms::field_action::ResetScope::Only(vec!["Nameless".to_owned()]),
             }),
         )
         .expect("authors");
@@ -1107,7 +1107,7 @@ fn a_rename_repoints_the_actions_that_named_the_field() {
         .set_button_action(
             "Go",
             Some(ButtonAction::ResetForm {
-                scope: pdfcer_core::edit::ResetScope::Only(vec!["Name".to_owned()]),
+                scope: pdfcer_forms::field_action::ResetScope::Only(vec!["Name".to_owned()]),
             }),
         )
         .expect("authors");
@@ -1240,7 +1240,7 @@ fn a_delete_counts_orphaned_action_targets_and_repairs_nothing() {
         .set_button_action(
             "Go",
             Some(ButtonAction::ResetForm {
-                scope: pdfcer_core::edit::ResetScope::Only(vec!["Name".to_owned()]),
+                scope: pdfcer_forms::field_action::ResetScope::Only(vec!["Name".to_owned()]),
             }),
         )
         .expect("authors");

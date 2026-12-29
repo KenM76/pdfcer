@@ -1051,7 +1051,7 @@ mod tests {
             Err(ClipError::NotAClip),
         );
         // The object-clip near miss is tested where `ObjectClip` lives
-        // (`pdfcer_core::formclip`'s tests).
+        // (`pdfcer_forms::formclip`'s tests).
     }
 
     #[test]

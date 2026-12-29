@@ -1626,7 +1626,7 @@ only rewrites operands could not fail it.
 **For the delete family, remap:**
 
 ```rust
-use pdfcer_core::vector::remap_index_after_delete;
+use pdfcer_vector::remap_index_after_delete;
 
 remap_index_after_delete(0, &[1]) == Some(0)   // below the hole — unmoved
 remap_index_after_delete(1, &[1]) == None      // it WAS the hole
@@ -2818,7 +2818,7 @@ The other half of the pair above, and **not** its mirror image. Read the
 `move_annotation` note first; this one is written against it.
 
 ```rust
-use pdfcer_core::edit::{ResizeOptions, ResizedAppearance};
+use pdfcer_vector::annot_review::{ResizeOptions, ResizedAppearance};
 
 // Anchor = the point that does NOT move — typically the corner opposite the
 // grip being dragged. The SHELL computes it and the factors; the crate has no
@@ -4967,7 +4967,7 @@ new independent field, **`Ctrl+Shift+V`** = another widget of the same field.
 | Copy a field onto the clipboard | `copy_field(&self, fqn: &str) -> Result<FieldClip, EditError>` | `&self` — allocates nothing, stages nothing, commits nothing. |
 | Plant a copied field | `paste_field(&mut self, clip: &FieldClip, page_index: usize, rect: Rect, policy: &FieldPastePolicy) -> Result<FieldPasteOutcome, EditError>` | **ONE undo entry**, however many objects arrive. |
 
-Types live in **`pdfcer_core::formclip`**, not `edit`: `FieldClip`,
+Types live in **`pdfcer_forms::formclip`**, not `edit`: `FieldClip`,
 `FieldClipWidget`, `FieldPastePolicy`, `PasteTooltip`, `FieldPasteOutcome`.
 
 #### What a clip carries
@@ -5168,7 +5168,7 @@ none) and `actions_dropped=N`; `paste-field` prints `materialized=…`,
 | Paste the selection | `paste_fields(&mut self, set: &FieldClipSet, page_index: usize, origin: (f64, f64), policy: &FieldSetPastePolicy) -> Result<FieldSetPasteOutcome, EditError>` | **ONE undo entry**, all or nothing. |
 | Paste each member at its own page and offset (`G340`) | `paste_fields_each(&mut self, set: &FieldClipSet, placements: &[(usize, (f64, f64))], policy: &FieldSetPastePolicy) -> Result<FieldSetPasteOutcome, EditError>` | Same as `paste_fields`: **ONE undo entry**, all or nothing, one shared closure. |
 
-Types (all in `pdfcer_core::formclip`, all `#[non_exhaustive]`):
+Types (all in `pdfcer_forms::formclip`, all `#[non_exhaustive]`):
 
 - `FieldClipSet` — `len`, `is_empty`, `source_names() -> Vec<&str>`,
   `widget_count`, `object_count`, `bbox() -> Option<Rect>` (union of every
@@ -5345,7 +5345,7 @@ what leaving cost (a cleared selection value, pruned grouping nodes).
 | Cut whole pages | `cut_pages(&mut self, indices: &[usize]) -> Result<PageClip, EditError>` | **ONE undo entry.** |
 | Paste whole pages | `paste_pages(&mut self, clip: &PageClip, position: InsertPosition) -> Result<InsertOutcome, EditError>` | `insert_pages`' full outcome. |
 
-`PageClip` lives in **`pdfcer_core::pageops`**: `bytes`, `pages`,
+`PageClip` lives in **`pdfcer_pageops`**: `bytes`, `pages`,
 `fields_dropped`, plus `to_bytes()`, `from_bytes(Vec<u8>)`, `len()` (pages),
 `byte_len()`, `is_empty()`.
 

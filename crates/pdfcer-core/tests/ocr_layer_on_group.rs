@@ -6,10 +6,12 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{EditSession, LayerEdit, OcrPageLayer};
+use pdfcer_attach::layer_edit::LayerEdit;
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_ocr::layer::OcrPageLayer;
 use pdfcer_ocr::layer::{OcrLayerError, OcrLayerOptions};
 use pdfcer_ocr::{OcrPage, RecognizedWord};
 

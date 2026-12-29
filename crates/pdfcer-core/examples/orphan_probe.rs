@@ -21,10 +21,10 @@
 //! Run: `cargo run -p pdfcer-core --example orphan_probe`
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
+use pdfcer_pageops::InsertPosition;
 
 fn main() {
     let src_path = concat!(

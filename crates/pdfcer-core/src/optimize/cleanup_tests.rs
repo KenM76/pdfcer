@@ -8,11 +8,11 @@
 use super::tests::{build, session};
 use super::*;
 use crate::edit::EditSession;
-use crate::pageops::references::DestinationResolver;
 use pdfcer_annot::outline::read_outline;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::references::DestinationResolver;
 
 /// Two pages (3, 4). Page 3's links: 5 good, 6 to a non-page, 7 to an
 /// undefined name, 8 good through a GoTo name. Outline: 11 good; 12 broken

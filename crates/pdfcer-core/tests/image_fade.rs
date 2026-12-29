@@ -2,13 +2,14 @@
 //! and its in-form twin wrap an image or form's `Do` (or inline image) in
 //! `q /GS gs … Q` carrying the alpha, and never the width or dash.
 
-use pdfcer_core::edit::{EditSession, PaintRefusalReason};
-use pdfcer_core::vector::{
-    Dash, ImageObject, ImageSource, Matrix, StrokeStyle, VectorObject, decompose_page,
-};
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::outcome::PaintRefusalReason;
+use pdfcer_vector::{
+    Dash, ImageObject, ImageSource, Matrix, StrokeStyle, VectorObject, decompose_page,
+};
 
 /// Objects: 0 image XObject, 1 form (a filled square and image `/Im2`),
 /// 2 inline image, 3 a stroked path.

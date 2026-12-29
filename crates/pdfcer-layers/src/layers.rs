@@ -622,13 +622,13 @@ pub struct Layer {
     /// unknown intent into a boolean, the raw names are preserved.
     pub intent: Option<Vec<String>>,
     /// [`Layer::intent`] as the value
-    /// `pdfcer_core::edit::LayerEdit::intent` sets: absent is
+    /// `pdfcer_attach::layer_edit::LayerEdit::intent` sets: absent is
     /// `View` (the §8.11.2.3 default); `View` and `Design` both present is
     /// `Both`; other names alongside them are ignored. `None` when neither
     /// `View` nor `Design` is named, so a properties window has no value to
     /// show.
     pub intent_kind: Option<LayerIntent>,
-    /// When the layer prints, as `pdfcer_core::edit::LayerEdit::print` sets
+    /// When the layer prints, as `pdfcer_attach::layer_edit::LayerEdit::print` sets
     /// it: `/Usage /Print /PrintState` (Table 102) — `Always` for `/ON`,
     /// `Never` for `/OFF`, `None` for a value pdfcer cannot name — only where
     /// a `/D /AS` application with `/Event /Print` and `Print` in its

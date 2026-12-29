@@ -140,7 +140,7 @@
 //!   ([`MAX_NAME_TREE_DEPTH`](pdfcer_model::limits::MAX_NAME_TREE_DEPTH))
 //!   and **node-budgeted**
 //!   ([`MAX_NAME_TREE_NODES`](pdfcer_model::limits::MAX_NAME_TREE_NODES)).
-//!   Those constants are borrowed from `pdfcer_core::pageops::references`
+//!   Those constants are borrowed from `pdfcer_pageops::references`
 //!   rather than redeclared, so pdfcer has one answer to "how big may a
 //!   name tree be", not two that can drift.
 //! - The result list is capped at [`MAX_ATTACHMENTS`].

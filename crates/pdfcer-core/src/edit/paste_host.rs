@@ -15,8 +15,8 @@ impl PasteHost for EditSession {
     fn paste_clip_dimension(
         &mut self,
         page_index: usize,
-        annotation: &crate::vector::ClipAnnotation,
-        at: crate::vector::Matrix,
+        annotation: &pdfcer_vector::ClipAnnotation,
+        at: pdfcer_vector::Matrix,
         disclosures: &mut Vec<String>,
         pasted_ids: &mut std::collections::BTreeMap<
             pdfcer_dimension::DimensionId,

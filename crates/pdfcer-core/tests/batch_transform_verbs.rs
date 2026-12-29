@@ -9,11 +9,13 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{EditError, EditSession, MAX_UNDO_DEPTH, ResizeOptions};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec, StickyIcon, TextAnnotSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_session::apply::MAX_UNDO_DEPTH;
+use pdfcer_vector::annot_review::ResizeOptions;
 use std::path::Path;
 
 fn session() -> EditSession {

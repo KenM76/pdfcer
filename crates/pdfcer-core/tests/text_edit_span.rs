@@ -200,7 +200,7 @@ fn the_pin_never_spans_and_single_operator_edits_report_one() {
         .objects
         .iter()
         .find_map(|o| match o {
-            pdfcer_core::vector::VectorObject::Text(t) => Some(t),
+            pdfcer_vector::VectorObject::Text(t) => Some(t),
             _ => None,
         })
         .unwrap();

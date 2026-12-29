@@ -23,7 +23,7 @@ pub(crate) enum CaptionPositionArg {
 }
 
 /// `--foreign-appearance`: when a widget edit may replace button artwork
-/// another producer drew (`pdfcer_core::edit::ForeignAppearance`).
+/// another producer drew (`pdfcer_forms::verbs::widget_edit_types::ForeignAppearance`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
 pub(crate) enum ForeignAppearanceArg {
     /// Never replace it; the edit is recorded but not painted.
@@ -36,7 +36,7 @@ pub(crate) enum ForeignAppearanceArg {
     Replace,
 }
 
-impl From<ForeignAppearanceArg> for pdfcer_core::edit::ForeignAppearance {
+impl From<ForeignAppearanceArg> for pdfcer_forms::verbs::widget_edit_types::ForeignAppearance {
     fn from(v: ForeignAppearanceArg) -> Self {
         match v {
             ForeignAppearanceArg::Keep => Self::Keep,
@@ -78,11 +78,11 @@ pub(crate) fn read_image(
 /// Apply `edit-widget`'s `--button-icon`, `--clear-button-icon` and
 /// `--caption-position`.
 pub(crate) fn with_button_icon_args(
-    mut edit: pdfcer_core::edit::WidgetEdit,
+    mut edit: pdfcer_forms::verbs::widget_edit_types::WidgetEdit,
     icon: Option<&Path>,
     clear: bool,
     position: Option<CaptionPositionArg>,
-) -> Result<pdfcer_core::edit::WidgetEdit, u8> {
+) -> Result<pdfcer_forms::verbs::widget_edit_types::WidgetEdit, u8> {
     if let Some(path) = icon {
         edit = edit.with_button_icon(&read_image("--button-icon", path)?);
     }
@@ -123,7 +123,8 @@ impl StampMarkup<'_> {
         input: &Path,
         session: &pdfcer_core::edit::EditSession,
     ) -> Result<pdfcer_core::edit::MarkupOptions, u8> {
-        use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+        use pdfcer_annot::markup_note::MarkupNote;
+        use pdfcer_core::edit::MarkupOptions;
         let layer = resolve_add_layer(input, session, self.layer.as_ref())?;
         Ok(MarkupOptions {
             note: self.note.map(|t| {

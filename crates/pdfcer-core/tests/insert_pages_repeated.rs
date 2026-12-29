@@ -6,9 +6,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
+use pdfcer_pageops::InsertPosition;
 use std::collections::BTreeSet;
 
 /// `count` pages, each with a content stream naming `marker` and its index.

@@ -22,7 +22,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{ButtonAction, ButtonActionState, EditError, EditSession, ResetScope};
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_forms::field_action::{ButtonAction, ButtonActionState, ResetScope};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
 

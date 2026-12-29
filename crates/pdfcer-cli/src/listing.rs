@@ -1,4 +1,9 @@
 use super::*;
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
+use pdfcer_attach::verbs::AttachFileOptions;
+use pdfcer_forms::annot_author::{FileAttachmentSpec, SoundSpec};
+use pdfcer_sign::signature::Revocation;
 
 /// `verify-signatures`: the integrity + coverage verdicts, one block per
 /// signature field, with trust named as not checked on every one.
@@ -428,21 +433,21 @@ pub(crate) fn cmd_list_layers(input: &Path, tree: bool) -> u8 {
         // Usage and intent as `layer-edit` sets them (G045), again only
         // when not the default.
         match l.print {
-            Some(pdfcer_core::edit::LayerOutputState::WhenVisible) => {}
-            Some(pdfcer_core::edit::LayerOutputState::Always) => flags.push("print=always"),
-            Some(pdfcer_core::edit::LayerOutputState::Never) => flags.push("print=never"),
+            Some(LayerOutputState::WhenVisible) => {}
+            Some(LayerOutputState::Always) => flags.push("print=always"),
+            Some(LayerOutputState::Never) => flags.push("print=never"),
             _ => flags.push("print=unknown"),
         }
         match l.export {
-            Some(pdfcer_core::edit::LayerOutputState::WhenVisible) => {}
-            Some(pdfcer_core::edit::LayerOutputState::Always) => flags.push("export=always"),
-            Some(pdfcer_core::edit::LayerOutputState::Never) => flags.push("export=never"),
+            Some(LayerOutputState::WhenVisible) => {}
+            Some(LayerOutputState::Always) => flags.push("export=always"),
+            Some(LayerOutputState::Never) => flags.push("export=never"),
             _ => flags.push("export=unknown"),
         }
         match l.intent_kind {
-            Some(pdfcer_core::edit::LayerIntent::View) => {}
-            Some(pdfcer_core::edit::LayerIntent::Design) => flags.push("intent=design"),
-            Some(pdfcer_core::edit::LayerIntent::Both) => flags.push("intent=both"),
+            Some(LayerIntent::View) => {}
+            Some(LayerIntent::Design) => flags.push("intent=design"),
+            Some(LayerIntent::Both) => flags.push("intent=both"),
             _ => flags.push("intent=unknown"),
         }
         let rb = match l.radio_group {
@@ -1172,7 +1177,7 @@ pub(crate) fn cmd_attach_file(
     input: &Path,
     file: &Path,
     name: Option<&str>,
-    meta: &pdfcer_core::edit::AttachFileOptions,
+    meta: &AttachFileOptions,
     apply: bool,
     output: Option<&Path>,
     mode: SaveMode,
@@ -1236,8 +1241,8 @@ pub(crate) fn cmd_attach_file(
 pub(crate) fn attach_file_options(
     desc: Option<String>,
     modified: Option<String>,
-) -> pdfcer_core::edit::AttachFileOptions {
-    let mut options = pdfcer_core::edit::AttachFileOptions::default();
+) -> AttachFileOptions {
+    let mut options = AttachFileOptions::default();
     if let Some(d) = desc {
         options = options.with_description(d);
     }
@@ -1249,7 +1254,7 @@ pub(crate) fn attach_file_options(
 
 /// The `/Subtype` media type the name maps to, or `-` when none is written.
 fn mime_token(name: &str) -> &'static str {
-    pdfcer_core::edit::media_type_for_name(name).unwrap_or("-")
+    pdfcer_attach::embed::media_type_for_name(name).unwrap_or("-")
 }
 
 /// The arguments of `attach-file-annotation`, borrowed from the parsed command.
@@ -1271,8 +1276,7 @@ pub(crate) struct AttachFileAnnotationArgs<'a> {
 
 /// `attach-file-annotation` — embed a file behind an icon on a page.
 pub(crate) fn cmd_attach_file_annotation(a: &AttachFileAnnotationArgs<'_>) -> u8 {
-    use pdfcer_core::edit::{MarkupNote, MarkupOptions};
-    use pdfcer_forms::annot_author::FileAttachmentSpec;
+    use pdfcer_core::edit::MarkupOptions;
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
         Ok(r) => r,
@@ -1458,7 +1462,7 @@ pub(crate) struct AddCaretArgs<'a> {
 
 /// `add-caret` — a caret, or with `--strike` a grouped Replace Text edit.
 pub(crate) fn cmd_add_caret(a: &AddCaretArgs<'_>) -> u8 {
-    use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+    use pdfcer_core::edit::MarkupOptions;
     use pdfcer_forms::annot_author::{CaretSpec, CaretSymbol, Quad};
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
@@ -1587,7 +1591,7 @@ pub(crate) fn media_type_for(path: &Path) -> Option<&'static str> {
 
 /// `add-screen` — embed a media clip that plays in a page region.
 pub(crate) fn cmd_add_screen(a: &AddScreenArgs<'_>) -> u8 {
-    use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+    use pdfcer_core::edit::MarkupOptions;
     use pdfcer_forms::annot_author::{MediaTempAccess, ScreenSpec, ScreenTrigger};
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
@@ -1718,8 +1722,7 @@ pub(crate) struct AddSoundArgs<'a> {
 /// `add-sound` — embed a WAV recording behind a speaker or mic icon.
 pub(crate) fn cmd_add_sound(a: &AddSoundArgs<'_>) -> u8 {
     use pdfcer_3d_annot::sound::{SoundConversion, SoundData, SoundRatePolicy, WavImportOptions};
-    use pdfcer_core::edit::{MarkupNote, MarkupOptions};
-    use pdfcer_forms::annot_author::SoundSpec;
+    use pdfcer_core::edit::MarkupOptions;
 
     let rect = match crate::annot_parse::rect_from(a.rect) {
         Ok(r) => r,
@@ -2024,7 +2027,6 @@ pub(crate) fn cmd_flatten_annotations(
 
 /// The `verify-signatures` `revocation:` line.
 pub(crate) fn revocation_line(r: &pdfcer_sign::signature::Revocation) -> String {
-    use pdfcer_sign::signature::Revocation;
     match r {
         Revocation::NotChecked => {
             "not checked (no CRL or OCSP response in the document or given with --crl/--ocsp)"

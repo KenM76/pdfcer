@@ -45,7 +45,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, NewImage};
+use pdfcer_core::edit::EditSession;
+use pdfcer_import::image_author::NewImage;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::page_tree::{self, Rect};

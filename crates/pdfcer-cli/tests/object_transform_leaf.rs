@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::Bounds;
 use pdfcer_model::document::Document;
+use pdfcer_vector::Bounds;
 
 const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 

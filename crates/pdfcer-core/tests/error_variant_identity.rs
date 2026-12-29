@@ -1,17 +1,16 @@
 //! The verbs that moved onto the generic annotation and text handles
 //! (Pass 945.3, 945.4) refuse with the same `EditError` variants as before the move.
 
-use pdfcer_core::edit::{
-    AnnotationGroupError, EditError, EditSession, GroupNesting, MarkerStyle, StyleEdit,
-};
-use pdfcer_core::formclip::{FieldCopyNaming, FieldSetPastePolicy, PasteTooltip};
-use pdfcer_core::vector::{
-    GroupError, Matrix, StackMove, StrokeStyle, TransformOptions, VectorEditError,
-};
+use pdfcer_core::edit::{AnnotationGroupError, EditError, EditSession, GroupNesting, MarkerStyle};
 use pdfcer_forms::annot_author::Color;
+use pdfcer_forms::annot_author::restyle::StyleEdit;
+use pdfcer_forms::formclip::{FieldCopyNaming, FieldSetPastePolicy, PasteTooltip};
 use pdfcer_forms::richtext::FlatText;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
+use pdfcer_vector::{
+    GroupError, Matrix, StackMove, StrokeStyle, TransformOptions, VectorEditError,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 

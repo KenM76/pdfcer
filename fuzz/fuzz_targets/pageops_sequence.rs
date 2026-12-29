@@ -1,5 +1,5 @@
 //! Fuzz target: a **sequence** of structural page operations
-//! (`pdfcer_core::edit` + `pdfcer_core::pageops`).
+//! (`pdfcer_core::edit` + `pdfcer_pageops`).
 //!
 //! `writer_roundtrip` proves that a save does not corrupt an untouched
 //! document, and that one edit does not perturb its neighbours. Neither
@@ -62,9 +62,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::{DocumentView, SplitCriterion};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{DocumentView, SplitCriterion};
 
 /// How many bytes at the front of the input drive the operation
 /// sequence. Everything after is the candidate PDF.
@@ -199,7 +199,7 @@ fn exercise_producers(doc: &Document) {
     // Extract the first page. Every produced file must reload — an
     // extraction that cannot be opened is the failure mode with no
     // recovery, since there is no earlier revision inside it.
-    if let Ok((bytes, report)) = pdfcer_core::pageops::extract(&view, &[0]) {
+    if let Ok((bytes, report)) = pdfcer_pageops::extract(&view, &[0]) {
         let reloaded = Document::from_bytes(bytes).expect("extract produced an unloadable file");
         let got = pdfcer_model::page_tree::pages(&reloaded)
             .expect("extract produced an unwalkable page tree")
@@ -213,7 +213,7 @@ fn exercise_producers(doc: &Document) {
     // naming/collision path.
     if pages.len() > 1
         && let Ok(parts) =
-            pdfcer_core::pageops::split(&view, &SplitCriterion::EveryN(1), "{stem}_{n}.pdf", "fuzz")
+            pdfcer_pageops::split(&view, &SplitCriterion::EveryN(1), "{stem}_{n}.pdf", "fuzz")
     {
         for (_, bytes, _) in parts {
             Document::from_bytes(bytes).expect("split produced an unloadable part");
@@ -229,7 +229,7 @@ fn exercise_producers(doc: &Document) {
     // document with itself means every `/Launch` in it matches BOTH sources,
     // which is the ambiguous case the re-pointer has to survive rather than
     // the tidy one. `&[]` would skip the whole code path.
-    if let Ok((bytes, _)) = pdfcer_core::pageops::merge(
+    if let Ok((bytes, _)) = pdfcer_pageops::merge(
         &[view, second],
         &[],
         &[b"fuzz.pdf".to_vec(), b"fuzz.pdf".to_vec()],

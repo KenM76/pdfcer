@@ -2,11 +2,11 @@
 //! (ISO 32000-2 §8.7.3.1: a pattern maps to the page's default space).
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::{ScaleReport, ScaleRequest};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{ScaleReport, ScaleRequest};
 
 const SHADING_MATRIX: [f64; 6] = [2.0, 0.0, 0.0, 2.0, 100.0, 100.0];
 

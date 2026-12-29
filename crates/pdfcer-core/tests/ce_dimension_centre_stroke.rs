@@ -10,7 +10,6 @@
 )]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{
     CentreMarkSpec, CentreStyle, DEFAULT_GROUP_ID, DashFit, DimDash, DimensionId, DimensionKind,
     FitCircle, GroupStyle, PartStroke, StyleOverrides, StyleSource, resolve_style, sidecar_version,
@@ -20,6 +19,7 @@ use pdfcer_forms::annot_author::Color;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 use std::path::Path;
 
 fn hello() -> EditSession {

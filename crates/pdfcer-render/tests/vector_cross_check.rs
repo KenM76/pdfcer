@@ -4,13 +4,13 @@
 //! matches the rendered geometry (cross-check against pdfcer-render's own
 //! walk on fixtures)."* This is the Z2 "agree by construction" gate — the
 //! guarantee that the read-only object model
-//! (`pdfcer_core::vector::decompose`) and the renderer do not decompose the
+//! (`pdfcer_vector::decompose`) and the renderer do not decompose the
 //! same content two different ways.
 //!
 //! It compares, per fixture and per path object, the **page-space point
 //! sequence** the two pipelines produce:
 //!
-//! - the object model: [`pdfcer_core::vector::decompose_page`] under
+//! - the object model: [`pdfcer_vector::decompose_page`] under
 //!   `Matrix::IDENTITY`, so page space is PDF user space;
 //! - the renderer: [`pdfcer_render::interpret::trace_paths`], which runs the
 //!   REAL interpreter (the same `paint` path the rasterizer uses) over the
@@ -23,10 +23,10 @@
 //! caught by this test rather than by a mis-placed dimension.
 
 use pdfcer_color::color::CmykIntent;
-use pdfcer_core::vector::{Matrix, Segment, VectorObject, decompose_page};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::pages;
+use pdfcer_vector::{Matrix, Segment, VectorObject, decompose_page};
 
 use pdfcer_render::RenderOptions;
 use pdfcer_render::gstate::GraphicsState;
@@ -47,7 +47,7 @@ fn fixture(name: &str) -> Document {
 
 /// The object model's page-space point sequence for one path object
 /// (start + every segment's control/anchor points, in order).
-fn core_points(subpaths: &[pdfcer_core::vector::Subpath]) -> Vec<(f64, f64)> {
+fn core_points(subpaths: &[pdfcer_vector::Subpath]) -> Vec<(f64, f64)> {
     let mut out = Vec::new();
     for sp in subpaths {
         out.push((sp.start.x, sp.start.y));

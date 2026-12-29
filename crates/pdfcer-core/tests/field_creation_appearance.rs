@@ -11,12 +11,14 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{
-    ChoiceOption, EditError, EditSession, FieldAppearance, FieldEdit, NewChoiceField, NewTextField,
-};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::TextColor;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{
+    ChoiceOption, FieldAppearance, NewChoiceField, NewTextField,
+};
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::Object;

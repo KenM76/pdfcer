@@ -102,12 +102,14 @@ pdfcer-import = { path = "../crates/pdfcer-import" }
 pdfcer-model = { path = "../crates/pdfcer-model" }
 pdfcer-ocr = { path = "../crates/pdfcer-ocr", default-features = false }
 pdfcer-optimize = { path = "../crates/pdfcer-optimize" }
+pdfcer-pageops = { path = "../crates/pdfcer-pageops" }
 pdfcer-redact = { path = "../crates/pdfcer-redact" }
 pdfcer-settings = { path = "../crates/pdfcer-settings" }
 pdfcer-sign = { path = "../crates/pdfcer-sign", default-features = false }
 pdfcer-structure = { path = "../crates/pdfcer-structure" }
 pdfcer-text = { path = "../crates/pdfcer-text" }
 pdfcer-threed = { path = "../crates/pdfcer-threed", default-features = false }
+pdfcer-vector = { path = "../crates/pdfcer-vector" }
 pdfcer-xfa = { path = "../crates/pdfcer-xfa" }
 [dependencies.pdfcer-core]
 path = "../crates/pdfcer-core"
@@ -403,7 +405,7 @@ doc = false
 bench = false
 
 # Pass 9a (decision 011 Appendix A): the vector object-decomposition
-# target. Drives `pdfcer_core::vector::decompose` + hit-test + centerline
+# target. Drives `pdfcer_vector::decompose` + hit-test + centerline
 # over attacker-controlled content streams — the malformed/degenerate
 # paths, huge node counts, and unbalanced q/Q the acceptance criterion
 # names — asserting the MAX_NODES/MAX_OBJECTS bounds hold and nothing

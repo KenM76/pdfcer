@@ -70,7 +70,8 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::outline::read_outline;
-use pdfcer_core::edit::{EditError, EditSession, OutlinePlacement};
+use pdfcer_annot::outline_change::OutlinePlacement;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::writer::SaveOptions;

@@ -5,7 +5,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditError, EditSession, PageTabs};
+use pdfcer_annot::annot_change::PageTabs;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;

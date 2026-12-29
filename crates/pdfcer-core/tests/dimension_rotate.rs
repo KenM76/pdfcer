@@ -203,9 +203,9 @@ fn undo_restores_the_previous_orientation() {
 /// redo: 90° anticlockwise about `(0, 0)` sends `(x, y)` to `(−y, x)`.
 #[test]
 fn a_quarter_turn_puts_the_points_where_the_arithmetic_says() {
-    use pdfcer_core::vector::geometry::Point;
-    use pdfcer_core::vector::snap::AxisConstraint;
     use pdfcer_dimension::DimensionKind;
+    use pdfcer_vector::geometry::Point;
+    use pdfcer_vector::snap::AxisConstraint;
 
     let kind = DimensionKind::Linear {
         a: Point::new(10.0, 5.0),
@@ -248,8 +248,8 @@ fn a_quarter_turn_puts_the_points_where_the_arithmetic_says() {
 /// cheapest way to discriminate a case no fixture covers.
 #[test]
 fn angular_arms_turn_about_the_origin_not_the_pivot() {
-    use pdfcer_core::vector::geometry::Point;
     use pdfcer_dimension::DimensionKind;
+    use pdfcer_vector::geometry::Point;
 
     let kind = DimensionKind::Angular {
         apex: Point::new(500.0, 500.0),

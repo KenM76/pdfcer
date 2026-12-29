@@ -10,7 +10,7 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::formclip::FieldPastePolicy;
+use pdfcer_forms::formclip::FieldPastePolicy;
 use pdfcer_forms::forms;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
@@ -37,7 +37,7 @@ fn rect() -> Rect {
 fn add_member(
     s: &mut EditSession,
     fqn: &str,
-) -> Result<pdfcer_core::formclip::FieldPasteOutcome, EditError> {
+) -> Result<pdfcer_forms::formclip::FieldPasteOutcome, EditError> {
     let clip = s.forms().copy_field(fqn).expect("copy");
     s.forms_mut().paste_field(
         &clip,
@@ -170,7 +170,7 @@ fn a_new_field_paste_reports_no_radio_state() {
             rect(),
             &FieldPastePolicy::NewField {
                 name: "Priority2".to_owned(),
-                tooltip: pdfcer_core::formclip::PasteTooltip::Declined,
+                tooltip: pdfcer_forms::formclip::PasteTooltip::Declined,
                 copy_value: false,
                 copy_actions: false,
             },

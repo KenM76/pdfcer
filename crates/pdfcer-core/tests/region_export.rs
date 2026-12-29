@@ -1,4 +1,4 @@
-//! `pageops::extract_region` on a synthetic page (`Pass 449.0`).
+//! `pdfcer_region::extract_region` on a synthetic page (`Pass 449.0`).
 //!
 //! The fixture page is 400×400 and the region is `[50 50 250 250]`. Inside:
 //! plain text, a text field, a Square annotation, a ce dimension added in an
@@ -9,15 +9,15 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::region::{RegionError, RegionExport, RegionReport, extract_region};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_model::document::Document;
 use pdfcer_model::filters::decode_stream;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::{self, Rect};
+use pdfcer_region::{RegionError, RegionExport, RegionReport, extract_region};
 use pdfcer_text::text_extract::{ExtractOptions, extract_page};
+use pdfcer_vector::{AxisConstraint, Point};
 
 const REGION: Rect = Rect {
     llx: 50.0,
@@ -118,7 +118,7 @@ fn session() -> EditSession {
 
 fn export(state: &RegionExport) -> (Document, RegionReport) {
     let s = session();
-    let (bytes, report) = extract_region(&s.view(), 0, REGION, state).unwrap();
+    let (bytes, report) = extract_region::<EditSession>(&s.view(), 0, REGION, state).unwrap();
     (Document::from_bytes(bytes).unwrap(), report)
 }
 
@@ -216,7 +216,8 @@ fn straddling_path_is_cut_at_the_edge() {
 fn inside_text_keeps_its_position() {
     let s = session();
     let before = glyph_origin(&Document::from_bytes(fixture_bytes()).unwrap(), "INSIDE");
-    let (bytes, _) = extract_region(&s.view(), 0, REGION, &RegionExport::new()).unwrap();
+    let (bytes, _) =
+        extract_region::<EditSession>(&s.view(), 0, REGION, &RegionExport::new()).unwrap();
     let after = glyph_origin(&Document::from_bytes(bytes).unwrap(), "INSIDE");
     assert!((before.0 - after.0).abs() < 1e-3 && (before.1 - after.1).abs() < 1e-3);
 }
@@ -288,7 +289,8 @@ fn an_empty_or_infinite_rect_is_refused() {
         Rect::from_corners(10.0, 10.0, 10.0, 200.0),
         Rect::from_corners(0.0, 0.0, f64::INFINITY, 10.0),
     ] {
-        let err = extract_region(&s.view(), 0, bad, &RegionExport::new()).unwrap_err();
+        let err =
+            extract_region::<EditSession>(&s.view(), 0, bad, &RegionExport::new()).unwrap_err();
         assert!(matches!(err, RegionError::InvalidRect), "{err:?}");
     }
 }
@@ -296,7 +298,8 @@ fn an_empty_or_infinite_rect_is_refused() {
 #[test]
 fn a_page_past_the_end_is_refused() {
     let s = session();
-    let err = extract_region(&s.view(), 3, REGION, &RegionExport::new()).unwrap_err();
+    let err =
+        extract_region::<EditSession>(&s.view(), 3, REGION, &RegionExport::new()).unwrap_err();
     assert!(matches!(err, RegionError::PageOp(_)), "{err:?}");
 }
 
@@ -351,12 +354,14 @@ fn nested_forms_bytes(depth: usize) -> Vec<u8> {
 #[test]
 fn forms_nested_past_the_pass_limit_are_a_residual() {
     let doc = Document::from_bytes(nested_forms_bytes(33)).unwrap();
-    let (_, report) = extract_region(&doc.view(), 0, REGION, &RegionExport::new()).unwrap();
+    let (_, report) =
+        extract_region::<EditSession>(&doc.view(), 0, REGION, &RegionExport::new()).unwrap();
     assert!(report.forms_kept_straddling > 0, "{report:?}");
     assert!(report.has_residuals());
 
     let shallow = Document::from_bytes(nested_forms_bytes(3)).unwrap();
-    let (_, report) = extract_region(&shallow.view(), 0, REGION, &RegionExport::new()).unwrap();
+    let (_, report) =
+        extract_region::<EditSession>(&shallow.view(), 0, REGION, &RegionExport::new()).unwrap();
     assert_eq!(report.forms_kept_straddling, 0, "{report:?}");
     assert_eq!(report.forms_inlined, 3);
 }

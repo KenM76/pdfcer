@@ -28,12 +28,13 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{CommandKind, EditSession, OcrPageLayer};
+use pdfcer_core::edit::{CommandKind, EditSession};
 use pdfcer_core::text_edit::{AddTextRequest, TextRenderMode};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::OcrPageLayer;
 use pdfcer_ocr::layer::{self, ExistingLayers, OcrLayerError, OcrLayerOptions};
 use pdfcer_ocr::marker;
 use pdfcer_ocr::{OcrPage, RecognizedWord};

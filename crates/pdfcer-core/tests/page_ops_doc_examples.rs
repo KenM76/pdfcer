@@ -2,9 +2,10 @@
 //! `pdfcer-pageops` cannot depend on `pdfcer-core`.
 
 mod set_media_box {
-    use pdfcer_core::edit::{EditSession, MediaBoxEntry};
+    use pdfcer_core::edit::EditSession;
     use pdfcer_model::document::Document;
     use pdfcer_model::paper::{Orientation, PaperSize};
+    use pdfcer_pageops::page_change::MediaBoxEntry;
     #[test]
     fn set_media_box_example() -> Result<(), Box<dyn std::error::Error>> {
         let bytes: Vec<u8> = include_bytes!(concat!(
@@ -35,9 +36,10 @@ mod set_media_box {
 }
 
 mod set_crop_boxes {
-    use pdfcer_core::edit::{CropBoxEdit, CropBoxEntry, EditSession};
+    use pdfcer_core::edit::EditSession;
     use pdfcer_model::document::Document;
     use pdfcer_model::page_tree::Rect;
+    use pdfcer_pageops::page_change::{CropBoxEdit, CropBoxEntry};
     #[test]
     fn set_crop_boxes_example() -> Result<(), Box<dyn std::error::Error>> {
         let bytes: Vec<u8> = include_bytes!(concat!(
@@ -66,8 +68,8 @@ mod set_crop_boxes {
 
 mod insert_pages_with_options {
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::pageops::{InsertOptions, InsertPosition, InsertedOutline};
     use pdfcer_model::document::Document;
+    use pdfcer_pageops::{InsertOptions, InsertPosition, InsertedOutline};
     // Compile-only: it opens files the fixtures do not ship.
     #[allow(dead_code)]
     fn insert_pages_with_options_example() -> Result<(), Box<dyn std::error::Error>> {
@@ -91,9 +93,11 @@ mod insert_pages_with_options {
 }
 
 mod set_page_boxes {
-    use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
+    use pdfcer_core::edit::EditSession;
     use pdfcer_model::document::Document;
     use pdfcer_model::page_tree::Rect;
+    use pdfcer_pageops::page_box::{PageBox, PageBoxEdit};
+    use pdfcer_pageops::page_change::CropBoxEdit;
     #[test]
     fn set_page_boxes_example() -> Result<(), Box<dyn std::error::Error>> {
         let bytes: Vec<u8> = include_bytes!(concat!(
@@ -124,8 +128,8 @@ mod set_page_boxes {
 
 mod scale_pages {
     use pdfcer_core::edit::EditSession;
-    use pdfcer_core::pageops::ScaleRequest;
     use pdfcer_model::document::Document;
+    use pdfcer_pageops::ScaleRequest;
     #[test]
     fn scale_pages_example() -> Result<(), Box<dyn std::error::Error>> {
         let bytes: Vec<u8> = include_bytes!(concat!(

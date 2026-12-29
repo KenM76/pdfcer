@@ -17,15 +17,16 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::vector::{
-    CLIP_MAGIC, CLIP_VERSION, CLIP_VERSION_PRE_ANCHORS, CLIP_VERSION_PRE_DIMENSION_CARRY,
-    CLIP_VERSION_PRE_LABEL_OVERRIDE, CLIP_VERSION_PRE_REPLY_COUNT, ClipAnnotation, ObjectClip,
-};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::{
+    CLIP_MAGIC, CLIP_VERSION, CLIP_VERSION_PRE_ANCHORS, CLIP_VERSION_PRE_DIMENSION_CARRY,
+    CLIP_VERSION_PRE_LABEL_OVERRIDE, CLIP_VERSION_PRE_REPLY_COUNT, ClipAnnotation, ObjectClip,
+};
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -240,11 +241,11 @@ fn a_copied_reply_is_counted_and_disclosed_on_paste() {
 
     let preview = s
         .objects()
-        .paste_preview(0, &back, pdfcer_core::vector::Matrix::IDENTITY)
+        .paste_preview(0, &back, pdfcer_vector::Matrix::IDENTITY)
         .expect("preview");
     let pasted = s
         .objects_mut()
-        .paste_objects(0, &back, pdfcer_core::vector::Matrix::IDENTITY)
+        .paste_objects(0, &back, pdfcer_vector::Matrix::IDENTITY)
         .expect("paste");
     for outcome in [&preview, &pasted] {
         assert_eq!(outcome.replies_unthreaded, 1);

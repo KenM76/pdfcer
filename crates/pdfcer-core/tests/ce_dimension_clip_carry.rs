@@ -12,11 +12,11 @@
 
 use pdfcer_annot::annot::AnnotFlags;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{AxisConstraint, CLIP_VERSION, Matrix, ObjectClip, Point};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionId, DimensionKind, ScaleState};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};
+use pdfcer_vector::{AxisConstraint, CLIP_VERSION, Matrix, ObjectClip, Point};
 use std::path::Path;
 
 /// Print (4) + NoZoom (8) + NoRotate (16): a key the model does not

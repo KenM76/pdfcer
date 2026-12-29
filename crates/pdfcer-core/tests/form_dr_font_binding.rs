@@ -3,9 +3,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, FieldAppearance, FieldEdit, NewPushButton};
+use pdfcer_core::edit::EditSession;
 use pdfcer_fonts::vartext::TextColor;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{FieldAppearance, NewPushButton};
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{Dict, ObjId, Object};

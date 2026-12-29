@@ -2,7 +2,7 @@
 //! hit / line-pick queries (read-only).
 
 use super::*;
-use pdfcer_core::vector::{
+use pdfcer_vector::{
     DocumentImageAlpha, FormLeaf, HitTarget, ImageAlpha, Matrix, NoImageAlpha, PageObjects, Point,
     decompose_page, hit_test_point_all_with, hit_test_point_deep, hit_test_point_deep_with,
     hit_test_subpaths, subpath_bounds,
@@ -53,8 +53,8 @@ pub(crate) struct ObjectListArgs<'a> {
 ///
 /// ## Why the hit-test is here and not reimplemented
 ///
-/// It calls [`pdfcer_core::vector::hit_test_point_deep_with`] on the model
-/// [`pdfcer_core::vector::decompose_page`] returned — byte for byte the path
+/// It calls [`pdfcer_vector::hit_test_point_deep_with`] on the model
+/// [`pdfcer_vector::decompose_page`] returned — byte for byte the path
 /// `pdfce-gui`'s `ObjectModelProvider::hit_test` takes after it converts the
 /// pointer out of canvas space. That makes this subcommand a *diagnostic
 /// oracle* for GUI selection: if `--hit` reports an index headlessly and a
@@ -63,7 +63,7 @@ pub(crate) struct ObjectListArgs<'a> {
 ///
 /// `--all-hits` extends that oracle role to the one GUI behaviour a topmost
 /// query cannot explain: click-through cycling. It calls
-/// [`pdfcer_core::vector::hit_test_point_all_with`], which is the same function
+/// [`pdfcer_vector::hit_test_point_all_with`], which is the same function
 /// the GUI provider's `hit_test_all` calls and whose head is, by
 /// construction, `hit_test_point`'s answer — so `ordinal=0` always names the
 /// same object as the `hit` line, and the rest of the list is exactly what
@@ -320,8 +320,7 @@ bbox={bbox}",
 /// answer (`index=none`, exit 0); `reason=` separates "nothing near" from
 /// "only a curve near", which pdfcer never chords into a line.
 fn print_line_pick(model: &PageObjects, page: u32, point: Point, tolerance: f64) {
-    let Some(line) = pdfcer_core::vector::linepick::pick_line_in_page(model, point, tolerance)
-    else {
+    let Some(line) = pdfcer_vector::linepick::pick_line_in_page(model, point, tolerance) else {
         let near_curve = !hit_test_point_deep(model, point, tolerance).is_empty();
         println!(
             "line-pick page={page} at={},{} tolerance={tolerance} index=none reason={}",

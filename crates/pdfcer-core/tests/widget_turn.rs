@@ -9,8 +9,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditError, EditSession, NewCheckBox, NewTextField, WidgetEdit};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewTextField};
+use pdfcer_forms::verbs::widget_edit_types::WidgetEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};

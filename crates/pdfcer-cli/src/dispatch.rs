@@ -2793,7 +2793,7 @@ pub(crate) fn run() -> ExitCode {
             (page, index),
             (sx, sy),
             (anchor_x, anchor_y),
-            &pdfcer_core::edit::ResizeOptions::new()
+            &pdfcer_vector::annot_review::ResizeOptions::new()
                 .with_scale_stroke_width(scale_stroke_width)
                 .with_keep_rect_differences(keep_rect_differences)
                 .with_allow_appearance_distortion(allow_appearance_distortion),
@@ -2900,7 +2900,7 @@ pub(crate) fn run() -> ExitCode {
             caption: caption.as_deref(),
             background: background.as_deref(),
             border_color: border_color.as_deref(),
-            resize: pdfcer_core::edit::ResizeOptions::new()
+            resize: pdfcer_vector::annot_review::ResizeOptions::new()
                 .with_scale_stroke_width(scale_stroke_width)
                 .with_keep_rect_differences(keep_rect_differences)
                 .with_allow_appearance_distortion(allow_appearance_distortion),

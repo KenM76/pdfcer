@@ -6,9 +6,9 @@
 //! them or the paste paints in whatever its destination left in force.
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{DevicePaintSpace, Matrix, PathPaint, TextObject, VectorObject};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{DevicePaintSpace, Matrix, PathPaint, TextObject, VectorObject};
 
 const SPOT: &str = "/ColorSpace << /CS0 [/Separation /Spot /DeviceRGB << /FunctionType 2 \
                     /Domain [0 1] /C0 [1 1 1] /C1 [1 0 0] /N 1 >>] >>";
@@ -75,7 +75,7 @@ fn destination() -> EditSession {
 
 /// Pastes `clip` into [`destination`], saves, reopens, and returns the saved
 /// text and the pasted text object as the reopened page reads it.
-fn pasted(clip: &pdfcer_core::vector::ObjectClip) -> (String, TextObject) {
+fn pasted(clip: &pdfcer_vector::ObjectClip) -> (String, TextObject) {
     let mut dest = destination();
     dest.objects_mut()
         .paste_objects(0, clip, Matrix::IDENTITY)

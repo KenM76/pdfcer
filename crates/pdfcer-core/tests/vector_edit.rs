@@ -39,15 +39,16 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{CommandKind, EditError, EditSession, PaintRefusalReason};
-use pdfcer_core::vector::{
-    Matrix, PageObjects, PathObject, Point, Rgb, Segment, VectorEditError, VectorObject,
-    decompose_page,
-};
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Name, ObjId, Object, Provenance};
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::{EditedStreamCompression, SaveOptions};
+use pdfcer_vector::outcome::PaintRefusalReason;
+use pdfcer_vector::{
+    Matrix, PageObjects, PathObject, Point, Rgb, Segment, VectorEditError, VectorObject,
+    decompose_page,
+};
 
 // ---------------------------------------------------------------------------
 // Fixtures + helpers
@@ -549,7 +550,7 @@ fn two_subpath_deletes_in_one_session_remove_the_right_two_parts() {
     // Removing index 0 twice leaves the third horizontal plus the verticals.
     let before = decompose0(&Document::from_bytes(base.clone()).unwrap());
     let subpaths_before = match &before.objects[0] {
-        pdfcer_core::vector::VectorObject::Path(p) => p.subpaths.len(),
+        pdfcer_vector::VectorObject::Path(p) => p.subpaths.len(),
         _ => panic!("expected a path"),
     };
     assert_eq!(subpaths_before, 6, "fixture shape");
@@ -567,7 +568,7 @@ fn two_subpath_deletes_in_one_session_remove_the_right_two_parts() {
     let after = Document::from_bytes(save(&s)).expect("the saved file re-parses");
     let model = decompose0(&after);
     let path = match &model.objects[0] {
-        pdfcer_core::vector::VectorObject::Path(p) => p,
+        pdfcer_vector::VectorObject::Path(p) => p,
         _ => panic!("expected a path"),
     };
     assert_eq!(
@@ -1023,8 +1024,8 @@ fn recolouring_is_one_command_and_undo_restores_the_content() {
 /// stroke alike, and reads back as that space — a CMYK path stays CMYK.
 #[test]
 fn a_grey_or_cmyk_recolour_stays_in_its_own_device_space() {
-    use pdfcer_core::vector::{DevicePaintSpace, PathPaint};
     use pdfcer_forms::annot_author::Color;
+    use pdfcer_vector::{DevicePaintSpace, PathPaint};
     let mut s = session(&two_paths_one_spot());
     s.objects_mut()
         .set_object_paint(

@@ -1,7 +1,7 @@
 //! `replace-image` — replace a placed image's pixels in place.
 
 use super::*;
-use pdfcer_core::edit::ImageFit;
+use pdfcer_import::image_author::ImageFit;
 use pdfcer_import::image_import;
 
 /// Arguments for [`cmd_replace_image`].

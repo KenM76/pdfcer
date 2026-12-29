@@ -8,8 +8,8 @@
 use super::tests::{build, only, session};
 use super::*;
 use crate::edit::EditSession;
-use crate::vector::geometry::{Matrix, Point};
 use pdfcer_model::content::{ContentStream, ContentTokenKind};
+use pdfcer_vector::geometry::{Matrix, Point};
 
 /// A page drawing `path` (content operators) with `pre` before it; object
 /// 5 is an ExtGState that dashes.

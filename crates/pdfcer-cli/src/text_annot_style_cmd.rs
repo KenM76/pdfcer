@@ -2,7 +2,8 @@
 //! re-bake its appearance.
 
 use super::*;
-use pdfcer_core::edit::{StyleEdit, TextAnnotStyle, TextAnnotStyleChange};
+use pdfcer_forms::annot_author::restyle::{StyleEdit, TextAnnotStyle};
+use pdfcer_vector::annot_review::TextAnnotStyleChange;
 
 /// The style flags of `set-text-annot-style`.
 #[derive(Debug, Clone, Default, clap::Args)]
@@ -263,9 +264,9 @@ fn report_text_annot_style(input: &Path, change: &TextAnnotStyleChange) {
             change.keys_not_drawn.join(",")
         },
         match change.appearance {
-            pdfcer_core::edit::AppearanceWrite::InPlace(_) => "in-place",
-            pdfcer_core::edit::AppearanceWrite::Created(_) => "created",
-            pdfcer_core::edit::AppearanceWrite::CopiedOnWrite { .. } => "copied",
+            pdfcer_vector::annot_outcome::AppearanceWrite::InPlace(_) => "in-place",
+            pdfcer_vector::annot_outcome::AppearanceWrite::Created(_) => "created",
+            pdfcer_vector::annot_outcome::AppearanceWrite::CopiedOnWrite { .. } => "copied",
             // `AppearanceWrite` is #[non_exhaustive].
             _ => "other",
         },

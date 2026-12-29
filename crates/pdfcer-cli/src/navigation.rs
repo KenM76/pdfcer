@@ -1,4 +1,9 @@
 use super::*;
+use pdfcer_annot::annot_change::PageTabs;
+use pdfcer_annot::outline_change::OutlinePlacement;
+use pdfcer_pageops::InsertPosition;
+use pdfcer_pageops::references::DestinationResolver;
+use pdfcer_pageops::tab_order::{TabExclusion, TabOrderBasis};
 
 /// Implement `pdfcer list-annotations <input> [--pages …]`: a read-only
 /// per-page annotation inventory (ISO 32000-1 §12.5).
@@ -394,16 +399,18 @@ pub(crate) fn cmd_tab_order(input: &Path, pages_spec: &str, row_tolerance: Optio
         };
         let page = page_index + 1;
         let tabs = match &seq.stated {
-            pdfcer_core::edit::PageTabs::Absent => "absent".to_owned(),
-            pdfcer_core::edit::PageTabs::Row => "R".to_owned(),
-            pdfcer_core::edit::PageTabs::Column => "C".to_owned(),
-            pdfcer_core::edit::PageTabs::Structure => "S".to_owned(),
-            pdfcer_core::edit::PageTabs::ArrayOrder => "A".to_owned(),
-            pdfcer_core::edit::PageTabs::WidgetOrder => "W".to_owned(),
+            PageTabs::Absent => "absent".to_owned(),
+            PageTabs::Row => "R".to_owned(),
+            PageTabs::Column => "C".to_owned(),
+            PageTabs::Structure => "S".to_owned(),
+            PageTabs::ArrayOrder => "A".to_owned(),
+            PageTabs::WidgetOrder => "W".to_owned(),
             // Verbatim, and sanitised only so the line stays splittable --
             // a disclosure that names the value the file carries can be
             // checked against the file; "unknown" cannot.
-            pdfcer_core::edit::PageTabs::Other(name) => format!("/{}", sanitize_token(name)),
+            PageTabs::Other(name) => {
+                format!("/{}", sanitize_token(name))
+            }
             // `PageTabs` is #[non_exhaustive]. A value a future core knows
             // and this build does not prints as `unrecognised` rather than
             // as one of the names above — a wrong name here would be read
@@ -411,18 +418,15 @@ pub(crate) fn cmd_tab_order(input: &Path, pages_spec: &str, row_tolerance: Optio
             _ => "unrecognised".to_owned(),
         };
         let basis = match seq.basis {
-            pdfcer_core::edit::TabOrderBasis::StatedArrayOrder => "stated-array",
-            pdfcer_core::edit::TabOrderBasis::StatedWidgetOrder => "stated-widget",
-            pdfcer_core::edit::TabOrderBasis::ComputedRowOrder => "row",
-            pdfcer_core::edit::TabOrderBasis::ComputedColumnOrder => "column",
-            pdfcer_core::edit::TabOrderBasis::ArrayOrderByConvention => "array-convention",
-            pdfcer_core::edit::TabOrderBasis::NotDerivedStructure => "not-derived",
+            TabOrderBasis::StatedArrayOrder => "stated-array",
+            TabOrderBasis::StatedWidgetOrder => "stated-widget",
+            TabOrderBasis::ComputedRowOrder => "row",
+            TabOrderBasis::ComputedColumnOrder => "column",
+            TabOrderBasis::ArrayOrderByConvention => "array-convention",
+            TabOrderBasis::NotDerivedStructure => "not-derived",
             _ => "unrecognised",
         };
-        if matches!(
-            seq.basis,
-            pdfcer_core::edit::TabOrderBasis::NotDerivedStructure
-        ) {
+        if matches!(seq.basis, TabOrderBasis::NotDerivedStructure) {
             not_derived_pages += 1;
         } else if seq.derived {
             derived_pages += 1;
@@ -477,10 +481,10 @@ direction={} visited={} skipped={} pinned={}",
             skipped += 1;
             let (subtype, _) = describe(id);
             let reason = match why {
-                pdfcer_core::edit::TabExclusion::Hidden => "hidden",
-                pdfcer_core::edit::TabExclusion::NoView => "no-view",
-                pdfcer_core::edit::TabExclusion::TrapNet => "trap-net",
-                pdfcer_core::edit::TabExclusion::Popup => "popup",
+                TabExclusion::Hidden => "hidden",
+                TabExclusion::NoView => "no-view",
+                TabExclusion::TrapNet => "trap-net",
+                TabExclusion::Popup => "popup",
                 _ => "unrecognised",
             };
             println!(
@@ -1121,20 +1125,16 @@ pub(crate) fn cmd_move_bookmark(
     };
 
     let placement = match (before, after, under, to_top_level) {
-        (Some(_), _, _, _) => pdfcer_core::edit::OutlinePlacement::Before {
+        (Some(_), _, _, _) => OutlinePlacement::Before {
             sibling: anchor_id.expect("--before resolved above"),
         },
-        (_, Some(_), _, _) => pdfcer_core::edit::OutlinePlacement::After {
+        (_, Some(_), _, _) => OutlinePlacement::After {
             sibling: anchor_id.expect("--after resolved above"),
         },
-        (_, _, Some(_), _) if first => {
-            pdfcer_core::edit::OutlinePlacement::FirstChild { parent: anchor_id }
-        }
-        (_, _, Some(_), _) => pdfcer_core::edit::OutlinePlacement::LastChild { parent: anchor_id },
-        (_, _, _, true) if first => {
-            pdfcer_core::edit::OutlinePlacement::FirstChild { parent: None }
-        }
-        (_, _, _, true) => pdfcer_core::edit::OutlinePlacement::LastChild { parent: None },
+        (_, _, Some(_), _) if first => OutlinePlacement::FirstChild { parent: anchor_id },
+        (_, _, Some(_), _) => OutlinePlacement::LastChild { parent: anchor_id },
+        (_, _, _, true) if first => OutlinePlacement::FirstChild { parent: None },
+        (_, _, _, true) => OutlinePlacement::LastChild { parent: None },
         // Unreachable: the four-flag guard above returns before this point.
         _ => unreachable!("a destination was verified present"),
     };
@@ -1499,8 +1499,7 @@ pub(crate) fn cmd_add_named_dest(
 
     // Read BEFORE the save: `--verify-undo` hands back the session undone to
     // its pre-edit state, so a count read afterwards would say `names=0`.
-    let names =
-        pdfcer_core::pageops::references::DestinationResolver::new(&session.graph()).named_count();
+    let names = DestinationResolver::new(&session.graph()).named_count();
 
     let outcome = match save_edited(
         &mut session,
@@ -1579,10 +1578,10 @@ pub(crate) fn cmd_merge_document(
     // 1-based on the command line, 0-based in the engine. `checked_sub`
     // handles `--before 0` without wrapping.
     let position = if at_start {
-        pdfcer_core::pageops::InsertPosition::Start
+        InsertPosition::Start
     } else if let Some(n) = before {
         match n.checked_sub(1) {
-            Some(i) => pdfcer_core::pageops::InsertPosition::Before(i),
+            Some(i) => InsertPosition::Before(i),
             None => {
                 eprintln!(
                     "pdfcer: {}: --before is 1-based; 0 is not a page (use --at-start)",
@@ -1593,7 +1592,7 @@ pub(crate) fn cmd_merge_document(
         }
     } else if let Some(n) = after {
         match n.checked_sub(1) {
-            Some(i) => pdfcer_core::pageops::InsertPosition::After(i),
+            Some(i) => InsertPosition::After(i),
             None => {
                 eprintln!(
                     "pdfcer: {}: --after is 1-based; 0 is not a page (use --at-start)",
@@ -1603,7 +1602,7 @@ pub(crate) fn cmd_merge_document(
             }
         }
     } else {
-        pdfcer_core::pageops::InsertPosition::End
+        InsertPosition::End
     };
 
     let mut ops = session.page_ops_mut();
@@ -2012,7 +2011,7 @@ pub(crate) fn cmd_bookmark_paste(args: &BookmarkPasteArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let placement = pdfcer_core::edit::OutlinePlacement::LastChild {
+    let placement = OutlinePlacement::LastChild {
         parent: args.under.map(|n| pdfcer_model::object::ObjId::new(n, 0)),
     };
     let pasted = match session.outline_mut().paste_outline_item(&clip, placement) {

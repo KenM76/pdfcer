@@ -11,9 +11,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{AppearanceOutcome, EditSession, NewRadioButton, WidgetEdit};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::annot_author::CheckStyle;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::NewRadioButton;
+use pdfcer_forms::verbs::widget_edit_types::{AppearanceOutcome, WidgetEdit};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::Object;

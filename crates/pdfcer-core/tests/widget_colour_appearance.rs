@@ -46,11 +46,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    AppearanceOutcome, EditSession, NewCheckBox, NewPushButton, NewRadioButton, NewTextField,
-    WidgetEdit,
-};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms::{self, MkColor};
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewPushButton, NewRadioButton, NewTextField};
+use pdfcer_forms::verbs::widget_edit_types::{AppearanceOutcome, WidgetEdit};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
@@ -404,7 +403,7 @@ fn the_three_outcome_states_are_distinguishable() {
         .edit_widget(
             "Agree",
             0,
-            &WidgetEdit::new().with_visibility(pdfcer_core::edit::Visibility::Hidden),
+            &WidgetEdit::new().with_visibility(pdfcer_annot::style::Visibility::Hidden),
         )
         .unwrap();
     assert_eq!(untouched.appearance, AppearanceOutcome::NotNeeded);

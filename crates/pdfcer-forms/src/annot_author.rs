@@ -1483,7 +1483,7 @@ pub struct AppearanceOptions {
     /// Ignored by [`MarkupSpec::TextMarkup`], which has no border to dash:
     /// a highlight is a wash and an underline is its own line, neither
     /// drawn from `/BS`. Ask
-    /// `pdfcer_core::edit::MarkupStyleSupport::takes_border` rather than
+    /// `pdfcer_annot::markup_note::MarkupStyleSupport::takes_border` rather than
     /// matching on the variant.
     pub dash: Option<BorderDash>,
     /// Paint the mark as a **highlighter**: `/BM /Multiply` on the

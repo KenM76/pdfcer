@@ -4,10 +4,10 @@
 
 use super::{CommandKind, EditError, EditSession};
 use crate::compare::CompareReport;
-use crate::pageops::InsertPosition;
 use crate::text_edit::{PageTemplate, PlaceTextError, PlaceTextReport};
 use pdfcer_compare::annotate::{self, CompareMarkHost};
 use pdfcer_forms::annot_author::{CaretSpec, MarkupSpec};
+use pdfcer_pageops::InsertPosition;
 use pdfcer_vector::markup_options::MarkupOptions;
 
 pub use annotate::{

@@ -123,7 +123,9 @@ impl<H: LayersHost> LayersMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// use pdfcer_core::edit::{EditSession, LayerEdit, LayerOutputState};
+    /// use pdfcer_core::edit::EditSession;
+    /// use pdfcer_attach::layer_edit::LayerEdit;
+    /// use pdfcer_attach::layers::LayerOutputState;
     /// # fn run(session: &mut EditSession, layer: pdfcer_model::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let edit = LayerEdit::new()
     ///     .name("Dimensions")
@@ -162,7 +164,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// use pdfcer_core::edit::{EditSession, LayerEdit};
+    /// use pdfcer_core::edit::EditSession;
+    /// use pdfcer_attach::layer_edit::LayerEdit;
     /// # fn run(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
     /// let id = session.layers_mut().add_layer("Welds", &LayerEdit::new().locked(true))?;
     /// # let _ = id;
@@ -211,7 +214,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// use pdfcer_core::edit::{EditSession, LayerContentPolicy};
+    /// use pdfcer_core::edit::EditSession;
+    /// use pdfcer_attach::layer_edit::LayerContentPolicy;
     /// # fn run(session: &mut EditSession, layer: pdfcer_model::object::ObjId) -> Result<(), Box<dyn std::error::Error>> {
     /// let outcome = session.layers_mut().delete_layer(layer, LayerContentPolicy::KeepUnlayered)?;
     /// println!("{} sections unwrapped", outcome.sections);
@@ -258,7 +262,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// use pdfcer_core::edit::{EditSession, HiddenLayerPolicy};
+    /// use pdfcer_core::edit::EditSession;
+    /// use pdfcer_attach::layer_edit::HiddenLayerPolicy;
     /// # fn run(session: &mut EditSession) -> Result<(), Box<dyn std::error::Error>> {
     /// let outcome = session.layers_mut().flatten_layers(HiddenLayerPolicy::Remove)?;
     /// for line in &outcome.disclosures {

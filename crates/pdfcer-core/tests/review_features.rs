@@ -49,7 +49,9 @@
 //! rather than being normalised to `Note` on the way past.
 
 use pdfcer_annot::annot::{Annotation, page_annotations};
-use pdfcer_core::edit::{EditError, EditSession, MarkupNote, TextAnnotStyle};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_forms::annot_author::restyle::TextAnnotStyle;
 use pdfcer_forms::annot_author::{Color, MarkupSpec, StampStyle, StickyIcon, TextAnnotSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
@@ -490,7 +492,7 @@ fn replying_to_a_ce_dimension_is_refused() {
 /// it — §12.5.6.3 says so with a `shall`.
 #[test]
 fn a_review_state_is_a_separate_annotation_referring_by_irt() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     let mut s = session();
     let target = s
         .annotations_mut()
@@ -520,7 +522,7 @@ fn a_review_state_is_a_separate_annotation_referring_by_irt() {
 /// different object type and would not compare equal in any reader.
 #[test]
 fn the_state_keys_are_text_strings_not_names() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     let mut s = session();
     let target = s
         .annotations_mut()
@@ -550,7 +552,7 @@ fn the_state_keys_are_text_strings_not_names() {
 /// expressed: `/StateModel` is "Required if /State is present".
 #[test]
 fn the_state_model_is_derived_from_the_state() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     for (state, model) in [
         (ReviewState::Accepted, "Review"),
         (ReviewState::Rejected, "Review"),
@@ -573,7 +575,7 @@ fn the_state_model_is_derived_from_the_state() {
 /// one, not onto the target. §12.5.6.3's closing `shall`.
 #[test]
 fn a_second_status_by_the_same_author_chains_onto_the_first() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     let mut s = session();
     let target = s
         .annotations_mut()
@@ -607,7 +609,7 @@ fn a_second_status_by_the_same_author_chains_onto_the_first() {
 /// A different author starts their own chain at the target.
 #[test]
 fn a_different_author_starts_their_own_chain() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     let mut s = session();
     let target = s
         .annotations_mut()
@@ -631,7 +633,7 @@ fn a_different_author_starts_their_own_chain() {
 /// A status is one undoable command even though it writes two extra keys.
 #[test]
 fn a_review_state_is_one_command() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     let mut s = session();
     let target = s
         .annotations_mut()
@@ -657,7 +659,7 @@ fn a_review_state_is_one_command() {
 /// list that they never wrote.
 #[test]
 fn a_review_state_has_no_contents_of_its_own() {
-    use pdfcer_core::edit::ReviewState;
+    use pdfcer_vector::annot_review::ReviewState;
     let mut s = session();
     let target = s
         .annotations_mut()

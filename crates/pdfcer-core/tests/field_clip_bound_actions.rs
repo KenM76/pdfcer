@@ -11,7 +11,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::formclip::{FieldClip, FieldPasteOutcome, FieldPastePolicy, PasteTooltip};
+use pdfcer_forms::formclip::{FieldClip, FieldPasteOutcome, FieldPastePolicy, PasteTooltip};
 use pdfcer_forms::forms;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;

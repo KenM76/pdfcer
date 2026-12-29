@@ -25,7 +25,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_annot::outline::{DestView, Destination, OutlineClip, read_outline};
-use pdfcer_core::edit::{EditSession, OutlinePlacement};
+use pdfcer_annot::outline_change::OutlinePlacement;
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use std::path::{Path, PathBuf};
 
@@ -170,7 +171,7 @@ fn a_destination_past_the_end_is_dropped_and_counted_not_clamped() {
     for _ in 0..8 {
         source
             .page_ops_mut()
-            .paste_pages(&page, pdfcer_core::pageops::InsertPosition::End)
+            .paste_pages(&page, pdfcer_pageops::InsertPosition::End)
             .expect("grow the source");
     }
     let parent = source

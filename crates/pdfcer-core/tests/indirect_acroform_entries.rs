@@ -9,9 +9,10 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{EditSession, NewTextField};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::form_script::{CalcHelper, SimpleOp};
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::NewTextField;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};

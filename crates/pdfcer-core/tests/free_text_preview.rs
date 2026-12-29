@@ -2,7 +2,8 @@
 //! retyped box previews exactly the appearance the commit writes
 //! (pdfcer-gui request G282).
 
-use pdfcer_core::edit::{EditSession, MarkupNote};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::EditSession;
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::{Quadding, TextColor, text_width};
 use pdfcer_forms::annot_author::{

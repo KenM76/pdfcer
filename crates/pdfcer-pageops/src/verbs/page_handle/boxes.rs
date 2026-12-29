@@ -122,7 +122,8 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// ```ignore
     /// use pdfcer_model::document::Document;
-    /// use pdfcer_core::edit::{EditSession, MediaBoxEntry};
+    /// use pdfcer_core::edit::EditSession;
+    /// use pdfcer_pageops::page_change::MediaBoxEntry;
     /// use pdfcer_model::paper::{Orientation, PaperSize};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -216,7 +217,8 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// ```ignore
     /// # use pdfcer_model::document::Document;
-    /// # use pdfcer_core::edit::{CropBoxEdit, CropBoxEntry, EditSession};
+    /// # use pdfcer_core::edit::EditSession;
+    /// # use pdfcer_pageops::page_change::{CropBoxEdit, CropBoxEntry};
     /// # use pdfcer_core::pdfcer_model::page_tree::Rect;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let bytes: Vec<u8> =

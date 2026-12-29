@@ -9,11 +9,11 @@
 )]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::Point;
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::Point;
 
 fn one_page_pdf() -> Vec<u8> {
     let bodies = [

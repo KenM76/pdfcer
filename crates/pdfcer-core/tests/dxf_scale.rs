@@ -41,9 +41,9 @@ use pdfcer_core::edit::EditSession;
 use pdfcer_core::export::dxf::{
     DxfScaleSuggestion, DxfUnits, suggest_scale, suggest_scale_for_groups,
 };
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{DimensionKind, DimensionModel, GroupId, NumberFormat, ScaleState, Unit};
 use pdfcer_model::document::Document;
+use pdfcer_vector::{AxisConstraint, Point};
 
 /// The relative slack the assertions allow. The conversions are exact in
 /// binary for inches (1/72) but not for millimetres (25.4/72), so an exact

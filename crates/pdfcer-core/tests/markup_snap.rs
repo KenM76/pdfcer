@@ -3,15 +3,15 @@
 
 use pdfcer_annot::annot::AnnotFlags;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    AxisConstraint, Point, SnapCandidate, SnapConfig, SnapKind, snap_candidates,
-    snap_candidates_with_markups,
-};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::{
+    AxisConstraint, Point, SnapCandidate, SnapConfig, SnapKind, snap_candidates,
+    snap_candidates_with_markups,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -251,9 +251,9 @@ fn hidden_excluded_and_layer_hidden_markups_and_ce_dimensions_give_nothing() {
     let page = s.pages().unwrap()[0].id;
     let none = BTreeSet::new();
     let exclude: BTreeSet<ObjId> = [id].into();
-    assert!(pdfcer_core::vector::markup_snap_geometry(&graph, page, &none, &exclude).is_empty());
+    assert!(pdfcer_vector::markup_snap_geometry(&graph, page, &none, &exclude).is_empty());
     assert_eq!(
-        pdfcer_core::vector::markup_snap_geometry(&graph, page, &none, &none).len(),
+        pdfcer_vector::markup_snap_geometry(&graph, page, &none, &none).len(),
         1
     );
 
@@ -321,7 +321,7 @@ fn a_markup_on_a_hidden_layer_gives_nothing() {
     let id = s.annotations_mut().add_markup(0, &square(0.0)).unwrap();
     let layer = s
         .layers_mut()
-        .add_layer("Notes", &pdfcer_core::edit::LayerEdit::new())
+        .add_layer("Notes", &pdfcer_attach::layer_edit::LayerEdit::new())
         .unwrap();
     s.annotations_mut()
         .set_annotation_layer(id, Some(layer))

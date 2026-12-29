@@ -32,10 +32,10 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::vector::{Matrix, RunPositioning, TextObject, VectorObject, decompose_page};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::{Matrix, RunPositioning, TextObject, VectorObject, decompose_page};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -301,7 +301,7 @@ fn the_run_ranges_tile_the_preview_exactly() {
     let joined: String = (0..text.runs.len())
         .map(|i| text.run_text(i).expect("readable"))
         .collect();
-    let pdfcer_core::vector::TextPreview::Decoded { text: whole, .. } = &text.preview else {
+    let pdfcer_vector::TextPreview::Decoded { text: whole, .. } = &text.preview else {
         panic!("the fixture decodes");
     };
     assert_eq!(

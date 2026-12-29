@@ -1,9 +1,9 @@
 //! Replace a placed image's pixels in place (pdfcer-gui request G156).
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
-use crate::vector::ImageObject;
 pub use pdfcer_deskew::ImageReplaceOutcome;
 use pdfcer_model::object::{ObjId, Object};
+use pdfcer_vector::ImageObject;
 
 /// The `/XObject` resource-name prefix a replacement is bound under.
 const XOBJECT_PREFIX: &str = "pdfcerIm";

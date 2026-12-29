@@ -3,11 +3,11 @@
 //! scaled pages get a copy, or point at a matching scale.
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::{ScaleRefusal, ScaleRequest, SharedMeasure};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{ScaleRefusal, ScaleRequest, SharedMeasure};
 
 fn build_pdf(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();
@@ -100,7 +100,7 @@ fn page_measure(s: &EditSession, page_obj: u32) -> u32 {
         .num
 }
 
-fn counts(r: &pdfcer_core::pageops::ScaleReport) -> (usize, usize, usize) {
+fn counts(r: &pdfcer_pageops::ScaleReport) -> (usize, usize, usize) {
     (
         r.measures_rescaled_in_place,
         r.measures_copied,

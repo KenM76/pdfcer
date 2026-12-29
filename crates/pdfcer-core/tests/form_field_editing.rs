@@ -23,11 +23,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    BorderSpec, BorderStyle, ChoiceOption, EditError, EditSession, FieldEdit, NewCheckBox,
-    NewChoiceField, NewTextField, TooltipChoice, Visibility, WidgetEdit,
-};
+use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms::{self, FieldFlags};
+use pdfcer_forms::verbs::author_spec::{
+    ChoiceOption, NewCheckBox, NewChoiceField, NewTextField, TooltipChoice,
+};
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
+use pdfcer_forms::verbs::widget_edit_types::WidgetEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::page_tree::Rect;

@@ -26,11 +26,11 @@
 
 use pdfcer_color::color::CmykIntent;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{Matrix, Point, Segment, VectorObject, decompose_page};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, pages};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{Matrix, Point, Segment, VectorObject, decompose_page};
 
 use pdfcer_render::RenderOptions;
 use pdfcer_render::gstate::GraphicsState;
@@ -48,7 +48,7 @@ fn edit_fixture_bytes() -> Vec<u8> {
 
 /// The object-model point sequence for one path (start + every control /
 /// anchor point, page space).
-fn core_points(subpaths: &[pdfcer_core::vector::Subpath]) -> Vec<(f64, f64)> {
+fn core_points(subpaths: &[pdfcer_vector::Subpath]) -> Vec<(f64, f64)> {
     let mut out = Vec::new();
     for sp in subpaths {
         out.push((sp.start.x, sp.start.y));

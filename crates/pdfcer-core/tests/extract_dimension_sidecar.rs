@@ -10,13 +10,14 @@
 )]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::{self, AssembleOptions, DocumentView};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind, NumberFormat, ScaleState, Unit};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops as pageops;
+use pdfcer_pageops::{AssembleOptions, DocumentView};
+use pdfcer_vector::{AxisConstraint, Point};
 
 fn two_page_pdf() -> Vec<u8> {
     let bodies = [

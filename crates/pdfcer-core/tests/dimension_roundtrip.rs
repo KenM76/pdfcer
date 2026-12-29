@@ -15,8 +15,8 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{EditError, EditSession, GroupDeletion};
-use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_dimension::verbs::GroupDeletion;
 use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle, GroupId, NumberFormat, ScaleState,
     Unit, deserialize_model,
@@ -25,6 +25,7 @@ use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 
 /// Build a minimal one-page PDF: catalog(1) → pages(2) → page(3).
 fn minimal_pdf() -> Vec<u8> {
@@ -498,7 +499,7 @@ fn deleting_an_unknown_ce_dimension_is_refused_by_name() {
 /// single well-chosen example would have passed before the fix.
 #[test]
 fn the_drawn_line_is_exactly_as_long_as_the_number_printed_on_it() {
-    use pdfcer_core::vector::AxisConstraint;
+    use pdfcer_vector::AxisConstraint;
 
     let picks = [
         ((100.0, 200.0), (300.0, 200.0)), // already horizontal
@@ -551,7 +552,7 @@ fn the_drawn_line_is_exactly_as_long_as_the_number_printed_on_it() {
 /// pointing the wrong way; this pins the direction.
 #[test]
 fn a_constrained_dimension_line_runs_along_its_constraint() {
-    use pdfcer_core::vector::AxisConstraint;
+    use pdfcer_vector::AxisConstraint;
 
     let h = DimensionKind::Linear {
         a: Point::new(100.0, 200.0),
@@ -590,7 +591,7 @@ fn a_constrained_dimension_line_runs_along_its_constraint() {
 /// backwards at random.
 #[test]
 fn the_standoff_direction_does_not_depend_on_pick_order() {
-    use pdfcer_core::vector::AxisConstraint;
+    use pdfcer_vector::AxisConstraint;
 
     let forward = DimensionKind::Linear {
         a: Point::new(100.0, 200.0),
@@ -1494,7 +1495,7 @@ fn placing_an_angular_ce_dimension_clamps_a_negative_arc_radius() {
         DimensionKind::Angular { radius, .. } => {
             let radius = *radius;
             assert!(
-                (radius - pdfcer_core::edit::MIN_DIMENSION_ARC_RADIUS).abs() < 1e-9,
+                (radius - pdfcer_dimension::verbs::MIN_DIMENSION_ARC_RADIUS).abs() < 1e-9,
                 "a zero radius must clamp to the floor, got {radius}"
             );
         }
@@ -2140,7 +2141,7 @@ fn removing_a_vertex_refuses_below_the_minimum_for_the_shape() {
 /// verb is worse than no preview.
 #[test]
 fn the_vertex_preview_predicts_the_verb_and_changes_nothing() {
-    use pdfcer_core::edit::VertexEdit;
+    use pdfcer_dimension::verbs::VertexEdit;
     let (_orig, mut s) = session();
     let (_annot, id) = s
         .dimensions_mut()
@@ -2604,11 +2605,11 @@ fn restyling_a_perimeter_as_plain_markup_is_refused_by_name() {
             .annotations_mut()
             .set_markup_style(
                 annot_id,
-                &pdfcer_core::edit::MarkupStyle {
-                    stroke: Some(pdfcer_core::edit::StyleEdit::Set(
+                &pdfcer_forms::annot_author::restyle::MarkupStyle {
+                    stroke: Some(pdfcer_forms::annot_author::restyle::StyleEdit::Set(
                         pdfcer_forms::annot_author::Color::Rgb(1.0, 0.0, 0.0),
                     )),
-                    ..pdfcer_core::edit::MarkupStyle::default()
+                    ..pdfcer_forms::annot_author::restyle::MarkupStyle::default()
                 },
             )
             .unwrap_err();
@@ -2621,8 +2622,8 @@ fn restyling_a_perimeter_as_plain_markup_is_refused_by_name() {
 
 #[test]
 fn a_ce_dimension_colour_is_written_with_the_digits_it_was_given() {
-    use pdfcer_core::vector::Rgb;
     use pdfcer_dimension::StyleOverrides;
+    use pdfcer_vector::Rgb;
     let (_, mut s) = session();
     let (annot_id, dim_id) = s
         .dimensions_mut()

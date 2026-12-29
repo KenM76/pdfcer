@@ -9,11 +9,11 @@
 )]
 
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionEnd, DimensionId, DimensionKind, resolve_style};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 
 fn one_page_pdf() -> Vec<u8> {
     let bodies = [

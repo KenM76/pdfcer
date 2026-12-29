@@ -10,7 +10,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{
     ArrowForm, DEFAULT_GROUP_ID, DimDash, DimensionId, DimensionKind, GroupStyle, StyleOverrides,
     StyleSource,
@@ -18,6 +17,7 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 
 fn minimal_pdf() -> Vec<u8> {
     let bodies = [
@@ -243,8 +243,10 @@ fn set_annot_opacity_signposts_the_style_verb_for_a_ce_dimension() {
     let (mut s, annot, _) = session_with_one();
     let depth = s.history().undo_depth();
     assert!(matches!(
-        s.annotations_mut()
-            .set_annot_opacity(annot, pdfcer_core::edit::StyleEdit::Set(0.5)),
+        s.annotations_mut().set_annot_opacity(
+            annot,
+            pdfcer_forms::annot_author::restyle::StyleEdit::Set(0.5)
+        ),
         Err(EditError::AnnotationIsCeDimension { .. })
     ));
     assert_eq!(s.history().undo_depth(), depth);

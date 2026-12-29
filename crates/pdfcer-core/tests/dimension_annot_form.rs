@@ -11,11 +11,11 @@
 )]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::Point;
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind, FitCircle};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Name, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::Point;
 
 fn pdf_with(annot: &str) -> Vec<u8> {
     let bodies = [

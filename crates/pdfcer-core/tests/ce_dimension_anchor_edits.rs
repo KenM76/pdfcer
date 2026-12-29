@@ -10,17 +10,17 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{CropBoxEdit, CropFollow, EditError, EditSession, PageBox, PageBoxEdit};
-use pdfcer_core::pageops::{InsertPosition, ScaleRequest};
-use pdfcer_core::vector::{
-    AxisConstraint, CLIP_VERSION, ClipAnnotation, Matrix, ObjectClip, Point,
-};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_dimension::{
     Anchor, AnchorRole, AnchorState, CentreMarkSpec, DEFAULT_GROUP_ID, DimensionId, DimensionKind,
     FitCircle,
 };
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_pageops::page_box::{PageBox, PageBoxEdit};
+use pdfcer_pageops::page_change::{CropBoxEdit, CropFollow};
+use pdfcer_pageops::{InsertPosition, ScaleRequest};
+use pdfcer_vector::{AxisConstraint, CLIP_VERSION, ClipAnnotation, Matrix, ObjectClip, Point};
 use std::path::Path;
 
 const C: Point = Point::new(300.0, 300.0);

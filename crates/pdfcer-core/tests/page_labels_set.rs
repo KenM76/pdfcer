@@ -211,7 +211,7 @@ const ROMAN_THEN_DECIMAL: &str = "/PageLabels << /Nums [0 << /S /r >> 2 << /S /D
 /// entry.
 #[test]
 fn a_follow_pages_reorder_carries_each_label() {
-    use pdfcer_core::pageops::ReorderedPageLabels;
+    use pdfcer_pageops::ReorderedPageLabels;
     let mut session = EditSession::new(doc(5, ROMAN_THEN_DECIMAL));
     let ranges = session
         .page_ops_mut()
@@ -242,7 +242,7 @@ fn a_default_reorder_keeps_labels_positional() {
 /// had none.
 #[test]
 fn a_follow_pages_reorder_without_a_tree_writes_none() {
-    use pdfcer_core::pageops::ReorderedPageLabels;
+    use pdfcer_pageops::ReorderedPageLabels;
     let mut session = EditSession::new(doc(3, ""));
     let ranges = session
         .page_ops_mut()
@@ -267,7 +267,7 @@ fn an_extract_keeps_each_page_label_by_default() {
     use pdfcer_model::view::DocumentView;
     let source = doc(5, ROMAN_THEN_DECIMAL);
     let view = DocumentView::new(&source, source.bytes(), source.version());
-    let (bytes, report) = pdfcer_core::pageops::extract(&view, &[3, 1, 2]).expect("extract");
+    let (bytes, report) = pdfcer_pageops::extract(&view, &[3, 1, 2]).expect("extract");
     assert!(!report.page_labels_dropped);
     assert_eq!(report.page_label_ranges, 3);
     assert_eq!(labels_of(bytes), ["2", "ii", "1"]);
@@ -276,11 +276,11 @@ fn an_extract_keeps_each_page_label_by_default() {
 /// Would catch: `Drop` still writing a tree, or not disclosing the drop.
 #[test]
 fn an_extract_can_drop_the_labels() {
-    use pdfcer_core::pageops::{ExtractedPageLabels, SeparationPolicy};
     use pdfcer_model::view::DocumentView;
+    use pdfcer_pageops::{ExtractedPageLabels, SeparationPolicy};
     let source = doc(5, ROMAN_THEN_DECIMAL);
     let view = DocumentView::new(&source, source.bytes(), source.version());
-    let (bytes, report) = pdfcer_core::pageops::extract_with_labels(
+    let (bytes, report) = pdfcer_pageops::extract_with_labels(
         &view,
         &[0, 1],
         SeparationPolicy::default(),
@@ -296,19 +296,18 @@ fn an_extract_can_drop_the_labels() {
 /// document without a tree writing one.
 #[test]
 fn a_split_part_keeps_its_folios_and_no_tree_stays_none() {
-    use pdfcer_core::pageops::SplitCriterion;
     use pdfcer_model::view::DocumentView;
+    use pdfcer_pageops::SplitCriterion;
     let source = doc(5, ROMAN_THEN_DECIMAL);
     let view = DocumentView::new(&source, source.bytes(), source.version());
-    let parts =
-        pdfcer_core::pageops::split(&view, &SplitCriterion::EveryN(2), "{stem}_{n}.pdf", "book")
-            .expect("split");
+    let parts = pdfcer_pageops::split(&view, &SplitCriterion::EveryN(2), "{stem}_{n}.pdf", "book")
+        .expect("split");
     let shown: Vec<Vec<String>> = parts.into_iter().map(|(_, b, _)| labels_of(b)).collect();
     assert_eq!(shown, [vec!["i", "ii"], vec!["1", "2"], vec!["3"]]);
 
     let plain = doc(3, "");
     let view = DocumentView::new(&plain, plain.bytes(), plain.version());
-    let (bytes, report) = pdfcer_core::pageops::extract(&view, &[2]).expect("extract");
+    let (bytes, report) = pdfcer_pageops::extract(&view, &[2]).expect("extract");
     assert!(!report.page_labels_dropped);
     assert_eq!(report.page_label_ranges, 0);
     assert!(label_ranges(&Document::from_bytes(bytes).expect("reparse")).is_empty());
@@ -318,7 +317,7 @@ fn a_split_part_keeps_its_folios_and_no_tree_stays_none() {
 /// clip's physical number instead of the label the page showed.
 #[test]
 fn a_copied_page_pastes_with_its_label() {
-    use pdfcer_core::pageops::InsertPosition;
+    use pdfcer_pageops::InsertPosition;
     let source = EditSession::new(doc(5, ROMAN_THEN_DECIMAL));
     let clip = source.page_ops().copy_pages(&[1]).expect("copy");
     let mut target = EditSession::new(doc(2, ""));

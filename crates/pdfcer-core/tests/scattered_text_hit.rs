@@ -30,17 +30,17 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::vector::Point;
-use pdfcer_core::vector::{Matrix, decompose_page, hit_test_point_all};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::Point;
+use pdfcer_vector::{Matrix, decompose_page, hit_test_point_all};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/text/scattered-text-one-object.pdf")
 }
 
-fn objects() -> pdfcer_core::vector::PageObjects {
+fn objects() -> pdfcer_vector::PageObjects {
     let bytes = std::fs::read(fixture())
         .unwrap_or_else(|e| panic!("missing fixture {}: {e}", fixture().display()));
     let doc = Document::from_bytes(bytes).expect("fixture parses");
@@ -61,7 +61,7 @@ fn the_fixture_still_has_a_page_spanning_text_object() {
         .objects
         .iter()
         .find_map(|o| match o {
-            pdfcer_core::vector::VectorObject::Text(t) => Some(t),
+            pdfcer_vector::VectorObject::Text(t) => Some(t),
             _ => None,
         })
         .expect("the fixture has one text object");
@@ -108,7 +108,7 @@ fn a_line_in_the_gap_is_the_front_most_hit() {
     assert!(
         matches!(
             m.objects.get(first),
-            Some(pdfcer_core::vector::VectorObject::Path(_))
+            Some(pdfcer_vector::VectorObject::Path(_))
         ),
         "the visible line must be the front-most hit, not the text object \
          that happens to enclose it; hits = {hits:?}"
@@ -126,7 +126,7 @@ fn a_click_on_actual_glyphs_still_hits_the_text() {
     assert!(
         hits.iter().any(|i| matches!(
             m.objects.get(*i),
-            Some(pdfcer_core::vector::VectorObject::Text(_))
+            Some(pdfcer_vector::VectorObject::Text(_))
         )),
         "text must still be hittable where it is actually drawn; got {hits:?}"
     );

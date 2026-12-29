@@ -4,7 +4,7 @@
 
 use super::*;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{Matrix, MixedSelection, Point, SingularPolicy, TransformOptions};
+use pdfcer_vector::{Matrix, MixedSelection, Point, SingularPolicy, TransformOptions};
 
 /// Arguments for [`cmd_object_transform`], grouped so the handler stays under
 /// the clippy `too_many_arguments` bound (the `EditTextArgs` pattern).
@@ -309,7 +309,7 @@ fn selection_centre(
     indices: &[usize],
     leaf: bool,
 ) -> Result<Point, u8> {
-    use pdfcer_core::vector::Bounds;
+    use pdfcer_vector::Bounds;
     let model = match session.objects_mut().page_objects(page_index) {
         Ok(model) => model,
         Err(err) => {

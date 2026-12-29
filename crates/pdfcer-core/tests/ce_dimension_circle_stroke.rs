@@ -9,7 +9,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimDash, DimensionId, DimensionKind, FitCircle, GroupStyle, PartStroke,
     ResolvedStroke, StyleOverrides, StyleSource,
@@ -18,6 +17,7 @@ use pdfcer_forms::annot_author::Color;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 use std::path::Path;
 
 fn hello() -> EditSession {

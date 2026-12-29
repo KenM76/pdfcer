@@ -44,11 +44,9 @@
 //! the risk is that it is written *before* the `h` instead — which would
 //! leave the earlier subpath unclosed and move its end.
 
-use pdfcer_core::vector::edit::{anchor_count, plan_move_node, plan_move_subpath};
-use pdfcer_core::vector::{
-    Matrix, NoXObjects, PathObject, Point, Segment, VectorObject, decompose,
-};
 use pdfcer_model::content::ContentStream;
+use pdfcer_vector::edit::{anchor_count, plan_move_node, plan_move_subpath};
+use pdfcer_vector::{Matrix, NoXObjects, PathObject, Point, Segment, VectorObject, decompose};
 
 /// Decompose a content stream and hand back its single path object.
 fn only_path(cs: &ContentStream) -> PathObject {
@@ -385,7 +383,7 @@ fn dragging_a_clipping_paths_corner_discloses_that_it_clips() {
 #[test]
 fn moving_a_clipping_path_as_a_whole_discloses_it() {
     let cs = parse(b"0 0 500 700 re W n");
-    let plan = pdfcer_core::vector::edit::plan_move(&cs, &only_path(&cs), 10.0, 10.0)
+    let plan = pdfcer_vector::edit::plan_move(&cs, &only_path(&cs), 10.0, 10.0)
         .expect("a clip can be moved");
     assert_eq!(plan.disclosures.len(), 1);
     assert!(plan.disclosures[0].contains("clipping region"));

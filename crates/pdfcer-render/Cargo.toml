@@ -250,3 +250,4 @@ pdfcer-import.workspace = true
 pdfcer-ocr.workspace = true
 pdfcer-redact.workspace = true
 pdfcer-settings.workspace = true
+pdfcer-vector.workspace = true

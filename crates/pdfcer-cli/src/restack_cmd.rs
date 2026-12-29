@@ -3,7 +3,7 @@
 
 use super::*;
 use clap::ValueEnum as _;
-use pdfcer_core::vector::{RestackLimitReason, StackMove};
+use pdfcer_vector::{RestackLimitReason, StackMove};
 
 /// `restack-objects --to`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]

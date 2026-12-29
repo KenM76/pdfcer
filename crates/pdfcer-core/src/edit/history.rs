@@ -55,7 +55,7 @@ impl History<'_> {
     }
 
     /// How many commands are currently undoable (bounded by
-    /// [`MAX_UNDO_DEPTH`]).
+    /// [`MAX_UNDO_DEPTH`](pdfcer_session::apply::MAX_UNDO_DEPTH)).
     #[must_use]
     pub fn undo_depth(&self) -> usize {
         self.session.core.undo.len()

@@ -5,9 +5,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::formclip::FieldClip;
-use pdfcer_core::vector::{ClipError, ObjectClip};
+use pdfcer_forms::formclip::FieldClip;
 use pdfcer_model::document::Document;
+use pdfcer_vector::{ClipError, ObjectClip};
 use std::path::Path;
 
 /// The fuzzer's input: an empty object clip whose bounding box holds a NaN.

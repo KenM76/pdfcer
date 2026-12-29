@@ -1,6 +1,6 @@
 [package]
 name = "pdfcer-region"
-description = "pdfcer region export: a rectangle of one page as a one-page PDF with visibility applied and everything outside destroyed. Re-exported by pdfcer-core as `pageops::region`."
+description = "pdfcer region export: a rectangle of one page as a one-page PDF with visibility applied and everything outside destroyed. Hosted by pdfcer-core's `EditSession`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

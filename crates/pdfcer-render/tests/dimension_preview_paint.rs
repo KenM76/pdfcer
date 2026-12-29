@@ -4,13 +4,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::edit_preview::paint_dimension_preview;
 use pdfcer_render::tiny_skia::{Color, Pixmap};
 use pdfcer_render::{RenderOptions, page_device_geometry, render_page_with};
+use pdfcer_vector::{AxisConstraint, Point};
 
 fn blank_page_doc() -> Document {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();

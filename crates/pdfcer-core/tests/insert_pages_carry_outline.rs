@@ -4,9 +4,9 @@
 
 use pdfcer_annot::outline::read_outline;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::{DestinationResolver, InsertOptions, InsertPosition, InsertedOutline};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{DestinationResolver, InsertOptions, InsertPosition, InsertedOutline};
 
 const BASIC: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),

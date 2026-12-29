@@ -178,7 +178,7 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     /// ```ignore
     /// # use pdfcer_core::{edit::EditSession};
     /// # use pdfcer_model::document::Document;
-    /// use pdfcer_core::pageops::{InsertOptions, InsertPosition, InsertedOutline};
+    /// use pdfcer_pageops::{InsertOptions, InsertPosition, InsertedOutline};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let src = Document::load(std::path::Path::new("appendix.pdf"))?;

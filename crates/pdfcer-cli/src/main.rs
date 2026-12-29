@@ -506,14 +506,17 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use pdfcer_annot::markup_note::MarkupNote;
 use pdfcer_annot::outline::{DestView, Destination, DestinationReader, RemoteTarget};
-use pdfcer_core::pageops::{
-    DeletedPageLabels, DocumentView, InsertPosition, InsertedPageLabels, PageOpError,
-    ReorderedPageLabels, SplitCriterion,
-};
+use pdfcer_forms::annot_author::restyle::StyleEdit;
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::PdfError;
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{
+    DeletedPageLabels, DocumentView, InsertPosition, InsertedPageLabels, PageOpError,
+    ReorderedPageLabels, SplitCriterion,
+};
 use pdfcer_sign::signature::{SaveMode as CoreSaveMode, SignatureImpact};
 
 mod cjk_fonts;

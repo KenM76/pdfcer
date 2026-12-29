@@ -237,12 +237,9 @@ fn place_text_session(
 
 /// `--position`, through the same parser `insert-pages --at` uses; a created
 /// document always imports after its scaffold.
-fn place_text_position(
-    raw: &str,
-    creating: bool,
-) -> Result<pdfcer_core::pageops::InsertPosition, u8> {
+fn place_text_position(raw: &str, creating: bool) -> Result<pdfcer_pageops::InsertPosition, u8> {
     if creating {
-        return Ok(pdfcer_core::pageops::InsertPosition::End);
+        return Ok(pdfcer_pageops::InsertPosition::End);
     }
     parse_insert_position(raw).map_err(|message| {
         eprintln!("pdfcer: --position {raw:?}: {message}");

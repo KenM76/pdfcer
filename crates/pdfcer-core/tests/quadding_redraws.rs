@@ -62,8 +62,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, FieldEdit, NewTextField};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::NewTextField;
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Name, Object};
@@ -405,7 +407,7 @@ fn an_edit_that_does_not_mention_quadding_leaves_the_stream_alone() {
         .forms_mut()
         .edit_field(
             "Name",
-            &FieldEdit::new().with_tooltip(pdfcer_core::edit::TooltipChoice::Text(
+            &FieldEdit::new().with_tooltip(pdfcer_forms::verbs::author_spec::TooltipChoice::Text(
                 "Your name".to_owned(),
             )),
         )

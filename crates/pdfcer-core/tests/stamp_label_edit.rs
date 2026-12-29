@@ -2,11 +2,11 @@
 //! stamp's face (pdfcer-gui request G151), keeping its size, colour, comment
 //! and object identity, and survive save and reopen.
 
-use pdfcer_core::edit::{
-    CommandKind, EditError, EditSession, MarkupNote, StyleEdit, TextAnnotStyle,
-};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::restyle::{StyleEdit, TextAnnotStyle};
 use pdfcer_forms::annot_author::{
     Color, StampFit, StampLabelFit, StampName, StampStyle, TextAnnotSpec,
 };

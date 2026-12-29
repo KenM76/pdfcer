@@ -1523,7 +1523,7 @@ impl FormLeaf {
     ///
     /// Editing a shared form changes every place it is drawn. That is a
     /// disclosure, not a permission — see
-    /// `FormSurgeryOutcome::invocations` (`pdfcer_core::edit::FormSurgeryOutcome::invocations`)
+    /// `FormSurgeryOutcome::invocations` (`pdfcer_vector::outcome::FormSurgeryOutcome::invocations`)
     /// and decision 076. This predicate deliberately does not fold the two
     /// questions together: *"can I drag this"* and *"how many sheets will
     /// change"* have different answers and need different words in front of

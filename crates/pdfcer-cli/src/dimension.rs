@@ -1,4 +1,9 @@
 use super::*;
+use pdfcer_dimension::verbs::{GroupDeletion, VertexEdit};
+use pdfcer_dimension::{DimensionId, Tolerance};
+use pdfcer_forms::annot_author::Color;
+use pdfcer_vector::annot_outcome::AppearanceWrite;
+use pdfcer_vector::{HitTarget, Point, Rgb};
 
 /// Overwrite each appearance field of `$style` that the resolved flags `$a`
 /// give. `dimension-style` and `group-style` edit different style types that
@@ -23,14 +28,11 @@ pub(crate) use anchor_cmd::*;
 
 /// Parse a `x,y x,y ...` (space/`;`-separated) point list into page-space
 /// points. `None` on any malformed token or an empty list.
-pub(crate) fn parse_dim_points(s: &str) -> Option<Vec<pdfcer_core::vector::Point>> {
+pub(crate) fn parse_dim_points(s: &str) -> Option<Vec<Point>> {
     let mut out = Vec::new();
     for tok in s.split([' ', ';', '\t', '\n']).filter(|t| !t.is_empty()) {
         let (x, y) = tok.split_once(',')?;
-        out.push(pdfcer_core::vector::Point::new(
-            x.trim().parse().ok()?,
-            y.trim().parse().ok()?,
-        ));
+        out.push(Point::new(x.trim().parse().ok()?, y.trim().parse().ok()?));
     }
     (!out.is_empty()).then_some(out)
 }
@@ -179,8 +181,8 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
         // `pdfcer_dimension::two_lines`, shared with the GUI gesture, so
         // both shells author the same ce dimension from the same geometry.
         DimKindArg::TwoLines => {
-            use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
             use pdfcer_dimension::{TwoLinePlacement, author_from_two_lines};
+            use pdfcer_vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
             let [a1, a2, b1, b2, ..] = pts.as_slice() else {
                 eprintln!(
                     "pdfcer: {}: --kind two-lines needs FOUR points — two for each \
@@ -197,16 +199,13 @@ pub(crate) fn cmd_dimension_add(args: &DimensionAddArgs<'_>) -> u8 {
             // someone typing coordinates intends. A GUI operator picks it by
             // clicking; there is no click here, so the choice is stated
             // rather than left implicit.
-            let mk = |s: &pdfcer_core::vector::Point, e: &pdfcer_core::vector::Point| PickedLine {
-                target: pdfcer_core::vector::HitTarget::Object(0),
+            let mk = |s: &Point, e: &Point| PickedLine {
+                target: HitTarget::Object(0),
                 subpath: 0,
                 segment: 0,
                 start: *s,
                 end: *e,
-                pick: pdfcer_core::vector::Point::new(
-                    f64::midpoint(s.x, e.x),
-                    f64::midpoint(s.y, e.y),
-                ),
+                pick: Point::new(f64::midpoint(s.x, e.x), f64::midpoint(s.y, e.y)),
             };
             let (la, lb) = (mk(a1, a2), mk(b1, b2));
             let mut policy = ParallelPolicy::from_setting(settings.parallel_epsilon_degrees);
@@ -369,7 +368,7 @@ impl StylePolicyArg {
 /// `--members` for `group-delete`: what happens to the ce dimensions inside
 /// a group being removed.
 ///
-/// A **two-variant** mirror of `pdfcer_core::edit::GroupDeletion`, whose
+/// A **two-variant** mirror of `pdfcer_dimension::verbs::GroupDeletion`, whose
 /// `Reassign` arm carries its destination in the value. Clap cannot express a
 /// value-carrying variant as a `--flag word`, so the destination rides on a
 /// separate `--to` and the two are recombined in the handler — where a
@@ -504,8 +503,6 @@ pub(crate) struct GroupDeleteArgs<'a> {
 ///   [`report_edit_error`] with the engine's own sentence, which names the
 ///   member count.
 pub(crate) fn cmd_group_delete(args: &GroupDeleteArgs) -> u8 {
-    use pdfcer_core::edit::GroupDeletion;
-
     // Both halves of the policy are validated BEFORE the document is opened:
     // an argument error is not a document error, and reporting it against the
     // input path would suggest the file was at fault.
@@ -774,8 +771,6 @@ pub(crate) struct AnnotationVertexArgs<'a> {
 /// same code up to the write, so a scripted preflight and the real thing
 /// cannot disagree.
 pub(crate) fn cmd_annotation_vertex(args: &AnnotationVertexArgs<'_>) -> u8 {
-    use pdfcer_core::edit::{AppearanceWrite, VertexEdit};
-
     if args.page == 0 {
         eprintln!(
             "pdfcer: {}: --page is 1-based; 0 is not a page",
@@ -1023,7 +1018,7 @@ pub(crate) struct InkEditArgs<'a> {
 /// `--dry-run` goes through `reshape_ink_preview`, which is the same code up
 /// to the write, so a scripted preflight and the real thing cannot disagree.
 pub(crate) fn cmd_ink_edit(args: &InkEditArgs<'_>) -> u8 {
-    use pdfcer_core::edit::{AppearanceWrite, InkEdit};
+    use pdfcer_vector::annot_outcome::{AppearanceWrite, InkEdit};
 
     if args.page == 0 {
         eprintln!(
@@ -1289,9 +1284,6 @@ pub(crate) struct DimensionVertexArgs<'a> {
 /// verb — so a dry run that says "this will work" and a real run that then
 /// refuses is not a state this command can reach.
 pub(crate) fn cmd_dimension_vertex(args: &DimensionVertexArgs<'_>) -> u8 {
-    use pdfcer_core::edit::VertexEdit;
-    use pdfcer_dimension::DimensionId;
-
     let id = DimensionId(args.dimension);
     let edit = match args.op {
         VertexOpArg::Move => VertexEdit::Move {
@@ -1997,7 +1989,7 @@ pub(crate) fn parse_device_color(spec: &str) -> Result<pdfcer_forms::annot_autho
 /// what an operator has in his hand from anywhere else. Refusing the hex form
 /// would make the flag technically correct and practically annoying; accepting
 /// only hex would hide the storage.
-pub(crate) fn parse_style_color(spec: &str) -> Result<pdfcer_core::vector::Rgb, String> {
+pub(crate) fn parse_style_color(spec: &str) -> Result<Rgb, String> {
     let s = spec.trim();
     if let Some(hex) = s.strip_prefix('#') {
         if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -2006,7 +1998,7 @@ pub(crate) fn parse_style_color(spec: &str) -> Result<pdfcer_core::vector::Rgb, 
         let byte = |i: usize| -> f32 {
             f32::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0)) / 255.0
         };
-        return Ok(pdfcer_core::vector::Rgb {
+        return Ok(Rgb {
             r: byte(0),
             g: byte(2),
             b: byte(4),
@@ -2028,7 +2020,7 @@ pub(crate) fn parse_style_color(spec: &str) -> Result<pdfcer_core::vector::Rgb, 
         }
         *slot = v;
     }
-    Ok(pdfcer_core::vector::Rgb {
+    Ok(Rgb {
         r: c[0],
         g: c[1],
         b: c[2],
@@ -2297,7 +2289,6 @@ pub(crate) fn parse_dash(spec: &str) -> Result<pdfcer_dimension::LineTypeRef, St
 /// same thing the core API would say rather than a second, differently-worded
 /// approximation of it.
 pub(crate) fn parse_tolerance(spec: &str) -> Result<pdfcer_dimension::Tolerance, String> {
-    use pdfcer_dimension::Tolerance;
     let s = spec.trim();
     let (head, rest) = s.split_once(':').map_or((s, ""), |(h, r)| (h, r));
     let num = |t: &str| -> Result<f64, String> {
@@ -2758,7 +2749,6 @@ pub(crate) fn opt_color(c: Option<pdfcer_forms::annot_author::Color>) -> String 
 /// A colour in the form `--color` reads back: `r,g,b` for DeviceRGB (the
 /// form every earlier release printed), `gray:v` or `cmyk:c,m,y,k` otherwise.
 pub(crate) fn fmt_color(c: pdfcer_forms::annot_author::Color) -> String {
-    use pdfcer_forms::annot_author::Color;
     match c {
         Color::Rgb(r, g, b) => format!("{r},{g},{b}"),
         Color::Gray(v) => format!("gray:{v}"),
@@ -2781,7 +2771,6 @@ pub(crate) fn fmt_num(v: f64) -> String {
 /// A tolerance in the exact spec grammar `--tolerance` accepts back, so a
 /// value read out of a listing can be fed straight into a script.
 pub(crate) fn format_tolerance_spec(t: pdfcer_dimension::Tolerance) -> String {
-    use pdfcer_dimension::Tolerance;
     match t {
         Tolerance::None | Tolerance::Basic | Tolerance::Min | Tolerance::Max => {
             t.token().to_owned()

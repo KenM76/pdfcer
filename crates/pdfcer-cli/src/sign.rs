@@ -846,7 +846,7 @@ on it. Treat the signature as suspect.",
 /// Every one of these is something the operator **cannot see by looking
 /// at the output file**, which is the test for whether it belongs on
 /// stderr rather than only in the machine line.
-pub(crate) fn report_assemble(output: &Path, report: &pdfcer_core::pageops::AssembleReport) {
+pub(crate) fn report_assemble(output: &Path, report: &pdfcer_pageops::AssembleReport) {
     if report.dangling_references > 0 {
         eprintln!(
             "pdfcer: {}: {} reference(s) pointed at a page that was not copied and were \
@@ -1069,7 +1069,7 @@ pub(crate) fn colorant_list(colorants: &[Vec<u8>]) -> String {
 /// Shared by the document producers and the in-place editors because the
 /// operator's question is the same either way: *which plates do I still
 /// have?* Silent on the overwhelmingly common non-preseparated document.
-pub(crate) fn report_separations(output: &Path, impact: &pdfcer_core::pageops::SeparationImpact) {
+pub(crate) fn report_separations(output: &Path, impact: &pdfcer_pageops::SeparationImpact) {
     if impact.sets_split > 0 {
         // The sentence must match the POLICY rather than assume one. The
         // first version of this said arrays had been "rewritten" under
@@ -1078,7 +1078,7 @@ pub(crate) fn report_separations(output: &Path, impact: &pdfcer_core::pageops::S
         // attached is a worse disclosure than no sentence, because it
         // gets believed.
         let did = match impact.policy {
-            pdfcer_core::pageops::SeparationPolicy::Discard => {
+            pdfcer_pageops::SeparationPolicy::Discard => {
                 "surviving page(s) had their /SeparationInfo removed entirely, so they are now \
 ordinary pages carrying no record of which plate they were"
             }
@@ -1116,7 +1116,7 @@ left exactly as they were — repairing one would mean guessing which pages belo
 /// whitespace-delimited `key=value`. The counts are the machine-readable
 /// part; the names go to the stderr prose above, where they can be
 /// arbitrary.
-pub(crate) fn separation_metrics(impact: &pdfcer_core::pageops::SeparationImpact) -> String {
+pub(crate) fn separation_metrics(impact: &pdfcer_pageops::SeparationImpact) -> String {
     format!(
         "sep_sets_split={} sep_pages_changed={} sep_malformed={}",
         impact.sets_split, impact.pages_changed, impact.malformed
@@ -1125,7 +1125,7 @@ pub(crate) fn separation_metrics(impact: &pdfcer_core::pageops::SeparationImpact
 
 /// The metrics tail every document-producing subcommand shares.
 pub(crate) fn assemble_metrics(
-    report: &pdfcer_core::pageops::AssembleReport,
+    report: &pdfcer_pageops::AssembleReport,
     out_bytes: usize,
 ) -> String {
     format!(

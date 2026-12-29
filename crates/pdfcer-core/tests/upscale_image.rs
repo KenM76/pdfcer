@@ -3,11 +3,11 @@
 //! the placement keeps its size on the page.
 
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
-use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_ocr::upscale::{Upscale, UpscaleFilter};
+use pdfcer_vector::{Matrix, VectorObject, decompose_page};
 
 const SCAN: ObjId = ObjId {
     num: 5,

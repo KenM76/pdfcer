@@ -2,10 +2,10 @@
 //! page selection, through [`pdfcer_core::edit::PageOpsMut::set_page_boxes`].
 
 use super::*;
-use pdfcer_core::edit::{
-    CropBoxEdit, CropBoxEntry, EditSession, PageBox, PageBoxChange, PageBoxEdit,
-};
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::page_tree::{Page, Rect};
+use pdfcer_pageops::page_box::{PageBox, PageBoxChange, PageBoxEdit};
+use pdfcer_pageops::page_change::{CropBoxEdit, CropBoxEntry};
 
 /// Which page boundary `set-crop-box --box` changes (ISO 32000-2 §14.11.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]

@@ -1,7 +1,9 @@
 //! `set-annot-opacity` and `set-marker-color` (pdfcer-gui request G150).
 
 use super::*;
-use pdfcer_core::edit::{AppearanceWrite, MarkerStyle, StyleEdit};
+use pdfcer_core::edit::MarkerStyle;
+use pdfcer_forms::annot_author::restyle::StyleEdit;
+use pdfcer_vector::annot_outcome::AppearanceWrite;
 
 /// Open `input`, find the annotation, apply `edit`, save and print.
 fn restyle(

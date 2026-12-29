@@ -11,7 +11,7 @@
 //!
 //! 1. **The index correspondence.** `object-list`'s `index=` and
 //!    `object-move --object` must name the same object. They do because
-//!    both come from one `pdfcer_core::vector::decompose_page` walk, but
+//!    both come from one `pdfcer_vector::decompose_page` walk, but
 //!    "because the implementation currently shares a function" is not a
 //!    guarantee — [`listed_indices_are_the_ones_object_move_consumes`]
 //!    pins it observably, by listing an object and then editing *that*
@@ -19,7 +19,7 @@
 //!    ever inserted a filter on one side and not the other, this fails.
 //!
 //! 2. **The hit-test oracle.** `--hit` calls the same
-//!    `pdfcer_core::vector::hit_test_point` the GUI's
+//!    `pdfcer_vector::hit_test_point` the GUI's
 //!    `ObjectModelProvider::hit_test` calls, which makes this subcommand
 //!    the headless authority on GUI selection behaviour.
 //!    [`a_click_on_a_stroked_line_selects_it`] is the regression for the

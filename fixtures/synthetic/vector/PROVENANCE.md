@@ -74,7 +74,7 @@ exactly and the object model is assertable from the tokens alone.
   tree.md` §C.3): at the page centre all three are under the pointer, and a
   topmost-only `hit_test_point` can only ever return object 2 — objects 1
   and 0 are **unreachable by any click** without
-  `pdfcer_core::vector::hit_test_point_all`, which is precisely the gap that
+  `pdfcer_vector::hit_test_point_all`, which is precisely the gap that
   query exists to close. The nesting also gives stacks of three (150,150),
   two (85,85) and one (35,35), so a hit list's LENGTH is a real answer about
   the geometry rather than a constant an implementation could fake by

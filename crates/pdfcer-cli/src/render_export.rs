@@ -1225,7 +1225,7 @@ pub(crate) fn cmd_copy_page(args: CopyPageArgs<'_>) -> u8 {
     }
     if want_pdf {
         let view = DocumentView::new(&doc, doc.bytes(), doc.version());
-        match pdfcer_core::pageops::extract(&view, &[page_number as usize - 1]) {
+        match pdfcer_pageops::extract(&view, &[page_number as usize - 1]) {
             Ok((bytes, _report)) => payload.pdf = Some(bytes),
             Err(err) => return report_page_op_error(&err),
         }
@@ -3160,11 +3160,7 @@ pub(crate) fn cmd_export_dxf(args: ExportDxfArgs<'_>) -> u8 {
             );
             return exit::RUNTIME_ERROR;
         };
-        match pdfcer_core::vector::decompose_page(
-            &doc.view(),
-            target,
-            pdfcer_core::vector::Matrix::IDENTITY,
-        ) {
+        match pdfcer_vector::decompose_page(&doc.view(), target, pdfcer_vector::Matrix::IDENTITY) {
             Ok(m) => models.push(m),
             Err(err) => {
                 eprintln!(

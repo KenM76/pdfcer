@@ -1,7 +1,7 @@
 //! # Descending into form XObjects — the objects a page-sized wrapper was hiding
 //!
 //! Integration test for `decompose_page`'s form recursion and
-//! [`FormLeaf`](pdfcer_core::vector::decompose::FormLeaf).
+//! [`FormLeaf`](pdfcer_vector::decompose::FormLeaf).
 //!
 //! # What was wrong, and it reached the operator
 //!
@@ -76,15 +76,15 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::vector::decompose::{ImageSource, PageObjects};
-use pdfcer_core::vector::linepick::pick_line_in_page;
-use pdfcer_core::vector::{
-    Bounds, FormMarquee, HitTarget, MarqueeMode, Matrix, Point, VectorObject, decompose_page,
-    hit_test_point, hit_test_point_deep, hit_test_rect_deep,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_text::text_extract::ContentStreamRef;
+use pdfcer_vector::decompose::{ImageSource, PageObjects};
+use pdfcer_vector::linepick::pick_line_in_page;
+use pdfcer_vector::{
+    Bounds, FormMarquee, HitTarget, MarqueeMode, Matrix, Point, VectorObject, decompose_page,
+    hit_test_point, hit_test_point_deep, hit_test_rect_deep,
+};
 
 fn model(name: &str) -> PageObjects {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

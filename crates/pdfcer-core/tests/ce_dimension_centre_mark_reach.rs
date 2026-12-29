@@ -11,7 +11,6 @@
 )]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::Point;
 use pdfcer_dimension::{
     CentreMarkSize, CentreMarkSpec, CentreSnapRole, CentreStyle, DEFAULT_GROUP_ID, DimDash,
     DimensionId, DimensionKind, FitCircle, GroupStyle, PartStroke, StyleOverrides, StyleSource,
@@ -20,6 +19,7 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::Point;
 use std::path::Path;
 
 const CENTRE: Point = Point::new(300.0, 300.0);

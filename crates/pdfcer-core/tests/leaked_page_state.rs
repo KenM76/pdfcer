@@ -11,18 +11,20 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
-use pdfcer_core::edit::{EditSession, NewImage, OcrPageLayer};
+use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::AddTextRequest;
-use pdfcer_core::vector::Matrix;
+use pdfcer_import::image_author::NewImage;
 use pdfcer_model::document::Document;
 use pdfcer_model::filters;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::{self, Rect, WRAP_RESTORE, WRAP_SAVE, is_state_neutral};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_ocr::layer::OcrPageLayer;
 use pdfcer_ocr::layer::{ExistingLayers, OcrLayerOptions};
 use pdfcer_ocr::{OcrPage, RecognizedWord};
 use pdfcer_pagemarks::bates::{BatesNumbering, BatesStamp};
 use pdfcer_text::text_extract::{self, ExtractOptions, TextRun};
+use pdfcer_vector::Matrix;
 
 /// One 400 x 400 page whose `/Contents` is `contents` (one stream each, as
 /// objects 4, 5, …; `None` omits the key). A `(true, body)` entry is written

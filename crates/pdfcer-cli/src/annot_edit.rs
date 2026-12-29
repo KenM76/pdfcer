@@ -1,4 +1,9 @@
 use super::*;
+use pdfcer_annot::annot_change::{AnnotationDeletionRoute, PageTabs, RectDerivation};
+use pdfcer_forms::annot_author::restyle::MarkupStyle;
+use pdfcer_forms::annot_author::{BorderDash, Color, LineEnding};
+use pdfcer_vector::annot_outcome::{AppearanceWrite, DroppedProperty};
+use pdfcer_vector::annot_review::{ResizeOptions, ResizedAppearance, ReviewState};
 
 /// The style flags `set-markup-style` accepts, bundled so
 /// [`cmd_set_markup_style`] stays inside clippy's seven-argument limit.
@@ -41,7 +46,6 @@ pub(crate) fn parse_line_endings(
     ),
     String,
 > {
-    use pdfcer_forms::annot_author::LineEnding;
     let one = |s: &str| {
         let s = s.trim();
         match s.to_ascii_lowercase().as_str() {
@@ -77,14 +81,13 @@ fn parse_endings_edit(
     value: Option<&str>,
 ) -> Result<
     Option<
-        pdfcer_core::edit::StyleEdit<(
+        StyleEdit<(
             pdfcer_forms::annot_author::LineEnding,
             pdfcer_forms::annot_author::LineEnding,
         )>,
     >,
     String,
 > {
-    use pdfcer_core::edit::StyleEdit;
     match value {
         None => Ok(None),
         Some(raw) if raw.trim().eq_ignore_ascii_case("none") => Ok(Some(StyleEdit::Clear)),
@@ -99,10 +102,7 @@ fn parse_endings_edit(
 /// # Errors
 ///
 /// The value is neither `none` nor a number.
-pub(crate) fn parse_cloud_edit(
-    value: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::StyleEdit<f64>>, String> {
-    use pdfcer_core::edit::StyleEdit;
+pub(crate) fn parse_cloud_edit(value: Option<&str>) -> Result<Option<StyleEdit<f64>>, String> {
     let Some(raw) = value else {
         return Ok(None);
     };
@@ -116,7 +116,7 @@ pub(crate) fn parse_cloud_edit(
 }
 
 /// Parse a `--dash ON,OFF,...|solid` flag into a
-/// [`StyleEdit`](pdfcer_core::edit::StyleEdit) over a
+/// [`StyleEdit`](pdfcer_forms::annot_author::restyle::StyleEdit) over a
 /// [`BorderDash`](pdfcer_forms::annot_author::BorderDash).
 ///
 /// Three outcomes, and the three-way split is the point of the flag:
@@ -133,10 +133,7 @@ pub(crate) fn parse_cloud_edit(
 /// told which value was wrong while the number they typed is still in view.
 pub(crate) fn parse_dash_edit(
     value: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::StyleEdit<pdfcer_forms::annot_author::BorderDash>>, String> {
-    use pdfcer_core::edit::StyleEdit;
-    use pdfcer_forms::annot_author::BorderDash;
-
+) -> Result<Option<StyleEdit<BorderDash>>, String> {
     let Some(raw) = value else {
         return Ok(None);
     };
@@ -173,10 +170,7 @@ pub(crate) fn parse_dash_edit(
 /// # Errors
 ///
 /// A message naming the flag, for the caller to print.
-pub(crate) fn parse_opacity_edit(
-    value: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::StyleEdit<f64>>, String> {
-    use pdfcer_core::edit::StyleEdit;
+pub(crate) fn parse_opacity_edit(value: Option<&str>) -> Result<Option<StyleEdit<f64>>, String> {
     match value {
         None => Ok(None),
         Some(v) if v.eq_ignore_ascii_case("none") => Ok(Some(StyleEdit::Clear)),
@@ -190,7 +184,7 @@ pub(crate) fn parse_opacity_edit(
 }
 
 /// Parse a `RRGGBB`-or-`none` colour flag into a
-/// [`StyleEdit`](pdfcer_core::edit::StyleEdit).
+/// [`StyleEdit`](pdfcer_forms::annot_author::restyle::StyleEdit).
 ///
 /// `None` back means the flag was absent, i.e. leave the property alone.
 /// The literal `none` becomes `StyleEdit::Clear`, which is a real markup
@@ -203,8 +197,7 @@ pub(crate) fn parse_opacity_edit(
 pub(crate) fn parse_color_edit(
     flag: &str,
     value: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::StyleEdit<pdfcer_forms::annot_author::Color>>, String> {
-    use pdfcer_core::edit::StyleEdit;
+) -> Result<Option<StyleEdit<Color>>, String> {
     match value {
         None => Ok(None),
         Some(v) if v.eq_ignore_ascii_case("none") => Ok(Some(StyleEdit::Clear)),
@@ -234,8 +227,6 @@ pub(crate) fn cmd_set_markup_note(
     output: &Path,
     mode: SaveMode,
 ) -> u8 {
-    use pdfcer_core::edit::MarkupNote;
-
     let (page, index) = at;
     let (note, author, date) = note;
     if !clear && note.is_none() {
@@ -384,8 +375,8 @@ pub(crate) enum ReviewStateArg {
 
 impl ReviewStateArg {
     /// The core review state this word names.
-    pub(crate) fn to_core(self) -> pdfcer_core::edit::ReviewState {
-        use pdfcer_core::edit::ReviewState as R;
+    pub(crate) fn to_core(self) -> ReviewState {
+        use pdfcer_vector::annot_review::ReviewState as R;
         match self {
             Self::Accepted => R::Accepted,
             Self::Rejected => R::Rejected,
@@ -591,7 +582,7 @@ pub(crate) fn cmd_add_reply(
         Err(code) => return code,
     };
 
-    let mut built = pdfcer_core::edit::MarkupNote::new(note.0);
+    let mut built = MarkupNote::new(note.0);
     if let Some(a) = note.1 {
         built = built.by(a);
     }
@@ -864,8 +855,6 @@ pub(crate) fn cmd_set_markup_style(
     mode: SaveMode,
     verify_undo: bool,
 ) -> u8 {
-    use pdfcer_core::edit::{AppearanceWrite, MarkupStyle};
-
     // Parse flags before opening: a typo should not cost a parse of the file.
     let (stroke, interior) = match (
         parse_color_edit("color", style.color),
@@ -1118,9 +1107,9 @@ pub(crate) fn cmd_delete_annotation(
     };
     let r = &outcome.report;
     let route = match gone.route {
-        pdfcer_core::edit::AnnotationDeletionRoute::General => "general",
-        pdfcer_core::edit::AnnotationDeletionRoute::RedactionMark => "redaction-mark",
-        pdfcer_core::edit::AnnotationDeletionRoute::Dimension => "dimension",
+        AnnotationDeletionRoute::General => "general",
+        AnnotationDeletionRoute::RedactionMark => "redaction-mark",
+        AnnotationDeletionRoute::Dimension => "dimension",
     };
     println!(
         "delete-annotation {} page={page} index={index} subtype={} route={route} popup_removed={} parent_popup_cleared={} replies_orphaned={} group_promoted={} ap_removed={} mode={} -> {}; changed={} objects={} appended={} out_bytes={} undo_verified={} undo_identical={}",
@@ -1252,42 +1241,40 @@ pub(crate) fn cmd_reorder_annotations(
 
     // Disclosures, worst-first: an arranged order that is NOT the tab order first.
     let tabs_label = match &outcome.tabs {
-        pdfcer_core::edit::PageTabs::Absent => "absent".to_owned(),
-        pdfcer_core::edit::PageTabs::Row => "R".to_owned(),
-        pdfcer_core::edit::PageTabs::Column => "C".to_owned(),
-        pdfcer_core::edit::PageTabs::Structure => "S".to_owned(),
-        pdfcer_core::edit::PageTabs::ArrayOrder => "A".to_owned(),
-        pdfcer_core::edit::PageTabs::WidgetOrder => "W".to_owned(),
-        pdfcer_core::edit::PageTabs::Other(name) => name.clone(),
+        PageTabs::Absent => "absent".to_owned(),
+        PageTabs::Row => "R".to_owned(),
+        PageTabs::Column => "C".to_owned(),
+        PageTabs::Structure => "S".to_owned(),
+        PageTabs::ArrayOrder => "A".to_owned(),
+        PageTabs::WidgetOrder => "W".to_owned(),
+        PageTabs::Other(name) => name.clone(),
         _ => "?".to_owned(),
     };
     match &outcome.tabs {
-        pdfcer_core::edit::PageTabs::Row
-        | pdfcer_core::edit::PageTabs::Column
-        | pdfcer_core::edit::PageTabs::Structure => {
+        PageTabs::Row | PageTabs::Column | PageTabs::Structure => {
             eprintln!(
                 "pdfcer: {}: page {page} declares /Tabs /{tabs_label}, so a reader tabs by {} — NOT by the array order you just arranged. The array is reordered (paint order changed as asked); the tab order is not, and /Tabs was left as it was.",
                 input.display(),
                 match &outcome.tabs {
-                    pdfcer_core::edit::PageTabs::Row => "row (geometry)",
-                    pdfcer_core::edit::PageTabs::Column => "column (geometry)",
+                    PageTabs::Row => "row (geometry)",
+                    PageTabs::Column => "column (geometry)",
                     _ => "the structure tree",
                 }
             );
         }
-        pdfcer_core::edit::PageTabs::Absent => {
+        PageTabs::Absent => {
             eprintln!(
                 "pdfcer: {}: page {page} has no /Tabs entry, so the file does not STATE a tab order; readers generally use /Annots order, which is now the order you gave. /Tabs was not written.",
                 input.display()
             );
         }
-        pdfcer_core::edit::PageTabs::WidgetOrder => {
+        PageTabs::WidgetOrder => {
             eprintln!(
                 "pdfcer: {}: page {page} declares /Tabs /W: widgets are tabbed in the array order you just arranged. What follows them is contested inside ISO 32000-2 itself (Table 31 says array order, 12.5.1 says row order); pdfcer reads Table 31.",
                 input.display()
             );
         }
-        pdfcer_core::edit::PageTabs::Other(name) => {
+        PageTabs::Other(name) => {
             eprintln!(
                 "pdfcer: {}: page {page} declares /Tabs /{name}, which is not a value ISO 32000 permits (R, C, S; A and W in PDF 2.0) — a producer defect, reported verbatim and left as it was.",
                 input.display()
@@ -1372,10 +1359,9 @@ pub(crate) fn cmd_reorder_annotations(
     finish_edit(input, &saved)
 }
 
-/// The `/Tabs` name a [`pdfcer_core::edit::PageTabs`] carries, `none` when
+/// The `/Tabs` name a [`pdfcer_annot::annot_change::PageTabs`] carries, `none` when
 /// absent.
-fn page_tabs_label(tabs: &pdfcer_core::edit::PageTabs) -> String {
-    use pdfcer_core::edit::PageTabs;
+fn page_tabs_label(tabs: &PageTabs) -> String {
     match tabs {
         PageTabs::Absent => "none".to_owned(),
         PageTabs::Row => "R".to_owned(),
@@ -1397,7 +1383,6 @@ pub(crate) fn cmd_set_page_tabs(
     mode: SaveMode,
     verify_undo: bool,
 ) -> u8 {
-    use pdfcer_core::edit::PageTabs;
     let requested = match tabs {
         "R" => PageTabs::Row,
         "C" => PageTabs::Column,
@@ -1623,7 +1608,7 @@ pub(crate) fn cmd_rotate_annotation(
     }
     // Rule 4: the one rectangle rule that does not compose (rotating twice
     // enlarges the annotation) is disclosed BEFORE the outcome lines.
-    if out.rect_derived_from == pdfcer_core::edit::RectDerivation::PreviousRect {
+    if out.rect_derived_from == RectDerivation::PreviousRect {
         eprintln!(
             "pdfcer: {}: this annotation carries no appearance stream and no rotatable geometry keys, so its artwork IS its rectangle and there is nowhere to record an orientation. Its new /Rect had to be bounded from the old one, which means REPEATED rotation of this annotation keeps enlarging it. Give it an appearance stream first if you need to turn it more than once.",
             input.display()
@@ -1687,9 +1672,9 @@ pub(crate) fn cmd_rotate_annotation(
             "absent"
         },
         match out.rect_derived_from {
-            pdfcer_core::edit::RectDerivation::Artwork => "artwork",
-            pdfcer_core::edit::RectDerivation::Geometry => "geometry",
-            pdfcer_core::edit::RectDerivation::PreviousRect => "previous-rect",
+            RectDerivation::Artwork => "artwork",
+            RectDerivation::Geometry => "geometry",
+            RectDerivation::PreviousRect => "previous-rect",
             _ => "unknown",
         }
     );
@@ -1721,7 +1706,7 @@ pub(crate) fn cmd_resize_annotation(
     at: (usize, usize),
     factors: (f64, f64),
     anchor: (f64, f64),
-    opts: &pdfcer_core::edit::ResizeOptions,
+    opts: &ResizeOptions,
     output: &Path,
     mode: SaveMode,
 ) -> u8 {
@@ -1762,25 +1747,25 @@ pub(crate) fn cmd_resize_annotation(
         );
     }
     match out.appearance {
-        pdfcer_core::edit::ResizedAppearance::None => {
+        ResizedAppearance::None => {
             eprintln!(
                 "pdfcer: {}: this annotation has no appearance stream, so nothing was redrawn. It paints from its geometry keys in a reader that regenerates and paints NOTHING in one that does not — unchanged by this resize, but worth knowing.",
                 input.display()
             );
         }
-        pdfcer_core::edit::ResizedAppearance::CarriedDistorted => {
+        ResizedAppearance::CarriedDistorted => {
             eprintln!(
                 "pdfcer: {}: its appearance was CARRIED under a non-uniform scale, as you allowed. ISO 32000-1 12.5.5's placement matrix now stretches the artwork unequally, so its stroke is anisotropic — the border is thicker on one axis than the other, and no /BS /W value describes that.",
                 input.display()
             );
         }
-        pdfcer_core::edit::ResizedAppearance::CarriedUniform => {
+        ResizedAppearance::CarriedUniform => {
             eprintln!(
                 "pdfcer: {}: its appearance was CARRIED rather than redrawn — pdfcer did not draw it, so pdfcer did not replace it. ISO 32000-1 12.5.5's matrix scales it uniformly, which is exactly right.",
                 input.display()
             );
         }
-        pdfcer_core::edit::ResizedAppearance::Rebuilt => {}
+        ResizedAppearance::Rebuilt => {}
         // `ResizedAppearance` is `#[non_exhaustive]`: a future variant must SPEAK,
         // not ship as the silence of an empty `_ => {}`.
         other => {
@@ -1836,10 +1821,10 @@ pub(crate) fn cmd_resize_annotation(
             out.geometry_keys_scaled.join(",")
         },
         match out.appearance {
-            pdfcer_core::edit::ResizedAppearance::None => "none",
-            pdfcer_core::edit::ResizedAppearance::Rebuilt => "rebuilt",
-            pdfcer_core::edit::ResizedAppearance::CarriedUniform => "carried-uniform",
-            pdfcer_core::edit::ResizedAppearance::CarriedDistorted => "carried-distorted",
+            ResizedAppearance::None => "none",
+            ResizedAppearance::Rebuilt => "rebuilt",
+            ResizedAppearance::CarriedUniform => "carried-uniform",
+            ResizedAppearance::CarriedDistorted => "carried-distorted",
             _ => "unrecognised",
         },
         match out.stroke_width {
@@ -1856,8 +1841,7 @@ pub(crate) fn cmd_resize_annotation(
 }
 
 /// One prose sentence per property a re-baked appearance no longer draws.
-pub(crate) fn report_dropped(input: &Path, dropped: &[pdfcer_core::edit::DroppedProperty]) {
-    use pdfcer_core::edit::DroppedProperty;
+pub(crate) fn report_dropped(input: &Path, dropped: &[DroppedProperty]) {
     // The prose half of the disclosure. One sentence per dropped
     // property, each naming what the appearance no longer draws AND that
     // the dictionary key survived — because "it is still in the file" and

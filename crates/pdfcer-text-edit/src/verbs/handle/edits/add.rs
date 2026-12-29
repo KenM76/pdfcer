@@ -120,7 +120,7 @@ impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// ```ignore
     /// use pdfcer_model::document::Document;
     /// use pdfcer_core::edit::EditSession;
-    /// use pdfcer_core::pageops::InsertPosition;
+    /// use pdfcer_pageops::InsertPosition;
     /// use pdfcer_core::text_edit::PageTemplate;
     ///
     /// let doc = Document::load(std::path::Path::new("in.pdf"))?;

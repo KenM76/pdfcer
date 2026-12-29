@@ -484,7 +484,7 @@ impl Bounds {
     }
 
     /// Whether the two boxes overlap at all (the alternate, partial-
-    /// enclosure marquee test, selectable via `pdfcer_core::vector::hit`).
+    /// enclosure marquee test, selectable via `pdfcer_vector::hit`).
     #[must_use]
     pub fn intersects(self, other: Self) -> bool {
         !self.is_empty()
@@ -567,7 +567,7 @@ impl Rgb {
     /// It closes the gap for the **default** intent, which is the shipped
     /// behaviour and the operator-visible case. A caller who has *changed*
     /// the intent still gets a decomposition that disagrees with their own
-    /// renderer, because `pdfcer_core::vector::decompose` takes no settings
+    /// renderer, because `pdfcer_vector::decompose` takes no settings
     /// parameter at all — threading one through would change three public
     /// entry points and 57 call sites, which is its own Pass rather than a
     /// drive-by. [`Self::from_cmyk_with`] is the door for callers who have an

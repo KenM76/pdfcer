@@ -40,7 +40,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{
     AuthoredDimension, DEFAULT_GROUP_ID, DimStandard, DimensionId, DimensionKind, DimensionStyle,
     NumberFormat, ScaleState, Unit, author_dimension_with_label, deserialize_model,
@@ -48,6 +47,7 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 
 /// Build a minimal one-page PDF: catalog(1) → pages(2) → page(3).
 ///
@@ -515,12 +515,12 @@ fn the_clipboard_carries_the_override_through_a_byte_round_trip() {
     // in one build and pastes in the other, so the bytes are the real channel
     // and an in-memory-only assertion would not exercise the format at all.
     let bytes = clip.to_bytes();
-    let round_tripped = pdfcer_core::vector::ObjectClip::from_bytes(&bytes).unwrap();
+    let round_tripped = pdfcer_vector::ObjectClip::from_bytes(&bytes).unwrap();
 
     let mut dest = session();
     let outcome = dest
         .objects_mut()
-        .paste_objects(0, &round_tripped, pdfcer_core::vector::Matrix::IDENTITY)
+        .paste_objects(0, &round_tripped, pdfcer_vector::Matrix::IDENTITY)
         .unwrap();
     let disclosures = &outcome.disclosures;
     let model = dest.dimensions().dimension_model();

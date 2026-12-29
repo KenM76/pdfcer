@@ -10,8 +10,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
-use pdfcer_core::vector::{HitTarget, Point};
 use pdfcer_dimension::{
     CentreLineRefusal, CentreMarkSize, CentreMarkSpec, CentreSnapRole, DEFAULT_GROUP_ID,
     DimensionId, DimensionKind, FitCircle, GroupStyle, author_centre_line,
@@ -19,6 +17,8 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
+use pdfcer_vector::{HitTarget, Point};
 
 /// One page plus an untouched content stream (object 4), so the byte check
 /// has something to compare.

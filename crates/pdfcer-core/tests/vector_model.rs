@@ -1,6 +1,6 @@
 //! # Pass 9a acceptance — vector object model over the synthetic fixtures
 //!
-//! Drives `pdfcer_core::vector` end-to-end (load → decode → decompose) on
+//! Drives `pdfcer_vector` end-to-end (load → decode → decompose) on
 //! the committed `fixtures/synthetic/vector/` PDFs, pinning the decision
 //! 011 Appendix A Pass 9a acceptance criteria that live in `pdfcer-core`:
 //!
@@ -18,12 +18,12 @@
 //! The geometry-matches-the-renderer cross-check (Z2) is the companion
 //! test in `pdfcer-render/tests/vector_cross_check.rs`.
 
-use pdfcer_core::vector::{
+use pdfcer_model::document::Document;
+use pdfcer_model::page_tree::{Page, pages};
+use pdfcer_vector::{
     Bounds, MarqueeMode, Matrix, PageObjects, Point, TextPreview, VectorObject, decompose_page,
     hit_test_point, hit_test_point_all, hit_test_rect, page_candidates,
 };
-use pdfcer_model::document::Document;
-use pdfcer_model::page_tree::{Page, pages};
 
 fn fixture(name: &str) -> Document {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

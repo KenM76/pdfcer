@@ -5,12 +5,12 @@
     clippy::indexing_slicing
 )] // test code: a failed lookup should fail the test loudly
 
-use super::extract;
-use super::tests_support::build_pdf;
+use super::support::build_pdf;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::view::DocumentView;
+use pdfcer_pageops::extract;
 
 #[test]
 fn extract_from_a_session_with_an_authored_annotation_survives_byte_exact_x5() {

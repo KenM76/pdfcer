@@ -5,13 +5,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    AppearanceOutcome, EditSession, FieldAppearance, FieldEdit, NewCheckBox, NewRadioButton,
-    NewTextField, WidgetEdit,
-};
+use pdfcer_core::edit::EditSession;
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::TextColor;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{
+    FieldAppearance, NewCheckBox, NewRadioButton, NewTextField,
+};
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
+use pdfcer_forms::verbs::widget_edit_types::{AppearanceOutcome, WidgetEdit};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::Object;

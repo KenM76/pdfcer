@@ -45,13 +45,14 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{EditError, EditSession, ResizeOptions, ResizedAppearance};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::annot_review::{ResizeOptions, ResizedAppearance};
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

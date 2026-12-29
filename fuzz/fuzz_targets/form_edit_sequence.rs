@@ -72,7 +72,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::edit::{ButtonAction, EditSession, ResetScope, SubmitScope, SubmitSpec};
+use pdfcer_core::edit::EditSession;
+use pdfcer_forms::field_action::{ButtonAction, ResetScope, SubmitScope, SubmitSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
 

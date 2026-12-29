@@ -10,14 +10,16 @@
 )]
 
 use pdfcer_annot::annot::AnnotFlags;
-use pdfcer_core::edit::{AnnotationBatchMove, EditError, EditSession, NewRadioButton};
-use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::NewRadioButton;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
+use pdfcer_vector::{AxisConstraint, Point};
 use std::path::Path;
 
 fn session(rel: &str) -> EditSession {

@@ -58,16 +58,17 @@
 //! by name, and `MarkupStyleSupport` lets a shell ask in advance instead of
 //! carrying its own copy of which subtypes have borders.
 
-use pdfcer_core::edit::{
-    DroppedProperty, EditError, EditSession, MarkupOptions, MarkupStyle, MarkupStyleSupport,
-    StyleEdit, VertexEdit,
-};
+use pdfcer_annot::markup_note::MarkupStyleSupport;
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
+use pdfcer_dimension::verbs::VertexEdit;
+use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit};
 use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec, TextMarkupKind};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::annot_outcome::DroppedProperty;
 use std::path::{Path, PathBuf};
 
 fn fixture(name: &str) -> PathBuf {

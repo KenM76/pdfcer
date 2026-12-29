@@ -1,7 +1,8 @@
 //! `set-object-paint` — recolour page paths' fill and/or stroke.
 
 use super::*;
-use pdfcer_core::edit::{EditError, FormPaintOutcome, PaintOutcome, PaintRefusalReason};
+use pdfcer_core::edit::EditError;
+use pdfcer_vector::outcome::{FormPaintOutcome, PaintOutcome, PaintRefusalReason};
 
 /// `set-object-paint` arguments, after clap.
 pub(crate) struct SetObjectPaintArgs<'a> {

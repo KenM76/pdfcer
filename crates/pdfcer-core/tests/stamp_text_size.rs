@@ -268,8 +268,9 @@ fn clip_to_box_keeps_both_and_is_the_reported_behaviour() {
 ///    shape on a family of three routes.
 #[test]
 fn stretching_a_stamp_keeps_its_text_size() {
-    use pdfcer_core::edit::{EditSession, ResizeOptions};
+    use pdfcer_core::edit::EditSession;
     use pdfcer_model::document::Document;
+    use pdfcer_vector::annot_review::ResizeOptions;
 
     let doc = Document::load(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

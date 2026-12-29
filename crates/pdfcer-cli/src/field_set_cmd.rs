@@ -2,7 +2,7 @@
 //! pasted all or nothing as one undo entry.
 
 use super::*;
-use pdfcer_core::formclip::{
+use pdfcer_forms::formclip::{
     FieldClipSet, FieldCopyNaming, FieldPasteOutcome, FieldSetPastePolicy, PasteTooltip,
 };
 

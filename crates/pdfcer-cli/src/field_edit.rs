@@ -1,4 +1,13 @@
 use super::*;
+use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
+use pdfcer_forms::field_action::{ButtonAction, HideDisclosure, SubmitDisclosure, SubmitSpec};
+use pdfcer_forms::formclip::FieldClip;
+use pdfcer_forms::forms::MkColor;
+use pdfcer_forms::verbs::author_spec::{
+    ChoiceOption, FieldAuthorDisclosures, FieldDefaults, NewCheckBox, NewChoiceField,
+    NewPushButton, NewRadioButton, NewTextField, TooltipChoice,
+};
+use pdfcer_forms::verbs::widget_edit_types::{MkColorEdit, WidgetEdit, WidgetEditOutcome};
 
 /// Borrowed argument bundle for [`cmd_add_text_field`] (clippy arg-count).
 pub(crate) struct AddTextFieldArgs<'a> {
@@ -202,7 +211,7 @@ pub(crate) fn cmd_add_check_box(args: &AddCheckBoxArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    let mut spec = pdfcer_core::edit::NewCheckBox::new(page_index, args.name, rect)
+    let mut spec = NewCheckBox::new(page_index, args.name, rect)
         .with_on_state(args.on_state)
         .checked(args.checked)
         .with_flags(args.read_only, args.required)
@@ -427,7 +436,7 @@ pub(crate) fn cmd_edit_field(args: &EditFieldArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    let mut edit = pdfcer_core::edit::FieldEdit::new();
+    let mut edit = FieldEdit::new();
     if let Some(v) = args.required {
         edit = edit.with_required(v);
     }
@@ -440,9 +449,9 @@ pub(crate) fn cmd_edit_field(args: &EditFieldArgs<'_>) -> u8 {
         // an empty accessibility name is worse than one falling back to the
         // field's name.
         edit = edit.with_tooltip(if t.is_empty() {
-            pdfcer_core::edit::TooltipChoice::Declined
+            TooltipChoice::Declined
         } else {
-            pdfcer_core::edit::TooltipChoice::Text(t.to_owned())
+            TooltipChoice::Text(t.to_owned())
         });
     }
     if let Some(v) = args.multiline {
@@ -522,12 +531,12 @@ pub(crate) fn cmd_edit_field(args: &EditFieldArgs<'_>) -> u8 {
         Err(code) => return code,
     }
     if !args.options.is_empty() {
-        let parsed: Vec<pdfcer_core::edit::ChoiceOption> = args
+        let parsed: Vec<ChoiceOption> = args
             .options
             .iter()
             .map(|raw| match raw.split_once('=') {
-                Some((export, display)) => pdfcer_core::edit::ChoiceOption::new(export, display),
-                None => pdfcer_core::edit::ChoiceOption::plain(raw.clone()),
+                Some((export, display)) => ChoiceOption::new(export, display),
+                None => ChoiceOption::plain(raw.clone()),
             })
             .collect();
         edit = edit.with_options(parsed);
@@ -593,7 +602,7 @@ pub(crate) fn cmd_edit_field(args: &EditFieldArgs<'_>) -> u8 {
 /// Parse an `edit-widget` `/MK` colour argument, which has one more state
 /// than a creation verb's (`Pass 308.3`).
 ///
-/// `unset` is [`pdfcer_core::edit::MkColorEdit::Remove`]; everything else goes
+/// `unset` is [`pdfcer_forms::verbs::widget_edit_types::MkColorEdit::Remove`]; everything else goes
 /// through [`parse_mk_colour`], so the two surfaces cannot drift on what a
 /// colour looks like.
 ///
@@ -602,8 +611,7 @@ pub(crate) fn cmd_edit_field(args: &EditFieldArgs<'_>) -> u8 {
 /// one of them. `none` states *no colour* and leaves the key present; `unset`
 /// takes the key away and hands the builder back its own default. A creation
 /// verb has no `unset` because there is nothing yet to remove.
-pub(crate) fn parse_mk_colour_edit(raw: &str) -> Option<pdfcer_core::edit::MkColorEdit> {
-    use pdfcer_core::edit::MkColorEdit;
+pub(crate) fn parse_mk_colour_edit(raw: &str) -> Option<MkColorEdit> {
     if raw.eq_ignore_ascii_case("unset") {
         return Some(MkColorEdit::Remove);
     }
@@ -622,7 +630,6 @@ pub(crate) fn parse_mk_colour_edit(raw: &str) -> Option<pdfcer_core::edit::MkCol
 /// colour is how `background=0.85` and `background=0.85,0.85,0.85` end up in
 /// the same output stream.
 pub(crate) fn mk_colour_token(c: Option<pdfcer_forms::forms::MkColor>) -> String {
-    use pdfcer_forms::forms::MkColor;
     match c {
         None => "-".to_owned(),
         Some(MkColor::None) => "none".to_owned(),
@@ -695,7 +702,6 @@ pub(crate) struct CreationChrome {
 /// 5+, which Table 189 does not define. Refused rather than rounded to the
 /// nearest legal count.
 pub(crate) fn parse_mk_colour(raw: &str) -> Option<pdfcer_forms::forms::MkColor> {
-    use pdfcer_forms::forms::MkColor;
     if raw.eq_ignore_ascii_case("none") {
         return Some(MkColor::None);
     }
@@ -1002,7 +1008,7 @@ pub(crate) struct EditWidgetArgs<'a> {
     /// How the resize treats stroke width, `/RD` and an appearance pdfcer
     /// cannot rebuild (`Pass 187.0`) — the same three answers
     /// `resize-annotation` takes.
-    pub(crate) resize: pdfcer_core::edit::ResizeOptions,
+    pub(crate) resize: pdfcer_vector::annot_review::ResizeOptions,
     /// When a foreign button `/AP` is replaced with pdfcer's own.
     pub(crate) foreign_appearance: ForeignAppearanceArg,
     /// `--button-icon`: the image file for a push button's `/MK /I`.
@@ -1021,7 +1027,6 @@ pub(crate) struct EditWidgetArgs<'a> {
 /// `Some`. `solid` is refused, because removing `/D` from a dashed border
 /// draws `3,3` dashes, not a solid line.
 fn parse_border_dash(raw: &str) -> Result<Option<pdfcer_forms::annot_author::BorderDash>, String> {
-    use pdfcer_core::edit::StyleEdit;
     if raw.eq_ignore_ascii_case("default") {
         return Ok(None);
     }
@@ -1093,10 +1098,10 @@ pub(crate) fn cmd_edit_widget(args: &EditWidgetArgs<'_>) -> u8 {
     finish_edit(args.input, &saved)
 }
 
-/// The [`WidgetEdit`](pdfcer_core::edit::WidgetEdit) `args` describe, or the
+/// The [`WidgetEdit`](pdfcer_forms::verbs::widget_edit_types::WidgetEdit) `args` describe, or the
 /// exit code for an argument that does not parse (already reported).
-fn widget_edit_from_args(args: &EditWidgetArgs<'_>) -> Result<pdfcer_core::edit::WidgetEdit, u8> {
-    let mut edit = pdfcer_core::edit::WidgetEdit::new();
+fn widget_edit_from_args(args: &EditWidgetArgs<'_>) -> Result<WidgetEdit, u8> {
+    let mut edit = WidgetEdit::new();
     if let Some(spec) = args.rect {
         edit = edit.with_rect(parse_widget_rect(spec)?);
     }
@@ -1106,11 +1111,11 @@ fn widget_edit_from_args(args: &EditWidgetArgs<'_>) -> Result<pdfcer_core::edit:
     // because it is the one place this command is lossy.
     if args.border_style.is_some() || args.border_width.is_some() {
         let style = match args.border_style.unwrap_or("solid") {
-            "solid" => pdfcer_core::edit::BorderStyle::Solid,
-            "dashed" => pdfcer_core::edit::BorderStyle::Dashed,
-            "beveled" => pdfcer_core::edit::BorderStyle::Beveled,
-            "inset" => pdfcer_core::edit::BorderStyle::Inset,
-            "underline" => pdfcer_core::edit::BorderStyle::Underline,
+            "solid" => BorderStyle::Solid,
+            "dashed" => BorderStyle::Dashed,
+            "beveled" => BorderStyle::Beveled,
+            "inset" => BorderStyle::Inset,
+            "underline" => BorderStyle::Underline,
             other => {
                 eprintln!(
                     "pdfcer: --border-style {other:?} — known: solid, dashed, beveled, inset, underline"
@@ -1118,7 +1123,7 @@ fn widget_edit_from_args(args: &EditWidgetArgs<'_>) -> Result<pdfcer_core::edit:
                 return Err(exit::RUNTIME_ERROR);
             }
         };
-        edit = edit.with_border(pdfcer_core::edit::BorderSpec {
+        edit = edit.with_border(BorderSpec {
             style,
             width: args.border_width.unwrap_or(1.0),
         });
@@ -1131,10 +1136,10 @@ fn widget_edit_from_args(args: &EditWidgetArgs<'_>) -> Result<pdfcer_core::edit:
     }
     if let Some(v) = args.visibility {
         let visibility = match v {
-            "screen-and-print" => pdfcer_core::edit::Visibility::VisibleAndPrints,
-            "screen-only" => pdfcer_core::edit::Visibility::ScreenOnly,
-            "print-only" => pdfcer_core::edit::Visibility::PrintOnly,
-            "hidden" => pdfcer_core::edit::Visibility::Hidden,
+            "screen-and-print" => Visibility::VisibleAndPrints,
+            "screen-only" => Visibility::ScreenOnly,
+            "print-only" => Visibility::PrintOnly,
+            "hidden" => Visibility::Hidden,
             other => {
                 eprintln!(
                     "pdfcer: --visibility {other:?} — known: screen-and-print, screen-only, print-only, hidden"
@@ -1186,10 +1191,7 @@ fn parse_widget_rect(spec: &str) -> Result<pdfcer_model::page_tree::Rect, u8> {
 }
 
 /// Apply `--background` and `--border-color`.
-fn with_mk_colour_args(
-    mut edit: pdfcer_core::edit::WidgetEdit,
-    args: &EditWidgetArgs<'_>,
-) -> Result<pdfcer_core::edit::WidgetEdit, u8> {
+fn with_mk_colour_args(mut edit: WidgetEdit, args: &EditWidgetArgs<'_>) -> Result<WidgetEdit, u8> {
     for (raw, which) in [
         (args.background, "--background"),
         (args.border_color, "--border-color"),
@@ -1204,9 +1206,9 @@ fn with_mk_colour_args(
         // The enum carries the removal, so the CLI does not need a second
         // flag and the two spellings stay one argument.
         edit = match (which, colour) {
-            ("--background", pdfcer_core::edit::MkColorEdit::Set(c)) => edit.with_background(c),
+            ("--background", MkColorEdit::Set(c)) => edit.with_background(c),
             ("--background", _) => edit.without_background(),
-            (_, pdfcer_core::edit::MkColorEdit::Set(c)) => edit.with_border_color(c),
+            (_, MkColorEdit::Set(c)) => edit.with_border_color(c),
             (_, _) => edit.without_border_color(),
         };
     }
@@ -1215,7 +1217,7 @@ fn with_mk_colour_args(
 
 /// Rule 4 in the shell that has no session: the invocation IS the commit, so
 /// anything pdfcer decided on the way past is printed on the way past.
-fn disclose_widget_edit(args: &EditWidgetArgs<'_>, outcome: &pdfcer_core::edit::WidgetEditOutcome) {
+fn disclose_widget_edit(args: &EditWidgetArgs<'_>, outcome: &WidgetEditOutcome) {
     let who = format!("field {:?} widget {}", args.name, args.index);
     if let Some(stale) = &outcome.appearance_stale {
         eprintln!("pdfcer: {who}: ★ {stale}");
@@ -1462,8 +1464,8 @@ impl SetButtonActionArgs<'_> {
     /// was written, and got POST. That is the "a shell flag can be parsed and
     /// never used" failure, and unit tests against core cannot see it because
     /// core was never asked.
-    pub(crate) fn submit_spec(&self, url: &str) -> Result<pdfcer_core::edit::SubmitSpec, String> {
-        use pdfcer_core::edit::{FdfOptions, SubmitFormat, SubmitScope, SubmitSpec};
+    pub(crate) fn submit_spec(&self, url: &str) -> Result<SubmitSpec, String> {
+        use pdfcer_forms::field_action::{FdfOptions, SubmitFormat, SubmitScope, SubmitSpec};
 
         let html_only = [
             (self.submit_get, "--submit-get"),
@@ -1606,7 +1608,7 @@ and 5 `shall` be clear unless ExportFormat is set",
 ///   than defaulting to one, because every default here is a different
 ///   document.
 pub(crate) fn cmd_set_button_action(args: &SetButtonActionArgs) -> u8 {
-    use pdfcer_core::edit::{ButtonAction, ResetScope};
+    use pdfcer_forms::field_action::{ButtonAction, ResetScope};
 
     if args.submit.is_none() {
         let stray = args.stray_submit_options();
@@ -1721,8 +1723,7 @@ remove its action"
 
 /// The label a modelled push-button action is reported under: its `/S`
 /// subtype, except that a `/Hide` with `/H false` reads `Show`.
-pub(crate) fn button_action_label(action: &pdfcer_core::edit::ButtonAction) -> &'static str {
-    use pdfcer_core::edit::ButtonAction;
+pub(crate) fn button_action_label(action: &ButtonAction) -> &'static str {
     match action {
         ButtonAction::ResetForm { .. } => "ResetForm",
         ButtonAction::SubmitForm(_) => "SubmitForm",
@@ -1747,7 +1748,7 @@ pub(crate) fn button_action_label(action: &pdfcer_core::edit::ButtonAction) -> &
 ///   has no way to check which was written.
 /// - Reads **every** field of `HideDisclosure`, per
 ///   `tools/check-outcome-disclosed.py`.
-pub(crate) fn report_hide_disclosure(input: &Path, d: &pdfcer_core::edit::HideDisclosure) {
+pub(crate) fn report_hide_disclosure(input: &Path, d: &HideDisclosure) {
     eprintln!(
         "pdfcer: {}: this button {} {} field(s) -- {} -- affecting {} widget(s).",
         input.display(),
@@ -1782,7 +1783,7 @@ back. A field's widgets on every page move together."
 /// - Reads **every** field of `SubmitDisclosure`. A field no shell reads is a
 ///   disclosure that does not happen — see `tools/check-outcome-disclosed.py`,
 ///   which enforces exactly that and lists this struct.
-pub(crate) fn report_submit_disclosure(input: &Path, d: &pdfcer_core::edit::SubmitDisclosure) {
+pub(crate) fn report_submit_disclosure(input: &Path, d: &SubmitDisclosure) {
     eprintln!("pdfcer: {}: this button {}", input.display(), d.summary());
     eprintln!(
         "  destination: {} (scheme {}, {}), format {}, method {}",
@@ -2197,13 +2198,12 @@ pub(crate) fn cmd_add_radio_button(args: &AddRadioButtonArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    let mut spec =
-        pdfcer_core::edit::NewRadioButton::new(page_index, args.name, rect, args.export_value)
-            .selected(args.selected)
-            .with_group_flags(args.no_toggle_to_off, args.radios_in_unison)
-            .with_flags(args.read_only, args.required)
-            .with_border(args.border.into(), args.border_width)
-            .with_visibility(args.visibility.into());
+    let mut spec = NewRadioButton::new(page_index, args.name, rect, args.export_value)
+        .selected(args.selected)
+        .with_group_flags(args.no_toggle_to_off, args.radios_in_unison)
+        .with_flags(args.read_only, args.required)
+        .with_border(args.border.into(), args.border_width)
+        .with_visibility(args.visibility.into());
 
     // Colours land on the spec so `/MK` and `/AP` share one value; parsed
     // before anything is staged.
@@ -2323,12 +2323,12 @@ pub(crate) fn cmd_add_choice_field(args: &AddChoiceFieldArgs<'_>) -> u8 {
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let options: Vec<pdfcer_core::edit::ChoiceOption> = args
+    let options: Vec<ChoiceOption> = args
         .options
         .iter()
         .map(|raw| match raw.split_once('=') {
-            Some((export, display)) => pdfcer_core::edit::ChoiceOption::new(export, display),
-            None => pdfcer_core::edit::ChoiceOption::plain(raw),
+            Some((export, display)) => ChoiceOption::new(export, display),
+            None => ChoiceOption::plain(raw),
         })
         .collect();
 
@@ -2337,7 +2337,7 @@ pub(crate) fn cmd_add_choice_field(args: &AddChoiceFieldArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    let mut spec = pdfcer_core::edit::NewChoiceField::new(page_index, args.name, rect, options)
+    let mut spec = NewChoiceField::new(page_index, args.name, rect, options)
         .multi_select(args.multi_select)
         .sorted(args.sort)
         .with_flags(args.read_only, args.required)
@@ -2487,7 +2487,7 @@ pub(crate) fn cmd_add_push_button(args: &AddPushButtonArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    let mut spec = pdfcer_core::edit::NewPushButton::new(page_index, args.name, rect, args.caption)
+    let mut spec = NewPushButton::new(page_index, args.name, rect, args.caption)
         .with_flags(args.read_only)
         .with_border(args.border.into(), args.border_width)
         .with_visibility(args.visibility.into());
@@ -2602,7 +2602,7 @@ pub(crate) fn read_defaults(
     session: &pdfcer_core::edit::EditSession,
     input: &Path,
     from: Option<&str>,
-) -> Result<Option<pdfcer_core::edit::FieldDefaults>, u8> {
+) -> Result<Option<FieldDefaults>, u8> {
     match from {
         None => Ok(None),
         Some(name) => match session.forms().field_defaults(name) {
@@ -2626,7 +2626,7 @@ pub(crate) fn read_defaults(
 /// Copied per verb, the third copy is where one of them goes missing, and it
 /// would go missing SILENTLY: a disclosure that is never printed looks
 /// exactly like a disclosure that did not apply.
-pub(crate) fn report_field_disclosures(name: &str, d: pdfcer_core::edit::FieldAuthorDisclosures) {
+pub(crate) fn report_field_disclosures(name: &str, d: FieldAuthorDisclosures) {
     if d.tooltip_declined {
         eprintln!(
             "pdfcer: field {name:?}: no accessibility name (tooltip) was set, as requested — screen readers will announce the field's name instead"
@@ -2701,7 +2701,7 @@ pub(crate) fn cmd_add_text_field(args: &AddTextFieldArgs<'_>) -> u8 {
         Err(code) => return code,
     };
 
-    let mut spec = pdfcer_core::edit::NewTextField::new(page_index, args.name, rect)
+    let mut spec = NewTextField::new(page_index, args.name, rect)
         .with_password(args.password)
         .with_comb(args.comb)
         .with_border(args.border.into(), args.border_width)
@@ -2946,7 +2946,7 @@ pub(crate) fn cmd_inspect_field_clip(path: &Path) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let clip = match pdfcer_core::formclip::FieldClip::from_bytes(&bytes) {
+    let clip = match FieldClip::from_bytes(&bytes) {
         Ok(clip) => clip,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", path.display());
@@ -2966,7 +2966,7 @@ pub(crate) fn cmd_inspect_field_clip(path: &Path) -> u8 {
 pub(crate) fn print_field_clip_line(
     verb: &str,
     input: Option<&Path>,
-    clip: &pdfcer_core::formclip::FieldClip,
+    clip: &FieldClip,
     file: &Path,
     bytes: usize,
 ) {
@@ -3052,7 +3052,7 @@ pub(crate) const fn button_kind_token(kind: pdfcer_forms::forms::ButtonKind) -> 
 
 /// `paste-field` — plant a copied field, under one of the two policies.
 pub(crate) fn cmd_paste_field(args: &PasteFieldArgs<'_>) -> u8 {
-    use pdfcer_core::formclip::{FieldClip, FieldPastePolicy, PasteTooltip};
+    use pdfcer_forms::formclip::{FieldClip, FieldPastePolicy, PasteTooltip};
 
     let (page_index, rect) = match parse_page_and_rect(args.input, args.page, args.rect) {
         Ok(pair) => pair,

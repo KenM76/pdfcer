@@ -5,8 +5,8 @@ use super::*;
 mod style;
 pub(crate) use style::*;
 
-use pdfcer_core::vector::Point;
 use pdfcer_dimension::{CentreMarkSpec, DimensionKind, FitCircle, GroupId};
+use pdfcer_vector::Point;
 
 /// Whether `centre-mark` also authors the circle's measurement.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -61,7 +61,7 @@ pub(crate) struct CentreMarkArgs<'a> {
 /// `centre-line`: the midline or bisector of two lines, each given by its two
 /// ends. Prints the reading pdfcer made (rule 4) before saving.
 pub(crate) fn cmd_centre_line(args: &CentreLineArgs<'_>) -> u8 {
-    use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
+    use pdfcer_vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation};
     let input = args.target.input;
     let (settings, settings_report) =
         pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
@@ -87,7 +87,7 @@ pub(crate) fn cmd_centre_line(args: &CentreLineArgs<'_>) -> u8 {
         }
     };
     let mk = |start: Point, end: Point, pick: Point| PickedLine {
-        target: pdfcer_core::vector::HitTarget::Object(0),
+        target: pdfcer_vector::HitTarget::Object(0),
         subpath: 0,
         segment: 0,
         start,

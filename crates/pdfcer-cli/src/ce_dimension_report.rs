@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{InsertOutcome, MergeOutcome};
-use pdfcer_core::pageops::AssembleReport;
+use pdfcer_pageops::AssembleReport;
+use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome};
 
 /// The ce-dimension counts of one merge, insert or assembly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

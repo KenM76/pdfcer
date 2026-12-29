@@ -13,7 +13,7 @@ index and ends with **Traps**.
 
 | file | covers | size |
 |---|---|---|
-| [`01-reading-and-model.md`](01-reading-and-model.md) | loading, the COS object model, pages, content streams, text extraction, fonts, vector picking/snapping, filters, colour, navigation, metadata | 6,170 lines · 292 clauses cited |
+| [`01-reading-and-model.md`](01-reading-and-model.md) | loading, the COS object model, pages, content streams, text extraction, fonts, vector picking/snapping, filters, colour, navigation, metadata | 6,166 lines · 292 clauses cited |
 | [`02-editing-and-saving.md`](02-editing-and-saving.md) | `EditSession` end to end — **all 49 public verbs**, the command/undo contract, the dirty set, the save path, the guard/refusal model, `EditError`'s 225 variants | 7,440 lines · 389 clauses cited |
 | [`03-capabilities.md`](03-capabilities.md) | ce dimensions, forms, markup, redaction, **off-canvas content**, OCR, print/imposition, rasterising, raster export, space audit, optimize, prepress (overprint use, PDF/X claim), preflight (profiles and findings), PDF/UA, PDF/X and PDF/A validation, the Ink Manager, colour conversion, PDF/X conversion, preflight fixups and the text report, total area coverage, the cross-cutting coverage matrix (`xcut`) — each with **★ what the UI must disclose** | 7,956 lines · 271 clauses cited |
 | [`04-3d-navigation.md`](04-3d-navigation.md) | `pdfcer-3d-nav`: a 3D viewer's orbit, walk, lens, up axis, saved view and fit, plus the `pdfcer-3d` camera and vector helpers it uses — every `pub` item | 99 lines · 0 clauses cited |
@@ -41,13 +41,32 @@ index and ends with **Traps**.
 > was built while correcting part 2 and its input was part 2, so it went
 > green while the front door of the same directory still said 108.
 
-## Depend on `pdfcer-core` only; grep the crate that holds the source
+## Depend on `pdfcer-core` and the feature crates you name; grep the crate that holds the source
 
-`pdfcer-core` is a facade. Its lower layers are separate workspace crates,
-each re-exported at its old `pdfcer_core::<module>` path. A consumer names
-`pdfcer-core` in its manifest and nothing else. The split changes only where
-a file lives on disk, so a `file:line` in these documents may point into
-another crate.
+`pdfcer-core` re-exports its lower layers (the table below) at their
+`pdfcer_core::<module>` paths. A `file:line` in these documents may point
+into another crate.
+
+Three modules are **not** `pdfcer_core` paths; name the owning crate in the
+manifest and import from it:
+
+| in these documents | import from |
+|---|---|
+| `vector::…` | `pdfcer_vector::…` (`crates/pdfcer-vector/src/`) |
+| `pageops::…` | `pdfcer_pageops::…` (`crates/pdfcer-pageops/src/`) |
+| `formclip::…` | `pdfcer_forms::formclip::…`; `FieldCut` is `pdfcer_forms::verbs::form_handle::FieldCut` |
+| region export (`extract_region`, `RegionExport`, `RegionReport`, `RegionError`) | `pdfcer_region::…`; call `extract_region::<EditSession>(…)` |
+
+`pdfcer_core::edit` holds what core owns (`EditSession`, the handles,
+`History`, `Checkpoint`, the outcomes core defines) plus another crate's
+type only where it stands in the signature of an `EditSession`, `Revision`
+or handle method: `CommandKind`, `ContainerDecomposition`, `EditError`,
+`EncryptError`, `EncryptionSettings`, `InfoField`, `InfoText`,
+`MarkupOptions`, `ObjectsLayerChange`. Every other option, change or outcome
+type a verb takes or returns is imported from the crate that defines it
+(`pdfcer_forms`, `pdfcer_annot`, `pdfcer_pageops`, `pdfcer_vector`,
+`pdfcer_text_edit`, `pdfcer_metadata`, `pdfcer_session`, `pdfcer_layers`, …);
+rustdoc on the verb links the type.
 
 | `pdfcer_core::` modules | source lives in |
 |---|---|
@@ -58,7 +77,7 @@ another crate.
 | `color` | `crates/pdfcer-color/src/` |
 | `text_extract`, `text_state` | `crates/pdfcer-text/src/` |
 | `function` | `crates/pdfcer-function/src/` |
-| `edit`'s session machinery: `CommandKind` and its label enums, `Checkpoint`/`Rollback`/`CheckpointError`, `MAX_UNDO_DEPTH`, the history codec, the save-time diff; `signature`'s census and change impact (`SignatureCensus`, `SignatureImpact`, …). Types are unchanged; `EditSession` itself stays in core and delegates. | `crates/pdfcer-session/src/` |
+| `edit`'s session machinery: `CommandKind` and its label enums, `Checkpoint`/`Rollback`/`CheckpointError`, the history codec (`MAX_UNDO_DEPTH` is `pdfcer_session::apply::MAX_UNDO_DEPTH`), the save-time diff; `signature`'s census and change impact (`SignatureCensus`, `SignatureImpact`, …). Types are unchanged; `EditSession` itself stays in core and delegates. | `crates/pdfcer-session/src/` |
 | everything else (`edit`, `forms`, `annot`, `redact`, `ocr`, …) | `crates/pdfcer-core/src/` |
 
 `#[doc(hidden)]` items commented "workspace-internal" are `pub` only so

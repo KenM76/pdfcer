@@ -1,10 +1,9 @@
 //! `LayersMut::set_layer_properties`: a layer's name, default
 //! visibility, lock, print/export state and intent (ISO 32000-1 §8.11).
 
-use pdfcer_core::edit::{
-    CommandKind, EditError, EditSession, HiddenLayerPolicy, LayerContentPolicy, LayerEdit,
-    LayerIntent, LayerOutputState,
-};
+use pdfcer_attach::layer_edit::{HiddenLayerPolicy, LayerContentPolicy, LayerEdit};
+use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_core::layers::read_layers;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
@@ -1052,7 +1051,7 @@ fn set_objects_layer_respects_nesting() {
     assert!(matches!(
         s.layers_mut().set_objects_layer(0, &[0], None),
         Err(EditError::VectorEdit(
-            pdfcer_core::vector::VectorEditError::LayerSectionHoldsTaggedContent { .. }
+            pdfcer_vector::VectorEditError::LayerSectionHoldsTaggedContent { .. }
         ))
     ));
 
@@ -1061,7 +1060,7 @@ fn set_objects_layer_respects_nesting() {
     assert!(matches!(
         s.layers_mut().set_objects_layer(0, &[0], None),
         Err(EditError::VectorEdit(
-            pdfcer_core::vector::VectorEditError::LayerSpanUnbalanced { .. }
+            pdfcer_vector::VectorEditError::LayerSpanUnbalanced { .. }
         ))
     ));
 
@@ -1070,7 +1069,7 @@ fn set_objects_layer_respects_nesting() {
         s.layers_mut()
             .set_objects_layer(0, &[0], Some(ObjId::new(9, 0))),
         Err(EditError::VectorEdit(
-            pdfcer_core::vector::VectorEditError::LayerSectionCrossesNesting { .. }
+            pdfcer_vector::VectorEditError::LayerSectionCrossesNesting { .. }
         ))
     ));
     assert_eq!(s.history().undo_depth(), 0);
@@ -1088,7 +1087,7 @@ fn set_objects_layer_refusals() {
         s.layers_mut()
             .set_objects_layer(0, &[0, 5], Some(ObjId::new(9, 0))),
         Err(EditError::VectorEdit(
-            pdfcer_core::vector::VectorEditError::ObjectOutOfRange { index: 5, .. }
+            pdfcer_vector::VectorEditError::ObjectOutOfRange { index: 5, .. }
         ))
     ));
     // The image's own /OC can only be intersected by a section.
@@ -1233,7 +1232,7 @@ fn add_image_on_a_layer() {
     let mut s = content_session(ONE_PATH);
     let original = saved_stream(&s, 5);
     s.import_mut()
-        .add_image(&pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(holes()))
+        .add_image(&pdfcer_import::image_author::NewImage::new(0, rect, &image).on_layer(holes()))
         .unwrap();
     assert_eq!(layers_of(&mut s), [None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
@@ -1241,7 +1240,7 @@ fn add_image_on_a_layer() {
     assert_eq!(s.revision().undo_kind(), Some(CommandKind::AddImage));
     assert!(matches!(
         s.import_mut().add_image(
-            &pdfcer_core::edit::NewImage::new(0, rect, &image).on_layer(ObjId::new(7, 0))
+            &pdfcer_import::image_author::NewImage::new(0, rect, &image).on_layer(ObjId::new(7, 0))
         ),
         Err(EditError::LayerNotFound { .. })
     ));
@@ -1316,19 +1315,14 @@ fn paste_objects_on_a_layer() {
     let original = saved_stream(&s, 5);
     let clip = s.objects().copy_objects(0, &[2]).unwrap();
     s.objects_mut()
-        .paste_objects_on_layer(
-            0,
-            &clip,
-            pdfcer_core::vector::Matrix::IDENTITY,
-            Some(holes()),
-        )
+        .paste_objects_on_layer(0, &clip, pdfcer_vector::Matrix::IDENTITY, Some(holes()))
         .unwrap();
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None, Some(9)]);
     assert_eq!(saved_stream(&s, 5), original);
     assert_eq!(s.history().undo_depth(), 1);
     // `None` is plain paste: the copy keeps no layer.
     s.objects_mut()
-        .paste_objects_on_layer(0, &clip, pdfcer_core::vector::Matrix::IDENTITY, None)
+        .paste_objects_on_layer(0, &clip, pdfcer_vector::Matrix::IDENTITY, None)
         .unwrap();
     assert_eq!(layers_of(&mut s), [Some(4), Some(4), None, Some(9), None]);
 }
@@ -1655,7 +1649,7 @@ fn unnameable_and_indirect_usage() {
 fn flatten_layers_at_full_undo_depth_is_one_entry() {
     let mut s = fixture("painted-layers.pdf");
     let id = read_layers(&s.graph()).layers[0].id;
-    for i in 0..pdfcer_core::edit::MAX_UNDO_DEPTH {
+    for i in 0..pdfcer_session::apply::MAX_UNDO_DEPTH {
         let name = if i % 2 == 0 { "A" } else { "B" };
         s.layers_mut()
             .set_layer_properties(id, &LayerEdit::new().name(name))

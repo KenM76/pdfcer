@@ -11,13 +11,14 @@
 
 use std::io::Read;
 
-use pdfcer_core::edit::{EditSession, OcrPageLayer};
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_ocr::editable::{EditableTextOptions, OcrOutput, SuspectReason};
+use pdfcer_ocr::layer::OcrPageLayer;
 use pdfcer_ocr::layer::{OcrLayerError, OcrLayerOptions, OcrLayerReport, add_ocr_layer};
 use pdfcer_ocr::{OcrPage, RecognizedWord};
 

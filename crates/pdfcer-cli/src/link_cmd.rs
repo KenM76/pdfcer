@@ -3,7 +3,8 @@
 
 use super::*;
 use pdfcer_annot::outline::DestView;
-use pdfcer_core::edit::{LinkBorder, LinkTarget, StyleEdit};
+use pdfcer_core::edit::{LinkBorder, LinkTarget};
+use pdfcer_forms::annot_author::restyle::StyleEdit;
 
 /// Where a link goes: exactly one of `--to-page`, `--dest-name`, `--uri`.
 #[derive(Debug, Clone, Default, clap::Args)]

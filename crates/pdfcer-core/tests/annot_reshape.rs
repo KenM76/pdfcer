@@ -35,16 +35,18 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{
-    AppearanceWrite, CommandKind, EditError, EditSession, MarkupNote, VertexEdit, VertexEditKind,
-};
-use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
+use pdfcer_dimension::verbs::VertexEdit;
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_forms::annot_author::{Color, LineEnding, MarkupSpec, TextMarkupKind};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_session::kind::VertexEditKind;
+use pdfcer_vector::annot_outcome::AppearanceWrite;
+use pdfcer_vector::{AxisConstraint, Point};
 
 // ---------------------------------------------------------------------------
 // Harness

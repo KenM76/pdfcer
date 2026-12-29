@@ -4,12 +4,14 @@
 //! ending (ISO 32000-2 §12.5.6.6, Table 179), and names what it cannot draw.
 
 use super::fixture;
-use crate::edit::{EditSession, TextAnnotStyle, TextAnnotStyleChange};
+use crate::edit::EditSession;
 use crate::xcut::ObjectKind;
 use pdfcer_forms::annot_author::Color;
+use pdfcer_forms::annot_author::restyle::TextAnnotStyle;
 use pdfcer_model::editable::EditableSource;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
+use pdfcer_vector::annot_review::TextAnnotStyleChange;
 
 fn dict(s: &EditSession, id: ObjId) -> Dict {
     match s.value(id) {

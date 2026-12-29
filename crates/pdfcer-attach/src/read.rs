@@ -649,7 +649,7 @@ impl AttachmentClip {
     /// Build a clip from a file a shell already has in hand.
     ///
     /// Exists for the same reason
-    /// `pdfcer_core::pageops::PageClip::from_bytes` does:
+    /// `pdfcer_pageops::PageClip::from_bytes` does:
     /// the type is `#[non_exhaustive]`, so a consumer cannot write the struct
     /// literal, and a clipboard a shell can read and never fill is half a
     /// clipboard. This is also the honest way to implement *"attach the file
@@ -773,7 +773,7 @@ fn collect_document_level<G: ObjectGraph + ?Sized>(
 /// the other (root nodes may have either, intermediate nodes have `/Kids`,
 /// leaves have `/Names`), but a malformed file carrying both is readable,
 /// and refusing to read half of it would lose entries for no benefit. This
-/// mirrors `pdfcer_core::pageops::references`'s own name-tree walk, deliberately
+/// mirrors `pdfcer_pageops::references`'s own name-tree walk, deliberately
 /// — two name-tree readers in one crate that disagree about malformed input
 /// is a bug generator.
 ///

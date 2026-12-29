@@ -45,7 +45,8 @@ use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::AnnotFlags;
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{EditError, EditSession, MarkupNote};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
@@ -203,7 +204,7 @@ fn an_unlocked_annotation_still_transforms() {
             ANCHOR,
             1.5,
             1.5,
-            &pdfcer_core::edit::ResizeOptions::new().with_scale_stroke_width(true),
+            &pdfcer_vector::annot_review::ResizeOptions::new().with_scale_stroke_width(true),
         )
         .expect("resize");
 }

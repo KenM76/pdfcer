@@ -273,7 +273,7 @@ pdfcer-deskew.workspace = true
 pdfcer-edit-error.workspace = true
 # pdfcer-pdfa-convert: PDF/A conversion options and report (preflight::PdfaConversion).
 pdfcer-pdfa-convert.workspace = true
-# pdfcer-region: region export (pageops::region).
+# pdfcer-region: region export; `EditSession` is its host.
 pdfcer-region.workspace = true
 # pdfcer-xcut: cross-cutting coverage tables (xcut).
 pdfcer-xcut.workspace = true

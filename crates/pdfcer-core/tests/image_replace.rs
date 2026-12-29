@@ -4,12 +4,13 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{CommandKind, EditError, EditSession, ImageFit};
-use pdfcer_core::vector::{ImageObject, ImageSource, Matrix, VectorObject, decompose_page};
+use pdfcer_core::edit::{CommandKind, EditError, EditSession};
+use pdfcer_import::image_author::ImageFit;
 use pdfcer_import::image_import::{self, ImportedImage};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{ImageObject, ImageSource, Matrix, VectorObject, decompose_page};
 
 /// Objects: 0 a stroked path, 1 image XObject (60 × 40 at 10,20), 2 inline
 /// image, 3 form, 4 image XObject rotated a quarter turn.

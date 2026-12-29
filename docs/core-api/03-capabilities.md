@@ -571,7 +571,7 @@ never a wrap. `/Private` keys pdfcer does not own are written back as read
 - `DimensionRecord::centre_snap_points(&self, &Group) -> Vec<CentreSnapPoint>` — `centre.rs`; the snap targets of a centre line or mark
 - `author_dimension(&DimensionKind, DimensionStyle) -> AuthoredDimension` — `author.rs`; the `/AP` baker. `AuthoredDimension::label` (`author.rs`) is **the exact string baked into the page** — see trap (b).
 
-Geometry the canvas needs comes from `pdfcer_core::vector`:
+Geometry the canvas needs comes from `pdfcer_vector`:
 `decompose_page(&DocumentView, &Page, Matrix) -> Result<PageObjects, ContentError>`
 (`vector/decompose.rs`), then
 `snap_candidates(Point, &SnapConfig, &PageObjects) -> Vec<SnapCandidate>`
@@ -602,7 +602,7 @@ use pdfcer_dimension::{
 };
 use pdfcer_model::document::Document;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{AxisConstraint, Point};
+use pdfcer_vector::{AxisConstraint, Point};
 use pdfcer_model::writer::SaveOptions;
 
 fn calibrate_and_dimension(bytes: Vec<u8>) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -651,7 +651,7 @@ Mirrors `pdfce@cce414e:crates/pdfce-gui/src/measure_tool.rs:459-469`.
 use pdfcer_dimension::{
     DEFAULT_GROUP_ID, TwoLinePlacement, TwoLineRefusal, author_from_two_lines,
 };
-use pdfcer_core::vector::linepick::{ParallelPolicy, PickedLine, measured_angle_degrees};
+use pdfcer_vector::linepick::{ParallelPolicy, PickedLine, measured_angle_degrees};
 
 struct Disclosure {
     measured_angle_degrees: Option<f64>,
@@ -6453,7 +6453,7 @@ The text flows (Acrobat's "flowing text" mode, not a positioned replica):
 ### 7.14 Exporting a page region with the viewer's state (`Pass 449.0`, G099)
 
 `core [x] · cli [x] · gui [ ]`.
-`pdfcer_core::pageops::extract_region(view: &DocumentView, page: usize, rect: Rect, state: &RegionExport) -> Result<(Vec<u8>, RegionReport), RegionError>`;
+`pdfcer_region::extract_region::<EditSession>(view: &DocumentView, page: usize, rect: Rect, state: &RegionExport) -> Result<(Vec<u8>, RegionReport), RegionError>`;
 CLI `pdfcer extract-region IN --page N --rect x0,y0,x1,y1 [--no-annotations] [--show-layer NAME]... [--hide-layer NAME]... -o OUT`.
 
 Returns a one-page PDF (a full rewrite) with `/MediaBox` = `/CropBox` =

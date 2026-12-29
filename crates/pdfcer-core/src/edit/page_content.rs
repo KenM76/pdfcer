@@ -6,8 +6,8 @@ use super::*;
 pub(super) fn paste_objects_unlayered(
     session: &mut EditSession,
     page_index: usize,
-    clip: &crate::vector::ObjectClip,
-    at: crate::vector::Matrix,
+    clip: &pdfcer_vector::ObjectClip,
+    at: pdfcer_vector::Matrix,
 ) -> Result<(PasteOutcome, Vec<pdfcer_dimension::Resolved>), EditError> {
     paste::paste_objects_unlayered(session, page_index, clip, at).map_err(EditError::from)
 }
@@ -50,7 +50,7 @@ pub(super) fn page_content_and_objects(
 ) -> Result<
     (
         std::sync::Arc<pdfcer_model::content::ContentStream>,
-        std::sync::Arc<crate::vector::PageObjects>,
+        std::sync::Arc<pdfcer_vector::PageObjects>,
     ),
     EditError,
 > {
@@ -65,7 +65,7 @@ pub(crate) fn page_content_and_objects_memo(
 ) -> Result<
     (
         std::sync::Arc<pdfcer_model::content::ContentStream>,
-        std::sync::Arc<crate::vector::PageObjects>,
+        std::sync::Arc<pdfcer_vector::PageObjects>,
     ),
     pdfcer_model::content::ContentError,
 > {

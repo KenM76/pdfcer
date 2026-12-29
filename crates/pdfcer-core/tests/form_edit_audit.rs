@@ -8,11 +8,12 @@
     clippy::indexing_slicing
 )]
 
-use pdfcer_core::edit::{
-    BorderSpec, BorderStyle, ChoiceOption, EditSession, FieldEdit, NewCheckBox, Visibility,
-    WidgetEdit,
-};
+use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{ChoiceOption, NewCheckBox};
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
+use pdfcer_forms::verbs::widget_edit_types::WidgetEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
@@ -547,7 +548,9 @@ fn a_resize_that_scales_the_border_draws_it_scaled() {
                     urx: 420.0,
                     ury: 348.0,
                 })
-                .with_resize(pdfcer_core::edit::ResizeOptions::new().with_scale_stroke_width(true)),
+                .with_resize(
+                    pdfcer_vector::annot_review::ResizeOptions::new().with_scale_stroke_width(true),
+                ),
         )
         .unwrap();
     assert_eq!(out.stroke_width, Some((2.0, 4.0)));

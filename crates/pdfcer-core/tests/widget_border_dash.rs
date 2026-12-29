@@ -4,10 +4,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    BorderSpec, BorderStyle, EditSession, NewCheckBox, NewTextField, WidgetEdit,
-};
+use pdfcer_annot::style::{BorderSpec, BorderStyle};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::annot_author::{BorderDash, WidgetChrome};
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewTextField};
+use pdfcer_forms::verbs::widget_edit_types::WidgetEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};

@@ -12,7 +12,8 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{EditSession, MarkupOptions, MarkupStyle, StyleEdit};
+use pdfcer_core::edit::{EditSession, MarkupOptions};
+use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit};
 use pdfcer_forms::annot_author::{BorderDash, Color, LineEnding, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};

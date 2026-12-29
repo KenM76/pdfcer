@@ -10,8 +10,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::{self, DocumentView};
-use pdfcer_core::vector::{AxisConstraint, CeDimensionTarget, Point};
 use pdfcer_dimension::{
     Anchor, AnchorOutcome, AnchorRole, AnchorState, ArcCondition, CentreMarkSpec, DEFAULT_GROUP_ID,
     DimensionEnd, DimensionId, DimensionKind, FitCircle, Resolved, Unsolvable, serialize_model,
@@ -20,6 +18,9 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops as pageops;
+use pdfcer_pageops::DocumentView;
+use pdfcer_vector::{AxisConstraint, CeDimensionTarget, Point};
 use std::path::Path;
 
 const C: Point = Point::new(300.0, 300.0);

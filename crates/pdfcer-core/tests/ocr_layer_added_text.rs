@@ -5,12 +5,14 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{EditSession, LayerEdit, OcrPageLayer};
+use pdfcer_attach::layer_edit::LayerEdit;
+use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{AddTextError, AddTextRequest};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_ocr::layer::OcrLayerOptions;
+use pdfcer_ocr::layer::OcrPageLayer;
 use pdfcer_ocr::{OcrPage, RecognizedWord};
 use pdfcer_text::text_extract::{self, ExtractOptions};
 

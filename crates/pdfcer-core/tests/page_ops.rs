@@ -1,7 +1,7 @@
 //! # Pass 3.2 acceptance tests — structural page operations
 //!
 //! End-to-end, through the same API `pdfce-gui` and `pdfcer` use:
-//! [`EditSession`] for the in-place edits, [`pdfcer_core::pageops`] for the
+//! [`EditSession`] for the in-place edits, [`pdfcer_pageops`] for the
 //! document producers. Nothing here reaches into internals, because the
 //! contract being tested is the one the front ends depend on.
 //!
@@ -29,14 +29,12 @@
 use std::collections::HashSet;
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::{
-    DocumentView, InsertPosition, SplitCriterion, extract, insert, merge, split,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object, Provenance};
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_model::xref::XrefEntry;
+use pdfcer_pageops::{DocumentView, InsertPosition, SplitCriterion, extract, insert, merge, split};
 use pdfcer_sign::signature::{SaveMode, SignatureImpact};
 
 // ---------------------------------------------------------------------------
@@ -931,7 +929,7 @@ fn measure_guard_headroom_against_a_corpus() {
             };
             files += 1;
 
-            let resolver = pdfcer_core::pageops::DestinationResolver::new(&doc);
+            let resolver = pdfcer_pageops::DestinationResolver::new(&doc);
             max_named_dests = max_named_dests.max(resolver.named_count());
 
             if let Ok(slots) = pdfcer_model::page_tree::page_slots(&doc) {
@@ -955,7 +953,7 @@ fn measure_guard_headroom_against_a_corpus() {
                 let mut budget = usize::MAX;
                 let mut visited = HashSet::new();
                 let mut seen = 0usize;
-                pdfcer_core::pageops::references::walk_outline(
+                pdfcer_pageops::references::walk_outline(
                     &doc,
                     outlines.get(b"First").and_then(Object::as_reference),
                     0,
@@ -972,11 +970,11 @@ fn measure_guard_headroom_against_a_corpus() {
     println!(
         // string-gap-exempt: aligned guard-report column
         "outline items      observed max {max_outline:>8}  guard {:>8}",
-        pdfcer_core::pageops::references::MAX_OUTLINE_ITEMS
+        pdfcer_pageops::references::MAX_OUTLINE_ITEMS
     );
     println!(
         "named destinations observed max {max_named_dests:>8}  guard {:>8}",
-        pdfcer_core::pageops::references::MAX_NAME_TREE_NODES
+        pdfcer_pageops::references::MAX_NAME_TREE_NODES
     );
     println!(
         // string-gap-exempt: aligned guard-report column

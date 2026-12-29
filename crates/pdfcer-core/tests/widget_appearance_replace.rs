@@ -5,11 +5,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    AppearanceOutcome, BorderSpec, BorderStyle, EditSession, ForeignAppearance, WidgetEdit,
-    WidgetEditOutcome,
-};
+use pdfcer_annot::style::{BorderSpec, BorderStyle};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms::{self, MkColor};
+use pdfcer_forms::verbs::widget_edit_types::{
+    AppearanceOutcome, ForeignAppearance, WidgetEdit, WidgetEditOutcome,
+};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{Dict, Object};

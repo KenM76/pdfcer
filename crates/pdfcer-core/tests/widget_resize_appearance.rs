@@ -47,14 +47,15 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    EditError, EditSession, NewCheckBox, NewPushButton, NewTextField, ResizeOptions, WidgetEdit,
-};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewPushButton, NewTextField};
+use pdfcer_forms::verbs::widget_edit_types::WidgetEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::page_tree::Rect;
+use pdfcer_vector::annot_review::ResizeOptions;
 use std::path::{Path, PathBuf};
 
 fn fixture(rel: &str) -> PathBuf {

@@ -1155,7 +1155,8 @@ fn type3_without_to_unicode_fails_the_ladder_rather_than_guessing() {
 /// is the verb that hands both back together.
 #[test]
 fn a_search_reports_the_text_it_could_not_read() {
-    use pdfcer_core::edit::{EditSession, TextSearchOptions};
+    use pdfcer_core::edit::EditSession;
+    use pdfcer_text_edit::search::TextSearchOptions;
 
     let doc = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);
@@ -1263,7 +1264,8 @@ fn a_pattern_driven_redaction_reports_the_text_it_could_not_read() {
 
 #[test]
 fn a_search_driven_redaction_reports_the_text_it_could_not_read() {
-    use pdfcer_core::edit::{EditSession, TextSearchOptions};
+    use pdfcer_core::edit::EditSession;
+    use pdfcer_text_edit::search::TextSearchOptions;
 
     let doc = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);
@@ -1307,7 +1309,8 @@ fn a_search_driven_redaction_reports_the_text_it_could_not_read() {
 /// quietly lost to a refactor that "simplifies" the guard away.
 #[test]
 fn an_empty_redaction_query_is_a_no_op() {
-    use pdfcer_core::edit::{EditSession, TextSearchOptions};
+    use pdfcer_core::edit::EditSession;
+    use pdfcer_text_edit::search::TextSearchOptions;
 
     let doc = Document::load(&type3_fixture("tounicode_gate.pdf")).expect("fixture loads");
     let mut session = EditSession::new(doc);

@@ -53,13 +53,15 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{EditError, EditSession, InkEdit, InkEditKind};
-use pdfcer_core::vector::Point;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_session::kind::InkEditKind;
+use pdfcer_vector::Point;
+use pdfcer_vector::annot_outcome::InkEdit;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/annot/demo-annotated.pdf")

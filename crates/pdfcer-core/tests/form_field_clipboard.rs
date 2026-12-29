@@ -44,7 +44,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::formclip::{FieldClip, FieldPastePolicy, PasteTooltip};
+use pdfcer_forms::formclip::{FieldClip, FieldPastePolicy, PasteTooltip};
 use pdfcer_forms::forms::{self, ButtonKind, FieldType};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;

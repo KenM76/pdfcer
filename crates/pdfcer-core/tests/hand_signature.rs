@@ -6,15 +6,16 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditError, EditSession, MarkupOptions, NewImage};
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
 use pdfcer_core::text_edit::{AddTextError, AddTextRequest};
-use pdfcer_core::vector::{Matrix, TransformOptions};
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
+use pdfcer_import::image_author::NewImage;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::{Rect, pages};
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_vector::hand_sig::{HandSignatureError, HandSignatureMark, hand_signatures};
+use pdfcer_vector::{Matrix, TransformOptions};
 
 const FIELD: &str = "Approver.Signature";
 

@@ -10,7 +10,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimDash, DimStandard, DimensionId, DimensionKind, DimensionStyle, GroupStyle,
     LineType, LineTypeRef, PartStroke, ResolvedStroke, StyleOverrides, StyleSource, resolve_style,
@@ -19,6 +18,7 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 use std::path::Path;
 
 fn hello() -> EditSession {

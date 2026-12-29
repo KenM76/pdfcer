@@ -4,13 +4,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    CeDimensionTarget, Point, SnapCandidate, SnapConfig, SnapKind, snap_candidates_skipping,
-};
 use pdfcer_dimension::{
     AnchorRole, ArcCondition, DEFAULT_GROUP_ID, DimensionId, DimensionKind, FitCircle,
 };
 use pdfcer_model::document::Document;
+use pdfcer_vector::{
+    CeDimensionTarget, Point, SnapCandidate, SnapConfig, SnapKind, snap_candidates_skipping,
+};
 use std::collections::BTreeSet;
 
 /// The circle's Bézier control-point factor, 4(√2 − 1)/3.

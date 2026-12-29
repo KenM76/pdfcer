@@ -11,8 +11,8 @@ use crate::edit::{
     CommandKind, DocTitleSource, EditError, EditSession, FixPdfuaOptions, PdfuaFixup,
     PdfuaFixupOutcome,
 };
-use crate::pageops::tests_support::{build_pdf_bytes, stream};
 use crate::preflight::{PdfuaPart, validate_pdfua};
+use crate::tests::support::{build_pdf_bytes, stream};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;

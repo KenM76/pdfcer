@@ -5,8 +5,9 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{EditSession, NewTextField};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::NewTextField;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::Object;
@@ -134,7 +135,7 @@ fn a_password_field_created_with_a_value_is_masked_and_keeps_no_value() {
 
 #[test]
 fn turning_password_on_removes_the_stored_value_and_masks_it() {
-    use pdfcer_core::edit::FieldEdit;
+    use pdfcer_forms::verbs::field_edit_types::FieldEdit;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/synthetic/minimal.pdf");
     let mut s = EditSession::new(Document::load(&path).expect("load minimal.pdf"));
     s.forms_mut()

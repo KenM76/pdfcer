@@ -24,18 +24,18 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::vector::{
-    Matrix, Point, decompose_page, hit_test_point_all, hit_test_subpaths, subpath_bounds,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::{
+    Matrix, Point, decompose_page, hit_test_point_all, hit_test_subpaths, subpath_bounds,
+};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/synthetic/vector/multi-subpath-one-object.pdf")
 }
 
-fn objects() -> pdfcer_core::vector::PageObjects {
+fn objects() -> pdfcer_vector::PageObjects {
     let bytes = std::fs::read(fixture())
         .unwrap_or_else(|e| panic!("missing fixture {}: {e}", fixture().display()));
     let doc = Document::from_bytes(bytes).expect("fixture parses");
@@ -58,7 +58,7 @@ fn the_fixture_really_is_many_subpaths_in_one_object() {
         "the six lines must decompose to ONE object, or this fixture no longer \
          reproduces the CAD-export structure"
     );
-    let pdfcer_core::vector::VectorObject::Path(p) = &m.objects[0] else {
+    let pdfcer_vector::VectorObject::Path(p) = &m.objects[0] else {
         panic!("expected a path object");
     };
     assert_eq!(p.subpaths.len(), 6, "six subpaths, one per line");

@@ -50,9 +50,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::Point;
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::Point;
 
 /// How many bytes at the front drive the operation sequence; the rest is the
 /// candidate PDF.
@@ -143,9 +143,9 @@ fuzz_target!(|data: &[u8]| {
                     leaf,
                     param % 8,
                     if param % 2 == 0 {
-                        pdfcer_core::vector::Handle::Incoming
+                        pdfcer_vector::Handle::Incoming
                     } else {
-                        pdfcer_core::vector::Handle::Outgoing
+                        pdfcer_vector::Handle::Outgoing
                     },
                     Point { x, y },
                 )

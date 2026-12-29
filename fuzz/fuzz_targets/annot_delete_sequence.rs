@@ -171,7 +171,8 @@
 
 use libfuzzer_sys::fuzz_target;
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{AnnotationDeletionRoute, EditSession};
+use pdfcer_annot::annot_change::AnnotationDeletionRoute;
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::ObjId;
 use pdfcer_model::writer::SaveOptions;

@@ -11,14 +11,12 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::edit::{plan_move_text_runs, text_run_move_refusal_of_set};
-use pdfcer_core::vector::{
-    Bounds, Matrix, TextObject, VectorEditError, VectorObject, decompose_page,
-};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::edit::{plan_move_text_runs, text_run_move_refusal_of_set};
+use pdfcer_vector::{Bounds, Matrix, TextObject, VectorEditError, VectorObject, decompose_page};
 
 /// Operands are re-emitted as decimal text, so the round trip is not
 /// bit-exact; a thousandth of a point is far below anything visible.

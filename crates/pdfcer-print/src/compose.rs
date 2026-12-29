@@ -12,8 +12,10 @@
 //! paper. Annotations do not travel with a form, so the printable ones are
 //! burned into their pages first.
 
-use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::page_tree::Rect as PdfRect;
+use pdfcer_pageops::page_box::{PageBox, PageBoxEdit};
+use pdfcer_pageops::page_change::CropBoxEdit;
 
 use crate::imposition::{
     self, Binding, BookletBands, BookletSpec, BookletSubset, ImpositionError, NUpGrid, NUpSpec,
@@ -630,11 +632,7 @@ fn build(
         };
         target
             .page_ops_mut()
-            .insert_pages(
-                &blank.view(),
-                &[0],
-                pdfcer_core::pageops::InsertPosition::End,
-            )
+            .insert_pages(&blank.view(), &[0], pdfcer_pageops::InsertPosition::End)
             .map_err(engine)?;
     }
     for (index, sheet) in sheets.iter().enumerate() {

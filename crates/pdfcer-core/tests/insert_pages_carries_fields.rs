@@ -14,12 +14,12 @@
 //!   carried.
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_forms::forms::{FieldType, parse_acroform};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::InsertPosition;
 
 fn build(objects: &[(u32, &str)]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();

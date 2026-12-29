@@ -8,7 +8,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, NewImage};
+use pdfcer_core::edit::EditSession;
+use pdfcer_import::image_author::NewImage;
 use pdfcer_import::image_import::{
     self, ImageFormat, ImageImportError, ImportColorSpace, ImportedImage, RecompressReason,
 };

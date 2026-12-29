@@ -9,11 +9,11 @@
 //! keys it knows loses them.
 
 use crate::edit::EditSession;
-use crate::pageops::tests_support::{build_pdf, stream};
-use crate::vector::{AxisConstraint, Point};
+use crate::tests::support::{build_pdf, stream};
 use crate::xcut::ObjectKind;
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_model::object::{Name, ObjId, Object};
+use pdfcer_vector::{AxisConstraint, Point};
 
 /// The sentinel string; it must survive every `Preserve` carry.
 pub(super) const SENTINEL: &str = "xcut-sentinel-7810";

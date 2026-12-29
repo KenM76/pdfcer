@@ -1,5 +1,5 @@
 //! Fuzz target: the Pass 9c-min vector-edit surgery planners
-//! (`pdfcer_core::vector::edit`).
+//! (`pdfcer_vector::edit`).
 //!
 //! Decision 011 Appendix A Pass 9c-min acceptance: *"Fuzz over operand
 //! rewriting (degenerate coords, huge operands) 0 crashes."* Over ANY input
@@ -47,12 +47,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pdfcer_core::vector::{
+use pdfcer_model::content::ContentStream;
+use pdfcer_vector::{
     Handle, Matrix, NoXObjects, Point, VectorObject, anchor_count, decompose, plan_delete,
     plan_delete_node, plan_delete_subpath, plan_move, plan_move_handle, plan_move_node,
     plan_move_subpath,
 };
-use pdfcer_model::content::ContentStream;
 
 /// A spread of page-space deltas, from tame to hostile.
 const DELTAS: [(f64, f64); 5] = [

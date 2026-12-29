@@ -7,12 +7,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    Matrix, PageObjects, TextRunRef, decompose_page, locate_text_run, locate_text_runs,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_text::text_extract::{self, ContentStreamRef, ExtractOptions, PageText};
+use pdfcer_vector::{
+    Matrix, PageObjects, TextRunRef, decompose_page, locate_text_run, locate_text_runs,
+};
 
 fn assemble(bodies: &[String]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n".to_vec();

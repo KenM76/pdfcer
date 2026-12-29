@@ -675,7 +675,7 @@ impl RecompressReason {
 /// unannounced inference rule 4 forbids. It belongs in its own Pass with its
 /// own disclosure, next to the resampler choice. Placing an image at a size
 /// that implies a wasteful resolution is meanwhile **reported**, via
-/// `pdfcer_core::edit::ImageAuthorDisclosures::effective_dpi`.
+/// `pdfcer_import::image_author::ImageAuthorDisclosures::effective_dpi`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum ImageCompression {
@@ -939,7 +939,7 @@ impl Orientation {
 
 /// Everything about an import the operator cannot see by looking at the
 /// result — the raw material for
-/// `pdfcer_core::edit::ImageAuthorDisclosures`.
+/// `pdfcer_import::image_author::ImageAuthorDisclosures`.
 ///
 /// These are computed by [`import`], **before** anything is written to a
 /// document, which is what lets a front end show them and let the operator
@@ -1443,7 +1443,7 @@ pub fn import(data: &[u8]) -> Result<ImportedImage, ImageImportError> {
 /// # Why the policy lives here and not on the placement spec
 ///
 /// The coordinating brief proposed hanging it off
-/// `pdfcer_core::edit::NewImage`. It belongs here instead, for a
+/// `pdfcer_import::image_author::NewImage`. It belongs here instead, for a
 /// reason that is about rule 4 rather than about tidiness: **this function
 /// is where the stream bytes are produced, and it is pure.** A front end
 /// can import at one policy, show the operator the resulting size and every

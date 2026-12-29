@@ -39,13 +39,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    ChoiceOption, EditError, EditSession, NewCheckBox, NewChoiceField, NewTextField,
-};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms;
 use pdfcer_forms::forms_author::{
     self, FieldPath, FieldShape, FormAuthorError, resolve_field_path,
 };
+use pdfcer_forms::verbs::author_spec::{ChoiceOption, NewCheckBox, NewChoiceField, NewTextField};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};

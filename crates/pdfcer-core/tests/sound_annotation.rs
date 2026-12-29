@@ -12,7 +12,8 @@
 use pdfcer_3d_annot::sound::{
     SoundConversion, SoundData, SoundEncoding, SoundRatePolicy, WavError, WavImportOptions,
 };
-use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::{SoundIcon, SoundSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Name, Object};

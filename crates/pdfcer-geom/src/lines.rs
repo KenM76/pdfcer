@@ -2,13 +2,13 @@
 //! constrained lengths, polyline length and polygon area.
 //!
 //! Page-space arithmetic only; picking a line off a page is
-//! `pdfcer_core::vector::linepick`, which re-exports these items.
+//! `pdfcer_vector::linepick`, which re-exports these items.
 
 use crate::geometry::Point;
 
 /// What a deep hit test found.
 ///
-/// Two lists, one paint order — see `pdfcer_core::vector::hit_test_point_deep`.
+/// Two lists, one paint order — see `pdfcer_vector::hit_test_point_deep`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HitTarget {
     /// An index into `PageObjects::objects` — an object drawn by the page's

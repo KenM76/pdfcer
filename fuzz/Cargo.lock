@@ -906,6 +906,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-cmap-data"
+version = "0.206.0"
+
+[[package]]
 name = "pdfcer-color"
 version = "0.206.0"
 
@@ -1122,6 +1126,7 @@ dependencies = [
  "pdfcer-model",
  "pdfcer-ocr",
  "pdfcer-optimize",
+ "pdfcer-pageops",
  "pdfcer-pkix",
  "pdfcer-print",
  "pdfcer-redact",
@@ -1131,6 +1136,7 @@ dependencies = [
  "pdfcer-structure",
  "pdfcer-text",
  "pdfcer-threed",
+ "pdfcer-vector",
  "pdfcer-xfa",
 ]
 
@@ -1446,6 +1452,7 @@ dependencies = [
  "icccer-profile",
  "jpeg-encoder",
  "pdfcer-annot",
+ "pdfcer-cmap-data",
  "pdfcer-color",
  "pdfcer-dimension",
  "pdfcer-fonts",

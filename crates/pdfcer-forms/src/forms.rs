@@ -588,7 +588,7 @@ pub struct Widget {
     ///
     /// `/MK /R` agrees with PDF's own positive-angle convention (§8.3.4's
     /// rotation matrix is counterclockwise, and is literally
-    /// `pdfcer_core::vector::Matrix::rotate`); the page's `/Rotate` is the
+    /// `pdfcer_vector::Matrix::rotate`); the page's `/Rotate` is the
     /// outlier. **So no sign flip is needed between this value and pdfcer's
     /// internal angle** — which is the opposite of what a reader who
     /// remembers page rotation would assume.
@@ -2700,7 +2700,7 @@ pub struct DeferredTargetList {
 /// renumbered or copied between documents where a reference does not. The
 /// cost of that choice is that a **rename** breaks them and a **delete**
 /// orphans them, and neither is visible to
-/// `pdfcer_core::pageops::references::census_dangling`: a name string leaves no
+/// `pdfcer_pageops::references::census_dangling`: a name string leaves no
 /// dangling object reference, so a graph census is structurally blind to it.
 ///
 /// This is the traversal that makes both cases addressable. `f` is called

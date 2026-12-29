@@ -2,7 +2,7 @@
 //! paths.
 
 use super::*;
-use pdfcer_core::vector::{Dash, StrokeStyle, StrokeUnits};
+use pdfcer_vector::{Dash, StrokeStyle, StrokeUnits};
 
 /// `set-object-stroke-style` arguments, after clap.
 pub(crate) struct SetObjectStrokeStyleArgs<'a> {
@@ -96,7 +96,7 @@ pub(crate) fn cmd_set_object_stroke_style(args: &SetObjectStrokeStyleArgs) -> u8
         Err(code) => return code,
     };
     for refusal in &styled.refused {
-        let why = if refusal.reason == pdfcer_core::edit::PaintRefusalReason::Unchanged {
+        let why = if refusal.reason == pdfcer_vector::outcome::PaintRefusalReason::Unchanged {
             "its opacity is already the one given"
         } else {
             "it is not a path, or an image or form given no opacity it reads"

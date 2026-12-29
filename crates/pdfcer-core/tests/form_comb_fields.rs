@@ -5,8 +5,10 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::{EditSession, FieldEdit, NewTextField};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::NewTextField;
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::Object;

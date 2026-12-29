@@ -95,7 +95,8 @@ fn embed_spec(a: &EmbedThreeDArgs<'_>) -> Result<(ThreeDSpec, Option<GltfReport>
 
 /// `3d-embed` — one summary line, then `inferred:` / `note:` lines.
 pub(crate) fn cmd_embed_3d(a: &EmbedThreeDArgs<'_>) -> u8 {
-    use pdfcer_core::edit::{MarkupNote, MarkupOptions};
+    use pdfcer_annot::markup_note::MarkupNote;
+    use pdfcer_core::edit::MarkupOptions;
     let Some(page_index) = (a.page as usize).checked_sub(1) else {
         eprintln!("pdfcer: --page is 1-based; 0 names no page");
         return exit::EDIT_REFUSED;

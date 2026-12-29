@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use pdfcer_core::edit::InsertOutcome;
+use pdfcer_pageops::outcome::InsertOutcome;
 
 use crate::sign::report_separations;
 

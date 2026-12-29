@@ -34,16 +34,16 @@ use std::path::Path;
 use std::time::Instant;
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{Matrix, decompose_page};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_vector::{Matrix, decompose_page};
 
 /// Decompose page 0 of `session`'s CURRENT (edited) view.
 ///
 /// This is the call the shell makes, spelled the way the shell spells it —
 /// `decompose_page` over `session.view()`, per decision 018. Measuring some
 /// other entry point would measure something the shell does not do.
-fn decompose(session: &EditSession) -> pdfcer_core::vector::PageObjects {
+fn decompose(session: &EditSession) -> pdfcer_vector::PageObjects {
     let view = session.view();
     let pages = page_tree::pages_in(&view).expect("page tree");
     decompose_page(&view, &pages[0], Matrix::IDENTITY).expect("decomposes")

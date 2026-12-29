@@ -15,8 +15,8 @@ impl handle::ObjectsHost for EditSession {
     fn paste_on_layer(
         &mut self,
         page_index: usize,
-        clip: &crate::vector::ObjectClip,
-        at: crate::vector::Matrix,
+        clip: &pdfcer_vector::ObjectClip,
+        at: pdfcer_vector::Matrix,
         layer: Option<ObjId>,
     ) -> Result<PasteOutcome, EditError> {
         crate::edit::object_handle::clip::paste_on_layer_session(self, page_index, clip, at, layer)

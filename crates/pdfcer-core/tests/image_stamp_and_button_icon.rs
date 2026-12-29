@@ -5,17 +5,17 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    AppearanceOutcome, EditError, EditSession, ForeignAppearance, MarkupOptions, NewCheckBox,
-    NewPushButton, ResizeOptions, WidgetEdit,
-};
+use pdfcer_core::edit::{EditError, EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::CaptionPosition;
 use pdfcer_forms::forms::{self, MkColor};
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewPushButton};
+use pdfcer_forms::verbs::widget_edit_types::{AppearanceOutcome, ForeignAppearance, WidgetEdit};
 use pdfcer_import::image_import::{self, ImportedImage};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object, Stream};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::{SaveOptions, save_full};
+use pdfcer_vector::annot_review::ResizeOptions;
 
 const STAMP: Rect = Rect {
     llx: 20.0,

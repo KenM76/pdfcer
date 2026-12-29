@@ -23,13 +23,13 @@ pub(crate) const HIT_TOLERANCE_PT: f64 = 3.0;
 
 /// A stable one-token name for a path's paint disposition (ISO 32000-1
 /// §8.5.3): what actually marks the page, which is also what decides how
-/// [`pdfcer_core::vector::hit_test_point`] tests it — a filled path is hit
+/// [`pdfcer_vector::hit_test_point`] tests it — a filled path is hit
 /// by its interior under its winding rule, a stroke-only path only by
 /// proximity to its outline, and a `n` no-op/clip path only within the bare
 /// tolerance. Printing it makes an otherwise-baffling hit-test result
 /// ("I clicked inside it and missed") self-explaining.
-pub(crate) fn paint_token(style: pdfcer_core::vector::PaintStyle) -> &'static str {
-    use pdfcer_core::vector::FillRule;
+pub(crate) fn paint_token(style: pdfcer_vector::PaintStyle) -> &'static str {
+    use pdfcer_vector::FillRule;
     match (style.fill, style.stroke) {
         (Some(FillRule::NonZero), true) => "fill-nonzero+stroke",
         (Some(FillRule::NonZero), false) => "fill-nonzero",
@@ -56,8 +56,8 @@ pub(crate) fn paint_token(style: pdfcer_core::vector::PaintStyle) -> &'static st
 /// | `metric-advances-nominal-height` | Advances real; no ascent/descent available, so the height is a nominal em (the Type 3 case). |
 /// | `estimated-advances` | The font carried no width source at all, so the advances are estimated from metrically-similar Helvetica (§9.6.2.2 does not permit such a font; real files ship them). |
 /// | `em-box` | No font resolved for at least one show operator: that part of the box is the legacy square around the run's START position, which reaches into blank paper before the text and stops short of its end. |
-pub(crate) fn bounds_basis_token(basis: pdfcer_core::vector::TextBoundsBasis) -> &'static str {
-    use pdfcer_core::vector::TextBoundsBasis;
+pub(crate) fn bounds_basis_token(basis: pdfcer_vector::TextBoundsBasis) -> &'static str {
+    use pdfcer_vector::TextBoundsBasis;
     match basis {
         TextBoundsBasis::FontMetrics => "font-metrics",
         TextBoundsBasis::MetricAdvancesNominalHeight => "metric-advances-nominal-height",
@@ -66,7 +66,7 @@ pub(crate) fn bounds_basis_token(basis: pdfcer_core::vector::TextBoundsBasis) ->
     }
 }
 
-/// A page-space [`Bounds`](pdfcer_core::vector::Bounds) as the stable
+/// A page-space [`Bounds`](pdfcer_vector::Bounds) as the stable
 /// `minx,miny,maxx,maxy` token, or `none` for a box that enclosed no finite
 /// point.
 ///
@@ -82,7 +82,7 @@ pub(crate) fn bounds_basis_token(basis: pdfcer_core::vector::TextBoundsBasis) ->
 /// decimals is 1/10 000 of a PDF point — four orders of magnitude finer
 /// than the hit-test tolerance that consumes these numbers, so the
 /// rounding cannot change any answer this tool gives.
-pub(crate) fn bbox_token(b: pdfcer_core::vector::Bounds) -> String {
+pub(crate) fn bbox_token(b: pdfcer_vector::Bounds) -> String {
     if b.is_empty() {
         "none".to_owned()
     } else {
@@ -154,15 +154,15 @@ pub(crate) fn quoted_token(text: &str) -> String {
 /// literal text `undecodable`, and it would print as `text="undecodable"`.
 ///
 /// The three answers, from
-/// [`TextPreview`](pdfcer_core::vector::TextPreview):
+/// [`TextPreview`](pdfcer_vector::TextPreview):
 ///
 /// | Field | Meaning |
 /// |---|---|
 /// | `text="…"` | Decoded. `lossy=1` on the same line if some codes still failed and are shown as U+FFFD. |
 /// | `text=undecodable` | Codes were shown and **not one** could be mapped — ISO 32000-1 §9.10.2's failure clause for every code (the `Identity-H`-without-`/ToUnicode` case). A document fact, not a pdfcer limitation. |
 /// | `text=none` | Nothing was shown, or no font resolver was in scope. |
-pub(crate) fn text_preview_fields(preview: &pdfcer_core::vector::TextPreview) -> String {
-    use pdfcer_core::vector::TextPreview;
+pub(crate) fn text_preview_fields(preview: &pdfcer_vector::TextPreview) -> String {
+    use pdfcer_vector::TextPreview;
     match preview {
         TextPreview::Decoded {
             text,
@@ -189,10 +189,10 @@ pub(crate) fn text_preview_fields(preview: &pdfcer_core::vector::TextPreview) ->
 ///
 /// `size=` is the `Tf` size **operand as the file states it** — a text-space
 /// quantity, not scaled by `Tm`/`cm`. See
-/// [`TextFont::size`](pdfcer_core::vector::TextFont::size) for why folding
+/// [`TextFont::size`](pdfcer_vector::TextFont::size) for why folding
 /// the matrices in would be a confident number that disagrees with the
 /// content stream.
-pub(crate) fn font_fields(font: Option<&pdfcer_core::vector::TextFont>) -> String {
+pub(crate) fn font_fields(font: Option<&pdfcer_vector::TextFont>) -> String {
     match font {
         None => "font=none resource=none size=none".to_owned(),
         Some(f) => format!(
@@ -210,13 +210,13 @@ pub(crate) fn font_fields(font: Option<&pdfcer_core::vector::TextFont>) -> Strin
 /// at paint-order `index`.
 ///
 /// Kinds are `path` / `text` / `image` / `form`. `image` and `form` are the
-/// same [`VectorObject::Image`](pdfcer_core::vector::VectorObject) arm
-/// discriminated by its [`ImageSource`](pdfcer_core::vector::ImageSource):
+/// same [`VectorObject::Image`](pdfcer_vector::VectorObject) arm
+/// discriminated by its [`ImageSource`](pdfcer_vector::ImageSource):
 /// a Form XObject is reported separately because it is a *container* whose
 /// contents were flattened into this same paint-order list, which materially
 /// changes what deleting it does.
-pub(crate) fn object_detail(obj: &pdfcer_core::vector::VectorObject) -> (&'static str, String) {
-    use pdfcer_core::vector::{ImageSource, VectorObject};
+pub(crate) fn object_detail(obj: &pdfcer_vector::VectorObject) -> (&'static str, String) {
+    use pdfcer_vector::{ImageSource, VectorObject};
     match obj {
         VectorObject::Path(p) => {
             // `anchors` is the count `node-move --node` indexes into: every
@@ -293,11 +293,11 @@ pub(crate) fn object_detail(obj: &pdfcer_core::vector::VectorObject) -> (&'stati
 /// confident wrong answer about which object a click selects, which is worse
 /// than a refusal (rule 4: fuzzy, never sneaky). `None` on anything but
 /// exactly two finite comma-separated numbers.
-pub(crate) fn parse_hit_point(s: &str) -> Option<pdfcer_core::vector::Point> {
+pub(crate) fn parse_hit_point(s: &str) -> Option<pdfcer_vector::Point> {
     let (x, y) = s.split_once(',')?;
     let x: f64 = x.trim().parse().ok()?;
     let y: f64 = y.trim().parse().ok()?;
-    (x.is_finite() && y.is_finite()).then(|| pdfcer_core::vector::Point::new(x, y))
+    (x.is_finite() && y.is_finite()).then(|| pdfcer_vector::Point::new(x, y))
 }
 
 /// Grouped arguments for `object-move` (Pass 9c-min) — a struct to keep the
@@ -459,7 +459,7 @@ pub(crate) struct ObjectTransformEachArgs<'a> {
 }
 
 /// Parse one `--transform INDEX,A,B,C,D,E,F`.
-fn parse_indexed_matrix(s: &str) -> Option<(usize, pdfcer_core::vector::Matrix)> {
+fn parse_indexed_matrix(s: &str) -> Option<(usize, pdfcer_vector::Matrix)> {
     let mut parts = s.split(',').map(str::trim);
     let index = parts.next()?.parse().ok()?;
     let v: Vec<f64> = parts.map(|p| p.parse().ok()).collect::<Option<_>>()?;
@@ -468,7 +468,7 @@ fn parse_indexed_matrix(s: &str) -> Option<(usize, pdfcer_core::vector::Matrix)>
     };
     v.iter().all(|x| x.is_finite()).then_some((
         index,
-        pdfcer_core::vector::Matrix {
+        pdfcer_vector::Matrix {
             a: *a,
             b: *b,
             c: *c,
@@ -497,7 +497,7 @@ pub(crate) fn cmd_object_transform_each(args: &ObjectTransformEachArgs<'_>) -> u
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    let options = pdfcer_core::vector::TransformOptions::default();
+    let options = pdfcer_vector::TransformOptions::default();
     let result = if args.leaf {
         session
             .objects_mut()
@@ -609,7 +609,7 @@ pub(crate) struct ObjectPasteArgs<'a> {
 /// `object-transform`'s default pivot, and the clip already carries the bounds
 /// to compute it from.
 pub(crate) fn cmd_object_paste(args: &ObjectPasteArgs<'_>) -> u8 {
-    use pdfcer_core::vector::{Matrix, ObjectClip, Point};
+    use pdfcer_vector::{Matrix, ObjectClip, Point};
 
     let page_index = (args.page.max(1) - 1) as usize;
     if !args.preview && args.output.is_none() {
@@ -878,11 +878,11 @@ undo_verified={} undo_identical={}",
 /// The objects `select` picks inside `region`, how many touched objects it
 /// leaves, and the rule's output name.
 fn region_picks(
-    model: &pdfcer_core::vector::PageObjects,
+    model: &pdfcer_vector::PageObjects,
     region: pdfcer_model::page_tree::Rect,
     select: crate::cli::RegionSelect,
 ) -> (Vec<usize>, usize, &'static str) {
-    use pdfcer_core::vector::{Bounds, MarqueeMode, Point, hit_test_rect};
+    use pdfcer_vector::{Bounds, MarqueeMode, Point, hit_test_rect};
     let bounds = Bounds {
         min: Point {
             x: region.llx,
@@ -944,7 +944,7 @@ pub(crate) fn target_token(object: Option<usize>, leaf: Option<usize>) -> String
 /// is satisfied by printing what pdfcer decided **on the way past** rather than
 /// by any confirm step. What it decided here is that one edit changed several
 /// places, which the operator did not ask for and cannot see.
-pub(crate) fn report_form_reach(outcome: Option<&pdfcer_core::edit::FormSurgeryOutcome>) {
+pub(crate) fn report_form_reach(outcome: Option<&pdfcer_vector::outcome::FormSurgeryOutcome>) {
     if let Some(o) = outcome {
         report_reach(o.form.num, o.invocations, o.pages);
     }
@@ -1232,7 +1232,7 @@ pub(crate) struct NodeMoveArgs<'a> {
 /// coordinates are legal (the flag carries `allow_hyphen_values`), so
 /// `1,-5,-5` parses; a negative NODE does not, because an anchor index is
 /// a position in a list.
-pub(crate) fn parse_node_move(token: &str) -> Result<(usize, pdfcer_core::vector::Point), String> {
+pub(crate) fn parse_node_move(token: &str) -> Result<(usize, pdfcer_vector::Point), String> {
     let parts: Vec<&str> = token.split(',').collect();
     let [n, x, y] = parts[..] else {
         return Err(format!(
@@ -1253,7 +1253,7 @@ pub(crate) fn parse_node_move(token: &str) -> Result<(usize, pdfcer_core::vector
         .trim()
         .parse()
         .map_err(|_| format!("--move {token:?}: {y:?} is not a number"))?;
-    Ok((node, pdfcer_core::vector::Point::new(x, y)))
+    Ok((node, pdfcer_vector::Point::new(x, y)))
 }
 
 /// `nodes-move` — move several anchors of one path object as ONE surgery
@@ -1342,7 +1342,7 @@ appended={} out_bytes={} undo_verified={} undo_identical={}",
 /// (Pass 30.0) and both DISCLOSE that they did, on stderr so a script's stdout
 /// record stays machine-parseable.
 pub(crate) fn cmd_node_move(args: &NodeMoveArgs<'_>) -> u8 {
-    use pdfcer_core::vector::Point;
+    use pdfcer_vector::Point;
     let page_index = (args.page.max(1) - 1) as usize;
     let (source, mut session) = match open_for_edit(args.input) {
         Ok(pair) => pair,
@@ -1426,7 +1426,7 @@ pub(crate) struct HandleMoveArgs<'a> {
 /// implied by another point is re-spelled as `c`, disclosed on stderr so the
 /// stdout record stays machine-parseable.
 pub(crate) fn cmd_handle_move(args: &HandleMoveArgs<'_>) -> u8 {
-    use pdfcer_core::vector::Point;
+    use pdfcer_vector::Point;
     let page_index = (args.page.max(1) - 1) as usize;
     let (source, mut session) = match open_for_edit(args.input) {
         Ok(pair) => pair,

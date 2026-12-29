@@ -41,9 +41,9 @@
 //! the document and not on the way in — and inventing a destination for it
 //! would be a worse answer than dropping it and saying so.
 
-use pdfcer_core::pageops::merge;
 use pdfcer_model::document::Document;
 use pdfcer_model::view::DocumentView;
+use pdfcer_pageops::merge;
 
 /// A minimal `pages`-page document.
 fn plain_doc(pages: usize) -> Vec<u8> {
@@ -175,7 +175,7 @@ fn assemble_pdf(objs: &[(u32, Vec<u8>)]) -> Vec<u8> {
 }
 
 /// The four documents of the worked example, merged in order.
-fn merged() -> (Vec<u8>, pdfcer_core::pageops::AssembleReport) {
+fn merged() -> (Vec<u8>, pdfcer_pageops::AssembleReport) {
     let toc = Document::from_bytes(toc_doc()).expect("toc");
     let one = Document::from_bytes(plain_doc(2)).expect("one");
     let two = Document::from_bytes(plain_doc(2)).expect("two");
@@ -188,7 +188,7 @@ fn merged() -> (Vec<u8>, pdfcer_core::pageops::AssembleReport) {
     ];
     let titles: Vec<Vec<u8>> = ["toc", "one", "two", "three"]
         .iter()
-        .map(|t| pdfcer_core::edit::encode_text_string(t))
+        .map(|t| pdfcer_fonts::textstring::encode_text_string(t))
         .collect();
     let files: Vec<Vec<u8>> = ["toc.pdf", "one.pdf", "two.pdf", "three.pdf"]
         .iter()
@@ -279,7 +279,7 @@ fn a_link_to_a_file_outside_the_merge_is_still_dropped() {
     ];
     let titles: Vec<Vec<u8>> = ["toc", "one"]
         .iter()
-        .map(|t| pdfcer_core::edit::encode_text_string(t))
+        .map(|t| pdfcer_fonts::textstring::encode_text_string(t))
         .collect();
     let files: Vec<Vec<u8>> = ["toc.pdf", "one.pdf"]
         .iter()
@@ -308,7 +308,7 @@ fn without_file_names_nothing_is_repointed() {
     ];
     let titles: Vec<Vec<u8>> = ["toc", "one"]
         .iter()
-        .map(|t| pdfcer_core::edit::encode_text_string(t))
+        .map(|t| pdfcer_fonts::textstring::encode_text_string(t))
         .collect();
     let (_, report) = merge(&views, &titles, &[]).expect("merge");
     assert_eq!(report.outline_items_relinked, 0);
@@ -331,7 +331,7 @@ fn matching_ignores_directories_and_case() {
     ];
     let titles: Vec<Vec<u8>> = ["toc", "one"]
         .iter()
-        .map(|t| pdfcer_core::edit::encode_text_string(t))
+        .map(|t| pdfcer_fonts::textstring::encode_text_string(t))
         .collect();
     // The operator merged `C:\work\ONE.PDF`; the bookmark says `one.pdf`.
     let files: Vec<Vec<u8>> = vec![b"toc.pdf".to_vec(), b"C:\\work\\ONE.PDF".to_vec()];

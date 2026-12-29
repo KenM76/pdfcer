@@ -2,9 +2,8 @@
 //! request G150).
 
 use pdfcer_3d_annot::sound::{SoundData, WavImportOptions};
-use pdfcer_core::edit::{
-    AppearanceWrite, EditError, EditSession, MarkerStyle, MarkupOptions, MarkupStyle, StyleEdit,
-};
+use pdfcer_core::edit::{EditError, EditSession, MarkerStyle, MarkupOptions};
+use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit};
 use pdfcer_forms::annot_author::{
     AttachmentIcon, CaretSpec, Color, ColorEntry, FileAttachmentSpec, ScreenSpec, SoundSpec,
 };
@@ -12,6 +11,7 @@ use pdfcer_model::document::Document;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::annot_outcome::AppearanceWrite;
 use std::path::Path;
 
 const RECT: Rect = Rect {

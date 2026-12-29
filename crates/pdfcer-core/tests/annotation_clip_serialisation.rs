@@ -321,7 +321,7 @@ fn a_revision_cloud_does_not_come_back_as_a_plain_polygon() {
 /// was that in-process caller.
 #[test]
 fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
-    use pdfcer_core::vector::{Matrix, ObjectClip};
+    use pdfcer_vector::{Matrix, ObjectClip};
 
     let mut source = session("hello.pdf");
     let spec = MarkupSpec::Cloud {
@@ -392,7 +392,7 @@ fn an_annotation_survives_the_clip_file_and_pastes_into_another_document() {
 /// The reader must not refuse an older payload just because the format grew.
 #[test]
 fn a_clip_from_before_annotations_were_carried_still_reads() {
-    use pdfcer_core::vector::ObjectClip;
+    use pdfcer_vector::ObjectClip;
     let source = session("hello.pdf");
     let clip = source.objects().copy_objects(0, &[1]).expect("copy a path");
     let mut bytes = clip.to_bytes();
@@ -407,8 +407,8 @@ fn a_clip_from_before_annotations_were_carried_still_reads() {
 /// A ce dimension crosses the wire with its geometry and its group name.
 #[test]
 fn a_ce_dimension_survives_the_clip_file() {
-    use pdfcer_core::vector::{ClipAnnotation, ObjectClip};
     use pdfcer_dimension::{DimensionKind, Unit};
+    use pdfcer_vector::{ClipAnnotation, ObjectClip};
 
     let mut s = session("hello.pdf");
     let group = s
@@ -420,9 +420,9 @@ fn a_ce_dimension_survives_the_clip_file() {
             0,
             group,
             DimensionKind::Linear {
-                a: pdfcer_core::vector::Point::new(20.0, 20.0),
-                b: pdfcer_core::vector::Point::new(120.0, 20.0),
-                constraint: pdfcer_core::vector::AxisConstraint::Aligned,
+                a: pdfcer_vector::Point::new(20.0, 20.0),
+                b: pdfcer_vector::Point::new(120.0, 20.0),
+                constraint: pdfcer_vector::AxisConstraint::Aligned,
                 offset: 12.0,
                 text_along: 0.5,
                 extension_gap: [None; 2],
@@ -477,9 +477,9 @@ fn a_ce_dimension_survives_the_clip_file() {
 /// the closure it reaches, which is both simpler and lossless.
 #[test]
 fn a_sticky_note_survives_a_copy_and_a_paste() {
-    use pdfcer_core::vector::{Matrix, ObjectClip};
     use pdfcer_forms::annot_author::{StickyIcon, TextAnnotSpec};
     use pdfcer_model::object::{Name, Object};
+    use pdfcer_vector::{Matrix, ObjectClip};
 
     let mut s = session("hello.pdf");
     s.annotations_mut()
@@ -548,8 +548,8 @@ fn a_sticky_note_survives_a_copy_and_a_paste() {
 /// A **stamp** travels with its artwork.
 #[test]
 fn a_stamp_survives_a_copy_and_a_paste() {
-    use pdfcer_core::vector::{Matrix, ObjectClip};
     use pdfcer_forms::annot_author::{StampName, TextAnnotSpec};
+    use pdfcer_vector::{Matrix, ObjectClip};
 
     let mut s = session("hello.pdf");
     s.annotations_mut()
@@ -587,11 +587,11 @@ fn a_stamp_survives_a_copy_and_a_paste() {
 /// reader that turns one back into a spec.
 #[test]
 fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
-    use pdfcer_core::vector::{Matrix, ObjectClip};
     use pdfcer_fonts::fontdata::Std14;
     use pdfcer_fonts::vartext::{Quadding, TextColor};
     use pdfcer_forms::annot_author::TextAnnotSpec;
     use pdfcer_model::object::Object;
+    use pdfcer_vector::{Matrix, ObjectClip};
 
     let mut s = session("hello.pdf");
     s.annotations_mut()
@@ -645,7 +645,7 @@ fn a_text_box_travels_with_everything_a_model_route_would_have_dropped() {
 /// than planted as an orphan.
 #[test]
 fn a_popup_is_refused_because_it_is_not_an_independent_annotation() {
-    use pdfcer_core::vector::{ClipAnnotation, Matrix};
+    use pdfcer_vector::{ClipAnnotation, Matrix};
     let mut s = session("annot/demo-annotated.pdf");
     let clip = s.annotations().copy_annotations(0, &[3]).expect("copy");
     assert!(
@@ -681,8 +681,8 @@ fn a_popup_is_refused_because_it_is_not_an_independent_annotation() {
 /// else. That is the worst shape a defect can take in a measuring tool.
 #[test]
 fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
-    use pdfcer_core::vector::{ObjectClip, Point};
     use pdfcer_dimension::{DimensionKind, NumberFormat, ScaleState, Unit};
+    use pdfcer_vector::{ObjectClip, Point};
 
     let mut source = session("hello.pdf");
     let group = source
@@ -710,7 +710,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
             DimensionKind::Linear {
                 a: Point::new(20.0, 20.0),
                 b: Point::new(120.0, 20.0),
-                constraint: pdfcer_core::vector::AxisConstraint::Aligned,
+                constraint: pdfcer_vector::AxisConstraint::Aligned,
                 offset: 12.0,
                 text_along: 0.5,
                 extension_gap: [None; 2],
@@ -732,7 +732,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
 
     // The SCALE is on the clip -- the whole point of the Pass.
     match wired.annotations.first() {
-        Some(pdfcer_core::vector::ClipAnnotation::Dimension { scale, .. }) => {
+        Some(pdfcer_vector::ClipAnnotation::Dimension { scale, .. }) => {
             assert_eq!(
                 *scale,
                 ScaleState::Calibrated { scale: 10.0 },
@@ -746,7 +746,7 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
     let mut destination = session("hello.pdf");
     destination
         .objects_mut()
-        .paste_objects(0, &wired, pdfcer_core::vector::Matrix::IDENTITY)
+        .paste_objects(0, &wired, pdfcer_vector::Matrix::IDENTITY)
         .expect("paste");
     let model = destination.dimensions().dimension_model();
     let landed = model
@@ -772,8 +772,8 @@ fn a_pasted_ce_dimension_reads_the_same_number_it_was_copied_from() {
 /// dimension already in it** — objects that were not part of the paste.
 #[test]
 fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
-    use pdfcer_core::vector::{Matrix, Point};
     use pdfcer_dimension::{DimensionKind, NumberFormat, ScaleState, Unit};
+    use pdfcer_vector::{Matrix, Point};
 
     let make = |scale: f64| {
         let mut s = session("hello.pdf");
@@ -803,7 +803,7 @@ fn an_existing_group_keeps_its_own_scale_and_the_paste_discloses_it() {
             DimensionKind::Linear {
                 a: Point::new(20.0, 20.0),
                 b: Point::new(120.0, 20.0),
-                constraint: pdfcer_core::vector::AxisConstraint::Aligned,
+                constraint: pdfcer_vector::AxisConstraint::Aligned,
                 offset: 12.0,
                 text_along: 0.5,
                 extension_gap: [None; 2],

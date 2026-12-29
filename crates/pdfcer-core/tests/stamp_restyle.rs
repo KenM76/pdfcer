@@ -30,7 +30,8 @@
 //! not. A capability present on one route of two.
 
 use pdfcer_annot::annot::StampSizeSource;
-use pdfcer_core::edit::{EditError, EditSession, TextAnnotStyle};
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_forms::annot_author::restyle::TextAnnotStyle;
 use pdfcer_forms::annot_author::{
     Color, StampFit, StampLabelFit, StampName, StampStyle, TextAnnotSpec,
 };

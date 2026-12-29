@@ -3,10 +3,10 @@
 //! be mapped in full refuses the whole scale.
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::{ScaleRefusal, ScaleRequest};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::Object;
+use pdfcer_pageops::{ScaleRefusal, ScaleRequest};
 
 const GOOD_QUADS: &str = "[100 200 200 200 100 100 200 100]";
 

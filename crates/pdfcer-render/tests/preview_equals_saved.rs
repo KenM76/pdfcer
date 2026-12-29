@@ -239,16 +239,17 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcer_core::edit::{EditSession, NewImage, NewRadioButton, NewTextField};
+use pdfcer_core::edit::EditSession;
 use pdfcer_core::text_edit::{
     AddTextRequest, EditOptions, EditRequest, FormatOptions, FormatRequest, MetricSpec,
     ReflowRequest, ScriptPosition, StyleSynthesis,
 };
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::{Quadding, TextColor};
 use pdfcer_forms::annot_author::{Color, MarkupSpec, TextAnnotSpec, TextMarkupKind};
+use pdfcer_forms::verbs::author_spec::{NewRadioButton, NewTextField};
+use pdfcer_import::image_author::NewImage;
 use pdfcer_import::image_import;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, Page, Rect};
@@ -256,6 +257,7 @@ use pdfcer_model::view::DocumentView;
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_render::tiny_skia::Pixmap;
 use pdfcer_render::{RenderOptions, render_page_with_view};
+use pdfcer_vector::{AxisConstraint, Point};
 
 /// Raster scale for both sides, in device pixels per PDF point
 /// (`scale = dpi / 72`), so 1.0 is 72 DPI.

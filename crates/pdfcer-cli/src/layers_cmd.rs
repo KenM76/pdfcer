@@ -474,8 +474,9 @@ pub(crate) fn cmd_layer_add(
 }
 
 /// The core `LayerEdit` for the shared layer options.
-fn layer_edit(args: &LayerEditArgs) -> pdfcer_core::edit::LayerEdit {
-    use pdfcer_core::edit::{LayerEdit, LayerIntent, LayerOutputState};
+fn layer_edit(args: &LayerEditArgs) -> pdfcer_attach::layer_edit::LayerEdit {
+    use pdfcer_attach::layer_edit::LayerEdit;
+    use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
 
     let output_state = |a: LayerOutputArg| match a {
         LayerOutputArg::WhenVisible => LayerOutputState::WhenVisible,

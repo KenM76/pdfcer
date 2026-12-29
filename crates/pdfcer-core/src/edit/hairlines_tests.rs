@@ -6,11 +6,11 @@
 )] // tests
 
 use crate::edit::{CommandKind, EditSession};
-use crate::pageops::tests_support::build_pdf_bytes;
 use crate::preflight::{HAIRLINES_NOT_COVERED, hairlines_in};
-use crate::vector::{PathObject, VectorObject};
+use crate::tests::support::build_pdf_bytes;
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{PathObject, VectorObject};
 
 fn session() -> EditSession {
     EditSession::new(Document::from_bytes(fixture()).unwrap())

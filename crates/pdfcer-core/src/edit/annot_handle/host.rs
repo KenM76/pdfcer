@@ -57,7 +57,7 @@ impl AnnotHost for EditSession {
         &self,
         page_index: usize,
         annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
+    ) -> Result<pdfcer_vector::ObjectClip, EditError> {
         self.objects()
             .copy_selection(page_index, &[], annotation_indices)
     }
@@ -66,7 +66,7 @@ impl AnnotHost for EditSession {
         &mut self,
         page_index: usize,
         annotation_indices: &[usize],
-    ) -> Result<crate::vector::ObjectClip, EditError> {
+    ) -> Result<pdfcer_vector::ObjectClip, EditError> {
         self.objects_mut()
             .cut_selection(page_index, &[], annotation_indices)
     }
@@ -103,7 +103,7 @@ impl AnnotHost for EditSession {
                 s,
                 page_index,
                 &clip,
-                crate::vector::Matrix::IDENTITY,
+                pdfcer_vector::Matrix::IDENTITY,
             )
         })?;
         if options.note.is_some() {

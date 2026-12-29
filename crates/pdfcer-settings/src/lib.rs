@@ -327,7 +327,7 @@ pub use pdfcer_text::text_extract::{ActualTextPrecedence, UnmappableCode};
 /// answer.
 ///
 /// **The choice is disclosed either way.** Whatever this is set to,
-/// `pdfcer_core::edit::TabSequence::notes` names the reading that was applied
+/// `pdfcer_pageops::tab_order::TabSequence::notes` names the reading that was applied
 /// and says the standard contradicts itself — a `/W` page is never reported
 /// as though its tail were settled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -346,7 +346,7 @@ pub enum WidgetTabTail {
     #[default]
     ArrayOrder,
     /// §12.5.1's reading: the non-widget tail follows in **row order**,
-    /// computed the same way `pdfcer_core::edit::TabOrderBasis::ComputedRowOrder`
+    /// computed the same way `pdfcer_pageops::tab_order::TabOrderBasis::ComputedRowOrder`
     /// computes it.
     ///
     /// For a consumer that implements §12.5.1's bullet literally, or an

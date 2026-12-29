@@ -44,7 +44,8 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{EditSession, MarkupNote};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::EditSession;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};

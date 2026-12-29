@@ -6,8 +6,8 @@ use crate::edit::*;
 pub(super) fn paste_on_layer_session(
     session: &mut EditSession,
     page_index: usize,
-    clip: &crate::vector::ObjectClip,
-    at: crate::vector::Matrix,
+    clip: &pdfcer_vector::ObjectClip,
+    at: pdfcer_vector::Matrix,
     layer: Option<ObjId>,
 ) -> Result<PasteOutcome, EditError> {
     let run = |s: &mut EditSession| {

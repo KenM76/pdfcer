@@ -263,7 +263,7 @@ mod embed {
                 (20.0, 20.0),
                 1.0,
                 2.0,
-                &pdfcer_core::edit::ResizeOptions::default(),
+                &pdfcer_vector::annot_review::ResizeOptions::default(),
             )
             .expect("an image poster re-fits in the new box");
         assert!(!outcome.below_required_version(), "1.7 >= 1.6 for U3D");
@@ -332,8 +332,8 @@ mod embed {
     /// copy/paste each succeed and the result still lists as a 3D model.
     #[test]
     fn move_resize_and_copy_paste_reach_a_3d_annotation() {
-        use pdfcer_core::edit::ResizeOptions;
-        use pdfcer_core::vector::Matrix;
+        use pdfcer_vector::Matrix;
+        use pdfcer_vector::annot_review::ResizeOptions;
         let mut session = EditSession::new(load());
         let spec = ThreeDSpec::new(RECT, PRC.to_vec()).expect("sniffs");
         let id = session

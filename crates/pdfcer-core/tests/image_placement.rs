@@ -32,7 +32,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditError, EditSession, ImageFit, NewImage};
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_import::image_author::{ImageFit, NewImage};
 use pdfcer_import::image_import::{
     self, ImageCompression, ImageImportError, ImportFilter, ImportOptions, ImportedImage,
     Orientation, PdfFeature, RecompressReason, SUPPORTED_FORMATS,

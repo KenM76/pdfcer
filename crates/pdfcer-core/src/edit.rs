@@ -28,16 +28,13 @@
 //!   reference"*
 //! - `iso32000__s__7.3.4.md` — string syntax (the *interpretation* of the
 //!   bytes is §7.9.2, which is a **recorded gap** in the spec RAG; see
-//!   [`encode_text_string`])
+//!   [`pdfcer_fonts::textstring::encode_text_string`])
 
 mod annot_burn;
 mod annot_restyle;
 mod flatten_transparency;
 mod text_capability;
-pub use pdfcer_vector::verbs::annot_handle::AnnotationBatchMove;
-pub use pdfcer_vector::verbs::bake_appearances::{
-    BakeAppearancesOutcome, BakedAppearance, SkippedAppearance,
-};
+pub(crate) use pdfcer_vector::verbs::bake_appearances::BakeAppearancesOutcome;
 /// Per-member outcome of `annotations_mut().resize_annotations` or `rotate_annotations`;
 /// the generic type lives in `pdfcer_vector::verbs::annot_handle`.
 pub type AnnotationBatchOutcome<R> =
@@ -59,26 +56,16 @@ mod pdfa_widgets;
 mod pdfa_xfa;
 mod pdfx_convert;
 pub use history_transfer::{HistoryError, HistoryImport};
-pub use pdfcer_forms::verbs::regroup::WidgetRegroup;
+mod annot_handle;
 mod content_mark;
 mod decoration_refresh;
 mod dimension_anchor_paste;
-pub use pdfcer_dimension::verbs::{
-    CentreMarkHost, CentreMarkOutcome, DimensionLabelChange, DimensionRotate, GroupDeletion,
-    MIN_DIMENSION_ARC_RADIUS, VertexEdit, VertexOutcome,
-};
-mod annot_handle;
 pub use annot_handle::{AnnotationShapes, AnnotationShapesMut, Annotations, AnnotationsMut};
 mod dimension_handle;
 pub use dimension_handle::{Dimensions, DimensionsMut};
 mod form_handle;
 pub use fonts::{Fonts, FontsMut};
 pub use form_handle::{Forms, FormsMut};
-pub use pdfcer_forms::field_action::{
-    ButtonAction, ButtonActionChange, ButtonActionState, CalcOrderChange, FdfOptions,
-    FieldScriptChange, HideDisclosure, NamedAction, PageView, ResetScope, SubmitDisclosure,
-    SubmitFormat, SubmitScope, SubmitSpec,
-};
 mod page_handle;
 pub use page_handle::{PageOps, PageOpsMut};
 mod redact_handle;
@@ -105,19 +92,9 @@ pub use optimize::{OptimizeMut, OptimizeView};
 pub use pdfa_convert::PdfaMut;
 pub use three_d_handle::ThreeDMut;
 mod text_handle;
-pub use pdfcer_annot::annot_change::{
-    AnnotationDeletion, AnnotationDeletionRoute, AnnotationFlagsChange, AnnotationLayerChange,
-    AnnotationMove, AnnotationOpenChange, AnnotationRotate, AnnotsReorder, ArrayOrderGoverns,
-    PageTabs, RectDerivation,
-};
-pub use pdfcer_annot::outline_change::{OutlineMove, OutlinePasteOutcome, OutlinePlacement};
-pub use pdfcer_forms::annot_author::restyle::{MarkupStyle, StyleEdit, TextAnnotStyle};
+pub(crate) use pdfcer_annot::annot_change::{AnnotationDeletionRoute, PageTabs};
 use pdfcer_forms::verbs as fv;
-pub use pdfcer_forms::verbs::{
-    FieldDeletion, FieldGroupDeletion, FieldRename, FlattenOutcome, ImportOutcome,
-    LayoutDisclosure, PasswordPurgeOutcome, PendingWidgetEdit, RegenOutcome, ResetIneligible,
-    ResetOutcome, ResetPreviewRow, WidgetMove, WidgetRotation,
-};
+pub(crate) use pdfcer_forms::verbs::{FlattenOutcome, RegenOutcome};
 #[doc(hidden)] // re-exported as `text_edit::set_format`, its documented home
 pub use text_handle::set_format;
 pub use text_handle::{TextEdits, TextEditsMut};
@@ -133,24 +110,10 @@ pub use print_ready::{
 };
 mod page_boxes;
 mod redact_outside;
-pub use pdfcer_attach::embed::media_type_for_name;
-pub use pdfcer_attach::verbs::AttachFileOptions;
-pub use pdfcer_pageops::page_box::{PageBox, PageBoxChange, PageBoxEdit};
-pub use pdfcer_pageops::page_change::{
-    CropBoxChange, CropBoxEdit, CropBoxEntry, CropFollow, DeleteOutcome, MediaBoxChange,
-    MediaBoxEntry, PageResize, PageSizeAdvisory,
-};
-pub use pdfcer_pageops::tab_order::{TabExclusion, TabOrderBasis, TabSequence};
+pub(crate) use pdfcer_pageops::page_box::PageBoxEdit;
 mod annot_group;
-pub use crate::vector::is_group_form;
 pub use annot_group::{AnnotationGroupChange, AnnotationGroupError, GroupNesting};
-pub use pdfcer_vector::group_shape::{
-    FormGroupOutcome, FormUngroupOutcome, GroupOutcome, UngroupOutcome,
-};
-pub use pdfcer_vector::outcome::{
-    FormPaintOutcome, FormSurgeryOutcome, PaintOutcome, PaintRefusal, PaintRefusalReason,
-    TransformOutcome, positions_to_indices,
-};
+pub use pdfcer_vector::is_group_form;
 use pdfcer_vector::verbs::markup_rebake;
 use pdfcer_vector::verbs::markup_regen::RegeneratedMarkup;
 use pdfcer_vector::verbs::markup_style;
@@ -178,7 +141,7 @@ mod metadata_remove;
 mod optimize;
 mod optimize_fragments;
 mod optimize_smooth;
-pub(crate) mod region;
+mod region;
 pub use markup_respan::TextMarkupRespan;
 mod link;
 pub use link::{LinkBorder, LinkBorderChange, LinkReading, LinkTarget, LinkTargetChange};
@@ -206,16 +169,13 @@ mod undo_fold;
 mod undo_group;
 pub use deskew::DeskewEncoding;
 pub use deskew::{ImageDeskew, MIN_DESKEW_DEGREES};
-pub use pdfcer_deskew::ImageUpscale;
 mod image_replace;
 pub use image_replace::ImageReplaceOutcome;
-mod text_form_reshape;
-pub use pdfcer_forms::verbs::turn_widget::WidgetTurn;
-pub use pdfcer_text_edit::verbs::run_format::FormTextOutcome;
 mod image_stamp;
 mod rc4_append;
 #[cfg(feature = "svg-import")]
 mod svg;
+mod text_form_reshape;
 mod xfa_fill;
 mod xfa_host;
 mod xfa_materialize;
@@ -223,11 +183,8 @@ mod xfa_sync;
 
 pub use checkpoint::{Checkpoint, CheckpointError, Rollback};
 pub use emf::PlacedEmf;
-pub use pdfcer_import::PlacedPageContent;
-pub use pdfcer_metadata::{
-    AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoKeyProblem, InfoText, InfoValue,
-    ReservedInfoKey, SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions,
-};
+pub use pdfcer_metadata::InfoText;
+pub(crate) use pdfcer_metadata::{InfoEditOutcome, InfoEntry, XmpSyncOptions};
 #[cfg(feature = "svg-import")]
 pub use svg::PlacedSvg;
 pub use xfa_materialize::{XfaMaterializeOutcome, XfaSignatures};
@@ -238,12 +195,8 @@ pub type ButtonOutcome = fv::ButtonOutcome<XfaSync>;
 use std::collections::BTreeMap;
 
 use pdfcer_forms::annot_author::{self, FileAttachmentSpec, MarkupSpec};
-use pdfcer_model::crypto::PermissionBit;
-// `Pass 292.0`: the stamp-parameter types live in `annot`, where the parse
-// they describe lives, and are re-exported here because `EditSession` is where
-// a caller meets them.
-pub use pdfcer_annot::annot::{StampLabelParameters, StampSizeSource};
 use pdfcer_import::image_import::ImportedImage;
+use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
@@ -258,14 +211,11 @@ use pdfcer_model::view::DocumentView;
 use pdfcer_model::writer::{DirtySet, SaveOptions, SaveReport, WriteError};
 pub use pdfcer_redact::ContainerDecomposition;
 
-/// How many commands the undo stack keeps before the oldest is dropped
-/// (`ARCHITECTURE.md` §11.1); defined in [`pdfcer_session::apply`].
-pub use pdfcer_session::apply::MAX_UNDO_DEPTH;
-
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::fold;
 use pdfcer_session::history::{Command, ObjectWrite};
-pub use pdfcer_session::kind::{AnnotKind, CommandKind, InfoField, InkEditKind, VertexEditKind};
+pub(crate) use pdfcer_session::kind::AnnotKind;
+pub use pdfcer_session::kind::{CommandKind, InfoField};
 use pdfcer_session::session::SessionCore;
 
 /// Standard-14 faces to add to `/AcroForm /DR /Font`, each with its new
@@ -276,41 +226,15 @@ type DrFonts = (
     Vec<ObjectWrite>,
 );
 
-pub use pdfcer_annot::style::{BorderSpec, BorderStyle, Visibility};
-pub use pdfcer_forms::verbs::author_spec::{
-    ChoiceOption, DefaultsApplied, FieldAppearance, FieldAuthorDisclosures, FieldAuthorOutcome,
-    FieldDefaults, FieldFont, NewCheckBox, NewChoiceField, NewPushButton, NewRadioButton,
-    NewTextField, TooltipChoice, choice_option_order, duplicate_choice_export, sort_choice_options,
-};
-
-pub use pdfcer_pageops::outcome::{InsertOutcome, MergeOutcome, ce_dimensions_copied};
-
 mod markup_author;
-pub use pdfcer_forms::verbs::markup_author::MarkupNoteChange;
-pub use pdfcer_vector::annot_outcome::{
-    AdoptOutcome, AnnotationReshape, AppearanceWrite, DroppedProperty, InkEdit, InkForecast,
-    InkReshape, MarkupContentOutcome, MarkupStyleChange, PasteOutcome, ReshapeForecast,
-    TextAnnotOutcome,
-};
-pub use pdfcer_vector::annot_review::{
-    AnnotationResize, PlacedArtwork, ReplaceTextAdded, ReplyAdded, ResizeOptions,
-    ResizedAppearance, ReviewState, ReviewStateAdded, TextAnnotStyleChange,
-};
+pub(crate) use pdfcer_vector::annot_outcome::{AdoptOutcome, MarkupContentOutcome, PasteOutcome};
 
+pub use pdfcer_vector::markup_options::MarkupOptions;
 use pdfcer_vector::markup_options::insert_markup_entries;
-pub use pdfcer_vector::markup_options::{MarkupOptions, MarkupOptionsError};
 
 pub use pdfcer_encrypt::{EncryptError, EncryptionSettings};
 
-/// The message every encrypted-document edit refusal carries. It names no
-/// shell control; a shell finds which cause applies with
-/// [`Output::encryption_refusal_cause`](crate::edit::Output::encryption_refusal_cause) and words the remedy itself.
 pub use pdfcer_edit_error::EditError;
-pub use pdfcer_session::session::ENCRYPTED_EDIT_REFUSED;
-
-pub use pdfcer_vector::verbs::objects_handle::UnshareFormReport;
-
-pub use pdfcer_ocr::layer::OcrPageLayer;
 
 /// An open document plus the operator's unsaved edits.
 ///
@@ -500,9 +424,6 @@ pub struct EditSession {
     redaction_pending: bool,
 }
 
-/// §7.9.2 text-string encoder; one implementation, owned by `pdfcer-fonts`.
-pub use pdfcer_fonts::textstring::encode_text_string;
-
 /// Decode a PDF text string (§7.9.2) for display, reporting whether the
 /// decode was exact.
 ///
@@ -559,8 +480,6 @@ pub struct SessionGraph<'a> {
     session: &'a EditSession,
 }
 
-pub use pdfcer_model::limits::MAX_REACHABLE_OBJECTS;
-
 /// What `forms_mut().fill_rich_text_field` did and owes the operator.
 pub type RichFillOutcome = pdfcer_forms::verbs::form_handle::RichFillOutcome<XfaSync>;
 
@@ -568,23 +487,11 @@ pub type RichFillOutcome = pdfcer_forms::verbs::form_handle::RichFillOutcome<Xfa
 /// [`XfaSync`], so the generic outcome of `pdfcer-forms` is named here once.
 pub type FillOutcome = fv::FillOutcome<XfaSync>;
 
-pub use pdfcer_forms::verbs::field_edit_types::{FieldEdit, FieldEditOutcome};
-pub use pdfcer_text_edit::search::{
-    RedactionMarking, TextMatch, TextSearch, TextSearchOptions, WordBoundary, first_significant,
-    flank_is_boundary, match_quad,
-};
+pub(crate) use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason;
 
-pub use pdfcer_forms::verbs::widget_edit_types::{
-    AppearanceOutcome, ButtonIconEdit, ForeignAppearance, MkColorEdit, WidgetEdit,
-    WidgetEditOutcome,
-};
+pub(crate) use pdfcer_vector::annot_outcome::AnnotFlattenOutcome;
 
-pub use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason;
-
-pub use pdfcer_vector::annot_outcome::{AnnotFlattenOutcome, AnnotFlattenRefusal};
-
-#[doc(hidden)]
-pub use pdfcer_forms::verbs::annot_burn::AnnotBurn;
+pub(crate) use pdfcer_forms::verbs::annot_burn::AnnotBurn;
 
 pub(crate) use pdfcer_model::reach::reachable;
 
@@ -592,16 +499,9 @@ pub(crate) use pdfcer_model::reach::reachable;
 // affected `/AP`s and `/OCG`s, writes the sidecar back, and commits ONE
 // undoable command. Additive: no page content-stream byte is touched (§5.8).
 
-pub use pdfcer_annot::markup_note::{MarkupDateError, MarkupNote, MarkupStyleSupport};
-pub use pdfcer_attach::layer_edit::{
-    HiddenLayerPolicy, LayerContentPolicy, LayerDeleteOutcome, LayerEdit, LayerEditOutcome,
-    LayerFlattenOutcome, LayerMergeOutcome, LayerOrderOutcome, ObjectsLayerChange,
-};
-pub use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
-
-pub use pdfcer_import::image_author::{
-    ImageAuthorDisclosures, ImageAuthorOutcome, ImageFit, NewImage,
-};
+pub use pdfcer_attach::layer_edit::ObjectsLayerChange;
+pub(crate) use pdfcer_attach::layer_edit::{LayerContentPolicy, LayerDeleteOutcome};
+pub(crate) use pdfcer_attach::layers::LayerOutputState;
 
 #[cfg(test)]
 #[allow(
@@ -613,8 +513,36 @@ pub use pdfcer_import::image_author::{
 mod tests {
     use super::*;
     use pdfcer_annot::annot::AnnotFlags;
+    use pdfcer_annot::annot_change::ArrayOrderGoverns;
+    use pdfcer_annot::style::BorderStyle;
+    use pdfcer_annot::style::Visibility;
+    use pdfcer_fonts::textstring::encode_text_string;
     use pdfcer_forms::annot_author::TextAnnotSpec;
+    use pdfcer_forms::annot_author::restyle::MarkupStyle;
+    use pdfcer_forms::annot_author::restyle::StyleEdit;
     use pdfcer_forms::forms;
+    use pdfcer_forms::verbs::ResetIneligible;
+    use pdfcer_forms::verbs::author_spec::ChoiceOption;
+    use pdfcer_forms::verbs::author_spec::NewCheckBox;
+    use pdfcer_forms::verbs::author_spec::NewChoiceField;
+    use pdfcer_forms::verbs::author_spec::NewTextField;
+    use pdfcer_forms::verbs::field_edit_types::FieldEdit;
+    use pdfcer_pageops::page_change::CropBoxEdit;
+    use pdfcer_pageops::page_change::CropBoxEntry;
+    use pdfcer_pageops::page_change::CropFollow;
+    use pdfcer_pageops::page_change::MediaBoxEntry;
+    use pdfcer_pageops::page_change::PageSizeAdvisory;
+    use pdfcer_pageops::tab_order::TabExclusion;
+    use pdfcer_pageops::tab_order::TabOrderBasis;
+    use pdfcer_pageops::tab_order::TabSequence;
+    use pdfcer_session::apply::MAX_UNDO_DEPTH;
+    use pdfcer_text_edit::search::TextMatch;
+    use pdfcer_text_edit::search::TextSearchOptions;
+    use pdfcer_text_edit::search::WordBoundary;
+    use pdfcer_text_edit::search::first_significant;
+    use pdfcer_text_edit::search::flank_is_boundary;
+    use pdfcer_vector::annot_outcome::AppearanceWrite;
+    use pdfcer_vector::annot_outcome::DroppedProperty;
 
     // -----------------------------------------------------------------
     // reset_form (§12.7.5.3)
@@ -625,7 +553,7 @@ mod tests {
     /// `Keep` has a `/DV`, `Drop` has none, `Inherit` has none of its own but
     /// a parent that does, `Push` is a pushbutton, `Locked` is read-only.
     fn reset_fixture() -> Vec<u8> {
-        crate::pageops::tests_support::build_pdf_bytes(&[
+        crate::tests::support::build_pdf_bytes(&[
             (
                 1,
                 "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R 8 0 R 9 0 R] \
@@ -688,7 +616,7 @@ mod tests {
 
     /// A one-page document with nothing on it, ready to author into.
     fn blank_page_doc() -> Vec<u8> {
-        crate::pageops::tests_support::build_pdf_bytes(&[
+        crate::tests::support::build_pdf_bytes(&[
             (1, "<< /Type /Catalog /Pages 2 0 R >>"),
             (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
             (
@@ -987,7 +915,7 @@ mod tests {
              /DR << /Font << /Helv 5 0 R >> >> >>"
         };
         let catalog = format!("<< /Type /Catalog /Pages 2 0 R /AcroForm {acro} >>");
-        crate::pageops::tests_support::build_pdf_bytes(&[
+        crate::tests::support::build_pdf_bytes(&[
             (1, &catalog),
             (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
             (
@@ -1079,7 +1007,7 @@ mod tests {
     /// counters still equal the preview's.
     #[test]
     fn a_field_already_at_its_default_is_not_counted_as_reset() {
-        let bytes = crate::pageops::tests_support::build_pdf_bytes(&[
+        let bytes = crate::tests::support::build_pdf_bytes(&[
             (
                 1,
                 "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] >> >>",
@@ -2536,7 +2464,7 @@ mod tests {
 
     #[test]
     fn scale_pages_moves_content_annotations_measures_and_destinations_together() {
-        use crate::pageops::ScaleRequest;
+        use pdfcer_pageops::ScaleRequest;
 
         let original = annotated_letter_page();
         let mut s = session(original.clone());
@@ -2620,7 +2548,7 @@ mod tests {
 
     #[test]
     fn scale_pages_downscales_a_landscape_sheet_onto_letter() {
-        use crate::pageops::ScaleRequest;
+        use pdfcer_pageops::ScaleRequest;
 
         let mut s = session(build(
             &[
@@ -2655,7 +2583,7 @@ mod tests {
 
     #[test]
     fn scale_pages_sizes_a_rotated_page_as_displayed() {
-        use crate::pageops::{OrientationPolicy, ScaleRequest};
+        use pdfcer_pageops::{OrientationPolicy, ScaleRequest};
 
         let rotated = || {
             build(
@@ -2689,7 +2617,7 @@ mod tests {
 
     #[test]
     fn scale_pages_fill_covers_the_sheet() {
-        use crate::pageops::{ScaleMode, ScaleRequest};
+        use pdfcer_pageops::{ScaleMode, ScaleRequest};
 
         let mut s = session(annotated_letter_page());
         let r = ScaleRequest::new(595.0, 842.0).with_mode(ScaleMode::Fill);
@@ -2702,9 +2630,9 @@ mod tests {
 
     #[test]
     fn scale_pages_refuses_a_degenerate_target_and_a_page_with_ce_dimensions() {
-        use crate::pageops::ScaleRequest;
-        use crate::vector::Point;
         use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+        use pdfcer_pageops::ScaleRequest;
+        use pdfcer_vector::Point;
 
         let mut s = session(annotated_letter_page());
         let err = s
@@ -3346,8 +3274,8 @@ mod tests {
     /// is the kind of half-verification this project has a rule about.
     #[test]
     fn a_ce_dimension_whose_intent_was_stripped_is_still_refused() {
-        use crate::vector::Point;
         use pdfcer_dimension::{DEFAULT_GROUP_ID, DimensionKind};
+        use pdfcer_vector::Point;
 
         let mut s = session(pdf_without_info());
         let (annot_id, _dim) = s
@@ -7495,6 +7423,7 @@ endstream",
     clippy::indexing_slicing
 )]
 mod text_edit_session_tests {
+
     use super::*;
     use crate::text_edit::{
         EditError, EditOptions, EditRequest, FillModel, FontSelector, FormatOptions, FormatRequest,
@@ -7934,15 +7863,15 @@ mod text_edit_session_tests {
 
 use pdfcer_text_edit::verbs::splice::DecoupledContent;
 
-/// A one-item [`crate::vector::ObjectClip`] carrying an authored markup
+/// A one-item [`pdfcer_vector::ObjectClip`] carrying an authored markup
 /// appearance as page content, for [`EditSession::add_markup_as_content`].
 /// Each `/Resources` entry of the appearance becomes a clip object bound by
 /// its own name; `opacity` adds an `/ExtGState` selected ahead of the shape.
 fn markup_content_clip(
     authored: &annot_author::AuthoredAppearance,
     opacity: Option<f64>,
-) -> crate::vector::ObjectClip {
-    use crate::vector::{Bounds, ClipBinding, ClipItem, ClipObject, ObjectClip, Point};
+) -> pdfcer_vector::ObjectClip {
+    use pdfcer_vector::{Bounds, ClipBinding, ClipItem, ClipObject, ObjectClip, Point};
     let mut objects: BTreeMap<u32, ClipObject> = BTreeMap::new();
     let mut bindings: Vec<ClipBinding> = Vec::new();
     let mut bind = |category: &[u8], name: &[u8], value: Object| {
@@ -7976,10 +7905,10 @@ fn markup_content_clip(
         max: Point { x: r.urx, y: r.ury },
     };
     ObjectClip::from_parts(
-        crate::vector::CLIP_VERSION_PRE_ANCHORS,
+        pdfcer_vector::CLIP_VERSION_PRE_ANCHORS,
         vec![ClipItem::from_parts(
             bytes,
-            crate::vector::Matrix::IDENTITY,
+            pdfcer_vector::Matrix::IDENTITY,
             "path",
             bbox,
             bindings,
@@ -8021,11 +7950,12 @@ mod redact_proof_tests;
     clippy::indexing_slicing
 )]
 mod session_host_wiring_tests {
+
     use super::*;
     use pdfcer_session::history::{ObjectWrite, Removal};
 
     fn session() -> EditSession {
-        let bytes = crate::pageops::tests_support::build_pdf_bytes(&[
+        let bytes = crate::tests::support::build_pdf_bytes(&[
             (1, "<< /Type /Catalog /Pages 2 0 R >>"),
             (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
             (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>"),
@@ -8155,7 +8085,7 @@ mod session_host_wiring_tests {
                 (9, "<< /Type /StructElem /S /P /P 7 0 R /Pg 3 0 R /K 0 >>"),
             ]);
         }
-        let bytes = crate::pageops::tests_support::build_pdf_bytes(&objects);
+        let bytes = crate::tests::support::build_pdf_bytes(&objects);
         EditSession::new(Document::from_bytes(bytes).unwrap())
     }
 

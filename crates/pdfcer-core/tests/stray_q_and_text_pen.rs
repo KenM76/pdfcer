@@ -10,11 +10,11 @@
 //! and a search-and-redact of `SECRET` must remove exactly `SECRET`.
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{Matrix, VectorObject, decompose_page};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_text::text_extract::{self, ExtractOptions};
+use pdfcer_vector::{Matrix, VectorObject, decompose_page};
 
 /// A one-page PDF drawing `content`, with Helvetica as `/F1`, Times as `/F2`
 /// and each `(name, body)` of `forms` as a form XObject.

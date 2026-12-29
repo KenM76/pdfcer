@@ -2,9 +2,10 @@
 //! (ISO 32000-1 §14.3.3), with the XMP packet (§14.3.2) kept in step.
 
 use super::*;
-use pdfcer_core::edit::{
-    AltLanguages, AuthorItems, EditSession, InfoEditOutcome, InfoEntry, InfoField, InfoValue,
-    SignedPacket, XmpMirror, XmpSkip, XmpSync, XmpSyncOptions,
+use pdfcer_core::edit::{EditSession, InfoField};
+use pdfcer_metadata::{
+    AltLanguages, AuthorItems, InfoEditOutcome, InfoEntry, InfoValue, SignedPacket, XmpMirror,
+    XmpSkip, XmpSync, XmpSyncOptions,
 };
 
 /// `--xmp`: whether `/Info` edits are mirrored into the XMP packet.

@@ -1,5 +1,5 @@
 //! `EditSession::insert_pages` — the session-mutating twin of
-//! [`pdfcer_core::pageops::insert`].
+//! [`pdfcer_pageops::insert`].
 //!
 //! # Why this file exists
 //!
@@ -16,9 +16,9 @@
 //! was refusing to ship.
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
+use pdfcer_pageops::InsertPosition;
 
 /// Build a minimal multi-page PDF whose pages carry distinguishable
 /// content, so an inserted page can be told apart from a native one.
@@ -315,7 +315,7 @@ fn inserting_no_pages_records_no_command() {
             .page_ops_mut()
             .insert_pages(&src_view, &[], InsertPosition::End)
             .expect("an empty insert is not an error"),
-        pdfcer_core::edit::InsertOutcome::default()
+        pdfcer_pageops::outcome::InsertOutcome::default()
     );
     assert!(
         session.history_mut().undo().is_none(),

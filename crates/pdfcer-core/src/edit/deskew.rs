@@ -3,13 +3,13 @@
 //! [`crate::deskew`].
 
 use super::{CommandKind, EditError, EditSession, ObjectWrite};
-use crate::vector::ImageObject;
 use pdfcer_deskew::DeskewHost;
 pub use pdfcer_deskew::{DeskewEncoding, ImageDeskew, MIN_DESKEW_DEGREES};
 use pdfcer_model::object::{Dict, ObjId};
 use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::DocumentView;
 use pdfcer_samples::SkewEstimate;
+use pdfcer_vector::ImageObject;
 
 /// Placed-image deskew, upscale and replace verbs.
 pub type DeskewMut<'a> = pdfcer_deskew::DeskewMut<'a, EditSession>;
@@ -50,7 +50,7 @@ pub fn page_scan_image(
 ///
 /// As [`page_scan_image`], plus [`EditError::DeskewUnsupported`] and
 /// [`EditError::ReplaceImageOnOther`] and
-/// [`crate::vector::VectorEditError::ObjectOutOfRange`] as
+/// [`pdfcer_vector::VectorEditError::ObjectOutOfRange`] as
 /// [`DeskewMut::deskew_image`](crate::edit::DeskewMut::deskew_image) reports them.
 pub fn detect_image_skew(
     view: &DocumentView<'_>,

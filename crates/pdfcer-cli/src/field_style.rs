@@ -48,7 +48,9 @@ pub(crate) struct FieldStyleArgs {
 impl FieldStyleArgs {
     /// The appearance these options state; `Ok(None)` when no font was
     /// given. A bad value is reported and returned as its exit code.
-    pub(crate) fn appearance(&self) -> Result<Option<pdfcer_core::edit::FieldAppearance>, u8> {
+    pub(crate) fn appearance(
+        &self,
+    ) -> Result<Option<pdfcer_forms::verbs::author_spec::FieldAppearance>, u8> {
         // All three parts travel together because the string carries all
         // three: a size without a face would mean inventing the face.
         if self.font.is_none() && self.font_resource.is_none() {
@@ -80,15 +82,17 @@ impl FieldStyleArgs {
                 );
                 exit::RUNTIME_ERROR
             })?;
-            return Ok(Some(pdfcer_core::edit::FieldAppearance::standard(
-                face, size, colour,
-            )));
+            return Ok(Some(
+                pdfcer_forms::verbs::author_spec::FieldAppearance::standard(face, size, colour),
+            ));
         }
         let key = self.font_resource.as_deref().unwrap_or_default();
-        Ok(Some(pdfcer_core::edit::FieldAppearance::resource(
-            key.as_bytes().to_vec(),
-            size,
-            colour,
-        )))
+        Ok(Some(
+            pdfcer_forms::verbs::author_spec::FieldAppearance::resource(
+                key.as_bytes().to_vec(),
+                size,
+                colour,
+            ),
+        ))
     }
 }

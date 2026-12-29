@@ -146,8 +146,8 @@ impl From<pdfcer_import::StampedPage> for Placed {
     }
 }
 
-impl From<pdfcer_core::edit::PlacedPageContent> for Placed {
-    fn from(p: pdfcer_core::edit::PlacedPageContent) -> Self {
+impl From<pdfcer_import::PlacedPageContent> for Placed {
+    fn from(p: pdfcer_import::PlacedPageContent) -> Self {
         Self {
             obj: p.content_id,
             form: p.form_id,
@@ -400,7 +400,10 @@ pub(crate) fn cmd_stamp_list(input: &Path) -> u8 {
 /// at the size that was asked for, so nobody decided anything and there is
 /// nothing to report. Printing it would be telling the operator their own
 /// instruction back, which is the nagging rule 4 exists to prevent.
-pub(crate) fn report_text_annot_inferences(input: &Path, o: &pdfcer_core::edit::TextAnnotOutcome) {
+pub(crate) fn report_text_annot_inferences(
+    input: &Path,
+    o: &pdfcer_vector::annot_outcome::TextAnnotOutcome,
+) {
     if let Some(fit) = o.stamp_label_fit
         && fit.is_inference()
     {

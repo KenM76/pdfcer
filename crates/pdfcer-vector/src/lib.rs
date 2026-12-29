@@ -23,7 +23,7 @@
 //! interpreter, and a cross-check test there compares the two on the vector
 //! fixtures, so the object model and the render agree by construction.
 //!
-//! `pdfcer-core` re-exports this crate's surface at `pdfcer_core::vector`
+//! `pdfcer-core` re-exports this crate's surface at `pdfcer_vector`
 //! and `hand_sig` as `crate::hand_sig`. No GUI or network dependency.
 
 #![forbid(unsafe_code)]

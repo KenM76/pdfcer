@@ -2,7 +2,8 @@
 //! pdfcer cannot redraw faithfully is refused unless the caller opts into a
 //! plain redraw, and `font_size` reaches `/DA`.
 
-use pdfcer_core::edit::{EditError, EditSession, TextAnnotStyle};
+use pdfcer_core::edit::{EditError, EditSession};
+use pdfcer_forms::annot_author::restyle::TextAnnotStyle;
 use pdfcer_forms::annot_author::{Color, TextAnnotSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::object::{ObjId, Object};

@@ -409,7 +409,7 @@ pub(crate) struct TextRunMergeArgs<'a> {
 /// The reach of a form text edit: form object number, invocations, pages.
 type Reach = Option<(u32, usize, usize)>;
 
-fn reach_of<R>(o: &pdfcer_core::edit::FormTextOutcome<R>) -> Reach {
+fn reach_of<R>(o: &pdfcer_text_edit::verbs::run_format::FormTextOutcome<R>) -> Reach {
     Some((o.form.num, o.invocations, o.pages))
 }
 

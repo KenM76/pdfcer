@@ -4,13 +4,13 @@ use std::collections::BTreeSet;
 
 use super::fixture::{self, SENTINEL, SENTINEL_KEY};
 use crate::edit::{EditError, EditSession, PasteOutcome};
-use crate::vector::{ClipAnnotation, Matrix, ObjectClip};
 use crate::xcut::dump::{Canon, PropertyDump, compare};
 use crate::xcut::{Change, Disclosure, Expect, ObjectKind, Op, classify_annot, expect};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{ClipAnnotation, Matrix, ObjectClip};
 
 /// Each page's object id, in page order.
 pub(super) fn pages<G: ObjectGraph + ?Sized>(graph: &G) -> Vec<ObjId> {

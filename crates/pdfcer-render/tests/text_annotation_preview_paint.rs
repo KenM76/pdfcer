@@ -4,7 +4,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, MarkupNote};
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::EditSession;
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::{Quadding, TextColor};
 use pdfcer_forms::annot_author::{Color as AnnotColor, TextAnnotSpec, free_text_preview};

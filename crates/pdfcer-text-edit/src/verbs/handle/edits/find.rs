@@ -156,7 +156,8 @@ impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_core::edit::EditSession;
+    /// # use pdfcer_text_edit::search::TextSearchOptions;
     /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let mut session = EditSession::new(doc);
@@ -211,7 +212,8 @@ impl<H: TextMutHost> TextEditsMut<'_, H> {
     /// # Examples
     ///
     /// ```ignore
-    /// # use pdfcer_core::{edit::{EditSession, TextSearchOptions}};
+    /// # use pdfcer_core::edit::EditSession;
+    /// # use pdfcer_text_edit::search::TextSearchOptions;
     /// # use pdfcer_model::document::Document;
     /// # fn demo(doc: Document) {
     /// let mut session = EditSession::new(doc);

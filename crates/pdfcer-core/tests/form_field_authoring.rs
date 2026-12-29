@@ -15,12 +15,13 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    ChoiceOption, EditError, EditSession, FieldEdit, NewCheckBox, NewChoiceField, NewPushButton,
-    NewRadioButton, NewTextField,
-};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_forms::forms::{self, ButtonKind, FieldFlags, FieldType, FieldValue};
 use pdfcer_forms::forms_author::FormAuthorError;
+use pdfcer_forms::verbs::author_spec::{
+    ChoiceOption, NewCheckBox, NewChoiceField, NewPushButton, NewRadioButton, NewTextField,
+};
+use pdfcer_forms::verbs::field_edit_types::FieldEdit;
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Name, Object};
@@ -1566,7 +1567,7 @@ fn the_exported_sort_satisfies_the_engines_own_sorted_test() {
         ChoiceOption::new("AF", "Afghanistan"),
         ChoiceOption::new("MX", "Mexico"),
     ];
-    pdfcer_core::edit::sort_choice_options(&mut list);
+    pdfcer_forms::verbs::author_spec::sort_choice_options(&mut list);
 
     // Sorted by the caller, sent WITHOUT the sort flag's help — the engine's
     // own gate must be satisfied by the exported order alone.
@@ -1602,7 +1603,7 @@ fn the_exported_predicate_names_what_the_verb_refuses() {
         ChoiceOption::new("MX", "Mexico"),
         ChoiceOption::new("CA", "Canada (again)"),
     ];
-    let named = pdfcer_core::edit::duplicate_choice_export(&list)
+    let named = pdfcer_forms::verbs::author_spec::duplicate_choice_export(&list)
         .expect("a duplicate")
         .to_owned();
     assert_eq!(named, "CA", "the FIRST repeat, so a shell can name it");
@@ -1628,7 +1629,7 @@ fn a_list_with_no_repeat_passes_the_predicate_and_the_verb() {
         ChoiceOption::new("CA", "Canada"),
         ChoiceOption::new("MX", "Mexico"),
     ];
-    assert!(pdfcer_core::edit::duplicate_choice_export(&list).is_none());
+    assert!(pdfcer_forms::verbs::author_spec::duplicate_choice_export(&list).is_none());
 
     let mut s = session("dimension/plain-base.pdf");
     s.forms_mut()
@@ -1649,7 +1650,7 @@ fn a_repeated_display_string_is_not_a_duplicate() {
         ChoiceOption::new("OTH2", "Other"),
     ];
     assert!(
-        pdfcer_core::edit::duplicate_choice_export(&list).is_none(),
+        pdfcer_forms::verbs::author_spec::duplicate_choice_export(&list).is_none(),
         "only the export is the identity"
     );
 
@@ -1731,11 +1732,13 @@ fn a_font_pdfcer_adds_to_dr_is_one_indirect_object_per_face() {
     s.forms_mut()
         .edit_field(
             "B",
-            &FieldEdit::new().with_appearance(pdfcer_core::edit::FieldAppearance::standard(
-                pdfcer_fonts::fontdata::Std14::TimesRoman,
-                12.0,
-                pdfcer_fonts::vartext::TextColor::Gray(0.0),
-            )),
+            &FieldEdit::new().with_appearance(
+                pdfcer_forms::verbs::author_spec::FieldAppearance::standard(
+                    pdfcer_fonts::fontdata::Std14::TimesRoman,
+                    12.0,
+                    pdfcer_fonts::vartext::TextColor::Gray(0.0),
+                ),
+            ),
         )
         .unwrap();
     assert!(

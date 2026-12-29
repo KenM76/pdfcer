@@ -4,7 +4,7 @@
 /// What pdfcer does when a structural page operation would split a
 /// preseparated page set (§14.11.4).
 ///
-/// `pdfcer_core::pageops::separation`'s module docs say why [`Self::Repair`]
+/// `pdfcer_pageops::separation`'s module docs say why [`Self::Repair`]
 /// is the default and why this is a product policy rather than a spec
 /// ambiguity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

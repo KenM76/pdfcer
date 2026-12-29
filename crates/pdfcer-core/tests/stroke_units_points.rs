@@ -6,12 +6,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    Dash, Matrix, PathObject, StrokeStyle, StrokeUnits, VectorObject, decompose_page,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{
+    Dash, Matrix, PathObject, StrokeStyle, StrokeUnits, VectorObject, decompose_page,
+};
 
 /// Page objects: 0 at scale 1, 1 at scale 2, 2 rotated 90° at scale 2,
 /// 3 stretched 3 by 1. Leaf 0 (after them) is a path in `Fm0`, drawn at 4.

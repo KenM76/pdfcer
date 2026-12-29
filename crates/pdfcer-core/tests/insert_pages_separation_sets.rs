@@ -8,13 +8,13 @@
 use std::collections::BTreeSet;
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::{
-    DocumentView, InsertOptions, InsertPosition, SeparationPolicy, extract, merge,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{
+    DocumentView, InsertOptions, InsertPosition, SeparationPolicy, extract, merge,
+};
 
 /// An offset-consistent classic PDF from `(number, body)` pairs.
 fn build(objects: &[(u32, &str)]) -> Vec<u8> {

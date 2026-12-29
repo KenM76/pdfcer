@@ -36,9 +36,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{Matrix, Point};
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{Matrix, Point};
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -456,7 +456,7 @@ fn a_clip_from_a_newer_build_is_refused_by_name() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
     let mut clip = session.objects().copy_objects(0, &[0]).unwrap();
-    clip.version = pdfcer_core::vector::CLIP_VERSION + 1;
+    clip.version = pdfcer_vector::CLIP_VERSION + 1;
 
     let err = session
         .objects_mut()
@@ -637,7 +637,7 @@ fn a_serialised_clip_round_trips_and_still_pastes_correctly() {
     let clip = session_a.objects().copy_objects(0, &[1, 2]).unwrap();
 
     let bytes = clip.to_bytes();
-    let parsed = pdfcer_core::vector::ObjectClip::from_bytes(&bytes).expect("it parses back");
+    let parsed = pdfcer_vector::ObjectClip::from_bytes(&bytes).expect("it parses back");
     assert_eq!(
         parsed, clip,
         "the round trip must be exact, not approximate"
@@ -669,8 +669,7 @@ fn a_matrix_survives_serialisation_bit_exactly() {
         Document::from_bytes(pdf("q 0.13333 0 0 0.13333 7.77 3.331 cm 0 0 10 10 re S Q")).unwrap();
     let session = EditSession::new(doc);
     let clip = session.objects().copy_objects(0, &[0]).unwrap();
-    let parsed =
-        pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_bytes()).expect("it parses back");
+    let parsed = pdfcer_vector::ObjectClip::from_bytes(&clip.to_bytes()).expect("it parses back");
     let bits = |m: Matrix| [m.a, m.b, m.c, m.d, m.e, m.f].map(f64::to_bits);
     assert_eq!(
         bits(parsed.items[0].ctm),
@@ -683,7 +682,7 @@ fn a_matrix_survives_serialisation_bit_exactly() {
 /// prefix is read.
 #[test]
 fn a_foreign_payload_is_refused_by_name() {
-    let err = pdfcer_core::vector::ObjectClip::from_bytes(b"this is not a clip at all")
+    let err = pdfcer_vector::ObjectClip::from_bytes(b"this is not a clip at all")
         .expect_err("a foreign payload is refused");
     assert!(
         err.to_string().contains("not a pdfcer clipboard payload"),
@@ -707,7 +706,7 @@ fn every_truncation_is_refused_rather_than_read_past() {
         .to_bytes();
 
     for cut in 0..bytes.len() {
-        let result = pdfcer_core::vector::ObjectClip::from_bytes(&bytes[..cut]);
+        let result = pdfcer_vector::ObjectClip::from_bytes(&bytes[..cut]);
         assert!(
             result.is_err(),
             "a payload truncated to {cut} of {} bytes must be refused",
@@ -716,7 +715,7 @@ fn every_truncation_is_refused_rather_than_read_past() {
     }
     // And the whole thing still parses, so the sweep above is not passing
     // because the parser refuses everything.
-    assert!(pdfcer_core::vector::ObjectClip::from_bytes(&bytes).is_ok());
+    assert!(pdfcer_vector::ObjectClip::from_bytes(&bytes).is_ok());
 }
 
 /// A serialised clip from a newer build is refused **before** its body is
@@ -726,8 +725,8 @@ fn a_serialised_clip_from_a_newer_build_is_refused() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
     let mut clip = session.objects().copy_objects(0, &[0]).unwrap();
-    clip.version = pdfcer_core::vector::CLIP_VERSION + 1;
-    let err = pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_bytes())
+    clip.version = pdfcer_vector::CLIP_VERSION + 1;
+    let err = pdfcer_vector::ObjectClip::from_bytes(&clip.to_bytes())
         .expect_err("a newer format is refused");
     assert!(err.to_string().contains("newer build"), "{err}");
 }
@@ -851,7 +850,7 @@ fn the_pdf_export_is_not_a_clip_payload_and_is_refused_as_one() {
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let session = EditSession::new(doc);
     let clip = session.objects().copy_objects(0, &[0]).unwrap();
-    let err = pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_pdf().bytes)
+    let err = pdfcer_vector::ObjectClip::from_bytes(&clip.to_pdf().bytes)
         .expect_err("a PDF is not a clip payload");
     assert!(
         err.to_string().contains("not a pdfcer clipboard payload"),
@@ -1003,8 +1002,7 @@ fn the_prelude_round_trips_through_serialisation() {
     .unwrap();
     let session = EditSession::new(doc);
     let clip = session.objects().copy_objects(0, &[0]).unwrap();
-    let parsed =
-        pdfcer_core::vector::ObjectClip::from_bytes(&clip.to_bytes()).expect("it parses back");
+    let parsed = pdfcer_vector::ObjectClip::from_bytes(&clip.to_bytes()).expect("it parses back");
     assert_eq!(parsed.items[0].prelude, clip.items[0].prelude);
     assert_eq!(parsed, clip);
 }
@@ -1094,9 +1092,9 @@ fn a_markup_annotation_copies_and_pastes() {
 /// another document.
 #[test]
 fn a_ce_dimension_carries_its_group_across_documents() {
-    use pdfcer_core::vector::AxisConstraint;
-    use pdfcer_core::vector::Point as VPoint;
     use pdfcer_dimension::{DimensionKind, Unit};
+    use pdfcer_vector::AxisConstraint;
+    use pdfcer_vector::Point as VPoint;
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut source = EditSession::new(doc);
@@ -1161,7 +1159,7 @@ fn a_ce_dimension_carries_its_group_across_documents() {
 /// This address space is what gives the refusal somewhere to live.
 #[test]
 fn an_unsupported_annotation_is_refused_by_name_and_not_counted() {
-    use pdfcer_core::vector::ClipAnnotation;
+    use pdfcer_vector::ClipAnnotation;
 
     let doc = Document::from_bytes(pdf(MIXED)).unwrap();
     let mut session = EditSession::new(doc);
@@ -1283,8 +1281,7 @@ fn a_clip_says_whether_serialisation_would_lose_anything() {
         with_annots.annotations_survive_serialisation(),
         "and so does one holding annotations, since Pass 169.0"
     );
-    let parsed =
-        pdfcer_core::vector::ObjectClip::from_bytes(&with_annots.to_bytes()).expect("it parses");
+    let parsed = pdfcer_vector::ObjectClip::from_bytes(&with_annots.to_bytes()).expect("it parses");
     assert_eq!(
         parsed.annotation_count(),
         1,

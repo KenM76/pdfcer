@@ -46,13 +46,13 @@
 use std::collections::HashSet;
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::pageops::{
-    DocumentView, SeparationPolicy, SplitCriterion, extract, merge, separation_of, split,
-};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::{
+    DocumentView, SeparationPolicy, SplitCriterion, extract, merge, separation_of, split,
+};
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -688,7 +688,7 @@ fn merging_preserves_an_intact_set_across_documents() {
 
 #[test]
 fn extract_can_refuse_to_split_a_set() {
-    use pdfcer_core::pageops::{AssembleOptions, PageOpError, assemble};
+    use pdfcer_pageops::{AssembleOptions, PageOpError, assemble};
 
     let source = cmyk_preseparated();
     let doc = Document::from_bytes(source).expect("fixture must load");

@@ -4,7 +4,7 @@
 
 use super::*;
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::ObjectClip;
+use pdfcer_vector::ObjectClip;
 
 /// Arguments for [`cmd_object_copy`].
 pub(crate) struct ObjectCopyArgs<'a> {

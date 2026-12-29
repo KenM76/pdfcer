@@ -77,7 +77,7 @@ fn a_blocked_font_is_named_with_its_reason() {
 /// removal its text would take a substitute's advances (§9.6.2.1).
 #[test]
 fn a_simple_font_without_widths_is_refused() {
-    let doc = crate::pageops::tests_support::build_pdf(&[
+    let doc = crate::tests::support::build_pdf(&[
         (1, "<< /Type /Catalog /Pages 2 0 R >>"),
         (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
         (
@@ -120,7 +120,7 @@ fn a_simple_font_with_malformed_differences_is_kept() {
              /Encoding << /BaseEncoding /WinAnsiEncoding /Differences {differences} >> \
              /FontDescriptor 5 0 R >>"
         );
-        let doc = crate::pageops::tests_support::build_pdf(&[
+        let doc = crate::tests::support::build_pdf(&[
             (1, "<< /Type /Catalog /Pages 2 0 R >>"),
             (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
             (

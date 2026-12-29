@@ -9,7 +9,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_annot::annot::page_annotations;
-use pdfcer_core::edit::{AnnotFlattenRefusalReason as R, EditError, EditSession};
+use pdfcer_annot::flatten_refusal::AnnotFlattenRefusalReason as R;
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{Dict, ObjId, Object};

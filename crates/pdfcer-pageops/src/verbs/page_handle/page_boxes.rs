@@ -34,7 +34,9 @@ impl<H: PageHost> PageOpsMut<'_, H> {
     ///
     /// ```ignore
     /// # use pdfcer_model::document::Document;
-    /// # use pdfcer_core::edit::{CropBoxEdit, EditSession, PageBox, PageBoxEdit};
+    /// # use pdfcer_core::edit::EditSession;
+    /// # use pdfcer_pageops::page_box::{PageBox, PageBoxEdit};
+    /// # use pdfcer_pageops::page_change::CropBoxEdit;
     /// # use pdfcer_core::pdfcer_model::page_tree::Rect;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let bytes: Vec<u8> =

@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use pdfcer_core::pageops::{ScaleReport, SharedMeasure};
 use pdfcer_model::object::ObjId;
+use pdfcer_pageops::{ScaleReport, SharedMeasure};
 
 use super::*;
 
@@ -140,7 +140,7 @@ pub(crate) fn cmd_matching_measures(args: &MatchingMeasuresArgs) -> u8 {
 /// Prints one line per shared scale, with the factor to hand `--factor`;
 /// the exit code is 0 even when none are shared.
 fn cmd_shared_measures(args: &MatchingMeasuresArgs, size: &str) -> u8 {
-    use pdfcer_core::pageops::{OrientationPolicy, ScaleMode, ScaleRequest};
+    use pdfcer_pageops::{OrientationPolicy, ScaleMode, ScaleRequest};
 
     let (width, height) = match crate::page_edit::parse_scale_size(size) {
         Ok(wh) => wh,

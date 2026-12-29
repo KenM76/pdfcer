@@ -161,7 +161,7 @@ fn count_rich_text_targets(
 fn disclose_import_skips(
     input: &Path,
     rich_targets: usize,
-    outcome: &pdfcer_core::edit::ImportOutcome,
+    outcome: &pdfcer_forms::verbs::ImportOutcome,
 ) {
     if rich_targets > 0 {
         eprintln!(

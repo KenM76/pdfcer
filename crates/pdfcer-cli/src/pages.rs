@@ -41,7 +41,7 @@ pub(crate) fn cmd_extract_pages(
     let (settings, settings_report) =
         pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
-    let (bytes, report) = match pdfcer_core::pageops::extract_with_labels(
+    let (bytes, report) = match pdfcer_pageops::extract_with_labels(
         &view,
         &selected,
         settings.separations,
@@ -90,7 +90,7 @@ pub(crate) fn cmd_merge(inputs: &[PathBuf], output: &Path, bookmarks: bool) -> u
     let titles: Vec<Vec<u8>> = if bookmarks {
         inputs
             .iter()
-            .map(|path| pdfcer_core::edit::encode_text_string(&stem_of(path)))
+            .map(|path| pdfcer_fonts::textstring::encode_text_string(&stem_of(path)))
             .collect()
     } else {
         Vec::new()
@@ -108,7 +108,7 @@ pub(crate) fn cmd_merge(inputs: &[PathBuf], output: &Path, bookmarks: bool) -> u
         })
         .collect();
 
-    let (bytes, report) = match pdfcer_core::pageops::merge(&views, &titles, &files) {
+    let (bytes, report) = match pdfcer_pageops::merge(&views, &titles, &files) {
         Ok(pair) => pair,
         Err(err) => return report_page_op_error(&err),
     };
@@ -178,7 +178,7 @@ pub(crate) fn cmd_insert_pages(
         crate::cli::InsertLabelsArg::Source => InsertedPageLabels::Source,
         crate::cli::InsertLabelsArg::Continue => InsertedPageLabels::ContinueRange,
     };
-    let (bytes, report) = match pdfcer_core::pageops::insert_with(
+    let (bytes, report) = match pdfcer_pageops::insert_with(
         &target_view,
         &source_view,
         &selected,
@@ -203,10 +203,10 @@ pub(crate) fn cmd_insert_pages(
     exit::SUCCESS
 }
 
-fn extract_labels(arg: ExtractLabelsArg) -> pdfcer_core::pageops::ExtractedPageLabels {
+fn extract_labels(arg: ExtractLabelsArg) -> pdfcer_pageops::ExtractedPageLabels {
     match arg {
-        ExtractLabelsArg::Keep => pdfcer_core::pageops::ExtractedPageLabels::Keep,
-        ExtractLabelsArg::Drop => pdfcer_core::pageops::ExtractedPageLabels::Drop,
+        ExtractLabelsArg::Keep => pdfcer_pageops::ExtractedPageLabels::Keep,
+        ExtractLabelsArg::Drop => pdfcer_pageops::ExtractedPageLabels::Drop,
     }
 }
 
@@ -255,7 +255,7 @@ pub(crate) fn cmd_split(
     let (settings, settings_report) =
         pdfcer_settings::Settings::load(pdfcer_settings::resolve_store());
     report_settings(&settings_report);
-    let parts = match pdfcer_core::pageops::split_with_labels(
+    let parts = match pdfcer_pageops::split_with_labels(
         &view,
         &criterion,
         name_template,
@@ -566,10 +566,8 @@ pub(crate) fn parse_page_list(raw: &str) -> Result<Vec<usize>, String> {
 }
 
 /// Parse `--at start|end|before:N|after:N` (1-based) into an `InsertPosition`.
-pub(crate) fn parse_insert_position(
-    raw: &str,
-) -> Result<pdfcer_core::pageops::InsertPosition, String> {
-    use pdfcer_core::pageops::InsertPosition;
+pub(crate) fn parse_insert_position(raw: &str) -> Result<pdfcer_pageops::InsertPosition, String> {
+    use pdfcer_pageops::InsertPosition;
     let raw = raw.trim();
     if raw.eq_ignore_ascii_case("start") {
         return Ok(InsertPosition::Start);
@@ -708,7 +706,7 @@ pub(crate) fn cmd_page_paste(args: &PagePasteArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let clip = match pdfcer_core::pageops::PageClip::from_bytes(bytes) {
+    let clip = match pdfcer_pageops::PageClip::from_bytes(bytes) {
         Ok(clip) => clip,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.clip.display());

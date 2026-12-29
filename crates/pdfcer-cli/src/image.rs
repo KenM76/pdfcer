@@ -50,7 +50,7 @@ pub(crate) struct AddImageArgs<'a> {
 /// undeclared (`cmyk_polarity_unverifiable=1`, R30). Those belong in the
 /// machine-readable line, not only in the human one.
 pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
-    use pdfcer_core::edit::NewImage;
+    use pdfcer_import::image_author::NewImage;
     use pdfcer_import::image_import;
 
     let (page_index, requested) = match parse_page_and_rect(args.input, args.page, args.rect) {
@@ -251,7 +251,7 @@ pub(crate) fn cmd_add_image(args: &AddImageArgs<'_>) -> u8 {
 /// real: a passthrough that could not happen, and a lossless re-encode that
 /// turned out to be unnecessary.
 pub(crate) fn compression_substitution_reason(
-    d: &pdfcer_core::edit::ImageAuthorDisclosures,
+    d: &pdfcer_import::image_author::ImageAuthorDisclosures,
 ) -> &'static str {
     use pdfcer_import::image_import::RecompressReason;
     match d.recompressed {
@@ -324,7 +324,7 @@ pub(crate) fn dpi_source_key(s: pdfcer_import::image_import::DpiSource) -> &'sta
 /// so the set has to live in one place where it can be read as a set.
 pub(crate) fn report_image_disclosures(
     image: &Path,
-    d: &pdfcer_core::edit::ImageAuthorDisclosures,
+    d: &pdfcer_import::image_author::ImageAuthorDisclosures,
     placed: Option<pdfcer_model::page_tree::Rect>,
 ) {
     let name = image.display();
@@ -416,7 +416,7 @@ pub(crate) fn report_image_disclosures(
 
 /// The [`report_image_disclosures`] lines that describe what the source file
 /// carried and how it was converted, rather than how it was placed.
-fn report_source_disclosures(name: &str, d: &pdfcer_core::edit::ImageAuthorDisclosures) {
+fn report_source_disclosures(name: &str, d: &pdfcer_import::image_author::ImageAuthorDisclosures) {
     if d.soft_mask_written {
         eprintln!(
             "pdfcer: {name}: the transparency was written as a soft mask (/SMask), not flattened against white — the page shows through, as it should."
@@ -486,7 +486,7 @@ fn report_source_disclosures(name: &str, d: &pdfcer_core::edit::ImageAuthorDiscl
 }
 
 /// The TIFF sample conversions, each of which changed the stored bytes.
-fn report_tiff_conversions(name: &str, d: &pdfcer_core::edit::ImageAuthorDisclosures) {
+fn report_tiff_conversions(name: &str, d: &pdfcer_import::image_author::ImageAuthorDisclosures) {
     if d.tiff_associated_alpha_unpremultiplied {
         eprintln!(
             "pdfcer: {name}: this TIFF stored its colour premultiplied by alpha; pdfcer un-premultiplied it for the soft mask. Colour in nearly-transparent pixels is approximate."

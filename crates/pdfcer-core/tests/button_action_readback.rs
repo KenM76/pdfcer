@@ -5,9 +5,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{
-    ButtonAction, ButtonActionState, EditSession, FdfOptions, PageView, SubmitFormat, SubmitScope,
-    SubmitSpec,
+use pdfcer_core::edit::EditSession;
+use pdfcer_forms::field_action::{
+    ButtonAction, ButtonActionState, FdfOptions, PageView, SubmitFormat, SubmitScope, SubmitSpec,
 };
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;

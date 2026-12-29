@@ -12,12 +12,13 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_annot::annot::{Annotation, page_annotations};
-use pdfcer_core::edit::{EditSession, MarkupNote, MarkupOptions};
-use pdfcer_core::vector::Matrix;
+use pdfcer_annot::markup_note::MarkupNote;
+use pdfcer_core::edit::{EditSession, MarkupOptions};
 use pdfcer_forms::annot_author::{BorderDash, Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};
+use pdfcer_vector::Matrix;
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -37,7 +37,6 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::pageops::InsertPosition;
 use pdfcer_core::text_edit::{
     BlockAlignment, PageTemplate, PlaceTextError, PlaceTextReport, Unmappable,
 };
@@ -45,6 +44,7 @@ use pdfcer_fonts::fontdata::Std14;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_pageops::InsertPosition;
 use pdfcer_text::text_extract::{self, ExtractOptions};
 
 fn fixture() -> PathBuf {

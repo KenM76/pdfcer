@@ -52,18 +52,18 @@
 use std::path::{Path, PathBuf};
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::edit::{plan_move_node, plan_move_nodes};
-use pdfcer_core::vector::{
-    Matrix, NoXObjects, PageObjects, Point, VectorEditError, VectorObject, decompose,
-    decompose_page,
-};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::edit::{plan_move_node, plan_move_nodes};
+use pdfcer_vector::{
+    Matrix, NoXObjects, PageObjects, Point, VectorEditError, VectorObject, decompose,
+    decompose_page,
+};
 
 /// Parse a content stream and hand back its first path object's plan input.
-fn path_of(src: &[u8]) -> (ContentStream, pdfcer_core::vector::PathObject) {
+fn path_of(src: &[u8]) -> (ContentStream, pdfcer_vector::PathObject) {
     let cs = ContentStream::parse(src.to_vec()).unwrap();
     let model = decompose(&cs, Matrix::IDENTITY, &NoXObjects);
     let VectorObject::Path(path) = &model.objects[0] else {

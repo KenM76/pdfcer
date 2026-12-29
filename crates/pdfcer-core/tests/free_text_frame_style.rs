@@ -3,9 +3,10 @@
 //! each survive save, reopen and `text_spec_from_dict`, and the frame-only
 //! properties are refused by name on a sticky note or a stamp.
 
-use pdfcer_core::edit::{EditError, EditSession, StyleEdit, TextAnnotStyle};
+use pdfcer_core::edit::{EditError, EditSession};
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::{Quadding, TextColor};
+use pdfcer_forms::annot_author::restyle::{StyleEdit, TextAnnotStyle};
 use pdfcer_forms::annot_author::{
     BorderDash, Color, StickyIcon, TextAnnotSpec, text_spec_from_dict,
 };

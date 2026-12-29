@@ -4,12 +4,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_core::edit::EditSession;
-use pdfcer_core::vector::{
-    Matrix, NoXObjects, TransformOptions, VectorObject, decompose, plan_transform_many,
-};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{
+    Matrix, NoXObjects, TransformOptions, VectorObject, decompose, plan_transform_many,
+};
 
 /// A one-page PDF drawing `content`, with a form XObject `/Fm1` that strokes
 /// a square.
@@ -60,7 +60,7 @@ fn plan(src: &str, m: Matrix, opts: TransformOptions) -> String {
     String::from_utf8(plan_transform_many(&cs, &refs, m, opts).unwrap().content).unwrap()
 }
 
-fn path(src: &str) -> pdfcer_core::vector::PathObject {
+fn path(src: &str) -> pdfcer_vector::PathObject {
     let cs = ContentStream::parse(src.as_bytes().to_vec()).unwrap();
     match decompose(&cs, Matrix::IDENTITY, &NoXObjects)
         .objects

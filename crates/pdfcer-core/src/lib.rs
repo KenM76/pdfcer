@@ -43,12 +43,10 @@ pub mod deskew;
 pub mod edit;
 mod encryption_gate;
 pub mod export;
-pub mod formclip;
 #[cfg(test)]
 use pdfcer_import::jpeg_write;
 pub mod layers;
 pub mod optimize;
-pub mod pageops;
 pub mod preflight;
 pub mod prepress;
 /// Acrobat-compatible stamp collection files -- one file per category,
@@ -56,6 +54,7 @@ pub mod prepress;
 pub mod stamp_file;
 #[cfg(test)]
 mod test_pdf;
+#[cfg(test)]
+mod tests;
 pub mod text_edit;
-pub mod vector;
 pub mod xcut;

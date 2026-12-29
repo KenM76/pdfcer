@@ -3,8 +3,8 @@
 
 use pdfcer_core::edit::{CommandKind, EditError, EditSession};
 use pdfcer_core::text_edit::{FormatError, MergeOptions};
-use pdfcer_core::vector::VectorObject;
 use pdfcer_model::document::Document;
+use pdfcer_vector::VectorObject;
 
 /// `Fm0` drawn twice: at `2 0 0 2 10 10 cm` and at `1 0 0 1 10 120 cm`.
 /// Its objects: 0 text `(Inv) (oice)`, 1 text `(AB)` then `(CD)` at its own
@@ -167,7 +167,7 @@ fn bad_leaves_are_refused_before_any_change() {
 
 #[test]
 fn an_in_form_split_plan_discloses_the_line_inference() {
-    use pdfcer_core::vector::{SplitGranularity, text_object_split_points};
+    use pdfcer_vector::{SplitGranularity, text_object_split_points};
     let mut s = session();
     let leaf_text = match &s.objects_mut().page_objects(0).unwrap().leaves[1].object {
         VectorObject::Text(t) => t.clone(),

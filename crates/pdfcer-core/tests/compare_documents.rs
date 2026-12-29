@@ -316,8 +316,9 @@ mod undo {
     use pdfcer_core::compare::{
         RegionMark, ResultOptions, mark_changes, mark_comparison, mark_regions,
     };
-    use pdfcer_core::edit::{CommandKind, EditSession, InfoField, MAX_UNDO_DEPTH};
+    use pdfcer_core::edit::{CommandKind, EditSession, InfoField};
     use pdfcer_model::page_tree::Rect;
+    use pdfcer_session::apply::MAX_UNDO_DEPTH;
 
     const OLD: &[(&str, f32, &str)] = &[("F1", 12.0, "one two three four five")];
     const NEW: &[(&str, f32, &str)] = &[("F1", 12.0, "one three FOUR five six")];

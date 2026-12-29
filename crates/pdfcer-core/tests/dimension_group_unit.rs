@@ -10,7 +10,6 @@
 )]
 
 use pdfcer_core::edit::{EditError, EditSession};
-use pdfcer_core::vector::{AxisConstraint, Point};
 use pdfcer_dimension::{
     DEFAULT_GROUP_ID, DimensionKind, FractionMode, GroupId, NumberFormat, ScaleState,
     StyleOverrides, Unit,
@@ -18,6 +17,7 @@ use pdfcer_dimension::{
 use pdfcer_model::document::Document;
 use pdfcer_model::object::Object;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::{AxisConstraint, Point};
 
 fn minimal_pdf() -> Vec<u8> {
     let bodies = [

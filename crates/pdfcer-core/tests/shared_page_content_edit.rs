@@ -321,8 +321,8 @@ fn a_vector_transform_leaves_the_other_page_untransformed() {
         .transform_objects(
             0,
             &[0],
-            pdfcer_core::vector::Matrix::new(2.0, 0.0, 0.0, 2.0, 0.0, 0.0),
-            pdfcer_core::vector::TransformOptions::default(),
+            pdfcer_vector::Matrix::new(2.0, 0.0, 0.0, 2.0, 0.0, 0.0),
+            pdfcer_vector::TransformOptions::default(),
         )
         .expect("the transform succeeds");
     assert!(

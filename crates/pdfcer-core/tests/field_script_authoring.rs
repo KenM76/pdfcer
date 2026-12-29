@@ -39,11 +39,12 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, NewCheckBox, NewChoiceField, NewTextField};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::form_script::{
     self, AdvisoryHelper, CalcHelper, FormatHelper, ScriptClass, SimpleOp, Trigger,
 };
 use pdfcer_forms::forms;
+use pdfcer_forms::verbs::author_spec::{NewCheckBox, NewChoiceField, NewTextField};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
@@ -434,7 +435,7 @@ fn a_list_box_is_refused_and_a_combo_box_is_not() {
     // THE ONE WORTH READING TWICE. Both are `/Ch`; Acrobat offers the combo
     // box all three tabs and the list box none. The guess everyone makes is
     // that they behave the same.
-    let options = vec![pdfcer_core::edit::ChoiceOption::plain("One")];
+    let options = vec![pdfcer_forms::verbs::author_spec::ChoiceOption::plain("One")];
     let mut s = session();
     s.forms_mut()
         .add_choice_field(

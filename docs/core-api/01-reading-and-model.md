@@ -1910,7 +1910,8 @@ match tagged.report.source {
 There is no read-only search entry point. Text search is:
 
 ```rust
-use pdfcer_core::edit::{EditSession, TextSearchOptions};
+use pdfcer_core::edit::EditSession;
+use pdfcer_text_edit::search::TextSearchOptions;
 
 let mut session = EditSession::new(doc);                    // edit.rs (takes ownership)
 let opts = TextSearchOptions::default()                     // edit.rs
@@ -2430,7 +2431,7 @@ CAD-style measurement.
 
 ```rust
 use pdfcer_model::page_tree;
-use pdfcer_core::vector::{decompose_page, Matrix, PageObjects, VectorObject};
+use pdfcer_vector::{Matrix, PageObjects, VectorObject, decompose_page};
 
 let page = &page_tree::pages(&doc)?[0];
 // ★ Matrix::IDENTITY gives geometry in genuine PDF default user space.
@@ -2547,9 +2548,7 @@ alpha constants at the start of a group. Leaves previously read 1.0 regardless.
 ### 10.3 Hit-testing
 
 ```rust
-use pdfcer_core::vector::{hit_test_point, hit_test_point_all, hit_test_rect,
-                         hit_test_subpaths, hit_test_text_runs,
-                         subpath_bounds, MarqueeMode, Point, Bounds};
+use pdfcer_vector::{Bounds, MarqueeMode, Point, hit_test_point, hit_test_point_all, hit_test_rect, hit_test_subpaths, hit_test_text_runs, subpath_bounds};
 
 // ★ tolerance is PAGE space. Convert your screen pixels first.
 let tol = screen_px_tolerance / zoom;
@@ -2573,7 +2572,7 @@ cycling; never reimplement either.
 #### ★★★ For a click, use `hit_test_point_deep`. The others cannot see inside a form.
 
 ```rust
-use pdfcer_core::vector::{hit_test_point_deep, HitTarget};
+use pdfcer_vector::{HitTarget, hit_test_point_deep};
 
 match hit_test_point_deep(&model, at, tol).first() {              // hit.rs
     Some(HitTarget::Object(i)) => { /* model.objects[*i] -- editable */ }
@@ -2604,7 +2603,7 @@ which is a different thing from winning by default.
 #### Image transparency: the `_with` queries
 
 ```rust
-use pdfcer_core::vector::{hit_test_point_deep_with, DocumentImageAlpha};
+use pdfcer_vector::{DocumentImageAlpha, hit_test_point_deep_with};
 
 let alpha = DocumentImageAlpha::new(&view);   // keep it across clicks: it memoizes
 let hits = hit_test_point_deep_with(&model, at, tol, &alpha);
@@ -2638,7 +2637,7 @@ means invisible. Form XObjects keep their bbox test.
 #### ★★ For a MARQUEE, use `hit_test_rect_deep`. `hit_test_rect` is shallow.
 
 ```rust
-use pdfcer_core::vector::{hit_test_rect_deep, FormMarquee, HitTarget, MarqueeMode};
+use pdfcer_vector::{FormMarquee, HitTarget, MarqueeMode, hit_test_rect_deep};
 
 // Paint order, front-most LAST -- see the ordering note below.
 let picked: Vec<HitTarget> =
@@ -2686,8 +2685,8 @@ that will surprise it.
 #### The line picker also reaches inside forms, and its result says which list
 
 ```rust
-use pdfcer_core::vector::HitTarget;
-use pdfcer_core::vector::linepick::pick_line_in_page;
+use pdfcer_vector::HitTarget;
+use pdfcer_vector::linepick::pick_line_in_page;
 
 if let Some(line) = pick_line_in_page(&model, at, tol) {
     match line.target {
@@ -2802,14 +2801,13 @@ would be wrong.
 `MarqueeMode` — `hit.rs`: `Enclosed` | `Touched`.
 `FLATTEN_STEPS` = 16 — `hit.rs` (Bézier flattening for hit-testing).
 
-All of the above are re-exported flat at `pdfcer_core::vector::*`
+All of the above are at the crate root, `pdfcer_vector::*`
 (`vector/mod.rs`) — verified directly.
 
 ### 10.4 Snapping
 
 ```rust
-use pdfcer_core::vector::{snap_candidates, SnapConfig, SnapKind, SnapCandidate,
-                         AxisConstraint, constrained_second_point, measured_length};
+use pdfcer_vector::{AxisConstraint, SnapCandidate, SnapConfig, SnapKind, constrained_second_point, measured_length, snap_candidates};
 
 let cfg = SnapConfig::new(tol_in_page_units)      // snap.rs
     .with_intersections(true)                      // snap.rs — default FALSE, costs perf
@@ -2836,7 +2834,7 @@ Guards: `SNAP_FLATTEN_STEPS` 16, `MAX_NEIGHBOURHOOD_SEGMENTS` 256
 To include the page's markups:
 
 ```rust
-use pdfcer_core::vector::{snap_candidates_with_markups, SnapGeometry};
+use pdfcer_vector::{SnapGeometry, snap_candidates_with_markups};
 
 // Once per page, and again after any edit to the page's annotations.
 let markups: Vec<SnapGeometry> =
@@ -2874,7 +2872,7 @@ let cands = snap_candidates_with_markups(query_point, &cfg, Some(&model), &marku
 G324), a superset of `markup_snap_geometry`:
 
 ```rust
-use pdfcer_core::vector::{hidden_objects, snap_candidates_skipping, SnapGeometry, SnapSource};
+use pdfcer_vector::{SnapGeometry, SnapSource, hidden_objects, snap_candidates_skipping};
 
 // Once per page, and again after any edit to the page or a layer toggle.
 let model = session.page_objects(page_index)?;
@@ -2970,9 +2968,7 @@ Related: `centerline::page_candidates(&model)` (`centerline.rs`) and
 ### 10.5 Line picking (CAD measurement)
 
 ```rust
-use pdfcer_core::vector::linepick::{pick_line_in_page, pick_line, classify_two_lines,
-                                   measured_angle_degrees, ParallelPolicy,
-                                   PickedLine, TwoLineRelation};
+use pdfcer_vector::linepick::{ParallelPolicy, PickedLine, TwoLineRelation, classify_two_lines, measured_angle_degrees, pick_line, pick_line_in_page};
 
 let a: Option<PickedLine> = pick_line_in_page(&model, at, tol);   // linepick.rs
 let b = pick_line_in_page(&model, at2, tol);
@@ -2984,10 +2980,10 @@ match classify_two_lines(&a?, &b?, ParallelPolicy::default()) {    // linepick.r
 }
 ```
 
-**★ `linepick` is NOT re-exported at `pdfcer_core::vector::*`.** Verified
+**★ `linepick` is NOT re-exported at `pdfcer_vector::*`.** Verified
 against `vector/mod.rs`: there is no `pub use linepick::{…}` block,
 unlike `centerline`, `decompose`, `edit`, `geometry`, `hit` and `snap`.
-Reach it as `pdfcer_core::vector::linepick::…`. (`pub mod linepick;` is at
+Reach it as `pdfcer_vector::linepick::…`. (`pub mod linepick;` is at
 `vector/mod.rs`.) This is consistent with it being the newest module
 (2026-08-12) and is the kind of thing that may change — do not assume the
 flat path will keep failing, and do not assume it works.

@@ -6,13 +6,14 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use pdfcer_core::edit::{EditSession, ResizeOptions, ResizedAppearance};
+use pdfcer_core::edit::EditSession;
 use pdfcer_forms::annot_author::{Color, MarkupSpec};
 use pdfcer_model::document::Document;
 use pdfcer_model::graph::ObjectGraph as _;
 use pdfcer_model::object::{ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_model::writer::SaveOptions;
+use pdfcer_vector::annot_review::{ResizeOptions, ResizedAppearance};
 
 const PAGE: &str = "/Type /Page /Parent 2 0 R /MediaBox [0 0 400 400]";
 
