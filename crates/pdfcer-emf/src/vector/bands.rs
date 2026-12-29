@@ -232,6 +232,7 @@ fn parts(
             ctm,
             clip,
             bounds,
+            ..
         } => (
             brush,
             vector_geom::fill(path, *rule, *ctm),

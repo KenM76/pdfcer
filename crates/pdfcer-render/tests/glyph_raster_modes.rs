@@ -10,7 +10,7 @@ use pdfcer_render::{GlyphRaster, RenderOptions, RenderedPage, render_page_with_v
 /// axial shading pattern), `/SM` (a luminosity soft mask), `/BM` (Multiply)
 /// and `/K` (a knockout form showing text) in its resources. `group` is
 /// spliced into the page dictionary.
-fn page(content: &str, group: &str) -> (Document, Page) {
+pub(crate) fn page(content: &str, group: &str) -> (Document, Page) {
     let knock = "BT /F1 12 Tf 10 10 Td (knockout) Tj ET";
     let bodies = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
@@ -228,20 +228,17 @@ fn text_on_a_cmyk_blending_page_takes_the_exact_route() {
     );
 }
 
+/// A recording replays in the glyph mode it was recorded with.
 #[test]
-fn a_recorded_list_replays_the_exact_glyphs() {
+fn a_recorded_list_replays_in_its_recorded_mode() {
     let (doc, page) = page("BT /F1 14 Tf 10 150 Td (Recorded text) Tj ET", "");
-    let options = RenderOptions::default();
-    let list = pdfcer_render::record_page(&doc.view(), &page, 1.0, 0, &options).expect("records");
     let whole = page_tree::Rect::from_corners(0.0, 0.0, 300.0, 200.0);
-    let replayed = list.replay_region(list.key(), whole).expect("replays");
-    let exact = pdfcer_render::render_page_region(
-        &doc.view(),
-        &page,
-        1.0,
-        whole,
-        &options.with_glyph_raster(GlyphRaster::Exact),
-    )
-    .expect("renders");
-    assert!(replayed.pixmap.data() == exact.pixmap.data());
+    for mode in [GlyphRaster::Fast, GlyphRaster::Exact] {
+        let options = RenderOptions::default().with_glyph_raster(mode);
+        let list =
+            pdfcer_render::record_page(&doc.view(), &page, 1.0, 0, &options).expect("records");
+        let replayed = list.replay_region(list.key(), whole).expect("replays");
+        let direct = render(&doc, &page, 1.0, mode);
+        assert!(replayed.pixmap.data() == direct.pixmap.data(), "{mode:?}");
+    }
 }

@@ -49,7 +49,7 @@ file pdfcer-redact/src/lib.rs | 4278
 file pdfcer-redact/src/vector.rs | 1109
 file pdfcer-render/src/annot.rs | 1158
 file pdfcer-render/src/color.rs | 2475
-file pdfcer-render/src/display_list.rs | 2191
+file pdfcer-render/src/display_list.rs | 2174
 file pdfcer-render/src/font/mod.rs | 2001
 file pdfcer-render/src/gstate.rs | 817
 file pdfcer-render/src/image.rs | 3565
@@ -309,7 +309,6 @@ fn pdfcer-render/src/cmyk_paint.rs::paint_brush_coverage_into_cmyk | 104
 fn pdfcer-render/src/color.rs::resolve_icc_based | 84
 fn pdfcer-render/src/color.rs::to_rgb | 84
 fn pdfcer-render/src/display_list.rs::record_impl | 212
-fn pdfcer-render/src/display_list.rs::replay_ops | 88
 fn pdfcer-render/src/font/select.rs::candidate_names | 122
 fn pdfcer-render/src/font/webfont.rs::wrap_cff | 96
 fn pdfcer-render/src/image.rs::decode_sampled | 752

@@ -131,6 +131,7 @@ fn prepare(frame: &Frame<'_>, op: &Op, out: &mut Vec<Prepared>) -> Result<(), Gp
             ctm,
             clip,
             bounds,
+            ..
         } => {
             let ts = frame.to_region(*ctm);
             let e = frame.edges(path, *rule, ts, brush.anti_alias);
@@ -143,6 +144,7 @@ fn prepare(frame: &Frame<'_>, op: &Op, out: &mut Vec<Prepared>) -> Result<(), Gp
             ctm,
             clip,
             bounds,
+            ..
         } => {
             let ts = frame.to_region(*ctm);
             let e = match device_clip::stroke_outline(path, stroke, ts) {

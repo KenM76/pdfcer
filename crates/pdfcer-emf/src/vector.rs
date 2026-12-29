@@ -430,6 +430,7 @@ fn region_op(
     let rgba = [q(rgb[0], p0), q(rgb[1], p1), q(rgb[2], p2), 255];
     let (path, bounds) = vector_geom::path_of(&r.contours)?;
     Some(Op::Fill {
+        glyph: None,
         path: Arc::new(path),
         brush: BrushSpec {
             brush: Brush::Solid { rgba },

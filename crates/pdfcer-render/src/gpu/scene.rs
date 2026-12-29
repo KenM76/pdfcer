@@ -101,6 +101,12 @@ impl DisplayList {
     /// This list packed to draw `region` on the graphics card, byte for
     /// byte the raster [`Self::replay_region`] returns (decision 223).
     ///
+    /// Glyphs are drawn from their outlines, as an
+    /// [`GlyphRaster::Exact`](crate::GlyphRaster) recording replays them: a
+    /// list recorded under `Fast` replays its glyphs from coverage masks on
+    /// the CPU, so record with `Exact` where the CPU fallback must match the
+    /// card byte for byte.
+    ///
     /// Solid, image and shading fills and strokes, clips and glyph outlines
     /// are drawn there; a page needing anything else is refused with the reason, for
     /// the host to replay on the CPU.

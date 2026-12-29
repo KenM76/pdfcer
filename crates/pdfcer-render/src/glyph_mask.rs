@@ -69,7 +69,88 @@ thread_local! {
     static CACHE: RefCell<Cache> = RefCell::new(Cache::default());
 }
 
+/// A glyph a cache recording drew under [`GlyphRaster::Fast`]: replay
+/// stamps it from the same mask cache a direct render uses
+/// (`Op::Fill::glyph`).
+///
+/// Holds the face, so the cache identity its masks are keyed on stays
+/// unique for as long as the recording lives.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct GlyphStamp {
+    face: FontData,
+    gid: u32,
+    /// Glyph space to page-device space at the recording's scale.
+    device: Mat64,
+}
+
+impl std::fmt::Debug for GlyphStamp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GlyphStamp")
+            .field("face", &self.face.cache_identity())
+            .field("gid", &self.gid)
+            .field("device", &self.device)
+            .finish()
+    }
+}
+
+impl GlyphStamp {
+    /// Composites the glyph into `px`, whose top-left is page-device
+    /// `origin`, at the same pixels a direct Fast render of that region
+    /// gives it. `false` when a direct render would fill the outline; the
+    /// caller then fills the recorded path.
+    pub(crate) fn replay(
+        &self,
+        brush: &BrushSpec,
+        px: &mut Pixmap,
+        clip: Option<&Mask>,
+        origin: (f32, f32),
+    ) -> bool {
+        let mut device = self.device;
+        device.tx -= f64::from(origin.0);
+        device.ty -= f64::from(origin.1);
+        let row0 = i64::from(crate::device_clip::row_origin());
+        let outline = || {
+            let program = self.face.program().ok()?;
+            self.face
+                .outline(&program, self.gid, &mut Diagnostics::default())
+        };
+        stamp(
+            px,
+            (&self.face, self.gid, device),
+            brush,
+            clip,
+            row0,
+            outline,
+        )
+    }
+}
+
 impl Glyph<'_> {
+    /// The stamp a cache recording keeps for this glyph, when `canvas`
+    /// records them and `mode` would stamp it in a direct render.
+    pub(crate) fn stamp(
+        &self,
+        canvas: &Canvas<'_>,
+        gs: &GraphicsState,
+        mode: GlyphRaster,
+    ) -> Option<std::sync::Arc<GlyphStamp>> {
+        if !canvas.caching() || !stamps(gs, mode) {
+            return None;
+        }
+        Some(std::sync::Arc::new(GlyphStamp {
+            face: self.0.clone(),
+            gid: self.2,
+            device: self.device(gs),
+        }))
+    }
+
+    fn device(&self, gs: &GraphicsState) -> Mat64 {
+        gs.text
+            .glyph_to_user(self.3, self.1.upem())
+            .post_concat(gs.ctm64)
+    }
+
     /// Composites the glyph, filled with `brush` under `clip`, from its
     /// cached mask when `mode` is [`GlyphRaster::Fast`]. `false` when the
     /// paint is not one a mask reproduces (not a plain solid source-over
@@ -85,54 +166,62 @@ impl Glyph<'_> {
         mode: GlyphRaster,
         diag: &mut Diagnostics,
     ) -> bool {
-        let plain_fill = !gs.text.strokes() && !gs.text.clips();
-        if mode != GlyphRaster::Fast || !plain_fill || gs.soft_mask.is_some() {
+        if !stamps(gs, mode) {
             return false;
         }
-        let device = gs
-            .text
-            .glyph_to_user(self.3, self.1.upem())
-            .post_concat(gs.ctm64);
-        paint(self, device, brush, clip, canvas, diag)
+        let Canvas::Paint(px) = canvas else {
+            return false;
+        };
+        if crate::device_clip::row_origin() != 0 {
+            return false;
+        }
+        // Already drawn once and counted by the caller.
+        let outline = || self.0.outline(self.1, self.2, &mut Diagnostics::default());
+        let glyph = (self.0, self.2, self.device(gs));
+        let stamped = stamp(px, glyph, brush, clip.coverage(), 0, outline);
+        diag.glyphs_from_mask_cache += usize::from(stamped);
+        stamped
     }
 }
 
-fn paint(
-    glyph: &Glyph<'_>,
-    device: Mat64,
+/// Whether `mode` stamps a glyph shown under `gs`: plain fill, no soft mask.
+fn stamps(gs: &GraphicsState, mode: GlyphRaster) -> bool {
+    mode == GlyphRaster::Fast && !gs.text.strokes() && !gs.text.clips() && gs.soft_mask.is_none()
+}
+
+/// Composites glyph `(face, gid, device)` from its cached mask into `px`,
+/// whose row 0 is device row `row0`. `outline` is the glyph-space outline,
+/// asked for only on a cache miss.
+fn stamp(
+    px: &mut Pixmap,
+    (face, gid, device): (&FontData, u32, Mat64),
     brush: &BrushSpec,
-    clip: ClipRef<'_>,
-    canvas: &mut Canvas<'_>,
-    diag: &mut Diagnostics,
+    clip: Option<&Mask>,
+    row0: i64,
+    outline: impl FnOnce() -> Option<tiny_skia::Path>,
 ) -> bool {
-    let Canvas::Paint(px) = canvas else {
-        return false;
-    };
     let Brush::Solid { rgba } = brush.brush else {
         return false;
     };
-    let clip = clip.coverage();
     if brush.blend != BlendMode::SourceOver
-        || crate::device_clip::row_origin() != 0
         || clip.is_some_and(|m| m.width() != px.width() || m.height() != px.height())
     {
         return false;
     }
-    let Some((key, base)) = key_of(glyph, device, brush.anti_alias) else {
+    let Some((key, base)) = key_of(face, gid, device, brush.anti_alias) else {
         return false;
     };
-    let Some(mask) = lookup(key, glyph) else {
+    let Some(mask) = lookup(key, face, outline) else {
         return false;
     };
-    let at = (base.0 + mask.origin.0, base.1 + mask.origin.1);
+    let at = (base.0 + mask.origin.0, base.1 + mask.origin.1 - row0);
     composite(px, &mask, at, rgba, clip);
-    diag.glyphs_from_mask_cache += 1;
     true
 }
 
 /// The cache key and the whole-pixel device origin the mask is placed at.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // bounded above
-fn key_of(glyph: &Glyph<'_>, d: Mat64, anti_alias: bool) -> Option<(Key, (i64, i64))> {
+fn key_of(face: &FontData, gid: u32, d: Mat64, anti_alias: bool) -> Option<(Key, (i64, i64))> {
     let all = [d.sx, d.ky, d.kx, d.sy, d.tx, d.ty];
     if !all.iter().all(|v| v.is_finite()) || d.tx.abs() > MAX_OFFSET || d.ty.abs() > MAX_OFFSET {
         return None;
@@ -145,8 +234,8 @@ fn key_of(glyph: &Glyph<'_>, d: Mat64, anti_alias: bool) -> Option<(Key, (i64, i
     let ((bx, px), (by, py)) = (split(d.tx), split(d.ty));
     let linear = [d.sx, d.ky, d.kx, d.sy].map(|v| (v as f32).to_bits());
     let key = Key {
-        face: glyph.0.cache_identity(),
-        gid: glyph.2,
+        face: face.cache_identity(),
+        gid,
         linear,
         phase: (px, py),
         anti_alias,
@@ -154,11 +243,15 @@ fn key_of(glyph: &Glyph<'_>, d: Mat64, anti_alias: bool) -> Option<(Key, (i64, i
     Some((key, (bx, by)))
 }
 
-fn lookup(key: Key, glyph: &Glyph<'_>) -> Option<Rc<GlyphMask>> {
+fn lookup(
+    key: Key,
+    face: &FontData,
+    outline: impl FnOnce() -> Option<tiny_skia::Path>,
+) -> Option<Rc<GlyphMask>> {
     if let Some(hit) = CACHE.with_borrow(|c| c.masks.get(&key).cloned()) {
         return Some(hit);
     }
-    let mask = Rc::new(rasterise(key, glyph)?);
+    let mask = Rc::new(rasterise(key, &outline()?, face)?);
     let cost = mask.data.len() + OVERHEAD;
     CACHE.with_borrow_mut(|c| {
         while c.bytes + cost > BUDGET {
@@ -177,10 +270,7 @@ fn lookup(key: Key, glyph: &Glyph<'_>) -> Option<Rc<GlyphMask>> {
 
 /// The glyph's coverage at the key's linear part and phase.
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // bounded by MAX_SIDE
-fn rasterise(key: Key, glyph: &Glyph<'_>) -> Option<GlyphMask> {
-    // The caller already drew this outline and counted its diagnostics.
-    let mut counted = Diagnostics::default();
-    let outline = glyph.0.outline(glyph.1, glyph.2, &mut counted)?;
+fn rasterise(key: Key, outline: &tiny_skia::Path, face: &FontData) -> Option<GlyphMask> {
     let [sx, ky, kx, sy] = key.linear.map(f32::from_bits);
     let quarter = |p: u8| f32::from(p) / PHASES as f32;
     let ts = Transform::from_row(sx, ky, kx, sy, quarter(key.phase.0), quarter(key.phase.1));
@@ -213,12 +303,12 @@ fn rasterise(key: Key, glyph: &Glyph<'_>) -> Option<GlyphMask> {
     }
     let mut mask = Mask::new(w as u32, h as u32)?;
     let ts = ts.post_translate(-(origin.0 as f32), -(origin.1 as f32));
-    mask.fill_path(&outline, FillRule::Winding, key.anti_alias, ts);
+    mask.fill_path(outline, FillRule::Winding, key.anti_alias, ts);
     Some(GlyphMask {
         origin,
         width: w as usize,
         data: mask.data().into(),
-        _face: glyph.0.cache_guard(),
+        _face: face.cache_guard(),
     })
 }
 

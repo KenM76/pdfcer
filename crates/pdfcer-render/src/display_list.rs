@@ -148,10 +148,13 @@ use tiny_skia::{FillRule, Mask, Path, Pixmap, Stroke, Transform};
 
 use crate::canvas::{Brush, BrushSpec, Canvas, LayerPaint};
 use crate::font::RenderOptions;
+#[doc(hidden)]
+pub use crate::glyph_mask::GlyphStamp;
 use crate::interpret::Diagnostics;
 use crate::{RenderError, RenderedPage};
 use pdfcer_image_codec::peak::DecodeLimits;
 
+mod layer_op;
 pub(crate) mod shading_op;
 pub use shading_op::{ShadingArea, ShadingOp};
 
@@ -263,6 +266,11 @@ pub enum Op {
         /// `None` means "bounds not computable" — a degenerate or
         /// non-finite transform — and such an op is **never culled**.
         bounds: Option<DeviceBounds>,
+        /// Set on a glyph a cache recording drew under
+        /// [`crate::GlyphRaster::Fast`]: replay stamps it from the glyph
+        /// mask cache, as a direct render does, and fills `path` only
+        /// where a direct render would. Writers ignore it.
+        glyph: Option<Arc<GlyphStamp>>,
     },
     /// Stroke a finished path.
     Stroke {
@@ -1334,18 +1342,20 @@ pub fn replay_ops(
                 ctm,
                 clip,
                 bounds,
+                glyph,
             } => {
                 if bounds.is_some_and(|b| !b.intersects(region)) {
                     continue;
                 }
                 let mask = masks.mask_for(*clip);
-                pixmap.fill_path_fit(
-                    path,
-                    &brush.to_paint(),
-                    *rule,
-                    masks.to_region(*ctm),
-                    mask.as_deref(),
-                );
+                let clip = mask.as_deref();
+                if !glyph
+                    .as_ref()
+                    .is_some_and(|g| g.replay(brush, pixmap, clip, masks.origin()))
+                {
+                    let ts = masks.to_region(*ctm);
+                    pixmap.fill_path_fit(path, &brush.to_paint(), *rule, ts, clip);
+                }
             }
             Op::Stroke {
                 path,
@@ -1375,35 +1385,7 @@ pub fn replay_ops(
             }
             Op::Layer {
                 paint, ops, mask, ..
-            } => {
-                // Same size as the destination and TRANSPARENT to start —
-                // §11.4.7's isolated backdrop, and the same buffer
-                // `Canvas::layer` allocates in paint mode.
-                let Some(mut buf) = Pixmap::new(pixmap.width(), pixmap.height()) else {
-                    continue;
-                };
-                replay_ops(ops, &mut buf, masks, region);
-                // A soft mask on the group's RESULT (§11.4.5), the way
-                // `Canvas::group` applies it in paint mode. Only an export
-                // recording ever carries one; see `Op::Layer::mask`.
-                if let Some(mask) = mask {
-                    crate::canvas::apply_mask(&mut buf, mask);
-                }
-                pixmap.draw_pixmap(
-                    0,
-                    0,
-                    buf.as_ref(),
-                    &tiny_skia::PixmapPaint {
-                        opacity: paint.opacity.clamp(0.0, 1.0),
-                        blend_mode: paint.blend,
-                        quality: tiny_skia::FilterQuality::Nearest,
-                    },
-                    Transform::identity(),
-                    // No mask: the contents were already clipped while
-                    // being drawn.
-                    None,
-                );
-            }
+            } => layer_op::replay(paint, ops, mask.as_ref(), pixmap, masks, region),
         }
     }
 }
@@ -2038,6 +2020,7 @@ impl RecorderState {
                 right: fx + fw,
                 bottom: fy + fh,
             }),
+            glyph: None,
             path: Arc::new(path),
             brush: BrushSpec::raster(texels, Transform::from_translate(fx, fy)),
             rule: FillRule::Winding,
@@ -2205,6 +2188,7 @@ mod tests {
     fn unit_fill() -> Op {
         let rect = SkRect::from_ltrb(0.0, 0.0, 1.0, 1.0).expect("unit rect");
         Op::Fill {
+            glyph: None,
             path: Arc::new(PathBuilder::from_rect(rect)),
             brush: BrushSpec {
                 brush: Brush::Solid {
@@ -2267,6 +2251,7 @@ mod tests {
     fn image_fill(texels: &Arc<Pixmap>) -> Op {
         let rect = SkRect::from_ltrb(0.0, 0.0, 1.0, 1.0).expect("unit rect");
         Op::Fill {
+            glyph: None,
             path: Arc::new(PathBuilder::from_rect(rect)),
             brush: BrushSpec::raster(Arc::clone(texels), Transform::identity()),
             rule: FillRule::Winding,
