@@ -5886,8 +5886,9 @@ you are writing that yourself.
   encrypted in an otherwise unencrypted document"*, and the intuitive guard
   is *"wrong silently: the `/Filter` chain runs, produces bytes, and those
   bytes are garbage that looks like a successful extraction."* Check
-  `AttachmentNotes::may_be_encrypted`. pdfcer-core does not decrypt on this
-  path.
+  `AttachmentNotes::may_be_encrypted`. A stream still encrypted (the
+  document was opened without its key) is refused: `Attachment::locked` is
+  `true` and extraction returns `AttachmentError::Locked`.
 - **T-12.5 `extract_attachment`'s `view` must come from the same document
   the listing came from.** `attachments.rs`: a mismatch usually
   errors but *could* silently return another document's bytes at a colliding
@@ -6095,8 +6096,9 @@ Ranked by how expensive they are to find from the outside.
 14. **`apply_view_usage` on a print path violates §8.11.4.5 (T-12.8)**, and
     **`LayerVisibility` replaces rather than merges (T-12.9)** — where
     `None` and `Some(empty)` mean different things.
-15. **Attachment encryption is silently invisible (T-12.4)** — the decode
-    "succeeds" and returns garbage. Check `may_be_encrypted`.
+15. **Attachment encryption (T-12.4)** — check `may_be_encrypted`; a
+    still-encrypted stream reports `Attachment::locked` and extraction
+    returns `AttachmentError::Locked`.
 16. **Annotations carry no `/Dest`/`/A` (T-12.1)**, and **there is no XMP,
     `/Producer` or page-label reader (§12.6)**. Discover these before you
     scope a viewer, not during it.

@@ -501,9 +501,10 @@ pub struct AttachmentNotes {
     /// wrong **silently**: the `/Filter` chain runs, produces bytes, and
     /// those bytes are garbage that looks like a successful extraction.
     ///
-    /// `pdfcer-core` does not implement decryption on this path yet, so the
-    /// only honest thing this module can do is say when the question
-    /// applies. It is set from the presence of `/Encrypt` alone, which is
+    /// An embedded file whose bytes are still encrypted is refused, never
+    /// decoded: see [`Attachment::locked`] and [`AttachmentError::Locked`].
+    /// This flag is the wider warning, set from the presence of `/Encrypt`
+    /// alone, which is
     /// cheap and deliberately over-broad: a document with `/Encrypt` and
     /// only `/StrF` set may well have plaintext attachments, and this flag
     /// will still be `true`. Over-warning is the correct error here.
