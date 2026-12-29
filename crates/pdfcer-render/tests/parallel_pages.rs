@@ -386,6 +386,44 @@ fn a_panicking_job_surfaces_on_the_caller_in_its_turn() {
     }
 }
 
+/// A job that catches its own panic on a worker, under a hook that asks
+/// whether to withhold the message, runs once more on the caller: the last
+/// run of that job is the caller's, at every thread count.
+#[test]
+fn a_job_whose_panic_message_was_withheld_runs_again_on_the_caller() {
+    static HOOK: std::sync::Once = std::sync::Once::new();
+    HOOK.call_once(|| {
+        let earlier = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if !parallel::withhold_panic_on_worker() {
+                earlier(info);
+            }
+        }));
+    });
+    for threads in [1, 4] {
+        let caller = std::thread::current().id();
+        let runs = Mutex::new(Vec::new());
+        let results = parallel::in_order(
+            threads,
+            8,
+            |i| {
+                if i != 5 {
+                    return i;
+                }
+                let me = std::thread::current().id();
+                runs.lock().expect("lock").push(me);
+                let caught = std::panic::catch_unwind(|| {
+                    assert!(std::thread::current().id() == caller, "caught by this test");
+                });
+                if caught.is_ok() { 50 } else { 51 }
+            },
+            |results| results.collect::<Vec<_>>(),
+        );
+        assert_eq!(results, [0, 1, 2, 3, 4, 50, 6, 7], "threads={threads}");
+        assert_eq!(runs.lock().expect("lock").last(), Some(&caller));
+    }
+}
+
 #[cfg(feature = "parallel")]
 #[test]
 fn with_the_feature_on_jobs_run_on_worker_threads() {

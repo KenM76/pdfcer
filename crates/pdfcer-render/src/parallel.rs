@@ -22,7 +22,8 @@
 //!   its result is discarded.
 //! - **Panics.** A job that panics on a worker is run again on the calling
 //!   thread when its result is asked for, so the panic surfaces where a
-//!   serial run raises it.
+//!   serial run raises it. So is a job that caught its own panic, when the
+//!   process's panic hook asked [`withhold_panic_on_worker`].
 //! - **Stack.** Each worker has [`WORKER_STACK_BYTES`] of stack. A worker
 //!   that cannot be spawned is done without; with none, the run is serial.
 
@@ -60,10 +61,29 @@ pub fn worker_count(threads: usize, jobs: usize) -> usize {
     }
 }
 
-/// Whether the calling thread is a worker spawned by [`in_order`].
+/// For a panic hook: whether to keep this panic's message off stderr.
 ///
-/// A shell's panic hook reads this to keep a worker's panic message off
-/// stderr until the job is repeated in order on the calling thread. Always
+/// `true` on a worker spawned by [`in_order`], and the worker's current job
+/// is then run again on the calling thread when its result is asked for, so
+/// a hook that prints only when this returns `false` prints each message
+/// once, where a serial run prints it. Always `false` on any other thread,
+/// without the `parallel` feature and on `wasm32`.
+pub fn withhold_panic_on_worker() -> bool {
+    #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+    {
+        let worker = pool::ON_WORKER.with(std::cell::Cell::get);
+        if worker {
+            pool::WITHHELD.with(|flag| flag.set(true));
+        }
+        worker
+    }
+    #[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+    {
+        false
+    }
+}
+
+/// Whether the calling thread is a worker spawned by [`in_order`]. Always
 /// `false` without the `parallel` feature and on `wasm32`.
 #[must_use]
 pub fn on_worker_thread() -> bool {
@@ -204,6 +224,8 @@ mod pool {
 
     thread_local! {
         pub(super) static ON_WORKER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// A panic message was withheld on this worker during its current job.
+        pub(super) static WITHHELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     type Outcome<R> = Result<R, Box<dyn Any + Send>>;
@@ -254,8 +276,14 @@ mod pool {
         fn work_loop(&self, work: &(dyn Fn(usize) -> R + Sync)) {
             ON_WORKER.with(|flag| flag.set(true));
             while let Some(index) = self.claim() {
+                WITHHELD.with(|flag| flag.set(false));
                 let outcome =
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(index)));
+                // A panic the job caught itself: run it again in its turn.
+                let outcome = match outcome {
+                    Ok(_) if WITHHELD.with(std::cell::Cell::get) => Err(Box::new(()) as _),
+                    other => other,
+                };
                 self.lock().done.insert(index, outcome);
                 self.ready.notify_all();
             }
