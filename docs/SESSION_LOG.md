@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2042nd filing) — `Pass 966.7` SHIPPED (merge `869aee88`); `966.8` filed OPEN; 2041st filing pushed
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- Housekeeping: the 2041st filing (`9bdd75bb`) and merge `19c47f92` are pushed and CI passed; "not pushed" wording corrected in the `ROADMAP.md` head and `NEXT_SESSION.md`. The owed visual check is done: `multi-column.pdf` at scale 2, 0.12% of pixels changed, max delta 64; Ken: "the only difference I see is on the h and it is extremely slight. I can't tell you which one looks better." Fast stays the default.
+- `966.7` (commits `d59bbf1012331ffdea9e4ac60737b58daded1d23`, `8e246f727d869a11c9da09f8b15afa733c37c82d`, `94afa57f420c608f0ae79bf15cb16a5681d53f28`, `4d2c9645a8cf6c09ffc84bda339d3c5b81810a48`): replay stamps Fast glyphs from the mask cache (`Op::Fill` gained pub `glyph: Option<Arc<GlyphStamp>>`, source-breaking for an outside constructor). Exact replay A/B: 426 fixtures, 415 pages x 4 pans, all hashes identical; Fast replay vs Fast direct 0 of 217.8 million pixels differ; tile grids and bands byte-identical. 66-line page, 30 pans: 33.5 -> 4.6 ms per pan at 1600 px, 81 -> 24 ms at 4000 px. Unreleased, not pushed; release 0.206.0 about to be cut.
+- **Corrected premise:** GUI pan/zoom does not go through replay (it renders directly, Fast since `966.5`); beneficiaries are CLI poster tiling and CPU replay.
+- `966.8` filed OPEN: exact direct vs exact replay not always byte-identical at fractional region origins (300 dpi: one tile, 3 bytes on one row); predates `966.7`. Next free Pass `966.9`, decision `239`.
+- Edited: `ROADMAP.md` (Shipped entry, Next up head, `966.8` bullet, `966.5` header and Owed), `FEATURES.md` ("Glyph raster mode" row; Planned `966.7` row replaced by `966.8`), `NEXT_SESSION.md`, this log.
+
 ## 2026-12-28 (2041st filing) — `Pass 966.5` + `966.6` SHIPPED (merge `19c47f92`); decision 238; `966.7` filed OPEN
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
