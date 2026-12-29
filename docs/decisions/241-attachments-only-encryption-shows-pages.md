@@ -33,3 +33,8 @@ attachments? Operator, verbatim: "Yes it should show its pages."
 save and every edit verb of a keyless open is refused (`WriteError::EncryptionKeyUnavailable`,
 `EncryptedRefusal::KeyUnavailable`); no "provably safe" save exists. Whether a keyless incremental save could be
 allowed is operator question `(cm)`, default keep refusing. See ROADMAP Shipped, `Pass 971.0`.
+
+## Amendment 2026-12-29 (2054th filing): point 5 is lifted where safe
+
+Operator question `(cm)` ANSWERED; see `243-keyless-save-where-safe.md`. The flat refusal described above is replaced
+by decision 243's terms (`Pass 974.0` IN FLIGHT). Points 1-4 stand.

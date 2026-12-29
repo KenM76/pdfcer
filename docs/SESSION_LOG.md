@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2054th filing) — `Pass 973.0` SHIPPED (squash `f032aa602`, `p976`); `(cm)` ANSWERED, decision 243; `Pass 974.0` in flight; `Pass 975.0` opened
+
+**Filed (engineer-reported; no shell: git, CI and backup state not checked):**
+- **`Pass 973.0`** (pure re-export facades deleted from `pdfcer-core`): squash merge `f032aa60244217808307555c799edd2835829f42` (branch `p976`; its three source commits are branch-only, squashed because the first did not build alone, so they are not cited as main commits) and follow-up `723cb16d729cc9ffe42bd4580324c01367f9d232` (`pdfcer-function` `interpolate` and `clip` to their own module; no behaviour change). Modules `vector`, `pageops`, `formclip` and 195 `edit` re-exports deleted (302 public names to 107); nine listed names stay (each is in a public signature of a core-owned type); one X166 destination was wrong (`pageops::region` is `pdfcer_region`). Core 9,433 to 9,184 production lines (worker's count); ceiling 4,678 to 4,541. Full entry in ROADMAP Shipped.
+- **Verification:** worker CLI A/B 5,100 cases / 166 fixtures, 0 mismatches. Engineer on `f032aa60`: render A/B 426 files / 467 pages, 0 differing; workspace 12,303 passed / 0 failed / 38 ignored; clippy, adapter clippy, fuzz check, rustdoc, rustfmt, wasm32 check clean; 0 GUI or network crates under core and render; gates green except the structure gate (`function.rs` 3,292 to 3,293, a collision with `970.4`'s one line), fixed by `723cb16d`. **The full workspace sweep was NOT re-run after `723cb16d`.**
+- **GUI:** note `X193` sent; read-only check of the GUI source found no use of a removed path.
+- **Operator question `(cm)` ANSWERED, decision 243.** Ken: "Re: no password saves. How are these normally handled by other editors? Seems like a pointless limitation." The engineer reads this as a ruling to lift the keyless-save refusal where saving is safe (a reading, not a quoted instruction). The claim made to Ken that Acrobat edits and saves such files freely was from general knowledge and is UNVERIFIED. **`Pass 974.0` IN FLIGHT** (branch `p978`, base `f032aa60`); decision 241 point 5 amended.
+- **`Pass 975.0` OPENED:** further pure or mostly re-export modules in core (pure `compare`, `deskew`, `export`, `layers`, `preflight`, `text_edit`; mostly `optimize`, `xcut`, `stamp_file`, `prepress`; single `edit::is_group_form`); waits on a GUI destination note and reply.
+- `FEATURES.md`: no new row; the Planned encryption row's keyless-save clause now cites decision 243 and `Pass 974.0`.
+
+**Still in flight:** `972.0` (`p977`, multi-core), `974.0` (`p978`). **For next session:** merge both; no release until the arena arc is done; next release `0.207.0` writes the `pdfcer2` slot. Next free: Pass `976.0`, decision `244`, question `(cn)`; next filing 2055th.
+
 ## 2026-12-29 (2053rd filing) — `Pass 970.4` SHIPPED (merge `e00c364f2`, `p973`); `Pass 973.0` opened; `Pass 972.0` in flight
 
 **Filed (engineer-reported; no shell: git, CI and backup state not checked):**
