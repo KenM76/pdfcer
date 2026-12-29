@@ -4,6 +4,10 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2048th filing) — operator question `(ck)` ANSWERED; decision 240 (CJK fonts and CMaps); `Pass 970.9` unblocked
+
+**Filed (docs only, no code commit; no shell, git/CI/backup not checked):** operator ruling answering `(ck)`. Engineer proposed bundling the predefined CMaps, using a system CJK font, and offering Noto CJK as an optional download; operator approved, adding that the CJK fonts go in a separate build for benchmark measurement (not the regular download), named generically "benchmark-testing" rather than after pdf-arena. **Decision 240** minted (`docs/decisions/240-cjk-fonts-and-predefined-cmaps.md`, ARCHITECTURE §12 line). `Pass 970.9` stays OPEN in *Next up*, now unblocked, scope recorded. Licences (CMaps BSD-3-Clause, Noto OFL 1.1) are believed, unverified: check `LEGAL.md` §6.1 and log in `PRIOR_ART.md` before shipping. Engineer note: any benchmark pin request must say the measured build bundles CJK fonts; sending one needs a fresh go-ahead. `(ck)` marked ANSWERED in ROADMAP (open-questions list, `970.x` arc, `970.9`), `FEATURES.md` Planned CJK row (pointer only, no boxes), `NEXT_SESSION.md`. Ceiling stays `(ck)`; next free decision `241`, question `(cl)`.
+
 ## 2026-12-29 (2047th filing) — `Pass 970.1` fonts + `970.3` conformance SHIPPED (merge `123bde9a1`); decision 239; `970.0` re-run clean
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**

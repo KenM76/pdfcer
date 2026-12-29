@@ -1037,7 +1037,7 @@ the model or verb exists and only the named shell is missing. The
 | [ ] | — | [ ] | — | Non-Latin UI font coverage. |
 | [ ] | — | [ ] | ? | Autosave and crash recovery, then true in-place save. |
 | [ ] | [ ] | — | — | Release and distribution channel. |
-| [ ] | [ ] | [ ] | ? | **Non-embedded CJK fonts draw** — bundle the predefined CJK CMaps and substitute a face per ordering, disclosed. `Pass 649.0` (`X014`), `Pass 970.9` (six arena PDFs); licence check required, operator question `(ck)`. <!-- xc: none "renderer and reader conformance, no ObjectKind" --> |
+| [ ] | [ ] | [ ] | ? | **Non-embedded CJK fonts draw** — bundle the predefined CJK CMaps and substitute a face per ordering, disclosed. `Pass 649.0` (`X014`), `Pass 970.9` (six arena PDFs); licence check required; `(ck)` ANSWERED, decision 240. <!-- xc: none "renderer and reader conformance, no ObjectKind" --> |
 | [ ] | [ ] | [ ] | ? | **Dynamic XFA text outside WinAnsi** — drawn through an embedded Unicode-capable face. Rides `Pass 647.4` (`X014`); licence check required. |
 | [ ] | [ ] | [ ] | ? | **Knockout for text render modes 2/6 and for `B` under a soft mask** — the `Pass 962.3` knockout covers translucent/blended `B`/`b` only. | <!-- xc: none "rendering fidelity" -->
 | [ ] | [ ] | [ ] | ? | **Spell check** in form text fields and comments — underline, suggestions, per-language dictionaries. `Pass 649.1` (`X014`); licence check required. |
