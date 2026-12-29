@@ -483,7 +483,7 @@ pub(crate) fn cmd_render_page(
         );
     }
 
-    let pages = match pdfcer_model::page_tree::pages(&doc) {
+    let pages = match crate::damaged::render_pages(input, &doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
@@ -1742,7 +1742,7 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
             return exit_code_for_doc(&err);
         }
     };
-    let pages = match pdfcer_model::page_tree::pages(&doc) {
+    let pages = match crate::damaged::render_pages(input, &doc) {
         Ok(pages) => pages,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());

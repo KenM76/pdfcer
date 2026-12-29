@@ -1,0 +1,298 @@
+//! A read-side page-tree walk that skips a damaged kid instead of failing
+//! the whole document (`Pass 970.0`).
+//!
+//! The strict walk ([`super::pages_in`]) refuses a tree with one bad
+//! `Kids` element; every other reader shows the rest of the pages. This
+//! walk runs the same code, records each kid it skipped as a
+//! [`PageTreeRepair`], and returns the rest. The depth and page-count
+//! guards still end the walk with an error. Nothing here is written back:
+//! editing verbs keep using the strict walks, so a save never acts on a
+//! page list that leaves pages out.
+
+use std::fmt;
+
+use super::{Inherited, Page, PageTreeError, Walk, is_pages_node, resolve_page, walk};
+use crate::graph::ObjectGraph;
+use crate::object::ObjId;
+
+/// One thing [`pages_tolerant`] did that the strict walk would have
+/// refused. An inference about a damaged file, to be disclosed.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum PageTreeRepair {
+    /// A `Kids` element was left out; the pages around it are kept.
+    KidSkipped {
+        /// The kid's reference, or `None` for a direct (non-reference)
+        /// element.
+        kid: Option<ObjId>,
+        /// Why the strict walk would have failed on it.
+        error: PageTreeError,
+    },
+    /// The catalog's `/Pages` is a page, not a page tree node (Table 29);
+    /// it was read as a one-page tree.
+    RootIsPage {
+        /// The root's object, when the catalog referenced it.
+        root: Option<ObjId>,
+    },
+}
+
+impl fmt::Display for PageTreeRepair {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::KidSkipped {
+                kid: Some(id),
+                error,
+            } => {
+                write!(f, "page tree kid {id} skipped: {error}")
+            }
+            Self::KidSkipped { kid: None, error } => {
+                write!(f, "direct page tree kid skipped: {error}")
+            }
+            Self::RootIsPage { .. } => {
+                f.write_str("catalog /Pages is a page, not a page tree node; read as one page")
+            }
+        }
+    }
+}
+
+/// What [`pages_tolerant`] returns.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct TolerantPages {
+    /// The pages that resolved, in document order.
+    pub pages: Vec<Page>,
+    /// What was skipped or read leniently, in walk order. Empty when the
+    /// strict walk would have returned the same pages.
+    pub repairs: Vec<PageTreeRepair>,
+}
+
+/// Walk the page tree like [`super::pages_in`], but skip a kid that is not
+/// a dictionary, is not a reference, revisits a node (a cycle), or is a
+/// leaf whose attributes do not resolve, and read a root that is a page as
+/// a one-page tree.
+///
+/// Read-side only: for rendering and inspection. Every skip is listed in
+/// [`TolerantPages::repairs`]; a caller that shows pages must say so.
+///
+/// # Errors
+///
+/// [`PageTreeError::NoPageTreeRoot`] when the catalog has no usable
+/// `/Pages`; [`PageTreeError::TooDeep`] and [`PageTreeError::TooManyPages`]
+/// (the guards are not relaxed); a root page whose own attributes do not
+/// resolve.
+pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPages, PageTreeError> {
+    let catalog = graph.catalog_dict().ok_or(PageTreeError::NoPageTreeRoot)?;
+    let root_ref = catalog.get(b"Pages").ok_or(PageTreeError::NoPageTreeRoot)?;
+    let root = graph
+        .resolve(root_ref)
+        .as_dict()
+        .ok_or(PageTreeError::NoPageTreeRoot)?;
+    let root_id = root_ref.as_reference();
+    let mut repairs = Vec::new();
+    if !is_pages_node(graph, root) {
+        let id = root_id.unwrap_or(ObjId::new(0, 0));
+        let page = resolve_page(graph, id, root, &Inherited::default())?;
+        repairs.push(PageTreeRepair::RootIsPage { root: root_id });
+        return Ok(TolerantPages {
+            pages: vec![page],
+            repairs,
+        });
+    }
+    let mut acc = Walk {
+        visited: root_id.into_iter().collect(),
+        out: Vec::new(),
+        repairs: Some(&mut repairs),
+    };
+    walk(graph, root, Inherited::default(), 0, &mut acc)?;
+    let pages = acc.out;
+    Ok(TolerantPages { pages, repairs })
+}
+
+/// Whether one kid's error is local to that kid. The guards are not, and
+/// the match is exhaustive so a new error decides which it is.
+pub(super) fn is_skippable(error: &PageTreeError) -> bool {
+    match error {
+        PageTreeError::TooDeep | PageTreeError::TooManyPages | PageTreeError::ContentsTooLarge => {
+            false
+        }
+        PageTreeError::NoPageTreeRoot
+        | PageTreeError::BadKid(_)
+        | PageTreeError::Cycle(_)
+        | PageTreeError::MissingRequired(_)
+        | PageTreeError::BadResources
+        | PageTreeError::BadRectangle(_)
+        | PageTreeError::BadRotate(_)
+        | PageTreeError::BadContents => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::pages_in;
+    use super::*;
+    use crate::document::Document;
+
+    /// A classic-xref file whose objects are numbered 1.. in order.
+    fn build(bodies: &[&str]) -> Vec<u8> {
+        let mut buf = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, body) in bodies.iter().enumerate() {
+            offsets.push(buf.len());
+            buf.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+        }
+        let xref_at = buf.len();
+        buf.extend_from_slice(format!("xref\n0 {}\n", bodies.len() + 1).as_bytes());
+        buf.extend_from_slice(b"0000000000 65535 f\r\n");
+        for off in offsets {
+            buf.extend_from_slice(format!("{off:010} 00000 n\r\n").as_bytes());
+        }
+        let trailer = format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n",
+            bodies.len() + 1
+        );
+        buf.extend_from_slice(trailer.as_bytes());
+        buf
+    }
+
+    const PAGE: &str = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>";
+
+    fn ids(t: &TolerantPages) -> Vec<u32> {
+        t.pages.iter().map(|p| p.id.num).collect()
+    }
+
+    #[test]
+    fn a_kid_that_is_not_a_dictionary_is_skipped_and_named() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>",
+            PAGE,
+            "42",
+            PAGE,
+        ]))
+        .unwrap();
+        assert_eq!(
+            pages_in(&doc).err(),
+            Some(PageTreeError::BadKid(ObjId::new(4, 0)))
+        );
+        let t = pages_tolerant(&doc).unwrap();
+        assert_eq!(ids(&t), [3, 5]);
+        assert_eq!(
+            t.repairs,
+            [PageTreeRepair::KidSkipped {
+                kid: Some(ObjId::new(4, 0)),
+                error: PageTreeError::BadKid(ObjId::new(4, 0)),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_cycle_and_a_direct_kid_are_skipped() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R << /Type /Page >>] /Count 2 >>",
+            PAGE,
+            "<< /Type /Pages /Parent 2 0 R /Kids [2 0 R 5 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 4 0 R /MediaBox [0 0 50 50] >>",
+        ]))
+        .unwrap();
+        assert!(matches!(pages_in(&doc), Err(PageTreeError::Cycle(_))));
+        let t = pages_tolerant(&doc).unwrap();
+        assert_eq!(ids(&t), [3, 5]);
+        assert_eq!(t.repairs.len(), 2);
+        assert!(t.repairs[0].to_string().contains("cycle"));
+        assert!(matches!(
+            t.repairs[1],
+            PageTreeRepair::KidSkipped { kid: None, .. }
+        ));
+    }
+
+    #[test]
+    fn a_leaf_whose_attributes_do_not_resolve_is_skipped() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R >>",
+            PAGE,
+        ]))
+        .unwrap();
+        let t = pages_tolerant(&doc).unwrap();
+        assert_eq!(ids(&t), [4]);
+        assert!(matches!(
+            &t.repairs[0],
+            PageTreeRepair::KidSkipped {
+                error: PageTreeError::MissingRequired("MediaBox"),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_root_that_is_a_page_reads_as_one_page() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Page /MediaBox [0 0 100 100] >>",
+        ]))
+        .unwrap();
+        assert_eq!(
+            pages_in(&doc).err(),
+            Some(PageTreeError::BadKid(ObjId::new(0, 0)))
+        );
+        let t = pages_tolerant(&doc).unwrap();
+        assert_eq!(ids(&t), [2]);
+        assert_eq!(
+            t.repairs,
+            [PageTreeRepair::RootIsPage {
+                root: Some(ObjId::new(2, 0))
+            }]
+        );
+    }
+
+    #[test]
+    fn the_guards_still_end_the_walk() {
+        let mut bodies = vec!["<< /Type /Catalog /Pages 2 0 R >>".to_owned()];
+        for n in 2..(super::super::MAX_TREE_DEPTH as u32 + 4) {
+            bodies.push(format!("<< /Type /Pages /Kids [{} 0 R] /Count 1 >>", n + 1));
+        }
+        bodies.push(PAGE.to_owned());
+        let refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
+        let doc = Document::from_bytes(build(&refs)).unwrap();
+        assert_eq!(pages_tolerant(&doc).err(), Some(PageTreeError::TooDeep));
+    }
+
+    #[test]
+    fn a_healthy_tree_matches_the_strict_walk_with_no_repairs() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            PAGE,
+            PAGE,
+        ]))
+        .unwrap();
+        let t = pages_tolerant(&doc).unwrap();
+        let strict: Vec<u32> = pages_in(&doc).unwrap().iter().map(|p| p.id.num).collect();
+        assert_eq!(ids(&t), strict);
+        assert!(t.repairs.is_empty());
+    }
+
+    /// The walk reads only: an incremental save of the opened file with
+    /// nothing dirty is the file itself.
+    #[test]
+    fn walking_tolerantly_leaves_an_incremental_save_byte_identical() {
+        let bytes = build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            PAGE,
+            "null",
+        ]);
+        let doc = Document::from_bytes(bytes.clone()).unwrap();
+        assert_eq!(pages_tolerant(&doc).unwrap().pages.len(), 1);
+        let (out, report) = crate::writer::save_incremental(
+            &doc,
+            &Default::default(),
+            &crate::writer::SaveOptions::identity(),
+        )
+        .unwrap();
+        assert_eq!(out, bytes);
+        assert!(report.byte_identical);
+    }
+}

@@ -70,11 +70,11 @@ fn run() -> ExitCode {
         .map_err(|e| e.to_string())
         .and_then(|b| Document::from_bytes(b).map_err(|e| e.to_string()))
         .and_then(|d| {
-            page_tree::pages(&d)
+            page_tree::pages_tolerant(&d)
                 .map(|p| (d, p))
                 .map_err(|e| e.to_string())
         });
-    let (doc, pages) = match opened {
+    let (doc, tolerant) = match opened {
         Ok(v) => v,
         Err(e) => {
             event(&format!(r#"{{"paso":"abrir","error":{}}}"#, json_str(&e)));
@@ -82,6 +82,10 @@ fn run() -> ExitCode {
         }
     };
     disclose_load(&doc);
+    for repair in &tolerant.repairs {
+        eprintln!("pdfcer: load: note: {repair}; the other pages are kept");
+    }
+    let pages = tolerant.pages;
     event(&format!(
         r#"{{"paso":"abrir","s":{:.6},"paginas":{}}}"#,
         t.elapsed().as_secs_f64(),
