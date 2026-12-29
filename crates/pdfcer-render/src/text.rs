@@ -70,7 +70,8 @@
 //! - **notdef** — the code resolved to no glyph at all. Something is
 //!   missing from the page.
 //! - **unsupported font** — the font's machinery is outside this Pass
-//!   (a non-Identity CMap, `Identity-V`, a non-embedded composite). The
+//!   (a non-Identity CMap, `Identity-V`, a non-embedded composite with
+//!   no `/ToUnicode`). The
 //!   text was **skipped**, not approximated.
 //!
 //!   **Type 3 was on that list until `Pass 126.0` and is not any
