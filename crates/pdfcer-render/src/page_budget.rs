@@ -127,6 +127,8 @@ pub(crate) struct PageBudget {
     pub(crate) masks: crate::mask_memo::MaskMemo,
     /// Image XObjects decoded and reduced so far, shared the same way.
     pub(crate) images: crate::image_memo::ImageMemo,
+    /// Tiling-pattern cells rendered so far, shared the same way.
+    pub(crate) tiles: crate::tile_memo::TileMemo,
 }
 
 /// Charges one mesh paint's triangles and patches against a

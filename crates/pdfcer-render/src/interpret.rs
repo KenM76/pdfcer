@@ -2592,11 +2592,11 @@ pub fn trace_paths(
     //
     // Captured BEFORE the stack is built, because the first `cm` in the
     // stream would otherwise be indistinguishable from the page transform.
-    let base_ctm = initial.ctm;
+    let base_ctm64 = initial.ctm64;
     let budget = crate::page_budget::PageBudget::default();
     let mut interp = Interpreter {
         policy,
-        base_ctm,
+        base_ctm64,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
         // Empty per stream: a form or pattern is a separate Interpreter, and
@@ -2719,10 +2719,10 @@ fn run_nested(
     // §8.7.2 PM3/PM5: pattern space anchors to this stream's DEFAULT
     // coordinate system, not to the CTM where the fill occurs. Captured
     // before the stack is built — after the first `cm` it is unrecoverable.
-    let base_ctm = initial.ctm;
+    let base_ctm64 = initial.ctm64;
     let mut interp = Interpreter {
         policy,
-        base_ctm,
+        base_ctm64,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
         // Empty per stream: a form or pattern is a separate Interpreter, and
@@ -2881,11 +2881,11 @@ pub(crate) fn run_form_at_on(
     // §8.7.2 PM3/PM5: pattern space anchors to this stream's DEFAULT
     // coordinate system, not to the CTM where the fill occurs. Captured
     // before the stack is built — after the first `cm` it is unrecoverable.
-    let base_ctm = initial.ctm;
+    let base_ctm64 = initial.ctm64;
     let budget = crate::page_budget::PageBudget::default();
     let mut interp = Interpreter {
         policy,
-        base_ctm,
+        base_ctm64,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
         // Empty per stream: a form or pattern is a separate Interpreter, and
@@ -3015,8 +3015,9 @@ struct Interpreter<'a> {
     /// The CTM this content stream STARTED with — pattern space's anchor
     /// (§8.7.2 PM3/PM5, NOTE 1). Never changed by `cm`, which is the whole
     /// point: a pattern is immune to transformations in the stream that
-    /// uses it.
-    base_ctm: Transform,
+    /// uses it. Kept at full precision for patterns whose matrix puts the
+    /// visible area far from pattern space's origin.
+    base_ctm64: Mat64,
     gs: GStateStack,
     diag: Diagnostics,
     /// Sampled tint curves for this stream's spot colorants, keyed on the
@@ -7459,7 +7460,7 @@ impl<'a> Interpreter<'a> {
         // pattern space -> default space (/Matrix) -> device (base_ctm),
         // `pre_concat` applying its argument first.
         let matrix = pattern_matrix(doc, dict);
-        let to_device = self.base_ctm.pre_concat(matrix);
+        let to_device = self.base_ctm64.to_f32().pre_concat(matrix);
         let Some(to_target) = to_device.invert() else {
             // A degenerate pattern matrix collapses pattern space to a
             // line or a point; there is no sensible colour for any pixel.

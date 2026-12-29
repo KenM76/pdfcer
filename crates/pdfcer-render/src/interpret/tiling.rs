@@ -11,7 +11,7 @@ use super::{Interpreter, MAX_XOBJECT_DEPTH, clamp_region, run_nested};
 use crate::canvas::Canvas;
 use crate::device_clip::FitMask;
 use crate::display_list::PoisonReason;
-use crate::gstate::GraphicsState;
+use crate::gstate::{GraphicsState, Mat64};
 use crate::tiling::{self, CellPlan, NestGuard, PaintType, PlanRefusal, TilingPattern};
 
 /// Device-space bounds `(left, top, right, bottom)`, clamped to the canvas.
@@ -48,7 +48,7 @@ impl Interpreter<'_> {
         }
         // §8.7.2: pattern space → the parent stream's default space
         // (`/Matrix`) → device (`base_ctm`), whatever the CTM is now.
-        let to_device = self.base_ctm.pre_concat(pattern.matrix);
+        let to_device = self.base_ctm64.to_f32().pre_concat(pattern.matrix);
         let plan = match tiling::plan(&pattern, to_device) {
             Ok(p) => p,
             Err(PlanRefusal::Degenerate) => {
@@ -65,9 +65,35 @@ impl Interpreter<'_> {
         if region.0 >= region.2 || region.1 >= region.3 {
             return false;
         }
-        let Some(cell) = self.render_tile_cell(id, stream, &pattern, &plan, area.stroking, name)
-        else {
-            return false;
+        let job = TileJob {
+            id,
+            stream,
+            pattern: &pattern,
+            stroking: area.stroking,
+            name,
+        };
+        let to_device64 = Mat64::from_f32(pattern.matrix).post_concat(self.base_ctm64);
+        if plan.reduced
+            && let Some(offsets) = tiling::tiles_over(&pattern, to_device64, region)
+        {
+            return job.direct(self, to_device64, &offsets, region).is_some_and(
+                |(raster, plan)| {
+                    self.composite_tiles(&raster, &plan, &mask, region, area.stroking, canvas)
+                },
+            );
+        }
+        let key = job.key(self, &plan);
+        let cell = match key.as_ref().and_then(|k| self.budget.tiles.get(k)) {
+            Some(cell) => cell,
+            None => {
+                let Some(cell) = job.cell(self, &plan) else {
+                    return false;
+                };
+                if let Some(key) = key {
+                    self.budget.tiles.insert(key, &cell);
+                }
+                cell
+            }
         };
         self.composite_tiles(&cell, &plan, &mask, region, area.stroking, canvas)
     }
@@ -79,92 +105,6 @@ impl Interpreter<'_> {
             String::from_utf8_lossy(name)
         ));
         false
-    }
-
-    /// Run the pattern's content stream into its `/BBox` raster and fold
-    /// that into one period cell. The stream starts from a default graphics
-    /// state whose CTM maps pattern space onto the raster (§8.7.3.1, PM5);
-    /// an uncoloured pattern starts in the `scn` colour with its own colour
-    /// operators ignored (Table 75 `PaintType 2`).
-    fn render_tile_cell(
-        &mut self,
-        id: Option<ObjId>,
-        stream: &Stream,
-        pattern: &TilingPattern,
-        plan: &CellPlan,
-        stroking: bool,
-        name: &[u8],
-    ) -> Option<Pixmap> {
-        // ARCHITECTURE.md §10.1: the shared depth budget, the object cycle
-        // set, and the pattern-specific nesting ceiling.
-        if self.depth >= MAX_XOBJECT_DEPTH {
-            self.diag.xobject_depth_overflows += 1;
-            self.tiling_refused(name, "nested past MAX_XOBJECT_DEPTH");
-            return None;
-        }
-        if id.is_some_and(|id| self.active.contains(&id)) {
-            self.tiling_refused(name, "the pattern paints itself");
-            return None;
-        }
-        let Some(_nest) = NestGuard::enter() else {
-            self.tiling_refused(name, "tiling patterns nested past the ceiling");
-            return None;
-        };
-        let doc = self.doc;
-        let content = doc.stream_raw(stream).and_then(|raw| {
-            let mut chunks = ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix();
-            chunks.prime().ok().map(|()| chunks)
-        });
-        let Some(content) = content else {
-            self.tiling_refused(name, "content stream would not decode");
-            return None;
-        };
-        // Table 75 requires `/Resources`; a pattern without one borrows the
-        // resources it was named from rather than painting nothing.
-        let resources = stream
-            .dict
-            .get(b"Resources")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .unwrap_or(self.resources);
-        let mut initial = GraphicsState::default_with_ctm(plan.bbox_ctm);
-        let colour_source = if pattern.paint_type == PaintType::Uncoloured {
-            let colour = if stroking {
-                self.gs.current.stroke_color
-            } else {
-                self.gs.current.fill_color
-            };
-            initial.fill_color = colour;
-            initial.stroke_color = colour;
-            Some(crate::type3::GlyphColorSource::ShapeOnly)
-        } else {
-            None
-        };
-        let Some(mut raster) = Pixmap::new(plan.bbox_px.0, plan.bbox_px.1) else {
-            self.tiling_refused(name, "cell raster could not be allocated");
-            return None;
-        };
-        let mut active = self.active.clone();
-        active.extend(id);
-        let nested = run_nested(
-            doc,
-            content.into(),
-            resources,
-            self.page_resources,
-            self.fonts,
-            initial,
-            &mut Canvas::paint(&mut raster),
-            self.depth + 1,
-            active,
-            self.cancel,
-            self.budget,
-            self.policy,
-            false,
-            self.blend_space,
-            colour_source,
-        );
-        self.diag.merge(nested);
-        tiling::fold_cell(&raster, plan)
     }
 
     fn composite_tiles(
@@ -237,12 +177,19 @@ impl Interpreter<'_> {
             }
         }
         let b = area.path.clone().transform(area.ctm)?.bounds();
+        #[allow(clippy::cast_precision_loss)]
+        let (cl, ct, cr, cb) = self.gs.current.clip_bbox.unwrap_or((
+            0.0,
+            0.0,
+            canvas.width() as f32,
+            canvas.height() as f32,
+        ));
         #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
         let region = (
-            b.left().floor().max(0.0) as i32,
-            b.top().floor().max(0.0) as i32,
-            b.right().ceil().min(canvas.width() as f32) as i32,
-            b.bottom().ceil().min(canvas.height() as f32) as i32,
+            b.left().max(cl).floor().max(0.0) as i32,
+            b.top().max(ct).floor().max(0.0) as i32,
+            b.right().min(cr).ceil().min(canvas.width() as f32) as i32,
+            b.bottom().min(cb).ceil().min(canvas.height() as f32) as i32,
         );
         Some((mask, region))
     }
@@ -291,4 +238,211 @@ pub(super) fn paint_background(
     let mut brush = crate::canvas::BrushSpec::solid(bg, alpha, gs.blend_mode);
     brush.anti_alias = edge_aa;
     canvas.fill(area.path, &brush, area.rule, area.ctm, gs.clip_ref());
+}
+
+/// One tiling-pattern paint's fixed inputs: the pattern, its object
+/// number (cycle guard and memo key), its resource name (notes) and which
+/// colour half it paints.
+struct TileJob<'j> {
+    id: Option<ObjId>,
+    stream: &'j Stream,
+    pattern: &'j TilingPattern,
+    stroking: bool,
+    name: &'j [u8],
+}
+
+impl TileJob<'_> {
+    /// What the folded cell depends on, for the page's memo.
+    fn key(&self, it: &Interpreter<'_>, plan: &CellPlan) -> Option<crate::tile_memo::TileKey> {
+        let id = self.id?;
+        let own = self
+            .stream
+            .dict
+            .get(b"Resources")
+            .map(|o| it.doc.resolve(o))
+            .and_then(Object::as_dict)
+            .is_some();
+        let resources: *const () = if own {
+            std::ptr::null()
+        } else {
+            std::ptr::from_ref(it.resources).cast()
+        };
+        let colour =
+            (self.pattern.paint_type == PaintType::Uncoloured).then_some(if self.stroking {
+                it.gs.current.stroke_color
+            } else {
+                it.gs.current.fill_color
+            });
+        let subtractive = it.blend_space == crate::compositor::BlendSpace::Subtractive;
+        Some(crate::tile_memo::TileKey::new(
+            id,
+            resources,
+            plan,
+            colour,
+            subtractive,
+        ))
+    }
+
+    /// Run the pattern's content stream into its `/BBox` raster and fold
+    /// that into one period cell (§8.7.3.1, PM5).
+    fn cell(&self, it: &mut Interpreter<'_>, plan: &CellPlan) -> Option<Pixmap> {
+        let Some(_nest) = NestGuard::enter(plan.pixels()) else {
+            it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
+            return None;
+        };
+        let Some(mut raster) = Pixmap::new(plan.bbox_px.0, plan.bbox_px.1) else {
+            it.tiling_refused(self.name, "cell raster could not be allocated");
+            return None;
+        };
+        let ctm = Mat64::from_f32(plan.bbox_ctm);
+        self.run(it, ctm, None, &mut raster)
+            .then(|| tiling::fold_cell(&raster, plan))
+            .flatten()
+    }
+
+    /// Draw the `/BBox` copies at `offsets` straight into a raster over
+    /// `region`, each clipped to its `/BBox` (§8.7.3.1), and return it as a
+    /// one-copy plan whose shader places it back on the device. Used when
+    /// the cell at device resolution passes [`tiling::MAX_CELL_PIXELS`]:
+    /// only the visible copies are drawn, at full resolution.
+    fn direct(
+        &self,
+        it: &mut Interpreter<'_>,
+        to_device: Mat64,
+        offsets: &[(f64, f64)],
+        region: Region,
+    ) -> Option<(Pixmap, CellPlan)> {
+        #[allow(clippy::cast_sign_loss)]
+        let (w, h) = ((region.2 - region.0) as u32, (region.3 - region.1) as u32);
+        let Some(_nest) = NestGuard::enter(2 * u64::from(w) * u64::from(h)) else {
+            it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
+            return None;
+        };
+        let Some(mut raster) = Pixmap::new(w, h) else {
+            it.tiling_refused(self.name, "cell raster could not be allocated");
+            return None;
+        };
+        let (l, t) = (f64::from(region.0), f64::from(region.1));
+        let to_raster = to_device.post_concat(Mat64::from_row(1.0, 0.0, 0.0, 1.0, -l, -t));
+        let [x0, y0, x1, y1] = self.pattern.bbox;
+        let bbox =
+            tiny_skia::Rect::from_ltrb(x0, y0, x1, y1).map(tiny_skia::PathBuilder::from_rect);
+        for &(dx, dy) in offsets {
+            let ctm = Mat64::from_row(1.0, 0.0, 0.0, 1.0, dx, dy).post_concat(to_raster);
+            let clip = bbox
+                .as_ref()
+                .and_then(|b| clip_to(b, ctm.to_f32(), (w, h), it.edge_aa));
+            if !self.run(it, ctm, clip, &mut raster) {
+                return None;
+            }
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let shader = Transform::from_translate(region.0 as f32, region.1 as f32);
+        let plan = CellPlan {
+            cell: (w, h),
+            bbox_px: (w, h),
+            copies: (1, 1),
+            bbox_ctm: Transform::identity(),
+            shader,
+            reduced: false,
+        };
+        Some((raster, plan))
+    }
+
+    /// Run the pattern's content stream into `raster` from a default
+    /// graphics state over `ctm` and `clip`, behind the shared depth budget
+    /// and cycle set (ARCHITECTURE.md §10.1). An uncoloured pattern starts
+    /// in the `scn` colour with its own colour operators ignored (Table 75
+    /// `PaintType 2`). `false` when refused or the content would not decode.
+    fn run(
+        &self,
+        it: &mut Interpreter<'_>,
+        ctm: Mat64,
+        clip: Option<(Mask, (f32, f32, f32, f32))>,
+        raster: &mut Pixmap,
+    ) -> bool {
+        if it.depth >= MAX_XOBJECT_DEPTH {
+            it.diag.xobject_depth_overflows += 1;
+            return it.tiling_refused(self.name, "nested past MAX_XOBJECT_DEPTH");
+        }
+        if self.id.is_some_and(|id| it.active.contains(&id)) {
+            return it.tiling_refused(self.name, "the pattern paints itself");
+        }
+        let doc = it.doc;
+        let content = doc.stream_raw(self.stream).and_then(|raw| {
+            let mut chunks =
+                ContentChunks::from_stream(&self.stream.dict, raw).keep_damaged_prefix();
+            chunks.prime().ok().map(|()| chunks)
+        });
+        let Some(content) = content else {
+            return it.tiling_refused(self.name, "content stream would not decode");
+        };
+        // Table 75 requires `/Resources`; a pattern without one borrows the
+        // resources it was named from rather than painting nothing.
+        let resources = self
+            .stream
+            .dict
+            .get(b"Resources")
+            .map(|o| doc.resolve(o))
+            .and_then(Object::as_dict)
+            .unwrap_or(it.resources);
+        let mut initial = GraphicsState::default_with_ctm64(ctm);
+        if let Some((mask, bbox)) = clip {
+            initial.clip = Some(std::sync::Arc::new(mask));
+            initial.clip_bbox = Some(bbox);
+        }
+        let colour_source = (self.pattern.paint_type == PaintType::Uncoloured).then(|| {
+            let colour = if self.stroking {
+                it.gs.current.stroke_color
+            } else {
+                it.gs.current.fill_color
+            };
+            initial.fill_color = colour;
+            initial.stroke_color = colour;
+            crate::type3::GlyphColorSource::ShapeOnly
+        });
+        let mut active = it.active.clone();
+        active.extend(self.id);
+        let nested = run_nested(
+            doc,
+            content.into(),
+            resources,
+            it.page_resources,
+            it.fonts,
+            initial,
+            &mut Canvas::paint(raster),
+            it.depth + 1,
+            active,
+            it.cancel,
+            it.budget,
+            it.policy,
+            false,
+            it.blend_space,
+            colour_source,
+        );
+        it.diag.merge(nested);
+        true
+    }
+}
+
+/// The `/BBox` clip of one directly drawn copy: its coverage on a `size`
+/// raster through `ctm`, and the device bounds of that coverage.
+fn clip_to(
+    bbox: &Path,
+    ctm: Transform,
+    size: (u32, u32),
+    aa: bool,
+) -> Option<(Mask, (f32, f32, f32, f32))> {
+    let mut mask = Mask::new(size.0, size.1)?;
+    mask.fill_path_fit(bbox, FillRule::Winding, aa, ctm);
+    let b = bbox.clone().transform(ctm)?.bounds();
+    #[allow(clippy::cast_precision_loss)]
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    let bounds = (
+        b.left().clamp(0.0, w),
+        b.top().clamp(0.0, h),
+        b.right().clamp(0.0, w),
+        b.bottom().clamp(0.0, h),
+    );
+    Some((mask, bounds))
 }
