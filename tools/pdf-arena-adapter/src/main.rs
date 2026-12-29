@@ -26,6 +26,11 @@
 //! What the renderer left out or approximated on a page (a work limit spent,
 //! refused nesting, render and image notes) goes to stderr as `pdfcer: page N: ...`;
 //! what the loader decided about a damaged file goes there as `pdfcer: load: ...`.
+//!
+//! Built with the `benchmark-testing` feature, the adapter bundles Noto Sans
+//! CJK and hands it to the renderer for text in non-embedded Chinese,
+//! Japanese and Korean fonts, and says so once on stderr. Without it such
+//! text falls back to the bundled Latin faces; either way it is disclosed.
 
 use std::io::{BufWriter, Write};
 use std::process::ExitCode;
@@ -93,7 +98,7 @@ fn run() -> ExitCode {
     ));
 
     let view = DocumentView::new(&doc, doc.bytes(), doc.version());
-    let opts = RenderOptions::default();
+    let opts = render_options();
     for arg in &args[3..] {
         let n: usize = arg.parse().unwrap_or(0);
         match pages.get(n.wrapping_sub(1)) {
@@ -105,6 +110,46 @@ fn run() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// The render options: the defaults, plus the bundled CJK faces in a
+/// `benchmark-testing` build.
+fn render_options() -> RenderOptions {
+    #[allow(unused_mut)]
+    let mut opts = RenderOptions::default();
+    #[cfg(feature = "benchmark-testing")]
+    {
+        use pdfcer_render::{CidCollection, CjkFace, FontData};
+        eprintln!(
+            "pdfcer: note: benchmark-testing build: bundled Noto Sans CJK faces are used for non-embedded CJK fonts"
+        );
+        for (c, label, bytes) in [
+            (
+                CidCollection::Japan1,
+                "Noto Sans CJK JP (bundled)",
+                pdfcer_fonts_cjk::JAPANESE,
+            ),
+            (
+                CidCollection::Gb1,
+                "Noto Sans CJK SC (bundled)",
+                pdfcer_fonts_cjk::SIMPLIFIED_CHINESE,
+            ),
+            (
+                CidCollection::Cns1,
+                "Noto Sans CJK TC (bundled)",
+                pdfcer_fonts_cjk::TRADITIONAL_CHINESE,
+            ),
+            (
+                CidCollection::Korea1,
+                "Noto Sans CJK KR (bundled)",
+                pdfcer_fonts_cjk::KOREAN,
+            ),
+        ] {
+            opts.fonts
+                .insert_cjk(c, CjkFace::new(label, FontData::from_static(bytes)));
+        }
+    }
+    opts
 }
 
 fn render_one(
@@ -164,6 +209,19 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
         eprintln!(
             "pdfcer: page {n}: note: {} form or soft-mask invocation(s) refused as too deeply nested or cyclic",
             d.xobject_depth_overflows
+        );
+    }
+    if !d.supplied_fonts.is_empty() {
+        eprintln!(
+            "pdfcer: page {n}: note: {} glyph(s) drawn with supplied faces: {}",
+            d.glyphs_supplied,
+            d.supplied_fonts.join(", ")
+        );
+    }
+    if d.glyphs_missing_from_substitute > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} character(s) missing from the CJK substitute face",
+            d.glyphs_missing_from_substitute
         );
     }
     if !d.sample_ops.is_empty() {

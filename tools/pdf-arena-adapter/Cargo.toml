@@ -14,6 +14,13 @@ license = "MIT"
 pdfcer-core = { path = "../../crates/pdfcer-core" }
 pdfcer-model = { path = "../../crates/pdfcer-model" }
 pdfcer-render = { path = "../../crates/pdfcer-render" }
+# Noto Sans CJK Regular (OFL-1.1, about 66 MB), only with `benchmark-testing`.
+pdfcer-fonts-cjk = { git = "https://github.com/KenM76/pdfcer-fonts-cjk", rev = "5acaa61e558d1d1ddd3501dda73e7483655c3419", optional = true }
+
+[features]
+# Bundles the four CJK faces so text in non-embedded CJK fonts draws the same
+# on every machine (decision 240). Never part of the regular pdfcer download.
+benchmark-testing = ["dep:pdfcer-fonts-cjk"]
 
 [profile.release]
 opt-level = 3
