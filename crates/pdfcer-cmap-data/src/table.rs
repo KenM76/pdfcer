@@ -3,6 +3,10 @@
 /// Upstream commit of `adobe-type-tools/cmap-resources` the data was built from.
 pub const UPSTREAM_COMMIT: &str = "f5cf3bca7fdfeaceb77aa82847e974f2306c20b4";
 
+/// Upstream commit of `adobe-type-tools/mapping-resources-pdf` the UCS2 data
+/// was built from.
+pub const UPSTREAM_UCS2_COMMIT: &str = "2dd5e53fb74a01718b9dfd448a0d1cce6fff2aa5";
+
 /// `(name, zlib-compressed CMap)`, sorted by name bytes.
 pub(crate) static TABLE: [(&[u8], &[u8]); 116] = [
     (b"78-EUC-H", include_bytes!("../assets/cmaps/78-EUC-H.z")),

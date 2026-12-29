@@ -6,12 +6,14 @@
 //! is the caller's (pdfcer-render's CMap reader), so this crate holds no
 //! parser of untrusted input and has no dependencies.
 //!
-//! Also bundled are the `Uni*-UTF16-H` CMaps (Unicode code to CID). Upstream
-//! publishes no `Adobe-<Ordering>-UCS2` (CID to Unicode) CMaps, which
-//! §9.10.2 names for the reverse direction; a caller inverts the UTF-16 one.
+//! [`Collection::ucs2`] returns, the same way, the collection's
+//! `Adobe-<Ordering>-UCS2` CMap (CID to Unicode, a `bfchar`/`bfrange`
+//! CMap), the resource §9.10.2 names for a font without `ToUnicode`.
 //!
-//! Data: `adobe-type-tools/cmap-resources` at [`UPSTREAM_COMMIT`],
-//! BSD-3-Clause; see `assets/cmaps/PROVENANCE.md`.
+//! Data: `adobe-type-tools/cmap-resources` at [`UPSTREAM_COMMIT`] and
+//! `adobe-type-tools/mapping-resources-pdf` at [`UPSTREAM_UCS2_COMMIT`],
+//! both BSD-3-Clause; see `assets/cmaps/PROVENANCE.md` and
+//! `assets/ucs2/PROVENANCE.md`.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -28,7 +30,7 @@
 
 mod table;
 
-pub use table::UPSTREAM_COMMIT;
+pub use table::{UPSTREAM_COMMIT, UPSTREAM_UCS2_COMMIT};
 
 /// A character collection one of the bundled CMaps maps to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -72,15 +74,15 @@ impl Collection {
         }
     }
 
-    /// The name of this collection's horizontal UTF-16 CMap, which maps a
-    /// UTF-16BE code to a CID; invert it for CID to Unicode.
+    /// The zlib-compressed `Adobe-<Ordering>-UCS2` CMap: code = CID
+    /// (2 bytes), destination = UTF-16BE (§9.10.3 form).
     #[must_use]
-    pub const fn utf16_cmap(self) -> &'static str {
+    pub const fn ucs2(self) -> &'static [u8] {
         match self {
-            Self::Japan1 => "UniJIS-UTF16-H",
-            Self::Gb1 => "UniGB-UTF16-H",
-            Self::Cns1 => "UniCNS-UTF16-H",
-            Self::Korea1 => "UniKS-UTF16-H",
+            Self::Japan1 => include_bytes!("../assets/ucs2/Adobe-Japan1-UCS2.z"),
+            Self::Gb1 => include_bytes!("../assets/ucs2/Adobe-GB1-UCS2.z"),
+            Self::Cns1 => include_bytes!("../assets/ucs2/Adobe-CNS1-UCS2.z"),
+            Self::Korea1 => include_bytes!("../assets/ucs2/Adobe-Korea1-UCS2.z"),
         }
     }
 }
@@ -122,9 +124,10 @@ mod tests {
     }
 
     #[test]
-    fn each_collection_has_its_utf16_cmap() {
+    fn each_collection_has_its_ucs2_cmap() {
         for c in [Collection::Japan1, Collection::Gb1, Collection::Cns1, Collection::Korea1] {
-            assert!(lookup(c.utf16_cmap().as_bytes()).is_some(), "{c:?}");
+            // A zlib stream: CMF 0x78 (deflate, 32 KiB window).
+            assert_eq!(c.ucs2().first(), Some(&0x78), "{c:?}");
         }
         assert_eq!(Collection::from_registry_ordering(b"Adobe", b"Identity"), None);
     }
