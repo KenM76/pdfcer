@@ -358,7 +358,7 @@ your dominant open cost — put it on a worker thread (see §5.3, the
 Nested enums you may want to surface verbatim: `xref::XrefErrorKind`
 (`xref.rs`, 12 variants), `parser::ParseErrorKind` (`parser.rs`, 11
 variants), `lexer::LexErrorKind` (`lexer.rs`, 9), `objstm::ObjStmError`
-(`objstm.rs`, 12), `recover::RecoverError` (`recover.rs`, 4),
+(`objstm.rs`, 12), `recover::RecoverError` (`recover.rs`, 5),
 `crypto::EncryptionUnsupported` (`crypto/standard.rs`, 7). All are
 `#[non_exhaustive]`. Their `Display` strings are written to be shown to an
 operator — prefer printing them over re-wording them.
@@ -430,7 +430,8 @@ if doc.loaded_via_recovery() {                       // document.rs
     let r = doc.recovery().expect("just checked");    // document.rs -> &RecoveryReport
     // recover.rs — reason, file_level_objects, objstm_objects,
     // last_wins_collisions, stream_lengths_recovered,
-    // missing_endobj_recovered, trailer_source, offset_start
+    // missing_endobj_recovered, objects_dropped, candidates_unexamined,
+    // trailer_source, offset_start
     show_banner(r);
     disable_incremental_save();
 }
@@ -447,6 +448,13 @@ refusal.
 `RecoveryReport` is a *counted* disclosure by design (project rule 4,
 "fuzzy, never sneaky"): show the counts, do not summarise them to "the file
 was repaired".
+
+Recovery parses each scanned candidate, and parsing is metered: past about
+sixteen times the file's size in parse work (plus 64 MiB) the remaining
+candidates are left unparsed and counted in `candidates_unexamined`. Non-zero
+means a **partial** document: objects defined later in the file are absent.
+If nothing was confirmed by then, the open fails with
+`RecoverError::WorkLimit { unexamined }` instead.
 
 
 ### 3.6b A file that contradicts itself OPENS, and says what pdfcer decided (`Pass 283.0`)
@@ -886,7 +894,7 @@ GUI wants `pages`/`pages_in`.
 | Field | Type | Notes |
 |---|---|---|
 | `id` | `ObjId` | always known (pages are reached via indirect `Kids`) |
-| `resources` | `Dict` | resolved: own, inherited, explicit empty, or **defaulted** — see the next row |
+| `resources` | `Arc<Dict>` | resolved: own, inherited, explicit empty, or **defaulted** — see the next row. Pages inheriting one dictionary share one `Arc` (5,000 pages inheriting 50,000 `/ExtGState` keys hold one copy, not 5,000); `(*page.resources).clone()` for an owned `Dict` |
 | `resources_defaulted` | `bool` | **see below** (`Pass 290.0`) |
 | `media_box` | `Rect` | normalised, user space, points |
 | `crop_box` | `Rect` | the **effective** crop box: the written one ∩ `media_box` (ISO 32000-2 §14.11.2.1), defaulting to `media_box`; **this is what you clip display to** (Table 30). Do not intersect it again |

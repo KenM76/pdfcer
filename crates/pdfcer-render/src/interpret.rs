@@ -127,6 +127,7 @@ mod dash_coverage;
 mod degenerate;
 mod empty_path;
 mod fill_stroke;
+mod image_decode;
 mod implicit_bt;
 mod repeat;
 mod shading_record;
@@ -160,7 +161,7 @@ use crate::display_list::{ClipDef, PoisonReason};
 use crate::font::program::FontProgram;
 use crate::font::{FontEnvironment, RenderPolicy, StrokeDisplay};
 use crate::gstate::{GStateStack, GraphicsState, LineCap, LineJoin, Mat64, Rgb};
-use crate::image::{self, ImageError, ImageNotes, ImageOrigin};
+use crate::image::{ImageError, ImageNotes, ImageOrigin};
 use crate::text::{LoadedFont, TextObject};
 use dash_coverage::paint_averaging_dash;
 use pdfcer_image_codec::sampling::{MagnifyFilter, MinifyFilter};
@@ -1518,6 +1519,9 @@ pub struct Diagnostics {
     /// colour-space resolution and no mask work — which is why peak memory
     /// used to be identical for a viewport-sized region and the whole page.
     pub images_culled: usize,
+    /// Image XObjects painted from an earlier decode of the same image at
+    /// the same scale in this render, instead of decoded again.
+    pub images_reused: usize,
     /// `Do` invocations skipped because the form was smaller than
     /// [`SUBPIXEL_CULL_PX`] in both axes and
     /// `RenderOptions::subpixel_culling` was on.
@@ -2010,18 +2014,11 @@ polarity unverifiable (decision 006 R30)",
     /// whatever its forms painted. The two sample lists merge with the
     /// same dedup-and-cap policy as direct notes.
     pub(crate) fn merge(&mut self, other: Self) {
+        self.merge_overprint(&other);
         self.deferred_ops += other.deferred_ops;
         self.oc_sections_hidden += other.oc_sections_hidden;
         self.unknown_ops += other.unknown_ops;
         self.compat_skipped += other.compat_skipped;
-        self.overprint_requested += other.overprint_requested;
-        self.overprint_effective += other.overprint_effective;
-        self.overprint_composited += other.overprint_composited;
-        self.nonseparable_composited += other.nonseparable_composited;
-        self.nonseparable_pixels += other.nonseparable_pixels;
-        self.overprint_refused += other.overprint_refused;
-        self.overprint_images_unsupported += other.overprint_images_unsupported;
-        self.overprint_shadings_unsupported += other.overprint_shadings_unsupported;
         self.blend_space_subtractive += other.blend_space_subtractive;
         // A provenance is a per-page FACT, not a tally, so merging takes
         // the first non-empty rather than summing or overwriting. A page
@@ -2045,8 +2042,6 @@ polarity unverifiable (decision 006 R30)",
         self.cmyk_spots_flattened_ceiling += other.cmyk_spots_flattened_ceiling;
         self.cmyk_spots_flattened_allocation += other.cmyk_spots_flattened_allocation;
         self.blends_in_wrong_space += other.blends_in_wrong_space;
-        self.overprint_pixels += other.overprint_pixels;
-        self.overprint_mode1_requested += other.overprint_mode1_requested;
         self.transparency_groups_composited += other.transparency_groups_composited;
         self.transparency_groups_backdrop_reruns += other.transparency_groups_backdrop_reruns;
         self.soft_masks_on_group_result += other.soft_masks_on_group_result;
@@ -2063,7 +2058,6 @@ polarity unverifiable (decision 006 R30)",
         self.icc_output_intent_unparsed += other.icc_output_intent_unparsed;
         self.icc_profiles_without_chain += other.icc_profiles_without_chain;
         self.icc_profiles_probe_refused += other.icc_profiles_probe_refused;
-        self.overprint_process_images_unsupported += other.overprint_process_images_unsupported;
         self.blend_modes_ignored += other.blend_modes_ignored;
         self.soft_masks_ignored += other.soft_masks_ignored;
         self.soft_masks_applied += other.soft_masks_applied;
@@ -2107,6 +2101,7 @@ polarity unverifiable (decision 006 R30)",
         self.forms_rendered += other.forms_rendered;
         self.forms_culled += other.forms_culled;
         self.images_culled += other.images_culled;
+        self.images_reused += other.images_reused;
         self.subpixel_culled += other.subpixel_culled;
         self.glyphs_from_mask_cache += other.glyphs_from_mask_cache;
         self.strokes_hairlined += other.strokes_hairlined;
@@ -2159,6 +2154,21 @@ polarity unverifiable (decision 006 R30)",
                 self.supplied_fonts.push(s);
             }
         }
+    }
+
+    /// The overprint counters of [`Self::merge`].
+    fn merge_overprint(&mut self, other: &Self) {
+        self.overprint_requested += other.overprint_requested;
+        self.overprint_effective += other.overprint_effective;
+        self.overprint_composited += other.overprint_composited;
+        self.nonseparable_composited += other.nonseparable_composited;
+        self.nonseparable_pixels += other.nonseparable_pixels;
+        self.overprint_refused += other.overprint_refused;
+        self.overprint_images_unsupported += other.overprint_images_unsupported;
+        self.overprint_shadings_unsupported += other.overprint_shadings_unsupported;
+        self.overprint_pixels += other.overprint_pixels;
+        self.overprint_mode1_requested += other.overprint_mode1_requested;
+        self.overprint_process_images_unsupported += other.overprint_process_images_unsupported;
     }
 }
 
@@ -3375,7 +3385,7 @@ impl<'a> Interpreter<'a> {
                     // gives no inline form for JPX, so the same
                     // dictionary that is legal as an XObject is not
                     // legal here.
-                    Some(raw) => self.draw_image(params, raw, canvas, ImageOrigin::Inline),
+                    Some(raw) => self.draw_image(params, raw, canvas, (ImageOrigin::Inline, None)),
                     None => self.diag.tolerated += 1,
                 }
             } else {
@@ -7842,7 +7852,7 @@ impl<'a> Interpreter<'a> {
         match subtype {
             Some(b"Image") => {
                 if !oc_hidden_here {
-                    self.do_image(stream, canvas);
+                    self.do_image(id, stream, canvas);
                 }
             }
             Some(b"Form") => self.do_form(id, stream, canvas, oc_hidden_here),
@@ -7857,7 +7867,7 @@ impl<'a> Interpreter<'a> {
                 self.diag.note(b"Do(XObject without /Subtype)");
                 if stream.dict.contains_key(b"Width") && stream.dict.contains_key(b"Height") {
                     if !oc_hidden_here {
-                        self.do_image(stream, canvas);
+                        self.do_image(id, stream, canvas);
                     }
                 } else if stream.dict.contains_key(b"BBox") {
                     self.do_form(id, stream, canvas, oc_hidden_here);
@@ -8536,7 +8546,7 @@ impl<'a> Interpreter<'a> {
 
     /// `Do` on an image XObject: pull the still-encoded sample bytes out
     /// of the file and hand them to the shared image path.
-    fn do_image(&mut self, stream: &Stream, canvas: &mut Canvas<'_>) {
+    fn do_image(&mut self, id: Option<ObjId>, stream: &Stream, canvas: &mut Canvas<'_>) {
         // See `run_form`: resolved through the view, so an image XObject
         // staged this session resolves too (decision 018 §4).
         let doc = self.doc;
@@ -8544,7 +8554,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        self.draw_image(&stream.dict, raw, canvas, ImageOrigin::XObject);
+        self.draw_image(&stream.dict, raw, canvas, (ImageOrigin::XObject, id));
     }
 
     /// Decode and paint one sampled image — the single path shared by
@@ -8561,7 +8571,7 @@ impl<'a> Interpreter<'a> {
         dict: &Dict,
         raw: &[u8],
         canvas: &mut Canvas<'_>,
-        origin: ImageOrigin,
+        (origin, id): (ImageOrigin, Option<ObjId>),
     ) {
         // THE IMAGE GATE, WHICH SHIPPED MISSING.
         //
@@ -8703,29 +8713,7 @@ impl<'a> Interpreter<'a> {
             self.diag.rendering_intents_set += 1;
         }
 
-        match image::decode_cancellable(
-            doc,
-            dict,
-            raw,
-            resources,
-            fill,
-            origin,
-            self.policy,
-            // ALWAYS managed, since `Pass 240.0`. This read "only
-            // colour-manage on a page that composites in ink: on an additive
-            // page an image's authored colorants are never read", and that
-            // was true while the only bridge ended at the output intent. The
-            // DISPLAY bridge (`Space::IccRgb`) ends at sRGB and is exactly
-            // what an additive page consumes -- gating it on the blend space
-            // left the conformance patch's RGB image managed on its own
-            // PDF/X page and unmanaged the moment the operator chose
-            // `device_native`, measured as (0,114,54) against (138,54,12) for
-            // the same texel. The ink bridge still only builds when the
-            // document names a destination, so an additive page without one
-            // costs nothing more than before.
-            crate::image::IccContext::managed(&self.icc, self.conversion(image_intent)),
-            self.cancel,
-        ) {
+        match self.decode_reduced(dict, raw, (origin, id), fill, image_intent) {
             Ok(decoded) => {
                 // Cloned rather than moved: `ImageNotes` stopped being `Copy`
                 // in `Pass 140.2` (it now carries the decode's colour
@@ -8867,7 +8855,6 @@ impl<'a> Interpreter<'a> {
                 } else {
                     crate::cmyk_buffer::SpotSource::Paint
                 };
-                let decoded = self.area_averaged(self.texel_capped(decoded));
                 // A cancel set during the minify, which asks the token per
                 // band, skips the paint (G337).
                 if self.cancel.is_some_and(RenderCancel::is_cancelled) {
@@ -9425,42 +9412,6 @@ impl<'a> Interpreter<'a> {
         self.type3_glyph.is_some()
             && !matches!(self.policy.image_minify, MinifyFilter::PointSample)
             && self.is_minified(w, h)
-    }
-
-    /// `decoded`, box-reduced when it is drawn at 2:1 or smaller on an axis
-    /// (`crate::minify`): under [`MinifyFilter::AreaAverage`] outside a
-    /// Type 3 glyph, and for every [`Self::type3_minified`] glyph image.
-    fn area_averaged(&self, decoded: crate::image::DecodedImage) -> crate::image::DecodedImage {
-        let (w, h) = (decoded.pixmap.width(), decoded.pixmap.height());
-        let page_image = matches!(self.policy.image_minify, MinifyFilter::AreaAverage)
-            && self.type3_glyph.is_none();
-        if !page_image && !self.type3_minified(w, h) {
-            return decoded;
-        }
-        let factors = crate::minify::factors(w, h, self.gs.current.ctm);
-        let cancelled = || self.cancel.is_some_and(RenderCancel::is_cancelled);
-        crate::minify::reduce_decoded(decoded, factors, &cancelled)
-    }
-
-    /// `decoded` box-reduced to at most [`RenderPolicy::image_texel_dpi`]
-    /// texels per inch of device, when the page entry point knows the
-    /// device's resolution (decision 227). The same box filter as
-    /// [`Self::area_averaged`], so at the device resolution the two agree
-    /// and the second finds nothing left to reduce.
-    fn texel_capped(&self, decoded: crate::image::DecodedImage) -> crate::image::DecodedImage {
-        let (Some(cap), Some(device)) = (self.policy.image_texel_dpi, self.policy.device_dpi)
-        else {
-            return decoded;
-        };
-        if !cap.is_finite() || cap <= 0.0 {
-            return decoded;
-        }
-        let r = cap / device;
-        let ctm = self.gs.current.ctm.post_scale(r, r);
-        let (w, h) = (decoded.pixmap.width(), decoded.pixmap.height());
-        let factors = crate::minify::factors(w, h, ctm);
-        let cancelled = || self.cancel.is_some_and(RenderCancel::is_cancelled);
-        crate::minify::reduce_decoded(decoded, factors, &cancelled)
     }
 
     /// Drawn larger than its pixel grid on either axis.

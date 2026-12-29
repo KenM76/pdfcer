@@ -205,6 +205,7 @@ pub use gpu::scene::{GpuRefusal, GpuScene, IntTexture, SCENE_TEXTURE_ROWS, SCENE
 pub mod gstate;
 pub mod icc;
 pub mod image;
+mod image_memo;
 pub mod interpret;
 mod invisible_text;
 pub mod layer_state;
@@ -1579,6 +1580,28 @@ mod tests {
             bare.pixmap.data(),
             "culling must be invisible in the raster"
         );
+    }
+
+    #[test]
+    fn an_image_drawn_again_at_the_same_scale_is_decoded_once() {
+        // A form drawing one image many times decoded it on every `Do`;
+        // the render-wide memo keys on the transform's linear part, so a
+        // translated copy reuses the decode and a rescaled one does not.
+        let img = image_dict("/ColorSpace /DeviceGray /BitsPerComponent 8");
+        let data: &[u8] = &[0x00, 0xFF, 0xFF, 0x40];
+        let content = "q 20 0 0 20 10 10 cm /X1 Do Q q 20 0 0 20 60 10 cm /X1 Do Q \
+                       q 30 0 0 30 10 60 cm /X1 Do Q";
+        let (doc, page) = doc_with_xobject(content, &img, data);
+        let out = render_page(&doc, &page, 1.0).unwrap();
+        assert_eq!(out.diagnostics.images_rendered, 3);
+        assert_eq!(out.diagnostics.images_reused, 1, "only the translated copy");
+        for (x, y) in [(2, 2), (17, 2), (2, 17), (17, 17)] {
+            assert_eq!(
+                out.pixmap.pixel(10 + x, 70 + y),
+                out.pixmap.pixel(60 + x, 70 + y),
+                "the reused copy paints as the decoded one at ({x}, {y})"
+            );
+        }
     }
 
     #[test]

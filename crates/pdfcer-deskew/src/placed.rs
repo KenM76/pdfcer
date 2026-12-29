@@ -97,7 +97,7 @@ pub fn view_detect_image_skew(
 ) -> Result<Option<SkewEstimate>, PlacedFault> {
     let (page, model) = view_page_objects(view, page_index)?;
     let placed = placed_image(&model, object_index)?;
-    Ok(detect_skew_of(view, placed, page.resources)?)
+    Ok(detect_skew_of(view, placed, (*page.resources).clone())?)
 }
 
 /// Placed image `object_index` of `model`, a form XObject excluded.

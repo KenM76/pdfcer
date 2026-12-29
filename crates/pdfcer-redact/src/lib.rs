@@ -2069,7 +2069,7 @@ pub fn apply_redactions_with(
         // those inside forms.
         let mut all: Vec<(&Dict, &[u8], &ImageHit)> = hits
             .iter()
-            .map(|h| (&page.resources, stream.buf.as_slice(), h))
+            .map(|h| (&*page.resources, stream.buf.as_slice(), h))
             .collect();
         for n in &nested {
             all.extend(n.hits.iter().map(|h| (&n.resources, n.buf.as_slice(), h)));

@@ -1582,7 +1582,7 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
     // other, and `visited` plus `budget` make both terminate.
     let mut visited: BTreeSet<ObjId> = BTreeSet::new();
     let mut budget = MAX_RESOURCE_NODES;
-    let mut queue: Vec<Dict> = pages.iter().map(|p| p.resources.clone()).collect();
+    let mut queue: Vec<Dict> = pages.iter().map(|p| (*p.resources).clone()).collect();
 
     while let Some(resources) = queue.pop() {
         if budget == 0 {

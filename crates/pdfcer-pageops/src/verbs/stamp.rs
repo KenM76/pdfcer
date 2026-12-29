@@ -185,7 +185,7 @@ pub fn write_page_labels(
             style.font_size,
             width,
         );
-        let mut resources = page.resources.clone();
+        let mut resources = (*page.resources).clone();
         let font_name = free_name_in(core, &resources, b"Font", style.font_prefix);
         put_resource(
             core,

@@ -329,7 +329,7 @@ pub fn form_resources(core: &SessionCore, page_index: usize, form_dict: &Dict) -
         .unwrap_or_else(|| {
             page_tree::pages_in(core)
                 .ok()
-                .and_then(|p| p.get(page_index).map(|p| p.resources.clone()))
+                .and_then(|p| p.get(page_index).map(|p| (*p.resources).clone()))
                 .unwrap_or_default()
         })
 }

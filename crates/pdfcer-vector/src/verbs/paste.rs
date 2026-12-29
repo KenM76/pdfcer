@@ -131,7 +131,7 @@ pub fn plan_paste_at(
             count: pages.len(),
         })?;
     let plan = plan_paste(clip, &page.resources, at)?;
-    Ok((plan, page.id, page.resources.clone()))
+    Ok((plan, page.id, (*page.resources).clone()))
 }
 
 /// What [`paste_objects_unlayered`] and [`paste_clip_annotations`] would

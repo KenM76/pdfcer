@@ -116,7 +116,7 @@ fn mark_page(
 ) -> Result<f64, PageEditError> {
     let exhausted = || PageEditError::ObjectNumbersExhausted;
     let layout = MarksLayout::new(marks, page.trim_box, page.bleed_box);
-    let mut resources = page.resources.clone();
+    let mut resources = (*page.resources).clone();
     let font = free_name_in(core, &resources, b"Font", "Mk");
     put_resource(
         core,

@@ -204,7 +204,7 @@ impl PageModelKey {
                 .iter()
                 .map(|id| (*id, staged_span(core, *id)))
                 .collect(),
-            resources: page.resources.clone(),
+            resources: (*page.resources).clone(),
         }
     }
 }

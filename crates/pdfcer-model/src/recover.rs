@@ -64,7 +64,7 @@
 //! The same policy must be used by [`crate::document`]'s re-parse of the
 //! recovered table — an object accepted here and rejected there would fail
 //! the whole load — which is why the policy is a parameter of
-//! [`parse_object_at`] rather than a local choice.
+//! [`crate::document::parse_object_at`] rather than a local choice.
 //!
 //! **Phase 2 — object streams.** *After* phase 1 (the same forced order as
 //! [`crate::document`]'s normal two-phase load), every confirmed
@@ -120,12 +120,14 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 use crate::PdfVersion;
-use crate::document::parse_object_at;
 use crate::lexer::{is_delimiter, is_regular, is_whitespace};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::objstm::ObjectStream;
-use crate::parser::{Parser, StreamLengthPolicy, TerminatorPolicy};
+use crate::parser::Parser;
 use crate::xref::{MAX_XREF_ENTRIES, XrefEntry, XrefErrorKind, XrefTable};
+
+mod confirm;
+use confirm::{ConfirmedCandidates, confirm_candidates};
 
 /// Why the strict load failed, carried into the [`RecoveryReport`] so the
 /// disclosure (R20) can name the originating cause.
@@ -291,6 +293,13 @@ pub struct RecoveryReport {
     /// missing page could not find out WHICH object went or WHY. A bare
     /// `dropped: 1` answers neither.
     pub objects_dropped: Vec<DroppedObject>,
+    /// Scanned candidates recovery never parsed, because parsing the ones
+    /// before them had already cost more than the file's size justifies
+    /// (every byte sixteen times over, plus 64 MiB). Non-zero means the
+    /// document holds only what was confirmed before that point; objects
+    /// defined later in the file, including newer revisions of kept ones,
+    /// are absent.
+    pub candidates_unexamined: usize,
     /// Where the recovered trailer's keys came from.
     pub trailer_source: TrailerSource,
     /// Whether the `%PDF-` marker was not at byte 0 (offset-start /
@@ -345,6 +354,17 @@ pub enum RecoverError {
     /// allocating without bound.
     #[error("recovered cross-reference entries exceed MAX_XREF_ENTRIES")]
     TooManyEntries,
+    /// No candidate was confirmed before the work bound was reached
+    /// ([`RecoveryReport::candidates_unexamined`] explains the bound), so
+    /// there is nothing to open, and `unexamined` candidates were never
+    /// parsed.
+    #[error(
+        "cross-reference recovery confirmed no object before its parse-work limit; {unexamined} scanned candidates were not examined"
+    )]
+    WorkLimit {
+        /// Candidates never parsed.
+        unexamined: usize,
+    },
 }
 
 /// Map a strict-load [`XrefErrorKind`] to the recovery it should trigger,
@@ -418,9 +438,17 @@ struct Confirmed {
 pub fn recover(buf: &[u8], reason: RecoveryReason) -> Result<RecoveredXref, RecoverError> {
     // Phase 1: locate + confirm every file-level `N G obj` object.
     let candidates = scan_object_headers(buf);
-    let (confirmed, last_wins_collisions, objects_dropped) = confirm_candidates(buf, &candidates)?;
+    let ConfirmedCandidates {
+        confirmed,
+        collisions: last_wins_collisions,
+        dropped: objects_dropped,
+        unexamined: candidates_unexamined,
+    } = confirm_candidates(buf, &candidates)?;
     if confirmed.is_empty() {
-        return Err(RecoverError::NoObjects);
+        return Err(match candidates_unexamined {
+            0 => RecoverError::NoObjects,
+            unexamined => RecoverError::WorkLimit { unexamined },
+        });
     }
 
     // Build the type-1 (file-level) entries.
@@ -475,6 +503,7 @@ pub fn recover(buf: &[u8], reason: RecoveryReason) -> Result<RecoveredXref, Reco
             stream_lengths_recovered,
             missing_endobj_recovered,
             objects_dropped,
+            candidates_unexamined,
         },
     })
 }
@@ -559,125 +588,6 @@ fn parse_header_backward(buf: &[u8], obj_start: usize) -> Option<Candidate> {
         id: ObjId::new(num, generation),
         offset: num_start,
     })
-}
-
-/// Confirm each scanned candidate by actually parsing it, keeping the
-/// **last valid** definition per object number (file order).
-///
-/// Confirmation is what makes the scan safe to hand to the strict document
-/// loader: a candidate whose offset does not parse as a well-formed
-/// `N G obj … endobj`, or whose parsed identity disagrees with the scanned
-/// header, is a binary-data false positive and is dropped rather than
-/// poisoning the table. Indirect stream `/Length` values are resolved
-/// against a provisional table built from all candidate offsets (the same
-/// §7.3.10 EXAMPLE 3 pattern the normal loader uses).
-///
-/// Returns the confirmed objects keyed by number and the count of
-/// last-valid-wins collisions.
-/// What phase 1 hands on: the objects it kept, how many later definitions
-/// superseded earlier ones, and — since owed item 18 — the ones it could not
-/// keep, with the reason for each.
-///
-/// A named type rather than a bare tuple because clippy's `type_complexity`
-/// is right here: a three-element tuple of two collections and a count is a
-/// thing a reader has to decode at every call site, and adding the third
-/// element is what pushed it over.
-type ConfirmedCandidates = (HashMap<u32, Confirmed>, usize, Vec<DroppedObject>);
-
-fn confirm_candidates(
-    buf: &[u8],
-    candidates: &[Candidate],
-) -> Result<ConfirmedCandidates, RecoverError> {
-    // Provisional last-wins offset table for indirect `/Length` resolution.
-    // Candidates are in ascending file order, so a later insert supersedes.
-    // Built ONCE (not per candidate — that would be O(n^2)).
-    let mut provisional: HashMap<u32, XrefEntry> = HashMap::with_capacity(candidates.len());
-    for c in candidates {
-        provisional.insert(
-            c.id.num,
-            XrefEntry::InUse {
-                offset: c.offset as u64,
-                generation: c.id.generation,
-            },
-        );
-    }
-    let length_table = XrefTable::from_entries(provisional);
-
-    let mut confirmed: HashMap<u32, Confirmed> = HashMap::new();
-    let mut collisions = 0usize;
-    let mut dropped: Vec<DroppedObject> = Vec::new();
-    for c in candidates {
-        // RecoverFromEndstream, and ONLY here (plus the matching re-parse in
-        // `document::assemble`): this is the single highest-yield leniency
-        // in the whole recovery path. A corpus census over 4,012 real PDFs
-        // found 341 files unopenable with "page /Contents is neither a
-        // stream nor an array of streams"; in 337 of them the missing
-        // content stream's `N G obj` header was physically present and had
-        // been dropped **here**, overwhelmingly because the file's
-        // `/Length` values were computed for LF line endings and the file
-        // was later converted to CRLF, so every stream is one byte per line
-        // longer than it claims. Confirming such an object under the strict
-        // policy discards a perfectly readable content stream.
-        let (io, repairs) = match parse_object_at(
-            buf,
-            &length_table,
-            c.offset as u64,
-            StreamLengthPolicy::RecoverFromEndstream,
-            // A definition whose `endobj` is missing but whose body parsed
-            // cleanly is kept. Dropping it costs the whole object, and when
-            // that object is the `/Pages` node the catalog is left naming
-            // nothing — the defect the veraPDF gate found on qpdf's
-            // `bad6.pdf`. See `TerminatorPolicy`.
-            TerminatorPolicy::RecoverAtNextHeader,
-            // Recovery confirms candidate objects found by scanning; a
-            // duplicate key must not disqualify one, for the same reason the
-            // two policies above are lenient here — an object this step
-            // rejects is an object the document loses.
-            crate::parser::DuplicateKeyPolicy::KeepLast,
-        ) {
-            Ok(pair) => pair,
-            Err(_) => {
-                // Dropped, and SAID SO (owed item 18). Overwhelmingly a
-                // binary-data false positive; occasionally a real object
-                // whose loss the operator needs to know about, and from the
-                // outside those two are the same event until the reason is
-                // carried out with the number.
-                dropped.push(DroppedObject {
-                    number: c.id.num,
-                    reason: DropReason::Unparseable,
-                });
-                continue;
-            }
-        };
-        if io.id != c.id {
-            dropped.push(DroppedObject {
-                number: c.id.num,
-                reason: DropReason::IdMismatch,
-            });
-            continue; // scan/parse disagreement — drop
-        }
-        // Last-valid-wins: a later valid definition supersedes an earlier
-        // one (reader convention for appended incremental updates).
-        if confirmed
-            .insert(
-                c.id.num,
-                Confirmed {
-                    id: c.id,
-                    offset: c.offset,
-                    value: io.value,
-                    lengths_recovered: repairs.stream_lengths,
-                    missing_endobj: repairs.missing_endobj,
-                },
-            )
-            .is_some()
-        {
-            collisions += 1;
-        }
-        if confirmed.len() > MAX_XREF_ENTRIES {
-            return Err(RecoverError::TooManyEntries);
-        }
-    }
-    Ok((confirmed, collisions, dropped))
 }
 
 /// Phase 2: for every confirmed `/Type /ObjStm` container, synthesize a
@@ -1170,6 +1080,39 @@ mod tests {
     fn recover_on_empty_input_is_no_objects() {
         let err = recover(b"not a pdf at all", RecoveryReason::MissingHeader).unwrap_err();
         assert_eq!(err, RecoverError::NoObjects);
+    }
+
+    /// `count` object headers each opening a string that never closes, so
+    /// every one of them lexes to the end of the buffer.
+    fn unterminated_strings(count: usize) -> Vec<u8> {
+        b"1 0 obj(".repeat(count)
+    }
+
+    /// Each parse runs to the end of the file, so unbounded confirmation
+    /// is quadratic: 65,536 headers in 512 KiB is ~17 GiB of lexing. The
+    /// bound stops it, and with nothing confirmed recovery refuses, naming
+    /// how much was left unexamined.
+    #[test]
+    fn a_file_whose_every_parse_runs_to_its_end_stops_at_the_work_limit() {
+        let buf = unterminated_strings(65_536);
+        match recover(&buf, RecoveryReason::StartxrefNotFound) {
+            Err(RecoverError::WorkLimit { unexamined }) => {
+                assert!(unexamined > 60_000, "{unexamined}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// What was confirmed before the bound is kept and the rest disclosed.
+    #[test]
+    fn objects_confirmed_before_the_work_limit_open_and_the_rest_are_counted() {
+        let mut buf = b"%PDF-1.7\n2 0 obj\n<< /Type /Catalog /Pages 3 0 R >>\nendobj\n\
+                        3 0 obj\n<< /Type /Pages /Count 0 /Kids [] >>\nendobj\n"
+            .to_vec();
+        buf.extend_from_slice(&unterminated_strings(65_536));
+        let rec = recover(&buf, RecoveryReason::StartxrefNotFound).unwrap();
+        assert!(rec.report.candidates_unexamined > 60_000);
+        assert_eq!(rec.report.file_level_objects, 2);
     }
 
     /// Objects present but no `/Catalog` fails clean with `NoCatalog`, never

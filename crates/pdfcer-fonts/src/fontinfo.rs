@@ -1505,7 +1505,7 @@ impl Sweep<'_, '_> {
             // arithmetic total rather than relying on that.
             let number = u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX);
             self.queue.push(Node {
-                resources: page.resources.clone(),
+                resources: (*page.resources).clone(),
                 page: Some(number),
                 surface: Surface::PageResources,
             });

@@ -49,6 +49,9 @@ use crate::view::DocumentView;
 
 mod contents;
 mod tolerant;
+mod walk;
+
+use walk::{ResourceShare, Walk, walk};
 
 pub use tolerant::{PageTreeRepair, TolerantPages, pages_tolerant};
 
@@ -183,7 +186,7 @@ pub struct Page {
     /// explicit empty dictionary, or (when the attribute is on neither the
     /// page nor any ancestor) the empty dictionary pdfcer supplied, which
     /// [`Self::resources_defaulted`] discloses.
-    pub resources: Dict,
+    pub resources: std::sync::Arc<Dict>,
     /// `true` when `/Resources` was on **neither the page nor any
     /// ancestor**, and this page's [`Self::resources`] is therefore the
     /// empty dictionary pdfcer supplied rather than one the file wrote.
@@ -493,6 +496,7 @@ pub fn pages_in<G: ObjectGraph + ?Sized>(graph: &G) -> Result<Vec<Page>, PageTre
         visited: root_id.into_iter().collect(),
         out: Vec::new(),
         repairs: None,
+        resources: ResourceShare::default(),
     };
     walk(graph, root, Inherited::default(), 0, &mut acc)?;
     Ok(acc.out)
@@ -723,86 +727,6 @@ fn is_pages_node<G: ObjectGraph + ?Sized>(graph: &G, node: &Dict) -> bool {
     }
 }
 
-/// The walk's accumulators. `repairs` is `Some` only for [`pages_tolerant`].
-struct Walk<'r> {
-    visited: HashSet<ObjId>,
-    out: Vec<Page>,
-    repairs: Option<&'r mut Vec<PageTreeRepair>>,
-}
-
-/// Recursive top-down walk (see module docs for why top-down).
-fn walk<'a, G: ObjectGraph + ?Sized>(
-    doc: &'a G,
-    node: &'a Dict,
-    inherited: Inherited<'a>,
-    depth: usize,
-    acc: &mut Walk<'_>,
-) -> Result<(), PageTreeError> {
-    if depth > MAX_TREE_DEPTH {
-        return Err(PageTreeError::TooDeep);
-    }
-    // Layer this node's own inheritable entries over what came down.
-    // Values stay raw here; leaves resolve them (module docs).
-    let inherited = Inherited {
-        resources: node.get(b"Resources").or(inherited.resources),
-        media_box: node.get(b"MediaBox").or(inherited.media_box),
-        crop_box: node.get(b"CropBox").or(inherited.crop_box),
-        rotate: node.get(b"Rotate").or(inherited.rotate),
-    };
-    if !is_pages_node(doc, node) {
-        // A root that is itself a Page (malformed: a root must be a Pages
-        // node); [`pages_tolerant`] reads it as a one-page tree.
-        return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
-    }
-    let kids = node
-        .get(b"Kids")
-        .map(|o| doc.resolve(o))
-        .and_then(Object::as_array)
-        .ok_or(PageTreeError::NoPageTreeRoot)?;
-    for kid in kids {
-        match walk_kid(doc, kid, &inherited, depth, acc) {
-            Err(error) if acc.repairs.is_some() && tolerant::is_skippable(&error) => {
-                let kid = kid.as_reference();
-                if let Some(repairs) = acc.repairs.as_deref_mut() {
-                    repairs.push(PageTreeRepair::KidSkipped { kid, error });
-                }
-            }
-            other => other?,
-        }
-    }
-    Ok(())
-}
-
-/// One `Kids` element: recurse into a node, or resolve a leaf.
-fn walk_kid<'a, G: ObjectGraph + ?Sized>(
-    doc: &'a G,
-    kid: &'a Object,
-    inherited: &Inherited<'a>,
-    depth: usize,
-    acc: &mut Walk<'_>,
-) -> Result<(), PageTreeError> {
-    // Kids "shall only be page objects or other page tree nodes",
-    // referenced indirectly (Table 29).
-    let Some(kid_id) = kid.as_reference() else {
-        return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
-    };
-    if !acc.visited.insert(kid_id) {
-        return Err(PageTreeError::Cycle(kid_id));
-    }
-    let Some(kid_dict) = doc.resolve(kid).as_dict() else {
-        return Err(PageTreeError::BadKid(kid_id));
-    };
-    if is_pages_node(doc, kid_dict) {
-        return walk(doc, kid_dict, inherited.clone(), depth + 1, acc);
-    }
-    if acc.out.len() >= MAX_PAGES {
-        return Err(PageTreeError::TooManyPages);
-    }
-    let page = resolve_page(doc, kid_id, kid_dict, inherited)?;
-    acc.out.push(page);
-    Ok(())
-}
-
 /// Resolve one leaf into a [`Page`], applying the §7.7.3.4 resolution
 /// order and defaults documented in the module docs.
 fn resolve_page<G: ObjectGraph + ?Sized>(
@@ -810,6 +734,7 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     id: ObjId,
     page: &Dict,
     inherited: &Inherited<'_>,
+    share: &mut ResourceShare,
 ) -> Result<Page, PageTreeError> {
     // Resources: own → ancestor; §7.7.3.3 Table 30 calls it "required;
     // inheritable". NOTE the empty-vs-absent distinction is preserved
@@ -888,15 +813,7 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     // array or a stream has no spec-sanctioned reading and still fails the
     // page — laundering those into an empty dictionary would hide a real
     // structural defect behind a page that merely renders emptier.
-    let (resources, resources_defaulted) = match page
-        .get(b"Resources")
-        .or(inherited.resources)
-        .map(|o| doc.resolve(o))
-    {
-        Some(Object::Dict(d)) => (d.clone(), false),
-        None | Some(Object::Null) => (Dict::new(), true),
-        Some(_) => return Err(PageTreeError::BadResources),
-    };
+    let (resources, resources_defaulted) = share.page_resources(doc, page, inherited.resources)?;
 
     let media_box = page
         .get(b"MediaBox")
@@ -1042,7 +959,7 @@ impl Page {
         };
         Self {
             id,
-            resources: Dict::new(),
+            resources: std::sync::Arc::default(),
             resources_defaulted: false,
             media_box,
             crop_box,
@@ -1555,6 +1472,35 @@ mod tests {
     /// defaulted before consulting the ancestor would silently strip every
     /// font from every page of a file that inherits its resources (the
     /// §7.7.3.4 pattern, which is common).
+    #[test]
+    fn pages_inheriting_one_resource_dictionary_share_it() {
+        let doc = build_pdf(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (
+                2,
+                "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 10 10] \
+                 /Resources 6 0 R >>",
+            ),
+            (3, "<< /Type /Page /Parent 2 0 R >>"),
+            (4, "<< /Type /Page /Parent 2 0 R >>"),
+            (
+                5,
+                "<< /Type /Page /Parent 2 0 R /Resources << /Font << >> >> >>",
+            ),
+            (6, "<< /Font << /F1 9 0 R >> >>"),
+        ]);
+        let pages = pages(&doc).unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &pages[0].resources,
+            &pages[1].resources
+        ));
+        assert!(!std::sync::Arc::ptr_eq(
+            &pages[0].resources,
+            &pages[2].resources
+        ));
+        assert!(pages[1].resources.contains_key(b"Font"));
+    }
+
     #[test]
     fn an_inherited_resource_dictionary_is_not_a_default() {
         let doc = build_pdf(&[

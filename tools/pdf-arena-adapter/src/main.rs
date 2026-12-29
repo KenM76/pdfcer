@@ -183,6 +183,16 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
 /// Print to stderr what the loader decided about a damaged file: one line per
 /// kind of decision, with a count.
 fn disclose_load(doc: &Document) {
+    if let Some(r) = doc.recovery() {
+        eprintln!(
+            "pdfcer: load: note: cross-reference rebuilt by scan ({:?}): {} file-level object(s), {} from object streams, {} dropped, {} not examined (work limit)",
+            r.reason,
+            r.file_level_objects,
+            r.objstm_objects,
+            r.objects_dropped.len(),
+            r.candidates_unexamined
+        );
+    }
     let mut counts: Vec<(&str, usize)> = Vec::new();
     for a in doc.load_anomalies() {
         if let LoadAnomaly::SizeUnderReported {

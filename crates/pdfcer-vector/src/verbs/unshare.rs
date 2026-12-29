@@ -33,7 +33,7 @@ pub fn unshare_form<H: SessionHost + ?Sized>(
     let core = host.core();
     let page = surgery::page_at(core, page_index)?;
     let page_id = page.id;
-    let mut resources = page.resources.clone();
+    let mut resources = (*page.resources).clone();
     let mut xobjects = {
         let view = core.view();
         resources

@@ -99,6 +99,7 @@ mod assemble;
 mod encryption;
 mod load_options;
 mod open;
+mod phase_one;
 pub(crate) use assemble::parse_object_at;
 pub use encryption::DocumentEncryption;
 use encryption::*;

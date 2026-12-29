@@ -554,7 +554,7 @@ pub struct ImageNotes {
 
 /// A decoded image: `Width × Height` RGBA texels, row 0 at the **top**
 /// (module docs), plus what diverged.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DecodedImage {
     /// The texels. Premultiplied RGBA, as tiny-skia requires.
     pub pixmap: Pixmap,
@@ -687,7 +687,7 @@ pub struct DecodedImage {
 /// Produced by [`decode`] only for a space that classifies into Table 149's
 /// third row (directly or through an `/Indexed` base), and consumed only by
 /// the overprint path — an image painted with `/OP false` never reads it.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct OverprintSource {
     /// The colorants the image's space names, as
     /// [`crate::overprint::classify`] read them. This decides the four
@@ -728,7 +728,7 @@ pub(crate) use crate::overprint::SpotColorant;
 /// premultiplied by the image's own alpha — the identical packing
 /// [`CmykTexels::k`] uses, for the identical reason: any channel is the
 /// right channel, so the writer and the reader cannot disagree about which.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SpotTexel {
     /// The colorant name, `#xx`-decoded — the comparison form §7.3.5
     /// specifies, and the key `CmykBuffer::spot_index` allocates planes by.
@@ -744,7 +744,7 @@ pub struct SpotTexel {
 ///
 /// Both planes carry the image's own alpha, so either one un-premultiplied
 /// by that alpha yields the authored tint. See [`DecodedImage::ink`].
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CmykTexels {
     /// `C`, `M`, `Y` in the red, green and blue channels.
     pub cmy: Pixmap,

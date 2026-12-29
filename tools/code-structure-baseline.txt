@@ -36,9 +36,9 @@ file pdfcer-import/src/image_import/mod.rs | 1743
 file pdfcer-import/src/image_import/tiff.rs | 1435
 file pdfcer-layers/src/layers.rs | 1882
 file pdfcer-model/src/crypto/standard.rs | 1439
-file pdfcer-model/src/page_tree.rs | 1383
-file pdfcer-model/src/parser.rs | 1126
-file pdfcer-model/src/recover.rs | 1029
+file pdfcer-model/src/page_tree.rs | 1237
+file pdfcer-model/src/parser.rs | 1004
+file pdfcer-model/src/recover.rs | 939
 file pdfcer-model/src/writer/content.rs | 811
 file pdfcer-model/src/writer/save.rs | 1611
 file pdfcer-model/src/xref.rs | 1368
@@ -53,7 +53,7 @@ file pdfcer-render/src/display_list.rs | 2174
 file pdfcer-render/src/font/mod.rs | 2001
 file pdfcer-render/src/gstate.rs | 817
 file pdfcer-render/src/image.rs | 3565
-file pdfcer-render/src/interpret.rs | 10424
+file pdfcer-render/src/interpret.rs | 10359
 file pdfcer-render/src/mask.rs | 1124
 file pdfcer-render/src/mesh.rs | 2222
 file pdfcer-render/src/overprint.rs | 1535
@@ -141,7 +141,6 @@ fn pdfcer-cli/src/fonts.rs::cmd_embed_font | 313
 fn pdfcer-cli/src/fonts.rs::cmd_unembed_font | 268
 fn pdfcer-cli/src/image.rs::cmd_add_image | 194
 fn pdfcer-cli/src/image.rs::report_image_disclosures | 91
-fn pdfcer-cli/src/inspect.rs::disclose_recovery | 101
 fn pdfcer-cli/src/listing.rs::cmd_add_caret | 92
 fn pdfcer-cli/src/listing.rs::cmd_add_screen | 110
 fn pdfcer-cli/src/listing.rs::cmd_add_sound | 113
@@ -269,12 +268,11 @@ fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_merge | 107
 fn pdfcer-model/src/content/inline_image.rs::parse_inline_image | 92
 fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
 fn pdfcer-model/src/crypto/standard.rs::parse | 270
-fn pdfcer-model/src/document/assemble.rs::assemble | 194
+fn pdfcer-model/src/document/assemble.rs::assemble | 184
 fn pdfcer-model/src/document/assemble.rs::decrypt_in_place | 157
 fn pdfcer-model/src/lexer.rs::scan_literal_string_body | 104
 fn pdfcer-model/src/page_tree.rs::resolve_page | 191
 fn pdfcer-model/src/parser.rs::parse_indirect_object | 122
-fn pdfcer-model/src/recover.rs::confirm_candidates | 95
 fn pdfcer-model/src/writer/save.rs::full_reencode | 208
 fn pdfcer-model/src/writer/save.rs::save_full | 402
 fn pdfcer-model/src/writer/xref_out.rs::build_xref_stream | 93
@@ -322,7 +320,7 @@ fn pdfcer-render/src/interpret.rs::do_xobject | 87
 fn pdfcer-render/src/interpret.rs::draw_image | 401
 fn pdfcer-render/src/interpret.rs::execute | 636
 fn pdfcer-render/src/interpret.rs::intersect_clip | 223
-fn pdfcer-render/src/interpret.rs::merge | 151
+fn pdfcer-render/src/interpret.rs::merge | 142
 fn pdfcer-render/src/interpret.rs::note_image_divergence | 112
 fn pdfcer-render/src/interpret.rs::overprint_composite | 110
 fn pdfcer-render/src/interpret.rs::overprint_plan | 135

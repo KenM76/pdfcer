@@ -11,7 +11,9 @@
 
 use std::fmt;
 
-use super::{Inherited, Page, PageTreeError, Walk, is_pages_node, resolve_page, walk};
+use super::{
+    Inherited, Page, PageTreeError, ResourceShare, Walk, is_pages_node, resolve_page, walk,
+};
 use crate::graph::ObjectGraph;
 use crate::object::ObjId;
 
@@ -92,7 +94,13 @@ pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPage
     let mut repairs = Vec::new();
     if !is_pages_node(graph, root) {
         let id = root_id.unwrap_or(ObjId::new(0, 0));
-        let page = resolve_page(graph, id, root, &Inherited::default())?;
+        let page = resolve_page(
+            graph,
+            id,
+            root,
+            &Inherited::default(),
+            &mut ResourceShare::default(),
+        )?;
         repairs.push(PageTreeRepair::RootIsPage { root: root_id });
         return Ok(TolerantPages {
             pages: vec![page],
@@ -103,6 +111,7 @@ pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPage
         visited: root_id.into_iter().collect(),
         out: Vec::new(),
         repairs: Some(&mut repairs),
+        resources: ResourceShare::default(),
     };
     walk(graph, root, Inherited::default(), 0, &mut acc)?;
     let pages = acc.out;

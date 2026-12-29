@@ -67,24 +67,27 @@ impl Document {
         let mut anomalies: Vec<LoadAnomaly> = Vec::new();
         let mut objects: HashMap<ObjId, IndirectObject> = HashMap::new();
         let mut compressed: Vec<(u32, u32, u32)> = Vec::new();
+        let mut phase_one = phase_one::PhaseOne::new(&table);
         for (num, entry) in table.iter() {
             match entry {
                 XrefEntry::InUse { offset, generation } => {
                     let id = ObjId::new(num, generation);
-                    let parsed = parse_object_at(
-                        &buf,
-                        &table,
-                        offset,
-                        length_policy,
-                        terminator_policy,
-                        // THE LOADER OPTS IN; the parser's own default stays
-                        // strict. A duplicate key is a malformed ENTRY in an
-                        // otherwise sound file, and refusing the object cost an
-                        // operator a whole 46 KB drawing every other reader
-                        // opens. Which value wins is the caller's to override
-                        // (`LoadOptions`), and either way it is recorded.
-                        options.duplicate_keys,
-                    );
+                    let parsed = phase_one.parse(id, offset, |meter| {
+                        parse_object_at(
+                            &buf,
+                            &table,
+                            offset,
+                            length_policy,
+                            terminator_policy,
+                            // THE LOADER OPTS IN; the parser's own default
+                            // stays strict. A duplicate key is a malformed
+                            // ENTRY in an otherwise sound file; which value
+                            // wins is the caller's (`LoadOptions`), and
+                            // either way it is recorded.
+                            options.duplicate_keys,
+                            meter,
+                        )
+                    });
                     // §7.3.10 already says what a reference to an object that
                     // is not there means: it "shall be treated as a reference
                     // to the null object", and "shall not be considered an
@@ -107,20 +110,7 @@ impl Document {
                             continue;
                         }
                     };
-                    if repairs.stream_lengths > 0 {
-                        anomalies.push(LoadAnomaly::StreamLengthRecovered { object: id });
-                    }
-                    if repairs.missing_endobj > 0 {
-                        anomalies.push(LoadAnomaly::MissingEndobjRecovered { object: id });
-                    }
-                    anomalies.extend(repairs.duplicate_keys.into_iter().map(|rec| {
-                        LoadAnomaly::DuplicateDictKey {
-                            object: Some(id),
-                            key: rec.key,
-                            kept: rec.kept,
-                            discarded: rec.discarded,
-                        }
-                    }));
+                    push_repairs(&mut anomalies, id, repairs);
                     if io.id != id {
                         // The table and the body disagree about which object
                         // lives here. Neither is more authoritative than the
@@ -536,6 +526,27 @@ impl Document {
     }
 }
 
+/// Record the repairs one phase-1 parse of `id` needed.
+fn push_repairs(anomalies: &mut Vec<LoadAnomaly>, id: ObjId, repairs: ParseRepairs) {
+    if repairs.stream_lengths > 0 {
+        anomalies.push(LoadAnomaly::StreamLengthRecovered { object: id });
+    }
+    if repairs.missing_endobj > 0 {
+        anomalies.push(LoadAnomaly::MissingEndobjRecovered { object: id });
+    }
+    anomalies.extend(
+        repairs
+            .duplicate_keys
+            .into_iter()
+            .map(|rec| LoadAnomaly::DuplicateDictKey {
+                object: Some(id),
+                key: rec.key,
+                kept: rec.kept,
+                discarded: rec.discarded,
+            }),
+    );
+}
+
 /// Parse the indirect object at `offset`, resolving indirect `/Length`
 /// values through the xref table (the §7.3.10 EXAMPLE 3 pattern: the
 /// length object is itself fetched and parsed on demand — it is always
@@ -564,6 +575,7 @@ pub(crate) fn parse_object_at(
     policy: StreamLengthPolicy,
     terminator: TerminatorPolicy,
     duplicates: crate::parser::DuplicateKeyPolicy,
+    meter: &crate::parser::ParseMeter,
 ) -> Result<(IndirectObject, ParseRepairs), ParseError> {
     let offset = usize::try_from(offset).unwrap_or(usize::MAX);
     let mut resolve_length = |id: ObjId| -> Option<i64> {
@@ -578,17 +590,21 @@ pub(crate) fn parse_object_at(
             return None;
         }
         let len_offset = usize::try_from(len_offset).ok()?;
-        let io = Parser::at(buf, len_offset)
-            .parse_indirect_object(&mut |_| None)
-            .ok()?;
+        let mut length = Parser::at(buf, len_offset);
+        let parsed = length.parse_indirect_object(&mut |_| None);
+        meter.add_work(length.scanned_to().saturating_sub(len_offset));
+        let io = parsed.ok()?;
         (io.id == id).then_some(())?;
         io.value.as_int()
     };
     let mut parser = Parser::at(buf, offset)
         .with_stream_length_policy(policy)
         .with_terminator_policy(terminator)
-        .with_duplicate_key_policy(duplicates);
-    let io = parser.parse_indirect_object(&mut resolve_length)?;
+        .with_duplicate_key_policy(duplicates)
+        .with_meter(meter);
+    let parsed = parser.parse_indirect_object(&mut resolve_length);
+    meter.add_work(parser.scanned_to().saturating_sub(offset));
+    let io = parsed?;
     Ok((
         io,
         ParseRepairs {

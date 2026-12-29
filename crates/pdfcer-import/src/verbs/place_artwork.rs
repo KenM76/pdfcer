@@ -224,7 +224,7 @@ fn stage_source_page<H: PlaceHost>(
     let mut scratch: BTreeMap<ObjId, Object> = BTreeMap::new();
     let resources = host.import_value(
         source,
-        &Object::Dict(src.resources.clone()),
+        &Object::Dict((*src.resources).clone()),
         &mut mapping,
         &mut scratch,
     )?;
