@@ -3363,7 +3363,7 @@ f.eval_into(&inputs, &mut buf)?;                           // function.rs
 | Type-4 PS stack | `PS_STACK_LIMIT` = 100 — **spec floor+ceiling**, not policy | `StackOverflow{limit}` |
 | Type-4 PS steps | `MAX_PS_STEPS` = 1,000,000 | `StepLimit{limit}` |
 | Type-4 brace nesting | `MAX_PS_NESTING` = 32 | `PostScriptNestingTooDeep{limit}` |
-| Type-0 input dimensions | `MAX_SAMPLED_INPUTS` = 8 | `TooManyInputs{got,limit}` |
+| Type-0 input dimensions | `MAX_SAMPLED_INPUTS` = 32 (past `MAX_MULTILINEAR_AXES` = 8 active axes the blend is simplex, linear in m) | `TooManyInputs{got,limit}` |
 | Type-3 recursion (also catches `/Functions` cycles) | `MAX_FUNCTION_DEPTH` = 8 | `NestingTooDeep{limit}` |
 | PRC decoded elements per file structure per reading pass (schema entries + tokens, triangles; a `TESS_3D` triangle costs what its corner arrays hold in 8-byte units, 2–22: corners 2, normal slots 2, 2 per texture set any face of the mesh uses, graphics 2; faces reusing one index range charged per face) | `pdfcer_3d::MAX_DECODED_ELEMENTS` = 8,388,608 | `PrcError::TooManyElements{limit}` |
 | PRC texture-coordinate sets per `TESS_3D` face | `tess_face::MAX_TEXTURE_SETS` = 8 *(private)* | `PrcError::Malformed` |
