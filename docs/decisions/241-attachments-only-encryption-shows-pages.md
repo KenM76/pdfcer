@@ -26,3 +26,10 @@ attachments? Operator, verbatim: "Yes it should show its pages."
   documents encrypted only on embedded files opening without a password): this decision settles its policy half.
 - `ObjectKind` cells driven: `Attachment` (and `FileAttachment` where it points at a locked stream) for read and
   extract (refused when locked) and for save (refused unless provably safe).
+
+## Amendment 2026-12-29 (2051st filing): built
+
+`Pass 971.0` SHIPPED (merge `6a8ce35c0a10ec0df2b1758bcbf691d9eb62a659`). Point 5 was built as a flat refusal: every
+save and every edit verb of a keyless open is refused (`WriteError::EncryptionKeyUnavailable`,
+`EncryptedRefusal::KeyUnavailable`); no "provably safe" save exists. Whether a keyless incremental save could be
+allowed is operator question `(cm)`, default keep refusing. See ROADMAP Shipped, `Pass 971.0`.

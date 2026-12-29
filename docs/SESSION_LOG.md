@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2051st filing) — `Pass 971.0` SHIPPED (merge `6a8ce35c0`, `p975`); operator question `(cm)` opened
+
+**Filed (engineer-reported; no shell: git, CI and backup state not checked):**
+- **`Pass 971.0`:** a file encrypted only on its attachments opens without the password and shows its pages; locked streams give a typed `StreamLocked`; the CLI discloses the lock count; every keyless save and edit verb is refused. Commits `55ac523408bb324ce339775b7038affabdee5392`, `cdaf49caaf86ce44740857f5b8f1fd7b8b1b8e02`, `131471ad7a68d0a7abf1dab9a7da71d4be8f932f`, `db2e37cd7b9b8fe884b4dd5ce287a44b16a79d6b`; merge `6a8ce35c0a10ec0df2b1758bcbf691d9eb62a659`; docs `c10b0e10cbd056b6a3fbfb4712bd82a6123b0cb0`, `97ce75b46f6f1b22237c5d689de2af4df9757bfe`. Entry in ROADMAP Shipped. Core/model + CLI delivered; GUI not.
+- **Latent bug fixed:** a save with the key under differing `/EFF` and `/StmF` used to encrypt an embedded file under the wrong filter; now refused.
+- **Verification (engineer-reported):** 6,558 passed / 0 failed / 4 ignored over seven crates on the merged tree; clippy, rustdoc, rustfmt clean; core ceiling 4678 / 4678. `cargo tree` not run; no render A/B (the merge does not touch `pdfcer-render`).
+- **Operator question `(cm)` OPENED** (ceiling `(cl)` -> `(cm)`, next free `(cn)`): may a keyless incremental save be allowed? Default keep refusing. Decision 241's "unless provably safe" was built as a flat refusal; amendment added to the decision doc and the §12 entry.
+- **Known gaps:** compressed-filespec file under differing `/StmF` and `/EFF` decrypts under `/StmF`; page import from another source is not checked for locked streams; GUI shows "needs password"; ISO 32000-2 not cited.
+- **Cross-cutting:** `doc.attachment` and `annot.file_attachment` tagged; the matrix has no extract Op, and the nearest cells still read `pass:` (not driven). `FEATURES.md`: new Implemented row, Planned row narrowed. Not pushed, not released.
+- **Premise noted:** the dispatch said "extract" and "read" cells; the matrix names them differently (`props-read`, `cli`, `core-api`, `save-*`). Hard-rule-11 sweep: wording saying such files "exit 1" or are "refused whole" may survive in `docs/core-api`, the CLI help and the arena notes; not searched beyond FEATURES/ROADMAP/decision 241 (engineer to check).
+
+**For next session:** merge `p973` (`970.4`) and `p974` (`970.9`), then `972.0`; answer `(cm)`. Next free: Pass `973.0`, decision `243`, question `(cn)`.
+
 ## 2026-12-29 (2050th filing) — operator question `(cl)` ANSWERED (decision 241, `Pass 971.0` in flight); multi-core ruled in (decision 242, `Pass 972.0` open)
 
 **Filed (docs only, no code commit; no shell, git/CI/backup not checked):**

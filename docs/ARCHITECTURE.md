@@ -14248,7 +14248,7 @@ Full record in `docs/decisions/240-cjk-fonts-and-predefined-cmaps.md`. **Decides
 
 ### 2026-12-29 (2050th filing, no code shipped) — decision 241: a file encrypted only for its attachments shows its pages
 
-Full record in `docs/decisions/241-attachments-only-encryption-shows-pages.md`. **Decides (operator ruling, answering `(cl)`; verbatim "Yes it should show its pages.").** Attachment-only encryption (crypt filters, `/StmF` and `/StrF` Identity, only `/EFF` real) opens without the password; pages, text and rendering work; embedded files stay locked with a typed "password needed" error; the lock and its count are disclosed off-canvas and printed by the CLI; files whose pages are encrypted stay refused; saving such a session without the password is refused unless provably safe (engineer's safeguard). `Pass 971.0` IN FLIGHT.
+Full record in `docs/decisions/241-attachments-only-encryption-shows-pages.md`. **Decides (operator ruling, answering `(cl)`; verbatim "Yes it should show its pages.").** Attachment-only encryption (crypt filters, `/StmF` and `/StrF` Identity, only `/EFF` real) opens without the password; pages, text and rendering work; embedded files stay locked with a typed "password needed" error; the lock and its count are disclosed off-canvas and printed by the CLI; files whose pages are encrypted stay refused; saving such a session without the password is refused unless provably safe (engineer's safeguard). `Pass 971.0` IN FLIGHT (SHIPPED 2026-12-29, 2051st filing, merge `6a8ce35c0a10ec0df2b1758bcbf691d9eb62a659`; keyless save refused outright, operator question `(cm)`; see the decision doc's amendment).
 
 ### 2026-12-29 (2050th filing, no code shipped) — decision 242: multi-core is an option behind an off-by-default Cargo feature
 
