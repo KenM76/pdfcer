@@ -175,6 +175,7 @@ pub mod blend_nonsep;
 pub mod cancel;
 pub(crate) mod canvas;
 pub mod cid_cmap;
+mod cid_collection;
 mod cid_substitute;
 mod cid_widths;
 /// Reuse of identical clip masks within one render — see the module's
@@ -1346,6 +1347,99 @@ mod tests {
         let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
         assert_eq!(out.diagnostics.fonts_unsupported, 1);
         assert!(out.diagnostics.substituted_fonts.is_empty());
+    }
+
+    /// A Type0 font with no program and no `ToUnicode`, encoded by the
+    /// predefined CMap `encoding`, whose descendant is Adobe-Japan1.
+    fn nonembedded_japan1(encoding: &str, content: &str) -> (Document, Page) {
+        let type0 = format!(
+            "<< /Type /Font /Subtype /Type0 /BaseFont /Ryumin-Light /Encoding /{encoding} \
+             /DescendantFonts [5 0 R] >>"
+        );
+        doc_with_extra_objects(
+            content,
+            "/Resources << /Font << /F1 6 0 R >> >>",
+            &[
+                (6, type0.into_bytes()),
+                (
+                    5,
+                    b"<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Ryumin-Light \
+                      /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> \
+                      /FontDescriptor << /Type /FontDescriptor /FontName /Ryumin-Light /Flags 4 >> \
+                      /DW 1000 >>"
+                        .to_vec(),
+                ),
+            ],
+        )
+    }
+
+    /// The bundled serif face, offered as the shell's Japanese face.
+    fn japan1_env() -> crate::font::FontEnvironment {
+        let mut env = crate::font::FontEnvironment::bundled();
+        let face = env
+            .fallback(crate::font::FallbackKey::Serif)
+            .unwrap()
+            .clone();
+        env.insert_cjk(
+            crate::font::CidCollection::Japan1,
+            crate::font::CjkFace::new("Test Mincho", face),
+        );
+        env
+    }
+
+    fn render_opts(content: (Document, Page), env: crate::font::FontEnvironment) -> RenderedPage {
+        let opts = RenderOptions {
+            fonts: env,
+            ..RenderOptions::default()
+        };
+        render_page_with(&content.0, &content.1, 1.0, &opts).unwrap()
+    }
+
+    #[test]
+    fn predefined_sjis_cmap_draws_through_the_supplied_cjk_face() {
+        let doc = nonembedded_japan1("90ms-RKSJ-H", "BT /F1 48 Tf 10 30 Td (A) Tj ET");
+        let out = render_opts(doc, japan1_env());
+        assert!(ink_bbox(&out.pixmap).is_some(), "the A must paint");
+        assert_eq!(out.diagnostics.fonts_unsupported, 0);
+        assert_eq!(
+            out.diagnostics.supplied_fonts,
+            vec!["Ryumin-Light -> Test Mincho"]
+        );
+        assert!(out.diagnostics.substituted_fonts.is_empty());
+        assert!(
+            out.diagnostics
+                .sample_ops
+                .iter()
+                .any(|s| s.contains("Tf(CJK font drawn with substitute Test Mincho)")),
+            "{:?}",
+            out.diagnostics.sample_ops
+        );
+    }
+
+    #[test]
+    fn predefined_utf16_cmap_maps_through_the_collection() {
+        let doc = nonembedded_japan1("UniJIS-UTF16-H", "BT /F1 48 Tf 10 30 Td <0041> Tj ET");
+        let out = render_opts(doc, japan1_env());
+        assert!(ink_bbox(&out.pixmap).is_some(), "the A must paint");
+        assert_eq!(out.diagnostics.glyphs_notdef, 0);
+    }
+
+    #[test]
+    fn a_character_the_cjk_face_lacks_is_counted_missing() {
+        // Shift-JIS 82A0 is HIRAGANA LETTER A, which the Latin test face lacks.
+        let doc = nonembedded_japan1("90ms-RKSJ-H", "BT /F1 48 Tf 10 30 Td <82A0> Tj ET");
+        let out = render_opts(doc, japan1_env());
+        assert_eq!(ink_bbox(&out.pixmap), None);
+        assert_eq!(out.diagnostics.fonts_unsupported, 0);
+        assert_eq!(out.diagnostics.glyphs_missing_from_substitute, 1);
+    }
+
+    #[test]
+    fn without_a_cjk_face_the_latin_floor_draws_and_is_disclosed() {
+        let doc = nonembedded_japan1("90ms-RKSJ-H", "BT /F1 48 Tf 10 30 Td (A) Tj ET");
+        let out = render_opts(doc, crate::font::FontEnvironment::bundled());
+        assert!(ink_bbox(&out.pixmap).is_some(), "the A must paint");
+        assert_eq!(out.diagnostics.substituted_fonts, vec!["Ryumin-Light"]);
     }
 
     #[test]

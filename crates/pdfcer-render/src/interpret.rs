@@ -1277,6 +1277,10 @@ pub struct Diagnostics {
     /// glyph could be selected (§9.6.6.2, §9.7.6.3 — the fallback
     /// ladders in `iso32000__ref__text_pipeline.md`).
     pub glyphs_notdef: usize,
+    /// The part of [`Diagnostics::glyphs_notdef`] drawn in a substitute
+    /// face (bundled or supplied) that lacks the character: the glyphs a
+    /// CJK or other stand-in face could not show (decision 240).
+    pub glyphs_missing_from_substitute: usize,
     /// Glyphs painted from a **bundled** Foxit Base-14 substitute face
     /// rather than the document's own embedded program (rule R20/R63).
     /// Positions are still exact — they come from the PDF's own widths —
@@ -2065,9 +2069,7 @@ polarity unverifiable (decision 006 R30)",
         self.soft_mask_transfer_ignored += other.soft_mask_transfer_ignored;
         self.soft_masks_reset_stale += other.soft_masks_reset_stale;
         self.tolerated += other.tolerated;
-        self.glyphs_notdef += other.glyphs_notdef;
-        self.glyphs_substituted += other.glyphs_substituted;
-        self.glyphs_supplied += other.glyphs_supplied;
+        self.merge_glyphs(&other);
         self.fonts_unsupported += other.fonts_unsupported;
         for (reason, count) in other.fonts_unsupported_by_reason {
             *self.fonts_unsupported_by_reason.entry(reason).or_insert(0) += count;
@@ -2158,6 +2160,13 @@ polarity unverifiable (decision 006 R30)",
     }
 
     /// The overprint counters of [`Self::merge`].
+    fn merge_glyphs(&mut self, other: &Self) {
+        self.glyphs_notdef += other.glyphs_notdef;
+        self.glyphs_missing_from_substitute += other.glyphs_missing_from_substitute;
+        self.glyphs_substituted += other.glyphs_substituted;
+        self.glyphs_supplied += other.glyphs_supplied;
+    }
+
     fn merge_overprint(&mut self, other: &Self) {
         self.overprint_requested += other.overprint_requested;
         self.overprint_effective += other.overprint_effective;
@@ -4255,6 +4264,9 @@ impl<'a> Interpreter<'a> {
                     // empty or a hollow box. Either way the advance
                     // still happens, so the rest of the line stays put.
                     self.diag.glyphs_notdef += 1;
+                    if font.source.is_substitute() {
+                        self.diag.glyphs_missing_from_substitute += 1;
+                    }
                     0
                 }
             };

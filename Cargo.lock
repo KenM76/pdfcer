@@ -1742,6 +1742,7 @@ dependencies = [
  "jixel",
  "jpeg-encoder",
  "pdfcer-annot",
+ "pdfcer-cmap-data",
  "pdfcer-color",
  "pdfcer-core",
  "pdfcer-dimension",

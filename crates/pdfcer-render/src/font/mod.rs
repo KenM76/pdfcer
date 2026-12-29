@@ -21,6 +21,8 @@
 pub(crate) mod augment;
 pub use augment::InstalledFaceAugmenter;
 /// Installed faces for the replacement-face ladder (decision 178).
+mod cjk;
+pub use cjk::{CidCollection, CjkFace, CjkLoader};
 mod face_catalog;
 mod raster_knobs;
 pub use raster_knobs::{EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay};
@@ -173,6 +175,7 @@ impl GlyphSource {
 pub struct FontEnvironment {
     fallbacks: HashMap<FallbackKey, FontData>,
     named: HashMap<String, FontData>,
+    cjk: cjk::CjkFaces,
 }
 
 impl FontEnvironment {
@@ -182,6 +185,7 @@ impl FontEnvironment {
         Self {
             fallbacks: bundled::faces(),
             named: HashMap::new(),
+            cjk: cjk::CjkFaces::default(),
         }
     }
 

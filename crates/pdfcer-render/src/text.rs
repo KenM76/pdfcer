@@ -429,6 +429,10 @@ pub struct CompositeFont {
     /// ranges like `7080 8032 1000` are the point of the format
     /// (§9.7.4.3).
     pub widths: Vec<(u32, u32, f32)>,
+    /// The label of the CJK face drawing a non-embedded font
+    /// ([`crate::font::CjkFace::label`]), for the disclosure; `None`
+    /// otherwise.
+    pub substitute: Option<String>,
 }
 
 /// CID → GID strategies (§9.7.4.2).
@@ -829,11 +833,12 @@ fn load_simple(
     })
 }
 
-/// §9.7 composite font, `Identity-H` only.
+/// §9.7 composite font.
 ///
-/// A font with no embedded program is drawn with a substitute face only
-/// through its `ToUnicode` (decision 012 §4.3 FF2, `cid_substitute`);
-/// without one it stays the [`UnsupportedFont::CompositeNotEmbedded`] skip.
+/// A font with no embedded program is drawn with a substitute face through
+/// its `ToUnicode` or its Adobe collection (decision 012 §4.3 FF2, decision
+/// 240, `cid_substitute`); with neither it stays the
+/// [`UnsupportedFont::CompositeNotEmbedded`] skip.
 fn load_composite(
     doc: &DocumentView<'_>,
     font_dict: &Dict,
@@ -857,20 +862,30 @@ fn load_composite(
         .ok_or(UnsupportedFont::NonIdentityCmap)?;
 
     let descriptor = dict_of(doc, descendant, b"FontDescriptor");
-    let (data, source) = match program.or_else(|| descriptor.and_then(|d| embedded_program(doc, d)))
+    let collection = crate::cid_collection::collection_of(doc, descendant);
+    let (data, source, substitute) = match program
+        .or_else(|| descriptor.and_then(|d| embedded_program(doc, d)))
     {
-        Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded),
+        Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded, None),
         None => {
             let name = name_of(doc, descendant, b"BaseFont").unwrap_or_else(|| base_font.clone());
             let (flags, italic_angle) = descriptor_style(doc, descriptor);
-            substitute_face(env, &name, flags, italic_angle, descriptor, doc)?
+            let face = substitute_face(env, &name, flags, italic_angle, descriptor, doc)?;
+            // Decision 240: a face the shell supplied by name wins;
+            // otherwise the collection's CJK face beats the Latin floor.
+            match (face.1, collection.and_then(|c| env.cjk(c))) {
+                (GlyphSource::Bundled, Some(cjk)) => {
+                    (cjk.data, GlyphSource::Supplied, Some(cjk.label))
+                }
+                _ => (face.0, face.1, None),
+            }
         }
     };
     let program = FontProgram::parse(data.bytes()).map_err(|_| UnsupportedFont::UnusableProgram)?;
     let cid_to_gid = if source == GlyphSource::Embedded {
         embedded_cid_to_gid(doc, descendant, &program, map)
     } else {
-        crate::cid_substitute::cid_to_gid(doc, font_dict, &cmap, &program)
+        crate::cid_substitute::cid_to_gid(doc, font_dict, &cmap, &program, collection)
             .ok_or(UnsupportedFont::CompositeNotEmbedded)?
     };
 
@@ -892,6 +907,7 @@ fn load_composite(
             cid_to_gid,
             default_width,
             widths,
+            substitute,
         })),
     })
 }
@@ -1502,6 +1518,7 @@ mod tests {
                 cid_to_gid: CidToGid::Identity,
                 default_width: 1000.0,
                 widths: Vec::new(),
+                substitute: None,
             })),
         };
         // 0x0020 contains the byte 32 but is NOT a single-byte code 32
@@ -1547,6 +1564,7 @@ mod tests {
                 default_width: 1000.0,
                 // §9.7.4.3 EXAMPLE 1.
                 widths: vec![(120, 120, 400.0), (121, 121, 325.0), (7080, 8032, 1000.0)],
+                substitute: None,
             })),
         };
         assert_eq!(font.width(120), 400.0);
@@ -1568,6 +1586,7 @@ mod tests {
                 cid_to_gid: CidToGid::Stream(vec![0x00, 0x00, 0x01, 0x02, 0x00, 0xFF]),
                 default_width: 1000.0,
                 widths: Vec::new(),
+                substitute: None,
             })),
         };
         assert_eq!(font.gid(1, None), Some(0x0102));

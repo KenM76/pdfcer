@@ -58,6 +58,7 @@ pdfcer-raster.workspace = true
 # In-workspace MIT crates: render names the seam and policy types at their
 # defining crate.
 pdfcer-annot.workspace = true
+pdfcer-cmap-data.workspace = true
 pdfcer-color.workspace = true
 # Ce dimension edit previews.
 pdfcer-dimension.workspace = true
