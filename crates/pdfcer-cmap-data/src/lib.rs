@@ -125,10 +125,18 @@ mod tests {
 
     #[test]
     fn each_collection_has_its_ucs2_cmap() {
-        for c in [Collection::Japan1, Collection::Gb1, Collection::Cns1, Collection::Korea1] {
+        for c in [
+            Collection::Japan1,
+            Collection::Gb1,
+            Collection::Cns1,
+            Collection::Korea1,
+        ] {
             // A zlib stream: CMF 0x78 (deflate, 32 KiB window).
             assert_eq!(c.ucs2().first(), Some(&0x78), "{c:?}");
         }
-        assert_eq!(Collection::from_registry_ordering(b"Adobe", b"Identity"), None);
+        assert_eq!(
+            Collection::from_registry_ordering(b"Adobe", b"Identity"),
+            None
+        );
     }
 }

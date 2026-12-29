@@ -72,6 +72,7 @@ def main() -> int:
         f"pub(crate) static TABLE: [(&[u8], &[u8]); {len(entries)}] = [\n{rows}\n];\n",
         newline="\n",
     )
+    subprocess.run(["rustfmt", "--edition", "2024", str(CRATE / "src" / "table.rs")], check=True)
     print(f"{len(entries)} CMaps")
     return 0
 
