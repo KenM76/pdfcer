@@ -22,7 +22,19 @@ use crate::huffman_table::{HuffmanTable, StandardHuffmanTables};
 use crate::integer_decoder::IntegerDecoder;
 use crate::reader::Reader;
 
-const MAX_SYMBOLS: u32 = u16::MAX as u32;
+// pdfcer patch (vendor/hayro-jbig2/VENDORED): T.88 7.4.2.1.4/5 make both
+// counts 32-bit and set no limit. 0.3.0 capped their SUM at 65,535, which
+// rejects conforming dictionaries (an arena conformance case exports 262,144).
+// Upstream 0.5 caps each count at 2^20; the memory those symbols may take is
+// bounded separately by `MAX_SYMBOL_WORDS`.
+const MAX_SYMBOLS: u32 = 1 << 20;
+
+// pdfcer patch: the packed words one dictionary's new symbols may occupy,
+// charging each symbol `SYMBOL_OVERHEAD_WORDS` for its bookkeeping, so 2^20
+// empty symbols fit and a dictionary of huge ones is refused before it is
+// allocated. 2^25 words is 128 MiB.
+const MAX_SYMBOL_WORDS: u64 = 1 << 25;
+const SYMBOL_OVERHEAD_WORDS: u64 = 16;
 
 /// Decode a symbol dictionary segment (7.4.2, 6.5).
 pub(crate) fn decode(
@@ -33,12 +45,15 @@ pub(crate) fn decode(
     input_contexts: Option<&RetainedContexts>,
 ) -> Result<SymbolDictionary> {
     let num_new_symbols = header.num_new_symbols;
+    // pdfcer patch: reserve no more than the data could describe (as upstream 0.5).
+    let capacity = (num_new_symbols as usize).min(header.data.len());
 
     let mut ctx = SymbolDecodeContext {
         a_ctx: ArithmeticContext::new(header.data, header, input_contexts)?,
         h_ctx: HuffmanContext::new(header.data, header, referred_tables, standard_tables)?,
-        symbols: Symbols::new(input_symbols, num_new_symbols as usize),
-        symbol_widths: Vec::with_capacity(num_new_symbols as usize),
+        symbols: Symbols::new(input_symbols, capacity),
+        symbol_widths: Vec::with_capacity(capacity),
+        symbol_words: 0,
         height_class_first_symbol: 0,
         symbols_decoded_count: 0,
         total_width: 0,
@@ -101,6 +116,14 @@ pub(crate) fn decode(
                 .total_width
                 .checked_add(symbol_width)
                 .ok_or(OverflowError::BitmapDimension)?;
+            // pdfcer patch: charge the symbol before any of it is allocated.
+            let words = u64::from(symbol_width.div_ceil(WORD_BITS))
+                * u64::from(ctx.height_class_height)
+                + SYMBOL_OVERHEAD_WORDS;
+            ctx.symbol_words = ctx.symbol_words.saturating_add(words);
+            if ctx.symbol_words > MAX_SYMBOL_WORDS {
+                bail!(OverflowError::SymbolCount);
+            }
 
             match (ctx.header.flags.use_huffman, ctx.header.flags.use_refagg) {
                 (false, false) => {
@@ -434,6 +457,8 @@ struct SymbolDecodeContext<'a> {
     symbols_decoded_count: u32,
     total_width: u32,
     height_class_height: u32,
+    /// pdfcer patch: words charged so far against `MAX_SYMBOL_WORDS`.
+    symbol_words: u64,
 }
 
 impl SymbolDecodeContext<'_> {
@@ -676,7 +701,8 @@ fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Bitmap>> {
 
         u32::try_from(value).map_err(|_| HuffmanError::InvalidCode.into())
     };
-    let mut exported = Vec::with_capacity(ctx.header.num_exported_symbols as usize);
+    let mut exported =
+        Vec::with_capacity(ctx.header.num_exported_symbols.min(total_symbols) as usize);
     let mut index: u32 = 0;
     let mut should_export = false;
     // pdfcer patch (vendor/hayro-jbig2/VENDORED): T.88 6.5.10 sets no bound on
@@ -818,7 +844,7 @@ pub(crate) fn parse<'a>(reader: &mut Reader<'a>) -> Result<SymbolDictionaryHeade
     let num_exported_symbols = reader.read_u32().ok_or(ParseError::UnexpectedEof)?;
     let num_new_symbols = reader.read_u32().ok_or(ParseError::UnexpectedEof)?;
 
-    if num_exported_symbols.saturating_add(num_new_symbols) > MAX_SYMBOLS {
+    if num_exported_symbols > MAX_SYMBOLS || num_new_symbols > MAX_SYMBOLS {
         bail!(OverflowError::SymbolCount)
     }
 

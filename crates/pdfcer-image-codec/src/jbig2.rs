@@ -351,3 +351,5 @@ impl hayro_jbig2::Decoder for BilevelSink {
 
 #[cfg(test)]
 mod encode_tests;
+#[cfg(test)]
+mod symbol_tests;
