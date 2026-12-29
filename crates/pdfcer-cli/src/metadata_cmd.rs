@@ -199,7 +199,7 @@ fn save_removal(session: &EditSession, args: &RemoveMetadataArgs<'_>) -> u8 {
         eprintln!("pdfcer: {}: {err}", out.display());
         return exit::IO_ERROR;
     }
-    crate::edit_common::disclose_rc4(out, report.rc4_keystream_reused);
+    crate::locked_notice::disclose_save(out, &report);
     println!("  wrote {} bytes={}", out.display(), bytes.len());
     exit::SUCCESS
 }

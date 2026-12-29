@@ -383,7 +383,7 @@ fn write_layer(
     };
     match session.to_incremental_bytes(&pdfcer_model::writer::SaveOptions::identity()) {
         Ok((bytes, saved)) => {
-            crate::edit_common::disclose_rc4(req.input, saved.rc4_keystream_reused);
+            crate::locked_notice::disclose_save(req.input, &saved);
             Ok((bytes, report))
         }
         Err(err) => {

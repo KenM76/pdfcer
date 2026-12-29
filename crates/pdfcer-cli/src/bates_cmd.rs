@@ -98,7 +98,7 @@ pub(crate) fn cmd_bates_stamp(args: &BatesArgs<'_>) -> u8 {
         let impact = signing.signature_impact_of_save(CoreSaveMode::Incremental);
         let bytes = match session.to_incremental_bytes(&SaveOptions::identity()) {
             Ok((bytes, saved)) => {
-                crate::edit_common::disclose_rc4(input, saved.rc4_keystream_reused);
+                crate::locked_notice::disclose_save(input, &saved);
                 bytes
             }
             Err(err) => {
@@ -192,7 +192,7 @@ pub(crate) fn cmd_bates_remove(inputs: &[PathBuf], out_dir: &Path, pages: &str) 
         let impact = signing.signature_impact_of_save(CoreSaveMode::Incremental);
         let bytes = match session.to_incremental_bytes(&SaveOptions::identity()) {
             Ok((bytes, saved)) => {
-                crate::edit_common::disclose_rc4(input, saved.rc4_keystream_reused);
+                crate::locked_notice::disclose_save(input, &saved);
                 bytes
             }
             Err(err) => {

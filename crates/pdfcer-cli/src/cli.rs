@@ -128,6 +128,17 @@ pub(crate) struct Cli {
     /// signatures.
     #[arg(long, global = true)]
     pub(crate) allow_rc4_append: bool,
+
+    /// Allow adding an attachment, stored unencrypted, to a document opened
+    /// without the password that encrypts its attachments.
+    ///
+    /// Such a document opens without a password because only its attachments
+    /// are encrypted. A new attachment cannot be encrypted without that
+    /// password, so by default adding one is refused. With this flag it is
+    /// stored without encryption, readable by anyone, and the save says so.
+    /// The existing attachments stay encrypted and untouched.
+    #[arg(long, global = true)]
+    pub(crate) allow_unencrypted_attachment: bool,
 }
 
 /// The password supplied by `--open-password` / `--open-password-file`,
@@ -431,21 +442,6 @@ impl OnMalformedArg {
 pub(crate) static CLI_LOAD_OPTIONS: std::sync::OnceLock<pdfcer_model::document::LoadOptions> =
     std::sync::OnceLock::new();
 
-/// Set from `--allow-rc4-append` before dispatch; every document open
-/// applies it (decision 190).
-pub(crate) static CLI_RC4_APPEND: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// Apply `--allow-rc4-append` to a freshly opened document, and disclose a
-/// keyless open (locked attachments) on stderr.
-fn with_rc4_policy(mut doc: pdfcer_model::document::Document) -> pdfcer_model::document::Document {
-    crate::locked_notice::disclose(&doc);
-    if CLI_RC4_APPEND.load(std::sync::atomic::Ordering::Relaxed) {
-        doc.set_rc4_append(pdfcer_model::writer::Rc4Append::Preserve);
-    }
-    doc
-}
-
 /// The load options in force, defaulting to the tolerant ones.
 pub(crate) fn cli_load_options() -> pdfcer_model::document::LoadOptions {
     CLI_LOAD_OPTIONS
@@ -520,7 +516,7 @@ pub(crate) fn open_document_with(
     password: Option<&[u8]>,
 ) -> Result<pdfcer_model::document::Document, pdfcer_model::document::DocError> {
     pdfcer_model::document::Document::load_with_options(path, password, cli_load_options())
-        .map(with_rc4_policy)
+        .map(crate::locked_notice::open_policy)
 }
 
 /// Parse a document from bytes, supplying the CLI password if one was given.
@@ -535,7 +531,7 @@ pub(crate) fn open_document_bytes(
         cli_password(),
         cli_load_options(),
     )
-    .map(with_rc4_policy)
+    .map(crate::locked_notice::open_policy)
 }
 
 /// The planned subcommand surface. Only [`Command::Inspect`] is implemented
