@@ -111,7 +111,10 @@ jobs:
       # The crates.io consumer shape (X061): pdfcer-render with
       # default-features = false. Its crate-level examples must build and run
       # lean, and its graph must hold none of pdfcer-core's optional crates.
-      - run: cargo test -p pdfcer-render --no-default-features --doc
+      # The same lean build runs the page driver without the `parallel`
+      # feature: every request is serial and gives the same results (decision
+      # 242). The all-features run above is the only one that spawns workers.
+      - run: cargo test -p pdfcer-render --no-default-features --doc && cargo test -p pdfcer-render --no-default-features --test all parallel_pages
       - run: python tools/check-lean-render-graph.py
       # THE FORWARDING GUARD — the other half of the gate above.
       #
@@ -881,6 +884,8 @@ jobs:
       # The GPU snapshot raster (decision 223) is off by default; check it
       # crosses too. `cargo test --all-features` above covers its tests.
       - run: cargo check -p pdfcer-render --features gpu --target wasm32-unknown-unknown
+      # `parallel` on wasm32 compiles to the serial path and names no thread.
+      - run: cargo check -p pdfcer-render --features parallel --target wasm32-unknown-unknown
 
   no-network:
     name: verify the ENGINE needs no network (core + render)

@@ -5078,6 +5078,7 @@ PageTreeError>` renders each page of both documents with the same scale and
 `RenderOptions` and scores it. There is one entry per page of the longer
 document. `VisualDiffOptions` defaults to `scale` 1.0, `threshold` 8 and
 default render options; set them with `with_scale` and `with_threshold`.
+`with_threads` (default 1) is §7.3f.
 `PageDiff` holds:
 
 - `ssim`: BT.601 luma SSIM, where 1.0 is identical. It is
@@ -5162,7 +5163,8 @@ regions, not one bounding box.
   (1.5 = 108 dpi), `with_threshold` (48), `with_merge_gap` (6.0 pt),
   `with_min_pixels` (6), `with_match_threshold` (0.5), `with_pages(old, new)`
   (0-based `Option<Vec<usize>>` each), `with_mapping(Vec<(old, new)>)`
-  (0-based; unlisted pages are inserted/deleted).
+  (0-based; unlisted pages are inserted/deleted), `with_threads` (default 1,
+  §7.3f).
 - `VisualCompareReport`: `pairs: Vec<PagePair>` in new-page order (a
   deleted page placed where it fell out), the settings used, and
   `matched_automatically`; `region_count()`, `nothing_matched()` (no pair at
@@ -5745,6 +5747,44 @@ matches a full-resolution render under the default `MinifyFilter::AreaAverage`
 (byte-identical at exactly the device resolution); below it, finer detail is
 averaged away. `record_page_for_export` ignores it, and a render without a page
 (bare content stream, XFA layout, edit preview) draws at full resolution.
+
+### 7.3f Several pages on several threads (`Pass 972.0`, decision 242)
+
+Behind the non-default `parallel` feature of `pdfcer-render` (no
+dependencies, `std::thread::scope`). Without the feature, and on `wasm32`
+with or without it, the same functions exist and run on the calling thread.
+
+- `parallel::render_pages(doc, pages, scale, options, threads) ->
+  Vec<Result<RenderedPage, RenderError>>`: entry `i` is `pages[i]`'s, exactly
+  as `render_page_with_view` returns it. Holds every result at once.
+- `parallel::in_order(threads, jobs, work, consume) -> T`: runs `work(0)` to
+  `work(jobs - 1)` on workers and gives `consume`, on the calling thread, an
+  `InOrder` iterator whose `n`th item is job `n`'s result. Use it to write
+  each page out and drop it. `work` must be a function of its index and must
+  not write to a stream `consume` writes to.
+- **`threads`**: `1` is fully serial (each job runs on the caller when its
+  result is asked for); `0` is one worker per available core; never more
+  workers than jobs. `parallel::worker_count(threads, jobs)` is the number
+  used.
+- **Identical output**: pixels, `Diagnostics`, errors and their order are the
+  same at every `threads` value and with the feature on or off. Every page
+  render owns its budgets; nothing is shared between jobs.
+- **Bounded**: workers run at most `parallel::LOOK_AHEAD` (2) jobs per worker
+  ahead of the result last taken. Each worker has
+  `parallel::WORKER_STACK_BYTES` (64 MiB) of stack.
+- **Early stop**: when `consume` returns early, jobs not started are dropped.
+- **Panics**: a job that panics on a worker is run again on the calling
+  thread in its turn, so the panic surfaces where a serial run raises it. A
+  shell whose panic hook prints should skip the print when
+  `parallel::withhold_panic_on_worker()` is `true`; that job is then run
+  again on the caller even if the engine caught the panic, so the message is
+  printed once, in order. `parallel::on_worker_thread()` says whether the
+  current thread is such a worker.
+- `VisualDiffOptions::with_threads` and `VisualCompareOptions::with_threads`
+  (field `threads`, default `1`) render page pairs through the same driver;
+  the report is the same at every value.
+- One page is not split across threads; see
+  `docs/design/972-band-parallelism.md`.
 
 ### 7.3 Cancellation — the off-thread contract
 
