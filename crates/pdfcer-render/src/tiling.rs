@@ -201,11 +201,17 @@ fn px(v: f32) -> u32 {
 /// Fold the `/BBox` raster into one period cell: every copy at a lattice
 /// offset that overlaps `[0, XStep) × [0, YStep)` is drawn into it, so
 /// content spilling past the step (§8.7.3.1 permits overlap) wraps.
+///
+/// Copy `k` is the tile `k` steps below the cell, so copies are drawn from
+/// the highest `k` down: where tiles overlap, the tile with the higher
+/// lattice index lands on top, as when tiles are painted in increasing
+/// order. §8.7.3.1 leaves the order unspecified (spec RAG `PA-6`); this is
+/// the order other readers use.
 pub(crate) fn fold_cell(bbox: &Pixmap, plan: &CellPlan) -> Option<Pixmap> {
     let (cw, ch) = plan.cell;
     let mut cell = Pixmap::new(cw, ch)?;
-    for ky in 0..plan.copies.1 {
-        for kx in 0..plan.copies.0 {
+    for ky in (0..plan.copies.1).rev() {
+        for kx in (0..plan.copies.0).rev() {
             let x = i64::from(kx) * -i64::from(cw);
             let y = i64::from(ky) * -i64::from(ch);
             let (Ok(x), Ok(y)) = (i32::try_from(x), i32::try_from(y)) else {

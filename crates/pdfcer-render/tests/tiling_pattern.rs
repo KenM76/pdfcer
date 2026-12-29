@@ -164,6 +164,19 @@ fn a_bbox_wider_than_the_step_overlaps_the_next_tile() {
     assert_eq!(at(&r, 7, 5), WHITE);
 }
 
+/// Where a `/BBox` twice the step makes tiles overlap, the tile with the
+/// higher lattice index is on top (§8.7.3.1 leaves the order open; this is
+/// increasing-order painting): red at the cell origin covers the blue that
+/// the tile below and to the left spills there.
+#[test]
+fn overlapping_tiles_paint_in_increasing_order() {
+    let dict = COLOURED.replace("/BBox [0 0 10 10]", "/BBox [0 0 20 20]");
+    let cell = "1 0 0 rg 0 0 10 10 re f 0 0 1 rg 10 10 10 10 re f";
+    let r = render(page(&dict, cell, FILL_PAGE));
+    assert_eq!(at(&r, 5, 5), RED);
+    assert_eq!(at(&r, 105, 55), RED);
+}
+
 /// Table 75: `/XStep` may be negative; the lattice is the same.
 #[test]
 fn a_negative_step_tiles_the_same_lattice() {
