@@ -23,7 +23,8 @@ pub struct DocumentEncryption {
     pub config: crate::crypto::EncryptionConfig,
     /// Which password opened it. [`AuthKind::EmptyUser`] is the no-prompt
     /// case — the document had an empty user password, which every
-    /// conforming reader tries silently before prompting.
+    /// conforming reader tries silently before prompting — and also the
+    /// keyless open ([`Self::has_key`] false), where no password was given.
     ///
     /// [`AuthKind::EmptyUser`]: crate::crypto::AuthKind::EmptyUser
     pub auth: crate::crypto::AuthKind,
@@ -59,8 +60,11 @@ pub struct DocumentEncryption {
     pub perms: crate::crypto::PermsCheck,
     /// The recovered file key. Private: [`crate::writer::save_incremental`]
     /// encrypts appended objects with it (§7.6.2), so a save needs no second
-    /// password prompt. Its `Debug` never prints the key.
-    pub(super) key: crate::crypto::FileKey,
+    /// password prompt. Its `Debug` never prints the key. `None` for a
+    /// keyless open ([`Self::has_key`]).
+    pub(super) key: Option<crate::crypto::FileKey>,
+    /// Streams still encrypted after load, sorted ([`Self::locked_streams`]).
+    pub(super) locked: Vec<ObjId>,
     /// The object number of an indirect `/Encrypt` dictionary (`None` when it
     /// is direct in the trailer).
     pub(super) encrypt_dict_id: Option<u32>,
@@ -73,8 +77,56 @@ pub struct DocumentEncryption {
 
 impl DocumentEncryption {
     /// The recovered file key an append encrypts under.
-    pub(crate) fn file_key(&self) -> &crate::crypto::FileKey {
-        &self.key
+    pub(crate) fn file_key(&self) -> Option<&crate::crypto::FileKey> {
+        self.key.as_ref()
+    }
+
+    /// Whether this open recovered the file key.
+    ///
+    /// `false` only for a document whose `/StmF` and `/StrF` are both
+    /// `/Identity` — its pages and strings are not encrypted — opened without
+    /// a password that authenticates: ISO 32000-1 §7.6.5 lets a document
+    /// encrypt only its embedded files (`/EFF`), and those then stay locked
+    /// ([`Self::locked_streams`]) while everything else reads normally. Such
+    /// a document cannot be saved, edited, redacted or have its security
+    /// changed until it is re-opened with its password.
+    #[must_use]
+    pub fn has_key(&self) -> bool {
+        self.key.is_some()
+    }
+
+    /// The streams whose bytes are still encrypted, sorted by id: embedded
+    /// files under `/EFF` or their own `/Crypt` filter when [`Self::has_key`]
+    /// is `false`, and any stream naming a crypt filter `/CF` does not define.
+    /// Reading one fails with [`crate::crypto::StreamLocked`] (its `/Filter`
+    /// begins with a `/Crypt` filter no decoder accepts; see
+    /// [`crate::crypto::check_unlocked`]). Empty for an ordinary open.
+    #[must_use]
+    pub fn locked_streams(&self) -> &[ObjId] {
+        &self.locked
+    }
+
+    /// Whether `dirty` writes an embedded file stream this handler would
+    /// have to encrypt under `/EFF` rather than `/StmF`.
+    pub(crate) fn writes_embedded_file(
+        &self,
+        doc: &Document,
+        dirty: &crate::writer::DirtySet,
+    ) -> bool {
+        if self.config.embedded_file_cipher == self.config.stream_cipher {
+            return false;
+        }
+        let mut refs = HashSet::new();
+        for io in doc.objects() {
+            crate::crypto::crypt_filter::embedded_file_refs(&io.value, &mut refs);
+        }
+        dirty.iter().any(|id| {
+            let value = dirty
+                .replacement(id)
+                .or_else(|| doc.get(id).map(|io| &io.value));
+            matches!(value, Some(Object::Stream(s))
+                if crate::crypto::crypt_filter::is_embedded_file(id, &s.dict, &refs))
+        })
     }
 
     /// An indirect `/Encrypt` dictionary's object number; an append leaves it in clear.
@@ -103,7 +155,8 @@ impl DocumentEncryption {
     #[must_use]
     pub fn uses_rc4(&self) -> bool {
         use crate::crypto::Cipher;
-        [self.key.string_cipher(), self.key.stream_cipher()].contains(&Cipher::Rc4)
+        let c = &self.config;
+        [c.string_cipher, c.stream_cipher, c.embedded_file_cipher].contains(&Cipher::Rc4)
     }
 
     /// The RC4 append policy in force; [`Rc4Append::Refuse`] unless
@@ -168,9 +221,19 @@ impl Document {
     /// `Pass 5.4`: used by `pdfcer_core::edit::OutputMut::remove_encryption` and
     /// `pdfcer_core::edit::OutputMut::set_permissions` (which re-keys, so it first
     /// clears the old state, then the writer freshly encrypts).
+    ///
+    /// # Errors
+    ///
+    /// [`crate::crypto::StreamLocked`] when a stream is still encrypted
+    /// ([`DocumentEncryption::locked_streams`]): clearing would present its
+    /// ciphertext as plaintext. Nothing is changed.
     #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
-    pub fn clear_encryption(&mut self) {
+    pub fn clear_encryption(&mut self) -> Result<(), crate::crypto::StreamLocked> {
+        if let Some(&id) = self.encryption.as_ref().and_then(|e| e.locked.first()) {
+            return Err(crate::crypto::StreamLocked::new(id));
+        }
         self.encryption = None;
         self.trailer.remove(b"Encrypt");
+        Ok(())
     }
 }

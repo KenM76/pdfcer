@@ -82,6 +82,7 @@
 pub mod aes;
 pub mod apply;
 pub mod bignum;
+pub mod crypt_filter;
 pub mod ecdsa;
 pub mod encrypt;
 pub mod md5;
@@ -92,7 +93,11 @@ pub mod rng;
 pub mod rsa;
 pub mod sha1;
 pub mod standard;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub mod test_support;
 
+pub use crypt_filter::{StreamLocked, check_unlocked};
 pub use r5::{PermsCheck, PreparedPassword};
 pub use standard::{
     Aes256Keys, AuthKind, Cipher, EncryptionConfig, EncryptionUnsupported, FileKey, PermissionBit,

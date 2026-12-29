@@ -176,6 +176,8 @@ pub fn build_aes256_r6(
         encrypt_metadata,
         stream_cipher: Cipher::Aes256,
         string_cipher: Cipher::Aes256,
+        embedded_file_cipher: Cipher::Aes256,
+        crypt_filters: crate::crypto::crypt_filter::CryptFilters::default(),
         aes256: Some(keys),
     };
 

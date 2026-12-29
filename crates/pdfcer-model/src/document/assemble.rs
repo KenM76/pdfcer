@@ -146,18 +146,10 @@ impl Document {
             }
         }
 
-        // Phase 1.5. Decrypt (7.6), if the trailer says so.
-        //
-        // The position of this step is load-bearing, not stylistic. It runs
-        // AFTER phase 1 -- which needs only spans and `/Length`, both of which
-        // are plaintext integers -- and BEFORE phase 2, which inflates object
-        // streams. Decrypting here makes every object stream's data plaintext
-        // by the time phase 2 reads it, and the objects phase 2 parses out of
-        // that data are then correctly left alone: strings inside an object
-        // stream are NOT separately encrypted (TRAP T4). Moving this after
-        // phase 2 would re-apply Algorithm 1 per contained object and corrupt
-        // every string in every modern file.
-        let encryption = Self::decrypt_in_place(&mut buf, &trailer, &mut objects, credential)?;
+        // Phase 1.5. Decrypt (7.6) after phase 1, which needs only plaintext
+        // spans and `/Length`, and before phase 2 inflates object streams:
+        // strings inside an object stream are not separately encrypted (T4).
+        let mut encryption = Self::decrypt_in_place(&mut buf, &trailer, &mut objects, credential)?;
 
         // Phase 2. Resolve compressed objects through their containers,
         // decoding each container at most once. Deterministic order so
@@ -171,6 +163,7 @@ impl Document {
             options.unreadable_objects,
             &mut anomalies,
         )?;
+        Self::route_late_embedded(&mut buf, &compressed, &mut objects, encryption.as_mut());
 
         // Annex F detection runs on the raw buffer and needs no xref
         // (F.3.3: the parameter dictionary's values are all direct and
@@ -205,14 +198,8 @@ impl Document {
     ///
     /// # What "in place" means, and its consequence for saving
     ///
-    /// **Stream data is decrypted in the retained buffer.** RC4 is a stream
-    /// cipher and preserves length exactly, so the plaintext fits precisely
-    /// where the ciphertext was and every span, `/Length` and provenance
-    /// record stays true. That is what lets this increment land without
-    /// touching [`Stream`](crate::object::Stream), which holds a span rather
-    /// than owning bytes. AES will not have that property -- its plaintext is
-    /// shorter than its ciphertext -- so the AES increment has to solve a
-    /// problem this one did not.
+    /// **Stream data is decrypted in the retained buffer**, the span shrinking
+    /// where AES removes its IV and padding.
     ///
     /// **Strings are decrypted in the parsed objects**, because
     /// [`Object::String`] owns its bytes and a decrypted string cannot
@@ -228,14 +215,18 @@ impl Document {
     /// # Errors
     ///
     /// [`DocError::Encryption`] for a configuration pdfcer will not decrypt;
-    /// [`DocError::PasswordRequired`] when nothing authenticated.
+    /// [`DocError::PasswordRequired`] when nothing authenticated and the
+    /// pages are encrypted. With `/StmF` and `/StrF` `/Identity` (§7.6.5) the
+    /// open proceeds without a key and the `/EFF` streams stay locked.
     fn decrypt_in_place(
         buf: &mut [u8],
         trailer: &Dict,
         objects: &mut HashMap<ObjId, IndirectObject>,
         credential: Credential<'_>,
     ) -> Result<Option<DocumentEncryption>, DocError> {
-        use crate::crypto::{EncryptionConfig, EncryptionUnsupported, apply};
+        use crate::crypto::{
+            AuthKind, Cipher, EncryptionConfig, EncryptionUnsupported, PermsCheck,
+        };
 
         let Some(entry) = trailer.get(b"Encrypt") else {
             return Ok(None);
@@ -288,99 +279,45 @@ impl Document {
         };
 
         let authenticated = match credential {
-            Credential::Password(password) => config.authenticate(password, &id0),
+            Credential::Password(password) => config
+                .authenticate(password, &id0)
+                .map(|(key, auth)| (Some(key), auth)),
             Credential::Reuse(e) => Some((e.key.clone(), e.auth)),
         };
+        // §7.6.5 lets a document encrypt only its embedded files (/EFF):
+        // with /StmF and /StrF /Identity nothing else needs the key, so a
+        // document opened without a password reads, its attachments locked.
+        let keyless = matches!(credential, Credential::Password(None))
+            && config.stream_cipher == Cipher::None
+            && config.string_cipher == Cipher::None;
+        let authenticated = authenticated.or(keyless.then_some((None, AuthKind::EmptyUser)));
         let Some((key, auth)) = authenticated else {
-            // A failed authentication is normally just a wrong password. At
-            // `/R` 5 with a non-ASCII password it is ambiguous, because the
-            // SASLprep step pdfcer does not implement may have been the thing
-            // that mattered -- and telling the operator "wrong password" for a
-            // password that was right sends them to re-check the one thing
-            // that is not the problem.
+            // At /R 5 a non-ASCII password may have failed on the SASLprep
+            // step pdfcer does not implement; at /R 6 the A13 loop-exit
+            // ambiguity can reject a correct password. Say which.
             return Err(match credential {
                 Credential::Password(Some(pw)) if config.password_may_need_normalisation(pw) => {
                     DocError::PasswordRequiresNormalisation
                 }
-                // At /R 6 a failure is not unambiguously "wrong password": the
-                // A13 loop-exit ambiguity can reject a correct password for a
-                // file written under the other reading. Name it (Pass 5.4).
                 _ if config.revision == 6 => DocError::PasswordRequiredR6,
                 _ => DocError::PasswordRequired,
             });
         };
 
-        // Algorithm 3.13, run once, immediately after the key is recovered and
-        // before a single object is decrypted -- the check needs nothing but
-        // the key, and running it here means the verdict is available to the
-        // shells for the whole life of the document rather than being
-        // recomputed on demand from state they would have to keep.
-        let perms = config.check_perms(&key);
+        // Algorithm 3.13 runs once, before any object is decrypted: it needs
+        // only the key, and the verdict then lives as long as the document.
+        let perms = key
+            .as_ref()
+            .map_or(PermsCheck::KeyUnavailable, |k| config.check_perms(k));
         let ciphertext: std::sync::Arc<[u8]> = std::sync::Arc::from(&*buf);
-
-        // Decrypt every file-level object. Order within the map does not
-        // matter: each object's key depends only on its own identity
-        // (Algorithm 1), never on another object's contents.
-        for (id, obj) in objects.iter_mut() {
-            if apply::skip(obj, encrypt_dict_id, config.encrypt_metadata).is_some() {
-                continue;
-            }
-            if key.streams_encrypted()
-                && let Object::Stream(stream) = &mut obj.value
-            {
-                let span = stream.data_span;
-                let end = span.start.saturating_add(span.len);
-                // Checked access, not an in-bounds proof: `data_span` comes
-                // from a `/Length` in an untrusted file, and a stream whose
-                // declared length runs past the buffer is a real thing a
-                // malformed (or deliberately hostile) document contains. A
-                // span that does not fit is left alone -- the object then
-                // fails to decode later, with an error about the object, which
-                // is the honest place for it.
-                if let Some(cipher_text) = buf.get(span.start..end) {
-                    let plain = key.decrypt_stream(*id, cipher_text);
-                    // ** The plaintext may be SHORTER than the ciphertext. **
-                    //
-                    // Increment 1 asserted the opposite here -- `RC4 must
-                    // preserve length` -- and guarded the copy on
-                    // `plain.len() == span.len`. That was true and correct for
-                    // RC4, and it is the R186 shape: a guard keyed on a
-                    // property that quietly stopped holding. Under `/AESV2`
-                    // the ciphertext carries a 16-byte IV plus padding (T5), so
-                    // the equality is ALWAYS false, the copy would ALWAYS be
-                    // skipped, and every stream in an AES document would stay
-                    // ciphertext -- with no test red and no error raised.
-                    //
-                    // Shorter is the easy direction: the plaintext still fits
-                    // at `span.start`, so only the recorded length changes.
-                    // Nothing re-reads the dictionary's `/Length` after parse
-                    // (it is consumed once, at parser.rs's stream read), and
-                    // `data_span` is what every downstream reader actually
-                    // slices -- content.rs, attachments.rs, the object-stream
-                    // path, edit.rs. So shortening the span is sufficient and
-                    // `Stream` needs no new field.
-                    if plain.len() <= span.len
-                        && let Some(slot) = buf.get_mut(span.start..span.start + plain.len())
-                    {
-                        slot.copy_from_slice(&plain);
-                        stream.data_span.len = plain.len();
-                    }
-                    // A plaintext LONGER than its ciphertext is impossible for
-                    // both implemented ciphers, so there is no branch for it:
-                    // it would have to overwrite the following object, and
-                    // silently declining is the only safe response.
-                }
-            }
-            if key.strings_encrypted() {
-                apply::decrypt_strings(&mut obj.value, *id, &key);
-            }
-        }
+        let locked = Self::apply_key(buf, objects, &config, key.as_ref(), encrypt_dict_id);
 
         Ok(Some(DocumentEncryption {
             config,
             auth,
             perms,
             key,
+            locked,
             encrypt_dict_id,
             ciphertext,
             rc4_append: crate::writer::Rc4Append::Refuse,

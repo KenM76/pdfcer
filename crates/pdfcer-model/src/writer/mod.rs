@@ -374,6 +374,26 @@ pub enum WriteError {
     )]
     Rc4AppendRefused,
 
+    /// The document was opened without its password, so no key exists to
+    /// encrypt the appended objects: only a document whose pages and strings
+    /// are unencrypted opens that way, and its embedded files stay locked
+    /// ([`crate::crypto::StreamLocked`]). Re-open it with its password.
+    #[error(
+        "this document was opened without its password, so pdfcer cannot encrypt a save; \
+         re-open it with its password to save an edit"
+    )]
+    EncryptionKeyUnavailable,
+
+    /// An edited embedded file stream would have to be written under the
+    /// document's `/EFF` crypt filter, which differs from `/StmF` (ISO
+    /// 32000-1 §7.6.5); pdfcer writes appended streams only under `/StmF`.
+    /// Nothing was written.
+    #[error(
+        "this document encrypts its embedded files with their own crypt filter (/EFF), \
+         which pdfcer does not write; an edit that changes an embedded file cannot be saved"
+    )]
+    EmbeddedFileFilterUnsupported,
+
     /// The operating system's random-number source was unreachable, so no
     /// fresh AES initialisation vector (§7.6.2) could be made. Nothing was
     /// written.
