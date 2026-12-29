@@ -2,6 +2,7 @@ use super::*;
 
 /// The image-decode budget (decision 227).
 pub(crate) mod image_limits;
+mod page_feed;
 mod render_notes;
 
 /// The render-affecting flags `render-page` and `export-image` share, as
@@ -1590,7 +1591,7 @@ pub(crate) struct ExportImageArgs<'a> {
 /// did not honour would look, to the operator, exactly like the flag
 /// working.
 pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
-    use pdfcer_render::export::{JpegOptions, Rgb, encode_jpeg, encode_png, flatten_over};
+    use pdfcer_render::export::Rgb;
 
     let ExportImageArgs {
         input,
@@ -1813,315 +1814,315 @@ pub(crate) fn cmd_export_image(args: ExportImageArgs<'_>) -> u8 {
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "page".to_owned());
 
-    for &index in &selected {
-        let page = &pages[index];
-        let page_number = index + 1;
-        let path = match (output, output_dir) {
-            (Some(file), _) => file.to_path_buf(),
-            (None, Some(dir)) => dir.join(format!(
-                "{stem}_p{page_number:0width$}.{}",
-                format.extension()
-            )),
-            (None, None) => unreachable!("checked above"),
-        };
-
-        if format == ImageFormatArg::Emf {
-            // The Windows-metafile route (`Pass 248.4`): the same export
-            // recording as SVG, written as [MS-EMF] records. `--dpi` is the
-            // recording scale and the resolution of every bitmap inside it;
-            // `--transparent` is EMF's natural state (nothing is drawn where
-            // nothing was painted) and `--background` an opaque first fill.
-            let emf_options = pdfcer_emf::EmfOptions::default()
-                .with_raster_dpi(dpi)
-                .with_background(if transparent { None } else { background })
-                .with_text(emf_text.into())
-                .with_underlay_blends(!raster_blends)
-                .with_patch_approximations(patch_approximations)
-                .with_vector_transparency(vector_transparency)
-                .with_vector_shadings(vector_shadings)
-                .with_tight_mask_patches(tight_mask_patches);
-            if emf_plates {
-                let req = crate::export_emf_plates::PlatesPage {
-                    input,
-                    doc: &doc,
-                    page,
-                    page_number,
-                    path: &path,
-                    dpi,
-                    strict: emf_plates_strict,
+    let emf_options = pdfcer_emf::EmfOptions::default()
+        .with_raster_dpi(dpi)
+        .with_background(if transparent { None } else { background })
+        .with_text(emf_text.into())
+        .with_underlay_blends(!raster_blends)
+        .with_patch_approximations(patch_approximations)
+        .with_vector_transparency(vector_transparency)
+        .with_vector_shadings(vector_shadings)
+        .with_tight_mask_patches(tight_mask_patches);
+    let svg_options = pdfcer_render::svg::SvgOptions::default()
+        .with_raster_dpi(dpi)
+        .with_background(if transparent { None } else { background })
+        .with_text(svg_text.into())
+        .with_flatten_blends(flatten_blends)
+        .with_underlay_blends(!raster_blends);
+    let raster_encode = page_feed::RasterEncode {
+        format,
+        scale,
+        dpi,
+        transparent,
+        background,
+        quality,
+        jxl_distance,
+    };
+    let work = page_feed::PageWork {
+        doc: &doc,
+        pages: &pages,
+        selected: &selected,
+        render_options: &render_options,
+        route: match format {
+            ImageFormatArg::Emf if emf_plates => page_feed::Route::InLoop,
+            ImageFormatArg::Emf => page_feed::Route::Emf(&emf_options),
+            ImageFormatArg::Svg => page_feed::Route::Svg(&svg_options),
+            _ => page_feed::Route::Raster(raster_encode),
+        },
+    };
+    crate::threads::in_order(
+        work.jobs(),
+        |job| work.draw(job),
+        |feed| {
+            for &index in &selected {
+                let fed = feed.next();
+                let page = &pages[index];
+                let page_number = index + 1;
+                let path = match (output, output_dir) {
+                    (Some(file), _) => file.to_path_buf(),
+                    (None, Some(dir)) => dir.join(format!(
+                        "{stem}_p{page_number:0width$}.{}",
+                        format.extension()
+                    )),
+                    (None, None) => unreachable!("checked above"),
                 };
-                match crate::export_emf_plates::export_page_plates(
-                    &req,
-                    &render_options,
-                    &emf_options,
-                ) {
-                    Ok(()) => continue,
-                    Err(code) => return code,
+
+                if format == ImageFormatArg::Emf {
+                    // The Windows-metafile route (`Pass 248.4`): the same export
+                    // recording as SVG, written as [MS-EMF] records. `--dpi` is the
+                    // recording scale and the resolution of every bitmap inside it;
+                    // `--transparent` is EMF's natural state (nothing is drawn where
+                    // nothing was painted) and `--background` an opaque first fill.
+                    if emf_plates {
+                        let req = crate::export_emf_plates::PlatesPage {
+                            input,
+                            doc: &doc,
+                            page,
+                            page_number,
+                            path: &path,
+                            dpi,
+                            strict: emf_plates_strict,
+                        };
+                        match crate::export_emf_plates::export_page_plates(
+                            &req,
+                            &render_options,
+                            &emf_options,
+                        ) {
+                            Ok(()) => continue,
+                            Err(code) => return code,
+                        }
+                    }
+                    let export = match page_feed::emf(fed, || {
+                        pdfcer_emf::export_emf(&doc, page, &render_options, &emf_options)
+                    }) {
+                        Ok(e) => e,
+                        Err(err) => {
+                            eprintln!("pdfcer: {}: page {page_number}: {err}", input.display());
+                            return exit::RUNTIME_ERROR;
+                        }
+                    };
+                    if let Err(err) = write_output(&path, &export.emf) {
+                        eprintln!("pdfcer: {}: {err}", path.display());
+                        return exit::IO_ERROR;
+                    }
+                    let o = &export.outcome;
+                    let background_token = match (transparent, background) {
+                        (true, _) | (false, None) => "none".to_owned(),
+                        (false, Some(bg)) => bg.to_hex(),
+                    };
+                    println!(
+                        "exported {} page {page_number} -> {} {}x{} format=emf dpi={dpi} transparent={} background={}; {}",
+                        input.display(),
+                        path.display(),
+                        num_px(o.width_pt * dpi / 72.0),
+                        num_px(o.height_pt * dpi / 72.0),
+                        u8::from(background_token == "none"),
+                        background_token,
+                        render_counters_line(&o.diagnostics, &doc, supplied_registered)
+                    );
+                    print_emf_disclosure(o, page_number, emf_text == SvgTextArg::Keep);
+                    if vector_transparency {
+                        print_emf_vector(o, page_number);
+                    }
+                    if patch_approximations || vector_transparency {
+                        print_emf_patches(o, page_number);
+                    }
+                    if vector_shadings {
+                        print_emf_shadings(o, page_number);
+                    }
+                    report_diagnostics(
+                        &o.diagnostics,
+                        render_options.max_cmyk_buffer_bytes,
+                        u64::from(num_px(o.width_pt * dpi / 72.0))
+                            * u64::from(num_px(o.height_pt * dpi / 72.0)),
+                    );
+                    continue;
                 }
-            }
-            let export = match pdfcer_emf::export_emf(&doc, page, &render_options, &emf_options) {
-                Ok(e) => e,
-                Err(err) => {
-                    eprintln!("pdfcer: {}: page {page_number}: {err}", input.display());
-                    return exit::RUNTIME_ERROR;
+                if format == ImageFormatArg::Svg {
+                    // The vector route (`Pass 248.1`): one recording of the page
+                    // through the export recorder, written as SVG. `--dpi` is the
+                    // recording scale, which only matters for what the writer
+                    // had to embed as raster; `--transparent` is the SVG's natural
+                    // state, so it is accepted and means "no --background".
+                    let export = match page_feed::svg(fed, || {
+                        pdfcer_render::svg::export_svg(&doc, page, &render_options, &svg_options)
+                    }) {
+                        Ok(e) => e,
+                        Err(err) => {
+                            eprintln!("pdfcer: {}: page {page_number}: {err}", input.display());
+                            return exit::RUNTIME_ERROR;
+                        }
+                    };
+                    if let Err(err) = write_output(&path, export.svg.as_bytes()) {
+                        eprintln!("pdfcer: {}: {err}", path.display());
+                        return exit::IO_ERROR;
+                    }
+                    let o = &export.outcome;
+                    let background_token = match (transparent, background) {
+                        (true, _) | (false, None) => "none".to_owned(),
+                        (false, Some(bg)) => bg.to_hex(),
+                    };
+                    // The same prefix and the same counter half as a raster
+                    // export -- WxH is the recording grid at `--dpi` -- so one
+                    // parser reads every format.
+                    println!(
+                        "exported {} page {page_number} -> {} {}x{} format=svg dpi={dpi} transparent={} background={}; {}",
+                        input.display(),
+                        path.display(),
+                        num_px(o.width_pt * o.scale),
+                        num_px(o.height_pt * o.scale),
+                        u8::from(background_token == "none"),
+                        background_token,
+                        render_counters_line(&o.diagnostics, &doc, supplied_registered)
+                    );
+                    // A SECOND LINE, NOT MORE KEYS ON THE FIRST -- the SVG-only
+                    // disclosure, prefixed so a parser can take or leave it whole
+                    // (the same shape as `render-page`'s ink-probe line). `exact=1`
+                    // means the whole page went out as geometry.
+                    let t = &o.tally;
+                    println!(
+                        "svg: ops={} images={} dashed_pre_applied={} blend_modes={} \
+shadings_rasterised={} soft_masks_kept={} overprint_approximated={} \
+nonseparable_approximated={} non_isolated_isolated={} colorant_buffer_on_screen={} exact={} \
+shadings_as_gradients={} blends_flattened={} blends_underlaid={}",
+                        o.ops,
+                        o.images_embedded,
+                        o.dashed_strokes_pre_applied,
+                        o.blend_modes_used,
+                        t.shadings_rasterised,
+                        t.soft_masks_kept,
+                        t.overprint_approximated,
+                        t.nonseparable_approximated,
+                        t.non_isolated_groups_isolated,
+                        t.colorant_buffer_on_screen,
+                        u8::from(t.is_exact()),
+                        t.shadings_as_gradients,
+                        o.blends_flattened,
+                        o.blends_underlaid
+                    );
+                    // Rule 4 in prose, once per page: what is inferred or
+                    // approximated in the file, by name.
+                    if svg_text == SvgTextArg::Keep {
+                        let k = &o.text;
+                        println!(
+                            "svg-text: kept={} outlines={} fonts={} not_sfnt={} paint={} unmapped={} conflict={} geometry={} font_build={} restricted={}",
+                            k.runs_as_text,
+                            k.runs_as_outlines(),
+                            k.fonts_embedded,
+                            k.fallback_not_sfnt,
+                            k.fallback_paint,
+                            k.fallback_unmapped,
+                            k.fallback_conflict,
+                            k.fallback_geometry,
+                            k.fallback_font_build,
+                            k.fallback_restricted
+                        );
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: {} text run(s) kept as text in {} embedded font(s), each character at its PDF position; the characters come from the PDF's /ToUnicode and encoding, so text a PDF maps wrongly is written wrongly. {} run(s) stay glyph OUTLINES. Every raster inside the SVG is sampled at {dpi} dpi",
+                            k.runs_as_text,
+                            k.fonts_embedded,
+                            k.runs_as_outlines()
+                        );
+                    } else {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: text is exported as glyph OUTLINES (not editable as text; --svg-text keep writes real text); every raster inside the SVG is sampled at {dpi} dpi"
+                        );
+                    }
+                    if t.shadings_rasterised > 0 {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: {} shading(s) are embedded as RASTER images (function-based, mesh, two-circle radial, or carrying /Background or /BBox); {} went out as native gradients",
+                            t.shadings_rasterised, t.shadings_as_gradients
+                        );
+                    }
+                    if t.soft_masks_kept > 0 {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: {} soft mask(s) are carried as luminance mask images",
+                            t.soft_masks_kept
+                        );
+                    }
+                    if t.overprint_approximated > 0 || t.nonseparable_approximated > 0 {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: {} overprinted paint(s) and {} non-separable blend(s) are drawn Normal -- SVG cannot express either per paint",
+                            t.overprint_approximated, t.nonseparable_approximated
+                        );
+                    }
+                    if t.non_isolated_groups_isolated > 0 {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: {} non-isolated group(s) are composited as isolated",
+                            t.non_isolated_groups_isolated
+                        );
+                    }
+                    if t.colorant_buffer_on_screen > 0 {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: the page declares a subtractive blending space; the SVG composites on screen (sRGB) instead"
+                        );
+                    }
+                    if o.blend_modes_used > 0 {
+                        eprintln!(
+                            "pdfcer: note: page {page_number}: {} element(s) use mix-blend-mode, which a drawing program and browsers honour and Word's SVG importer shows as Normal",
+                            o.blend_modes_used
+                        );
+                    }
+                    report_diagnostics(
+                        &o.diagnostics,
+                        render_options.max_cmyk_buffer_bytes,
+                        u64::from(num_px(o.width_pt * o.scale))
+                            * u64::from(num_px(o.height_pt * o.scale)),
+                    );
+                    continue;
                 }
-            };
-            if let Err(err) = write_output(&path, &export.emf) {
-                eprintln!("pdfcer: {}: {err}", path.display());
-                return exit::IO_ERROR;
-            }
-            let o = &export.outcome;
-            let background_token = match (transparent, background) {
-                (true, _) | (false, None) => "none".to_owned(),
-                (false, Some(bg)) => bg.to_hex(),
-            };
-            println!(
-                "exported {} page {page_number} -> {} {}x{} format=emf dpi={dpi} transparent={} background={}; {}",
-                input.display(),
-                path.display(),
-                num_px(o.width_pt * dpi / 72.0),
-                num_px(o.height_pt * dpi / 72.0),
-                u8::from(background_token == "none"),
-                background_token,
-                render_counters_line(&o.diagnostics, &doc, supplied_registered)
-            );
-            print_emf_disclosure(o, page_number, emf_text == SvgTextArg::Keep);
-            if vector_transparency {
-                print_emf_vector(o, page_number);
-            }
-            if patch_approximations || vector_transparency {
-                print_emf_patches(o, page_number);
-            }
-            if vector_shadings {
-                print_emf_shadings(o, page_number);
-            }
-            report_diagnostics(
-                &o.diagnostics,
-                render_options.max_cmyk_buffer_bytes,
-                u64::from(num_px(o.width_pt * dpi / 72.0))
-                    * u64::from(num_px(o.height_pt * dpi / 72.0)),
-            );
-            continue;
-        }
-        if format == ImageFormatArg::Svg {
-            // The vector route (`Pass 248.1`): one recording of the page
-            // through the export recorder, written as SVG. `--dpi` is the
-            // recording scale, which only matters for what the writer
-            // had to embed as raster; `--transparent` is the SVG's natural
-            // state, so it is accepted and means "no --background".
-            let svg_options = pdfcer_render::svg::SvgOptions::default()
-                .with_raster_dpi(dpi)
-                .with_background(if transparent { None } else { background })
-                .with_text(svg_text.into())
-                .with_flatten_blends(flatten_blends)
-                .with_underlay_blends(!raster_blends);
-            let export =
-                match pdfcer_render::svg::export_svg(&doc, page, &render_options, &svg_options) {
-                    Ok(e) => e,
+                let rendered = match page_feed::raster(fed, || {
+                    raster_encode.page(&doc, page, &render_options)
+                }) {
+                    Ok(r) => r,
                     Err(err) => {
                         eprintln!("pdfcer: {}: page {page_number}: {err}", input.display());
                         return exit::RUNTIME_ERROR;
                     }
                 };
-            if let Err(err) = write_output(&path, export.svg.as_bytes()) {
-                eprintln!("pdfcer: {}: {err}", path.display());
-                return exit::IO_ERROR;
-            }
-            let o = &export.outcome;
-            let background_token = match (transparent, background) {
-                (true, _) | (false, None) => "none".to_owned(),
-                (false, Some(bg)) => bg.to_hex(),
-            };
-            // The same prefix and the same counter half as a raster
-            // export -- WxH is the recording grid at `--dpi` -- so one
-            // parser reads every format.
-            println!(
-                "exported {} page {page_number} -> {} {}x{} format=svg dpi={dpi} transparent={} background={}; {}",
-                input.display(),
-                path.display(),
-                num_px(o.width_pt * o.scale),
-                num_px(o.height_pt * o.scale),
-                u8::from(background_token == "none"),
-                background_token,
-                render_counters_line(&o.diagnostics, &doc, supplied_registered)
-            );
-            // A SECOND LINE, NOT MORE KEYS ON THE FIRST -- the SVG-only
-            // disclosure, prefixed so a parser can take or leave it whole
-            // (the same shape as `render-page`'s ink-probe line). `exact=1`
-            // means the whole page went out as geometry.
-            let t = &o.tally;
-            println!(
-                "svg: ops={} images={} dashed_pre_applied={} blend_modes={} \
-shadings_rasterised={} soft_masks_kept={} overprint_approximated={} \
-nonseparable_approximated={} non_isolated_isolated={} colorant_buffer_on_screen={} exact={} \
-shadings_as_gradients={} blends_flattened={} blends_underlaid={}",
-                o.ops,
-                o.images_embedded,
-                o.dashed_strokes_pre_applied,
-                o.blend_modes_used,
-                t.shadings_rasterised,
-                t.soft_masks_kept,
-                t.overprint_approximated,
-                t.nonseparable_approximated,
-                t.non_isolated_groups_isolated,
-                t.colorant_buffer_on_screen,
-                u8::from(t.is_exact()),
-                t.shadings_as_gradients,
-                o.blends_flattened,
-                o.blends_underlaid
-            );
-            // Rule 4 in prose, once per page: what is inferred or
-            // approximated in the file, by name.
-            if svg_text == SvgTextArg::Keep {
-                let k = &o.text;
-                println!(
-                    "svg-text: kept={} outlines={} fonts={} not_sfnt={} paint={} unmapped={} conflict={} geometry={} font_build={} restricted={}",
-                    k.runs_as_text,
-                    k.runs_as_outlines(),
-                    k.fonts_embedded,
-                    k.fallback_not_sfnt,
-                    k.fallback_paint,
-                    k.fallback_unmapped,
-                    k.fallback_conflict,
-                    k.fallback_geometry,
-                    k.fallback_font_build,
-                    k.fallback_restricted
-                );
-                eprintln!(
-                    "pdfcer: note: page {page_number}: {} text run(s) kept as text in {} embedded font(s), each character at its PDF position; the characters come from the PDF's /ToUnicode and encoding, so text a PDF maps wrongly is written wrongly. {} run(s) stay glyph OUTLINES. Every raster inside the SVG is sampled at {dpi} dpi",
-                    k.runs_as_text,
-                    k.fonts_embedded,
-                    k.runs_as_outlines()
-                );
-            } else {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: text is exported as glyph OUTLINES (not editable as text; --svg-text keep writes real text); every raster inside the SVG is sampled at {dpi} dpi"
-                );
-            }
-            if t.shadings_rasterised > 0 {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: {} shading(s) are embedded as RASTER images (function-based, mesh, two-circle radial, or carrying /Background or /BBox); {} went out as native gradients",
-                    t.shadings_rasterised, t.shadings_as_gradients
-                );
-            }
-            if t.soft_masks_kept > 0 {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: {} soft mask(s) are carried as luminance mask images",
-                    t.soft_masks_kept
-                );
-            }
-            if t.overprint_approximated > 0 || t.nonseparable_approximated > 0 {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: {} overprinted paint(s) and {} non-separable blend(s) are drawn Normal -- SVG cannot express either per paint",
-                    t.overprint_approximated, t.nonseparable_approximated
-                );
-            }
-            if t.non_isolated_groups_isolated > 0 {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: {} non-isolated group(s) are composited as isolated",
-                    t.non_isolated_groups_isolated
-                );
-            }
-            if t.colorant_buffer_on_screen > 0 {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: the page declares a subtractive blending space; the SVG composites on screen (sRGB) instead"
-                );
-            }
-            if o.blend_modes_used > 0 {
-                eprintln!(
-                    "pdfcer: note: page {page_number}: {} element(s) use mix-blend-mode, which a drawing program and browsers honour and Word's SVG importer shows as Normal",
-                    o.blend_modes_used
-                );
-            }
-            report_diagnostics(
-                &o.diagnostics,
-                render_options.max_cmyk_buffer_bytes,
-                u64::from(num_px(o.width_pt * o.scale)) * u64::from(num_px(o.height_pt * o.scale)),
-            );
-            continue;
-        }
-        let rendered = match pdfcer_render::render_page_with(&doc, page, scale, &render_options) {
-            Ok(r) => r,
-            Err(err) => {
-                eprintln!("pdfcer: {}: page {page_number}: {err}", input.display());
-                return exit::RUNTIME_ERROR;
-            }
-        };
-
-        let mut max_error_token = String::new();
-        let bytes = match format {
-            ImageFormatArg::Jxl => encode_jxl_page(
-                &rendered.pixmap,
-                transparent,
-                background,
-                jxl_distance,
-                &mut max_error_token,
-            ),
-            ImageFormatArg::Png => {
-                // A non-transparent PNG with a chosen background is
-                // flattened here, over that colour; the white default was
-                // already composited by the renderer.
-                let flat = match background {
-                    Some(bg) if !transparent => flatten_over(&rendered.pixmap, bg),
-                    _ => std::borrow::Cow::Borrowed(&rendered.pixmap),
+                let max_error_token = &rendered.max_error_token;
+                let bytes = match &rendered.bytes {
+                    Ok(b) => b,
+                    Err(err) => {
+                        eprintln!("pdfcer: {}: page {page_number}: {err}", path.display());
+                        return exit::RUNTIME_ERROR;
+                    }
                 };
-                encode_png(&flat, Some(dpi))
-            }
-            ImageFormatArg::Jpeg => {
-                let mut opts = JpegOptions::default();
-                opts.quality = quality;
-                opts.background = background.unwrap_or(Rgb::WHITE);
-                opts.dpi = Some(dpi);
-                encode_jpeg(&rendered.pixmap, &opts)
-            }
-            // Written and `continue`d above, before the raster render.
-            ImageFormatArg::Svg | ImageFormatArg::Emf => continue,
-        };
-        let bytes = match bytes {
-            Ok(b) => b,
-            Err(err) => {
-                eprintln!("pdfcer: {}: page {page_number}: {err}", path.display());
-                return exit::RUNTIME_ERROR;
-            }
-        };
-        if let Err(err) = write_output(&path, &bytes) {
-            eprintln!("pdfcer: {}: {err}", path.display());
-            return exit::IO_ERROR;
-        }
+                if let Err(err) = write_output(&path, bytes) {
+                    eprintln!("pdfcer: {}: {err}", path.display());
+                    return exit::IO_ERROR;
+                }
 
-        let d = &rendered.diagnostics;
-        let background_token = match (transparent, background) {
-            (true, _) => "none".to_owned(),
-            (false, Some(bg)) => bg.to_hex(),
-            (false, None) => Rgb::WHITE.to_hex(),
-        };
-        println!(
-            "exported {} page {page_number} -> {} {}x{} format={}{max_error_token} dpi={dpi} transparent={} background={}; {}",
-            input.display(),
-            path.display(),
-            rendered.pixmap.width(),
-            rendered.pixmap.height(),
-            format.as_str(),
-            u8::from(transparent),
-            background_token,
-            render_counters_line(d, &doc, supplied_registered)
-        );
-        if transparent {
-            // Rule 4, the positive direction: say what the file IS, since a
-            // viewer that draws transparency over a checkerboard and one
-            // that draws it over white will show two different pictures.
-            eprintln!(
-                "pdfcer: note: page {page_number} was exported with its transparency kept — pixels nothing painted are fully transparent, not white"
-            );
-        }
-        report_diagnostics(
-            d,
-            render_options.max_cmyk_buffer_bytes,
-            u64::from(rendered.pixmap.width()) * u64::from(rendered.pixmap.height()),
-        );
-    }
-
-    exit::SUCCESS
+                let d = &rendered.diagnostics;
+                let background_token = raster_encode.background_token();
+                println!(
+                    "exported {} page {page_number} -> {} {}x{} format={}{max_error_token} dpi={dpi} transparent={} background={}; {}",
+                    input.display(),
+                    path.display(),
+                    rendered.width,
+                    rendered.height,
+                    format.as_str(),
+                    u8::from(transparent),
+                    background_token,
+                    render_counters_line(d, &doc, supplied_registered)
+                );
+                if transparent {
+                    // Rule 4, the positive direction: say what the file IS, since a
+                    // viewer that draws transparency over a checkerboard and one
+                    // that draws it over white will show two different pictures.
+                    eprintln!(
+                        "pdfcer: note: page {page_number} was exported with its transparency kept — pixels nothing painted are fully transparent, not white"
+                    );
+                }
+                report_diagnostics(
+                    d,
+                    render_options.max_cmyk_buffer_bytes,
+                    u64::from(rendered.width) * u64::from(rendered.height),
+                );
+            }
+            exit::SUCCESS
+        },
+    )
 }
 
 /// Refuse `--jxl-distance` off `--format jxl`, an out-of-range distance,

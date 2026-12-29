@@ -116,6 +116,12 @@ pub(crate) struct Cli {
     #[arg(long, global = true)]
     pub(crate) no_settings: bool,
 
+    /// Threads to draw with when a command draws several pages or a 3D
+    /// view; 0 (default) uses every core and 1 uses none but the main one.
+    /// Everything printed and written is the same at any count.
+    #[arg(long, global = true, default_value_t = 0, value_name = "N")]
+    pub(crate) threads: usize,
+
     /// Allow editing an RC4-encrypted PDF, saving the edit under its existing
     /// RC4 encryption.
     ///
@@ -3642,10 +3648,6 @@ pub(crate) enum Command {
         /// broad or too pinpoint.
         #[arg(long, value_enum, default_value_t)]
         shininess_scale: ShininessScaleArg,
-        /// Threads to draw with; 0 (default) uses every core. The image is
-        /// the same at any count.
-        #[arg(long, default_value_t = 0)]
-        threads: usize,
         /// Report the model point under image position X,Y (pixels from
         /// the top-left corner, y down; pixel 0's centre is 0.5).
         /// Repeatable.

@@ -328,6 +328,7 @@ in the regular build; the `benchmark-testing` feature of
 | `tiny-skia` | BSD-3-Clause | **adopt** | CPU-only, pure Rust, no GPU/windowing context — exactly fits the GUI-agnostic + WASM goals. Proven at PDF-adjacent scale via `resvg`. |
 | `vello` / `vello_cpu` / `vello_hybrid` | Apache-2.0 OR MIT | reference, re-evaluate ~2027 | GPU-compute-centric, Linebender's own description: alpha overall, vello_hybrid "beta, usable," vello_cpu newer/less-proven. Not yet the right fit. |
 | `raqote` | MPL-2.0 | skip | Community consensus: "barely maintained." Dead prior art. |
+| `rayon` | MIT OR Apache-2.0 | skip (not needed) | Considered for the `parallel` feature (decision 242). Licence read from the 1.12.0 source: `LICENSE-MIT`, `LICENSE-APACHE`. Not adopted: the page driver needs ordered hand-over with a bounded look-ahead, which `std::thread::scope`, a `Mutex` and two `Condvar`s give in one file with no dependency, where rayon would add six crates (`rayon`, `rayon-core`, `crossbeam-deque`, `crossbeam-epoch`, `crossbeam-utils`, `either`) to `pdfcer-render`, whose own dependency tree has none of them (they reach the workspace only through the optional `ocrs` OCR engine), and a `wasm32` target gate. The feature therefore changes no dependency set. |
 
 ### SVG import (`pdfcer-core`, feature `svg-import`)
 

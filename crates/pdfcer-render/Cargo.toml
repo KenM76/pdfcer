@@ -24,6 +24,12 @@ profile = []
 # and buffers for a host's graphics card. OFF by default; no dependencies.
 gpu = []
 
+# Several pages rendered at once on worker threads (decision 242): the
+# `parallel` module's driver spawns `std::thread` workers. OFF by default and
+# no dependencies; without it, and always on wasm32, the same entry points
+# run every job on the calling thread. Output is identical either way.
+parallel = []
+
 # ---------------------------------------------------------------------------
 # FORWARDED STRIPPABLE CAPABILITIES — and why forwarding is MANDATORY, not
 # tidiness.

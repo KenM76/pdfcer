@@ -4,7 +4,9 @@
 //! pipeline whose consumer stopped reading early (`pdfcer ... | head -1`).
 //! That is the operator's choice, not a defect. A panic message and backtrace
 //! hint on stderr would read as a crash, so the hook below exits with status 0
-//! instead. Every other panic goes to the default hook unchanged.
+//! instead. A panic on a page worker thread prints nothing: its job runs
+//! again in page order (`crate::threads`). Every other panic goes to the
+//! default hook unchanged.
 
 use std::panic::PanicHookInfo;
 
@@ -14,6 +16,9 @@ pub(crate) fn install() {
     std::panic::set_hook(Box::new(move |info: &PanicHookInfo<'_>| {
         if payload_text(info).is_some_and(is_closed_stdout) {
             std::process::exit(0);
+        }
+        if pdfcer_render::parallel::withhold_panic_on_worker() {
+            return;
         }
         default(info);
     }));

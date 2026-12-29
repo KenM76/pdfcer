@@ -222,6 +222,7 @@ pub mod overprint;
 mod overprint_preview;
 pub mod page_budget;
 mod page_overprint;
+pub mod parallel;
 pub mod plates;
 mod print_face;
 pub mod profile;

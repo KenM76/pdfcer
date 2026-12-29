@@ -544,6 +544,7 @@ use coverage_warning_cmd::*;
 use inspect_ink::*;
 use inspect_overprint::*;
 mod text_locate_cmd;
+mod threads;
 use text_locate_cmd::*;
 mod ocr_cmd;
 use ocr_cmd::*;

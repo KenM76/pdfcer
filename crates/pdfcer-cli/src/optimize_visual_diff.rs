@@ -45,6 +45,7 @@ impl VisualDiffArgs {
         VisualDiffOptions::default()
             .with_scale(self.dpi() / 72.0)
             .with_threshold(self.visual_diff_threshold.unwrap_or(8))
+            .with_threads(crate::threads::requested())
     }
 }
 
@@ -121,21 +122,31 @@ fn write_pictures(
         .iter()
         .enumerate()
         .filter(|(_, p)| p.as_ref().is_ok_and(PageDiff::changed));
-    for (i, _) in changed.collect::<Vec<_>>() {
-        let (Some(pa), Some(pb)) = (a.get(i), b.get(i)) else {
-            continue;
-        };
+    let changed: Vec<usize> = changed
+        .map(|(i, _)| i)
+        .filter(|&i| i < a.len() && i < b.len())
+        .collect();
+    let heatmap = |job: usize| {
+        let i = *changed.get(job)?;
         let render = |doc, page| {
             render_page_with(doc, page, options.scale, &options.render).map_err(|e| e.to_string())
         };
-        let map = diff_heatmap(&render(before, pa)?, &render(after, pb)?, options.threshold)
-            .map_err(|e| e.to_string())?;
-        let path = dir.join(format!("page-{:04}.png", i + 1));
-        map.save_png(&path)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        summary.pictures += 1;
-    }
-    Ok(())
+        let (pa, pb) = (a.get(i)?, b.get(i)?);
+        let map = render(before, pa).and_then(|old| {
+            let new = render(after, pb)?;
+            diff_heatmap(&old, &new, options.threshold).map_err(|e| e.to_string())
+        });
+        Some((i, map))
+    };
+    crate::threads::in_order(changed.len(), heatmap, |maps| {
+        for (i, map) in maps.flatten() {
+            let path = dir.join(format!("page-{:04}.png", i + 1));
+            map?.save_png(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            summary.pictures += 1;
+        }
+        Ok(())
+    })
 }
 
 /// The text report's visual-diff section.
