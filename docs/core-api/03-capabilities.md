@@ -5285,7 +5285,16 @@ the byte-stable choice for golden images and pixel comparisons. `Fast` falls
 back to `Exact` per glyph for stroke, clip and invisible render modes,
 pattern paints, soft masks, non-Normal blend modes, overprint, knockout and
 ink (CMYK) canvases, banded rasters and glyphs larger than 256 px. A
-`record_page` display list always replays exact glyphs. Stamped glyphs are
+`record_page` display list replays glyphs in the mode it was recorded with:
+under `Fast` each stamped glyph is recorded with its face, glyph id and
+device transform (`Op::Fill::glyph`, a hidden `GlyphStamp`; writers ignore
+it) and replay stamps it from the same cache, so a replayed region, row band
+or poster tile is byte-identical to the same window of a direct `Fast`
+render and repeated pans reuse the masks. The recording holds its faces, so
+a mask key cannot be reused by another font while the list lives; an edit
+that changes a font gives a new face and new keys. `DisplayList::gpu_scene`
+draws glyph outlines, so it matches an `Exact` recording's replay: record
+with `Exact` where the CPU fallback must equal the card. Stamped glyphs are
 counted in `Diagnostics::glyphs_from_mask_cache` (0 under `Exact`). The mask
 cache is per thread and capped at 16 MiB; a mask depends only on its key, so
 a render never depends on what was rendered before it. The enum is
