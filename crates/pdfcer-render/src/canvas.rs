@@ -291,6 +291,7 @@ impl<'a> Canvas<'a> {
                 rule,
                 ctm,
                 clip: clip.id,
+                glyph: None,
             },
             clip.mask,
         );
@@ -391,10 +392,36 @@ impl<'a> Canvas<'a> {
                     rule,
                     ctm,
                     clip: clip.id,
+                    glyph: None,
                 },
                 clip.mask,
             ),
         }
+    }
+
+    /// [`Self::fill`] of a glyph outline (nonzero), recording `stamp` with
+    /// it when this is a cache recorder.
+    pub(crate) fn fill_glyph(
+        &mut self,
+        (path, ctm): (&Path, Transform),
+        brush: &BrushSpec,
+        clip: ClipRef<'_>,
+        stamp: Option<Arc<crate::glyph_mask::GlyphStamp>>,
+    ) {
+        let Self::Record(r) = self else {
+            return self.fill(path, brush, FillRule::Winding, ctm, clip);
+        };
+        let glyph = stamp.filter(|_| r.export.is_none());
+        let op = Op::Fill {
+            bounds: fill_bounds(path, ctm),
+            path: Arc::new(path.clone()),
+            brush: brush.clone(),
+            rule: FillRule::Winding,
+            ctm,
+            clip: clip.id,
+            glyph,
+        };
+        r.push_masked(op, clip.mask);
     }
 
     /// Stroke `path` with `stroke`, in the space `ctm` maps to device

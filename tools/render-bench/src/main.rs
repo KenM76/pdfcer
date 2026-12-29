@@ -9,6 +9,15 @@
 //! total. With `--sample` (Windows only) a second thread suspends the render
 //! thread every millisecond, unwinds its stack, and at the end prints the top
 //! functions by self and inclusive samples — no admin rights or ETW needed.
+//!
+//! ```text
+//! render-bench --replay FILE.pdf SIDE_PX PANS fast|exact PAGE [PAGE...]
+//! ```
+//!
+//! Records each page once in the named glyph mode, then replays PANS
+//! half-page viewports sliding diagonally across it, as a viewer pans; prints
+//! the record and per-pan times and an FNV-1a hash of every pan raster, so
+//! two builds can be compared byte for byte.
 
 use std::time::{Duration, Instant};
 
@@ -16,6 +25,8 @@ use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
 use pdfcer_model::view::DocumentView;
 use pdfcer_render::{RenderOptions, render_page_with_view};
+
+mod replay;
 
 #[cfg(windows)]
 mod sampler;
@@ -26,7 +37,10 @@ fn main() {
     let args: Vec<String> = args.into_iter().filter(|a| a != "--sample").collect();
     let worker = std::thread::Builder::new()
         .stack_size(256 << 20)
-        .spawn(move || run(&args, sample))
+        .spawn(move || match args.split_first() {
+            Some((flag, rest)) if flag == "--replay" => replay::run(rest),
+            _ => run(&args, sample),
+        })
         .expect("spawn");
     worker.join().expect("render thread panicked");
 }

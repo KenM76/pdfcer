@@ -71,6 +71,7 @@ impl Writer<'_> {
             ctm,
             clip,
             bounds,
+            ..
         } = op
         else {
             return false;

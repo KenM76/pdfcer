@@ -4789,7 +4789,8 @@ impl<'a> Interpreter<'a> {
             let glyph = crate::glyph_mask::Glyph(&font.data, program, gid, tobj.tm);
             let (gs, mode) = (&self.gs.current, self.policy.glyph_raster);
             if !glyph.paint(&paint, clip, canvas, gs, mode, &mut self.diag) {
-                canvas.fill(&path, &paint, FillRule::Winding, ctm, clip);
+                let stamp = glyph.stamp(canvas, gs, mode);
+                canvas.fill_glyph((&path, ctm), &paint, clip, stamp);
             }
         }
         if !skip_paint

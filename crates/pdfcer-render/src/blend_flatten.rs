@@ -251,6 +251,7 @@ fn patch(
     let (fx, fy, fw, fh) = (x0 as f32, y0 as f32, bw as f32, bh as f32);
     let rect = tiny_skia::Rect::from_xywh(fx, fy, fw, fh)?;
     Some(Op::Fill {
+        glyph: None,
         path: Arc::new(tiny_skia::PathBuilder::from_rect(rect)),
         brush: BrushSpec::raster(Arc::new(texels), Transform::from_translate(fx, fy)),
         rule: FillRule::Winding,

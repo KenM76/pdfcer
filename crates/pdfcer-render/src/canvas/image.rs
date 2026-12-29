@@ -265,6 +265,7 @@ fn record_image(
     r.push_masked(
         Op::Fill {
             bounds: fill_bounds(shape.path, shape.ctm),
+            glyph: None,
             path: Arc::new(shape.path.clone()),
             brush: BrushSpec {
                 // HERE is the copy this method's borrow exists to
