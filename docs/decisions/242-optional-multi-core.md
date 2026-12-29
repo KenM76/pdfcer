@@ -38,3 +38,10 @@ new dated entry. `Pass 122.0` stays in the Backlog as the origin; `972.0` is its
 
 Whether the runtime max-cores setting of decision 080 (a) is kept alongside the feature. Whether the release waits
 for `972.0`: the operator has not said.
+
+## Amendment 2026-12-29 (2053rd filing)
+
+`Pass 972.0` is IN FLIGHT (started after `970.4` and `970.9` merged). **Engineer's choice, recorded: the runtime
+max-cores setting of decision 080 (a) IS kept alongside the Cargo feature** (the project's "two defensible answers:
+ship both" rule). So the first "Not decided" question above is settled; the second (does the release wait for
+`972.0`) is still unanswered by the operator. Not an operator ruling; operator-reviewable.

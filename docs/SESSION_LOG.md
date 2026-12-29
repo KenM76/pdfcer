@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2053rd filing) — `Pass 970.4` SHIPPED (merge `e00c364f2`, `p973`); `Pass 973.0` opened; `Pass 972.0` in flight
+
+**Filed (engineer-reported; no shell: git, CI and backup state not checked):**
+- **`Pass 970.4`** (shadings and patterns draw whole under budget; arena G11, G14, G16, plus lattice mesh and stroke alpha in a transparency group): engine and CLI delivered, GUI not. Commits `8d8581b90e14d4a5e605c807a79664a3cb1c7513`, `8d7361706c4c9471c30dfc150e8851dfd45b2204`, `8c63e45e0a8b4be760af36ddb736c508d3e0de44`, `c893794a5c4920165e177a1ecd88c23001e141b3`, `275315843b0d9009ee1c0fd0204482385394f11f`, `0459034bbd950aa2a9f7fb94bb320b39c75496ac`, `ce7bbc42fe0c7bb1aecd2d69c9693105d74b472a`, `0f8f9907a7fc2dd8d251141b729099c9a3cc6e77`, `4a690f757cc2d24e48c96121b3d91754225457f6`; merge `e00c364f21157a1ecb6dbfca2c7f1a9b86f7101f`. Full entry in ROADMAP Shipped.
+- **Measured by the engineer on `e00c364f`:** render A/B 426 files / 467 pages, 0 differing. **The fixtures do not exercise these paths, so this shows no regression, not the fixes.** Workspace 12,304 passed / 0 failed / 38 ignored; clippy, adapter clippy, rustdoc, rustfmt, wasm32 check clean; 0 GUI or network crates under core and render; core ceiling 4678 unchanged; no new dependencies.
+- **Worker-reported, not re-measured:** per-case before/after figures (two 60 s timeouts now 4.7 s and 8.8 s; two mesh errors 3.77 and 5.85 to 0; one stroke-alpha error 6.64 to 0).
+- **OPEN (kept in `970.x`):** `babel` nested tiling renders darker (the 1-pixel minimum line width; removing it measured worse, 18.8 against 17.3); `malla` has 2 later paints cut by the coverage budget; a `1e20` pattern-matrix number is refused with no note; `firmamento` and the lattice page judged by eye only, the arena judge script gave no verdicts locally.
+- **`Pass 973.0` OPENED, IN FLIGHT:** delete the pure re-export facades (`vector`, `pageops`, `formclip`, the listed `edit` re-exports) from `pdfcer-core`, decisions 236 and 237. Unblocked by the GUI's `reply_X166_gui_off_facades_ready_for_v0.205.md` (GUI commit `9c2861e8f`, a foreign hash; 0 of 383 going paths used); the reply sat unseen a day in the outbound folder. `pdfcer_region` is the documented region path (`note_X192_...`). No `FEATURES.md` row (path-only).
+- **`Pass 972.0` IN FLIGHT:** decision 080's runtime max-cores setting kept alongside the Cargo feature (engineer's choice; dated amendment on decision 242 and its §12 entry; no new number).
+- `FEATURES.md`: one Implemented row added; the function-shading Planned row's "128x128" wording corrected; the multithreading row updated. Not pushed, not released.
+
+**For next session:** merge `972.0` and `973.0`; answer `(cm)`; the `970.x` open items. Next free: Pass `974.0`, decision `243`, question `(cn)`.
+
 ## 2026-12-29 (2052nd filing) — `Pass 970.9` SHIPPED (merge `ad051ca06`, `p974`): predefined CMaps and a CJK substitute face
 
 **Filed (engineer-reported; no shell: git, CI and backup state not checked):**
