@@ -436,8 +436,10 @@ pub(crate) static CLI_LOAD_OPTIONS: std::sync::OnceLock<pdfcer_model::document::
 pub(crate) static CLI_RC4_APPEND: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
-/// Apply `--allow-rc4-append` to a freshly opened document.
+/// Apply `--allow-rc4-append` to a freshly opened document, and disclose a
+/// keyless open (locked attachments) on stderr.
 fn with_rc4_policy(mut doc: pdfcer_model::document::Document) -> pdfcer_model::document::Document {
+    crate::locked_notice::disclose(&doc);
     if CLI_RC4_APPEND.load(std::sync::atomic::Ordering::Relaxed) {
         doc.set_rc4_append(pdfcer_model::writer::Rc4Append::Preserve);
     }

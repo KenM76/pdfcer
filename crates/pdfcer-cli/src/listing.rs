@@ -1909,47 +1909,16 @@ pub(crate) fn cmd_list_attachments(input: &Path) -> u8 {
     let (items, notes) = pdfcer_attach::list_attachments_with_notes(&session.graph());
 
     for a in &items {
-        // The RAW name, deliberately — it is what the document says, and
-        // an operator investigating a suspicious file needs pdfcer's
-        // evidence rather than pdfcer's cleanup. `safe_name()` exists for
-        // the moment bytes are written somewhere, which this command
-        // never does.
-        let safe = a.safe_name();
-        let changed = if safe.changed {
-            format!(
-                " UNSAFE_NAME safe={:?} hazards={:?}",
-                safe.value, safe.hazards
-            )
-        } else {
-            String::new()
-        };
-        // A COMPACT kind, not the derived Debug. The real one prints
-        // `tree_key: [254, 255, 0, 115, ...]` — UTF-16BE bytes where a
-        // reader expects a name, plus object ids nobody asked for. The
-        // page number is the part that matters for a page-level
-        // attachment; the tree key IS the name, already printed.
-        let kind = match &a.kind {
-            pdfcer_attach::AttachmentKind::DocumentLevel { .. } => "document".to_owned(),
-            pdfcer_attach::AttachmentKind::PageAnnotation { page_index, .. } => {
-                format!("page:{}", page_index + 1)
-            }
-            // `AttachmentKind` is `#[non_exhaustive]`, so a kind added
-            // later lands here. Reported as unknown rather than folded
-            // into "document" — a wrong label is worse than an honest
-            // gap, because only one of the two prompts anyone to look.
-            _ => "unknown".to_owned(),
-        };
-        println!(
-            "attachment name={:?} kind={kind} desc={:?} source={:?} mime={} modified={}{changed}",
-            a.name,
-            a.description.as_deref().unwrap_or("-"),
-            a.name_source,
-            a.mime.as_deref().unwrap_or("-"),
-            a.modified.as_deref().unwrap_or("-"),
-        );
+        crate::attachment_rows::print_attachment_row(a);
     }
 
-    if notes.may_be_encrypted {
+    let locked = items.iter().filter(|a| a.locked).count();
+    if locked > 0 {
+        eprintln!(
+            "pdfcer: {locked} attachment(s) marked LOCKED are encrypted (§7.6.5 /EFF) and this \
+             open has no key: extract-attachment refuses them. Pass --open-password to read them."
+        );
+    } else if notes.may_be_encrypted {
         eprintln!(
             "pdfcer: WARNING — this document's embedded files may be ENCRYPTED (§7.6.5 \
              /EFF). pdfcer cannot decrypt them yet, and extracting one would produce \
@@ -1957,39 +1926,7 @@ pub(crate) fn cmd_list_attachments(input: &Path) -> u8 {
              the file's contents."
         );
     }
-    // Same reasoning as the outline diagnostics: only what is not clean.
-    let mut n: Vec<String> = Vec::new();
-    if notes.page_tree_unwalkable {
-        n.push("page_tree_unwalkable".to_owned());
-    }
-    if notes.truncated {
-        n.push("truncated".to_owned());
-    }
-    if notes.name_tree_budget_exhausted {
-        n.push("name_tree_budget_exhausted".to_owned());
-    }
-    for (c, name) in [
-        (notes.name_tree_cycles, "name_tree_cycles"),
-        (notes.malformed_tree_entries, "malformed_tree_entries"),
-        (
-            notes.annotations_without_filespec,
-            "annotations_without_filespec",
-        ),
-        (notes.filespecs_without_stream, "filespecs_without_stream"),
-        (notes.unresolvable_streams, "unresolvable_streams"),
-    ] {
-        if c > 0 {
-            n.push(format!("{name}={c}"));
-        }
-    }
-    if notes.may_be_encrypted {
-        n.push("MAY_BE_ENCRYPTED".to_owned());
-    }
-    let warnings = if n.is_empty() {
-        "clean".to_owned()
-    } else {
-        n.join(" ")
-    };
+    let warnings = crate::attachment_rows::attachment_warnings(&notes, locked);
     println!(
         "list-attachments {} attachments={} {warnings} (reachable by the two standard \
          paths; ISO 32000-1 §7.11.7 does not require completeness)",

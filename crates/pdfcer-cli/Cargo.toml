@@ -201,3 +201,5 @@ path = "tests/all.rs"
 # pdfcer-render's own writer) -- zero packages added; dev-only, so it
 # cannot reach the shipped binary. License: MIT OR Apache-2.0.
 png = "0.17"
+# test_support builds the attachments-only encrypted fixture.
+pdfcer-model = { workspace = true, features = ["test-support"] }
