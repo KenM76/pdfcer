@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2052nd filing) — `Pass 970.9` SHIPPED (merge `ad051ca06`, `p974`): predefined CMaps and a CJK substitute face
+
+**Filed (engineer-reported; no shell: git, CI and backup state not checked):**
+- **`Pass 970.9`** (decision 240): new `no_std` crate `pdfcer-cmap-data` (116 predefined CMaps + four UCS2 maps, BSD-3-Clause from two upstreams; the UCS2 maps from `mapping-resources-pdf` because inverting the UTF16 CMaps is wrong); a CJK substitute face supplied through `FontEnvironment` (CLI: `fonts/cjk/` beside the exe, then Windows system fonts), disclosed with a missing-glyph count; a `benchmark-testing` feature in `tools/pdf-arena-adapter` only. Commits `7631eb4b489ecc452529abd885a2ed7cca5bb316`, `e3c5c2f847af1162ec999b8148876a7ad6ce52d2` (restores `PRIOR_ART.md`, tripled by the first), `0369eccb2a768bd09a86b25c7591407da17522af`, `ccefb5517ceb62772d6f88f549820b473b5d85f1`, `b05de28ac6da75212b7e4ea63db5e656b152ee22`, `c4c7f2dbed976f08cb69e151880e2d9c2a1c5117`, `7f29eae3c57a18dae1075d6141b8c33f11bed8c1`, `c78cb677ff77cbe8926d5dce42d61ae9ceeb5add`, `5b70fd6ee1f9ee41458947e4ce7542b8f6c7e918`; merge `ad051ca06c95940a216013067dc71af42d1eb128`; follow-up `539c00786c01345bd7c7afbb063baf1d9e400e43` (attach doc note fits its baseline; `.z` assets binary to the control-byte gate; follows `971.0` as well). Engine and CLI delivered; GUI not.
+- **Measured by the engineer on `ad051ca0`:** render A/B 426 files / 467 pages, 0 differing vs the worker's adapter, 1 vs the pre-Pass adapter (expected: `predefined-cmap.pdf` page 1, blank before). Workspace 12,288 passed / 0 failed / 38 ignored; clippy, rustdoc, rustfmt clean; `cargo tree` core and render: 0 GUI or network crates; core ceiling 4678 / 4678.
+- **Worker-reported, not re-measured:** six arena G02 blanks now draw (system `msgothic.ttc`, `msyh.ttc`; bundled Noto in the benchmark build); `issue20453` stays a disclosed skip; release CLI about +1.34 MB (estimate from data size, not a build diff).
+- **Open (kept under `970.x`):** the Noto CJK add-on download command (nothing fills `fonts/cjk/`); macOS/Linux CJK font discovery; `issue2840` not re-measured. Caveat: the adapter's `Cargo.lock` lists the optional git font dependency, so its default build still fetches it.
+- **`FEATURES.md`:** two Implemented rows added, the Planned CJK row replaced by two narrower Planned rows, the substitute-face row's "CJK NOT drawn" wording corrected. Foreign hashes (not in this repository): cmap-resources `f5cf3bca7fdfeaceb77aa82847e974f2306c20b4`, mapping-resources-pdf `2dd5e53fb74a01718b9dfd448a0d1cce6fff2aa5`, pdfcer-fonts-cjk `5acaa61e558d1d1ddd3501dda73e7483655c3419`.
+- Not pushed, not released ("Try to fix everything before you make a new release" holds).
+
+**For next session:** merge `p973` (`970.4`), then `972.0`; answer `(cm)`. Next free: Pass `973.0`, decision `243`, question `(cn)`.
+
 ## 2026-12-29 (2051st filing) — `Pass 971.0` SHIPPED (merge `6a8ce35c0`, `p975`); operator question `(cm)` opened
 
 **Filed (engineer-reported; no shell: git, CI and backup state not checked):**
