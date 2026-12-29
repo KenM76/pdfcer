@@ -262,6 +262,13 @@ pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_model::document:
                     "  missing_endobj_recovered object={object} -- the definition had no `endobj` and was ended at the next object header"
                 );
             }
+            LoadAnomaly::SizeUnderReported {
+                size,
+                highest,
+                kept,
+            } => eprintln!(
+                "  size_under_reported size={size} highest={highest} kept={kept} -- the trailer /Size is too small; the {kept} listed object(s) at or above it were kept, as other readers do (--on-malformed refuse hides them, as ISO 32000-2 Table 15 reads)"
+            ),
             // `LoadAnomaly` is #[non_exhaustive]; a future kind must SAY
             // something rather than vanish, which is the whole point of the
             // list.

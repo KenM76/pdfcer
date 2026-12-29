@@ -1588,7 +1588,7 @@ mod tests {
             "",
         );
         let bytes = shrink_size(bytes, 3);
-        let doc = Document::from_bytes(bytes).unwrap();
+        let doc = load_hiding_above_size(bytes);
         assert_eq!(doc.suppressed_object_count(), 2);
         // Allocation is computed from the UNFILTERED maximum, so it can
         // never collide with object 3 or 4 even if creation were allowed.
@@ -1626,11 +1626,61 @@ mod tests {
             "",
         );
         let bytes = shrink_size(bytes, 4);
-        let doc = Document::from_bytes(bytes).unwrap();
+        let doc = load_hiding_above_size(bytes);
         assert_eq!(doc.suppressed_object_count(), 1);
         let mut s = EditSession::new(doc);
         s.page_ops_mut().set_page_rotation(0, 90).unwrap();
         assert!(s.history().is_modified());
+    }
+
+    /// The default load keeps entries above an under-reported `/Size` and
+    /// says so; nothing is hidden, so creation is allowed and numbers past
+    /// every listed entry (`Pass 970.0`).
+    #[test]
+    fn the_default_load_keeps_entries_above_an_under_reported_size() {
+        let bytes = build(
+            &[
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [] /Count 0 >>",
+                "<< /Kept (three) >>",
+                "<< /Kept (four) >>",
+            ],
+            "",
+        );
+        let original = shrink_size(bytes, 3);
+        let doc = Document::from_bytes(original.clone()).unwrap();
+        assert_eq!(doc.suppressed_object_count(), 0);
+        assert!(doc.get(ObjId::new(4, 0)).is_some(), "object 4 is kept");
+        assert!(matches!(
+            doc.load_anomalies(),
+            [pdfcer_model::document::LoadAnomaly::SizeUnderReported {
+                size: 3,
+                highest: 4,
+                kept: 2
+            }]
+        ));
+        let mut s = EditSession::new(doc);
+        s.output_mut()
+            .set_info_field(InfoField::Title, Some("New"))
+            .unwrap();
+        assert_eq!(crate::edit::info_edit::info_id(&s), Some(ObjId::new(5, 0)));
+        // Minimal diff: the base bytes are a prefix and no kept object is
+        // re-emitted; the new section's `/Size` covers every object.
+        let options = pdfcer_model::writer::SaveOptions::identity();
+        let out = s.to_incremental_bytes(&options).unwrap().0;
+        assert!(out.starts_with(&original));
+        let appended = String::from_utf8_lossy(&out[original.len()..]).into_owned();
+        assert!(!appended.contains("3 0 obj") && !appended.contains("4 0 obj"));
+        let back = Document::from_bytes(out).unwrap();
+        assert!(back.get(ObjId::new(3, 0)).is_some());
+        assert!(back.load_anomalies().is_empty(), "the saved /Size is honest");
+    }
+
+    /// Load under Table 15's literal reading of `/Size`.
+    fn load_hiding_above_size(bytes: Vec<u8>) -> Document {
+        let options = pdfcer_model::document::LoadOptions::new()
+            .with_size_policy(pdfcer_model::xref::size::SizePolicy::HideAboveSize);
+        Document::from_bytes_with_options(bytes, None, options).unwrap()
     }
 
     /// Rewrite a fixture's trailer `/Size` to `size`, leaving the

@@ -111,7 +111,8 @@ impl Document {
     #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
     pub fn from_cos_bytes(buf: Vec<u8>, markers: &[&[u8]]) -> Result<Self, DocError> {
         let header_version = crate::probe_cos_header(&buf, markers).map_err(DocError::Header)?;
-        let loaded = xref::load_xref_chain(&buf).map_err(DocError::Xref)?;
+        let mut loaded = xref::load_xref_chain(&buf).map_err(DocError::Xref)?;
+        loaded.hide_above_size();
         let hybrid = loaded.hybrid_partition();
         Self::assemble(
             buf,
@@ -193,9 +194,11 @@ impl Document {
         match crate::probe_header(&buf) {
             // Header OK: try the strict §7.5.5 cross-reference load.
             Ok(header_version) => match xref::load_xref_chain(&buf) {
-                Ok(loaded) => {
+                Ok(mut loaded) => {
+                    loaded.apply_size_policy(options.size);
                     let hybrid = loaded.hybrid_partition();
-                    Self::assemble(
+                    let size_note = size_under_reported(&loaded);
+                    let mut doc = Self::assemble(
                         buf,
                         header_version,
                         loaded.table,
@@ -208,7 +211,9 @@ impl Document {
                         None,
                         credential,
                         options,
-                    )
+                    )?;
+                    doc.anomalies.extend(size_note);
+                    Ok(doc)
                 }
                 // The strict path failed. Decision 013: attempt
                 // rebuild-by-scan recovery, but ONLY on the specific
@@ -243,4 +248,15 @@ impl Document {
             },
         }
     }
+}
+
+/// The disclosure for entries an under-reported `/Size` would have hidden and
+/// [`xref::size::SizePolicy::KeepListedEntries`] kept (`Pass 970.0`).
+fn size_under_reported(loaded: &xref::LoadedXref) -> Option<LoadAnomaly> {
+    let kept = xref::size::entries_at_or_above_size(&loaded.table, &loaded.trailer);
+    (kept > 0).then(|| LoadAnomaly::SizeUnderReported {
+        size: xref::size::trailer_size(&loaded.trailer).unwrap_or(0),
+        highest: loaded.highest_object_number,
+        kept,
+    })
 }
