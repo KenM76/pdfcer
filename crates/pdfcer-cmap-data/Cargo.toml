@@ -1,0 +1,14 @@
+[package]
+name = "pdfcer-cmap-data"
+description = "Adobe's predefined CJK CMaps (Adobe-Japan1, -GB1, -CNS1, -Korea1), compressed, with a lookup by CMap name. Data only: no parser, no dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+repository.workspace = true
+license = "MIT AND BSD-3-Clause"
+include = ["src/**", "assets/**", "Cargo.toml"]
+
+# No dependencies: the caller inflates and parses.
+[dependencies]
