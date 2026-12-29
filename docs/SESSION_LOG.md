@@ -4,11 +4,11 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
-## 2026-12-29 (2047th filing) — `Pass 970.1` fonts + `970.3` conformance SHIPPED (merge `fe0107e40`); decision 239; `970.0` re-run clean
+## 2026-12-29 (2047th filing) — `Pass 970.1` fonts + `970.3` conformance SHIPPED (merge `123bde9a1`); decision 239; `970.0` re-run clean
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
-- `Pass 970.0` entry corrected: merge-time re-run on `f8b239b3` clean (model, render, core, cli 7,818 passed / 0 failed / 6 ignored; clippy `-D warnings` clean); no longer "not pushed" (push with this filing, engineer-stated). The 2046th filing commit is `123bde9a168ce4fabaf118a10de1da088ac21919`.
-- `Pass 970.1` and `970.3` moved to Shipped, merged to p946 as `fe0107e407fc31a85f63d3519cd163c136d6395b` (7 commits, hashes in the entries; the JBIG2 symbol-count commit is `6e42ae34bb82a111374dc11b7192714b9f537e4d`, engineer-verified with `git log`). 114 real PDFs: drawn 90 -> 92, blank 17 -> 15; arena conformance cases 0/4 -> 4/4. Tests 8,115 passed / 0 failed / 6 ignored on the first five commits.
+- `Pass 970.0` entry corrected: merge-time re-run on `f8b239b3` clean (model, render, core, cli 7,818 passed / 0 failed / 6 ignored; clippy `-D warnings` clean); no longer "not pushed" (push with this filing, engineer-stated). The 2046th filing commit is `fe0107e407fc31a85f63d3519cd163c136d6395b`.
+- `Pass 970.1` and `970.3` moved to Shipped, merged to p946 as `123bde9a168ce4fabaf118a10de1da088ac21919` (7 commits, hashes in the entries; the JBIG2 symbol-count commit is `6e42ae34bb82a111374dc11b7192714b9f537e4d`, engineer-verified with `git log`). 114 real PDFs: drawn 90 -> 92, blank 17 -> 15; arena conformance cases 0/4 -> 4/4. Tests 8,115 passed / 0 failed / 6 ignored on the first five commits.
 - **Decision 239** minted (`docs/decisions/239-...md`, `ARCHITECTURE.md` §12): non-embedded composite fonts drawn via `/ToUnicode` and the substitute face. Filed as **decision 012's FF2 executed; `R65` unchanged**, not a reversal as the dispatch put it, because `R65`'s live text already provides for this route (no-`/ToUnicode` stays a hard skip). Engineer-decided under the operator ruling "Try to fix everything before you make a new release"; operator-reviewable.
 - Arc state: `970.2`, `970.5` (page-tree depth), `970.7` IN FLIGHT on `p972`; `970.4`, `970.5` (image budget, time), `970.6`, `970.8` OPEN; new `970.9` CJK non-embedded fonts OPEN, blocked on new operator question `(ck)`.
 - `FEATURES.md`: five Implemented rows added under Fonts & rendering (core + cli ticked, gui unticked); Planned font-substitution and CJK rows annotated. Edited: `ROADMAP.md`, `FEATURES.md`, `ARCHITECTURE.md`, `NEXT_SESSION.md`, this log.

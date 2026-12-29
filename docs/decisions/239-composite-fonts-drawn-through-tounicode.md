@@ -1,6 +1,6 @@
 # Decision 239 — Non-embedded composite fonts are drawn through ToUnicode and the substitute face
 
-Date: 2026-12-29 (2047th filing). Pass `970.1`, merged to p946 as `fe0107e407fc31a85f63d3519cd163c136d6395b`,
+Date: 2026-12-29 (2047th filing). Pass `970.1`, merged to p946 as `123bde9a168ce4fabaf118a10de1da088ac21919`,
 unreleased. Figures are the engineer's, filed as given (git and CI not checked by the filing role).
 **Engineer-decided under an operator ruling; reviewable by the operator.**
 
