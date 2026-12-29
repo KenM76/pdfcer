@@ -127,6 +127,12 @@ pub(super) fn is_skippable(error: &PageTreeError) -> bool {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 mod tests {
     use super::super::pages_in;
     use super::*;

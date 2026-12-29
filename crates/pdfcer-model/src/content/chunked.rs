@@ -253,7 +253,7 @@ impl<'a> ContentChunks<'a> {
                 .iter()
                 .filter(|t| t.span.end() < buf.len() && t.is_operation_end())
                 .map(|t| t.span.end())
-                .last();
+                .next_back();
             tokens.retain(|t| end.is_some_and(|end| t.span.end() <= end));
             if tokens.is_empty() && self.emitted == 0 {
                 return Err(e);
