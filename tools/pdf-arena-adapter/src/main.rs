@@ -178,6 +178,24 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
             d.image_notes.join(", ")
         );
     }
+    if d.color.patterns_unpainted > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} pattern paint(s) put nothing on the page",
+            d.color.patterns_unpainted
+        );
+    }
+    if !d.color.notes.is_empty() {
+        eprintln!(
+            "pdfcer: page {n}: note: colour notes: {}",
+            d.color.notes.join("; ")
+        );
+    }
+    if !d.shading.notes.is_empty() {
+        eprintln!(
+            "pdfcer: page {n}: note: shading notes: {}",
+            d.shading.notes.join("; ")
+        );
+    }
 }
 
 /// Print to stderr what the loader decided about a damaged file: one line per
