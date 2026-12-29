@@ -8,6 +8,7 @@
 use std::collections::HashSet;
 
 use pdfcer_fonts::textstring::decode_text_string;
+use pdfcer_model::crypto::{StreamLocked, check_unlocked};
 use pdfcer_model::filters::{self, FilterError};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::limits::MAX_ANNOTS_PER_PAGE;
@@ -415,6 +416,11 @@ pub struct Attachment {
     /// — and equal `filespec_id`s are the signal that lets a caller say
     /// "these are the same file".
     pub filespec_id: Option<ObjId>,
+    /// `true` when the embedded bytes are still encrypted: the document was
+    /// opened without its password and encrypts its embedded files (ISO
+    /// 32000-1 §7.6.5 `/EFF`). [`extract_attachment`] then fails with
+    /// [`AttachmentError::Locked`]; the other fields still read.
+    pub locked: bool,
 }
 
 impl Attachment {
@@ -536,6 +542,10 @@ pub enum AttachmentError {
     /// The `/Filter` chain failed or is unsupported.
     #[error("attachment stream could not be decoded: {0}")]
     Decode(#[from] FilterError),
+    /// The embedded bytes are still encrypted ([`Attachment::locked`]).
+    /// Re-open the document with its password to extract them.
+    #[error("attachment {0}")]
+    Locked(#[from] StreamLocked),
 }
 
 /// An extracted attachment: its bytes, plus the verdict on the document's
@@ -1057,17 +1067,9 @@ fn model_attachment<G: ObjectGraph + ?Sized>(
     annot_contents: Option<Option<String>>,
     notes: &mut AttachmentNotes,
 ) -> Attachment {
-    // --- the name -------------------------------------------------------
-    //
-    // Slot order and its (un)sourcing: see NAME_SLOT_ORDER.
-    //
-    // The name-tree key is the LAST resort, and reaching it is itself worth
-    // disclosing — see NameSource::TreeKey. §7.9.6 makes a tree key an
-    // opaque byte string with NO defined encoding ("any encoding of the
-    // keys may be used as long as it is self-consistent; keys shall be
-    // compared for equality on a simple byte-by-byte basis"), so decoding
-    // one as if it were a §7.9.2 text string is pdfcer guessing, and the
-    // guess is labelled.
+    // The name: slot order in NAME_SLOT_ORDER. The name-tree key is the last
+    // resort and is labelled (NameSource::TreeKey): §7.9.6 gives a tree key
+    // no defined encoding, so decoding it as a text string is a guess.
     let (name_bytes, name, name_exact, name_source) = match NAME_SLOT_ORDER
         .into_iter()
         .find_map(|slot| read_text(graph, filespec, slot))
@@ -1092,22 +1094,15 @@ fn model_attachment<G: ObjectGraph + ?Sized>(
         },
     };
 
-    // §12.5.6.15: an annotation's `/Contents` is used **rather than** the
-    // filespec's `/Desc` — a `shall`, and it applies even when `/Contents`
-    // is absent, so `Some(None)` must mean "no description" and must NOT
-    // fall through to `/Desc`. That is why this is `Option<Option<String>>`
-    // rather than a plain `Option<String>` with `.or_else()`: the
-    // distinction between "the annotation route, which said nothing" and
-    // "the name-tree route, which has not been asked yet" is the whole
-    // rule.
+    // §12.5.6.15: an annotation's `/Contents` is used rather than `/Desc`,
+    // even when absent, so `Some(None)` means "no description" and must not
+    // fall through to `/Desc`.
     let description = match annot_contents {
         Some(contents) => contents,
         None => read_text(graph, filespec, b"Desc").map(|(_, d, _)| d.text),
     };
 
-    // --- the embedded stream --------------------------------------------
-    //
-    // Slot order and its (un)sourcing: see EF_SLOT_ORDER.
+    // The embedded stream: slot order in EF_SLOT_ORDER.
     let mut stream_id = None;
     let mut ef_key = None;
     match filespec
@@ -1129,9 +1124,8 @@ fn model_attachment<G: ObjectGraph + ?Sized>(
                         ef_key = Some(key.to_vec());
                     }
                     if stream_id.is_none() {
-                        // §7.11.4 requires an embedded file STREAM here.
-                        // Present-but-unusable is a real defect, distinct
-                        // from absent-and-therefore-external.
+                        // §7.11.4 requires a stream here; present but
+                        // unusable is a defect, distinct from external.
                         notes.unresolvable_streams += 1;
                     }
                 }
@@ -1185,10 +1179,15 @@ fn model_attachment<G: ObjectGraph + ?Sized>(
         created,
         modified,
         checksum,
+        locked: stream_id.is_some_and(|id| is_locked(graph, id)),
         stream_id,
         ef_key,
         filespec_id,
     }
+}
+
+fn is_locked<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId) -> bool {
+    matches!(graph.resolved(id), Object::Stream(s) if check_unlocked(id, &s.dict).is_err())
 }
 
 /// Check `/Params /Size` against the stream **without decoding anything**.
@@ -1359,6 +1358,7 @@ pub fn extract_attachment(
     let Object::Stream(stream) = view.resolved(id) else {
         return Err(AttachmentError::StreamUnresolvable(id));
     };
+    check_unlocked(id, &stream.dict)?;
     let raw = view
         .slice(stream.data_span)
         .ok_or(AttachmentError::SpanUnservable(id))?;

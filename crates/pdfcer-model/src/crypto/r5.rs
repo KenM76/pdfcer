@@ -455,6 +455,11 @@ pub enum PermsCheck {
     /// succeeded by the time this runs, in practice it points at a damaged
     /// `/Perms` rather than at a wrong password.
     MarkerMissing,
+    /// The document was opened without its file key, so `/Perms` cannot be
+    /// decrypted. Only a document whose pages and strings are in the clear
+    /// opens this way: see
+    /// [`DocumentEncryption::has_key`](crate::document::DocumentEncryption::has_key).
+    KeyUnavailable,
 }
 
 /// Algorithm 3.13 — decrypt `/Perms` and compare it with the dictionary.

@@ -145,7 +145,6 @@ fn pdfcer-cli/src/listing.rs::cmd_add_screen | 110
 fn pdfcer-cli/src/listing.rs::cmd_add_sound | 113
 fn pdfcer-cli/src/listing.rs::cmd_attach_file_annotation | 97
 fn pdfcer-cli/src/listing.rs::cmd_flatten_annotations | 83
-fn pdfcer-cli/src/listing.rs::cmd_list_attachments | 101
 fn pdfcer-cli/src/listing.rs::cmd_list_fonts | 213
 fn pdfcer-cli/src/listing.rs::cmd_list_layers | 179
 fn pdfcer-cli/src/listing.rs::cmd_list_signatures | 89

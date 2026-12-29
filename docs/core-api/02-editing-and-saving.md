@@ -6338,7 +6338,9 @@ A shell answers *"may I"* with `DocumentEncryption::grants(PermissionBit) -> boo
 (`false` for RC4 unless opted in). The message names no shell control; a shell
 words the remedy from the cause, `document::EncryptedRefusal`
 (`#[non_exhaustive]`): `Rc4NotAllowed` (lift with `set_rc4_append(Preserve)`) or
-`PermissionDenied` (lift only by reopening with the owner password).
+`PermissionDenied` (lift only by reopening with the owner password) or
+`KeyUnavailable` (opened without its password, attachments-only encryption;
+lift by reopening with the password; `01-reading-and-model.md` §3.5.1).
 
 | Verb | Signature | Meaning |
 |---|---|---|

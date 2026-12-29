@@ -142,10 +142,15 @@ fn encoder_for<'d>(
     let Some(enc) = doc.encryption() else {
         return Ok((Box::new(IdentityEncoder), None));
     };
+    let Some(key) = enc.file_key() else {
+        return Err(WriteError::EncryptionKeyUnavailable);
+    };
     if !enc.appendable() {
         return Err(WriteError::Rc4AppendRefused);
     }
-    let key = enc.file_key();
+    if enc.writes_embedded_file(doc, dirty) {
+        return Err(WriteError::EmbeddedFileFilterUnsupported);
+    }
     // A fresh IV per payload is a `shall` (§7.6.2); prove entropy works
     // before writing a byte.
     crate::crypto::rng::array::<16>().map_err(|_| WriteError::EntropyUnavailable)?;

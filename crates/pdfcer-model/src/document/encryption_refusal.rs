@@ -24,6 +24,10 @@ pub enum EncryptedRefusal {
     /// [`Rc4NotAllowed`](Self::Rc4NotAllowed) when both apply, because
     /// allowing RC4 alone would not let the edit through.
     PermissionDenied,
+    /// The document was opened without its password, so no key exists to
+    /// encrypt an edit's save ([`DocumentEncryption::has_key`]). Lifts when
+    /// the document is opened with its password.
+    KeyUnavailable,
 }
 
 impl DocumentEncryption {
@@ -39,7 +43,9 @@ impl DocumentEncryption {
     /// [`ModifyContents`](PermissionBit::ModifyContents).
     #[must_use]
     pub fn edit_refusal(&self, bits: &[PermissionBit]) -> Option<EncryptedRefusal> {
-        if !bits.iter().any(|&b| self.grants(b)) {
+        if !self.has_key() {
+            Some(EncryptedRefusal::KeyUnavailable)
+        } else if !bits.iter().any(|&b| self.grants(b)) {
             Some(EncryptedRefusal::PermissionDenied)
         } else if !self.appendable() {
             Some(EncryptedRefusal::Rc4NotAllowed)
@@ -60,7 +66,9 @@ impl DocumentEncryption {
     /// allowed (use [`edit_refusal`](Self::edit_refusal) for that).
     #[must_use]
     pub fn refusal_cause(&self) -> EncryptedRefusal {
-        if self.appendable() {
+        if !self.has_key() {
+            EncryptedRefusal::KeyUnavailable
+        } else if self.appendable() {
             EncryptedRefusal::PermissionDenied
         } else {
             EncryptedRefusal::Rc4NotAllowed

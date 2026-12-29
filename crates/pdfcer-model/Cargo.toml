@@ -14,6 +14,11 @@ readme = "README.md"
 keywords = ["pdf", "parser", "cos", "xref", "iso-32000"]
 categories = ["parser-implementations", "encoding"]
 
+[features]
+# Exposes `crypto::test_support`, the attachments-only encryption fixture, to
+# other crates' tests.
+test-support = []
+
 [dependencies]
 # device_color::Color::to_device_rgb renders CMYK through its conversion.
 pdfcer-color.workspace = true

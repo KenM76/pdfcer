@@ -110,6 +110,7 @@ mod list_fonts;
 mod list_layers_tree;
 mod list_links;
 mod list_printers_names;
+mod locked_attachments;
 mod locked_contents_refusal;
 mod markup_respan;
 mod move_annotation;

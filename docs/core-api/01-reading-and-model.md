@@ -90,6 +90,7 @@ builds `--no-default-features`, so both configurations compile.
 | Load a PDF from memory | `Document::from_bytes(Vec<u8>)` — `document.rs` | §3.2 |
 | Open a password-protected PDF | `Document::load_with_password(&Path, Option<&[u8]>)` — `document.rs` | §3.5 |
 | Know whether the open document was encrypted, and how | `Document::encryption() -> Option<&DocumentEncryption>` — `document.rs` | §3.5 |
+| Know which streams an open without the password left locked | `DocumentEncryption::has_key()`, `::locked_streams()`, `crypto::check_unlocked` | §3.5.1 |
 | Read the author's declared permission bits | `enc.config.permissions()` — `crypto/standard.rs`, then `Permissions::granted(bit)` — `standard.rs` | §3.5 |
 | Detect that the file was structurally damaged and rebuilt | `Document::loaded_via_recovery() -> bool` — `document.rs`; detail via `Document::recovery()` — `document.rs` | §3.6 |
 | **Open a file that contradicts itself, and see what pdfcer decided** | `Document::from_bytes` (tolerant by default) + `Document::load_anomalies() -> &[LoadAnomaly]`; take the other value with `Document::from_bytes_with_options` or `Document::load_with_options` + `LoadOptions` | §3.6b |
@@ -416,12 +417,40 @@ Three things a shell gets wrong here:
   decrypted copy. If you choose to grey out a button because of a
   permission bit, project rule 4 requires you to **say that you did**.
 - **`PermsCheck::NotApplicable` is the ordinary answer for every `/R` ≤ 4
-  document**, not a failed check. `document.rs` says so and warns
+  document**, not a failed check. `PermsCheck::KeyUnavailable` likewise means
+  "not checked": the document was opened without a key (§3.5.1). `document.rs` says so and warns
   a front end must not render it as one.
 - **`AuthKind::EmptyUser` vs `Some(b"")`.** `None` means no password known;
   `Some(b"")` means the operator explicitly submitted an empty box. Same
   key, different `AuthKind`, and shells use it to know whether a prompt was
   ever shown (`crypto/standard.rs`).
+
+#### 3.5.1 Attachments-only encryption: an open without the key
+
+ISO 32000-1 §7.6.5 lets an encryption dictionary leave `/StmF` and `/StrF`
+`/Identity` and name a real filter only in `/EFF`, so only embedded files are
+encrypted. When the empty user password does not authenticate such a file,
+pdfcer still opens it: pages, text, render and `/Info` read normally, and
+`enc.auth` is `AuthKind::EmptyUser`. A file whose `/StmF` or `/StrF` names a
+real filter is refused as before.
+
+| Ask | Call | Meaning |
+|---|---|---|
+| Was a key derived? | `DocumentEncryption::has_key() -> bool` | `false` only for the keyless open above. `enc.perms` is then `PermsCheck::KeyUnavailable` (`/Perms` cannot be checked) and `/P` is unverified. |
+| Which streams stay encrypted? | `DocumentEncryption::locked_streams() -> &[ObjId]` | Sorted. Embedded files `/EFF` governs (an untyped stream counts when a filespec's `/EF` or `/RF` names it), plus any stream whose own `/Crypt` names a real filter. Disclose the count (project rule 4). |
+| May I read this stream? | `crypto::check_unlocked(id, &stream.dict) -> Result<(), crypto::StreamLocked>` | A locked stream's dict carries a leading `/Crypt` naming its filter, so every decoder refuses it; this gives the typed error. `StreamLocked` is `thiserror`, `Copy`, `Send + Sync + 'static`. |
+| Is this attachment locked? | `pdfcer_attach::Attachment::locked: bool` | `extract_attachment` returns `AttachmentError::Locked(StreamLocked)` for it; ciphertext is never returned. |
+
+`EncryptionConfig::embedded_file_cipher` reports `/EFF`'s cipher (default:
+`/StmF`'s). Reopen with the password to unlock everything.
+
+Keyless saving is refused: `save_incremental` returns
+`WriteError::EncryptionKeyUnavailable`, `edit_refusal` returns
+`EncryptedRefusal::KeyUnavailable`, and removing or changing security fails
+with `EncryptError::StreamLocked` (also `PrintReadyError::StreamLocked`). With
+the key, an incremental save that writes an embedded file while `/EFF` differs
+from `/StmF` returns `WriteError::EmbeddedFileFilterUnsupported` rather than
+encrypt it under the wrong filter.
 
 ### 3.6 ★ Recovery detection — check this before offering "Save"
 

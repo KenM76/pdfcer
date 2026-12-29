@@ -465,6 +465,12 @@ pub struct EncryptionConfig {
     /// The cipher for strings (`/StrF`'s filter). Independent of the stream
     /// cipher — a document may leave one in the clear via `/Identity`.
     pub string_cipher: Cipher,
+    /// The cipher for embedded file streams (`/EFF`'s filter, defaulting to
+    /// `/StmF`'s; ISO 32000-1 §7.6.5 Table 20). A document may encrypt only
+    /// its attachments: `/StmF` and `/StrF` `/Identity`, `/EFF` a real filter.
+    pub embedded_file_cipher: Cipher,
+    /// The named `/CF` filters a stream's own `/Crypt` filter may pick.
+    pub(crate) crypt_filters: crate::crypto::crypt_filter::CryptFilters,
     /// The three key strings ExtensionLevel 3 adds at `/R` 5, or `None` at
     /// `/R` ≤ 4 where they do not exist.
     pub aes256: Option<Aes256Keys>,
@@ -747,84 +753,7 @@ impl EncryptionConfig {
             _ => true,
         };
 
-        // At /V < 4 there are no crypt filters; the whole document is RC4.
-        let (stream_cipher, string_cipher) = if version < 4 {
-            (Cipher::Rc4, Cipher::Rc4)
-        } else {
-            let cf = match get(b"CF") {
-                Some(Object::Dict(d)) => d,
-                // /V 4 with no /CF means every filter name resolves to
-                // Identity (Table 26), i.e. nothing is encrypted. Legal, and
-                // handled by the lookup below returning None.
-                _ => Dict::new(),
-            };
-            let named = |which: &[u8]| -> Result<Cipher, EncryptionUnsupported> {
-                let name = match get(which) {
-                    Some(Object::Name(n)) => n.as_bytes().to_vec(),
-                    // Table 20: /StmF and /StrF default to /Identity.
-                    _ => b"Identity".to_vec(),
-                };
-                if name == b"Identity" {
-                    return Ok(Cipher::None);
-                }
-                let entry = match cf.get(&name) {
-                    Some(Object::Reference(id)) => resolve(*id),
-                    Some(other) => Some(other.clone()),
-                    None => None,
-                };
-                let Some(Object::Dict(fd)) = entry else {
-                    // N10: the standard is silent on a /StmF naming a filter
-                    // absent from /CF. Treating it as Identity would silently
-                    // hand ciphertext to the content parser, so refuse.
-                    return Err(EncryptionUnsupported::Malformed(
-                        "/StmF or /StrF names a crypt filter absent from /CF",
-                    ));
-                };
-                match fd.get(b"CFM") {
-                    Some(Object::Name(n)) => match n.as_bytes() {
-                        b"None" => Ok(Cipher::None),
-                        b"V2" => Ok(Cipher::Rc4),
-                        b"AESV2" => Ok(Cipher::Aes128),
-                        b"AESV3" => Ok(Cipher::Aes256),
-                        other => Err(EncryptionUnsupported::UnknownCfm(
-                            String::from_utf8_lossy(other).into_owned(),
-                        )),
-                    },
-                    // Table 25: /CFM defaults to /None.
-                    _ => Ok(Cipher::None),
-                }
-            };
-            (named(b"StmF")?, named(b"StrF")?)
-        };
-
-        // Adobe supplement §3.5.2, amending the crypt-filter restriction:
-        // "for version 4 the CFM may be V2 (RC4) or AESV2 (AES-128); for
-        // version 5 the CFM SHALL be AESV3 (AES-256)". Both directions matter
-        // and neither is caught anywhere else:
-        //
-        //   * `/AESV3` under `/V` 4 would take a 16-byte Algorithm-1 key into
-        //     a cipher that needs 32, which `decrypt_cbc_256` refuses -- so
-        //     every object would come back empty with no error raised.
-        //   * `/V2` or `/AESV2` under `/V` 5 would run Algorithm 1 over a
-        //     32-byte file key, producing a 16-byte per-object key that
-        //     decrypts nothing correctly. `object_key` short-circuits on
-        //     `/V` >= 5 (T24), so the mismatch would not even be visible
-        //     there.
-        //
-        // `/Identity` (Cipher::None) stays legal at both versions: it is not a
-        // CFM the restriction is about, it is the absence of one.
-        for c in [stream_cipher, string_cipher] {
-            let ok = match c {
-                Cipher::None => true,
-                Cipher::Rc4 | Cipher::Aes128 => !is_r5,
-                Cipher::Aes256 => is_r5,
-            };
-            if !ok {
-                return Err(EncryptionUnsupported::Malformed(
-                    "/CFM does not match /V: version 4 takes V2 or AESV2, version 5 takes AESV3",
-                ));
-            }
-        }
+        let routing = crate::crypto::crypt_filter::read_routing(version, &get, resolve, is_r5)?;
 
         // The three `/R` 5 key strings. Each is "Required if R is 5" in Table
         // 3.19, and each has one exact length -- a short one is a malformed
@@ -857,8 +786,10 @@ impl EncryptionConfig {
             u,
             p,
             encrypt_metadata,
-            stream_cipher,
-            string_cipher,
+            stream_cipher: routing.stream,
+            string_cipher: routing.string,
+            embedded_file_cipher: routing.embedded_file,
+            crypt_filters: routing.filters,
             aes256,
         })
     }
@@ -1318,7 +1249,13 @@ impl FileKey {
     /// length.
     #[must_use]
     pub fn decrypt_stream(&self, id: ObjId, data: &[u8]) -> Vec<u8> {
-        match self.stream_cipher {
+        self.decrypt_stream_as(self.stream_cipher, id, data)
+    }
+
+    /// [`FileKey::decrypt_stream`] under `cipher` rather than `/StmF`'s: the
+    /// stream's own `/Crypt` filter or `/EFF` chose it (§7.6.5).
+    pub(crate) fn decrypt_stream_as(&self, cipher: Cipher, id: ObjId, data: &[u8]) -> Vec<u8> {
+        match cipher {
             Cipher::None => data.to_vec(),
             Cipher::Rc4 => rc4(&self.object_key(id, Cipher::Rc4), data),
             Cipher::Aes128 => decrypt_cbc_128(&self.object_key(id, Cipher::Aes128), data),
