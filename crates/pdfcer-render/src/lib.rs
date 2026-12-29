@@ -1304,6 +1304,7 @@ mod tests {
         let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
         assert!(ink_bbox(&out.pixmap).is_some(), "the A must paint");
         assert_eq!(out.diagnostics.fonts_unsupported, 0);
+        assert_eq!(out.diagnostics.glyphs_notdef, 0);
         assert_eq!(out.diagnostics.substituted_fonts, vec!["Arial-Identity-H"]);
         assert!(
             out.diagnostics
@@ -1323,6 +1324,17 @@ mod tests {
         let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
         assert_eq!(ink_bbox(&out.pixmap), None);
         assert_eq!(out.diagnostics.fonts_unsupported, 0);
+        assert_eq!(out.diagnostics.glyphs_notdef, 1);
+    }
+
+    #[test]
+    fn a_cid_inside_the_substitute_table_but_unmapped_counts_as_notdef() {
+        // CID 0x40 lies inside the table built for 0x41, so its entry is 0:
+        // the face lacks it, and the missing glyph is counted, not hidden.
+        let (doc, page) = nonembedded_composite(TO_UNICODE_A, "BT /F1 48 Tf 10 30 Td <0040> Tj ET");
+        let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
+        assert_eq!(ink_bbox(&out.pixmap), None);
+        assert_eq!(out.diagnostics.glyphs_notdef, 1);
     }
 
     #[test]

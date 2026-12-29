@@ -575,7 +575,11 @@ impl LoadedFont {
                     // shorter than the CID space).
                     let hi = usize::try_from(code).ok()?.checked_mul(2)?;
                     let (a, b) = (*map.get(hi)?, *map.get(hi + 1)?);
-                    Some(u32::from(u16::from_be_bytes([a, b])))
+                    let gid = u32::from(u16::from_be_bytes([a, b]));
+                    // A substitute's table (decision 012 FF2) holds 0 for a
+                    // character the face lacks: that is a missing glyph,
+                    // counted as one, not the document's own GID 0.
+                    (gid != 0 || self.source == GlyphSource::Embedded).then_some(gid)
                 }
                 CidToGid::CffCharset => {
                     let cid = u16::try_from(code).ok()?;
