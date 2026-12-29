@@ -104,9 +104,9 @@ pub(super) struct RasterPage {
 
 /// One page's result, by route.
 pub(super) enum Drawn {
-    Emf(Result<EmfExport, RenderError>),
-    Svg(Result<SvgExport, RenderError>),
-    Raster(Result<RasterPage, RenderError>),
+    Emf(Box<Result<EmfExport, RenderError>>),
+    Svg(Box<Result<SvgExport, RenderError>>),
+    Raster(Box<Result<RasterPage, RenderError>>),
 }
 
 /// The pages of one `export-image` run and how each is drawn.
@@ -133,23 +133,23 @@ impl PageWork<'_> {
         let page = self.pages.get(*self.selected.get(job)?)?;
         match &self.route {
             Route::InLoop => None,
-            Route::Emf(options) => Some(Drawn::Emf(pdfcer_emf::export_emf(
+            Route::Emf(options) => Some(Drawn::Emf(Box::new(pdfcer_emf::export_emf(
                 self.doc,
                 page,
                 self.render_options,
                 options,
-            ))),
-            Route::Svg(options) => Some(Drawn::Svg(pdfcer_render::svg::export_svg(
+            )))),
+            Route::Svg(options) => Some(Drawn::Svg(Box::new(pdfcer_render::svg::export_svg(
                 self.doc,
                 page,
                 self.render_options,
                 options,
-            ))),
-            Route::Raster(encode) => Some(Drawn::Raster(encode.page(
+            )))),
+            Route::Raster(encode) => Some(Drawn::Raster(Box::new(encode.page(
                 self.doc,
                 page,
                 self.render_options,
-            ))),
+            )))),
         }
     }
 }
@@ -160,7 +160,7 @@ pub(super) fn emf(
     otherwise: impl FnOnce() -> Result<EmfExport, RenderError>,
 ) -> Result<EmfExport, RenderError> {
     match fed {
-        Some(Some(Drawn::Emf(result))) => result,
+        Some(Some(Drawn::Emf(result))) => *result,
         _ => otherwise(),
     }
 }
@@ -171,7 +171,7 @@ pub(super) fn svg(
     otherwise: impl FnOnce() -> Result<SvgExport, RenderError>,
 ) -> Result<SvgExport, RenderError> {
     match fed {
-        Some(Some(Drawn::Svg(result))) => result,
+        Some(Some(Drawn::Svg(result))) => *result,
         _ => otherwise(),
     }
 }
@@ -182,7 +182,7 @@ pub(super) fn raster(
     otherwise: impl FnOnce() -> Result<RasterPage, RenderError>,
 ) -> Result<RasterPage, RenderError> {
     match fed {
-        Some(Some(Drawn::Raster(result))) => result,
+        Some(Some(Drawn::Raster(result))) => *result,
         _ => otherwise(),
     }
 }

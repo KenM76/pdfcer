@@ -5772,6 +5772,8 @@ with or without it, the same functions exist and run on the calling thread.
 - **Bounded**: workers run at most `parallel::LOOK_AHEAD` (2) jobs per worker
   ahead of the result last taken. Each worker has
   `parallel::WORKER_STACK_BYTES` (64 MiB) of stack.
+  Memory grows with the worker count: up to `workers` renders in progress
+  and `workers` x `LOOK_AHEAD` finished results are alive at once.
 - **Early stop**: when `consume` returns early, jobs not started are dropped.
 - **Panics**: a job that panics on a worker is run again on the calling
   thread in its turn, so the panic surfaces where a serial run raises it. A
