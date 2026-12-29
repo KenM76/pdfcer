@@ -56,7 +56,7 @@ impl fmt::Display for PageTreeRepair {
 }
 
 /// What [`pages_tolerant`] returns.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct TolerantPages {
     /// The pages that resolved, in document order.
@@ -79,7 +79,8 @@ pub struct TolerantPages {
 /// [`PageTreeError::NoPageTreeRoot`] when the catalog has no usable
 /// `/Pages`; [`PageTreeError::TooDeep`] and [`PageTreeError::TooManyPages`]
 /// (the guards are not relaxed); a root page whose own attributes do not
-/// resolve.
+/// resolve; and the first skipped kid's error when every kid was skipped,
+/// so a tree with nothing drawable fails as the strict walk does.
 pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPages, PageTreeError> {
     let catalog = graph.catalog_dict().ok_or(PageTreeError::NoPageTreeRoot)?;
     let root_ref = catalog.get(b"Pages").ok_or(PageTreeError::NoPageTreeRoot)?;
@@ -105,6 +106,14 @@ pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPage
     };
     walk(graph, root, Inherited::default(), 0, &mut acc)?;
     let pages = acc.out;
+    if pages.is_empty() {
+        // Nothing left to show: the strict walk's error is the truth.
+        let first = repairs.into_iter().find_map(|r| match r {
+            PageTreeRepair::KidSkipped { error, .. } => Some(error),
+            PageTreeRepair::RootIsPage { .. } => None,
+        });
+        return first.map_or(Ok(TolerantPages::default()), Err);
+    }
     Ok(TolerantPages { pages, repairs })
 }
 
@@ -230,6 +239,20 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn a_tree_whose_every_kid_is_skipped_fails_like_the_strict_walk() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R >>",
+        ]))
+        .unwrap();
+        assert_eq!(
+            pages_tolerant(&doc).unwrap_err(),
+            PageTreeError::MissingRequired("MediaBox")
+        );
     }
 
     #[test]

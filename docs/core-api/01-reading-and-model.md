@@ -550,7 +550,7 @@ for drawing shells, neither of which changes what an edit or save sees:
 
 | you want | call |
 |---|---|
-| the pages of a tree with one bad kid | `page_tree::pages_tolerant(&doc) -> Result<TolerantPages, _>`: `pages` plus `repairs: Vec<PageTreeRepair>` (`KidSkipped { kid, error }`, `RootIsPage { root }`). Depth, page-count and cycle guards stay fatal. `page_tree::pages` stays strict; editing uses it. |
+| the pages of a tree with one bad kid | `page_tree::pages_tolerant(&doc) -> Result<TolerantPages, _>`: `pages` plus `repairs: Vec<PageTreeRepair>` (`KidSkipped { kid, error }`, `RootIsPage { root }`). Depth, page-count and cycle guards stay fatal, and a tree with every kid skipped fails with the first skip's error. `page_tree::pages` stays strict; editing uses it. |
 | content read up to its damage | `ContentChunks::from_page(..)?.keep_damaged_prefix()` (any constructor); afterwards `damage() -> Option<&ContentError>` and `keywords_skipped() -> usize` (operator keywords dropped from array operands). Content with nothing readable before the damage still errors. `ContentStream::from_page` stays strict. |
 
 Show the repairs and the damage to the operator (the CLI prints both, as notes);
