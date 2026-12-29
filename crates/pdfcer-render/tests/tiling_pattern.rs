@@ -164,6 +164,19 @@ fn a_bbox_wider_than_the_step_overlaps_the_next_tile() {
     assert_eq!(at(&r, 7, 5), WHITE);
 }
 
+/// Where a `/BBox` twice the step makes tiles overlap, the tile with the
+/// higher lattice index is on top (§8.7.3.1 leaves the order open; this is
+/// increasing-order painting): red at the cell origin covers the blue that
+/// the tile below and to the left spills there.
+#[test]
+fn overlapping_tiles_paint_in_increasing_order() {
+    let dict = COLOURED.replace("/BBox [0 0 10 10]", "/BBox [0 0 20 20]");
+    let cell = "1 0 0 rg 0 0 10 10 re f 0 0 1 rg 10 10 10 10 re f";
+    let r = render(page(&dict, cell, FILL_PAGE));
+    assert_eq!(at(&r, 5, 5), RED);
+    assert_eq!(at(&r, 105, 55), RED);
+}
+
 /// Table 75: `/XStep` may be negative; the lattice is the same.
 #[test]
 fn a_negative_step_tiles_the_same_lattice() {
@@ -260,4 +273,58 @@ fn a_zero_step_is_refused_and_counted() {
         "refused as a zero step, not by a later ceiling: {:?}",
         r.diagnostics.color.notes
     );
+}
+
+/// §8.7.3.1: a pattern cell may paint with other patterns, to any depth
+/// the shared nesting budget allows. Ten page-sized levels fit.
+#[test]
+fn ten_nested_patterns_all_paint() {
+    const LEVELS: u32 = 10;
+    let mut objects = vec![
+        (1, "<< /Type /Catalog /Pages 2 0 R >>".to_string()),
+        (
+            2,
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >>".into(),
+        ),
+        (
+            3,
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R \
+             /Resources << /Pattern << /P1 5 0 R >> >> >>"
+                .into(),
+        ),
+        (4, stream("", FILL_PAGE)),
+    ];
+    let level =
+        "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 200 200] /XStep 200 /YStep 200";
+    for k in 0..LEVELS {
+        let num = 5 + k;
+        let body = if k + 1 < LEVELS {
+            stream(
+                &format!("{level} /Resources << /Pattern << /N {} 0 R >> >>", num + 1),
+                "/Pattern cs /N scn 0 0 200 200 re f",
+            )
+        } else {
+            stream(
+                &format!("{level} /Resources << >>"),
+                "0 1 0 rg 0 0 200 200 re f",
+            )
+        };
+        objects.push((num, body));
+    }
+    let r = render(build(&objects));
+    assert_eq!(at(&r, 100, 100), (0, 255, 0), "the innermost level shows");
+    assert_eq!(r.diagnostics.color.patterns_unpainted, 0);
+}
+
+/// A pattern matrix of scale 1e20 (Table 75 `/Matrix` is any matrix) is
+/// invertible: the visible sliver of one tile is drawn, not refused.
+#[test]
+fn a_pattern_zoomed_1e20_times_paints_its_visible_tile() {
+    let dict = "/PaintType 1 /TilingType 1 /BBox [-50 -50 50 50] /XStep 100 /YStep 100 \
+                /Matrix [100000000000000000000.0 0 0 100000000000000000000.0 100 100] /Resources << >>";
+    let cell = "1 0 0 rg -50 -50 50 100 re f 0 0 1 rg 0 -50 50 100 re f";
+    let r = render(page(dict, cell, FILL_PAGE));
+    assert_eq!(at(&r, 50, 100), RED, "left of pattern space's origin");
+    assert_eq!(at(&r, 150, 100), (0, 0, 255), "right of it");
+    assert_eq!(r.diagnostics.color.patterns_unpainted, 0);
 }

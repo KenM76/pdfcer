@@ -123,10 +123,15 @@ pub(crate) struct PageBudget {
     held: Cell<usize>,
     coverage: Cell<u64>,
     mesh_cuts: Cell<usize>,
+    mesh_coarse: Cell<usize>,
     /// Soft masks built so far, shared by every nested interpreter.
     pub(crate) masks: crate::mask_memo::MaskMemo,
     /// Image XObjects decoded and reduced so far, shared the same way.
     pub(crate) images: crate::image_memo::ImageMemo,
+    /// Tiling-pattern cells rendered so far, shared the same way.
+    pub(crate) tiles: crate::tile_memo::TileMemo,
+    /// Type 1 shading function work spent so far, shared the same way.
+    pub(crate) functions: crate::shading::function_based::FunctionWork,
 }
 
 /// Charges one mesh paint's triangles and patches against a
@@ -138,6 +143,17 @@ pub(crate) struct MeshMeter<'a> {
 }
 
 impl<'a> MeshMeter<'a> {
+    /// The render's type 1 shading function work.
+    pub(crate) fn functions(&self) -> &'a crate::shading::function_based::FunctionWork {
+        &self.budget.functions
+    }
+
+    /// Count this paint's patch mesh as subdivided coarser than asked.
+    pub(crate) fn coarsened(&self) {
+        let n = &self.budget.mesh_coarse;
+        n.set(n.get() + 1);
+    }
+
     /// A meter for a paint onto a canvas of `canvas_pixels`.
     pub(crate) const fn new(budget: &'a PageBudget, canvas_pixels: u64) -> Self {
         Self {
@@ -240,6 +256,11 @@ impl PageBudget {
     /// How many mesh paints a [`MeshMeter`] has stopped part-way.
     pub(crate) fn mesh_cuts(&self) -> usize {
         self.mesh_cuts.get()
+    }
+
+    /// How many patch meshes were subdivided coarser to fit a ceiling.
+    pub(crate) fn mesh_coarse(&self) -> usize {
+        self.mesh_coarse.get()
     }
 }
 

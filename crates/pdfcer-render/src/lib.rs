@@ -232,6 +232,7 @@ pub mod svg;
 mod svg_text;
 mod tac;
 pub mod text;
+mod tile_memo;
 pub(crate) mod tiling;
 pub mod type3;
 mod visual_compare;

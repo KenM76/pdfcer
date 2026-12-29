@@ -33,10 +33,13 @@ pub(crate) const MAX_CELL_PIXELS: u64 = 1 << 22;
 /// exceeds it and the pattern is refused rather than folded.
 pub(crate) const MAX_CELL_COPIES: u64 = 4096;
 
-/// Ceiling on tiling patterns nested inside tiling patterns. Each level
-/// holds up to two [`MAX_CELL_PIXELS`] rasters while its content runs, so
-/// this bounds memory where the shared XObject depth limit alone would not.
-pub(crate) const MAX_PATTERN_NESTING: usize = 6;
+/// Ceiling on the cell-raster pixels held by all open tiling patterns
+/// nested inside tiling patterns: six levels of two [`MAX_CELL_PIXELS`]
+/// rasters. Each level holds its rasters while its content runs, so this
+/// bounds memory where the shared XObject depth limit alone would not;
+/// small cells (below a device pixel, every level is one pixel) nest as
+/// deep as that depth limit.
+pub(crate) const MAX_NESTED_CELL_PIXELS: u64 = 12 * MAX_CELL_PIXELS;
 
 /// Table 75 `PaintType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +140,14 @@ pub(crate) struct CellPlan {
     pub reduced: bool,
 }
 
+impl CellPlan {
+    /// Pixels of the two rasters the cell is built in.
+    pub(crate) fn pixels(&self) -> u64 {
+        u64::from(self.cell.0) * u64::from(self.cell.1)
+            + u64::from(self.bbox_px.0) * u64::from(self.bbox_px.1)
+    }
+}
+
 /// Plan the cell for `pattern` painted through `to_device`
 /// (`base CTM × /Matrix`, §8.7.2).
 pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<CellPlan, PlanRefusal> {
@@ -145,7 +156,9 @@ pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<Cell
     // Device length of one pattern unit along each pattern axis.
     let sx = to_device.sx.hypot(to_device.ky);
     let sy = to_device.kx.hypot(to_device.sy);
-    let det = to_device.sx * to_device.sy - to_device.kx * to_device.ky;
+    // In f64: a zoomed pattern's scale squared passes `f32::MAX`.
+    let det = f64::from(to_device.sx) * f64::from(to_device.sy)
+        - f64::from(to_device.kx) * f64::from(to_device.ky);
     if !(sx.is_finite() && sy.is_finite() && det.is_finite()) || sx <= 0.0 || sy <= 0.0 {
         return Err(PlanRefusal::Degenerate);
     }
@@ -163,7 +176,8 @@ pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<Cell
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         return Err(PlanRefusal::TooManyCopies(total.min(u64::MAX as f64) as u64));
     }
-    let area = f64::from(cw_f.max(1.0) * ch_f.max(1.0)).max(f64::from(bw_f * bh_f));
+    let area = (f64::from(cw_f.max(1.0)) * f64::from(ch_f.max(1.0)))
+        .max(f64::from(bw_f) * f64::from(bh_f));
     let fit = (MAX_CELL_PIXELS as f64 / area).sqrt();
     let reduced = fit < 1.0;
     #[allow(clippy::cast_possible_truncation)]
@@ -187,6 +201,70 @@ pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<Cell
     })
 }
 
+/// Most `/BBox` copies [`tiles_over`] lists for one paint.
+pub(crate) const MAX_DIRECT_TILES: usize = 16;
+
+/// The lattice offsets `(i · XStep, j · YStep)` whose `/BBox` copy, mapped
+/// through `to_device`, can overlap device `region` `(left, top, right,
+/// bottom)`, in increasing painting order (see [`fold_cell`]). `None` when
+/// the transform is singular or more than [`MAX_DIRECT_TILES`] copies
+/// overlap.
+///
+/// A cell too large for [`MAX_CELL_PIXELS`] at device resolution covers the
+/// region with a few copies; drawing those copies straight into the region
+/// keeps full resolution where the reduced cell would be magnified.
+pub(crate) fn tiles_over(
+    pattern: &TilingPattern,
+    to_device: crate::gstate::Mat64,
+    region: (i32, i32, i32, i32),
+) -> Option<Vec<(f64, f64)>> {
+    let m = to_device;
+    let det = m.sx * m.sy - m.kx * m.ky;
+    if !det.is_finite() || det == 0.0 {
+        return None;
+    }
+    // The inverse, applied to the region's corners: their pattern-space
+    // bounds.
+    let inv = |x: f64, y: f64| {
+        let (dx, dy) = (x - m.tx, y - m.ty);
+        ((dx * m.sy - dy * m.kx) / det, (dy * m.sx - dx * m.ky) / det)
+    };
+    let (l, t, r, b) = (
+        f64::from(region.0),
+        f64::from(region.1),
+        f64::from(region.2),
+        f64::from(region.3),
+    );
+    let corners = [inv(l, t), inv(r, t), inv(l, b), inv(r, b)];
+    let lo = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::INFINITY, f64::min);
+    let hi = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::NEG_INFINITY, f64::max);
+    let [x0, y0, x1, y1] = pattern.bbox.map(f64::from);
+    let (xs, ys) = (f64::from(pattern.step.0), f64::from(pattern.step.1));
+    // Copy `i` spans `[i·xs + x0, i·xs + x1]`; it overlaps `[lo, hi]` when
+    // `(lo − x1)/xs < i < (hi − x0)/xs`.
+    let span = |lo: f64, hi: f64, a: f64, b: f64, step: f64| {
+        ((lo - b) / step).floor() + 1.0..=((hi - a) / step).ceil() - 1.0
+    };
+    let i = span(lo(|c| c.0), hi(|c| c.0), x0, x1, xs);
+    let j = span(lo(|c| c.1), hi(|c| c.1), y0, y1, ys);
+    let count = (i.end() - i.start() + 1.0) * (j.end() - j.start() + 1.0);
+    #[allow(clippy::cast_precision_loss)]
+    if !count.is_finite() || count > MAX_DIRECT_TILES as f64 {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut jy = *j.start();
+    while jy <= *j.end() {
+        let mut ix = *i.start();
+        while ix <= *i.end() {
+            out.push((ix * xs, jy * ys));
+            ix += 1.0;
+        }
+        jy += 1.0;
+    }
+    Some(out)
+}
+
 /// Whole pixels for a raster edge: at least 1, and capped so a pathological
 /// value cannot overflow the allocation arithmetic.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -201,11 +279,17 @@ fn px(v: f32) -> u32 {
 /// Fold the `/BBox` raster into one period cell: every copy at a lattice
 /// offset that overlaps `[0, XStep) × [0, YStep)` is drawn into it, so
 /// content spilling past the step (§8.7.3.1 permits overlap) wraps.
+///
+/// Copy `k` is the tile `k` steps below the cell, so copies are drawn from
+/// the highest `k` down: where tiles overlap, the tile with the higher
+/// lattice index lands on top, as when tiles are painted in increasing
+/// order. §8.7.3.1 leaves the order unspecified (spec RAG `PA-6`); this is
+/// the order other readers use.
 pub(crate) fn fold_cell(bbox: &Pixmap, plan: &CellPlan) -> Option<Pixmap> {
     let (cw, ch) = plan.cell;
     let mut cell = Pixmap::new(cw, ch)?;
-    for ky in 0..plan.copies.1 {
-        for kx in 0..plan.copies.0 {
+    for ky in (0..plan.copies.1).rev() {
+        for kx in (0..plan.copies.0).rev() {
             let x = i64::from(kx) * -i64::from(cw);
             let y = i64::from(ky) * -i64::from(ch);
             let (Ok(x), Ok(y)) = (i32::try_from(x), i32::try_from(y)) else {
@@ -268,21 +352,26 @@ pub(crate) fn paint_tiled(
 }
 
 thread_local! {
-    static NESTING: Cell<usize> = const { Cell::new(0) };
+    static NESTING: Cell<u64> = const { Cell::new(0) };
 }
 
-/// One level of tiling-pattern nesting on this thread; released on drop.
-pub(crate) struct NestGuard(());
+/// One level of tiling-pattern nesting on this thread, holding its cell
+/// pixels against [`MAX_NESTED_CELL_PIXELS`]; released on drop.
+pub(crate) struct NestGuard(u64);
 
 impl NestGuard {
-    /// `None` when [`MAX_PATTERN_NESTING`] levels are already open.
-    pub(crate) fn enter() -> Option<Self> {
+    /// `None` when `pixels` more would pass [`MAX_NESTED_CELL_PIXELS`]
+    /// with another pattern already open. The outermost pattern always
+    /// enters: its rasters are already bounded by [`MAX_CELL_PIXELS`].
+    pub(crate) fn enter(pixels: u64) -> Option<Self> {
         NESTING.with(|n| {
-            if n.get() >= MAX_PATTERN_NESTING {
+            let held = n.get();
+            let total = held.saturating_add(pixels);
+            if held > 0 && total > MAX_NESTED_CELL_PIXELS {
                 None
             } else {
-                n.set(n.get() + 1);
-                Some(Self(()))
+                n.set(total);
+                Some(Self(pixels))
             }
         })
     }
@@ -290,7 +379,7 @@ impl NestGuard {
 
 impl Drop for NestGuard {
     fn drop(&mut self) {
-        NESTING.with(|n| n.set(n.get().saturating_sub(1)));
+        NESTING.with(|n| n.set(n.get().saturating_sub(self.0)));
     }
 }
 
@@ -385,12 +474,15 @@ mod tests {
     }
 
     #[test]
-    fn nesting_is_bounded_and_released() {
-        let guards: Vec<_> = (0..MAX_PATTERN_NESTING)
-            .map(|_| NestGuard::enter().unwrap())
-            .collect();
-        assert!(NestGuard::enter().is_none());
+    fn nesting_is_bounded_by_held_pixels_and_released() {
+        let big = 2 * MAX_CELL_PIXELS;
+        let guards: Vec<_> = (0..6).map(|_| NestGuard::enter(big).unwrap()).collect();
+        assert!(NestGuard::enter(big).is_none());
+        assert!(NestGuard::enter(1).is_none(), "the ceiling is spent");
         drop(guards);
-        assert!(NestGuard::enter().is_some());
+        let small: Vec<_> = (0..64).map(|_| NestGuard::enter(2).unwrap()).collect();
+        assert_eq!(small.len(), 64, "one-pixel cells nest deep");
+        drop(small);
+        assert!(NestGuard::enter(big).is_some());
     }
 }

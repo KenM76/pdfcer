@@ -3384,7 +3384,9 @@ f.eval_into(&inputs, &mut buf)?;                           // function.rs
 
 `FunctionType`: `Sampled | Exponential | Stitching | PostScript`
 (0/2/3/4). Accessors: `function_type`, `inputs`, `outputs`
-, `domain`, `range`, `cubic_downgraded`.
+, `domain`, `range`, `cubic_downgraded`, `cost` (`function/cost.rs`:
+an upper bound on one evaluation's work in type 4 operator units, both
+`ifelse` branches counted; deterministic, for callers that meter work).
 `FunctionError`, `#[non_exhaustive]`, ~28 variants.
 
 ### 11.5 Resource limits

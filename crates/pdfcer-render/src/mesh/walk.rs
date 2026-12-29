@@ -3,8 +3,11 @@
 //! the two cannot disagree on which triangles paint or where the page's
 //! mesh budget stops them.
 
-use super::{MAX_TRIANGLES, Mesh, MeshData, Shade, map, patch_device_extent, subdivision_for};
+use super::{MAX_TRIANGLES, Mesh, MeshData, Patch, Shade, map, subdivision_for};
 use crate::page_budget::{MESH_TRIANGLE_COST, MeshMeter};
+
+/// The render note for a patch mesh [`subdivisions`] coarsened.
+pub(crate) const MESH_COARSE_NOTE: &[u8] = b"ContentApproximated(patch mesh subdivided coarser to fit MAX_TRIANGLES; the whole mesh is drawn)";
 
 /// A triangle's scan conversion: what the pixel loop reads.
 #[derive(Debug, Clone, Copy)]
@@ -101,14 +104,10 @@ pub(crate) fn walk(
     meter: MeshMeter<'_>,
     mut each: impl FnMut([[f32; 2]; 3], [Shade; 3]) -> bool,
 ) {
-    let mut budget = MAX_TRIANGLES;
     match &mesh.data {
+        // The parser keeps at most MAX_TRIANGLES, so none is dropped here.
         MeshData::Triangles(tris) => {
             for tri in tris {
-                if budget == 0 {
-                    break;
-                }
-                budget -= 1;
                 let dev = tri.xy.map(|p| map(to_device, p));
                 if !each(dev, tri.shade) {
                     break;
@@ -116,38 +115,120 @@ pub(crate) fn walk(
             }
         }
         MeshData::Patches(patches) => {
+            let (plan, coarse) = subdivisions(patches, to_device);
+            if coarse {
+                meter.coarsened();
+            }
             let mut grid_p: Vec<[f32; 2]> = Vec::new();
             let mut grid_s: Vec<Shade> = Vec::new();
-            for patch in patches {
-                let n = subdivision_for(patch_device_extent(patch, to_device));
-                let side = (n + 1) as usize;
-                let cells = (n as usize) * (n as usize) * 2;
-                // The ceiling is on the whole mesh, so a patch that does not
-                // fit stops it rather than drawing coarser than it asked.
-                if budget == 0 || cells > budget {
-                    break;
-                }
-                budget -= cells;
-                if !meter.charge((side * side) as u64) {
-                    break;
-                }
-                grid_p.clear();
-                grid_s.clear();
-                #[allow(clippy::cast_precision_loss)] // a subdivision count
-                for jv in 0..=n {
-                    let v = jv as f32 / n as f32;
-                    for iu in 0..=n {
-                        let u = iu as f32 / n as f32;
-                        grid_p.push(map(to_device, patch.at(u, v)));
-                        grid_s.push(patch.shade_at(u, v));
-                    }
-                }
-                if !cells_of(&grid_p, &grid_s, side, &mut each) {
+            for (patch, &cells) in patches.iter().zip(&plan) {
+                let side = grid(patch, to_device, cells, &mut grid_p, &mut grid_s);
+                if !meter.charge(grid_p.len() as u64)
+                    || !cells_of(&grid_p, &grid_s, side, &mut each)
+                {
                     break;
                 }
             }
         }
     }
+}
+
+/// Cells `[u, v]` per patch, chosen to fit [`MAX_TRIANGLES`] so the whole
+/// mesh is drawn (ISO 32000-2 §8.7.4.5.6; the density is the renderer's,
+/// MSH-A3). First choice: one cell per 4 device pixels of the control
+/// hull's larger side in both directions, which follows a curved short
+/// edge more closely than its own length asks. Past the ceiling, each
+/// direction gets one cell per 4 pixels of its longest control polyline
+/// (a Bezier is no longer than its control polygon), so a sliver patch is
+/// not cut as finely across as along; that is the same density, not an
+/// approximation. Past it still, every patch is coarsened by one factor,
+/// and `true` is returned for the paint's note.
+pub(crate) fn subdivisions(
+    patches: &[Patch],
+    to_device: tiny_skia::Transform,
+) -> (Vec<[u32; 2]>, bool) {
+    let triangles = |plan: &[[u32; 2]]| -> u64 {
+        plan.iter()
+            .map(|&[u, v]| 2 * u64::from(u) * u64::from(v))
+            .sum()
+    };
+    let lengths: Vec<_> = patches
+        .iter()
+        .map(|p| device_lengths(p, to_device))
+        .collect();
+    let mut plan: Vec<[u32; 2]> = lengths
+        .iter()
+        .map(|&(_, hull)| [subdivision_for(hull); 2])
+        .collect();
+    let mut total = triangles(&plan);
+    if total > MAX_TRIANGLES as u64 {
+        plan = lengths
+            .iter()
+            .map(|&(l, _)| l.map(subdivision_for))
+            .collect();
+        total = triangles(&plan);
+    }
+    let coarse = total > MAX_TRIANGLES as u64;
+    while total > MAX_TRIANGLES as u64 {
+        #[allow(clippy::cast_precision_loss)] // a ratio of counts
+        let f = (MAX_TRIANGLES as f64 / total as f64).sqrt();
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let shrink = |n: u32| ((f64::from(n) * f).floor() as u32).max(1);
+        plan.iter_mut().for_each(|c| *c = c.map(shrink));
+        let next = triangles(&plan);
+        if next == total {
+            break;
+        }
+        total = next;
+    }
+    (plan, coarse)
+}
+
+/// A patch's longest device-space control polyline along `u` and along
+/// `v`, and the larger side of its device control hull.
+fn device_lengths(patch: &Patch, to_device: tiny_skia::Transform) -> ([f32; 2], f32) {
+    let d = patch.p.map(|col| col.map(|pt| map(to_device, pt)));
+    let len = |pts: [[f32; 2]; 4]| -> f32 {
+        pts.windows(2)
+            .map(|w| match w {
+                [a, b] => (b[0] - a[0]).hypot(b[1] - a[1]),
+                _ => 0.0,
+            })
+            .sum()
+    };
+    let along_v = d.iter().map(|&col| len(col)).fold(0.0, f32::max);
+    let along_u = (0..4)
+        .map(|j| len(d.map(|col| col.get(j).copied().unwrap_or_default())))
+        .fold(0.0, f32::max);
+    let (mut lo, mut hi) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+    for pt in d.iter().flatten() {
+        lo = [lo[0].min(pt[0]), lo[1].min(pt[1])];
+        hi = [hi[0].max(pt[0]), hi[1].max(pt[1])];
+    }
+    ([along_u, along_v], (hi[0] - lo[0]).max(hi[1] - lo[1]))
+}
+
+/// Evaluate `patch` on a `cells` grid into `grid_p` (device) and `grid_s`,
+/// `v` outer and `u` inner; returns the row width.
+pub(crate) fn grid(
+    patch: &Patch,
+    to_device: tiny_skia::Transform,
+    [nu, nv]: [u32; 2],
+    grid_p: &mut Vec<[f32; 2]>,
+    grid_s: &mut Vec<Shade>,
+) -> usize {
+    grid_p.clear();
+    grid_s.clear();
+    #[allow(clippy::cast_precision_loss)] // a subdivision count
+    for jv in 0..=nv {
+        let v = jv as f32 / nv as f32;
+        for iu in 0..=nu {
+            let u = iu as f32 / nu as f32;
+            grid_p.push(map(to_device, patch.at(u, v)));
+            grid_s.push(patch.shade_at(u, v));
+        }
+    }
+    (nu + 1) as usize
 }
 
 /// A grid's two triangles per cell, increasing `v` outer and `u` inner so
@@ -179,4 +260,51 @@ fn cells_of(
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gstate::Rgb;
+
+    fn square(x0: f32, y0: f32, w: f32, h: f32) -> Patch {
+        let mut p = [[[0.0; 2]; 4]; 4];
+        for (i, col) in p.iter_mut().enumerate() {
+            for (j, pt) in col.iter_mut().enumerate() {
+                #[allow(clippy::cast_precision_loss)] // 0..4
+                let (fu, fv) = (i as f32 / 3.0, j as f32 / 3.0);
+                *pt = [x0 + w * fu, y0 + h * fv];
+            }
+        }
+        let c = Shade::Rgb(Rgb {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+        });
+        Patch { p, corner: [c; 4] }
+    }
+
+    #[test]
+    fn slivers_past_the_ceiling_are_cut_along_their_length_only() {
+        let id = tiny_skia::Transform::identity();
+        let one = subdivisions(&[square(0.0, 0.0, 0.5, 300.0)], id);
+        assert_eq!(one, (vec![[64, 64]], false), "affordable: the hull density");
+        let (plan, coarse) = subdivisions(&vec![square(0.0, 0.0, 0.5, 300.0); 600], id);
+        assert!(plan.iter().all(|&c| c == [1, 64]));
+        assert!(!coarse, "the same density is not an approximation");
+    }
+
+    #[test]
+    fn a_mesh_past_the_ceiling_is_coarsened_whole() {
+        let patches = vec![square(0.0, 0.0, 300.0, 300.0); 1000];
+        let (plan, coarse) = subdivisions(&patches, tiny_skia::Transform::identity());
+        assert!(coarse);
+        assert_eq!(plan.len(), 1000, "every patch is kept");
+        let total: u64 = plan
+            .iter()
+            .map(|&[u, v]| 2 * u64::from(u) * u64::from(v))
+            .sum();
+        assert!(total <= MAX_TRIANGLES as u64);
+        assert!(plan.iter().all(|&c| c == [44, 44]), "{:?}", plan.first());
+    }
 }

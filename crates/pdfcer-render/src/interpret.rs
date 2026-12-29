@@ -2601,11 +2601,11 @@ pub fn trace_paths(
     //
     // Captured BEFORE the stack is built, because the first `cm` in the
     // stream would otherwise be indistinguishable from the page transform.
-    let base_ctm = initial.ctm;
+    let base_ctm64 = initial.ctm64;
     let budget = crate::page_budget::PageBudget::default();
     let mut interp = Interpreter {
         policy,
-        base_ctm,
+        base_ctm64,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
         // Empty per stream: a form or pattern is a separate Interpreter, and
@@ -2728,10 +2728,10 @@ fn run_nested(
     // §8.7.2 PM3/PM5: pattern space anchors to this stream's DEFAULT
     // coordinate system, not to the CTM where the fill occurs. Captured
     // before the stack is built — after the first `cm` it is unrecoverable.
-    let base_ctm = initial.ctm;
+    let base_ctm64 = initial.ctm64;
     let mut interp = Interpreter {
         policy,
-        base_ctm,
+        base_ctm64,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
         // Empty per stream: a form or pattern is a separate Interpreter, and
@@ -2890,11 +2890,11 @@ pub(crate) fn run_form_at_on(
     // §8.7.2 PM3/PM5: pattern space anchors to this stream's DEFAULT
     // coordinate system, not to the CTM where the fill occurs. Captured
     // before the stack is built — after the first `cm` it is unrecoverable.
-    let base_ctm = initial.ctm;
+    let base_ctm64 = initial.ctm64;
     let budget = crate::page_budget::PageBudget::default();
     let mut interp = Interpreter {
         policy,
-        base_ctm,
+        base_ctm64,
         gs: GStateStack::new(initial),
         diag: Diagnostics::default(),
         // Empty per stream: a form or pattern is a separate Interpreter, and
@@ -3024,8 +3024,9 @@ struct Interpreter<'a> {
     /// The CTM this content stream STARTED with — pattern space's anchor
     /// (§8.7.2 PM3/PM5, NOTE 1). Never changed by `cm`, which is the whole
     /// point: a pattern is immune to transformations in the stream that
-    /// uses it.
-    base_ctm: Transform,
+    /// uses it. Kept at full precision for patterns whose matrix puts the
+    /// visible area far from pattern space's origin.
+    base_ctm64: Mat64,
     gs: GStateStack,
     diag: Diagnostics,
     /// Sampled tint curves for this stream's spot colorants, keyed on the
@@ -7471,7 +7472,7 @@ impl<'a> Interpreter<'a> {
         // pattern space -> default space (/Matrix) -> device (base_ctm),
         // `pre_concat` applying its argument first.
         let matrix = pattern_matrix(doc, dict);
-        let to_device = self.base_ctm.pre_concat(matrix);
+        let to_device = self.base_ctm64.to_f32().pre_concat(matrix);
         let Some(to_target) = to_device.invert() else {
             // A degenerate pattern matrix collapses pattern space to a
             // line or a point; there is no sensible colour for any pixel.
@@ -8237,26 +8238,12 @@ impl<'a> Interpreter<'a> {
         // page backdrop — precisely what painting inline does. Buffering
         // unconditionally gets those wrong in the opposite direction from
         // flattening, and costs a page-sized allocation to do it.
-        // `nonseparable` MUST be part of this test. It was not when the
-        // field was added, and the consequence was silent: a non-separable
-        // outer mode parks `blend_mode` at `SourceOver` (see the field docs),
-        // so a group under `/BM /Hue` LOOKED neutral, skipped its buffer, and
-        // painted inline — the one path where the outer mode can never be
-        // applied to the group's result at all.
-        //
-        // The general shape is worth naming, because it is how the same bug
-        // arrives twice: a new graphics-state field has to be added to every
-        // predicate that asks "is the state still default?", and nothing
-        // makes those sites findable from the field.
-        // AND THE SOFT MASK, which is the SAME BUG A THIRD TIME and the
-        // comment above predicted it: "a new graphics-state field has to be
-        // added to every predicate that asks 'is the state still default?',
-        // and nothing makes those sites findable from the field."
-        //
-        // A group under a soft mask with a `Normal` blend and alpha 1 looked
-        // neutral, took the inline path, and had its mask applied to every
-        // object inside it — §11.4.5 says it applies to the group's result.
-        // The inline path has no result to apply it to.
+        // Every graphics-state field the group result is composited with
+        // (§11.4.5) belongs in this test: blend mode, non-separable mode,
+        // soft mask and the nonstroking alpha (§11.6.4.4). A non-separable
+        // outer mode parks `blend_mode` at `SourceOver`, so it is tested on
+        // its own. The stroking alpha does not reach the result; the inline
+        // path resets it instead (§11.6.6).
         let outer_is_neutral = self.gs.current.blend_mode == tiny_skia::BlendMode::SourceOver
             && self.gs.current.nonseparable.is_none()
             && self.gs.current.soft_mask.is_none()
@@ -8404,7 +8391,13 @@ impl<'a> Interpreter<'a> {
             None => {
                 // Either no buffer was wanted, or one was wanted and the
                 // layer could not be started. In both cases the contents
-                // paint inline, under the UNMODIFIED outer state.
+                // paint inline, under the UNMODIFIED outer state -- except
+                // that a neutral group's contents start with the stroking
+                // alpha at 1.0 too (§11.6.6), as the buffered path's do.
+                let mut inner = inner;
+                if is_transparency_group && !needs_buffer {
+                    inner.stroke_alpha = 1.0;
+                }
                 let nested = run_nested(
                     doc,
                     content().into(),

@@ -161,3 +161,29 @@ fn a_type_1_shading_pattern_fill_is_painted() {
     assert!(near(at(&r, 60, 50), [128, 128, 0]), "{:?}", at(&r, 60, 50));
     assert_eq!(r.diagnostics.color.patterns_unpainted, 0);
 }
+
+/// Colour 1 on domain `x` in `[1, 1.01)`, 0 elsewhere: a stripe narrower
+/// than one cell of a 128-node lattice over `[0 2]`.
+const STRIPE_PROGRAM: &str = "{ pop dup 1 ge exch 1.01 lt and { 1 } { 0 } ifelse dup dup }";
+
+/// §8.7.4.4.1 lets a reader interpolate only within the smoothness
+/// tolerance: a shading spanning hundreds of device pixels is sampled at
+/// device resolution, so a stripe a few pixels wide stays crisp instead of
+/// being smeared across a fixed lattice cell.
+#[test]
+fn a_type_1_shading_is_sampled_at_device_resolution() {
+    let extra = vec![(6, function(STRIPE_PROGRAM, "[0 1 0 1 0 1]"))];
+    let bytes = page(&shading("", "6 0 R"), "/Sh0 sh", extra);
+    let doc = Document::from_bytes(bytes).expect("fixture parses");
+    let p = page_tree::pages(&doc).expect("page tree").remove(0);
+    let r = render_page_with(&doc, &p, 8.0, &RenderOptions::default()).expect("render");
+    let px = |row: u32| {
+        let p = r.pixmap.pixel(480, row).expect("in bounds").demultiply();
+        [p.red(), p.green(), p.blue()]
+    };
+    // Row 398 is user y 50.19, domain x 1.005: inside the stripe.
+    assert!(near(px(398), [255, 255, 255]), "{:?}", px(398));
+    // Row 393 is user y 50.81, domain x 1.020: just past it.
+    assert!(near(px(393), [0, 0, 0]), "{:?}", px(393));
+    assert_eq!(r.diagnostics.content_approximated, 0);
+}

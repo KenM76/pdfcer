@@ -1,11 +1,20 @@
 //! Type 1 (function-based) shadings, painted (ISO 32000-2 §8.7.4.5.2,
 //! Table 78; ISO 32000-1 Table 79).
 //!
-//! The 2-in colour function is sampled once on a [`GRID`] × [`GRID`]
-//! lattice over `/Domain`, each node converted to sRGB through the page's
-//! bridges, and interpolated bilinearly per pixel. §10.7.3's smoothness
-//! tolerance is the latitude for that (spec RAG `SH12`, `SH44`); a
-//! discontinuous function is softened across one lattice cell.
+//! The 2-in colour function is sampled on a lattice over the part of
+//! `/Domain` a paint covers, at one node per device pixel, each node
+//! converted to sRGB through the page's bridges and interpolated
+//! bilinearly per pixel. §8.7.4.4.1 lets a reader compute "only some
+//! subset of the points" and interpolate within the smoothness tolerance
+//! (spec RAG `SH10`, `SH44`, `SH45`). An expensive function is sampled
+//! adaptively within [`MAX_FUNCTION_WORK`]: a coarse lattice first, then
+//! every cell whose corners differ by more than [`FLAT`] is split until
+//! cells are one pixel or the work is spent. A paint that ends coarser
+//! than device pixels is counted in [`FunctionWork`] and disclosed.
+//!
+//! When the fixed [`GRID`] lattice over the whole domain is already at
+//! least as fine as the device, it is used instead (and it is what the
+//! graphics card samples).
 //!
 //! A device pixel maps to target space by the route's `to_target`, then to
 //! the domain by `/Matrix`⁻¹ (`SH20`). Outside the domain rectangle it is
@@ -13,7 +22,9 @@
 //! and 3. A node where the function or the colour conversion fails leaves
 //! its cells unpainted (`AMB-6`, the recommended reading).
 
-use std::sync::Arc;
+use std::borrow::Cow;
+use std::cell::Cell;
+use std::sync::{Arc, OnceLock};
 
 use pdfcer_color::color::CmykIntent;
 
@@ -22,11 +33,67 @@ use super::{Geometry, Shading, ShadingDiagnostics, ShadingFunction, target_at, u
 use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::icc::ColorBridges;
 
-/// Lattice nodes per domain axis.
+mod adaptive;
+
+/// Lattice nodes per domain axis of the whole-domain lattice.
 pub(crate) const GRID: usize = 128;
+
+/// Nodes per axis of the lattice probed at load for failures and colour
+/// notes.
+const PROBE: usize = 17;
+
+/// Function work a page's type 1 shadings may spend, in
+/// [`pdfcer_function::function::PdfFunction::cost`] units (one type 4
+/// operator each).
+pub const MAX_FUNCTION_WORK: u64 = 1 << 29;
+
+/// Nodes one paint's lattice may hold before it is rounded to its coarse
+/// step (at most 1.6 times this after rounding).
+const MAX_VIEW_NODES: u64 = 1 << 21;
+
+/// The largest per-component sRGB difference between a cell's corners at
+/// which the cell is interpolated rather than split.
+pub(crate) const FLAT: f32 = 1.0 / 255.0;
+
+/// The note for a type 1 paint sampled coarser than device pixels.
+pub(crate) const FUNCTION_COARSE_NOTE: &[u8] = b"ContentApproximated(type 1 shading sampled coarser than device pixels within MAX_FUNCTION_WORK; colours between samples interpolated)";
+
+/// The note for a type 1 paint whose function failed at a sampled node.
+pub(crate) const FUNCTION_FAILED_NOTE: &[u8] =
+    b"type 1 shading /Function failed at one or more samples; those cells paint nothing";
+
+/// A page's type 1 function work, shared by every paint.
+#[derive(Debug, Default)]
+pub(crate) struct FunctionWork {
+    spent: Cell<u64>,
+    coarse: Cell<usize>,
+    failed: Cell<usize>,
+}
+
+impl FunctionWork {
+    fn left(&self) -> u64 {
+        MAX_FUNCTION_WORK.saturating_sub(self.spent.get())
+    }
+
+    fn charge(&self, units: u64) {
+        self.spent.set(self.spent.get().saturating_add(units));
+    }
+
+    /// Paints sampled coarser than device pixels.
+    pub(crate) fn coarse(&self) -> usize {
+        self.coarse.get()
+    }
+
+    /// Paints where the function failed at a sampled node.
+    pub(crate) fn failed(&self) -> usize {
+        self.failed.get()
+    }
+}
 
 /// The grid for a type 1 `geometry`, counted and noted in `diag` like a
 /// ramp; `None` for any other type, or when there is no colour to sample.
+/// A [`PROBE`] lattice is evaluated here, so a failing function and the
+/// colour conversion's notes surface at load.
 pub(super) fn grid_for(
     geometry: &Geometry,
     function: Option<&ShadingFunction>,
@@ -39,18 +106,25 @@ pub(super) fn grid_for(
     };
     let function = function?;
     diag.ramps_sampled += 1;
-    let Some(grid) = FunctionGrid::build(
-        function,
-        (domain, matrix),
-        space,
-        bridges,
+    let sampler = Sampler {
+        function: function.clone(),
+        space: space.clone(),
+        bridges: bridges.clone(),
         intent,
-        color_diag,
-    ) else {
+    };
+    let Some(grid) = FunctionGrid::new(sampler, (domain, matrix)) else {
         diag.note("type 1 shading has an empty /Domain or a non-invertible /Matrix, so no point has a colour");
         return None;
     };
-    if !grid.is_complete() {
+    // An expensive function is probed at its corners and centre only: the
+    // probe is unmetered, and the paint notes any failure it meets.
+    let n = if (PROBE * PROBE) as u64 * grid.sampler.cost() <= MAX_FUNCTION_WORK / 64 {
+        PROBE
+    } else {
+        3
+    };
+    let probe = grid.whole_domain(n, color_diag);
+    if probe.nodes.iter().any(Option::is_none) {
         diag.ramps_incomplete += 1;
         diag.note(
             "type 1 shading /Function failed at one or more samples; those cells paint nothing",
@@ -59,14 +133,61 @@ pub(super) fn grid_for(
     Some(Arc::new(grid))
 }
 
-/// A type 1 shading's colour, pre-sampled over its domain.
+/// What turns a domain point into sRGB.
 #[derive(Debug, Clone)]
+struct Sampler {
+    function: ShadingFunction,
+    space: ColorSpace,
+    bridges: ColorBridges,
+    intent: CmykIntent,
+}
+
+impl Sampler {
+    fn at(&self, (u, v): (f64, f64), diag: &mut ColorDiagnostics) -> Option<[f32; 3]> {
+        let mut raw = Vec::new();
+        if !self.function.eval(&[u, v], &mut raw) {
+            return None;
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        let comps: Vec<f32> = raw.iter().map(|v| *v as f32).collect();
+        self.bridges
+            .to_rgb(&self.space, &comps, self.intent, diag)
+            .map(|c| [c.r, c.g, c.b])
+    }
+
+    /// [`pdfcer_function::function::PdfFunction::cost`] of one sample.
+    fn cost(&self) -> u64 {
+        let one = match &self.function {
+            ShadingFunction::Single(f) => f.cost(),
+            ShadingFunction::PerComponent(fs) => fs.iter().map(|f| f.cost()).sum(),
+        };
+        one.max(1)
+    }
+}
+
+/// A type 1 shading's colour source, with its whole-domain lattice built on
+/// first use.
+#[derive(Debug)]
 pub(crate) struct FunctionGrid {
     /// `/Domain` as `[xmin xmax ymin ymax]` (Table 78's order).
     domain: [f32; 4],
     /// `/Matrix`⁻¹: target space to domain space.
     from_target: tiny_skia::Transform,
-    /// sRGB per node, row-major in `y`; `None` where the function failed.
+    sampler: Sampler,
+    /// The [`GRID`] lattice over the whole domain.
+    base: OnceLock<Lattice>,
+}
+
+/// Sampled sRGB over a domain rectangle; `None` where the function failed.
+#[derive(Debug, Clone)]
+struct Lattice {
+    /// Domain point of node `(0, 0)`.
+    origin: [f32; 2],
+    /// Lattice cells per domain unit, per axis.
+    scale: [f32; 2],
+    cols: usize,
+    rows: usize,
+    /// Row-major in `v`.
     nodes: Vec<Option<[f32; 3]>>,
 }
 
@@ -85,96 +206,103 @@ pub(crate) struct GridTerms<'a> {
 }
 
 impl FunctionGrid {
-    /// Sample `function` over `domain`. `None` for an empty domain or a
-    /// non-invertible `/Matrix`, under which no point has a colour.
-    fn build(
-        function: &ShadingFunction,
-        (domain, matrix): ([f32; 4], [f32; 6]),
-        space: &ColorSpace,
-        bridges: &ColorBridges,
-        intent: CmykIntent,
-        diag: &mut ColorDiagnostics,
-    ) -> Option<Self> {
+    /// `None` for an empty domain or a non-invertible `/Matrix`, under
+    /// which no point has a colour.
+    fn new(sampler: Sampler, (domain, matrix): ([f32; 4], [f32; 6])) -> Option<Self> {
         let [a, b, c, d, e, f] = matrix;
         let from_target = tiny_skia::Transform::from_row(a, b, c, d, e, f).invert()?;
         let [x0, x1, y0, y1] = domain;
         if !(x1 > x0 && y1 > y0) {
             return None;
         }
-        let mut nodes = Vec::with_capacity(GRID * GRID);
-        let (mut raw, mut comps) = (Vec::new(), Vec::<f32>::new());
-        #[allow(clippy::cast_precision_loss)] // GRID is 128.
-        let step = |lo: f32, hi: f32, i: usize| {
-            f64::from(lo) + f64::from(hi - lo) * i as f64 / (GRID - 1) as f64
-        };
-        for j in 0..GRID {
-            for i in 0..GRID {
-                if !function.eval(&[step(x0, x1, i), step(y0, y1, j)], &mut raw) {
-                    nodes.push(None);
-                    continue;
-                }
-                comps.clear();
-                #[allow(clippy::cast_possible_truncation)]
-                comps.extend(raw.iter().map(|v| *v as f32));
-                nodes.push(
-                    bridges
-                        .to_rgb(space, &comps, intent, diag)
-                        .map(|c| [c.r, c.g, c.b]),
-                );
-            }
-        }
         Some(Self {
             domain,
             from_target,
-            nodes,
+            sampler,
+            base: OnceLock::new(),
         })
     }
 
-    /// Lattice cells per domain unit, per axis: a reciprocal, so the card's
-    /// unrounded division is not needed.
-    fn scale(&self) -> [f32; 2] {
+    /// An `n` x `n` lattice over the whole domain.
+    fn whole_domain(&self, n: usize, diag: &mut ColorDiagnostics) -> Lattice {
         let [x0, x1, y0, y1] = self.domain;
+        #[allow(clippy::cast_precision_loss)] // n is at most GRID
+        let step = |lo: f32, hi: f32, i: usize| {
+            f64::from(lo) + f64::from(hi - lo) * i as f64 / (n - 1) as f64
+        };
+        let mut nodes = Vec::with_capacity(n * n);
+        for j in 0..n {
+            for i in 0..n {
+                nodes.push(self.sampler.at((step(x0, x1, i), step(y0, y1, j)), diag));
+            }
+        }
         #[allow(clippy::cast_precision_loss)]
-        let last = (GRID - 1) as f32;
-        [last / (x1 - x0), last / (y1 - y0)]
-    }
-
-    /// The grid's terms for the graphics card.
-    #[cfg(feature = "gpu")]
-    pub(crate) fn gpu_terms(&self) -> GridTerms<'_> {
-        GridTerms {
-            domain: self.domain,
-            scale: self.scale(),
-            from_target: self.from_target,
-            nodes: &self.nodes,
+        let last = (n - 1) as f32;
+        Lattice {
+            origin: [x0, y0],
+            scale: [last / (x1 - x0), last / (y1 - y0)],
+            cols: n,
+            rows: n,
+            nodes,
         }
     }
 
-    /// Whether every node has a colour.
-    fn is_complete(&self) -> bool {
-        self.nodes.iter().all(Option::is_some)
+    fn base(&self) -> &Lattice {
+        self.base
+            .get_or_init(|| self.whole_domain(GRID, &mut ColorDiagnostics::default()))
     }
 
-    /// The colour at target-space point `pt`, or `None` outside the domain
-    /// or beside a failed node.
-    fn at(&self, mut pt: tiny_skia::Point) -> Option<[f32; 3]> {
-        self.from_target.map_point(&mut pt);
-        let [x0, x1, y0, y1] = self.domain;
-        if !(x0..=x1).contains(&pt.x) || !(y0..=y1).contains(&pt.y) {
+    /// The grid's terms for the graphics card, `None` when the [`GRID`]
+    /// lattice is coarser than device pixels under `to_target` or would
+    /// spend more than [`MAX_FUNCTION_WORK`] to build (the paint is then
+    /// rasterised on the CPU, adaptively).
+    #[cfg(feature = "gpu")]
+    pub(crate) fn gpu_terms(&self, to_target: tiny_skia::Transform) -> Option<GridTerms<'_>> {
+        if !self.base_fits(self.per_unit(to_target)?) {
             return None;
         }
+        let base_cost = (GRID * GRID) as u64 * self.sampler.cost();
+        if self.base.get().is_none() && base_cost > MAX_FUNCTION_WORK {
+            return None;
+        }
+        let base = self.base();
+        Some(GridTerms {
+            domain: self.domain,
+            scale: base.scale,
+            from_target: self.from_target,
+            nodes: &base.nodes,
+        })
+    }
+
+    /// The domain point of target-space `pt`, or `None` outside the domain.
+    fn domain_point(&self, mut pt: tiny_skia::Point) -> Option<(f32, f32)> {
+        self.from_target.map_point(&mut pt);
+        let [x0, x1, y0, y1] = self.domain;
+        ((x0..=x1).contains(&pt.x) && (y0..=y1).contains(&pt.y)).then_some((pt.x, pt.y))
+    }
+}
+
+impl Lattice {
+    /// The colour at domain point `(x, y)`, or `None` beside a failed node.
+    fn at(&self, (x, y): (f32, f32)) -> Option<[f32; 3]> {
         #[allow(clippy::cast_precision_loss)]
-        let last = (GRID - 1) as f32;
-        let [su, sv] = self.scale();
-        let (u, v) = ((pt.x - x0) * su, (pt.y - y0) * sv);
-        // In 0..=GRID-2 after the clamp, so the cast is exact.
+        let (lu, lv) = ((self.cols - 1) as f32, (self.rows - 1) as f32);
+        let (u, v) = (
+            (x - self.origin[0]) * self.scale[0],
+            (y - self.origin[1]) * self.scale[1],
+        );
+        // In 0..=side-2 after the clamp, so the cast is exact.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let cell = |t: f32| t.floor().clamp(0.0, last - 1.0) as usize;
-        let (i, j) = (cell(u), cell(v));
+        let cell = |t: f32, last: f32| t.floor().clamp(0.0, last - 1.0) as usize;
+        let (i, j) = (cell(u, lu), cell(v, lv));
         #[allow(clippy::cast_precision_loss)]
         let (fu, fv) = (u - i as f32, v - j as f32);
-        let node =
-            |di: usize, dj: usize| self.nodes.get((j + dj) * GRID + i + di).copied().flatten();
+        let node = |di: usize, dj: usize| {
+            self.nodes
+                .get((j + dj) * self.cols + i + di)
+                .copied()
+                .flatten()
+        };
         let (c00, c10, c01, c11) = (node(0, 0)?, node(1, 0)?, node(0, 1)?, node(1, 1)?);
         let mut out = [0.0; 3];
         for (k, o) in out.iter_mut().enumerate() {
@@ -189,7 +317,8 @@ impl FunctionGrid {
 }
 
 /// Paint `shading`'s `grid` over `region`, as [`Shading::paint`] does for
-/// types 2 and 3. Returns the pixels written.
+/// types 2 and 3, charging `work`. Returns the pixels written.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn paint<T: ShadeTarget>(
     shading: &Shading,
     grid: &FunctionGrid,
@@ -198,20 +327,28 @@ pub(super) fn paint<T: ShadeTarget>(
     clip: Option<&tiny_skia::Mask>,
     alpha: f32,
     pixmap: &mut T,
+    work: &FunctionWork,
 ) -> usize {
-    let (x_lo, y_lo, x_hi, y_hi) = region;
     let (width, height) = pixmap.size();
     // Pixmap sides are far below `i32::MAX`.
     #[allow(clippy::cast_possible_wrap)]
     let (width, height) = (width as i32, height as i32);
+    let (x_lo, y_lo) = (region.0.max(0), region.1.max(0));
+    let (x_hi, y_hi) = (region.2.min(width), region.3.min(height));
+    if x_lo >= x_hi || y_lo >= y_hi {
+        return 0;
+    }
+    let Some(lattice) = grid.view(to_target, (x_lo, y_lo, x_hi, y_hi), work) else {
+        return 0;
+    };
     let alpha = alpha.clamp(0.0, 1.0);
     let mut painted = 0;
-    for py in y_lo.max(0)..y_hi.min(height) {
-        for px in x_lo.max(0)..x_hi.min(width) {
+    for py in y_lo..y_hi {
+        for px in x_lo..x_hi {
             let Some((pt, coverage)) = target_at(shading, to_target, px, py, width, clip) else {
                 continue;
             };
-            let Some(rgb) = grid.at(pt) else {
+            let Some(rgb) = grid.domain_point(pt).and_then(|p| lattice.at(p)) else {
                 continue;
             };
             // Both are non-negative and inside the pixmap.
@@ -222,4 +359,96 @@ pub(super) fn paint<T: ShadeTarget>(
         }
     }
     painted
+}
+
+/// Domain units per device pixel step, as `[du/dx, du/dy, dv/dx, dv/dy]`.
+fn jacobian(grid: &FunctionGrid, to_target: tiny_skia::Transform) -> [f64; 4] {
+    let m = grid.from_target.pre_concat(to_target);
+    [m.sx, m.kx, m.ky, m.sy].map(f64::from)
+}
+
+impl FunctionGrid {
+    /// The lattice a paint over pixel `region` looks colours up in.
+    fn view(
+        &self,
+        to_target: tiny_skia::Transform,
+        region: (i32, i32, i32, i32),
+        work: &FunctionWork,
+    ) -> Option<Cow<'_, Lattice>> {
+        let per_unit = self.per_unit(to_target)?;
+        let fits = self.base_fits(per_unit);
+        let base_cost = (GRID * GRID) as u64 * self.sampler.cost();
+        if fits && (self.base.get().is_some() || base_cost <= work.left()) {
+            if self.base.get().is_none() {
+                work.charge(base_cost);
+            }
+            return Some(Cow::Borrowed(self.base()));
+        }
+        let area = self.visible(to_target, region, per_unit)?;
+        let sampled = adaptive::sample(&self.sampler, area, work);
+        work.coarse
+            .set(work.coarse.get() + usize::from(sampled.coarse));
+        work.failed
+            .set(work.failed.get() + usize::from(sampled.failed));
+        Some(Cow::Owned(sampled.lattice))
+    }
+
+    /// Device pixels per domain unit along each domain axis (the columns of
+    /// the pixel-to-domain Jacobian's inverse); `None` when degenerate.
+    fn per_unit(&self, to_target: tiny_skia::Transform) -> Option<[f64; 2]> {
+        let [dudx, dudy, dvdx, dvdy] = jacobian(self, to_target);
+        let det = dudx * dvdy - dudy * dvdx;
+        if !det.is_finite() || det == 0.0 {
+            return None;
+        }
+        Some([dvdy.hypot(dvdx) / det.abs(), dudy.hypot(dudx) / det.abs()])
+    }
+
+    /// Whether the [`GRID`] lattice has a node for every device pixel.
+    fn base_fits(&self, per_unit: [f64; 2]) -> bool {
+        let [x0, x1, y0, y1] = self.domain.map(f64::from);
+        #[allow(clippy::cast_precision_loss)]
+        let last = (GRID - 1) as f64;
+        (x1 - x0) * per_unit[0] <= last && (y1 - y0) * per_unit[1] <= last
+    }
+
+    /// The part of the domain under pixel `region`, `None` when none is.
+    fn visible(
+        &self,
+        to_target: tiny_skia::Transform,
+        (x_lo, y_lo, x_hi, y_hi): (i32, i32, i32, i32),
+        per_unit: [f64; 2],
+    ) -> Option<adaptive::Area> {
+        let m = self.from_target.pre_concat(to_target);
+        #[allow(clippy::cast_precision_loss)]
+        let corners = [(x_lo, y_lo), (x_hi, y_lo), (x_lo, y_hi), (x_hi, y_hi)].map(|(x, y)| {
+            let mut p = tiny_skia::Point::from_xy(x as f32, y as f32);
+            m.map_point(&mut p);
+            [f64::from(p.x), f64::from(p.y)]
+        });
+        let [x0, x1, y0, y1] = self.domain.map(f64::from);
+        let range = |pick: fn(&[f64; 2]) -> f64, lo: f64, hi: f64| {
+            let (mn, mx) = corners
+                .iter()
+                .map(pick)
+                .fold((f64::MAX, f64::MIN), |(mn, mx), c| (mn.min(c), mx.max(c)));
+            let (mn, mx) = (mn.max(lo), mx.min(hi));
+            if mn > mx {
+                None
+            } else if mn == mx {
+                Some((lo, hi))
+            } else {
+                Some((mn, mx))
+            }
+        };
+        let (u0, u1) = range(|c| c[0], x0, x1)?;
+        let (v0, v1) = range(|c| c[1], y0, y1)?;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let cells = |span: f64, per: f64| ((span * per).ceil().min(1e9) as usize).max(1);
+        Some(adaptive::Area {
+            lo: [u0, v0],
+            hi: [u1, v1],
+            cells: [cells(u1 - u0, per_unit[0]), cells(v1 - v0, per_unit[1])],
+        })
+    }
 }
