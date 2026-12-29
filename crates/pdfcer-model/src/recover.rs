@@ -38,7 +38,7 @@
 //!
 //! **Phase 1 — file-level scan.** A single linear pass locates every
 //! `N G obj` header. Each candidate is then **confirmed** by actually
-//! parsing it with the ordinary [`Parser::parse_indirect_object`] (rule
+//! parsing it with the ordinary [`Parser::parse_indirect_object`](crate::parser::Parser::parse_indirect_object) (rule
 //! 13: no new tokenizer, no new dependency) — a candidate that does not
 //! parse, or whose parsed identity disagrees with its scanned header, is a
 //! binary-data false positive and is dropped. Confirmed objects are keyed
@@ -46,7 +46,7 @@
 //! incremental updates append, so a later definition supersedes an
 //! earlier one). Each becomes a synthetic [`XrefEntry::InUse`].
 //!
-//! Confirmation runs under [`StreamLengthPolicy::RecoverFromEndstream`],
+//! Confirmation runs under [`StreamLengthPolicy::RecoverFromEndstream`](crate::parser::StreamLengthPolicy::RecoverFromEndstream),
 //! **not** under the parser's default strictness. That one word is what
 //! makes the scan's object count match the file's real object count on
 //! damaged input. A `/Length` that does not land on `endstream` is

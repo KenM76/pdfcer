@@ -9,7 +9,7 @@ use crate::object::{Dict, ObjId, Object};
 /// One page's **structural** position in the tree: which node holds it,
 /// where in that node's `Kids`, and what its ancestors are.
 ///
-/// [`Page`] answers *"what does this page look like?"*; this answers
+/// [`Page`](super::Page) answers *"what does this page look like?"*; this answers
 /// *"where does this page live?"*, which is the only question a
 /// structural operation asks. Splitting them keeps the renderer's type
 /// free of bookkeeping it has no use for, and keeps this type free of
@@ -92,9 +92,9 @@ impl InheritedRaw {
 /// Walk the page tree recording each page's **structural position**
 /// rather than its resolved appearance.
 ///
-/// Same traversal, same guards, same tolerance as [`pages_in`] — and
+/// Same traversal, same guards, same tolerance as [`pages_in`](super::pages_in) — and
 /// deliberately a separate function rather than an extra field on
-/// [`Page`], because resolving `Resources`/`MediaBox` can *fail* for a
+/// [`Page`](super::Page), because resolving `Resources`/`MediaBox` can *fail* for a
 /// damaged file (`MissingRequired`) and a structural operation should
 /// not be blocked by an attribute it never reads. A page with no
 /// `MediaBox` anywhere is still a page that can be deleted.
