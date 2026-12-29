@@ -2304,6 +2304,7 @@ positions still come from the document's own widths, and this render is machine-
             d.supplied_fonts.join(", ")
         );
     }
+    crate::cjk_fonts::report_missing(d);
     if d.fonts_unsupported > 0 {
         eprintln!(
             "pdfcer: note: {} font(s) use machinery this build does not implement; \

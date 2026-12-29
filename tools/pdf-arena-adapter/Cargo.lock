@@ -851,6 +851,7 @@ name = "pdf-arena-adapter"
 version = "0.0.0"
 dependencies = [
  "pdfcer-core",
+ "pdfcer-fonts-cjk",
  "pdfcer-model",
  "pdfcer-render",
 ]
@@ -908,6 +909,10 @@ dependencies = [
  "pdfcer-session",
  "thiserror",
 ]
+
+[[package]]
+name = "pdfcer-cmap-data"
+version = "0.206.0"
 
 [[package]]
 name = "pdfcer-color"
@@ -1047,6 +1052,11 @@ dependencies = [
  "pdfcer-model",
  "thiserror",
 ]
+
+[[package]]
+name = "pdfcer-fonts-cjk"
+version = "0.1.0"
+source = "git+https://github.com/KenM76/pdfcer-fonts-cjk?rev=5acaa61e558d1d1ddd3501dda73e7483655c3419#5acaa61e558d1d1ddd3501dda73e7483655c3419"
 
 [[package]]
 name = "pdfcer-fontsub"
@@ -1386,6 +1396,7 @@ dependencies = [
  "jixel",
  "jpeg-encoder",
  "pdfcer-annot",
+ "pdfcer-cmap-data",
  "pdfcer-color",
  "pdfcer-dimension",
  "pdfcer-fonts",

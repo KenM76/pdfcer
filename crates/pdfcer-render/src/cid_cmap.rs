@@ -4,9 +4,10 @@
 //! A [`CidCmap`] turns a shown string into `(code, CID)` pairs: codespace
 //! ranges decide how many bytes each code takes (§9.7.6.2, per-byte range
 //! containment), `cidchar`/`cidrange` map the code to a CID, then the
-//! `notdef` mappings, then CID 0 (§9.7.6.3). Embedded CMap streams and the
-//! predefined `Identity-H`/`Identity-V` are supported; other predefined
-//! CMaps need Adobe's resource files and stay refused by the caller.
+//! `notdef` mappings, then CID 0 (§9.7.6.3). Embedded CMap streams,
+//! `Identity-H`/`Identity-V`, and the predefined CJK CMaps bundled in
+//! `pdfcer-cmap-data` (§9.7.5.2) are supported; another name stays refused
+//! by the caller.
 //!
 //! Parsing is bounded: [`MAX_CMAP_ENTRIES`] mappings, [`MAX_CMAP_TOKENS`]
 //! tokens and [`MAX_USECMAP_DEPTH`] `UseCMap` links (`ARCHITECTURE.md` §10).
@@ -204,13 +205,24 @@ impl CidCmap {
     }
 }
 
-/// A predefined CMap: only the two Identity ones need no resource file.
-fn named(name: &[u8]) -> Option<CidCmap> {
+/// A predefined CMap (§9.7.5.2): the two Identity ones are built in, the
+/// rest come from `pdfcer-cmap-data` and are read by the same parser as an
+/// embedded stream, their `usecmap` base resolved by name.
+pub(crate) fn named(name: &[u8], depth: usize) -> Option<CidCmap> {
     match name {
-        b"Identity-H" => Some(CidCmap::identity(false)),
-        b"Identity-V" => Some(CidCmap::identity(true)),
-        _ => None,
+        b"Identity-H" => return Some(CidCmap::identity(false)),
+        b"Identity-V" => return Some(CidCmap::identity(true)),
+        _ => {}
     }
+    let packed = pdfcer_cmap_data::lookup(name)?;
+    let text = pdfcer_model::filters::flate::decode(packed, None).ok()?;
+    let (own, base) = CidCmap::parse(&text)?;
+    let Some(base) = base else {
+        return Some(own);
+    };
+    let mut base = named(&base, depth.checked_sub(1)?)?;
+    base.extend(own);
+    Some(base)
 }
 
 /// Resolve a CMap name or stream, following `UseCMap` up to `depth` links.
@@ -218,7 +230,7 @@ fn named(name: &[u8]) -> Option<CidCmap> {
 /// states only differences (Table 120), so alone it would mis-map.
 fn load(doc: &DocumentView<'_>, obj: &Object, depth: usize) -> Option<CidCmap> {
     match doc.resolve(obj) {
-        Object::Name(n) => named(n.as_bytes()),
+        Object::Name(n) => named(n.as_bytes(), depth),
         Object::Stream(s) => {
             let bytes = doc.decoded_stream(s).ok()?;
             let (mut own, named_base) = CidCmap::parse(&bytes)?;
@@ -228,7 +240,7 @@ fn load(doc: &DocumentView<'_>, obj: &Object, depth: usize) -> Option<CidCmap> {
             }
             let mut base = match (s.dict.get(b"UseCMap"), named_base) {
                 (Some(u), _) => load(doc, u, depth.checked_sub(1)?)?,
-                (None, Some(n)) => named(&n)?,
+                (None, Some(n)) => named(&n, depth.checked_sub(1)?)?,
                 (None, None) => return (!own.codespace.is_empty()).then_some(own),
             };
             base.extend(own);
@@ -532,8 +544,32 @@ pub fn tj_adjustment(ts: &TextState, tj: f32) -> (f64, f64) {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)] // test assertions
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)] // test assertions
 mod tests {
+
+    #[test]
+    fn bundled_sjis_cmap_and_its_usecmap_child_resolve() {
+        let h = named(b"90ms-RKSJ-H", MAX_USECMAP_DEPTH).expect("bundled");
+        let cids: Vec<u32> = h.codes(b"A\x82\xa0").iter().map(|c| c.selector).collect();
+        // 90ms-RKSJ-H sends single bytes to the proportional CIDs (231 + code - 0x20).
+        assert_eq!(cids, vec![264, 843]);
+        let v = named(b"90ms-RKSJ-V", MAX_USECMAP_DEPTH).expect("bundled, usecmap H");
+        assert!(v.is_vertical());
+        assert_eq!(v.codes(b"A").first().map(|c| c.selector), Some(264));
+        assert!(
+            named(b"90ms-RKSJ-V", 0).is_none(),
+            "the usecmap link counts"
+        );
+        assert!(named(b"No-Such-CMap", MAX_USECMAP_DEPTH).is_none());
+    }
+
+    #[test]
+    fn every_bundled_cmap_parses_within_the_bounds() {
+        for name in pdfcer_cmap_data::names() {
+            let cmap = named(name, MAX_USECMAP_DEPTH);
+            assert!(cmap.is_some(), "{}", String::from_utf8_lossy(name));
+        }
+    }
     use super::*;
 
     fn cmap(body: &str) -> CidCmap {

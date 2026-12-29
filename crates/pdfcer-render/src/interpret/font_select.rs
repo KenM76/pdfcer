@@ -199,12 +199,28 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
         GlyphSource::Supplied => &mut diag.supplied_fonts,
         GlyphSource::Embedded => return,
     };
-    if list.len() < 32 && !list.contains(&font.base_font) {
-        list.push(font.base_font.clone());
+    let FontKind::Composite(composite) = &font.kind else {
+        push_name(list, font.base_font.clone());
+        return;
+    };
+    // Decision 012 FF2 / decision 240: drawn through Unicode, so the
+    // characters are the document's but the glyphs and any unmapped CID
+    // are not. A CJK face is named beside the font it stands in for.
+    match &composite.substitute {
+        Some(face) => {
+            push_name(list, format!("{} -> {face}", font.base_font));
+            diag.note(format!("Tf(CJK font drawn with substitute {face})").as_bytes());
+        }
+        None => {
+            push_name(list, font.base_font.clone());
+            diag.note(b"Tf(composite font drawn via ToUnicode)");
+        }
     }
-    if matches!(font.kind, FontKind::Composite(_)) {
-        // Decision 012 FF2: drawn through `ToUnicode`, so the characters
-        // are the document's but the glyphs and any unmapped CID are not.
-        diag.note(b"Tf(composite font drawn via ToUnicode)");
+}
+
+/// Add `name` to a disclosure list, at most 32 distinct entries.
+fn push_name(list: &mut Vec<String>, name: String) {
+    if list.len() < 32 && !list.contains(&name) {
+        list.push(name);
     }
 }

@@ -305,6 +305,22 @@ Ghostscript set) is `AGPL-3.0-only WITH
 PS-or-PDF-font-exception-20170817`, and the exception covers embedding
 into a *document* only — NOT bundling with an application.
 
+**Predefined CJK CMaps (decision 240, crate `pdfcer-cmap-data`):** Adobe's
+`adobe-type-tools/cmap-resources` at `f5cf3bca7fdfeaceb77aa82847e974f2306c20b4`
+(tag `20231115`), **BSD-3-Clause** (its `LICENSE.md`, read at that commit:
+"Copyright 1990-2023 Adobe"): 116 CMaps for Adobe-Japan1/GB1/CNS1/Korea1,
+comments stripped and zlib-compressed (1,022,873 bytes). The four
+`Adobe-<Ordering>-UCS2` CID-to-Unicode CMaps §9.10.2 names come from
+`adobe-type-tools/mapping-resources-pdf` at
+`2dd5e53fb74a01718b9dfd448a0d1cce6fff2aa5`, **BSD-3-Clause** (its
+`LICENSE.txt`: "Copyright 1990-2019 Adobe"), same treatment (319,916 bytes).
+They are not in `cmap-resources`; inverting its `Uni*-UTF16-H` CMaps instead
+misses every CID those do not reach (proportional and half-width forms).
+
+**CJK substitute faces (decision 240):** Noto Sans CJK (SIL OFL 1.1) is never
+in the regular build; the `benchmark-testing` feature of
+`tools/pdf-arena-adapter` bundles it through `KenM76/pdfcer-fonts-cjk`.
+
 ### Rasterization (`pdfcer-render`)
 
 | Crate | License | Verdict | Why |

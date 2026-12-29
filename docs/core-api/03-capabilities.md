@@ -4858,6 +4858,45 @@ question rather than changing what is drawn), and **`with_backdrop`**
 keeps the page group's own alpha instead of compositing it onto paper. See
 **§7.7**; a canvas should never set it, an *export* is what it is for).
 
+**CJK faces for non-embedded composite fonts** (**`Pass 970.9`**, decision
+240). A non-embedded CIDFont whose `/CIDSystemInfo` is Adobe-Japan1, -GB1,
+-CNS1 or -Korea1 is drawn from a face the shell supplies; the engine never
+looks for one. `pdfcer_render::CidCollection` (= `pdfcer_cmap_data::Collection`:
+`Japan1`, `Gb1`, `Cns1`, `Korea1`, `#[non_exhaustive]`).
+`CjkFace::new(label: impl Into<String>, data: FontData)` (fields `label`,
+`data`; `#[non_exhaustive]`; a `.ttc` is read at face 0). On
+`FontEnvironment`: `insert_cjk(&mut self, CidCollection, CjkFace)` (eager;
+wins), `set_cjk_loader(&mut self, Arc<CjkLoader>)` where `CjkLoader = dyn
+Fn(CidCollection) -> Option<CjkFace> + Send + Sync` (called at most once per
+collection per environment and its clones, result kept, `None` included;
+setting a loader clears what an earlier one returned), `cjk(&self,
+CidCollection) -> Option<CjkFace>`. Character codes reach CIDs through the
+font's CMap (embedded, or a predefined one from `pdfcer-cmap-data`, with
+`usecmap`, §9.7.5.2) and CIDs reach Unicode through `/ToUnicode`, else the
+collection's `Adobe-<Ordering>-UCS2` CMap (§9.10.2); the face's own cmap
+gives the glyph. Without a face the bundled Latin floor draws what it can.
+Disclosure, never on the page: `Diagnostics::supplied_fonts` gets
+`"<BaseFont> -> <label>"`, `sample_ops` gets `Tf(CJK font drawn with
+substitute <label>)`, `Diagnostics::glyphs_missing_from_substitute: usize`
+counts codes a substitute face (this one, or a bundled one) had no glyph
+for (also counted in `glyphs_notdef`);
+`text::CompositeFont::substitute: Option<String>` is the label. Ordering
+`Identity` with no usable `/ToUnicode` stays a skip
+(`fonts_unsupported_by_reason`). CLI: `render-page`/`export-image` look in
+`fonts/cjk/` beside the executable (file name carrying `jp`/`sc`/`tc`/`kr`),
+then known Windows system CJK fonts; notes on stderr.
+
+`pdfcer-cmap-data` (engine tier 0, `no_std`, no dependencies): `lookup(name:
+&[u8]) -> Option<&'static [u8]>` (the zlib-compressed predefined CMap of
+that name; 116 for the four collections; `Identity-H`/`-V` are not stored,
+they are algorithmic), `names() -> impl Iterator<Item = &'static [u8]>`,
+`Collection::from_registry_ordering(&[u8], &[u8]) -> Option<Collection>`,
+`Collection::ordering(self) -> &'static str`,
+`Collection::ucs2(self) -> &'static [u8]` (zlib-compressed
+`Adobe-<Ordering>-UCS2`), `UPSTREAM_COMMIT`, `UPSTREAM_UCS2_COMMIT`. Inflate
+with `pdfcer_model::filters::flate::decode`; parse with the existing CMap
+parsers.
+
 `print_intent: bool` / **`with_print_intent(bool)`** paints annotations as a print does (ISO 32000-1 §12.5.3 Table 165, `Annotation::prints`): Print clear leaves one out, NoView does not; default `false`, the screen rule. A print route also calls `pdfcer_core::edit::check_print_permission(&doc)`. `omit_annotations: Vec<ObjId>` / **`with_omit_annotations(ids)`** (request
 G052) leaves the named annotations out of this render; default empty. For a
 drag preview that SHRINKS an annotation: re-render the region under it with

@@ -5776,6 +5776,17 @@ pub(crate) enum Command {
     /// substituted ones. A settings file (see `--settings`) can add font
     /// folders or the OS font folders; it is named on stderr whenever it is
     /// read, and `--no-settings` ignores it.
+    ///
+    /// The one exception is text set in a NON-EMBEDDED Chinese, Japanese or
+    /// Korean font (an Adobe-Japan1, -GB1, -CNS1 or -Korea1 CIDFont), which
+    /// has no deterministic face to fall back to. Its shapes come from the
+    /// first of: a font in `fonts/cjk/` next to the pdfcer executable whose
+    /// file name carries the language (`jp`, `sc`, `tc` or `kr`, e.g.
+    /// `NotoSansCJKjp-Regular.otf`); a known system CJK font (Windows: MS
+    /// Gothic, Microsoft YaHei, Microsoft JhengHei, Malgun Gothic and their
+    /// siblings). The face used is named on stderr (`<font> -> <file>`), and
+    /// characters it lacks are counted. With neither, the text is drawn in a
+    /// bundled Latin face where it can be, and said so.
     RenderPage {
         /// Input PDF.
         input: PathBuf,

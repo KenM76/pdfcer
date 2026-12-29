@@ -74,3 +74,7 @@ crates/pdfcer-ocr/src/engine_ocrcer.rs -text
 
 # vcpkg applies these to LF sources; a CRLF checkout would make the patches fail.
 tools/tesseract/overlay-ports/** text eol=lf
+
+# Bundled CMaps (crates/pdfcer-cmap-data): zlib streams, included with
+# include_bytes! and inflated at run time -- never convert.
+*.z binary

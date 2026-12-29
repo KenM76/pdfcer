@@ -516,6 +516,7 @@ use pdfcer_model::document::Document;
 use pdfcer_model::writer::SaveOptions;
 use pdfcer_sign::signature::{SaveMode as CoreSaveMode, SignatureImpact};
 
+mod cjk_fonts;
 mod cli;
 mod scale_measure_cmd;
 use pdfcer_host::clipboard;

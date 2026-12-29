@@ -29,6 +29,7 @@ pub(super) fn keep_set(
     let env = FontEnvironment {
         fallbacks: HashMap::new(),
         named: HashMap::new(),
+        cjk: Default::default(),
     };
     for user in request.users {
         let dict = request
