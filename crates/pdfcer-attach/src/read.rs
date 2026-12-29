@@ -503,8 +503,7 @@ pub struct AttachmentNotes {
     ///
     /// An embedded file whose bytes are still encrypted is refused, never
     /// decoded: see [`Attachment::locked`] and [`AttachmentError::Locked`].
-    /// This flag is the wider warning, set from the presence of `/Encrypt`
-    /// alone, which is
+    /// This flag is the wider warning, set from `/Encrypt` alone, which is
     /// cheap and deliberately over-broad: a document with `/Encrypt` and
     /// only `/StrF` set may well have plaintext attachments, and this flag
     /// will still be `true`. Over-warning is the correct error here.

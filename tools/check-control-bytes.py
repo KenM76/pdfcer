@@ -59,7 +59,7 @@ BINARY_SUFFIXES = {
     ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".bmp", ".tif", ".tiff",
     ".jp2", ".jpx", ".j2k", ".ttf", ".otf", ".pfb", ".cff", ".woff", ".woff2",
     ".rten", ".bin", ".zip", ".gz", ".bundle", ".exe", ".dll", ".pdb", ".icc",
-    ".icm", ".fdf", ".jb2", ".jbig2", ".dat", ".wasm", ".lock",
+    ".icm", ".fdf", ".jb2", ".jbig2", ".dat", ".wasm", ".lock", ".z",
     ".der", ".cer", ".crl", ".pfx", ".p12", ".p7s", ".key",
 }
 
