@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2046th filing) — `Pass 970.0` damaged-structure recovery SHIPPED (merge `f8b239b38`, not pushed)
+
+**Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**
+- `Pass 970.0` moved to Shipped: merge `f8b239b38b9059204bac5f684417d5db29a837eb` on p946, 8 commits on p970 (hashes in the Shipped entry). Honest note: `e919816c` broke one CLI test (fixed `41107fdf`); the first three code commits fail fmt/clippy alone (fixed `802ddaff`, `7f47c0f8`).
+- Delivered: under-reported `/Size` keeps listed entries (strict mode refuses); one bad page-tree kid skipped and disclosed; damaged content drawn up to the damage; text outside `BT` drawn. All read/render side; editing and redaction stay strict.
+- Arena repros (114, out of tree): open 51 -> 109, draw 29 -> 87. Tests 7,817 passed / 0 failed (20 new); clippy clean; render A/B 426 fixtures, 0 pixel differences. Merge-time test/clippy re-run in progress at filing.
+- Filed OPEN inside the arc: `970.7` (encrypted file needing xref repair, 2 files), `970.8` (edit commands print no load notes). `970.1` and `970.3` are IN FLIGHT on branch `p971`; `970.2`, `970.4`-`970.6` OPEN.
+- Edited: `ROADMAP.md`, `FEATURES.md` (2 rows), `NEXT_SESSION.md`, this log. Decisions: none (next free 239; Pass `971.0`).
+
+**For next session:** push gate (`check-commits-filed.py`, then push `main` per standing rule); work `970.1`/`970.3` on `p971`, then the rest; no release until the arc is worked through.
+
 ## 2026-12-29 (2045th filing) — arena PR 174 merged; `Pass 970.x` arc filed; no release until it is worked through
 
 **Filed (engineer-reported; this role had no shell: no git, CI or GitHub state checked):**
