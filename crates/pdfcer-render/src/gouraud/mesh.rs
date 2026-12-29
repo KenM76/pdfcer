@@ -4,7 +4,7 @@
 use tiny_skia::Transform;
 
 use super::{COLOUR_TOL, Decline, Gouraud, lerp3, max_diff};
-use crate::mesh::{Mesh, MeshData, Shade, map, patch_device_extent, subdivision_for};
+use crate::mesh::{Mesh, MeshData, Shade, map, walk};
 use crate::shading::ColorRamp;
 
 /// The deepest a parametric mesh triangle is split (4ⁿ pieces).
@@ -39,30 +39,19 @@ pub(super) fn each_triangle(
             }
         }
         MeshData::Patches(patches) => {
-            for patch in patches {
-                let n = subdivision_for(patch_device_extent(patch, to_device));
-                let side = (n + 1) as usize;
-                let mut grid: Vec<([f32; 2], Shade)> = Vec::with_capacity(side * side);
-                #[allow(clippy::cast_precision_loss)]
-                for jv in 0..=n {
-                    let v = jv as f32 / n as f32;
-                    for iu in 0..=n {
-                        let u = iu as f32 / n as f32;
-                        grid.push((map(to_device, patch.at(u, v)), patch.shade_at(u, v)));
-                    }
-                }
-                for row in 0..n as usize {
-                    for col in 0..n as usize {
-                        let i = row * side + col;
-                        let at = |k: usize| grid.get(k).copied();
-                        let (Some(a), Some(b), Some(c), Some(d)) =
-                            (at(i), at(i + 1), at(i + side), at(i + side + 1))
-                        else {
-                            continue;
-                        };
-                        f([a.0, b.0, c.0], [a.1, b.1, c.1])?;
-                        f([b.0, c.0, d.0], [b.1, c.1, d.1])?;
-                    }
+            let (plan, _) = walk::subdivisions(patches, to_device);
+            let (mut grid_p, mut grid_s) = (Vec::new(), Vec::new());
+            for (patch, &cells) in patches.iter().zip(&plan) {
+                let side = walk::grid(patch, to_device, cells, &mut grid_p, &mut grid_s);
+                for i in (0..grid_p.len().saturating_sub(side)).filter(|i| (i + 1) % side != 0) {
+                    let at = |k: usize| grid_p.get(k).copied().zip(grid_s.get(k).copied());
+                    let (Some(a), Some(b), Some(c), Some(d)) =
+                        (at(i), at(i + 1), at(i + side), at(i + side + 1))
+                    else {
+                        continue;
+                    };
+                    f([a.0, b.0, c.0], [a.1, b.1, c.1])?;
+                    f([b.0, c.0, d.0], [b.1, c.1, d.1])?;
                 }
             }
         }

@@ -187,7 +187,7 @@ const MAX_RECORDS: usize = 1_000_000;
 /// Separate from [`MAX_RECORDS`] because subdivision multiplies: a modest
 /// patch count at a high zoom is where the product runs away, and the
 /// record ceiling cannot see the zoom.
-const MAX_TRIANGLES: usize = 4_000_000;
+pub(crate) const MAX_TRIANGLES: usize = 4_000_000;
 
 /// How far, in device pixels, a triangle's edge is pushed outward before
 /// the coverage test - pdfcer's own choice, and the fix for a defect that is
@@ -1915,24 +1915,6 @@ pub(crate) fn map(t: tiny_skia::Transform, p: [f32; 2]) -> [f32; 2] {
     let mut pt = tiny_skia::Point::from_xy(p[0], p[1]);
     t.map_point(&mut pt);
     [pt.x, pt.y]
-}
-
-/// The larger device-space side of a patch's control hull.
-///
-/// The **hull**, not the surface: a cubic Bézier lies inside the convex
-/// hull of its control points, so this bounds the patch without evaluating
-/// it, which is what makes it usable to *choose* the evaluation density.
-pub(crate) fn patch_device_extent(patch: &Patch, to_device: tiny_skia::Transform) -> f32 {
-    let mut lo = [f32::INFINITY; 2];
-    let mut hi = [f32::NEG_INFINITY; 2];
-    for col in &patch.p {
-        for pt in col {
-            let d = map(to_device, *pt);
-            lo = [lo[0].min(d[0]), lo[1].min(d[1])];
-            hi = [hi[0].max(d[0]), hi[1].max(d[1])];
-        }
-    }
-    (hi[0] - lo[0]).max(hi[1] - lo[1])
 }
 
 /// Scan-convert one triangle into the scratch, opaquely.

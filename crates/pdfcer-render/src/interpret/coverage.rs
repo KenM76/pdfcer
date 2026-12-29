@@ -11,6 +11,7 @@ use tiny_skia::{FillRule, Path, PathSegment, Rect, Transform};
 
 use super::Interpreter;
 use crate::canvas::Canvas;
+use crate::mesh::walk::MESH_COARSE_NOTE;
 use crate::page_budget::{
     BLENDED_PAINT_WEIGHT, Fidelity, HARD_COVERAGE_NOTE, MeshMeter, REDUCED_COVERAGE_NOTE, Refusal,
 };
@@ -115,18 +116,21 @@ impl<'a> Interpreter<'a> {
     }
 
     /// Meshes cut, and type 1 shadings sampled coarse or failing, so far.
-    fn cuts(&self) -> [usize; 3] {
-        let f = &self.budget.functions;
-        [self.budget.mesh_cuts(), f.coarse(), f.failed()]
+    fn cuts(&self) -> [usize; 4] {
+        let (b, f) = (&self.budget, &self.budget.functions);
+        [b.mesh_cuts(), f.coarse(), f.failed(), b.mesh_coarse()]
     }
 
     /// Note each mesh the meter stopped since `before` as truncated, and
-    /// each type 1 shading sampled coarser than device pixels as
-    /// approximated (ISO 32000-2 §8.7.4.4.1 permits the interpolation; the
-    /// note says it happened).
-    fn note_mesh_cuts(&mut self, before: [usize; 3]) {
-        let ([c0, c1, c2], [b0, b1, b2]) = (self.cuts(), before);
-        let [cut, coarse, failed] = [c0 - b0, c1 - b1, c2 - b2];
+    /// each type 1 shading sampled coarser than device pixels (ISO 32000-2
+    /// §8.7.4.4.1 permits the interpolation) or patch mesh subdivided
+    /// coarser to fit `MAX_TRIANGLES` as approximated.
+    fn note_mesh_cuts(&mut self, before: [usize; 4]) {
+        let (now, mut d) = (self.cuts(), [0; 4]);
+        for ((d, n), b) in d.iter_mut().zip(now).zip(before) {
+            *d = n - b;
+        }
+        let [cut, coarse, failed, mesh_coarse] = d;
         if cut > 0 {
             self.diag.content_truncated += cut;
             self.diag.note(Refusal::Coverage.note());
@@ -137,6 +141,10 @@ impl<'a> Interpreter<'a> {
         }
         if failed > 0 {
             self.diag.note(FUNCTION_FAILED_NOTE);
+        }
+        if mesh_coarse > 0 {
+            self.diag.content_approximated += mesh_coarse;
+            self.diag.note(MESH_COARSE_NOTE);
         }
     }
 
