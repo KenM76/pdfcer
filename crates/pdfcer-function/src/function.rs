@@ -162,6 +162,7 @@ use pdfcer_model::object::{Dict, Object, Stream};
 use pdfcer_model::view::DocumentView;
 
 mod breaks;
+mod cost;
 mod stitching_load;
 
 use std::cell::Cell;
@@ -4731,6 +4732,16 @@ mod tests {
             ],
             src.as_bytes(),
         )
+    }
+
+    /// `cost` counts every operator and literal of a type 4 program,
+    /// both branches of an `ifelse` included, since either may run.
+    #[test]
+    fn a_type_4_cost_bounds_both_branches() {
+        let f = load_ps("{ dup 0.5 gt { 1 add } { 2 mul 3 sub } ifelse }", 1, 1).unwrap();
+        // dup 0.5 gt, ifelse with branches of 2 and 4: 3 + 1 + 6.
+        assert_eq!(f.cost(), 10);
+        assert_eq!(load_ps("{ }", 1, 1).unwrap().cost(), 1);
     }
 
     /// Run `src` (1 input, `n` outputs) at `x`.

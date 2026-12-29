@@ -2333,9 +2333,9 @@ impl Shading {
         }
         // Type 1 has no 1-D parameter: its own grid painter.
         if matches!(self.geometry, Geometry::FunctionBased { .. }) {
-            let grid = self.grid.as_deref()?;
+            let (grid, work) = (self.grid.as_deref()?, meter.functions());
             return Some(function_based::paint(
-                self, grid, to_target, region, clip, alpha, pixmap,
+                self, grid, to_target, region, clip, alpha, pixmap, work,
             ));
         }
         let ramp = self.ramp.as_ref()?;

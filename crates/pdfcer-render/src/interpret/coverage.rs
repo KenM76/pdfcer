@@ -14,6 +14,7 @@ use crate::canvas::Canvas;
 use crate::page_budget::{
     BLENDED_PAINT_WEIGHT, Fidelity, HARD_COVERAGE_NOTE, MeshMeter, REDUCED_COVERAGE_NOTE, Refusal,
 };
+use crate::shading::function_based::{FUNCTION_COARSE_NOTE, FUNCTION_FAILED_NOTE};
 
 impl<'a> Interpreter<'a> {
     /// Charge a paint whose device-space bounds are `bounds` (`None`: the
@@ -85,7 +86,7 @@ impl<'a> Interpreter<'a> {
     /// The `sh` operator, with its mesh charged to the page's ceiling.
     pub(super) fn shading_operator(&mut self, op: &Operation<'_>, canvas: &mut Canvas<'_>) {
         let meter = self.mesh_meter(canvas);
-        let before = self.budget.mesh_cuts();
+        let before = self.cuts();
         self.shading_operator_metered(op, canvas, meter);
         self.note_mesh_cuts(before);
     }
@@ -102,7 +103,7 @@ impl<'a> Interpreter<'a> {
         canvas: &mut Canvas<'_>,
     ) -> bool {
         let meter = self.mesh_meter(canvas);
-        let before = self.budget.mesh_cuts();
+        let before = self.cuts();
         let painted = self.paint_with_pattern_metered((path, rule, ctm, stroking), canvas, meter);
         self.note_mesh_cuts(before);
         painted
@@ -113,12 +114,29 @@ impl<'a> Interpreter<'a> {
         MeshMeter::new(self.budget, pixels)
     }
 
-    /// Count each mesh the meter stopped since `before` as truncated.
-    fn note_mesh_cuts(&mut self, before: usize) {
-        let cut = self.budget.mesh_cuts() - before;
+    /// Meshes cut, and type 1 shadings sampled coarse or failing, so far.
+    fn cuts(&self) -> [usize; 3] {
+        let f = &self.budget.functions;
+        [self.budget.mesh_cuts(), f.coarse(), f.failed()]
+    }
+
+    /// Note each mesh the meter stopped since `before` as truncated, and
+    /// each type 1 shading sampled coarser than device pixels as
+    /// approximated (ISO 32000-2 §8.7.4.4.1 permits the interpolation; the
+    /// note says it happened).
+    fn note_mesh_cuts(&mut self, before: [usize; 3]) {
+        let ([c0, c1, c2], [b0, b1, b2]) = (self.cuts(), before);
+        let [cut, coarse, failed] = [c0 - b0, c1 - b1, c2 - b2];
         if cut > 0 {
             self.diag.content_truncated += cut;
             self.diag.note(Refusal::Coverage.note());
+        }
+        if coarse > 0 {
+            self.diag.content_approximated += coarse;
+            self.diag.note(FUNCTION_COARSE_NOTE);
+        }
+        if failed > 0 {
+            self.diag.note(FUNCTION_FAILED_NOTE);
         }
     }
 

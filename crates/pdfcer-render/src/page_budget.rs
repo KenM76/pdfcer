@@ -129,6 +129,8 @@ pub(crate) struct PageBudget {
     pub(crate) images: crate::image_memo::ImageMemo,
     /// Tiling-pattern cells rendered so far, shared the same way.
     pub(crate) tiles: crate::tile_memo::TileMemo,
+    /// Type 1 shading function work spent so far, shared the same way.
+    pub(crate) functions: crate::shading::function_based::FunctionWork,
 }
 
 /// Charges one mesh paint's triangles and patches against a
@@ -140,6 +142,11 @@ pub(crate) struct MeshMeter<'a> {
 }
 
 impl<'a> MeshMeter<'a> {
+    /// The render's type 1 shading function work.
+    pub(crate) fn functions(&self) -> &'a crate::shading::function_based::FunctionWork {
+        &self.budget.functions
+    }
+
     /// A meter for a paint onto a canvas of `canvas_pixels`.
     pub(crate) const fn new(budget: &'a PageBudget, canvas_pixels: u64) -> Self {
         Self {

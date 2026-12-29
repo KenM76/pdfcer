@@ -33,13 +33,14 @@ pub(crate) fn eval(
     frame: &Frame<'_>,
     op: &ShadingOp,
 ) -> Option<Result<Option<Evaluated>, GpuRefusal>> {
-    let grid = op.shading.grid.as_ref()?.gpu_terms();
+    let func = op.shading.grid.as_ref()?;
     let size = (frame.width, frame.height);
     let Some((to_target, rect)) =
         shading_op::eval_frame(op, frame.clips, size, (frame.x0, frame.y0))
     else {
         return Some(Ok(None));
     };
+    let grid = func.gpu_terms(to_target)?;
     let edges = area_edges(frame, op, rect);
     let texels = texels(&grid, (to_target, op.shading.bbox), rect, op.alpha);
     Some(edges.map(|e| Some((Arc::new(ShadePaint::Evaluated(texels)), e))))
