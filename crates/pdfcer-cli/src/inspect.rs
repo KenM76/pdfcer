@@ -347,12 +347,15 @@ pub(crate) const FONT_FILE_EXTENSIONS: [&str; 7] =
 /// `registered` is the count of faces (name→file registrations) added,
 /// `notes` are the human-readable skip/registration lines for stderr.
 /// When `font_dirs` is empty and no settings file adds folders, the
-/// environment is exactly [`pdfcer_render::FontEnvironment::bundled`] and
-/// both are empty — the deterministic default path is untouched (R19/R63).
+/// environment is [`pdfcer_render::FontEnvironment::bundled`] plus the CJK
+/// face loader ([`crate::cjk_fonts`], decision 240) and both are empty: only
+/// text in a non-embedded Chinese, Japanese or Korean font can then depend
+/// on the machine, and its notes say which face drew it.
 pub(crate) fn build_font_environment(
     font_dirs: &[PathBuf],
 ) -> (pdfcer_render::FontEnvironment, usize, Vec<String>) {
     let mut env = pdfcer_render::FontEnvironment::bundled();
+    crate::cjk_fonts::attach(&mut env);
     let mut registered = 0usize;
     let mut notes: Vec<String> = Vec::new();
 

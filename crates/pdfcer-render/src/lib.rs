@@ -280,8 +280,9 @@ pub use display_list::{
     display_list_budget, record_page,
 };
 pub use font::{
-    EdgeAntialiasing, FallbackKey, FontData, FontEnvironment, GlyphRaster, GlyphSource, InkProbe,
-    InkProbeSource, PageBackdrop, RenderOptions, RenderPolicy, SUPERSAMPLE_FACTOR, StrokeDisplay,
+    CidCollection, CjkFace, CjkLoader, EdgeAntialiasing, FallbackKey, FontData, FontEnvironment,
+    GlyphRaster, GlyphSource, InkProbe, InkProbeSource, PageBackdrop, RenderOptions, RenderPolicy,
+    SUPERSAMPLE_FACTOR, StrokeDisplay,
 };
 pub use interpret::{BlendSpaceFrom, Diagnostics};
 pub use invisible_text::InvisibleTextPaint;
