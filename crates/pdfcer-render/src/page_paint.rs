@@ -14,7 +14,9 @@ fn paint_page_content(
     canvas: &mut canvas::Canvas<'_>,
 ) -> Result<Diagnostics, RenderError> {
     Ok(if scope.paints_page_content() {
-        let mut content = pdfcer_model::content::ContentChunks::from_page(doc, page)?;
+        // Damaged content draws up to its damage (windows.rs discloses it).
+        let mut content =
+            pdfcer_model::content::ContentChunks::from_page(doc, page)?.keep_damaged_prefix();
         content.prime()?;
         let initial = gstate::GraphicsState::default_with_ctm64(base_ctm64);
         // §11.4.7 / §11.3.4 — THE PAGE'S BLENDING COLOUR SPACE, read

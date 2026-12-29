@@ -141,9 +141,9 @@ use crate::device_clip::{FitMask, FitPaint};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use pdfcer_model::object::ObjId;
 use pdfcer_model::page_tree::{Page, Rect as PageRect};
 use pdfcer_model::view::DocumentView;
+use pdfcer_model::{content::ContentChunks, object::ObjId};
 use tiny_skia::{FillRule, Mask, Path, Pixmap, Stroke, Transform};
 
 use crate::canvas::{Brush, BrushSpec, Canvas, LayerPaint};
@@ -1186,7 +1186,7 @@ fn record_impl(
             canvas.refuse(PoisonReason::ColorantBuffer);
         }
         let mut diagnostics = if scope.paints_page_content() {
-            let mut content = pdfcer_model::content::ContentChunks::from_page(doc, page)?;
+            let mut content = ContentChunks::from_page(doc, page)?.keep_damaged_prefix();
             content.prime()?;
             let initial = crate::gstate::GraphicsState::default_with_ctm(page_ctm);
             let mut diagnostics = crate::interpret::run_on(

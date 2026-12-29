@@ -127,6 +127,7 @@ mod dash_coverage;
 mod degenerate;
 mod empty_path;
 mod fill_stroke;
+mod implicit_bt;
 mod repeat;
 mod shading_record;
 mod soft_mask;
@@ -4134,13 +4135,10 @@ impl<'a> Interpreter<'a> {
         self.icc.get_srgb(src, 3, conv)
     }
 
-    /// Run `f` against the live [`TextObject`], or diagnose the §9.4.2
-    /// violation of using a positioning operator outside `BT`…`ET`.
+    /// Run `f` against the live [`TextObject`], opening one first when a
+    /// positioning operator appears outside `BT`…`ET` ([`implicit_bt::open`]).
     fn with_text_object(&mut self, f: impl FnOnce(&mut TextObject)) {
-        match self.text.as_mut() {
-            Some(t) => f(t),
-            None => self.diag.tolerated += 1,
-        }
+        f(implicit_bt::open(self));
     }
 
     /// `T*` — "the same effect as the code `0 −Tl Td`" (Table 108). The
@@ -4296,12 +4294,7 @@ impl<'a> Interpreter<'a> {
             self.diag.note(b"Tj(no font)");
             return;
         };
-        if self.text.is_none() {
-            // "The text-showing operators shall only appear within text
-            // objects" (§9.4.3).
-            self.diag.tolerated += 1;
-            return;
-        }
+        implicit_bt::open(self);
 
         // Type 3 leaves before the program parse: its `data` is empty
         // (§9.6.5), so the parse would misreport `UnusableProgram`.
@@ -4536,7 +4529,7 @@ impl<'a> Interpreter<'a> {
             self.diag.type3_glyphs_missing += 1;
             return;
         };
-        let mut content = ContentChunks::from_stream(&stream.dict, raw);
+        let mut content = ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix();
         if let Err(e) = content.prime() {
             self.diag.type3_glyphs_missing += 1;
             self.diag.note(match e {
@@ -8041,7 +8034,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        let mut primed = ContentChunks::from_stream(&stream.dict, raw);
+        let mut primed = ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix();
         if let Err(e) = primed.prime() {
             // A form whose content stream needs an unimplemented filter
             // is content pdfcer cannot show — same honesty posture as an
@@ -8057,9 +8050,9 @@ impl<'a> Interpreter<'a> {
         // second run reads the stream afresh.
         let mut primed = Some(primed);
         let mut content = || {
-            primed
-                .take()
-                .unwrap_or_else(|| ContentChunks::from_stream(&stream.dict, raw))
+            primed.take().unwrap_or_else(|| {
+                ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix()
+            })
         };
 
         // --- (a) save: work on a clone, never on `self.gs` ---

@@ -116,6 +116,23 @@ pub(crate) fn run_windows(
         ),
         None => {}
     }
+    disclose_damage(interp, &chunks);
+}
+
+/// Say where a [`ContentChunks::keep_damaged_prefix`] read stopped and what
+/// it read past: inferences, so disclosed as render notes.
+fn disclose_damage(interp: &mut Interpreter<'_>, chunks: &ContentChunks<'_>) {
+    if let Some(e) = chunks.damage() {
+        interp.diag.tolerated += 1;
+        let why = format!("ContentDamaged(drawn up to the damage, the rest left out: {e})");
+        interp.diag.note(why.as_bytes());
+    }
+    let skipped = chunks.keywords_skipped();
+    if skipped > 0 {
+        interp.diag.tolerated += skipped;
+        let why = format!("ArrayOperand({skipped} operator keyword(s) inside an array skipped)");
+        interp.diag.note(why.as_bytes());
+    }
 }
 
 fn note(interp: &mut Interpreter<'_>, why: &[u8]) {

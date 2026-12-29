@@ -11,7 +11,8 @@
 //!    sample count or by scanning for a filter EOD / a delimited `EI`.
 //! 1a. `ContentChunks` (the renderer's windowed reader) over the same
 //!    bytes raw and as a Flate stream: the window cut, the hold-back
-//!    margin and the later-error path.
+//!    margin and the later-error path, strict and with
+//!    `keep_damaged_prefix`.
 //! 2. `filters::decode_stream(dict, data)` with a stream dictionary
 //!    declaring `/Filter /FlateDecode` and
 //!    `/DecodeParms << /Predictor 12 /Columns 8 >>` — the zlib inflate
@@ -75,6 +76,13 @@ fuzz_target!(|data: &[u8]| {
         while let Ok(Some(window)) = chunks.next_chunk() {
             let _ = window.operations().count();
         }
+        // The renderer's damaged-prefix read: stops at damage, skips
+        // operators inside arrays, and must still terminate.
+        let mut chunks = ContentChunks::from_stream(dict, data).keep_damaged_prefix();
+        while let Ok(Some(window)) = chunks.next_chunk() {
+            let _ = window.operations().count();
+        }
+        let _ = (chunks.damage(), chunks.keywords_skipped());
     }
 
     // 2. FlateDecode + Predictor-12 (PNG Up) decode of the same bytes.
