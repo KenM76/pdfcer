@@ -320,6 +320,8 @@ mod pool {
         }
     }
 
+    /// Spawn up to `workers` threads over `jobs` jobs, give `consume` the
+    /// ordered results, and return what it returns; serial when none spawns.
     pub(super) fn run<R: Send, T>(
         workers: usize,
         jobs: usize,
