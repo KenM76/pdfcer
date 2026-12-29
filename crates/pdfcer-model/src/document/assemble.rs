@@ -406,6 +406,7 @@ impl Document {
         buf: Vec<u8>,
         header_override: Option<PdfVersion>,
         rec: recover::RecoveredXref,
+        credential: Credential<'_>,
     ) -> Result<Self, DocError> {
         let version = header_override.unwrap_or(rec.version);
         Self::assemble(
@@ -424,13 +425,9 @@ impl Document {
             // guess.
             crate::xref::HybridPartition::default(),
             Some(rec.report),
-            // The recovery path never carries a password: `recover` refuses an
-            // encrypted file outright (`RecoverError::Encrypted`), because
-            // rebuild-by-scan looks for `N G obj` headers in bytes that would
-            // be ciphertext. So a recovered document is never encrypted, and
-            // threading a password here would be dead weight that read as
-            // support.
-            Credential::Password(None),
+            // A recovered `/Encrypt` authenticates and decrypts exactly as on
+            // the strict path: object headers are plaintext (§7.6.1).
+            credential,
             LoadOptions::default(),
         )
     }

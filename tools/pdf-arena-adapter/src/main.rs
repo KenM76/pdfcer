@@ -185,12 +185,13 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
 fn disclose_load(doc: &Document) {
     if let Some(r) = doc.recovery() {
         eprintln!(
-            "pdfcer: load: note: cross-reference rebuilt by scan ({:?}): {} file-level object(s), {} from object streams, {} dropped, {} not examined (work limit)",
+            "pdfcer: load: note: cross-reference rebuilt by scan ({:?}): {} file-level object(s), {} from object streams, {} dropped, {} not examined (work limit), {} encrypted object stream(s) not searched",
             r.reason,
             r.file_level_objects,
             r.objstm_objects,
             r.objects_dropped.len(),
-            r.candidates_unexamined
+            r.candidates_unexamined,
+            r.objstm_encrypted_skipped
         );
     }
     let mut counts: Vec<(&str, usize)> = Vec::new();

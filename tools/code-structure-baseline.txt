@@ -38,7 +38,6 @@ file pdfcer-layers/src/layers.rs | 1882
 file pdfcer-model/src/crypto/standard.rs | 1439
 file pdfcer-model/src/page_tree.rs | 1237
 file pdfcer-model/src/parser.rs | 1004
-file pdfcer-model/src/recover.rs | 939
 file pdfcer-model/src/writer/content.rs | 811
 file pdfcer-model/src/writer/save.rs | 1611
 file pdfcer-model/src/xref.rs | 1368

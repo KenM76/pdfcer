@@ -29,9 +29,20 @@ fn disclose_repairs(file: &Path, report: &pdfcer_model::recover::RecoveryReport)
     }
     if report.candidates_unexamined > 0 {
         eprintln!(
-            "pdfcer: {}: NOTE: recovery stopped after parsing more than the file's size              justifies; {} scanned object header(s) later in the file were never examined,              so any objects they define (including newer revisions) are absent.",
+            "pdfcer: {}: NOTE: recovery stopped after parsing more than the file's size \
+             justifies; {} scanned object header(s) later in the file were never examined, \
+             so any objects they define (including newer revisions) are absent.",
             file.display(),
             report.candidates_unexamined
+        );
+    }
+    if report.objstm_encrypted_skipped > 0 {
+        eprintln!(
+            "pdfcer: {}: NOTE: the file is encrypted, so the {} object stream(s) found were \
+             not searched: their contents are ciphertext (ISO 32000-1 \u{a7}7.6.1) and a scan \
+             cannot list what they hold. Objects stored only in them are absent.",
+            file.display(),
+            report.objstm_encrypted_skipped
         );
     }
 }

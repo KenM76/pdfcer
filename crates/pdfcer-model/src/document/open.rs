@@ -218,19 +218,15 @@ impl Document {
                 // The strict path failed. Decision 013: attempt
                 // rebuild-by-scan recovery, but ONLY on the specific
                 // failure kinds that mean the cross-reference machinery is
-                // unparseable — never on the deliberate `/Encrypt`
-                // capability gap, and never on a future unknown kind
-                // (`recovery_reason_for` returns `None` for both).
+                // unparseable — never on a future unknown kind
+                // (`recovery_reason_for` returns `None`). A recovered
+                // `/Encrypt` is decrypted under the same credential.
                 Err(e) => match recover::recovery_reason_for(&e.kind) {
                     None => Err(DocError::Xref(e)),
                     Some(reason) => match recover::recover(&buf, reason) {
-                        Ok(rec) => Self::assemble_recovered(buf, Some(header_version), rec),
-                        // A broken-xref-AND-encrypted file fails clean for
-                        // the RIGHT reason (§7.6), not as a recovery error.
-                        Err(recover::RecoverError::Encrypted) => Err(DocError::Xref(XrefError {
-                            offset: 0,
-                            kind: XrefErrorKind::EncryptionUnsupported,
-                        })),
+                        Ok(rec) => {
+                            Self::assemble_recovered(buf, Some(header_version), rec, credential)
+                        }
                         Err(other) => Err(DocError::Recovery(other)),
                     },
                 },
@@ -243,7 +239,7 @@ impl Document {
             // ("not a PDF").
             Err(header_err) => match recover::recover(&buf, recover::RecoveryReason::MissingHeader)
             {
-                Ok(rec) => Self::assemble_recovered(buf, None, rec),
+                Ok(rec) => Self::assemble_recovered(buf, None, rec, credential),
                 Err(_) => Err(DocError::Header(header_err)),
             },
         }

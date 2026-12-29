@@ -89,11 +89,14 @@
 //! object. The trailer is normalized to just the semantic keys — §5.6's
 //! "never normalize" governs *clean passthrough*, and a recovered file's
 //! base was invalid, so emitting a fresh classic form is correct, not a
-//! violation (decision 013 §3.3.4). If `/Encrypt` is present recovery
-//! refuses ([`RecoverError::Encrypted`]) — the same §7.6 capability gap
-//! the clean path enforces, re-checked here so a broken-xref-**and**-
-//! encrypted file still fails for the right reason. If no `/Catalog` can
-//! be found by any route, recovery fails clean ([`RecoverError::NoCatalog`]).
+//! violation (decision 013 §3.3.4). An `/Encrypt` key is kept, and the
+//! document layer decrypts under it exactly as on the strict path: §7.6.1
+//! encrypts only strings and streams, so the `N G obj` headers, dictionary
+//! keys and `/Length` values the scan reads are plaintext. Object streams
+//! are the exception: their data is ciphertext, so an encrypted file's
+//! containers are counted ([`RecoveryReport::objstm_encrypted_skipped`])
+//! and not walked. If no `/Catalog` can be found by any route, recovery
+//! fails clean ([`RecoverError::NoCatalog`]).
 //!
 //! ## Absolute offsets subsume the offset-start case
 //!
@@ -120,14 +123,15 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 use crate::PdfVersion;
-use crate::lexer::{is_delimiter, is_regular, is_whitespace};
+use crate::lexer::{is_regular, is_whitespace};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::objstm::ObjectStream;
-use crate::parser::Parser;
 use crate::xref::{MAX_XREF_ENTRIES, XrefEntry, XrefErrorKind, XrefTable};
 
 mod confirm;
+mod trailer;
 use confirm::{ConfirmedCandidates, confirm_candidates};
+use trailer::recover_trailer;
 
 /// Why the strict load failed, carried into the [`RecoveryReport`] so the
 /// disclosure (R20) can name the originating cause.
@@ -300,6 +304,11 @@ pub struct RecoveryReport {
     /// defined later in the file, including newer revisions of kept ones,
     /// are absent.
     pub candidates_unexamined: usize,
+    /// `/Type /ObjStm` containers not walked because the recovered trailer
+    /// carries `/Encrypt`: their data is ciphertext (§7.6.1), so a plain
+    /// scan cannot list their members. Non-zero means any object stored
+    /// only in those containers is absent from the document.
+    pub objstm_encrypted_skipped: usize,
     /// Where the recovered trailer's keys came from.
     pub trailer_source: TrailerSource,
     /// Whether the `%PDF-` marker was not at byte 0 (offset-start /
@@ -344,11 +353,6 @@ pub enum RecoverError {
     /// refuses rather than return a rootless document.
     #[error("cross-reference recovery found no document catalog (/Type /Catalog)")]
     NoCatalog,
-    /// The recovered trailer carries `/Encrypt` (§7.6). pdfcer has no
-    /// security handler, so a broken-xref-**and**-encrypted file is
-    /// refused post-rebuild for the same reason the clean path refuses it.
-    #[error("recovered document is encrypted (\u{a7}7.6); recovery cannot proceed")]
-    Encrypted,
     /// The synthesized entries exceeded [`MAX_XREF_ENTRIES`] (R25 guard) —
     /// an `obj`-token-dense adversarial file stops here rather than
     /// allocating without bound.
@@ -373,11 +377,8 @@ pub enum RecoverError {
 /// This one function is the load-bearing trigger gate (decision 013
 /// §3.3.1): it simultaneously decides *whether* to recover and *why*.
 ///
-/// - `EncryptionUnsupported` returns `None`: encryption is a deliberate
-///   **named capability gap**, not damage. Scanning would still surface
-///   ciphertext, and recovery re-checks `/Encrypt` after rebuilding the
-///   trailer anyway — so refusing up front here is both correct and
-///   cheaper.
+/// - `EncryptionUnsupported` returns `None`: it names no damage (and the
+///   loader never raises it).
 /// - `XrefErrorKind` is `#[non_exhaustive]`, but this match lives in the
 ///   same crate, so it is **exhaustive without a wildcard**: adding a
 ///   cross-reference error kind in a future Pass forces the author to
@@ -433,8 +434,8 @@ struct Confirmed {
 /// # Errors
 ///
 /// [`RecoverError`] — every case a named fail-clean refusal (no objects, no
-/// catalog, encrypted, or the entry cap). A recovered document is returned
-/// only when a `/Catalog` is reachable and the file is not encrypted.
+/// catalog, the work bound, or the entry cap). A recovered document is
+/// returned only when a `/Catalog` is reachable.
 pub fn recover(buf: &[u8], reason: RecoveryReason) -> Result<RecoveredXref, RecoverError> {
     // Phase 1: locate + confirm every file-level `N G obj` object.
     let candidates = scan_object_headers(buf);
@@ -463,17 +464,20 @@ pub fn recover(buf: &[u8], reason: RecoveryReason) -> Result<RecoveredXref, Reco
         );
     }
 
+    // Trailer first: whether it carries `/Encrypt` decides phase 2.
+    let (mut trailer, trailer_source) = recover_trailer(buf, &confirmed)?;
+
     // Phase 2: walk recovered `/Type /ObjStm` containers for compressed
-    // members (type-2 entries).
-    let objstm_objects = recover_object_streams(buf, &confirmed, &mut entries)?;
+    // members (type-2 entries) — unless their data is ciphertext (§7.6.1).
+    let (objstm_objects, objstm_encrypted_skipped) = if trailer.contains_key(b"Encrypt") {
+        let containers = confirmed.values().filter(|c| is_object_stream(&c.value));
+        (0, containers.count())
+    } else {
+        (recover_object_streams(buf, &confirmed, &mut entries)?, 0)
+    };
 
     let highest_object_number = entries.keys().copied().max().unwrap_or(0);
 
-    // Trailer recovery + the §7.6 encryption re-check.
-    let (mut trailer, trailer_source) = recover_trailer(buf, &confirmed)?;
-    if trailer.contains_key(b"Encrypt") {
-        return Err(RecoverError::Encrypted);
-    }
     // Ensure `/Size` covers every recovered object. The document layer does
     // not re-run the §7.5.5 `/Size` filter on a synthesized table, but a
     // stale-low `/Size` would still mislead `next_object_number`/the
@@ -504,6 +508,7 @@ pub fn recover(buf: &[u8], reason: RecoveryReason) -> Result<RecoveredXref, Reco
             missing_endobj_recovered,
             objects_dropped,
             candidates_unexamined,
+            objstm_encrypted_skipped,
         },
     })
 }
@@ -643,170 +648,6 @@ fn recover_object_streams(
         }
     }
     Ok(added)
-}
-
-/// Recover the trailer dictionary and record where it came from.
-///
-/// Priority: the last `trailer` keyword → a recovered cross-reference
-/// stream's own dictionary → synthesis from a scanned `/Type /Catalog`.
-/// The result is normalized to the trailer-semantic keys only.
-///
-/// # Errors
-///
-/// [`RecoverError::NoCatalog`] if no `/Root`/`/Catalog` is reachable by any
-/// route.
-fn recover_trailer(
-    buf: &[u8],
-    confirmed: &HashMap<u32, Confirmed>,
-) -> Result<(Dict, TrailerSource), RecoverError> {
-    // 1. The last `trailer` keyword's dictionary (classic files).
-    if let Some(dict) = last_trailer_dict(buf)
-        && dict.get(b"Root").and_then(Object::as_reference).is_some()
-    {
-        return Ok((normalize_trailer(&dict), TrailerSource::TrailerKeyword));
-    }
-
-    // 2. A recovered cross-reference stream's own dictionary carries the
-    //    trailer keys (§7.5.8.1). Prefer one that actually has `/Root`.
-    if let Some(dict) = xref_stream_trailer_dict(confirmed) {
-        return Ok((normalize_trailer(dict), TrailerSource::XrefStreamDict));
-    }
-
-    // 3. Synthesize from a scanned catalog (file-level or compressed).
-    if let Some(root) = find_catalog_ref(buf, confirmed) {
-        let mut trailer = Dict::new();
-        trailer.insert(Name::from(b"Root"), Object::Reference(root));
-        // Preserve `/ID` and (for the refusal) `/Encrypt`, plus `/Info`,
-        // from any recovered xref-stream dictionary — needed for §7.6 key
-        // derivation continuity (R39) and honest metadata.
-        if let Some(src) = any_xref_or_trailer_dict(buf, confirmed) {
-            for key in [&b"ID"[..], b"Info", b"Encrypt"] {
-                if let Some(v) = src.get(key) {
-                    trailer.insert(Name::from(key), v.clone());
-                }
-            }
-        }
-        return Ok((trailer, TrailerSource::SynthesizedFromCatalog));
-    }
-
-    Err(RecoverError::NoCatalog)
-}
-
-/// Copy a source dictionary down to just the trailer-semantic keys
-/// (`/Root`, `/Size`, `/Info`, `/Encrypt`, `/ID`), dropping the physical
-/// cross-reference-stream keys (`/Type`, `/W`, `/Index`, `/Filter`,
-/// `/DecodeParms`, `/Length`, `/Prev`, `/XRefStm`).
-///
-/// A recovered file's base cross-reference was invalid, so §5.6's
-/// "never normalize" does not bind it — emitting a clean trailer is the
-/// correct, honest output (decision 013 §3.3.4).
-fn normalize_trailer(src: &Dict) -> Dict {
-    let mut out = Dict::new();
-    for key in [&b"Root"[..], b"Size", b"Info", b"Encrypt", b"ID"] {
-        if let Some(v) = src.get(key) {
-            out.insert(Name::from(key), v.clone());
-        }
-    }
-    out
-}
-
-/// Find the last `trailer` keyword at a token boundary and parse the
-/// dictionary that follows it.
-fn last_trailer_dict(buf: &[u8]) -> Option<Dict> {
-    const KW: &[u8] = b"trailer";
-    let mut found = None;
-    let mut from = 0usize;
-    while let Some(p) = find_bytes(buf, from, KW) {
-        from = p + KW.len();
-        let before_ok = p == 0
-            || buf
-                .get(p - 1)
-                .is_some_and(|&b| is_whitespace(b) || is_delimiter(b));
-        let after_ok = !buf.get(p + KW.len()).is_some_and(|&b| is_regular(b));
-        if before_ok && after_ok {
-            found = Some(p + KW.len());
-        }
-    }
-    match Parser::at(buf, found?).parse_object() {
-        Ok(Object::Dict(d)) => Some(d),
-        _ => None,
-    }
-}
-
-/// A recovered cross-reference **stream** object's own dictionary, if one
-/// carries `/Root` — the trailer for a pure xref-stream file whose stream
-/// data was unreadable but whose Table 17 dictionary parsed.
-fn xref_stream_trailer_dict(confirmed: &HashMap<u32, Confirmed>) -> Option<&Dict> {
-    // Deterministic: highest object number wins (the newest xref stream).
-    let mut candidates: Vec<&Confirmed> = confirmed
-        .values()
-        .filter(|c| {
-            dict_of(&c.value).is_some_and(|d| {
-                d.get(b"Type").and_then(Object::as_name).map(Name::as_bytes) == Some(b"XRef")
-                    && d.get(b"Root").and_then(Object::as_reference).is_some()
-            })
-        })
-        .collect();
-    candidates.sort_by_key(|c| c.id.num);
-    candidates.last().and_then(|c| dict_of(&c.value))
-}
-
-/// Any recovered cross-reference-stream (or the parsed trailer) dictionary,
-/// as a donor for `/ID`/`/Info`/`/Encrypt` during synthesis.
-fn any_xref_or_trailer_dict<'a>(
-    buf: &'a [u8],
-    confirmed: &'a HashMap<u32, Confirmed>,
-) -> Option<Dict> {
-    if let Some(d) = confirmed.values().find_map(|c| {
-        dict_of(&c.value).filter(|d| {
-            d.get(b"Type").and_then(Object::as_name).map(Name::as_bytes) == Some(b"XRef")
-        })
-    }) {
-        return Some(d.clone());
-    }
-    last_trailer_dict(buf)
-}
-
-/// Find a document catalog by any route: a scanned file-level object, else
-/// a compressed member of a recovered object stream.
-fn find_catalog_ref(buf: &[u8], confirmed: &HashMap<u32, Confirmed>) -> Option<ObjId> {
-    // File-level: highest object number wins (deterministic).
-    let mut file_level: Vec<&Confirmed> = confirmed
-        .values()
-        .filter(|c| is_catalog(&c.value))
-        .collect();
-    file_level.sort_by_key(|c| c.id.num);
-    if let Some(c) = file_level.last() {
-        return Some(c.id);
-    }
-
-    // Compressed: scan object-stream members (§7.5.7 permits the catalog in
-    // an object stream except in linearized files).
-    let mut containers: Vec<&Confirmed> = confirmed
-        .values()
-        .filter(|c| is_object_stream(&c.value))
-        .collect();
-    containers.sort_by_key(|c| c.id.num);
-    for container in containers {
-        let Object::Stream(stream) = &container.value else {
-            continue;
-        };
-        let Some(raw) = stream.data_span.slice(buf) else {
-            continue;
-        };
-        let Ok(objstm) = ObjectStream::parse(&stream.dict, raw) else {
-            continue;
-        };
-        for index in 0..objstm.len() {
-            if let Ok((num, value)) = objstm.object_at(index)
-                && is_catalog(&value)
-            {
-                // Compressed objects are generation 0 (§7.5.7).
-                return Some(ObjId::new(num, 0));
-            }
-        }
-    }
-    None
 }
 
 /// Raise `/Size` to at least `highest + 1`, never lowering it (Table 15:
@@ -1184,16 +1025,61 @@ mod tests {
         );
     }
 
-    /// A recovered `/Encrypt` trailer refuses post-rebuild (the §7.6
-    /// capability gap re-checked after recovery).
+    /// An object stream holding one member, unfiltered: `<num> 0 <value>`.
+    fn objstm(container: u32, member: u32, value: &[u8]) -> Vec<u8> {
+        let head = format!("{member} 0 ");
+        let mut data = head.clone().into_bytes();
+        data.extend_from_slice(value);
+        let mut out = format!(
+            "{container} 0 obj\n<< /Type /ObjStm /N 1 /First {} /Length {} >>\nstream\n",
+            head.len(),
+            data.len()
+        )
+        .into_bytes();
+        out.extend_from_slice(&data);
+        out.extend_from_slice(b"\nendstream\nendobj\n");
+        out
+    }
+
+    /// A recovered `/Encrypt` trailer is kept for the document layer to
+    /// decrypt under, and the object streams (ciphertext, §7.6.1) are
+    /// counted rather than walked; the same file without `/Encrypt` walks
+    /// them.
     #[test]
-    fn recover_encrypted_refuses() {
+    fn an_encrypted_trailer_is_kept_and_its_object_streams_are_counted_not_walked() {
+        let mut body: Vec<u8> = b"%PDF-1.7\n".to_vec();
+        body.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        body.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n");
+        body.extend_from_slice(&objstm(3, 7, b"<< /Member true >>"));
+        let with = |trailer: &[u8]| [&body[..], trailer].concat();
+
+        let enc = with(b"trailer\n<< /Root 1 0 R /Encrypt 9 0 R /Size 3 >>\n");
+        let rec = recover(&enc, RecoveryReason::StartxrefNotFound).expect("recovers");
+        assert_eq!(
+            rec.trailer.get(b"Encrypt"),
+            Some(&Object::Reference(ObjId::new(9, 0)))
+        );
+        assert_eq!(rec.report.objstm_encrypted_skipped, 1);
+        assert_eq!(rec.report.objstm_objects, 0);
+        assert!(rec.table.get(7).is_none(), "no member read from ciphertext");
+
+        let plain = with(b"trailer\n<< /Root 1 0 R /Size 3 >>\n");
+        let rec = recover(&plain, RecoveryReason::StartxrefNotFound).expect("recovers");
+        assert_eq!(rec.report.objstm_encrypted_skipped, 0);
+        assert_eq!(rec.report.objstm_objects, 1);
+    }
+
+    /// With no trailer to read, an encrypted file's catalog is looked for at
+    /// file level only: a "catalog" decoded from an object stream would be
+    /// parsed from ciphertext.
+    #[test]
+    fn a_synthesized_encrypted_trailer_takes_no_catalog_from_an_object_stream() {
         let mut buf: Vec<u8> = b"%PDF-1.7\n".to_vec();
-        buf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-        buf.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n");
-        // A `trailer` keyword carrying /Root AND /Encrypt.
-        buf.extend_from_slice(b"trailer\n<< /Root 1 0 R /Encrypt 9 0 R /Size 3 >>\n");
+        buf.extend_from_slice(
+            b"5 0 obj\n<< /Type /XRef /Encrypt 9 0 R /ID [<00> <00>] /Size 9 /W [1 1 1] /Length 0 >>\nstream\n\nendstream\nendobj\n",
+        );
+        buf.extend_from_slice(&objstm(3, 1, b"<< /Type /Catalog /Pages 2 0 R >>"));
         let err = recover(&buf, RecoveryReason::StartxrefNotFound).unwrap_err();
-        assert_eq!(err, RecoverError::Encrypted);
+        assert_eq!(err, RecoverError::NoCatalog);
     }
 }

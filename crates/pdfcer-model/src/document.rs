@@ -88,7 +88,7 @@ use crate::objstm::{ObjStmError, ObjectStream};
 use crate::parser::{ParseError, Parser, StreamLengthPolicy, TerminatorPolicy};
 use crate::recover::{self, RecoveryReport};
 use crate::view::DocumentView;
-use crate::xref::{self, SectionShape, XrefEntry, XrefError, XrefErrorKind, XrefTable};
+use crate::xref::{self, SectionShape, XrefEntry, XrefError, XrefTable};
 
 mod encryption_refusal;
 use crate::{PdfError, PdfVersion};
@@ -194,9 +194,8 @@ pub enum DocError {
     /// The `%PDF-` header probe failed — not a PDF.
     #[error(transparent)]
     Header(PdfError),
-    /// The cross-reference machinery failed — a damaged/unreadable
-    /// xref chain, or the deliberate `/Encrypt` capability-gap refusal
-    /// (`XrefErrorKind::EncryptionUnsupported`).
+    /// The cross-reference machinery failed — a damaged/unreadable xref
+    /// chain that recovery does not handle.
     #[error(transparent)]
     Xref(#[from] XrefError),
     /// An indirect object at an xref-declared offset failed to parse.
@@ -271,12 +270,9 @@ pub enum DocError {
     /// Cross-reference **recovery** (decision 013) was attempted after the
     /// strict load failed, but could not produce a document — no
     /// confirmable objects, no `/Catalog`, or the entry cap. A named
-    /// fail-clean refusal, never a partial/garbage document. (An encrypted
-    /// recovered file is refused as [`XrefErrorKind::EncryptionUnsupported`]
-    /// via [`DocError::Xref`] instead, matching the clean-path capability
-    /// gap.)
-    ///
-    /// [`XrefErrorKind::EncryptionUnsupported`]: crate::xref::XrefErrorKind::EncryptionUnsupported
+    /// fail-clean refusal, never a partial/garbage document. An encrypted
+    /// recovered file is authenticated and decrypted as on the strict path,
+    /// so it fails with the same password and encryption variants.
     #[error("cross-reference recovery failed: {0}")]
     Recovery(#[from] crate::recover::RecoverError),
 }
