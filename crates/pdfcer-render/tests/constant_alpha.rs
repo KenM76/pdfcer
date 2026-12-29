@@ -269,3 +269,52 @@ fn uppercase_ca_does_not_fade_an_image() {
     let stroke_only = centre(&render(image_page("<< /CA 0.5 >>", IMAGE_OVER_BLUE, false)));
     assert_eq!(stroke_only, (255, 0, 0));
 }
+
+/// A page that sets `/GS0` to `gs_dict` and then paints a form XObject
+/// stroking a thick blue line, with or without a transparency `/Group`.
+fn group_page(gs_dict: &str, grouped: bool) -> Vec<u8> {
+    let content = "/GS0 gs /Fm Do\n";
+    let form = "0 0 1 RG 20 w 0 30 m 60 30 l S\n";
+    let group = if grouped {
+        "/Group << /S /Transparency >>"
+    } else {
+        ""
+    };
+    build(&[
+        (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+        (
+            2,
+            &format!(
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 60 60] \
+                 /Resources << /ExtGState << /GS0 {gs_dict} >> /XObject << /Fm 5 0 R >> >> >>"
+            ),
+        ),
+        (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>"),
+        (
+            4,
+            &format!(
+                "<< /Length {} >>\nstream\n{content}endstream",
+                content.len()
+            ),
+        ),
+        (
+            5,
+            &format!(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 60 60] {group} /Length {} >>\n\
+                 stream\n{form}endstream",
+                form.len()
+            ),
+        ),
+    ])
+}
+
+#[test]
+fn a_transparency_group_strokes_opaque_under_an_outer_stroke_alpha() {
+    // §11.6.6: the group's contents start with both alpha constants at
+    // 1.0, and only `/ca` is applied to the group's result (§11.6.4.4).
+    let grouped = centre(&render(group_page("<< /CA 0.128 /ca 1 >>", true)));
+    assert_eq!(grouped, (0, 0, 255));
+    // Control: an ordinary form is not a group, so its stroke keeps `/CA`.
+    let plain = centre(&render(group_page("<< /CA 0.128 /ca 1 >>", false)));
+    assert!(plain.0 > 200, "{plain:?}");
+}
