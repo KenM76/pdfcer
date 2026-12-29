@@ -41,15 +41,11 @@ pub(super) fn parse_type5(
 ) -> Result<Lattice, MeshRefusal> {
     let record_bits = p.vertex_bits(false);
     let stride = record_bits.div_ceil(8) * 8;
-    let records = if stride == 0 {
-        0
-    } else {
-        r.remaining() / stride
-    };
+    let records = r.remaining().checked_div(stride).unwrap_or(0);
     let rows = records / k;
     let step = (records > MAX_RECORDS).then(|| step_for(rows, k));
     let s = step.unwrap_or(1);
-    let wanted = |i: usize, n: usize| i % s == 0 || i + 1 == n;
+    let wanted = |i: usize, n: usize| i.is_multiple_of(s) || i + 1 == n;
     let cols = (0..k).filter(|&j| wanted(j, k)).count();
 
     let mut comps = Vec::new();
@@ -115,7 +111,7 @@ const fn kept(n: usize, s: usize) -> usize {
     if n == 0 {
         0
     } else {
-        (n - 1) / s + 1 + ((n - 1) % s != 0) as usize
+        (n - 1) / s + 1 + !(n - 1).is_multiple_of(s) as usize
     }
 }
 
