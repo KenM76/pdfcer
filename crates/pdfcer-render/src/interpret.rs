@@ -127,6 +127,7 @@ mod dash_coverage;
 mod degenerate;
 mod empty_path;
 mod fill_stroke;
+mod font_select;
 mod implicit_bt;
 mod repeat;
 mod shading_record;
@@ -3285,7 +3286,7 @@ struct Interpreter<'a> {
     /// Scoped to ONE content stream, never shared with a nested form
     /// XObject: the key is a resource *name*, and names are scoped to
     /// the resource dictionary they came from (module docs).
-    font_cache: HashMap<Vec<u8>, Option<Arc<LoadedFont>>>,
+    font_cache: font_select::FontCache,
     /// How many form XObjects deep this interpreter is (0 = the page's
     /// own content stream). Bounded by [`MAX_XOBJECT_DEPTH`].
     depth: usize,
@@ -4148,108 +4149,6 @@ impl<'a> Interpreter<'a> {
         self.with_text_object(|t| t.next_line_offset(0.0, -f64::from(leading)));
     }
 
-    /// `Tf` — "`font` shall be the name of a font resource in the
-    /// `Font` subdictionary of the current resource dictionary; `size`
-    /// shall be a number representing a scale factor" (Table 105).
-    ///
-    /// A name that resolves to no font resource leaves `Tf` unset:
-    /// §9.3 gives the font no initial value, so the honest behavior is
-    /// to skip the text and diagnose, never to quietly pick a face.
-    fn select_font(&mut self, op: &Operation<'_>, canvas: &mut Canvas<'_>) {
-        let mut name: Option<Vec<u8>> = None;
-        let mut size: Option<f32> = None;
-        for tok in op.operands {
-            if let ContentTokenKind::Operand(o) = &tok.kind {
-                match o {
-                    Object::Name(n) => name = Some(n.as_bytes().to_vec()),
-                    other => {
-                        if let Some(v) = other.as_number() {
-                            size = Some(v as f32);
-                        }
-                    }
-                }
-            }
-        }
-        let (Some(name), Some(size)) = (name, size) else {
-            self.diag.tolerated += 1;
-            return;
-        };
-        self.gs.current.text.font_size = size;
-        self.gs.current.text.font = self.load_font(&name);
-        // An export keeping text (G033) needs what each code MEANS, which
-        // is extraction's §9.10.2 ladder rather than anything rendering
-        // resolves. Registered once per loaded font.
-        if canvas.keeps_text()
-            && let Some(font) = self.gs.current.text.font.clone()
-            && canvas.text_font_unicode(&font).is_none()
-        {
-            let unicode = self
-                .doc
-                .named_resource(self.resources, ResourceCategory::Font, &name[..])
-                .and_then(Object::as_dict)
-                .map(|d| Arc::new(pdfcer_text::text_extract::ExtractFont::resolve(self.doc, d)));
-            canvas.register_text_font(&font, unicode);
-        }
-    }
-
-    /// Resolve a `/Font` resource name to a [`LoadedFont`], memoized
-    /// (see [`Interpreter::font_cache`]). Every failure mode is counted
-    /// exactly once per distinct resource name.
-    fn load_font(&mut self, name: &[u8]) -> Option<Arc<LoadedFont>> {
-        if let Some(hit) = self.font_cache.get(name) {
-            return hit.clone();
-        }
-        let dict = self
-            .doc
-            .named_resource(self.resources, ResourceCategory::Font, name)
-            .and_then(Object::as_dict);
-
-        let loaded = match dict {
-            None => {
-                // §7.8.3: the resource is simply not there. Not a font
-                // problem — a structural one.
-                self.diag.tolerated += 1;
-                self.diag.note(b"Tf(missing resource)");
-                None
-            }
-            Some(d) => match crate::font_memo::load(self.doc, d, self.fonts) {
-                Ok(font) => {
-                    // R63: name the substitute in the bucket matching its
-                    // trust level — bundled and supplied are disclosed
-                    // separately, never conflated. Embedded fonts name
-                    // nothing (the document's own program is exact).
-                    let list = match font.source {
-                        crate::font::GlyphSource::Bundled => Some(&mut self.diag.substituted_fonts),
-                        crate::font::GlyphSource::Supplied => Some(&mut self.diag.supplied_fonts),
-                        crate::font::GlyphSource::Embedded => None,
-                    };
-                    if let Some(list) = list
-                        && list.len() < 32
-                        && !list.contains(&font.base_font)
-                    {
-                        list.push(font.base_font.clone());
-                    }
-                    Some(font)
-                }
-                Err(reason) => {
-                    // The whole font is out of this Pass's scope: its
-                    // text is skipped, never approximated. The lump
-                    // counter AND its by-reason bucket both advance (R20)
-                    // so a batch report can say *why*, not just *that*.
-                    self.diag.fonts_unsupported += 1;
-                    *self
-                        .diag
-                        .fonts_unsupported_by_reason
-                        .entry(reason.reason_key())
-                        .or_insert(0) += 1;
-                    None
-                }
-            },
-        };
-        self.font_cache.insert(name.to_vec(), loaded.clone());
-        loaded
-    }
-
     /// `TJ` — "each element of `array` shall be either a string or a
     /// number. If a string, show it. If a number, adjust the text
     /// position by that amount" (Table 109).
@@ -4965,7 +4864,7 @@ impl<'a> Interpreter<'a> {
 
     /// `gs` — apply an ExtGState by name from the resource dictionary
     /// (Table 58; the honored subset per the RAG's triage: LW, LC, LJ,
-    /// ML, D; everything else recognized-and-deferred).
+    /// ML, D, Font; everything else recognized-and-deferred).
     fn apply_ext_gstate(&mut self, op: &Operation<'_>, canvas: &mut Canvas<'_>) {
         let name = op.operands.iter().rev().find_map(|t| match &t.kind {
             ContentTokenKind::Operand(Object::Name(n)) => Some(n.as_bytes()),
@@ -5004,20 +4903,8 @@ impl<'a> Interpreter<'a> {
         if let Some(v) = ext.get(b"LW").and_then(Object::as_number) {
             self.gs.current.line_width = (v as f32).max(0.0);
         }
-        if let Some(v) = ext.get(b"LC").and_then(Object::as_int) {
-            self.gs.current.line_cap = match v {
-                1 => LineCap::Round,
-                2 => LineCap::Square,
-                _ => LineCap::Butt,
-            };
-        }
-        if let Some(v) = ext.get(b"LJ").and_then(Object::as_int) {
-            self.gs.current.line_join = match v {
-                1 => LineJoin::Round,
-                2 => LineJoin::Bevel,
-                _ => LineJoin::Miter,
-            };
-        }
+        font_select::apply_cap_and_join(&mut self.gs.current, ext);
+        self.apply_gs_font(ext, canvas);
         if let Some(v) = ext.get(b"ML").and_then(Object::as_number) {
             self.gs.current.miter_limit = v as f32;
         }

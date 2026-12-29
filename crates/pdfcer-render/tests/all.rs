@@ -34,6 +34,7 @@ mod embed_font_roundtrip;
 mod export_image;
 mod export_svg;
 mod export_svg_keep_text;
+mod ext_gstate_font;
 mod ext_gstate_indirect;
 mod external_tools;
 mod fallback_font;
