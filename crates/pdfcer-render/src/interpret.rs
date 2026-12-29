@@ -2112,8 +2112,6 @@ polarity unverifiable (decision 006 R30)",
         self.xobject_depth_overflows += other.xobject_depth_overflows;
         self.content_truncated += other.content_truncated;
         self.content_approximated += other.content_approximated;
-        self.type3_glyph_procs_run += other.type3_glyph_procs_run;
-        self.type3_glyphs_missing += other.type3_glyphs_missing;
         self.type3_colors_ignored += other.type3_colors_ignored;
         // Annotation counters are page-level, so `other` contributes zero
         // here; merged anyway so a counter is never silently dropped.
@@ -2163,6 +2161,8 @@ polarity unverifiable (decision 006 R30)",
     fn merge_glyphs(&mut self, other: &Self) {
         self.glyphs_notdef += other.glyphs_notdef;
         self.glyphs_missing_from_substitute += other.glyphs_missing_from_substitute;
+        self.type3_glyph_procs_run += other.type3_glyph_procs_run;
+        self.type3_glyphs_missing += other.type3_glyphs_missing;
         self.glyphs_substituted += other.glyphs_substituted;
         self.glyphs_supplied += other.glyphs_supplied;
     }
