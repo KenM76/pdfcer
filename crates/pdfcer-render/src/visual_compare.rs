@@ -11,6 +11,7 @@ use pdfcer_model::page_tree::{Page, PageTreeError, Rect};
 use pdfcer_model::source::ObjectSource;
 use tiny_skia::Point;
 
+use crate::parallel::in_order;
 use crate::visual_diff::view;
 use crate::visual_match::{self, Pairing};
 use crate::{ChangedRegion, RenderError, RenderOptions, page_device_geometry, render_page_with};
@@ -46,6 +47,10 @@ pub struct VisualCompareOptions {
     pub mapping: Option<Vec<(usize, usize)>>,
     /// Options for every render.
     pub render: RenderOptions,
+    /// Threads the pages are rendered on, as [`crate::parallel::in_order`]
+    /// reads it: `1` (the default) is serial, `0` every core. The report is
+    /// the same at every value.
+    pub threads: usize,
 }
 
 impl Default for VisualCompareOptions {
@@ -59,6 +64,7 @@ impl Default for VisualCompareOptions {
             pages: (None, None),
             mapping: None,
             render: RenderOptions::default(),
+            threads: 1,
         }
     }
 }
@@ -96,6 +102,13 @@ impl VisualCompareOptions {
     #[must_use]
     pub fn with_match_threshold(mut self, similarity: f64) -> Self {
         self.match_threshold = similarity;
+        self
+    }
+
+    /// Set [`Self::threads`].
+    #[must_use]
+    pub fn with_threads(mut self, threads: usize) -> Self {
+        self.threads = threads;
         self
     }
 
@@ -261,18 +274,23 @@ pub fn visual_compare(
     let pairings = match &options.mapping {
         Some(map) => mapped(map, &ro, &rn, po.len(), pn.len())?,
         None => {
-            let so = signatures(old, &po, &ro, &options.render, "old")?;
-            let sn = signatures(new, &pn, &rn, &options.render, "new")?;
+            let so = signatures(old, &po, &ro, options, "old")?;
+            let sn = signatures(new, &pn, &rn, options, "new")?;
             visual_match::align(&so, &sn, options.match_threshold)
                 .into_iter()
                 .map(|p| translate(p, &ro, &rn))
                 .collect()
         }
     };
-    let pairs = pairings
-        .into_iter()
-        .map(|(o, n, how, sim)| compare_pair(old, new, &po, &pn, (o, n), how, sim, options))
-        .collect();
+    let pairs = in_order(
+        options.threads,
+        pairings.len(),
+        |i| {
+            let (o, n, how, sim) = *pairings.get(i)?;
+            Some(compare_pair(old, new, &po, &pn, (o, n), how, sim, options))
+        },
+        |pairs| pairs.flatten().collect(),
+    );
     Ok(VisualCompareReport {
         pairs,
         scale: options.scale,
@@ -307,25 +325,29 @@ fn signatures(
     doc: &Document,
     pages: &[Page],
     read: &[usize],
-    render: &RenderOptions,
+    options: &VisualCompareOptions,
     side: &'static str,
 ) -> Result<Vec<visual_match::Signature>, VisualCompareError> {
-    read.iter()
-        .map(|&index| {
-            let page = pages.get(index).ok_or(VisualCompareError::NoSuchPage {
+    let one = |index: usize| {
+        let page = pages.get(index).ok_or(VisualCompareError::NoSuchPage {
+            side,
+            index,
+            count: pages.len(),
+        })?;
+        visual_match::signature(doc, page, &options.render).map_err(|source| {
+            VisualCompareError::Signature {
                 side,
                 index,
-                count: pages.len(),
-            })?;
-            visual_match::signature(doc, page, render).map_err(|source| {
-                VisualCompareError::Signature {
-                    side,
-                    index,
-                    source,
-                }
-            })
+                source,
+            }
         })
-        .collect()
+    };
+    in_order(
+        options.threads,
+        read.len(),
+        |i| read.get(i).map(|&index| one(index)),
+        |signatures| signatures.flatten().collect(),
+    )
 }
 
 /// A pairing over the read lists, as document page indices.

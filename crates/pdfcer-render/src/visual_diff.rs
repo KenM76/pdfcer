@@ -25,6 +25,10 @@ pub struct VisualDiffOptions {
     pub threshold: u8,
     /// Options for both renders. Default: [`RenderOptions::default`].
     pub render: RenderOptions,
+    /// Threads the pages are rendered on, as [`crate::parallel::in_order`]
+    /// reads it: `1` (the default) is serial, `0` every core. The result is
+    /// the same at every value.
+    pub threads: usize,
 }
 
 impl Default for VisualDiffOptions {
@@ -33,6 +37,7 @@ impl Default for VisualDiffOptions {
             scale: 1.0,
             threshold: 8,
             render: RenderOptions::default(),
+            threads: 1,
         }
     }
 }
@@ -49,6 +54,13 @@ impl VisualDiffOptions {
     #[must_use]
     pub fn with_threshold(mut self, threshold: u8) -> Self {
         self.threshold = threshold;
+        self
+    }
+
+    /// Set [`Self::threads`].
+    #[must_use]
+    pub fn with_threads(mut self, threads: usize) -> Self {
+        self.threads = threads;
         self
     }
 }
@@ -100,21 +112,25 @@ pub fn visual_diff(
         render_page_with(doc, page, options.scale, &options.render)
             .map_err(|source| VisualDiffError::Render { side, source })
     };
-    Ok((0..a.len().max(b.len()))
-        .map(|i| {
-            let pa = a
-                .get(i)
-                .ok_or(VisualDiffError::MissingPage { side: "before" })?;
-            let pb = b
-                .get(i)
-                .ok_or(VisualDiffError::MissingPage { side: "after" })?;
-            diff_rendered(
-                &render(before, pa, "before")?,
-                &render(after, pb, "after")?,
-                options.threshold,
-            )
-        })
-        .collect())
+    let one = |i: usize| {
+        let pa = a
+            .get(i)
+            .ok_or(VisualDiffError::MissingPage { side: "before" })?;
+        let pb = b
+            .get(i)
+            .ok_or(VisualDiffError::MissingPage { side: "after" })?;
+        diff_rendered(
+            &render(before, pa, "before")?,
+            &render(after, pb, "after")?,
+            options.threshold,
+        )
+    };
+    Ok(crate::parallel::in_order(
+        options.threads,
+        a.len().max(b.len()),
+        one,
+        |pages| pages.collect(),
+    ))
 }
 
 /// Compare two renders of the same page.

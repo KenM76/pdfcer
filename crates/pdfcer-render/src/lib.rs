@@ -221,6 +221,7 @@ mod miter_tip;
 pub mod overprint;
 mod overprint_preview;
 pub mod page_budget;
+pub mod parallel;
 mod page_overprint;
 pub mod plates;
 mod print_face;
