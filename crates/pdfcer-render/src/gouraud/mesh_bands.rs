@@ -210,6 +210,7 @@ mod tests {
             records: 3,
             truncated: false,
             rows_inferred: None,
+            decimated: None,
             colorants: MeshColorants::None,
         }
     }

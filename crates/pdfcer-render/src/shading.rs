@@ -1131,18 +1131,7 @@ impl Shading {
             };
             match outcome {
                 Ok(m) => {
-                    diag.mesh_records += m.records;
-                    if m.truncated {
-                        diag.mesh_truncated += 1;
-                        diag.note(
-                            "mesh shading stream ended part-way through a record; the complete records were painted and the remainder discarded",
-                        );
-                    }
-                    if let Some(rows) = m.rows_inferred {
-                        diag.note(&format!(
-                            "type 5 mesh row count is not in the dictionary and was inferred from the stream length: {rows} row(s)"
-                        ));
-                    }
+                    diag.note_mesh(&m);
                     Some(Arc::new(m))
                 }
                 Err(reason) => {
@@ -1580,6 +1569,13 @@ impl ShadingDiagnostics {
         if self.notes.len() < MAX_NOTES && !self.notes.iter().any(|s| s == reason) {
             self.notes.push(reason.to_owned());
         }
+    }
+
+    /// Count a parsed mesh and carry its notes.
+    fn note_mesh(&mut self, m: &crate::mesh::Mesh) {
+        self.mesh_records += m.records;
+        self.mesh_truncated += usize::from(m.truncated);
+        m.notes().iter().for_each(|n| self.note(n));
     }
 
     /// Record a successfully classified geometry in the per-type census.

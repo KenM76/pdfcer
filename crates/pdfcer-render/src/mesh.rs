@@ -169,6 +169,7 @@ use crate::gstate::Rgb;
 use crate::page_budget::MeshMeter;
 use crate::shading::ColorRamp;
 
+mod lattice;
 pub(crate) mod walk;
 
 /// Ceiling on records (vertices or patches) decoded from one mesh stream.
@@ -596,6 +597,10 @@ pub struct Mesh {
     /// carry and which is therefore **inferred** from the stream length
     /// (`MSH21`). `None` for every other type.
     pub rows_inferred: Option<usize>,
+    /// For type 5 only: `Some(s)` when the lattice had more than
+    /// `MAX_RECORDS` vertices and only every `s`-th row and column, and the
+    /// last of each, were kept, so the whole lattice is drawn coarser.
+    pub decimated: Option<usize>,
     /// Whether this mesh's colour can reach a compositor **as ink**, and
     /// where that ink lives. Decided once, at parse — see
     /// [`MeshColorants`].
@@ -603,6 +608,22 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// The shading notes that disclose what this parse discarded, inferred
+    /// or coarsened.
+    pub(crate) fn notes(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.truncated {
+            out.push("mesh shading stream ended part-way through a record; the complete records were painted and the remainder discarded".to_owned());
+        }
+        if let Some(rows) = self.rows_inferred {
+            out.push(format!("type 5 mesh row count is not in the dictionary and was inferred from the stream length: {rows} row(s)"));
+        }
+        if let Some(step) = self.decimated {
+            out.push(format!("type 5 mesh lattice is past the vertex ceiling; every {step}th row and column (and the last) were drawn, so the whole lattice is shown coarser"));
+        }
+        out
+    }
+
     /// How many triangles this mesh contributes, without subdividing.
     ///
     /// Used only for disclosure and for the ceiling check; a patch mesh's
@@ -673,6 +694,11 @@ impl<'a> BitReader<'a> {
     /// zero — a writer may put anything there and a reader may not check.
     const fn align(&mut self) {
         self.pos = self.pos.div_ceil(8) * 8;
+    }
+
+    /// Step over `bits` bits unread.
+    const fn skip(&mut self, bits: usize) {
+        self.pos = self.pos.saturating_add(bits);
     }
 }
 
@@ -926,9 +952,7 @@ pub struct ParseInput<'a> {
 /// [`MeshRefusal`] — every variant is a disclosure the caller must count
 /// and name. There is no silent failure path.
 pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh, MeshRefusal> {
-    // MSH-A4, taken before anything else because it is a property of the
-    // dictionary rather than of the stream, and because parsing first would
-    // spend the work only to throw it away.
+    // MSH-A4: a property of the dictionary, so refused before any parse.
     if matches!(input.space, ColorSpace::Indexed { .. }) {
         return Err(MeshRefusal::IndexedColorSpace);
     }
@@ -941,10 +965,8 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
         .bits_per_component
         .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16))
         .ok_or(MeshRefusal::BadBitsPerComponent)?;
-    // MSH7: type 5 has no flag field at all, and Table 83 does not list the
-    // key. A type-5 file that carries one anyway is not thereby malformed —
-    // the entry is simply not part of that type's dictionary — so it is
-    // ignored rather than validated.
+    // MSH7: type 5 has no flag field and Table 83 does not list the key, so
+    // a type 5 file that carries one anyway has it ignored, not validated.
     let bpf = if input.shading_type == 5 {
         0
     } else {
@@ -987,6 +1009,7 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
     let mut reader = BitReader::new(input.data);
     let mut truncated = false;
     let mut rows_inferred = None;
+    let mut decimated = None;
 
     // A parametric mesh's spots live in its ramp, not its vertices.
     let (kind, spot_components, _) = if input.parametric {
@@ -1008,9 +1031,10 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
                 .vertices_per_row
                 .filter(|v| *v >= 2)
                 .ok_or(MeshRefusal::BadVerticesPerRow)? as usize;
-            let (tris, rows) = parse_type5(&mut reader, &params, k, cx, diag, &mut truncated)?;
-            rows_inferred = Some(rows);
-            MeshData::Triangles(tris)
+            let l = lattice::parse_type5(&mut reader, &params, k, cx, diag, &mut truncated)?;
+            rows_inferred = Some(l.rows);
+            decimated = l.step;
+            MeshData::Triangles(l.triangles)
         }
         6 | 7 => MeshData::Patches(parse_patches(
             &mut reader,
@@ -1038,6 +1062,7 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
         records,
         truncated,
         rows_inferred,
+        decimated,
         colorants,
     })
 }
@@ -1197,71 +1222,6 @@ fn triangle_of(v: [([f32; 2], Shade); 3]) -> Triangle {
         xy: [v[0].0, v[1].0, v[2].0],
         shade: [v[0].1, v[1].1, v[2].1],
     }
-}
-
-/// Type 5 — lattice-form Gouraud-shaded triangle mesh (§8.7.4.5.6).
-///
-/// `MSH21`/`MSH22`. Two facts make this the type most often mis-parsed:
-///
-/// * **There is no edge flag** (`MSH7`), so a record that would have been
-///   byte-aligned as a type 4 record often is not as a type 5 one — and
-///   the per-vertex padding rule (`MSH12`) still applies.
-/// * **The row count *m* is not in the dictionary.** It is inferred from
-///   the stream length, and pdfcer discloses the inference and any partial
-///   final row rather than silently rounding.
-///
-/// Returns the triangles and the inferred *m*.
-fn parse_type5(
-    r: &mut BitReader<'_>,
-    p: &Params,
-    k: usize,
-    cx: ShadeContext<'_>,
-    diag: &mut ColorDiagnostics,
-    truncated: &mut bool,
-) -> Result<(Vec<Triangle>, usize), MeshRefusal> {
-    let record_bits = p.vertex_bits(false);
-    let mut comps = Vec::new();
-    let mut verts: Vec<([f32; 2], Shade)> = Vec::new();
-
-    while r.remaining() >= record_bits && verts.len() < MAX_RECORDS {
-        let Some(xy) = p.read_point(r) else {
-            *truncated = true;
-            break;
-        };
-        let Some(shade) = p.read_shade(r, cx, diag, &mut comps) else {
-            *truncated = true;
-            break;
-        };
-        r.align();
-        verts.push((xy, shade));
-    }
-    if r.remaining() > 0 && r.remaining() < record_bits {
-        *truncated = true;
-    }
-
-    let m = verts.len() / k;
-    if !verts.len().is_multiple_of(k) {
-        // A partial final row. MSH-N2 leaves this undefined; pdfcer keeps
-        // the whole rows and discloses the remainder.
-        *truncated = true;
-    }
-    if m < 2 {
-        return Err(MeshRefusal::NoCompleteRecord);
-    }
-
-    // MSH22, verbatim: for 0 ≤ i ≤ m−2 and 0 ≤ j ≤ k−2,
-    //   (V_i,j , V_i,j+1 , V_i+1,j)  and  (V_i,j+1 , V_i+1,j , V_i+1,j+1)
-    let mut tris = Vec::with_capacity(2 * (m - 1) * (k - 1));
-    for (row, next) in verts.chunks_exact(k).zip(verts.chunks_exact(k).skip(1)) {
-        for (top, bottom) in row.windows(2).zip(next.windows(2)) {
-            let (&[a, b], &[c, d]) = (top, bottom) else {
-                continue;
-            };
-            tris.push(triangle_of([a, b, c]));
-            tris.push(triangle_of([b, c, d]));
-        }
-    }
-    Ok((tris, m))
 }
 
 /// The **stream order** of a patch's boundary control points, expressed as

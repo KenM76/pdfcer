@@ -64,6 +64,7 @@ mod ink_answered_before_rendering;
 mod ink_probe;
 mod isolated_group_blends_in_its_own_space;
 mod lab_ink;
+mod lattice_mesh_decimation;
 mod managed_shading;
 mod markup_without_ap;
 mod mesh_ink;
