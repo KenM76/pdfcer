@@ -14,7 +14,7 @@ use super::{Diagnostics, Interpreter};
 use crate::canvas::Canvas;
 use crate::font::{FontEnvironment, GlyphSource};
 use crate::gstate::{GraphicsState, LineCap, LineJoin};
-use crate::text::LoadedFont;
+use crate::text::{FontKind, LoadedFont};
 
 /// The font memo, keyed by resource name for `Tf` and by object for `gs`.
 pub(super) type FontCache = HashMap<Vec<u8>, Option<Arc<LoadedFont>>>;
@@ -192,6 +192,7 @@ fn load_memoized(
 /// R63: name the substitute in the bucket matching its trust level —
 /// bundled and supplied are disclosed separately, never conflated.
 /// Embedded fonts name nothing (the document's own program is exact).
+/// A substituted composite font is also noted: it is drawn by Unicode.
 fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
     let list = match font.source {
         GlyphSource::Bundled => &mut diag.substituted_fonts,
@@ -200,5 +201,10 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
     };
     if list.len() < 32 && !list.contains(&font.base_font) {
         list.push(font.base_font.clone());
+    }
+    if matches!(font.kind, FontKind::Composite(_)) {
+        // Decision 012 FF2: drawn through `ToUnicode`, so the characters
+        // are the document's but the glyphs and any unmapped CID are not.
+        diag.note(b"Tf(composite font drawn via ToUnicode)");
     }
 }

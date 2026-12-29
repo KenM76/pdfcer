@@ -630,11 +630,12 @@ pub enum UnsupportedFont {
     NonIdentityCmap,
     /// A reserved diagnostics key: vertical writing (`WMode` 1) is painted.
     VerticalWriting,
-    /// A composite font with no embedded program. §9.7.5.2: "the
+    /// A composite font with no embedded program and no `/ToUnicode`
+    /// reaching a glyph of the substitute face. §9.7.5.2: "the
     /// `Identity-H` and `Identity-V` CMaps shall not be used with a
-    /// non-embedded font" — there is no defined mapping from an
-    /// arbitrary CID to a substitute face's glyphs, so guessing one
-    /// would paint confident nonsense.
+    /// non-embedded font" — there is no defined mapping from an arbitrary
+    /// CID to a substitute face's glyphs, so only the Unicode route is
+    /// taken (decision 012 FF2) and a GID is never guessed.
     CompositeNotEmbedded,
     /// `/Subtype` absent or unrecognized (Table 110).
     UnknownSubtype,
@@ -699,7 +700,7 @@ pub fn load(
 
     match subtype.as_slice() {
         b"Type1" | b"MMType1" | b"TrueType" => load_simple(doc, font_dict, env, base_font, None),
-        b"Type0" => load_composite(doc, font_dict, base_font, (None, None)),
+        b"Type0" => load_composite(doc, font_dict, env, base_font, (None, None)),
         b"Type3" => crate::type3::Type3Font::load(doc, font_dict)
             .map(|t3| LoadedFont {
                 base_font,
@@ -736,7 +737,7 @@ pub(crate) fn load_with_program(
 ) -> Result<LoadedFont, UnsupportedFont> {
     let base_font = name_of(doc, font_dict, b"BaseFont").unwrap_or_default();
     if name_of(doc, font_dict, b"Subtype").as_deref() == Some("Type0") {
-        return load_composite(doc, font_dict, base_font, (Some(program), cid_to_gid));
+        return load_composite(doc, font_dict, env, base_font, (Some(program), cid_to_gid));
     }
     load_simple(doc, font_dict, env, base_font, Some(program))
 }
@@ -751,13 +752,7 @@ fn load_simple(
     program: Option<Vec<u8>>,
 ) -> Result<LoadedFont, UnsupportedFont> {
     let descriptor = dict_of(doc, font_dict, b"FontDescriptor");
-    let flags = descriptor
-        .and_then(|d| doc.resolve(d.get(b"Flags")?).as_int())
-        .and_then(|v| u32::try_from(v).ok())
-        .unwrap_or(0);
-    let italic_angle = descriptor
-        .and_then(|d| doc.resolve(d.get(b"ItalicAngle")?).as_number())
-        .unwrap_or(0.0);
+    let (flags, italic_angle) = descriptor_style(doc, descriptor);
     let missing_width = descriptor
         .and_then(|d| doc.resolve(d.get(b"MissingWidth")?).as_number())
         .unwrap_or(0.0) as f32;
@@ -830,9 +825,14 @@ fn load_simple(
 }
 
 /// §9.7 composite font, `Identity-H` only.
+///
+/// A font with no embedded program is drawn with a substitute face only
+/// through its `ToUnicode` (decision 012 §4.3 FF2, `cid_substitute`);
+/// without one it stays the [`UnsupportedFont::CompositeNotEmbedded`] skip.
 fn load_composite(
     doc: &DocumentView<'_>,
     font_dict: &Dict,
+    env: &FontEnvironment,
     base_font: String,
     (program, map): (Option<Vec<u8>>, Option<Vec<u8>>),
 ) -> Result<LoadedFont, UnsupportedFont> {
@@ -852,59 +852,33 @@ fn load_composite(
         .ok_or(UnsupportedFont::NonIdentityCmap)?;
 
     let descriptor = dict_of(doc, descendant, b"FontDescriptor");
-    // §9.7.5.2 forbids Identity-H with a non-embedded font, and there
-    // is no defined CID → substitute-face mapping, so this is a hard
-    // stop rather than a substitution.
-    let bytes = program
-        .or_else(|| descriptor.and_then(|d| embedded_program(doc, d)))
-        .ok_or(UnsupportedFont::CompositeNotEmbedded)?;
-    let data = FontData::new(bytes);
+    let (data, source) = match program.or_else(|| descriptor.and_then(|d| embedded_program(doc, d)))
+    {
+        Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded),
+        None => {
+            let name = name_of(doc, descendant, b"BaseFont").unwrap_or_else(|| base_font.clone());
+            let (flags, italic_angle) = descriptor_style(doc, descriptor);
+            substitute_face(env, &name, flags, italic_angle, descriptor, doc)?
+        }
+    };
     let program = FontProgram::parse(data.bytes()).map_err(|_| UnsupportedFont::UnusableProgram)?;
-
-    let is_type0 = doc
-        .resolve(descendant.get(b"Subtype").unwrap_or(&Object::Null))
-        .as_name()
-        .is_some_and(|n| n.as_bytes() == b"CIDFontType0");
-
-    let cid_to_gid = if is_type0 {
-        // §9.7.4.2: CIDs index the charset when the Top DICT uses
-        // CIDFont operators; otherwise they ARE the GIDs.
-        if program.is_cid_cff() {
-            CidToGid::CffCharset
-        } else {
-            CidToGid::Identity
-        }
-    } else if let Some(map) = map {
-        CidToGid::Stream(map)
+    let cid_to_gid = if source == GlyphSource::Embedded {
+        embedded_cid_to_gid(doc, descendant, &program, map)
     } else {
-        // CIDFontType2. `/CIDToGIDMap` may be an indirect reference to
-        // either a name or a stream (§9.7 gotchas), and is only legal
-        // here.
-        match doc.resolve(descendant.get(b"CIDToGIDMap").unwrap_or(&Object::Null)) {
-            // `doc.slice` (decision 018 §4) — a session view has two
-            // buffers, so a span cannot be applied to one of them alone.
-            Object::Stream(s) => doc
-                .decoded_stream(s)
-                .map_or(CidToGid::Identity, CidToGid::Stream),
-            _ => CidToGid::Identity,
-        }
+        crate::cid_substitute::cid_to_gid(doc, font_dict, &cmap, &program)
+            .ok_or(UnsupportedFont::CompositeNotEmbedded)?
     };
 
     let default_width = doc
         .resolve(descendant.get(b"DW").unwrap_or(&Object::Null))
         .as_number()
         .unwrap_or(f64::from(DEFAULT_CID_WIDTH)) as f32;
-    let widths = parse_w_array(doc, descendant);
+    let widths = crate::cid_widths::parse_w_array(doc, descendant);
 
     Ok(LoadedFont {
         base_font,
         data,
-        // A composite font that reached here HAS an embedded program
-        // (the no-program case is the `CompositeNotEmbedded` hard skip
-        // above). Operator-supplied composite substitution is decision
-        // 012's named non-goal (FF2, R65) — `env` is deliberately not
-        // consulted here.
-        source: GlyphSource::Embedded,
+        source,
         kind: FontKind::Composite(Box::new(CompositeFont {
             vertical: cmap
                 .is_vertical()
@@ -917,59 +891,52 @@ fn load_composite(
     })
 }
 
-/// `/W` (§9.7.4.3) — a two-shape state machine:
-///
-/// ```text
-/// c        [ w1 w2 … wn ]     widths for n consecutive CIDs from c
-/// cfirst   clast   w          one width for the whole cfirst..clast range
-/// ```
-///
-/// Shape is decided by the type of the element AFTER `c`: an array
-/// means shape 1, an integer means shape 2.
-fn parse_w_array(doc: &DocumentView<'_>, descendant: &Dict) -> Vec<(u32, u32, f32)> {
-    let Some(items) = doc
-        .resolve(descendant.get(b"W").unwrap_or(&Object::Null))
-        .as_array()
-    else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    let mut i = 0usize;
-    while i < items.len() {
-        let Some(first) = items
-            .get(i)
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_int)
-            .and_then(|v| u32::try_from(v).ok())
-        else {
-            break;
-        };
-        let Some(next) = items.get(i + 1).map(|o| doc.resolve(o)) else {
-            break;
-        };
-        if let Some(list) = next.as_array() {
-            for (k, w) in list.iter().enumerate() {
-                if let Some(w) = doc.resolve(w).as_number()
-                    && let Ok(k) = u32::try_from(k)
-                    && let Some(cid) = first.checked_add(k)
-                {
-                    out.push((cid, cid, w as f32));
-                }
-            }
-            i += 2;
-        } else if let Some(last) = next.as_int().and_then(|v| u32::try_from(v).ok()) {
-            let w = items
-                .get(i + 2)
-                .map(|o| doc.resolve(o))
-                .and_then(Object::as_number)
-                .unwrap_or(0.0) as f32;
-            out.push((first, last.max(first), w));
-            i += 3;
+/// How an embedded CIDFont's CIDs select glyphs (§9.7.4.2): `map` (an
+/// edit's pending `/CIDToGIDMap`) when given, else the descendant's own.
+fn embedded_cid_to_gid(
+    doc: &DocumentView<'_>,
+    descendant: &Dict,
+    program: &FontProgram<'_>,
+    map: Option<Vec<u8>>,
+) -> CidToGid {
+    let is_type0 = doc
+        .resolve(descendant.get(b"Subtype").unwrap_or(&Object::Null))
+        .as_name()
+        .is_some_and(|n| n.as_bytes() == b"CIDFontType0");
+    if is_type0 {
+        // CIDs index the charset when the Top DICT uses CIDFont
+        // operators; otherwise they ARE the GIDs.
+        return if program.is_cid_cff() {
+            CidToGid::CffCharset
         } else {
-            break;
-        }
+            CidToGid::Identity
+        };
     }
-    out
+    if let Some(map) = map {
+        return CidToGid::Stream(map);
+    }
+    // CIDFontType2. `/CIDToGIDMap` may be an indirect reference to either
+    // a name or a stream (§9.7 gotchas), and is only legal here.
+    match doc.resolve(descendant.get(b"CIDToGIDMap").unwrap_or(&Object::Null)) {
+        // `doc.slice` (decision 018 §4) — a session view has two
+        // buffers, so a span cannot be applied to one of them alone.
+        Object::Stream(s) => doc
+            .decoded_stream(s)
+            .map_or(CidToGid::Identity, CidToGid::Stream),
+        _ => CidToGid::Identity,
+    }
+}
+
+/// A descriptor's `/Flags` and `/ItalicAngle` (Table 122), `0` when absent.
+fn descriptor_style(doc: &DocumentView<'_>, descriptor: Option<&Dict>) -> (u32, f64) {
+    let flags = descriptor
+        .and_then(|d| doc.resolve(d.get(b"Flags")?).as_int())
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let italic_angle = descriptor
+        .and_then(|d| doc.resolve(d.get(b"ItalicAngle")?).as_number())
+        .unwrap_or(0.0);
+    (flags, italic_angle)
 }
 
 /// Pick a substitute face for a font with no embedded program, and

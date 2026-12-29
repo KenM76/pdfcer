@@ -175,6 +175,8 @@ pub mod blend_nonsep;
 pub mod cancel;
 pub(crate) mod canvas;
 pub mod cid_cmap;
+mod cid_substitute;
+mod cid_widths;
 /// Reuse of identical clip masks within one render — see the module's
 /// own docs for the census that justified it.
 mod clip_band;
@@ -1267,12 +1269,77 @@ mod tests {
         assert_eq!(out.diagnostics.glyphs_supplied, 0);
     }
 
+    /// A Type0 / Identity-H font with no program: `/ToUnicode` maps code
+    /// `<0041>` to `A`, `<0042>` to nothing the face has.
+    fn nonembedded_composite(to_unicode: &[u8], content: &str) -> (Document, Page) {
+        doc_with_extra_objects(
+            content,
+            "/Resources << /Font << /F1 6 0 R >> >>",
+            &[
+                (
+                    6,
+                    b"<< /Type /Font /Subtype /Type0 /BaseFont /Arial-Identity-H \
+                      /Encoding /Identity-H /DescendantFonts [5 0 R] /ToUnicode 7 0 R >>"
+                        .to_vec(),
+                ),
+                (
+                    5,
+                    b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Arial \
+                      /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> \
+                      /FontDescriptor << /Type /FontDescriptor /FontName /Arial /Flags 32 >> \
+                      /DW 1000 >>"
+                        .to_vec(),
+                ),
+                (7, stream_object("", to_unicode)),
+            ],
+        )
+    }
+
+    const TO_UNICODE_A: &[u8] = b"begincmap 1 begincodespacerange <0000> <FFFF> \
+        endcodespacerange 2 beginbfchar <0041> <0041> <0042> <E000> endbfchar endcmap";
+
     #[test]
-    fn composite_nonembedded_stays_a_hard_skip_even_with_font_dir() {
-        // decision 012 §6 named non-goal (FF2/R65): supplied fonts must
-        // NOT attempt composite substitution. Registering a face under
-        // the composite font's name changes nothing — it still returns
-        // CompositeNotEmbedded.
+    fn nonembedded_composite_with_tounicode_draws_through_a_substitute() {
+        let (doc, page) = nonembedded_composite(TO_UNICODE_A, "BT /F1 48 Tf 10 30 Td <0041> Tj ET");
+        let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
+        assert!(ink_bbox(&out.pixmap).is_some(), "the A must paint");
+        assert_eq!(out.diagnostics.fonts_unsupported, 0);
+        assert_eq!(out.diagnostics.substituted_fonts, vec!["Arial-Identity-H"]);
+        assert!(
+            out.diagnostics
+                .sample_ops
+                .iter()
+                .any(|s| s.contains("Tf(composite font drawn via ToUnicode)")),
+            "{:?}",
+            out.diagnostics.sample_ops
+        );
+    }
+
+    #[test]
+    fn a_cid_with_no_substitute_glyph_is_not_guessed() {
+        // <0042> maps to a private-use character no bundled face has: the
+        // font loads (the A is reachable) but that CID draws no ink.
+        let (doc, page) = nonembedded_composite(TO_UNICODE_A, "BT /F1 48 Tf 10 30 Td <0042> Tj ET");
+        let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
+        assert_eq!(ink_bbox(&out.pixmap), None);
+        assert_eq!(out.diagnostics.fonts_unsupported, 0);
+    }
+
+    #[test]
+    fn a_tounicode_reaching_no_glyph_keeps_the_hard_skip() {
+        let only_pua = b"begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange \
+            1 beginbfchar <0042> <E000> endbfchar endcmap";
+        let (doc, page) = nonembedded_composite(only_pua, "BT /F1 48 Tf 10 30 Td <0042> Tj ET");
+        let out = render_page_with(&doc, &page, 1.0, &RenderOptions::default()).unwrap();
+        assert_eq!(out.diagnostics.fonts_unsupported, 1);
+        assert!(out.diagnostics.substituted_fonts.is_empty());
+    }
+
+    #[test]
+    fn composite_nonembedded_without_tounicode_stays_a_hard_skip_even_with_font_dir() {
+        // Decision 012 FF2 substitutes a composite font only through its
+        // ToUnicode; with none (R64), registering a face under the font's
+        // name changes nothing — it still returns CompositeNotEmbedded.
         let mut env = crate::font::FontEnvironment::bundled();
         let serif = env
             .fallback(crate::font::FallbackKey::Serif)
