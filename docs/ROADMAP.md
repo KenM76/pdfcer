@@ -116,7 +116,7 @@ wherever it appears.*
 
 ## Shipped
 
-### Pass 966.7 — replayed pages use the fast glyph mode — SHIPPED merge `869aee88` on p946 (commits `d59bbf1012331ffdea9e4ac60737b58daded1d23`, `8e246f727d869a11c9da09f8b15afa733c37c82d`, `94afa57f420c608f0ae79bf15cb16a5681d53f28`, `4d2c9645a8cf6c09ffc84bda339d3c5b81810a48`), 2026-12-28 (2042nd filing; `pdfcer-render` + `tools/render-bench`; no decision minted; pushed to `origin/main` with `9f663eaf4`; unreleased, release `v0.206.0` in progress, 2043rd filing)
+### Pass 966.7 — replayed pages use the fast glyph mode — SHIPPED merge `869aee88` on p946 (commits `d59bbf1012331ffdea9e4ac60737b58daded1d23`, `8e246f727d869a11c9da09f8b15afa733c37c82d`, `94afa57f420c608f0ae79bf15cb16a5681d53f28`, `4d2c9645a8cf6c09ffc84bda339d3c5b81810a48`), 2026-12-28 (2042nd filing; `pdfcer-render` + `tools/render-bench`; no decision minted; pushed to `origin/main` with `9f663eaf4`; released in `v0.206.0`, 2044th filing)
 
 Engineer-reported; this role checked no git, CI or backup state (no shell). **Corrected premise:** the 2041st filing said GUI pan/zoom goes through replay. That was wrong: pdfcer-gui's render worker renders directly and has had Fast since `966.5`; its only `record_page` call feeds the GPU card. The beneficiaries are CLI poster tiling and any CPU replay path. The GUI note `note_X190_glyph_raster_fast_default.md` was corrected by the engineer.
 - **`d59bbf10`:** `Op::Fill` carries a hidden `GlyphStamp` (face, glyph id, device transform); replay stamps Fast glyphs from the mask cache. The Layer replay arm moved to its own file. The GPU parity test records with Exact.
@@ -214,7 +214,18 @@ Engineer-reported; this role checked no git, CI or backup state (no shell). No d
 - **Next:** facade thinning of the kept `pub mod` facades (`NEXT_SESSION.md`).
 - **Follow-up:** `08cff974` rustfmt-formats ten files the worker's own fmt check missed (`edit.rs`, `edit/{layers,node_handle/mod,output,pdfa_convert,rc4_append,revision,settings,three_d_handle/mod}.rs`, `tests/page_ops_doc_examples.rs`); formatting only.
 
-### `v0.205.0` PUBLISHED, 2026-12-28 (2035th filing); the latest release
+### `v0.206.0` PUBLISHED, 2026-12-28 (2044th filing); the latest release
+
+Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.206.0` is on `086b173eec0b942f1c5bd0cd712921f886c04f41` (the 2043rd filing commit, which contains the bump `f9e9c62114a6761f9a02ea5ebe81fdfd1b933f7a`); tag pushed. **CI:** green at that commit.
+- **Carries** (`v0.205.0..v0.206.0`): `Pass 966.0`-`966.2`, `966.4`, `966.5`/`966.6` (`GlyphRaster` Fast default), `966.7`, core-ceiling gate `7755a576`.
+- **Portable:** `D:\builds\pdfcer-20261228-1948-086b173`. Fresh-folder smoke OK: `--version` 0.206.0 (revision `v0.205.0-52-g086b173ee`); `render-page` in fast and `--exact-glyphs` modes both succeeded and produced different PNGs, as expected. `package-portable.py` warned that no verified OCRcer model is in the folder (same as earlier releases).
+- **GitHub release** "pdfcer 0.206.0": 8 assets: `pdfcer-v0.206.0-windows-x64.zip` (35,693,351 bytes, sha256 `f5eb4e42149463630d48e7ccedd7e2ce0232de382cdbb7cdea9c64d319e53b85`) + `.sha256`; the three OCR add-ons + `.sha256` reused unchanged from `v0.205.0` (checksums verified). `gh-release.py`: PASS.
+- **OneDrive:** `deploy-onedrive.py` wrote slot `pdfcer1` (held 0.204.0); `pdfcer2` = 0.205.0 kept. **The next release writes `pdfcer2`.**
+- **`verify-release.py v0.206.0`:** clean (9 checks ok), run from a clean detached worktree at the tag (the release worktree carries uncommitted agent-memory notes only). crates.io: NOT published (decision 231). `FEATURES.md`: no change. No release in flight.
+- **PDF Arena:** the operator approved (2026-12-28) a follow-up PR to `devruso-php-caca/pdf-arena` moving its pinned pdfcer revision from `v0.204.0` (`1bafedc`) to `v0.206.0` so it is re-measured. APPROVED and BEING SENT; no PR number yet.
+- **Arena adapter lock:** commit `4c0c8b5ad3060684189615327b416d3e0d72e465` (`tools/pdf-arena-adapter/Cargo.lock` only; 55 workspace crate versions 0.205.0 -> 0.206.0) lands AFTER the `v0.206.0` tag and is NOT in the release. `cargo check --locked` in the adapter failed at the tag ("cannot update the lock file ... because --locked was passed"); clean after the refresh (the adapter is its own workspace, so the bump does not touch its lock). **Open, being measured:** whether the arena's recipe (`cargo install --locked --git ... --rev`) also fails at the tag (at `v0.204.0` the adapter lock named pdfcer-render 0.202.0 and the arena built it). The PR will pin whichever revision the recipe is measured to build from.
+
+### `v0.205.0` PUBLISHED, 2026-12-28 (2035th filing); superseded as latest by `v0.206.0` (2044th filing)
 
 Engineer-reported (engineer's shell); git, CI, GitHub and OneDrive were not checked from here. Annotated tag `v0.205.0` is on `227c8834ac048fbd72b12ca46739eda9e44ff2d7` (the bump, filed in `d56fea1770cd6aee4c44b5c3a69ad3a167f10f65`); both on `origin/main`. **CI:** green on `main` at `d56fea17`.
 - **Carries** (`v0.204.0..v0.205.0`): `Pass 964.0` (`39f10c14`, `fdbc097e`) + the Arena submission filing `842c054c`.
@@ -1313,7 +1324,7 @@ Engineer-reported; this role checked no git state beyond the hashes the engineer
 
 ## Next up
 
-> **Head (2043rd filing; NEWEST): `v0.206.0` RELEASE IN PROGRESS.** Bump `f9e9c62114a6761f9a02ea5ebe81fdfd1b933f7a` ("chore: bump version to 0.206.0"; `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`), branch p946. Carries, since `v0.205.0`: `966.0`-`966.2` (whole page rendered past the paint ceiling), `966.4` (everyday-page speed), `966.5`/`966.6` (`GlyphRaster` Fast default / Exact; fonts kept per document), `966.7` (fast glyphs on replay) and the core-ceiling gate (`7755a576`). `966.7` (merge `869aee88`) and the 2042nd filing `9f663eaf4` are PUSHED to `origin/main` (engineer-reported). Not yet tagged, packaged or deployed; **it writes OneDrive `pdfcer1`** (`pdfcer2` = 0.205.0 stays). `966.3` still OPEN (below); `966.8` OPEN. Next free: Pass `966.9`, decision `239`.
+> **Head (2044th filing; NEWEST): `v0.206.0` PUBLISHED; no release in flight.** Tag on `086b173eec0b942f1c5bd0cd712921f886c04f41`; OneDrive `pdfcer1` = 0.206.0, `pdfcer2` = 0.205.0 (**the next release writes `pdfcer2`**); see Shipped. Carried, since `v0.205.0`: `966.0`-`966.2`, `966.4`, `966.5`/`966.6`, `966.7` and the core-ceiling gate (`7755a576`). `966.3` still OPEN (below); `966.8` OPEN. Next free: Pass `966.9`, decision `239`. *(supersedes the 2043rd "RELEASE IN PROGRESS" head)*
 >
 > - **`Pass 966.8` exact replay not always byte-identical to exact direct rendering. OPEN (2042nd filing).** At a region starting at fractional page coordinates (300 dpi: one tile differed by 3 bytes on one row) a replay in `GlyphRaster::Exact` differs from rendering the same region directly. Predates `966.7`; Fast does not show it. Accept when: exact replay equals exact direct render byte for byte across tile grids and row bands with fractional origins, or the difference is traced to a named cause and disclosed. `pdfcer-render`.
 >

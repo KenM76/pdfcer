@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-28 (2044th filing) — `v0.206.0` PUBLISHED
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Annotated tag `v0.206.0` on `086b173eec0b942f1c5bd0cd712921f886c04f41` (the 2043rd filing commit, containing bump `f9e9c62114a6761f9a02ea5ebe81fdfd1b933f7a`); tag pushed; CI green at that commit.
+- Portable `D:\builds\pdfcer-20261228-1948-086b173`; fresh-folder `--version` 0.206.0 (revision `v0.205.0-52-g086b173ee`); `render-page` fast and `--exact-glyphs` both succeeded, PNGs differ as expected. `package-portable.py` warned of no verified OCRcer model (as in earlier releases).
+- GitHub release 8 assets: zip 35,693,351 bytes, sha256 `f5eb4e42149463630d48e7ccedd7e2ce0232de382cdbb7cdea9c64d319e53b85`; three OCR add-ons reused unchanged from `v0.205.0` (checksums verified); four `.sha256`. `gh-release.py`: PASS.
+- OneDrive slot `pdfcer1` = 0.206.0 (held 0.204.0); `pdfcer2` = 0.205.0; next release writes `pdfcer2`.
+- `verify-release.py v0.206.0`: clean (9 checks ok), run from a clean detached worktree at the tag.
+- Arena: operator approved (2026-12-28) a follow-up PR to `devruso-php-caca/pdf-arena` moving its pinned revision from `v0.204.0` (`1bafedc`) to `v0.206.0`; approved and being sent, no PR number yet.
+- Arena adapter lock: commit `4c0c8b5ad3060684189615327b416d3e0d72e465` "chore: refresh the arena adapter lock for 0.206.0" (`tools/pdf-arena-adapter/Cargo.lock` only; 55 workspace crate versions 0.205.0 -> 0.206.0). It lands AFTER the `v0.206.0` tag and is NOT in the release. Why: `cargo check --locked` in `tools/pdf-arena-adapter` failed at the tag ("cannot update the lock file ... because --locked was passed"); clean after the refresh. The adapter is its own workspace, so the version bump does not touch its lock. **Open, being measured:** whether the arena's exact recipe (`cargo install --locked --git ... --rev`) also fails at the tag; at `v0.204.0` the adapter lock named pdfcer-render 0.202.0 and the arena built it, so `cargo install` may be more tolerant than `cargo check`. The arena PR will pin whichever revision the recipe is measured to build from.
+- Edited: `ROADMAP.md` (Next up head, new Shipped section, `966.7` header), `NEXT_SESSION.md`, this log. `FEATURES.md`: no change. Decisions: none (next free 239; Pass `966.9`). No release in flight.
+
+**For next session:** find the arena PR number and check its review (and which revision it pins: see the adapter-lock note above); `966.3`, `966.8`; `965.1`-`965.5`; facade thinning (GUI notice first).
+
 ## 2026-12-28 (2043rd filing) — `v0.206.0` release in progress: version bump `f9e9c621`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
