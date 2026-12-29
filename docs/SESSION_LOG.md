@@ -4,6 +4,15 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2050th filing) — operator question `(cl)` ANSWERED (decision 241, `Pass 971.0` in flight); multi-core ruled in (decision 242, `Pass 972.0` open)
+
+**Filed (docs only, no code commit; no shell, git/CI/backup not checked):**
+- **`(cl)`:** operator, verbatim, "Yes it should show its pages." Decision 241 (`docs/decisions/241-attachments-only-encryption-shows-pages.md`). `Pass 971.0` IN FLIGHT on `p975`, base `bcf609d9cfdd7b6460c77014e003abc97713d51e`, not merged. Save-without-password refusal is the engineer's safeguard.
+- **Multi-core:** operator, verbatim, "Yes please add multi-core support." Decision 242 (`docs/decisions/242-optional-multi-core.md`) **narrows decision 080** (2026-08-21; it already planned threading) and the no-threads rule. `Pass 972.0` OPEN, after `970.4` and `970.9` merge. It is the activated form of Backlog `Pass 122.0`; the existing Planned FEATURES multithreading row was updated, not duplicated.
+- **Release:** "Try to fix everything before you make a new release" still holds; the operator has not said whether the release waits for `972.0`.
+- In flight, all on base `bcf609d9`: `p973` = `970.4`, `p974` = `970.9`, `p975` = `971.0`. Ceiling: next free Pass `973.0`, decision `243`, question `(cm)`.
+- **Premises corrected:** the 2026-08-21 decision is 080 and it is a gating decision, not a prohibition; no `f32` clause found in it (unverified). Rayon has no `PRIOR_ART.md` row of its own.
+
 ## 2026-12-29 (2049th filing) — `Pass 970.2`, `970.7`, `970.5` (page-tree part) SHIPPED (merge `bcf609d9c`); operator question `(cl)`; CJK fonts repository created
 
 **Filed (engineer-reported; this role had no shell: no git, CI or backup state checked):**

@@ -2965,7 +2965,9 @@ objecting. Two obligations follow, and they are cheap:
 
 Full reasoning, the operator's runtime max-cores design, and the
 byte-identical-output acceptance criterion: **decision 080** (§12) and
-`ROADMAP.md`'s `Pass 122.0`.
+`ROADMAP.md`'s `Pass 122.0`. **Narrowed 2026-12-29 by decision 242:** threads
+are now permitted behind an off-by-default Cargo feature (`Pass 972.0`); with
+it off the engine is thread-free and wasm32-clean exactly as above.
 
 **★ ABOUT TO BE VALIDATED BY AN INDEPENDENT IMPLEMENTATION, 2026-08-13
 (decision 058, hundred-and-thirty-seventh filing).** The operator has
@@ -14243,3 +14245,13 @@ Full record in `docs/decisions/239-composite-fonts-drawn-through-tounicode.md`. 
 Full record in `docs/decisions/240-cjk-fonts-and-predefined-cmaps.md`. **Decides (operator ruling 2026-12-29, answering `(ck)`; 2048th filing).** Bundle the Adobe predefined CMaps in the regular build (believed BSD-3-Clause, to verify against `LEGAL.md` §6.1, log in `PRIOR_ART.md`); use a system CJK font when present, substitution disclosed, no `/ToUnicode` and no predefined CMap stays a hard skip; Noto CJK (believed OFL 1.1, to verify) is an optional operator-initiated download add-on, never in the regular download (decision 061, `R13` not engaged); a separate generically named "benchmark-testing" build bundles the CJK fonts, never named after one benchmark; no engine network client, wasm unaffected. Any benchmark pin request must say the measured build bundles CJK fonts, and still needs a fresh operator go-ahead.
 
 **Body-section effect.** None to a body section. **Decision ceiling.** Fills `239`; next free decision `240`. **New standing rule.** None.
+
+### 2026-12-29 (2050th filing, no code shipped) — decision 241: a file encrypted only for its attachments shows its pages
+
+Full record in `docs/decisions/241-attachments-only-encryption-shows-pages.md`. **Decides (operator ruling, answering `(cl)`; verbatim "Yes it should show its pages.").** Attachment-only encryption (crypt filters, `/StmF` and `/StrF` Identity, only `/EFF` real) opens without the password; pages, text and rendering work; embedded files stay locked with a typed "password needed" error; the lock and its count are disclosed off-canvas and printed by the CLI; files whose pages are encrypted stay refused; saving such a session without the password is refused unless provably safe (engineer's safeguard). `Pass 971.0` IN FLIGHT.
+
+### 2026-12-29 (2050th filing, no code shipped) — decision 242: multi-core is an option behind an off-by-default Cargo feature
+
+Full record in `docs/decisions/242-optional-multi-core.md`. **Decides (operator ruling; verbatim "Yes please add multi-core support.").** **Narrows decision 080** (2026-08-21, which already planned threading under a target gate and a runtime max-cores setting) and the engine's no-threads rule; deletes neither. Threads only behind an off-by-default Cargo feature on the engine crates (name chosen in `Pass 972.0`, suggestion `parallel`), enabled by the CLI and available to the GUI; feature off = behaviour as today and still builds for `wasm32-unknown-unknown` (the wasm check stays a gate); output identical with the feature on and off (engineer's safeguard, decision 080 (d)); the threading dependency is licence-checked in the Pass.
+
+**Body-section effect.** §3 threading paragraph gains a one-line pointer to decision 242. **Decision ceiling.** Fills `242`; next free decision `243`. **New standing rule.** None.
