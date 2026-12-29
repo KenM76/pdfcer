@@ -79,7 +79,7 @@ pub struct TolerantPages {
 /// # Errors
 ///
 /// [`PageTreeError::NoPageTreeRoot`] when the catalog has no usable
-/// `/Pages`; [`PageTreeError::TooDeep`] and [`PageTreeError::TooManyPages`]
+/// `/Pages`; [`PageTreeError::TooManyNodes`] and [`PageTreeError::TooManyPages`]
 /// (the guards are not relaxed); a root page whose own attributes do not
 /// resolve; and the first skipped kid's error when every kid was skipped,
 /// so a tree with nothing drawable fails as the strict walk does.
@@ -113,7 +113,7 @@ pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPage
         repairs: Some(&mut repairs),
         resources: ResourceShare::default(),
     };
-    walk(graph, root, Inherited::default(), 0, &mut acc)?;
+    walk(graph, root, &mut acc)?;
     let pages = acc.out;
     if pages.is_empty() {
         // Nothing left to show: the strict walk's error is the truth.
@@ -130,9 +130,10 @@ pub fn pages_tolerant<G: ObjectGraph + ?Sized>(graph: &G) -> Result<TolerantPage
 /// the match is exhaustive so a new error decides which it is.
 pub(super) fn is_skippable(error: &PageTreeError) -> bool {
     match error {
-        PageTreeError::TooDeep | PageTreeError::TooManyPages | PageTreeError::ContentsTooLarge => {
-            false
-        }
+        PageTreeError::TooDeep
+        | PageTreeError::TooManyPages
+        | PageTreeError::TooManyNodes
+        | PageTreeError::ContentsTooLarge => false,
         PageTreeError::NoPageTreeRoot
         | PageTreeError::BadKid(_)
         | PageTreeError::Cycle(_)
@@ -286,15 +287,84 @@ mod tests {
     }
 
     #[test]
-    fn the_guards_still_end_the_walk() {
+    fn a_tree_far_deeper_than_the_slot_depth_cap_opens_with_its_inheritance() {
+        // 50 000 nested Pages nodes: a recursive walk would refuse at
+        // MAX_TREE_DEPTH or exhaust the stack. The page inherits /Rotate
+        // from the root and keeps a sibling page that follows the chain.
+        const DEPTH: u32 = 50_000;
         let mut bodies = vec!["<< /Type /Catalog /Pages 2 0 R >>".to_owned()];
-        for n in 2..(super::super::MAX_TREE_DEPTH as u32 + 4) {
-            bodies.push(format!("<< /Type /Pages /Kids [{} 0 R] /Count 1 >>", n + 1));
+        let last = DEPTH + 2;
+        let sibling = last + 1;
+        for n in 2..last {
+            let kids = if n == 2 {
+                format!("{} 0 R {sibling} 0 R", n + 1)
+            } else {
+                format!("{} 0 R", n + 1)
+            };
+            let rotate = if n == 2 { "/Rotate 90 " } else { "" };
+            bodies.push(format!(
+                "<< /Type /Pages {rotate}/Kids [{kids}] /Count 1 >>"
+            ));
         }
+        bodies.push(PAGE.to_owned());
         bodies.push(PAGE.to_owned());
         let refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
         let doc = Document::from_bytes(build(&refs)).unwrap();
-        assert_eq!(pages_tolerant(&doc).err(), Some(PageTreeError::TooDeep));
+        let strict = pages_in(&doc).unwrap();
+        assert_eq!(
+            strict
+                .iter()
+                .map(|p| (p.id.num, p.rotate))
+                .collect::<Vec<_>>(),
+            [(last, 90), (sibling, 90)]
+        );
+        let tolerant = pages_tolerant(&doc).unwrap();
+        assert_eq!(ids(&tolerant), [last, sibling]);
+        assert!(tolerant.repairs.is_empty());
+    }
+
+    #[test]
+    fn the_node_bound_ends_a_walk_that_has_already_visited_its_limit() {
+        // White-box: four million real objects is too slow for a unit
+        // test, so the visited-set starts full and the next object trips it.
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            PAGE,
+        ]))
+        .unwrap();
+        let root = doc.catalog_dict().unwrap().get(b"Pages").unwrap();
+        let root = doc.resolve(root).as_dict().unwrap();
+        let limit = u32::try_from(super::super::MAX_TREE_NODES).unwrap();
+        let mut acc = Walk {
+            visited: (1_000..1_000 + limit).map(|n| ObjId::new(n, 0)).collect(),
+            out: Vec::new(),
+            repairs: None,
+            resources: ResourceShare::default(),
+        };
+        assert_eq!(
+            walk(&doc, root, &mut acc).err(),
+            Some(PageTreeError::TooManyNodes)
+        );
+        assert!(!is_skippable(&PageTreeError::TooManyNodes));
+    }
+
+    #[test]
+    fn a_kids_cycle_still_ends_the_walk_and_is_skipped_when_tolerant() {
+        let doc = Document::from_bytes(build(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Pages /Kids [5 0 R 3 0 R] /Count 1 >>",
+            PAGE,
+            PAGE,
+        ]))
+        .unwrap();
+        assert_eq!(
+            pages_in(&doc).err(),
+            Some(PageTreeError::Cycle(ObjId::new(3, 0)))
+        );
+        let t = pages_tolerant(&doc).unwrap();
+        assert_eq!(ids(&t), [5, 4]);
     }
 
     #[test]

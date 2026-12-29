@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::{
-    Inherited, MAX_PAGES, MAX_TREE_DEPTH, Page, PageTreeError, PageTreeRepair, is_pages_node,
+    Inherited, MAX_PAGES, MAX_TREE_NODES, Page, PageTreeError, PageTreeRepair, is_pages_node,
     resolve_page, tolerant,
 };
 use crate::graph::ObjectGraph;
@@ -50,57 +50,92 @@ pub(super) struct Walk<'r> {
     pub(super) resources: ResourceShare,
 }
 
-/// Recursive top-down walk (see module docs for why top-down).
-pub(super) fn walk<'a, G: ObjectGraph + ?Sized>(
+/// One `Pages` node being walked: its `Kids`, the next one to visit, and
+/// what it passes down.
+struct Frame<'a> {
+    kids: &'a [Object],
+    next: usize,
+    inherited: Inherited<'a>,
+}
+
+/// Enter `node`: layer its own inheritable entries over what came down
+/// (values stay raw here; leaves resolve them, module docs) and find its
+/// `Kids`.
+fn enter<'a, G: ObjectGraph + ?Sized>(
     doc: &'a G,
     node: &'a Dict,
-    inherited: Inherited<'a>,
-    depth: usize,
-    acc: &mut Walk<'_>,
-) -> Result<(), PageTreeError> {
-    if depth > MAX_TREE_DEPTH {
-        return Err(PageTreeError::TooDeep);
-    }
-    // Layer this node's own inheritable entries over what came down.
-    // Values stay raw here; leaves resolve them (module docs).
+    inherited: &Inherited<'a>,
+) -> Result<Frame<'a>, PageTreeError> {
     let inherited = Inherited {
         resources: node.get(b"Resources").or(inherited.resources),
         media_box: node.get(b"MediaBox").or(inherited.media_box),
         crop_box: node.get(b"CropBox").or(inherited.crop_box),
         rotate: node.get(b"Rotate").or(inherited.rotate),
     };
-    if !is_pages_node(doc, node) {
-        // A root that is itself a Page (malformed: a root must be a Pages
-        // node); [`pages_tolerant`] reads it as a one-page tree.
-        return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
-    }
     let kids = node
         .get(b"Kids")
         .map(|o| doc.resolve(o))
         .and_then(Object::as_array)
         .ok_or(PageTreeError::NoPageTreeRoot)?;
-    for kid in kids {
-        match walk_kid(doc, kid, &inherited, depth, acc) {
+    Ok(Frame {
+        kids,
+        next: 0,
+        inherited,
+    })
+}
+
+/// Top-down walk (see module docs for why top-down), in document order.
+///
+/// Iterative, with an explicit stack: ISO 32000-2 §7.7.3 sets no depth
+/// limit, and a legitimate tree a million levels deep must not overflow
+/// the call stack. What stops a hostile tree is the cycle guard (each
+/// object is visited once), [`MAX_TREE_NODES`] and [`MAX_PAGES`].
+///
+/// An error from one kid (or from entering it) ends the walk, unless the
+/// walk is tolerant and the error [`tolerant::is_skippable`]: then that
+/// kid is recorded as skipped in the frame that named it and the walk
+/// goes on with its next sibling.
+pub(super) fn walk<'a, G: ObjectGraph + ?Sized>(
+    doc: &'a G,
+    root: &'a Dict,
+    acc: &mut Walk<'_>,
+) -> Result<(), PageTreeError> {
+    if !is_pages_node(doc, root) {
+        // A root that is itself a Page (malformed: a root must be a Pages
+        // node); [`pages_tolerant`] reads it as a one-page tree.
+        return Err(PageTreeError::BadKid(ObjId::new(0, 0)));
+    }
+    let mut stack = vec![enter(doc, root, &Inherited::default())?];
+    while let Some(frame) = stack.last_mut() {
+        let Some(kid) = frame.kids.get(frame.next) else {
+            stack.pop();
+            continue;
+        };
+        frame.next += 1;
+        let inherited = frame.inherited.clone();
+        match visit_kid(doc, kid, &inherited, acc) {
+            Ok(Some(child)) => stack.push(child),
+            Ok(None) => {}
             Err(error) if acc.repairs.is_some() && tolerant::is_skippable(&error) => {
-                let kid = kid.as_reference();
                 if let Some(repairs) = acc.repairs.as_deref_mut() {
+                    let kid = kid.as_reference();
                     repairs.push(PageTreeRepair::KidSkipped { kid, error });
                 }
             }
-            other => other?,
+            Err(error) => return Err(error),
         }
     }
     Ok(())
 }
 
-/// One `Kids` element: recurse into a node, or resolve a leaf.
-fn walk_kid<'a, G: ObjectGraph + ?Sized>(
+/// One `Kids` element: the frame to descend into for a node, or `None`
+/// once a leaf is resolved into `acc.out`.
+fn visit_kid<'a, G: ObjectGraph + ?Sized>(
     doc: &'a G,
     kid: &'a Object,
     inherited: &Inherited<'a>,
-    depth: usize,
     acc: &mut Walk<'_>,
-) -> Result<(), PageTreeError> {
+) -> Result<Option<Frame<'a>>, PageTreeError> {
     // Kids "shall only be page objects or other page tree nodes",
     // referenced indirectly (Table 29).
     let Some(kid_id) = kid.as_reference() else {
@@ -109,16 +144,19 @@ fn walk_kid<'a, G: ObjectGraph + ?Sized>(
     if !acc.visited.insert(kid_id) {
         return Err(PageTreeError::Cycle(kid_id));
     }
+    if acc.visited.len() > MAX_TREE_NODES {
+        return Err(PageTreeError::TooManyNodes);
+    }
     let Some(kid_dict) = doc.resolve(kid).as_dict() else {
         return Err(PageTreeError::BadKid(kid_id));
     };
     if is_pages_node(doc, kid_dict) {
-        return walk(doc, kid_dict, inherited.clone(), depth + 1, acc);
+        return enter(doc, kid_dict, inherited).map(Some);
     }
     if acc.out.len() >= MAX_PAGES {
         return Err(PageTreeError::TooManyPages);
     }
     let page = resolve_page(doc, kid_id, kid_dict, inherited, &mut acc.resources)?;
     acc.out.push(page);
-    Ok(())
+    Ok(None)
 }

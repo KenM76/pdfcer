@@ -615,7 +615,8 @@ All are pdfcer policy per `ARCHITECTURE.md` §10.1 unless noted.
 | `objstm::MAX_OBJSTM_OBJECTS` | 1,000,000 | `/N` before allocation |
 | `filters::MAX_DECODED_LEN` | 256 MiB | decompression bomb, enforced **incrementally** |
 | `filters::MAX_DECODE_RATIO` | 64 | windowed decode (`StreamDecoder`, `ContentChunks`): budget is `max(MAX_DECODED_LEN, 64 × encoded length)`; past it the prefix is kept and `ReadStatus::BudgetSpent` / `ChunkTruncation::Budget` reported |
-| `page_tree::MAX_TREE_DEPTH` | 64 | page-tree nesting |
+| `page_tree::MAX_TREE_DEPTH` | 64 | page-tree nesting, `page_slots` only (`pages`/`pages_in`/`pages_tolerant` walk iteratively, no depth cap) |
+| `page_tree::MAX_TREE_NODES` | 4,000,000 | page-tree objects one walk visits |
 | `page_tree::MAX_PAGES` | 1,000,000 | page count |
 | `crypto::r5::MAX_PASSWORD_LEN` | 127 B | `/R` 5 truncation (spec) |
 | `linearization::LINEARIZATION_SCAN_WINDOW` | 1024 B | **spec-mandated** (Annex F.3.3), not policy |
@@ -968,9 +969,10 @@ because §7.9.5 allows the corners in either order. Construct via
 ### 6.4 `PageTreeError` — `page_tree.rs`, `#[non_exhaustive]`
 
 `NoPageTreeRoot` · `BadKid(ObjId)` · `Cycle(ObjId)` ·
-`TooDeep` · `TooManyPages` · `MissingRequired(&'static str)`
- · `BadResources` · `BadRectangle(&'static str)` ·
-`BadRotate(i64)` · `BadContents`. **Ten variants.**
+`TooDeep` (`page_slots` only) · `TooManyPages` · `TooManyNodes` ·
+`MissingRequired(&'static str)` · `BadResources` ·
+`BadRectangle(&'static str)` · `BadRotate(i64)` · `BadContents` ·
+`ContentsTooLarge`. **Twelve variants.**
 
 ★ `MissingRequired` means `MediaBox` and nothing else since `Pass 290.0`.
 An absent `/Resources` no longer fails the page — see `resources_defaulted`

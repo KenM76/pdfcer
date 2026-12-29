@@ -110,7 +110,7 @@ pub trait ObjectSource: ObjectGraph {
     /// # Errors
     ///
     /// [`PageTreeError`] when there is no page tree, it has a cycle, or it
-    /// exceeds [`page_tree::MAX_TREE_DEPTH`] / [`page_tree::MAX_PAGES`].
+    /// exceeds [`page_tree::MAX_TREE_NODES`] / [`page_tree::MAX_PAGES`].
     fn page_list(&self) -> Result<Vec<Page>, PageTreeError> {
         page_tree::pages_in(self)
     }
