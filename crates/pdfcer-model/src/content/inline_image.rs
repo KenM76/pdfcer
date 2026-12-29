@@ -105,6 +105,11 @@ pub(super) fn parse_inline_image(
 fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usize> {
     let filters = inline_filters(params);
 
+    // Case 0: the PDF 2.0 `/L` (`/Length`) key, taken only when `EI` follows.
+    if let Some(end) = declared_data_end(buf, start, params, &filters) {
+        return Some(end);
+    }
+
     if filters.is_empty() {
         // Case 1: unfiltered — compute, don't scan.
         if let Some(len) = unfiltered_data_len(params) {
@@ -124,6 +129,11 @@ fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usi
             b"ASCII85Decode" => {
                 let eod = region.windows(2).position(|w| w == b"~>")?;
                 return Some(start + eod + 2);
+            }
+            b"RunLengthDecode" => {
+                if let Some(end) = run_length_end(buf, start).filter(|&e| ei_follows(buf, e)) {
+                    return Some(end);
+                }
             }
             _ => {}
         }
@@ -155,6 +165,75 @@ fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usi
         i += 1;
     }
     None
+}
+
+/// The data end the PDF 2.0 `/L` key declares (ISO 32000-2 §8.9.7: *"the
+/// length of the data between the ID and EI operators excluding the
+/// white-space delimiting those operators"*; errata #3: `/L` takes precedence
+/// over `/Length`). Per NOTE 2, when the final filter is `ASCIIHexDecode` or
+/// `ASCII85Decode` the count starts after any further white-space. `None`
+/// when the key is absent, out of range, or `EI` does not follow the declared
+/// end: the clause is silent on a wrong value, so the ladder below decides.
+fn declared_data_end(
+    buf: &[u8],
+    start: usize,
+    params: &Dict,
+    filters: &[Vec<u8>],
+) -> Option<usize> {
+    let len = params
+        .get(b"L")
+        .or_else(|| params.get(b"Length"))
+        .and_then(Object::as_int)
+        .and_then(|v| usize::try_from(v).ok())?;
+    let ascii = matches!(
+        filters.last().map(Vec::as_slice),
+        Some(b"ASCIIHexDecode" | b"ASCII85Decode")
+    );
+    let skip = if ascii {
+        buf.get(start..)?
+            .iter()
+            .take_while(|&&b| crate::lexer::is_whitespace(b))
+            .count()
+    } else {
+        0
+    };
+    let end = start.checked_add(skip)?.checked_add(len)?;
+    (end <= buf.len() && ei_follows(buf, end)).then_some(end)
+}
+
+/// The end of `RunLengthDecode` data: just past its EOD byte (§7.4.5: a
+/// length byte of 0–127 precedes that many plus one literal bytes, 129–255
+/// precedes one byte repeated, 128 is EOD). Walking the encoding finds the
+/// end without scanning for `EI` inside the data, the decode-to-find-the-end
+/// route the committee names for files without `/L` (§8.9.7, issue #543).
+/// `None` if the data ends before an EOD.
+fn run_length_end(buf: &[u8], start: usize) -> Option<usize> {
+    let mut at = start;
+    loop {
+        let length = *buf.get(at)?;
+        at = match length {
+            128 => return Some(at + 1),
+            0..=127 => at.checked_add(usize::from(length) + 2)?,
+            129..=255 => at.checked_add(2)?,
+        };
+    }
+}
+
+/// Whether `EI` follows `at` after optional white-space (§8.9.7 NOTE 2),
+/// as a whole token: followed by white-space, a delimiter or the end.
+fn ei_follows(buf: &[u8], at: usize) -> bool {
+    let rest = buf.get(at..).unwrap_or_default();
+    let ws = rest
+        .iter()
+        .take_while(|&&b| crate::lexer::is_whitespace(b))
+        .count();
+    let Some(tail) = rest.get(ws..) else {
+        return false;
+    };
+    tail.starts_with(b"EI")
+        && tail
+            .get(2)
+            .is_none_or(|&b| crate::lexer::is_whitespace(b) || crate::lexer::is_delimiter(b))
 }
 
 /// Byte length of unfiltered inline data:
