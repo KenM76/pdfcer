@@ -102,12 +102,13 @@ builds `--no-default-features`, so both configurations compile.
 | Iterate every object in the file | `Document::objects()` — `document.rs`; count via `object_count()` — `document.rs` | §4 |
 | Read a dictionary key (null-collapsing, per spec) | `Dict::get(&[u8]) -> Option<&Object>` — `object.rs` | §4.2 |
 | Get a page list with inheritance resolved | `page_tree::pages(&Document) -> Result<Vec<Page>, _>` — `page_tree.rs` | §6 |
+| …skipping a bad kid instead of failing (drawing only) | `page_tree::pages_tolerant(&Document) -> Result<TolerantPages, _>` — `page_tree/tolerant.rs` | §3.6b |
 | Do the same over an edit session or any graph | `page_tree::pages_in::<G: ObjectGraph>(&G)` — `page_tree.rs` | §6 |
 | Read pages, decoded streams and named resources over any graph (the renderer's read surface; a foreign object model implements `ObjectGraph` and gets it free) | `source::ObjectSource` — `page_list`, `decoded_stream`, `page_content`, `resource_entry`, `named_resource`; errors `SourceError` — `pdfcer-model` `source.rs` | §6, §7 |
 | Get a page's MediaBox / CropBox / rotation | `Page::media_box`, `::crop_box`, `::rotate` — `page_tree.rs` | §6 |
 | Build a read view to pass to render/vector/content | `Document::view() -> DocumentView<'_>` — `document.rs` | §5.2 |
 | Decode + tokenize a page's content streams | `ContentStream::from_page(&DocumentView, &Page)` — `content.rs` | §7 |
-| Read a page, form or any content stream a window at a time (no size ceiling; what the renderer uses) | `ContentChunks::from_page` / `::from_form` / `::from_stream`, then `next_chunk()` until `None`; `truncation()` says why it stopped early — `content/chunked.rs` | §7 |
+| Read a page, form or any content stream a window at a time (no size ceiling; what the renderer uses) | `ContentChunks::from_page` / `::from_form` / `::from_stream`, then `next_chunk()` until `None`; `truncation()` says why it stopped early; `.keep_damaged_prefix()` reads damaged content up to the damage (§3.6b) — `content/chunked.rs` | §7 |
 | Walk content-stream operators semantically | `ContentStream::operations()` — `content.rs`; name via `Operation::operator_name(buf)` — `content.rs` | §7 |
 | Extract all text from one page | `text_extract::extract_page(&Document, &Page, idx, &ExtractOptions)` — `text_extract/mod.rs` | §8 |
 | Extract all text from the whole document | `text_extract::extract_document(&Document, &ExtractOptions)` — `mod.rs` | §8 |
@@ -535,6 +536,25 @@ loader. The parser stays strict for every caller that constructs one directly
 
 CLI: `pdfcer --on-malformed keep-last|keep-first|refuse`, and `inspect` prints
 every decision.
+
+**A trailer `/Size` that under-reports** (§7.5.5 Table 15: entries numbered at
+or above `/Size` "shall be ignored and defined to be missing"). Default
+`SizePolicy::KeepListedEntries` keeps every entry the cross-reference section
+lists and records `LoadAnomaly::SizeUnderReported { size, highest, kept }`
+(`kind() == "size_under_reported"`); `LoadOptions::with_size_policy(SizePolicy::HideAboveSize)`
+or `LoadOptions::strict()` takes the clause literally, and an edit that would
+create an object number hidden that way is refused.
+
+**Damaged pages draw; the document is not rewritten.** Two read-side recoveries
+for drawing shells, neither of which changes what an edit or save sees:
+
+| you want | call |
+|---|---|
+| the pages of a tree with one bad kid | `page_tree::pages_tolerant(&doc) -> Result<TolerantPages, _>`: `pages` plus `repairs: Vec<PageTreeRepair>` (`KidSkipped { kid, error }`, `RootIsPage { root }`). Depth, page-count and cycle guards stay fatal, and a tree with every kid skipped fails with the first skip's error. `page_tree::pages` stays strict; editing uses it. |
+| content read up to its damage | `ContentChunks::from_page(..)?.keep_damaged_prefix()` (any constructor); afterwards `damage() -> Option<&ContentError>` and `keywords_skipped() -> usize` (operator keywords dropped from array operands). Content with nothing readable before the damage still errors. `ContentStream::from_page` stays strict. |
+
+Show the repairs and the damage to the operator (the CLI prints both, as notes);
+they are inferences, not silent fixes.
 
 ### 3.7 Linearization
 

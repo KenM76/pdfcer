@@ -37,7 +37,7 @@ pub(super) fn parse_inline_image(
                         _ => return Err(ContentError::BadInlineParams(value_tok.span.start)),
                     },
                     _ => {
-                        assemble_operand(buf, value_tok, lexer, 0)
+                        assemble_operand(buf, value_tok, lexer, 0, &mut super::Syntax::default())
                             .map_err(|_| ContentError::BadInlineParams(bi.span.start))?
                             .0
                     }

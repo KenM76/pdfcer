@@ -112,7 +112,7 @@ impl Interpreter<'_> {
         };
         let doc = self.doc;
         let content = doc.stream_raw(stream).and_then(|raw| {
-            let mut chunks = ContentChunks::from_stream(&stream.dict, raw);
+            let mut chunks = ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix();
             chunks.prime().ok().map(|()| chunks)
         });
         let Some(content) = content else {

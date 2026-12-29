@@ -32,5 +32,10 @@ use libfuzzer_sys::fuzz_target;
 use pdfcer_model::document::Document;
 
 fuzz_target!(|data: &[u8]| {
-    let _ = Document::from_bytes(data.to_vec());
+    // The default load keeps xref entries above /Size; the page walks run
+    // over whatever it kept, the tolerant one skipping bad kids.
+    if let Ok(doc) = Document::from_bytes(data.to_vec()) {
+        let _ = pdfcer_model::page_tree::pages(&doc);
+        let _ = pdfcer_model::page_tree::pages_tolerant(&doc);
+    }
 });

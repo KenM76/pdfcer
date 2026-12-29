@@ -123,6 +123,16 @@ pub struct ContentToken {
     pub span: ByteSpan,
 }
 
+impl ContentToken {
+    /// Whether this token ends an operation (an operator or inline image).
+    pub(crate) const fn is_operation_end(&self) -> bool {
+        matches!(
+            self.kind,
+            ContentTokenKind::Operator | ContentTokenKind::InlineImage { .. }
+        )
+    }
+}
+
 /// Content-token classification.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -234,9 +244,43 @@ impl From<SourceError> for ContentError {
     }
 }
 
+/// How [`tokenize`] treats damage it can read past.
+#[derive(Debug, Default)]
+pub(crate) struct Syntax {
+    /// Skip an operator keyword inside an array operand instead of failing.
+    lenient: bool,
+    /// Keywords skipped that way.
+    skipped: usize,
+}
+
+impl Syntax {
+    /// The damaged-prefix read's syntax: array keywords skipped, not fatal.
+    pub(crate) const fn lenient() -> Self {
+        Self {
+            lenient: true,
+            skipped: 0,
+        }
+    }
+
+    /// Operator keywords skipped inside array operands so far.
+    pub(crate) const fn skipped(&self) -> usize {
+        self.skipped
+    }
+}
+
 /// [`ContentStream::parse_from`]'s tokenizer, appending to `tokens`. On an
 /// error, `tokens` holds every token that ended before it.
 fn tokenize(buf: &[u8], tokens: &mut Vec<ContentToken>, from: usize) -> Result<(), ContentError> {
+    tokenize_with(buf, tokens, from, &mut Syntax::default())
+}
+
+/// [`tokenize`] under `syntax`.
+fn tokenize_with(
+    buf: &[u8],
+    tokens: &mut Vec<ContentToken>,
+    from: usize,
+    syntax: &mut Syntax,
+) -> Result<(), ContentError> {
     // Sized from the stream's own measured density rather than by
     // doubling -- see `TokenCapacity`, and the 116 MB of slack that
     // motivated it.
@@ -279,7 +323,7 @@ fn tokenize(buf: &[u8], tokens: &mut Vec<ContentToken>, from: usize) -> Result<(
                 }
             }
             _ => {
-                let (object, span) = assemble_operand(buf, tok, &mut lexer, 0)?;
+                let (object, span) = assemble_operand(buf, tok, &mut lexer, 0, syntax)?;
                 tokens.push(ContentToken {
                     kind: ContentTokenKind::Operand(object),
                     span,
@@ -547,6 +591,7 @@ fn assemble_operand(
     first: Token,
     lexer: &mut Lexer<'_>,
     depth: usize,
+    syntax: &mut Syntax,
 ) -> Result<(Object, ByteSpan), ContentError> {
     if depth > MAX_OPERAND_DEPTH {
         return Err(ContentError::TooDeep(first.span.start));
@@ -557,69 +602,90 @@ fn assemble_operand(
         TokenKind::Real(v) => Ok((Object::Real(v), first.span)),
         TokenKind::String(s) => Ok((Object::String(s), first.span)),
         TokenKind::Name(n) => Ok((Object::Name(Name(n)), first.span)),
-        TokenKind::ArrayOpen => {
-            let mut items = Vec::new();
-            loop {
-                let Some(tok) = lexer.next_token()? else {
-                    return Err(ContentError::BadOperand(start));
-                };
-                match tok.kind {
-                    TokenKind::ArrayClose => {
-                        return Ok((
-                            Object::Array(items),
-                            ByteSpan::from_range(start..tok.span.end()),
-                        ));
-                    }
-                    TokenKind::Keyword => match tok.lexeme(buf) {
-                        Some(b"true") => items.push(Object::Boolean(true)),
-                        Some(b"false") => items.push(Object::Boolean(false)),
-                        Some(b"null") => items.push(Object::Null),
-                        // An operator keyword inside an array operand
-                        // is malformed (§7.8.2 grammar).
-                        _ => return Err(ContentError::BadOperand(tok.span.start)),
-                    },
-                    _ => {
-                        let (obj, _) = assemble_operand(buf, tok, lexer, depth + 1)?;
-                        items.push(obj);
-                    }
-                }
-            }
-        }
-        TokenKind::DictOpen => {
-            let mut dict = Dict::new();
-            loop {
-                let Some(tok) = lexer.next_token()? else {
-                    return Err(ContentError::BadOperand(start));
-                };
-                match tok.kind {
-                    TokenKind::DictClose => {
-                        return Ok((
-                            Object::Dict(dict),
-                            ByteSpan::from_range(start..tok.span.end()),
-                        ));
-                    }
-                    TokenKind::Name(key) => {
-                        let Some(value_tok) = lexer.next_token()? else {
-                            return Err(ContentError::BadOperand(start));
-                        };
-                        let value = match value_tok.kind {
-                            TokenKind::Keyword => match value_tok.lexeme(buf) {
-                                Some(b"true") => Object::Boolean(true),
-                                Some(b"false") => Object::Boolean(false),
-                                Some(b"null") => Object::Null,
-                                _ => return Err(ContentError::BadOperand(value_tok.span.start)),
-                            },
-                            _ => assemble_operand(buf, value_tok, lexer, depth + 1)?.0,
-                        };
-                        dict.insert(Name(key), value);
-                    }
-                    _ => return Err(ContentError::BadOperand(tok.span.start)),
-                }
-            }
-        }
+        TokenKind::ArrayOpen => assemble_array(buf, start, lexer, depth, syntax),
+        TokenKind::DictOpen => assemble_dict(buf, start, lexer, depth, syntax),
         // Braces (Type 4 function syntax) and stray closers are
         // malformed at operand position in a content stream.
         _ => Err(ContentError::BadOperand(start)),
+    }
+}
+
+/// The rest of an array operand after its `[` at `start`.
+fn assemble_array(
+    buf: &[u8],
+    start: usize,
+    lexer: &mut Lexer<'_>,
+    depth: usize,
+    syntax: &mut Syntax,
+) -> Result<(Object, ByteSpan), ContentError> {
+    let mut items = Vec::new();
+    loop {
+        let Some(tok) = lexer.next_token()? else {
+            return Err(ContentError::BadOperand(start));
+        };
+        match tok.kind {
+            TokenKind::ArrayClose => {
+                return Ok((
+                    Object::Array(items),
+                    ByteSpan::from_range(start..tok.span.end()),
+                ));
+            }
+            TokenKind::Keyword => match tok.lexeme(buf) {
+                Some(b"true") => items.push(Object::Boolean(true)),
+                Some(b"false") => items.push(Object::Boolean(false)),
+                Some(b"null") => items.push(Object::Null),
+                // An operator keyword inside an array operand
+                // is malformed (§7.8.2 grammar). Lenient reading
+                // drops it and keeps the array, as other readers do
+                // with `[(a) 0 Tc (b)] TJ`.
+                _ if syntax.lenient => syntax.skipped += 1,
+                _ => return Err(ContentError::BadOperand(tok.span.start)),
+            },
+            _ => {
+                let (obj, _) = assemble_operand(buf, tok, lexer, depth + 1, syntax)?;
+                items.push(obj);
+            }
+        }
+    }
+}
+
+/// The rest of a dictionary operand after its `<<` at `start`.
+fn assemble_dict(
+    buf: &[u8],
+    start: usize,
+    lexer: &mut Lexer<'_>,
+    depth: usize,
+    syntax: &mut Syntax,
+) -> Result<(Object, ByteSpan), ContentError> {
+    let mut dict = Dict::new();
+    loop {
+        let Some(tok) = lexer.next_token()? else {
+            return Err(ContentError::BadOperand(start));
+        };
+        match tok.kind {
+            TokenKind::DictClose => {
+                return Ok((
+                    Object::Dict(dict),
+                    ByteSpan::from_range(start..tok.span.end()),
+                ));
+            }
+            TokenKind::Name(key) => {
+                let Some(value_tok) = lexer.next_token()? else {
+                    return Err(ContentError::BadOperand(start));
+                };
+                let value = match value_tok.kind {
+                    TokenKind::Keyword => match value_tok.lexeme(buf) {
+                        Some(b"true") => Object::Boolean(true),
+                        Some(b"false") => Object::Boolean(false),
+                        Some(b"null") => Object::Null,
+                        _ => return Err(ContentError::BadOperand(value_tok.span.start)),
+                    },
+                    _ => assemble_operand(buf, value_tok, lexer, depth + 1, syntax)?.0,
+                };
+                dict.insert(Name(key), value);
+            }
+            _ => return Err(ContentError::BadOperand(tok.span.start)),
+        }
     }
 }
 

@@ -42,6 +42,11 @@ pub struct LoadOptions {
     /// Defaults to [`UnreadableObjectPolicy::TreatAsUndefined`] — §7.3.10's
     /// own answer for an object that is not there.
     pub unreadable_objects: UnreadableObjectPolicy,
+    /// What to do with cross-reference entries numbered at or above an
+    /// under-reported trailer `/Size` (§7.5.5 Table 15).
+    ///
+    /// Defaults to [`crate::xref::size::SizePolicy::KeepListedEntries`].
+    pub size: crate::xref::size::SizePolicy,
 }
 
 /// What to do when one indirect object cannot be loaded (`Pass 283.0`).
@@ -83,6 +88,7 @@ impl LoadOptions {
             stream_lengths: StreamLengthPolicy::RecoverFromEndstream,
             terminators: TerminatorPolicy::RecoverAtNextHeader,
             unreadable_objects: UnreadableObjectPolicy::TreatAsUndefined,
+            size: crate::xref::size::SizePolicy::KeepListedEntries,
         }
     }
 
@@ -98,6 +104,7 @@ impl LoadOptions {
             stream_lengths: StreamLengthPolicy::Strict,
             terminators: TerminatorPolicy::Strict,
             unreadable_objects: UnreadableObjectPolicy::Refuse,
+            size: crate::xref::size::SizePolicy::HideAboveSize,
         }
     }
 
@@ -106,6 +113,13 @@ impl LoadOptions {
     #[must_use]
     pub const fn with_duplicate_keys(mut self, policy: crate::parser::DuplicateKeyPolicy) -> Self {
         self.duplicate_keys = policy;
+        self
+    }
+
+    /// Choose what an under-reported trailer `/Size` hides.
+    #[must_use]
+    pub const fn with_size_policy(mut self, policy: crate::xref::size::SizePolicy) -> Self {
+        self.size = policy;
         self
     }
 }
@@ -218,6 +232,23 @@ pub enum LoadAnomaly {
         /// returned.
         reason: String,
     },
+    /// The newest trailer's `/Size` is not above every object number the
+    /// cross-reference sections list, and pdfcer kept the entries above it
+    /// ([`crate::xref::size::SizePolicy::KeepListedEntries`]).
+    ///
+    /// Table 15 says such entries *"shall be ignored and defined to be
+    /// missing"*; every other reader keeps them, and in real files they are
+    /// usually the catalog or the page tree. Re-load under
+    /// [`crate::xref::size::SizePolicy::HideAboveSize`] for the literal
+    /// reading.
+    SizeUnderReported {
+        /// The trailer's `/Size`.
+        size: u32,
+        /// The highest object number the cross-reference sections list.
+        highest: u32,
+        /// How many entries numbered at or above `size` were kept.
+        kept: usize,
+    },
 }
 
 impl LoadAnomaly {
@@ -229,6 +260,7 @@ impl LoadAnomaly {
             Self::StreamLengthRecovered { object }
             | Self::MissingEndobjRecovered { object }
             | Self::ObjectUnreadable { object, .. } => Some(*object),
+            Self::SizeUnderReported { .. } => None,
         }
     }
 
@@ -240,6 +272,7 @@ impl LoadAnomaly {
             Self::StreamLengthRecovered { .. } => "stream_length_recovered",
             Self::MissingEndobjRecovered { .. } => "missing_endobj_recovered",
             Self::ObjectUnreadable { .. } => "object_unreadable",
+            Self::SizeUnderReported { .. } => "size_under_reported",
         }
     }
 }

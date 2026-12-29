@@ -403,8 +403,9 @@ pub(crate) enum OnMalformedArg {
     /// Open the file, and keep the FIRST value for a duplicated key.
     KeepFirst,
     /// Refuse the file — a duplicated key, a missing /Length and a missing
-    /// endobj are all fatal. For a caller whose job is to say whether a file
-    /// is well-formed.
+    /// endobj are all fatal, and objects at or above an under-reported trailer
+    /// /Size are ignored. For a caller whose job is to say whether a file is
+    /// well-formed.
     Refuse,
 }
 

@@ -45,8 +45,7 @@
 //! 7. The **newest** trailer is the document's trailer (its `/Root`,
 //!    `/Size`, …).
 //!
-//! `/Size` is then a hard filter (Table 15): entries with object
-//! number ≥ `Size` are "ignored and defined to be missing."
+//! What happens to entries numbered ≥ `/Size` is a load policy: [`size`].
 //!
 //! ## Cross-reference streams (§7.5.8) — what makes bootstrap possible
 //!
@@ -146,6 +145,8 @@ use crate::filters::{self, FilterError};
 use crate::object::{Dict, ObjId, Object};
 use crate::parser::{ParseError, Parser};
 use crate::span::ByteSpan;
+
+pub mod size;
 
 /// How many trailing bytes are scanned backward for the last
 /// `startxref` keyword.
@@ -454,7 +455,8 @@ pub struct LoadedXref {
     /// Found by the `writer_roundtrip` fuzz target on a corpus file
     /// carrying `/Size 3` over six real entries.
     pub highest_object_number: u32,
-    /// How many entries the `/Size` filter removed.
+    /// How many entries the `/Size` filter ([`Self::hide_above_size`])
+    /// removed; `0` until it runs.
     ///
     /// Non-zero means the file is **hiding** cross-reference entries
     /// behind an under-reported `/Size`. That matters to the writer
@@ -540,7 +542,8 @@ impl HybridPartition {
 ///
 /// See the module docs for the step-by-step mapping onto §7.5.5's load
 /// algorithm, the §7.5.8.4 hybrid rule, and the deliberate
-/// encryption refusal.
+/// encryption refusal. Every listed entry is kept, including any numbered
+/// ≥ `/Size`; [`LoadedXref::hide_above_size`] applies Table 15's reading.
 ///
 /// # Errors
 ///
@@ -650,30 +653,11 @@ pub fn load_xref_chain(buf: &[u8]) -> Result<LoadedXref, XrefError> {
     // Captured BEFORE the filter: the writer needs to know what the
     // file physically mentions, not what a reader is allowed to see.
     let highest_object_number = table.entries.keys().copied().max().unwrap_or(0);
-    let before_filter = table.entries.len();
-
-    // `/Size` hard filter (Table 15): entries numbered >= Size are
-    // "ignored and defined to be missing."
-    if let Some(Object::Integer(size)) = trailer.get(b"Size")
-        && let Ok(size) = u32::try_from(*size)
-    {
-        table.entries.retain(|&num, _| num < size);
-    }
-    let suppressed_by_size = before_filter.saturating_sub(table.entries.len());
-
-    // Computed BEFORE `table` moves into the struct, and filtered by the same
-    // `/Size` rule that just ran: a hidden object above `/Size` is invisible to
-    // a reader and must not be re-emitted as though it were there.
-    let hidden_objects: BTreeSet<u32> = hidden_objects
-        .into_iter()
-        .filter(|n| table_has(&table, *n))
-        .collect();
-
     Ok(LoadedXref {
         table,
         trailer,
         highest_object_number,
-        suppressed_by_size,
+        suppressed_by_size: 0,
         startxref: first_offset as u64,
         newest_shape,
         hidden_objects,
@@ -701,13 +685,6 @@ pub(crate) fn xref_stream_entries(buf: &[u8], offset: u64) -> Option<Vec<(u32, X
     parse_xref_stream_section(buf, offset, 0)
         .ok()
         .map(|s| s.entries)
-}
-
-/// Whether the merged table still holds an entry for `num` after the
-/// `/Size` filter — the predicate that keeps a hidden object above `/Size`
-/// out of the writer's partition (`Pass 281.0`).
-fn table_has(table: &XrefTable, num: u32) -> bool {
-    table.entries.contains_key(&num)
 }
 
 /// Merge one section's entries into `table` **first-wins**: an entry
@@ -1620,9 +1597,16 @@ mod tests {
              0000000020 00000 n\r\n",
             "trailer\n<< /Size 2 /Root 1 0 R >>\n",
         );
-        let loaded = load_xref_chain(&buf).unwrap();
+        let mut loaded = load_xref_chain(&buf).unwrap();
+        assert!(loaded.table.get(2).is_some(), "the chain keeps every entry");
+        assert_eq!(
+            size::entries_at_or_above_size(&loaded.table, &loaded.trailer),
+            1
+        );
+        loaded.hide_above_size();
         assert!(loaded.table.get(1).is_some());
         assert!(loaded.table.get(2).is_none());
+        assert_eq!(loaded.suppressed_by_size, 1);
     }
 
     #[test]

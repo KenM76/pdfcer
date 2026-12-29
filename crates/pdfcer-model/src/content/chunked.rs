@@ -12,7 +12,7 @@
 //! read so far are held back to the next window, because a number, name or
 //! `EI` cut by the window edge looks complete.
 
-use super::{ContentError, ContentStream, ContentTokenKind, tokenize};
+use super::{ContentError, ContentStream, Syntax, tokenize_with};
 use crate::filters::{ReadStatus, StreamDecoder};
 use crate::object::{Dict, ObjId, Object};
 use crate::page_tree::Page;
@@ -67,6 +67,8 @@ pub struct ContentChunks<'a> {
     primed: Option<ContentStream>,
     emitted: usize,
     floor: usize,
+    syntax: Option<Syntax>,
+    damage: Option<ContentError>,
 }
 
 impl<'a> ContentChunks<'a> {
@@ -115,7 +117,43 @@ impl<'a> ContentChunks<'a> {
             primed: None,
             emitted: 0,
             floor: crate::filters::MAX_DECODED_LEN,
+            syntax: None,
+            damage: None,
         }
+    }
+
+    /// Read damaged content up to the damage instead of failing.
+    ///
+    /// A decode error or a syntax error then ends the content where it
+    /// lies: every operator before it is returned and the error is kept in
+    /// [`Self::damage`]. An operator keyword inside an array operand is
+    /// skipped and the array kept ([`Self::keywords_skipped`]). Content
+    /// with nothing readable before its damage still fails. For readers
+    /// that draw; an editor must not rewrite content read this way.
+    #[must_use]
+    pub fn keep_damaged_prefix(mut self) -> Self {
+        self.syntax = Some(Syntax::lenient());
+        self
+    }
+
+    /// The damage a [`Self::keep_damaged_prefix`] read stopped at, once it has.
+    #[must_use]
+    pub fn damage(&self) -> Option<&ContentError> {
+        self.damage.as_ref()
+    }
+
+    /// Operator keywords a [`Self::keep_damaged_prefix`] read skipped
+    /// inside array operands.
+    #[must_use]
+    pub fn keywords_skipped(&self) -> usize {
+        self.syntax.as_ref().map_or(0, Syntax::skipped)
+    }
+
+    /// Tokenize `buf` under this reader's syntax.
+    fn tokenize(&mut self, tokens: &mut Vec<super::ContentToken>) -> Result<(), ContentError> {
+        let mut strict = Syntax::default();
+        let syntax = self.syntax.as_mut().unwrap_or(&mut strict);
+        tokenize_with(&self.buf, tokens, 0, syntax)
     }
 
     /// Read the first window now, so a caller can report an error in it
@@ -153,23 +191,29 @@ impl<'a> ContentChunks<'a> {
         let mut window = self.window;
         loop {
             self.fill(window);
+            let lenient = self.syntax.is_some();
             if self.emitted == 0
+                && (!lenient || self.buf.is_empty())
                 && let Some(e) = self.pending.take()
             {
                 self.buf.clear();
                 return Err(e);
             }
             if self.buf.is_empty() && self.ended {
-                return self.pending.take().map_or(Ok(None), Err);
+                return match self.pending.take() {
+                    Some(e) if lenient => {
+                        self.damage.get_or_insert(e);
+                        Ok(None)
+                    }
+                    pending => pending.map_or(Ok(None), Err),
+                };
             }
-            let complete = self.ended && self.pending.is_none() && self.truncation.is_none();
+            let complete =
+                self.ended && (self.pending.is_none() || lenient) && self.truncation.is_none();
             let mut tokens = Vec::new();
-            let parsed = tokenize(&self.buf, &mut tokens, 0);
+            let parsed = self.tokenize(&mut tokens);
             if complete {
-                let buf = std::mem::take(&mut self.buf);
-                parsed?;
-                self.emitted += 1;
-                return Ok(Some(ContentStream { buf, tokens }));
+                return self.last_window(tokens, parsed);
             }
             if let Some(chunk) = self.cut(tokens, window) {
                 self.emitted += 1;
@@ -188,6 +232,38 @@ impl<'a> ContentChunks<'a> {
         }
     }
 
+    /// The rest of the content as one window. A lenient read keeps the
+    /// operators before any damage and records it; a strict one fails.
+    fn last_window(
+        &mut self,
+        mut tokens: Vec<super::ContentToken>,
+        parsed: Result<(), ContentError>,
+    ) -> Result<Option<ContentStream>, ContentError> {
+        let buf = std::mem::take(&mut self.buf);
+        let decode = self.pending.take();
+        let damage = match (parsed, decode) {
+            (Ok(()), None) => None,
+            (Err(e), _) if self.syntax.is_none() => return Err(e),
+            (Err(e), _) | (Ok(()), Some(e)) => Some(e),
+        };
+        if let Some(e) = damage {
+            // Decoded bytes stop mid-stream, so a token touching the end
+            // may be cut short: keep only operators followed by a byte.
+            let end = tokens
+                .iter()
+                .filter(|t| t.span.end() < buf.len() && t.is_operation_end())
+                .map(|t| t.span.end())
+                .next_back();
+            tokens.retain(|t| end.is_some_and(|end| t.span.end() <= end));
+            if tokens.is_empty() && self.emitted == 0 {
+                return Err(e);
+            }
+            self.damage = Some(e);
+        }
+        self.emitted += 1;
+        Ok(Some(ContentStream { buf, tokens }))
+    }
+
     /// Split off the bytes and tokens up to the last operator that ends at
     /// or before `window` (or the first beyond it), outside the margin.
     fn cut(
@@ -198,12 +274,7 @@ impl<'a> ContentChunks<'a> {
         let limit = self.buf.len().saturating_sub(MARGIN);
         let ends = tokens
             .iter()
-            .filter(|t| {
-                matches!(
-                    t.kind,
-                    ContentTokenKind::Operator | ContentTokenKind::InlineImage { .. }
-                )
-            })
+            .filter(|t| t.is_operation_end())
             .map(|t| t.span.end())
             .take_while(|&end| end <= limit);
         let mut cut = None;
@@ -293,6 +364,7 @@ fn stream_of<'a>(view: &DocumentView<'a>, id: ObjId) -> Result<(&'a Dict, &'a [u
 )]
 mod tests {
     use super::*;
+    use crate::content::ContentTokenKind;
     use crate::filters::flate;
     use crate::object::Name;
 
@@ -480,6 +552,79 @@ mod tests {
         };
         assert!(matches!(err, ContentError::Decode(_)), "{err:?}");
         assert!(ops > 0);
+    }
+
+    fn lenient_ops<'a>(
+        dict: &'a Dict,
+        raw: &'a [u8],
+        window: usize,
+    ) -> (Vec<String>, ContentChunks<'a>) {
+        let mut c = ContentChunks::from_stream(dict, raw).keep_damaged_prefix();
+        c.window = window;
+        let mut ops = Vec::new();
+        while let Some(w) = c.next_chunk().unwrap() {
+            for op in w.operations() {
+                ops.push(
+                    String::from_utf8_lossy(op.operator_name(&w.buf).unwrap_or(b"EI")).into_owned(),
+                );
+            }
+        }
+        (ops, c)
+    }
+
+    #[test]
+    fn a_truncated_flate_stream_keeps_its_whole_operators() {
+        // Varied numbers, so the cut falls well past the deflate header.
+        let plain: Vec<u8> = (0..2000u32)
+            .flat_map(|i| format!("{i} {} m {} 7 l S\n", i * 7 % 13, i * 31 % 97).into_bytes())
+            .collect();
+        let enc = flate::encode(&plain);
+        let cut = &enc[..enc.len() / 2];
+        let dict = flate_dict();
+        for window in [WINDOW, 64] {
+            let (ops, c) = lenient_ops(&dict, cut, window);
+            assert!(ops.len() > 6, "{window}: {ops:?}");
+            assert!(
+                ops.iter()
+                    .all(|o| ["m", "l", "S", "rg", "re", "f"].contains(&o.as_str()))
+            );
+            assert!(
+                matches!(c.damage(), Some(ContentError::Decode(_))),
+                "{:?}",
+                c.damage()
+            );
+        }
+        // The strict read still fails.
+        assert!(ContentChunks::from_stream(&dict, cut).next_chunk().is_err());
+    }
+
+    #[test]
+    fn a_syntax_error_ends_a_lenient_read_after_the_operators_before_it() {
+        let dict = Dict::new();
+        let (ops, c) = lenient_ops(&dict, b"0 0 m 1 1 l S { 2 2 m", WINDOW);
+        assert_eq!(ops, ["m", "l", "S"]);
+        assert!(matches!(c.damage(), Some(ContentError::BadOperand(_))));
+    }
+
+    #[test]
+    fn an_operator_inside_an_array_is_skipped_and_counted() {
+        let raw = b"BT [(a) 0.0 Tc -250 (b) 0 Tc (c)] TJ ET";
+        let dict = Dict::new();
+        let (ops, c) = lenient_ops(&dict, raw, WINDOW);
+        assert_eq!(ops, ["BT", "TJ", "ET"]);
+        assert_eq!(c.keywords_skipped(), 2);
+        assert!(c.damage().is_none());
+        assert!(ContentChunks::from_stream(&dict, raw).next_chunk().is_err());
+    }
+
+    #[test]
+    fn damage_with_nothing_before_it_still_fails() {
+        let dict = Dict::new();
+        let mut c = ContentChunks::from_stream(&dict, b"(unterminated").keep_damaged_prefix();
+        assert!(c.next_chunk().is_err());
+        let flate = flate_dict();
+        let mut c = ContentChunks::from_stream(&flate, b"not zlib").keep_damaged_prefix();
+        assert!(c.next_chunk().is_err());
     }
 
     #[test]

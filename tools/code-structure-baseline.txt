@@ -273,7 +273,6 @@ fn pdfcer-model/src/document/assemble.rs::assemble | 194
 fn pdfcer-model/src/document/assemble.rs::decrypt_in_place | 157
 fn pdfcer-model/src/lexer.rs::scan_literal_string_body | 104
 fn pdfcer-model/src/page_tree.rs::resolve_page | 191
-fn pdfcer-model/src/page_tree.rs::walk | 82
 fn pdfcer-model/src/parser.rs::parse_indirect_object | 122
 fn pdfcer-model/src/recover.rs::confirm_candidates | 95
 fn pdfcer-model/src/writer/save.rs::full_reencode | 208

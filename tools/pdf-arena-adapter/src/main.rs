@@ -24,13 +24,14 @@
 //! forbid special-casing its corpus.
 //!
 //! What the renderer left out or approximated on a page (a work limit spent,
-//! refused nesting, render and image notes) goes to stderr as `pdfcer: page N: ...`.
+//! refused nesting, render and image notes) goes to stderr as `pdfcer: page N: ...`;
+//! what the loader decided about a damaged file goes there as `pdfcer: load: ...`.
 
 use std::io::{BufWriter, Write};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use pdfcer_model::document::Document;
+use pdfcer_model::document::{Document, LoadAnomaly};
 use pdfcer_model::page_tree::{self, Page};
 use pdfcer_model::view::DocumentView;
 use pdfcer_render::{RenderOptions, render_page_with_view};
@@ -69,17 +70,22 @@ fn run() -> ExitCode {
         .map_err(|e| e.to_string())
         .and_then(|b| Document::from_bytes(b).map_err(|e| e.to_string()))
         .and_then(|d| {
-            page_tree::pages(&d)
+            page_tree::pages_tolerant(&d)
                 .map(|p| (d, p))
                 .map_err(|e| e.to_string())
         });
-    let (doc, pages) = match opened {
+    let (doc, tolerant) = match opened {
         Ok(v) => v,
         Err(e) => {
             event(&format!(r#"{{"paso":"abrir","error":{}}}"#, json_str(&e)));
             return ExitCode::from(1);
         }
     };
+    disclose_load(&doc);
+    for repair in &tolerant.repairs {
+        eprintln!("pdfcer: load: note: {repair}; the other pages are kept");
+    }
+    let pages = tolerant.pages;
     event(&format!(
         r#"{{"paso":"abrir","s":{:.6},"paginas":{}}}"#,
         t.elapsed().as_secs_f64(),
@@ -171,6 +177,32 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
             "pdfcer: page {n}: note: image notes: {}",
             d.image_notes.join(", ")
         );
+    }
+}
+
+/// Print to stderr what the loader decided about a damaged file: one line per
+/// kind of decision, with a count.
+fn disclose_load(doc: &Document) {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for a in doc.load_anomalies() {
+        if let LoadAnomaly::SizeUnderReported {
+            size,
+            highest,
+            kept,
+        } = a
+        {
+            eprintln!(
+                "pdfcer: load: note: trailer /Size {size} under-reports (highest object {highest}); {kept} listed object(s) at or above it kept"
+            );
+            continue;
+        }
+        match counts.iter_mut().find(|(k, _)| *k == a.kind()) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((a.kind(), 1)),
+        }
+    }
+    for (kind, n) in counts {
+        eprintln!("pdfcer: load: note: {kind} x{n}");
     }
 }
 

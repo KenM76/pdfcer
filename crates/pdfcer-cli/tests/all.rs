@@ -31,6 +31,7 @@ mod copy_page;
 mod copy_text;
 mod coverage_warning;
 mod create_digital_id;
+mod damaged_structure;
 mod deskew;
 mod dimension_anchor;
 mod dimension_area;

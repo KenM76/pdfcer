@@ -677,7 +677,29 @@ startxref\n{xref_at}\n%%EOF\n"
 
     let input = dir.write("in.pdf", &bytes);
     let output = dir.join("out.pdf");
+    // By default the listed entry is kept (other readers keep it), so the
+    // new /Info takes the next number past it and nothing is resurrected.
     let out = run(&[
+        "set-info",
+        input.to_str().unwrap(),
+        "--title",
+        "Kept",
+        "-o",
+        output.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    let saved = std::fs::read(&output).unwrap();
+    assert!(saved.starts_with(&bytes), "an incremental save appends");
+    let tail = String::from_utf8_lossy(&saved[bytes.len()..]).into_owned();
+    assert!(tail.contains("5 0 obj"), "{tail}");
+    assert!(!tail.contains("4 0 obj"), "object 4 is untouched: {tail}");
+    std::fs::remove_file(&output).unwrap();
+
+    // Read as ISO 32000-2 Table 15 does, the entry is hidden and creating
+    // an object is refused.
+    let out = run(&[
+        "--on-malformed",
+        "refuse",
         "set-info",
         input.to_str().unwrap(),
         "--title",
