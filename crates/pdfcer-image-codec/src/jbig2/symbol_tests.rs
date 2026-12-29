@@ -97,8 +97,7 @@ fn stream(exported: u32, new: u32, data: &[u8]) -> Vec<u8> {
 }
 
 /// `classes` height classes (heights 1, 2, ...) of `per_class` symbols of
-/// width 1, each collective bitmap uncompressed, all symbols exported. A
-/// collective bitmap is at most 65,535 wide, so a large count needs classes.
+/// width 1, each collective bitmap uncompressed, all symbols exported.
 fn many_narrow_symbols(classes: u32, per_class: u32) -> Vec<u8> {
     let mut bits = Bits::default();
     for height in 1..=classes {
@@ -131,6 +130,14 @@ fn decode(stream: &[u8]) -> Result<(), String> {
 #[test]
 fn a_dictionary_of_more_than_65535_symbols_decodes() {
     decode(&many_narrow_symbols(2, 35_000)).unwrap();
+}
+
+/// T.88 6.5.9 makes a height class's collective bitmap as wide as all its
+/// symbols together; one class of 70,000 one-pixel symbols decodes. Catches
+/// the 65,535-pixel bitmap width limit being applied to the collective bitmap.
+#[test]
+fn a_height_class_wider_than_65535_pixels_decodes() {
+    decode(&many_narrow_symbols(1, 70_000)).unwrap();
 }
 
 /// A header claiming more than 2^20 symbols is refused before any table is

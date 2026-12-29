@@ -13,5 +13,9 @@ changes:
     would admit ~2^20 bitmaps of up to 65,535 x 65,535. pdfcer-only.
   src/decode/symbol.rs: the new-symbol and export Vec capacities are clamped to the data length and
     the symbol total (as upstream 0.5), so a header count reserves nothing the data cannot back.
+  src/bitmap.rs + src/decode/symbol.rs: a Huffman height class's collective bitmap (T.88 6.5.9) may be
+    wider than MAX_DIMENSION when its area fits MAX_SYMBOL_WORDS (new Bitmap::new_bounded_area); 0.3.0
+    refused a class of more than 65,535 one-pixel symbols. Each symbol still stays under MAX_DIMENSION.
+    pdfcer-only.
 drop-when: pdfcer moves to hayro-jbig2 >= 0.5 (its API differs; 0.5 non-strict also stops reporting
   truncated streams, which pdfcer's tests pin, so the move is its own Pass)

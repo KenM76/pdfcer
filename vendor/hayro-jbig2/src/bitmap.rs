@@ -53,6 +53,26 @@ impl Bitmap {
         Self::new_with(width, height, 0, 0, false)
     }
 
+    /// pdfcer patch: a white bitmap whose width may pass `MAX_DIMENSION` while
+    /// its packed area stays within `max_words`. A height class's collective
+    /// bitmap is as wide as all its symbols together (T.88 6.5.9), which sets
+    /// no width limit; the symbols themselves stay under `MAX_DIMENSION`.
+    pub(crate) fn new_bounded_area(width: u32, height: u32, max_words: u64) -> Result<Self> {
+        let stride = width.div_ceil(WORD_BITS);
+        let words = u64::from(stride) * u64::from(height);
+        if height > MAX_DIMENSION || words > max_words {
+            bail!(OverflowError::BitmapDimension);
+        }
+        Ok(Self {
+            width,
+            height,
+            stride,
+            data: vec![0; words as usize],
+            x_location: 0,
+            y_location: 0,
+        })
+    }
+
     /// Create a new bitmap with full configuration.
     pub(crate) fn new_with(
         width: u32,
