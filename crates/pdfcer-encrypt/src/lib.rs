@@ -136,6 +136,11 @@ pub enum EncryptError {
     /// An underlying writer error (e.g. a hybrid-reference input, R33).
     #[error(transparent)]
     Write(WriteError),
+    /// A stream is still encrypted under a crypt filter this open could not
+    /// apply; clearing the encryption would present its ciphertext as
+    /// plaintext.
+    #[error(transparent)]
+    StreamLocked(pdfcer_model::crypto::StreamLocked),
     /// A deferred redaction is staged
     /// (`EditSession::apply_redactions_deferred`,
     /// `Pass 250.2`), so the un-redacted content is still live in the session.

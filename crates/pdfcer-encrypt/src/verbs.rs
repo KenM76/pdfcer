@@ -124,7 +124,9 @@ pub fn set_permissions<H: EncryptHost + ?Sized>(
     // The base's objects are already decrypted in memory; dropping its
     // `/Encrypt` makes it a plaintext document, so `save_full_encrypted`'s
     // "already encrypted" refusal correctly passes.
-    Arc::make_mut(&mut host.core_mut().base).clear_encryption();
+    Arc::make_mut(&mut host.core_mut().base)
+        .clear_encryption()
+        .map_err(EncryptError::StreamLocked)?;
     save_encrypted(host, options, &params)
 }
 
@@ -140,7 +142,9 @@ pub fn remove_encryption<H: EncryptHost + ?Sized>(host: &mut H, options: &SaveOp
     // only the base would let the save-time trailer diff re-add it as an
     // operator change.
     let core = host.core_mut();
-    Arc::make_mut(&mut core.base).clear_encryption();
+    Arc::make_mut(&mut core.base)
+        .clear_encryption()
+        .map_err(EncryptError::StreamLocked)?;
     core.trailer.remove(b"Encrypt");
     let dirty = save_dirty_set(host.core(), options.edited_stream_compression);
     writer::save_full_decrypted(&host.core().base, &dirty, options).map_err(EncryptError::Write)

@@ -110,6 +110,10 @@ pub enum PrintReadyError<E: std::error::Error + 'static> {
     /// `WriteError::RedactionPending` while a redaction is staged.
     #[error(transparent)]
     Write(#[from] WriteError),
+    /// A stream is still encrypted because the document was opened without
+    /// its password; a decrypted print copy would carry its ciphertext.
+    #[error(transparent)]
+    StreamLocked(pdfcer_model::crypto::StreamLocked),
 }
 
 /// A fault in a step on the private copy, one for one with the
@@ -223,7 +227,9 @@ pub fn to_print_ready<H: PrintReadyHost>(
     }
     if host.core().base.encryption().is_some() {
         let core = fork.core_mut();
-        std::sync::Arc::make_mut(&mut core.base).clear_encryption();
+        std::sync::Arc::make_mut(&mut core.base)
+            .clear_encryption()
+            .map_err(PrintReadyError::StreamLocked)?;
         core.trailer.remove(b"Encrypt");
         report.decrypted = true;
     }
