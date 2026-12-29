@@ -44,13 +44,16 @@
 //!
 //! ## Inline images (§8.9.7) — the `EI` hazard
 //!
-//! An inline image carries no `/Length`; finding the end of its data
-//! is the most dangerous parse in the grammar. The strategy ladder
-//! (from the RAG's four-case analysis):
+//! Before PDF 2.0 an inline image carries no `/Length`; finding the end
+//! of its data is the most dangerous parse in the grammar. The strategy
+//! ladder (from the RAG's four-case analysis):
+//! 0. **PDF 2.0 `/L` (`/Length`)** — ISO 32000-2 §8.9.7, `/L` winning per
+//!    errata #3 — taken only when `EI` follows the declared end.
 //! 1. **Unfiltered data: compute, don't scan** — exactly
 //!    `ceil(W × colors × BPC / 8) × H` bytes.
 //! 2. **`AHx`/`A85`: scan for the filter's own EOD** (`>` / `~>`),
-//!    which is ASCII-safe.
+//!    which is ASCII-safe; **`RL`: walk the encoding to its EOD byte**,
+//!    taken when `EI` follows it.
 //! 3. **Other filters: scan for whitespace-delimited `EI`** — NOT
 //!    spec-sourced, a documented heuristic (real-world divergence gets
 //!    recorded in `C:\personal_rag\pdf\`).
@@ -905,6 +908,58 @@ mod tests {
             panic!("expected inline image");
         };
         assert_eq!(data.slice(buf).unwrap(), b"\x78\x9c\x63\x00\x00");
+    }
+
+    /// RunLengthDecode data containing ` EI ` ends at its EOD byte, not at
+    /// the first `EI` (§7.4.5, §8.9.7). Catches the RL walk being dropped,
+    /// which cut the arena `inline_ei` image short.
+    #[test]
+    fn inline_run_length_data_ends_at_its_eod_not_at_an_embedded_ei() {
+        // Literal run of 4 (" EI "), repeat 0xAA x3, EOD.
+        let buf: &[u8] = b"BI /W 7 /H 1 /CS /G /BPC 8 /F /RL ID \x03 EI \xFE\xAA\x80 EI Q";
+        let cs = parse(buf);
+        let ContentTokenKind::InlineImage { data, .. } = &cs.tokens[0].kind else {
+            panic!("expected inline image");
+        };
+        assert_eq!(data.slice(buf).unwrap(), b"\x03 EI \xFE\xAA\x80");
+        assert_eq!(ops(&cs).last().unwrap().0, b"Q");
+    }
+
+    /// RL data with no EOD before an `EI` falls back to the scan.
+    #[test]
+    fn inline_run_length_without_eod_falls_back_to_the_scan() {
+        let buf: &[u8] = b"BI /W 2 /H 1 /CS /G /BPC 8 /F /RL ID \x01\x10\x20 EI Q";
+        let cs = parse(buf);
+        let ContentTokenKind::InlineImage { data, .. } = &cs.tokens[0].kind else {
+            panic!("expected inline image");
+        };
+        assert_eq!(data.slice(buf).unwrap(), b"\x01\x10\x20");
+    }
+
+    /// PDF 2.0 `/L` gives the data length exactly (§8.9.7), so `EI` inside
+    /// Flate data is not taken as the end, and `EI` may follow with no
+    /// white-space. `/L` wins over `/Length` (errata #3). Catches the key
+    /// being ignored.
+    #[test]
+    fn inline_l_key_bounds_the_data() {
+        let buf: &[u8] = b"BI /W 1 /H 1 /CS /G /BPC 8 /F /Fl /Length 2 /L 6 ID \x78 EI \x9cEI Q";
+        let cs = parse(buf);
+        let ContentTokenKind::InlineImage { data, .. } = &cs.tokens[0].kind else {
+            panic!("expected inline image");
+        };
+        assert_eq!(data.slice(buf).unwrap(), b"\x78 EI \x9c");
+        assert_eq!(ops(&cs).last().unwrap().0, b"Q");
+    }
+
+    /// A `/L` that does not land on `EI` is not trusted; the scan decides.
+    #[test]
+    fn inline_l_key_that_misses_ei_falls_back() {
+        let buf: &[u8] = b"BI /W 1 /H 1 /CS /G /BPC 8 /F /Fl /L 2 ID \x78\x9c\x63\x00 EI Q";
+        let cs = parse(buf);
+        let ContentTokenKind::InlineImage { data, .. } = &cs.tokens[0].kind else {
+            panic!("expected inline image");
+        };
+        assert_eq!(data.slice(buf).unwrap(), b"\x78\x9c\x63\x00");
     }
 
     #[test]

@@ -102,7 +102,8 @@
 //! | [`PS_STACK_LIMIT`] | 100 | **spec** — §7.10.5.1 `shall`-minimum |
 //! | [`MAX_PS_STEPS`] | 1,000,000 | **pdfcer policy** — no spec equivalent |
 //! | [`MAX_PS_NESTING`] | 32 | **pdfcer policy** — no spec equivalent |
-//! | [`MAX_SAMPLED_INPUTS`] | 8 | **pdfcer policy**, spec-sanctioned (§7.10.2) |
+//! | [`MAX_SAMPLED_INPUTS`] | 32 | **pdfcer policy**, spec-sanctioned (§7.10.2) |
+//! | [`MAX_MULTILINEAR_AXES`] | 8 | **pdfcer policy** — work bound, see the constant |
 //! | [`MAX_FUNCTION_DEPTH`] | 8 | **pdfcer policy** — no spec equivalent |
 //! | [`MAX_FUNCTION_NODES`] | 65,536 | **pdfcer policy** — no spec equivalent |
 //!
@@ -123,10 +124,11 @@
 //!
 //! [`MAX_SAMPLED_INPUTS`] sits between the two. §7.10.2 says there is *"no
 //! dimensionality limit of a sampled function **except for possible
-//! implementation limits**"* — an explicit licence to impose one. Eight is
-//! chosen because multilinear interpolation visits 2^m corners per evaluation
-//! (256 at m = 8) and a `DeviceN` image runs the transform once per pixel; the
-//! spec's own worked example of a hard case is a six-component hexachrome.
+//! implementation limits**"* — an explicit licence to impose one. The cost
+//! bound is [`MAX_MULTILINEAR_AXES`]: multilinear interpolation visits 2^k
+//! corners per evaluation and a `DeviceN` image runs the transform once per
+//! pixel, so past eight active axes the blend is simplex interpolation (k + 1
+//! vertices) instead of a refusal.
 //!
 //! ## Spec sources
 //!
@@ -228,12 +230,17 @@ pub const MAX_PS_NESTING: usize = 32;
 /// except for possible implementation limits."* That clause grants the limit;
 /// it does not set it.
 ///
-/// Eight is chosen from the cost of the evaluation itself. Multilinear
-/// interpolation reads 2^m table corners per evaluation — 256 at m = 8, 65,536
-/// at m = 16 — and a `DeviceN` image runs the transform once per pixel, so the
-/// exponent is multiplied by megapixels. The spec's own illustration of an
-/// expensive case is a six-component hexachrome `DeviceN`, which fits.
-pub const MAX_SAMPLED_INPUTS: usize = 8;
+/// The evaluation cost does not set it: past [`MAX_MULTILINEAR_AXES`] the
+/// blend is simplex interpolation, linear in m. Thirty-two bounds the
+/// per-evaluation axis vectors; the table itself is bounded by its byte length.
+pub const MAX_SAMPLED_INPUTS: usize = 32;
+
+/// The most axes blended multilinearly (2^k corners, 256 at k = 8) before a
+/// sampled function switches to simplex interpolation — **pdfcer policy**. A
+/// `DeviceN` image runs the transform once per pixel, so the exponent is
+/// multiplied by megapixels; the spec's own expensive case, a six-component
+/// hexachrome, stays multilinear.
+pub const MAX_MULTILINEAR_AXES: usize = 8;
 
 /// Maximum nesting depth of type 3 stitching sub-functions — **pdfcer policy**.
 ///
@@ -1514,17 +1521,13 @@ fn load_sampled(
 /// bracket the encoded input, how far between them it fell, and the flat-index
 /// multiplier for the axis.
 ///
-/// Materialised as a small struct rather than three parallel vectors so the
-/// corner loop can iterate without indexing (crate policy denies
-/// `clippy::indexing_slicing`) and so `upper` is computed once per axis rather
-/// than once per corner.
+/// A struct rather than parallel vectors so the blend can iterate without
+/// indexing (crate policy denies `clippy::indexing_slicing`).
 struct Axis {
     /// Lower bracketing table index.
     lower: usize,
-    /// Upper bracketing index — `min(lower + 1, size − 1)`, so the top edge of
-    /// the table brackets against itself with weight zero.
-    upper: usize,
-    /// Fractional position between `lower` and `upper`, in `[0, 1)`.
+    /// Fractional position between `lower` and `lower + 1`, in `[0, 1)`; zero
+    /// on the table's top edge, so that edge never reads past the table.
     frac: f64,
     /// Flat-index multiplier for this axis.
     stride: usize,
@@ -1581,46 +1584,72 @@ impl Sampled {
             let lower = (floor as usize).min(top);
             axes.push(Axis {
                 lower,
-                upper: (lower + 1).min(top),
                 frac: e - floor,
                 stride,
             });
         }
 
-        // --- multilinear blend over 2^m corners --------------------------
-        //
-        // Bounded by MAX_SAMPLED_INPUTS (load-time), so `1 << m` cannot
-        // overflow and the loop cannot run away.
-        let mut acc = vec![0.0f64; n];
-        let corners = 1usize << axes.len();
-        for corner in 0..corners {
-            let mut weight = 1.0f64;
-            let mut flat = 0usize;
-            for (i, axis) in axes.iter().enumerate() {
-                let take_upper = (corner >> i) & 1 == 1;
-                let (index, w) = if take_upper {
-                    (axis.upper, axis.frac)
-                } else {
-                    (axis.lower, 1.0 - axis.frac)
-                };
-                weight *= w;
-                flat = flat.saturating_add(index.saturating_mul(axis.stride));
-            }
-            // A zero-weight corner contributes nothing; skipping it also avoids
-            // reading the duplicate top-edge index for a collapsed axis.
-            if weight == 0.0 {
-                continue;
-            }
-            for (j, slot) in acc.iter_mut().enumerate() {
-                *slot += weight * self.sample(flat, j, n)?;
-            }
-        }
+        let acc = self.blend(&axes, n)?;
 
         // --- decode ------------------------------------------------------
         for (raw, dec) in acc.into_iter().zip(self.decode.iter()) {
             out.push(interpolate(raw, 0.0, self.max_sample, dec[0], dec[1]));
         }
         Ok(())
+    }
+
+    /// Interpolate the raw samples bracketing `axes` (§7.10.2, `Order` 1:
+    /// *"linear interpolation"*).
+    ///
+    /// Only the axes strictly between two samples (`frac > 0`) take part; the
+    /// rest sit on a sample and contribute weight 1. Up to
+    /// [`MAX_MULTILINEAR_AXES`] of them are blended multilinearly over their
+    /// 2^k corners. Beyond that the blend is simplex (Kuhn) interpolation: the
+    /// k + 1 vertices of the simplex holding the point, so the cost stays
+    /// linear in k. It is the same piecewise-linear family, agrees with the
+    /// multilinear result at every sample and on any affine table, and is the
+    /// work bound that lets [`MAX_SAMPLED_INPUTS`] exceed eight.
+    fn blend(&self, axes: &[Axis], n: usize) -> Result<Vec<f64>, FunctionError> {
+        let base = axes.iter().fold(0usize, |flat, a| {
+            flat.saturating_add(a.lower.saturating_mul(a.stride))
+        });
+        let mut active: Vec<&Axis> = axes.iter().filter(|a| a.frac > 0.0).collect();
+        let mut acc = vec![0.0f64; n];
+        let mut add = |weight: f64, flat: usize| -> Result<(), FunctionError> {
+            // A zero-weight vertex contributes nothing and is not read.
+            if weight != 0.0 {
+                for (j, slot) in acc.iter_mut().enumerate() {
+                    *slot += weight * self.sample(flat, j, n)?;
+                }
+            }
+            Ok(())
+        };
+        if active.len() <= MAX_MULTILINEAR_AXES {
+            for corner in 0..1usize << active.len() {
+                let mut weight = 1.0f64;
+                let mut flat = base;
+                for (i, axis) in active.iter().enumerate() {
+                    if (corner >> i) & 1 == 1 {
+                        weight *= axis.frac;
+                        flat = flat.saturating_add(axis.stride);
+                    } else {
+                        weight *= 1.0 - axis.frac;
+                    }
+                }
+                add(weight, flat)?;
+            }
+        } else {
+            active.sort_by(|a, b| b.frac.total_cmp(&a.frac));
+            let mut flat = base;
+            let mut previous = 1.0f64;
+            for axis in &active {
+                add(previous - axis.frac, flat)?;
+                flat = flat.saturating_add(axis.stride);
+                previous = axis.frac;
+            }
+            add(previous, flat)?;
+        }
+        Ok(acc)
     }
 
     /// Read output `j` of table entry `flat` as a raw sample value.
@@ -3947,10 +3976,43 @@ mod tests {
         );
     }
 
+    /// A 13-input table (more active axes than [`MAX_MULTILINEAR_AXES`]) loads
+    /// and interpolates: the simplex blend is exact on an affine table, so each
+    /// output equals the affine value. Catches a refusal (flat grey) or a
+    /// simplex with wrong weights.
+    #[test]
+    fn type0_thirteen_inputs_interpolate_through_the_simplex_blend() {
+        let m = 13;
+        let domain: Vec<f64> = (0..m).flat_map(|_| [0.0, 1.0]).collect();
+        let size = Object::Array((0..m).map(|_| Object::Integer(2)).collect());
+        // Entry `k` (first axis fastest) holds 10 × popcount(k): affine in the inputs.
+        let table: Vec<u8> = (0u32..1 << m)
+            .map(|k| (k.count_ones() * 10) as u8)
+            .collect();
+        let f = load_stream(
+            &[
+                (b"FunctionType", Object::Integer(0)),
+                (b"Domain", arr(&domain)),
+                (b"Range", arr(&[0.0, 255.0])),
+                (b"Size", size),
+                (b"BitsPerSample", Object::Integer(8)),
+            ],
+            &table,
+        )
+        .unwrap();
+        let inputs: Vec<f64> = (0..m).map(|i| 0.05 + 0.07 * i as f64).collect();
+        let expected: f64 = inputs.iter().map(|x| 10.0 * x).sum();
+        let out = f.eval(&inputs).unwrap();
+        assert!((out[0] - expected).abs() < 1e-9, "{} vs {expected}", out[0]);
+        // On a sample the blend reads that sample alone.
+        let corner: Vec<f64> = (0..m).map(|i| (i % 2) as f64).collect();
+        assert!((f.eval(&corner).unwrap()[0] - 60.0).abs() < 1e-9);
+    }
+
     /// §7.10.2 permits an implementation limit on dimensionality; this pins
     /// pdfcer's. Catches the limit silently not being enforced, which would let a
-    /// crafted `/Size` of 30 dimensions ask for 2^30 corner reads per
-    /// evaluation.
+    /// crafted `/Size` of 40 dimensions allocate per-evaluation axis vectors
+    /// without bound.
     #[test]
     fn type0_excess_input_dimensions_are_refused() {
         let m = MAX_SAMPLED_INPUTS + 1;

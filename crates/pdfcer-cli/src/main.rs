@@ -402,7 +402,7 @@
 //! | `unsupported_type3` | `Type3` | a Type 3 font (ISO 32000-1 9.6.5, content-stream glyphs) that pdfcer could not build a model for. **This meant "Type 3 is deferred" until `Pass 126.0`, when Type 3 began rendering.** It now means only that Table 112's IRREDUCIBLE entries are missing -- `/CharProcs` (no glyph descriptions exist) or `/FontMatrix` (no mapping from glyph space to text space, and guessing the conventional `[0.001 ...]` would render a nonstandard font a thousand times too large). Everything else recovers; a font with no usable `/Encoding` in particular is NOT counted here, because 9.6.6.3 makes that a font whose every code resolves to no glyph -- a blank page by the standard rather than a feature pdfcer lacks. See `type3_glyphs` for the census of what DID render |
 //! | `unsupported_noncmap` | `NonIdentityCmap` | `Type0` with a non-`Identity-H` CMap, deferred |
 //! | `unsupported_vertical` | `VerticalWriting` | `Identity-V` vertical writing, deferred |
-//! | `unsupported_composite_not_embedded` | `CompositeNotEmbedded` | `Identity-H` with no embedded program — supply the font |
+//! | `unsupported_composite_not_embedded` | `CompositeNotEmbedded` | `Identity-H` with no embedded program and no `ToUnicode` reaching a substitute glyph — supply the font |
 //! | `unsupported_unknown_subtype` | `UnknownSubtype` | `/Subtype` absent/unrecognized |
 //! | `unsupported_unusable_program` | `UnusableProgram` | an embedded program pdfcer could not parse |
 //!

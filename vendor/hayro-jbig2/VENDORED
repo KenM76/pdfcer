@@ -6,5 +6,16 @@ changes:
   Cargo.toml: dropped [[example]] and [dev-dependencies] (examples, tests and benches are not vendored)
   src/decode/symbol.rs export_symbols: cap the export-run count at 2*total+2 (T.88 6.5.10 sets none;
     an all-zero run stream looped forever). Same bound as upstream 0.5.
+  src/decode/symbol.rs: MAX_SYMBOLS 65,535 on the SUM of exported + new -> 2^20 on EACH count (T.88
+    7.4.2.1.4/5 set none; 0.3.0 refused conforming dictionaries). Same bound as upstream 0.5.
+  src/decode/symbol.rs: new MAX_SYMBOL_WORDS (2^25 packed words, 16 words charged per symbol) on the
+    symbols one dictionary decodes, checked before each symbol is allocated; the 2^20 count alone
+    would admit ~2^20 bitmaps of up to 65,535 x 65,535. pdfcer-only.
+  src/decode/symbol.rs: the new-symbol and export Vec capacities are clamped to the data length and
+    the symbol total (as upstream 0.5), so a header count reserves nothing the data cannot back.
+  src/bitmap.rs + src/decode/symbol.rs: a Huffman height class's collective bitmap (T.88 6.5.9) may be
+    wider than MAX_DIMENSION when its area fits MAX_SYMBOL_WORDS (new Bitmap::new_bounded_area); 0.3.0
+    refused a class of more than 65,535 one-pixel symbols. Each symbol still stays under MAX_DIMENSION.
+    pdfcer-only.
 drop-when: pdfcer moves to hayro-jbig2 >= 0.5 (its API differs; 0.5 non-strict also stops reporting
   truncated streams, which pdfcer's tests pin, so the move is its own Pass)

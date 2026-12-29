@@ -346,8 +346,6 @@ fn pdfcer-render/src/overprint.rs::classify | 125
 fn pdfcer-render/src/overprint.rs::compatible_overprint_cmyk | 98
 fn pdfcer-render/src/shading.rs::load | 274
 fn pdfcer-render/src/svg.rs::write_fill | 184
-fn pdfcer-render/src/text.rs::load_composite | 86
-fn pdfcer-render/src/text.rs::load_simple | 85
 fn pdfcer-settings/src/parse.rs::apply | 381
 fn pdfcer-settings/src/presets.rs::disclosures | 98
 fn pdfcer-settings/src/presets.rs::entries_for | 231
