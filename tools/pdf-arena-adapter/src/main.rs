@@ -220,7 +220,7 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
     }
     if d.glyphs_missing_from_substitute > 0 {
         eprintln!(
-            "pdfcer: page {n}: note: {} character(s) missing from the CJK substitute face",
+            "pdfcer: page {n}: note: {} character(s) had no glyph in the substitute face drawing their font",
             d.glyphs_missing_from_substitute
         );
     }

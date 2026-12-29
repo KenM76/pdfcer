@@ -319,7 +319,7 @@ fn pdfcer-render/src/interpret.rs::do_xobject | 87
 fn pdfcer-render/src/interpret.rs::draw_image | 401
 fn pdfcer-render/src/interpret.rs::execute | 636
 fn pdfcer-render/src/interpret.rs::intersect_clip | 223
-fn pdfcer-render/src/interpret.rs::merge | 142
+fn pdfcer-render/src/interpret.rs::merge | 139
 fn pdfcer-render/src/interpret.rs::note_image_divergence | 112
 fn pdfcer-render/src/interpret.rs::overprint_composite | 110
 fn pdfcer-render/src/interpret.rs::overprint_plan | 135

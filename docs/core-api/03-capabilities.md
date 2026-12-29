@@ -4878,7 +4878,8 @@ gives the glyph. Without a face the bundled Latin floor draws what it can.
 Disclosure, never on the page: `Diagnostics::supplied_fonts` gets
 `"<BaseFont> -> <label>"`, `sample_ops` gets `Tf(CJK font drawn with
 substitute <label>)`, `Diagnostics::glyphs_missing_from_substitute: usize`
-counts codes the face had no glyph for (also counted in `glyphs_notdef`);
+counts codes a substitute face (this one, or a bundled one) had no glyph
+for (also counted in `glyphs_notdef`);
 `text::CompositeFont::substitute: Option<String>` is the label. Ordering
 `Identity` with no usable `/ToUnicode` stays a skip
 (`fonts_unsupported_by_reason`). CLI: `render-page`/`export-image` look in

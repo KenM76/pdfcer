@@ -127,13 +127,13 @@ fn read_face(path: &Path, origin: &str) -> Option<CjkFace> {
     ))
 }
 
-/// The note for characters the CJK substitute face had no glyph for; the
-/// face itself is named in the supplied-faces note.
+/// The note for characters a substitute face (a CJK face or a bundled one)
+/// had no glyph for; the face itself is named in the faces notes.
 pub(crate) fn report_missing(d: &pdfcer_render::Diagnostics) {
     if d.glyphs_missing_from_substitute > 0 {
         eprintln!(
-            "pdfcer: note: {} character(s) were missing from the CJK substitute face and \
-were drawn as .notdef or omitted",
+            "pdfcer: note: {} character(s) had no glyph in the substitute face drawing their font \
+and were drawn as .notdef or omitted",
             d.glyphs_missing_from_substitute
         );
     }
