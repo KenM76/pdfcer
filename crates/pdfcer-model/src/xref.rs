@@ -1599,7 +1599,10 @@ mod tests {
         );
         let mut loaded = load_xref_chain(&buf).unwrap();
         assert!(loaded.table.get(2).is_some(), "the chain keeps every entry");
-        assert_eq!(size::entries_at_or_above_size(&loaded.table, &loaded.trailer), 1);
+        assert_eq!(
+            size::entries_at_or_above_size(&loaded.table, &loaded.trailer),
+            1
+        );
         loaded.hide_above_size();
         assert!(loaded.table.get(1).is_some());
         assert!(loaded.table.get(2).is_none());

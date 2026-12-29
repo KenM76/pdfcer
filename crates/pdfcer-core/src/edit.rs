@@ -1673,7 +1673,10 @@ mod tests {
         assert!(!appended.contains("3 0 obj") && !appended.contains("4 0 obj"));
         let back = Document::from_bytes(out).unwrap();
         assert!(back.get(ObjId::new(3, 0)).is_some());
-        assert!(back.load_anomalies().is_empty(), "the saved /Size is honest");
+        assert!(
+            back.load_anomalies().is_empty(),
+            "the saved /Size is honest"
+        );
     }
 
     /// Load under Table 15's literal reading of `/Size`.

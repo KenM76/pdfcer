@@ -55,7 +55,8 @@ impl super::LoadedXref {
         self.table.entries.retain(|&num, _| num < size);
         self.suppressed_by_size += before - self.table.entries.len();
         let table = &self.table;
-        self.hidden_objects.retain(|n| table.entries.contains_key(n));
+        self.hidden_objects
+            .retain(|n| table.entries.contains_key(n));
     }
 
     /// Apply `policy`: [`SizePolicy::HideAboveSize`] calls
@@ -67,6 +68,8 @@ impl super::LoadedXref {
     }
 }
 
+/// How many of `table`'s entries are numbered at or above `trailer`'s
+/// `/Size` — the entries Table 15 says to ignore. 0 when `/Size` is absent.
 #[must_use]
 pub fn entries_at_or_above_size(table: &XrefTable, trailer: &Dict) -> usize {
     trailer_size(trailer).map_or(0, |size| {

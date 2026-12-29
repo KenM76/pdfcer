@@ -254,6 +254,7 @@ pub(crate) struct Syntax {
 }
 
 impl Syntax {
+    /// The damaged-prefix read's syntax: array keywords skipped, not fatal.
     pub(crate) const fn lenient() -> Self {
         Self {
             lenient: true,
@@ -261,6 +262,7 @@ impl Syntax {
         }
     }
 
+    /// Operator keywords skipped inside array operands so far.
     pub(crate) const fn skipped(&self) -> usize {
         self.skipped
     }
