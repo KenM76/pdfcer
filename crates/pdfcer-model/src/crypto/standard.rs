@@ -833,7 +833,7 @@ impl EncryptionConfig {
     /// has already range-checked to `40..=128`, so it is always `5..=16` --
     /// never longer than the 16-byte digest being sliced.
     #[allow(clippy::indexing_slicing)]
-    fn file_key_from_user_password(&self, password: &[u8], id0: &[u8]) -> Vec<u8> {
+    pub(super) fn file_key_from_user_password(&self, password: &[u8], id0: &[u8]) -> Vec<u8> {
         let mut h = Md5::new();
         h.update(&pad_password(password)); // (a), (b)
         h.update(&self.o); // (c)
@@ -879,7 +879,7 @@ impl EncryptionConfig {
     /// Returns 32 bytes at `/R` 2 (Algorithm 4) and 16 at `/R` ≥ 3 (Algorithm
     /// 5 stops before step (f), whose "16 bytes of arbitrary padding" is
     /// exactly the part that must not be compared — T15).
-    fn expected_u(&self, file_key: &[u8], id0: &[u8]) -> Vec<u8> {
+    pub(super) fn expected_u(&self, file_key: &[u8], id0: &[u8]) -> Vec<u8> {
         if self.revision == 2 {
             // Algorithm 4 (b): RC4 the padding string with the file key.
             rc4(file_key, &PADDING)

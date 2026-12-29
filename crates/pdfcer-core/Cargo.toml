@@ -337,6 +337,8 @@ pdfcer-3d-annot.workspace = true
 pdfcer-3d.workspace = true
 # The classic-xref fixture builder the span-edit tests share.
 pdfcer-forms = { workspace = true, features = ["test-support"] }
+# The attachments-only encryption fixture.
+pdfcer-model = { workspace = true, features = ["test-support"] }
 
 [[test]]
 name = "all"

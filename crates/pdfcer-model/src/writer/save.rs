@@ -174,7 +174,9 @@ use crate::object::{Dict, IndirectObject, Name, ObjId, Object, Provenance};
 use crate::xref::{SectionShape, XrefEntry};
 
 use super::encoder::{IdentityEncoder, ObjectEncoder};
-use super::{DirtySet, ProducerPolicy, SaveOptions, WriteError, serialize, xref_out};
+use super::{
+    DirtySet, ProducerPolicy, SaveOptions, SaveReport, WriteError, keyless, serialize, xref_out,
+};
 
 /// Largest object number [`save_full`] will build a cross-reference
 /// table up to before refusing (ISO 32000-1 Annex C, Table C.1).
@@ -210,89 +212,6 @@ use super::{DirtySet, ProducerPolicy, SaveOptions, WriteError, serialize, xref_o
 /// corpus, so the veraPDF §6.1.12 implementation-limits suite keeps
 /// comfortable headroom.
 pub const MAX_REWRITE_OBJECT_NUMBER: u32 = 8_388_607;
-
-/// What a save actually did — the honest report the CLI, the GUI and
-/// the corpus harness all print.
-///
-/// Counters exist for the things that would otherwise be invisible: a
-/// save that quietly promoted objects out of an object stream, or that
-/// spent a document's Fast Web View property, has changed something the
-/// operator cares about and must say so ("fuzzy, never sneaky").
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct SaveReport {
-    /// Total bytes in the produced file.
-    pub bytes_written: usize,
-    /// Bytes appended past the base file's original length. Exactly
-    /// `0` for an empty-dirty-set incremental save, and equal to
-    /// [`SaveReport::bytes_written`] for a full rewrite.
-    pub bytes_appended: usize,
-    /// Number of object definitions emitted in this save.
-    pub objects_written: usize,
-    /// Objects re-emitted **verbatim** from their retained source
-    /// bytes — the §5 invariant's numerator.
-    pub objects_verbatim: usize,
-    /// Objects that had to be re-serialized from values because they
-    /// had no file-level bytes (compressed in an object stream) or
-    /// because a policy deliberately rewrote them (`/Producer`).
-    ///
-    /// Every one of these is a byte-level divergence from the input,
-    /// and each is counted rather than rounded away (R20-style).
-    pub objects_reserialized: usize,
-    /// Whether the output is byte-identical to the input. Only ever
-    /// true for an empty-dirty-set [`save_incremental`](super::save_incremental).
-    pub byte_identical: bool,
-    /// Whether this save spent the input's live Fast Web View property
-    /// (Annex F.1; R36). Reported, never repaired.
-    pub delinearized: bool,
-    /// Objects that were **promoted out of an object stream** (R38) —
-    /// counted *and named*, per decision 007 W3's mitigation.
-    ///
-    /// A compressed object cannot be written in place, so touching one
-    /// moves it to file level. That is a representation change to an
-    /// object whose *value* the operator may not have edited at all
-    /// (an identity re-emission promotes too), and it leaves the old
-    /// value behind inside the untouched container — see this module's
-    /// "Promotion, and the stale copy it leaves". Both facts are things
-    /// an operator can act on, so neither is rounded away.
-    ///
-    /// `promoted.len()` is the count; there is deliberately no separate
-    /// counter field to fall out of step with the list.
-    pub promoted: Vec<ObjId>,
-    /// Objects given a type-0 (free) cross-reference entry by this save
-    /// — the Pass 3.2 deletion path (§7.5.4, decision 007 W9).
-    ///
-    /// Counted rather than named, unlike [`SaveReport::promoted`],
-    /// because a deletion is something the **operator asked for** and
-    /// already knows about, whereas a promotion is a representation
-    /// change pdfcer made on its own initiative. The honesty obligation
-    /// differs accordingly.
-    pub objects_deleted: usize,
-    /// `Some(n)` when this save appended under an RC4 handler
-    /// ([`Rc4Append::Preserve`](super::Rc4Append::Preserve)): `n` edited
-    /// objects were re-encrypted under the number and generation, and so the
-    /// RC4 keystream, of their previous revision. XOR-ing the two
-    /// ciphertexts cancels the keystream. `None` for every other save.
-    pub rc4_keystream_reused: Option<usize>,
-}
-
-impl SaveReport {
-    /// The report of a save that wrote nothing: `len` bytes, byte-identical.
-    pub(super) fn unchanged(len: usize) -> Self {
-        Self {
-            bytes_written: len,
-            bytes_appended: 0,
-            objects_written: 0,
-            objects_verbatim: 0,
-            objects_reserialized: 0,
-            byte_identical: true,
-            delinearized: false,
-            promoted: Vec::new(),
-            objects_deleted: 0,
-            rc4_keystream_reused: None,
-        }
-    }
-}
 
 /// Rewrite `doc` as a single-revision file, applying `dirty`, and return
 /// the bytes.
@@ -362,11 +281,9 @@ pub fn save_full(
         return Err(WriteError::HybridFullRewrite);
     }
 
-    // 7.6: same refusal as the incremental path, and for the same reason --
-    // a full rewrite re-emits untouched objects from their source span too.
-    if doc.encryption().is_some() {
-        return Err(WriteError::EncryptedSaveUnsupported);
-    }
+    // 7.6: a full rewrite re-emits untouched objects from their source span,
+    // which is ciphertext.
+    keyless::refuse_full_rewrite(doc)?;
 
     // The header region.
     //
@@ -719,6 +636,7 @@ pub fn save_full(
         promoted,
         objects_deleted: deleted,
         rc4_keystream_reused: None,
+        keyless: None,
     };
     Ok((out, report))
 }
@@ -851,13 +769,10 @@ fn full_reencode(
     ) {
         return Err(WriteError::HybridFullRewrite);
     }
-    if doc.encryption().is_some() {
-        // Encrypting requires plaintext; re-encryption decrypts first (the
-        // caller clears `/Encrypt` after decrypt-in-place). A document still
-        // reporting encryption here has not been through that, and its source
-        // bytes are ciphertext.
-        return Err(WriteError::EncryptedSaveUnsupported);
-    }
+    // Encrypting requires plaintext; re-encryption decrypts first (the
+    // caller clears `/Encrypt` after decrypt-in-place). A document still
+    // reporting encryption here has not been through that.
+    keyless::refuse_full_rewrite(doc)?;
 
     // The set of stream objects whose DATA is exempt from encryption
     // (§7.6.2). Empty when not encrypting. With a classic output table there
@@ -1038,6 +953,7 @@ fn full_reencode(
         promoted,
         objects_deleted: deleted,
         rc4_keystream_reused: None,
+        keyless: None,
     };
     Ok((out, report))
 }

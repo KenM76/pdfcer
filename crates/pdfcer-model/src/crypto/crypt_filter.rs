@@ -229,8 +229,9 @@ pub(crate) fn embedded_file_refs(value: &Object, out: &mut HashSet<ObjId>) {
 ///
 /// This is the same statement `/EFF` makes for the stream implicitly, made
 /// explicit so that every decoder refuses the bytes rather than decoding
-/// ciphertext. Load does it only when it cannot decrypt the stream, and a
-/// document holding such a stream refuses to save, so it is never written.
+/// ciphertext. Load does it when it cannot decrypt the stream, and a save
+/// never writes that stream again. A keyless save uses it with `/Identity`
+/// to write a new embedded file `/EFF` must not claim (§7.6.5).
 pub(crate) fn mark_locked(dict: &mut Dict, name: &[u8]) {
     let crypt = Object::Name(Name::from(b"Crypt".as_slice()));
     let mut parms = Dict::new();

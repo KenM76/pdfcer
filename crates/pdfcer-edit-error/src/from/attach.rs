@@ -24,6 +24,7 @@ impl From<A> for EditError {
             A::FieldObjectIsInPageTree { name, object } => {
                 Self::FieldObjectIsInPageTree { name, object }
             }
+            A::AttachmentKey(refusal) => Self::AttachmentKey(refusal),
         }
     }
 }

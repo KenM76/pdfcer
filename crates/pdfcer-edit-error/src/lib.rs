@@ -1894,12 +1894,12 @@ pub enum EditError {
     /// surviving members instead and cannot raise this.
     #[error(transparent)]
     SeparationSplit(#[from] SeparationSplitRefused),
-    /// The document is encrypted, and either the password that opened it
-    /// does not grant the permission this edit needs (ISO 32000-2 Table 22:
-    /// bit 4 content, 6 annotations, 9 form filling, 11 page assembly; the
-    /// owner password grants all), or it uses RC4, which pdfcer never writes
-    /// (W14). A permitted edit on an AES document saves incrementally under
-    /// the document's own key.
+    /// An attachment edit on a document opened without its password.
+    #[error(transparent)]
+    AttachmentKey(#[from] pdfcer_attach::verbs::AttachmentKeyRefusal),
+    /// The document is encrypted, and the password that opened it does not
+    /// grant the permission this edit needs (ISO 32000-2 Table 22; the owner
+    /// password grants all), or it uses RC4 and edits under RC4 are not allowed.
     #[error("{}", ENCRYPTED_EDIT_REFUSED)]
     DocumentEncrypted,
     /// A `MarkupNote::modified` date string is not a PDF date (§7.9.4)

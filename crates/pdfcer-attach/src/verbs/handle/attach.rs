@@ -3,8 +3,25 @@
 use super::{AttachFileOptions, AttachHost, AttachmentsMut};
 use crate::verbs;
 use pdfcer_model::object::ObjId;
+use pdfcer_model::writer::UnencryptedAttachments;
 
 impl<H: AttachHost> AttachmentsMut<'_, H> {
+    /// Choose whether a document opened without the password that encrypts
+    /// its attachments may gain a new one, stored unencrypted
+    /// ([`UnencryptedAttachments::Allow`]), or refuses one
+    /// ([`UnencryptedAttachments::Refuse`], the default). A session setting,
+    /// not an undoable edit; no effect on a plain document or one opened
+    /// with its password.
+    ///
+    /// Under `Allow` the new embedded file stream is written with an
+    /// `/Identity` crypt filter (ISO 32000-1 §7.4.10, §7.6.5), so any
+    /// reader shows it without the password. The save names it in
+    /// `SaveReport::keyless`, and a shell must tell the operator.
+    pub fn set_unencrypted_attachments(&mut self, policy: UnencryptedAttachments) {
+        let core = self.session.core_mut();
+        std::sync::Arc::make_mut(&mut core.base).set_unencrypted_attachments(policy);
+    }
+
     /// Embed a file into the document as a document-level attachment
     /// (ISO 32000-1 §7.11.4.1, inclusion **route 2**).
     ///
@@ -59,6 +76,10 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// `EditError::ObjectCreationWouldExposeHiddenObjects` when a filtering
     /// `/Size` would be raised — the same three guards every object-creating
     /// verb in this type applies, in the same order.
+    /// `AttachmentKeyRefusal::NewAttachment` (as `EditError::AttachmentKey`)
+    /// when the document was opened without the password that encrypts its
+    /// attachments and [`Self::set_unencrypted_attachments`] has not allowed
+    /// an unencrypted one.
     pub fn attach_file(
         &mut self,
         name: &str,

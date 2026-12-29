@@ -16,9 +16,12 @@ impl<H: AttachHost> Attachments<'_, H> {
     ///
     /// # Errors
     ///
-    /// `EditError::AttachmentNotFound` when nothing bears that key, and
+    /// `EditError::AttachmentNotFound` when nothing bears that key,
     /// `EditError::AttachmentTreeUnsupported` when the embedded-file tree
-    /// is a shape this build does not walk.
+    /// is a shape this build does not walk, and
+    /// `AttachmentKeyRefusal::Locked` (as `EditError::AttachmentKey`) when
+    /// the attachment is still encrypted because the document was opened
+    /// without its password.
     pub fn copy_attachment(self, key: &[u8]) -> Result<AttachmentClip, H::Error> {
         Ok(verbs::copy_attachment(self.session.core(), key)?)
     }
