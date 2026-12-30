@@ -244,6 +244,7 @@ pub mod layers {
     };
 }
 pub use pdfcer_password_history as password_history;
+mod filter_entries;
 mod read;
 #[doc(hidden)]
 pub mod verbs;

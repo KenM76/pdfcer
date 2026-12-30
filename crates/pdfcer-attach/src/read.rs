@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_model::crypto::{StreamLocked, check_unlocked};
-use pdfcer_model::filters::{self, FilterError};
+use pdfcer_model::filters::FilterError;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::limits::MAX_ANNOTS_PER_PAGE;
 use pdfcer_model::limits::{MAX_NAME_TREE_DEPTH, MAX_NAME_TREE_NODES};
@@ -1362,7 +1362,7 @@ pub fn extract_attachment(
     let raw = view
         .slice(stream.data_span)
         .ok_or(AttachmentError::SpanUnservable(id))?;
-    let data = filters::decode_stream(&stream.dict, raw)?;
+    let data = crate::filter_entries::decode(view, &stream.dict, raw)?;
 
     let size_check = match attachment.declared_size {
         None => DeclaredSizeCheck::NotDeclared,
