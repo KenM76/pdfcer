@@ -87,9 +87,11 @@ mod cancel_tests;
 pub mod flate;
 pub mod lzw;
 pub mod predictor;
+mod rows;
 pub mod runlength;
 mod stream;
 
+pub use rows::RowReader;
 pub use stream::{MAX_DECODE_RATIO, ReadStatus, StreamDecoder};
 
 use crate::object::{Dict, Object};

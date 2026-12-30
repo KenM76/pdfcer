@@ -11,6 +11,7 @@ use tiny_skia::{FillRule, Path, PathSegment, Rect, Transform};
 
 use super::Interpreter;
 use crate::canvas::Canvas;
+use crate::mesh::reduced::MESH_REDUCED_NOTE;
 use crate::mesh::walk::MESH_COARSE_NOTE;
 use crate::page_budget::{
     BLENDED_PAINT_WEIGHT, Fidelity, HARD_COVERAGE_NOTE, MeshMeter, REDUCED_COVERAGE_NOTE, Refusal,
@@ -79,7 +80,8 @@ impl<'a> Interpreter<'a> {
         });
         let cap = match width {
             Some(w) if !fill => Some(stroke_area(path, ctm, w)),
-            _ => None,
+            Some(_) => None,
+            None => direct_fill_charge(self, path, ctm, fill, canvas),
         };
         self.coverage_spent(bounds, cap, (fill, stroke), canvas)
     }
@@ -116,21 +118,27 @@ impl<'a> Interpreter<'a> {
     }
 
     /// Meshes cut, and type 1 shadings sampled coarse or failing, so far.
-    fn cuts(&self) -> [usize; 4] {
+    fn cuts(&self) -> [usize; 5] {
         let (b, f) = (&self.budget, &self.budget.functions);
-        [b.mesh_cuts(), f.coarse(), f.failed(), b.mesh_coarse()]
+        [
+            b.mesh_cuts(),
+            f.coarse(),
+            f.failed(),
+            b.mesh_coarse(),
+            b.mesh_reduced(),
+        ]
     }
 
     /// Note each mesh the meter stopped since `before` as truncated, and
     /// each type 1 shading sampled coarser than device pixels (ISO 32000-2
     /// §8.7.4.4.1 permits the interpolation) or patch mesh subdivided
     /// coarser to fit `MAX_TRIANGLES` as approximated.
-    fn note_mesh_cuts(&mut self, before: [usize; 4]) {
-        let (now, mut d) = (self.cuts(), [0; 4]);
+    fn note_mesh_cuts(&mut self, before: [usize; 5]) {
+        let (now, mut d) = (self.cuts(), [0; 5]);
         for ((d, n), b) in d.iter_mut().zip(now).zip(before) {
             *d = n - b;
         }
-        let [cut, coarse, failed, mesh_coarse] = d;
+        let [cut, coarse, failed, mesh_coarse, mesh_reduced] = d;
         if cut > 0 {
             self.diag.content_truncated += cut;
             self.diag.note(Refusal::Coverage.note());
@@ -146,6 +154,10 @@ impl<'a> Interpreter<'a> {
             self.diag.content_approximated += mesh_coarse;
             self.diag.note(MESH_COARSE_NOTE);
         }
+        if mesh_reduced > 0 {
+            self.diag.content_approximated += mesh_reduced;
+            self.diag.note(MESH_REDUCED_NOTE);
+        }
     }
 
     /// [`BLENDED_PAINT_WEIGHT`] when the paint composites rather than
@@ -157,6 +169,29 @@ impl<'a> Interpreter<'a> {
             || (stroke && gs.stroke_alpha < 1.0);
         if blended { BLENDED_PAINT_WEIGHT } else { 1 }
     }
+}
+
+/// The area to charge a fill that [`crate::cover_fill`] composites directly
+/// through the clip mask; `None` for any other paint.
+fn direct_fill_charge(
+    it: &Interpreter<'_>,
+    path: &Path,
+    ctm: Transform,
+    fill: bool,
+    canvas: &Canvas<'_>,
+) -> Option<u64> {
+    let gs = &it.gs.current;
+    let clip = gs.clip_ref();
+    let direct = fill
+        && matches!(canvas, Canvas::Paint(_))
+        && clip.mask.is_some()
+        && it.color.paints(false)
+        && it.paint_weight(true, false) == 1;
+    let (w, h) = (canvas.width(), canvas.height());
+    let bbox = clip.bbox.filter(|_| direct)?;
+    let (x0, y0, x1, y1) = crate::cover_fill::covered(path, ctm, bbox, w, h)?;
+    let area = u64::from(x1 - x0) * u64::from(y1 - y0);
+    Some(area.div_ceil(crate::cover_fill::DIRECT_FILL_SHARE))
 }
 
 /// Pixels of `bounds` that land on a `w` x `h` canvas inside `clip`

@@ -3284,6 +3284,24 @@ checked against, by `decode_image_view_with` and the render pipeline
 (`RenderOptions::with_decode_limits`, capabilities §7.3e). The fixed
 ceilings below still apply as well.
 
+**Over the budget is drawn smaller, not left out.**
+`decode_image_reduced(view, dict, raw, inline, options, Reduction { x, y,
+average }, &cancelled) -> Result<Option<CodedImage>, _>` decodes at `1/x` by
+`1/y` of the declared size and is charged at that size. An uncoded image
+(none, Flate, LZW, Brotli with any predictor, RunLength as the last filter)
+is read row by row through `filters::RowReader::new(&Dict, &[u8]) ->
+Result<Option<RowReader>, _>` / `read(&mut [u8]) -> usize` and each box is
+averaged (8- and 16-bit samples) or centre-sampled (`average: false`, for
+palette indices and colour-keyed samples). `JPXDecode` stops at the largest
+resolution level no smaller than the request, so `CodedImage::width` and
+`height` say how far it went. `None` means no reduced decode exists: DCT,
+CCITT, JBIG2, JPEG XL, or an ASCII filter applied last. The renderer calls
+it when the full decode answers `LimitExceeded { MemoryBudget }`, starting
+at the device's own reduction and doubling until it fits, and reports
+`ImageNotes::reduced_decode` (`ReducedDecode { declared, decoded }`) as an
+image note; an image with no reduced decode keeps the refusal and adds a
+note saying so.
+
 **Deriving the budget is the shell's job.** The engine never queries the
 machine. The `pdfcer-host` crate (not a core or render dependency) does:
 `physical_memory_bytes() -> Option<u64>` (Windows `GlobalMemoryStatusEx`,

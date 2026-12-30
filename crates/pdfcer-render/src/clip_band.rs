@@ -45,6 +45,9 @@ pub(crate) fn fill(
     ts: Transform,
     clip: Clip<'_>,
 ) {
+    if crate::cover_fill::fill(px, path, paint, ts, clip) {
+        return;
+    }
     let (w, h) = (px.width(), px.height());
     let area = match clip {
         (Some(m), Some(b)) if eligible(m, paint, w, h) && fits_whole(path, ts) => {
@@ -83,9 +86,17 @@ pub(crate) fn fill(
     put_pixels(px, &sub, rect);
 }
 
-fn eligible(mask: &Mask, paint: &Paint, w: u32, h: u32) -> bool {
+/// Whether a test turned the clip-restricted routes off on this thread.
+pub(crate) fn disabled() -> bool {
     #[cfg(test)]
     if DISABLED.with(std::cell::Cell::get) {
+        return true;
+    }
+    false
+}
+
+fn eligible(mask: &Mask, paint: &Paint, w: u32, h: u32) -> bool {
+    if disabled() {
         return false;
     }
     matches!(paint.shader, Shader::SolidColor(_))

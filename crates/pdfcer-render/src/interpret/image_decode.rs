@@ -2,12 +2,54 @@
 //! [`crate::image_memo::ImageMemo`] when the image is an XObject.
 
 use pdfcer_color::color::RenderingIntent;
-use pdfcer_model::object::{Dict, ObjId};
+use pdfcer_image_codec::SizeLimit;
+use pdfcer_model::graph::ObjectGraph;
+use pdfcer_model::object::{Dict, ObjId, Object};
+use tiny_skia::Transform;
 
 use super::{Interpreter, MinifyFilter, RenderCancel};
 use crate::gstate::Rgb;
+use crate::image::over_budget::DecodeContext;
 use crate::image::{self, DecodedImage, ImageError, ImageOrigin};
 use crate::image_memo::ImageKey;
+
+/// The note for an over-budget image whose filter chain cannot be decoded
+/// smaller (DCT, CCITT, JBIG2, JPEG XL, or an ASCII filter applied last).
+const NO_REDUCED_DECODE: &str =
+    "the over-budget image's filter has no reduced-size decode, so it is not drawn";
+
+/// An image whose full decode was refused by the memory budget, decoded
+/// at the whole fraction of its size that the device needs, or at the
+/// next smaller ones until it fits. `None` when the filter chain has no
+/// reduced decode.
+fn decode_over_budget(
+    cx: DecodeContext<'_, '_>,
+    dict: &Dict,
+    raw: &[u8],
+    origin: ImageOrigin,
+    ctm: Transform,
+) -> Result<Option<DecodedImage>, ImageError> {
+    let side = |key: &[u8]| {
+        let n = dict.get(key).map(|o| cx.doc.resolve(o));
+        n.and_then(Object::as_int)
+            .and_then(|v| u32::try_from(v).ok())
+            .unwrap_or(1)
+    };
+    let (w, h) = (side(b"Width"), side(b"Height"));
+    let (mut fx, mut fy) = crate::minify::factors(w, h, ctm);
+    if (fx, fy) == (1, 1) {
+        (fx, fy) = (2.min(w), 2.min(h));
+    }
+    loop {
+        match image::over_budget::decode(cx, dict, raw, origin, (fx, fy)) {
+            Ok(decoded) => return Ok(decoded),
+            Err(ImageError::LimitExceeded(_)) if fx < w || fy < h => {
+                (fx, fy) = (fx.saturating_mul(2).min(w), fy.saturating_mul(2).min(h));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
 
 impl Interpreter<'_> {
     /// `dict`/`raw` decoded and box-reduced for the current transform.
@@ -35,9 +77,13 @@ impl Interpreter<'_> {
         });
         if let Some(hit) = key.as_ref().and_then(|k| self.budget.images.get(k)) {
             self.diag.images_reused += 1;
+            if let Some(reduced) = hit.notes.reduced_decode {
+                self.diag.note_image(&reduced.to_string());
+            }
             return Ok(hit);
         }
-        let decoded = image::decode_cancellable(
+        let icc = image::IccContext::managed(&self.icc, conversion);
+        let full = image::decode_cancellable(
             self.doc,
             dict,
             raw,
@@ -45,9 +91,37 @@ impl Interpreter<'_> {
             fill,
             origin,
             self.policy,
-            image::IccContext::managed(&self.icc, conversion),
+            icc,
             self.cancel,
-        )?;
+        );
+        let decoded = match full {
+            Err(ImageError::LimitExceeded(refusal)) if refusal.limit == SizeLimit::MemoryBudget => {
+                let cx = DecodeContext {
+                    doc: self.doc,
+                    resources: self.resources,
+                    fill,
+                    policy: self.policy,
+                    icc,
+                    cancel: self.cancel,
+                };
+                match decode_over_budget(cx, dict, raw, origin, self.gs.current.ctm) {
+                    Ok(Some(decoded)) => decoded,
+                    Ok(None) => {
+                        self.diag.note_image(NO_REDUCED_DECODE);
+                        return Err(ImageError::LimitExceeded(refusal));
+                    }
+                    // The figures reported are the full decode's.
+                    Err(ImageError::LimitExceeded(_)) => {
+                        return Err(ImageError::LimitExceeded(refusal));
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            other => other?,
+        };
+        if let Some(reduced) = decoded.notes.reduced_decode {
+            self.diag.note_image(&reduced.to_string());
+        }
         let decoded = self.reduced(decoded);
         if let Some(key) = key
             && !self.cancel.is_some_and(RenderCancel::is_cancelled)

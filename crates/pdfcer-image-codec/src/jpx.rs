@@ -339,12 +339,18 @@ enum SMaskInData {
 /// Nothing here can panic: every fallible step is checked, every slice
 /// access is bounds-checked, and the `image_codec_jpx` fuzz target
 /// asserts it over arbitrary bytes.
+///
+/// `target` asks for the largest resolution level of the wavelet pyramid
+/// that is no smaller than it (ITU-T T.800 Annex F: each decomposition
+/// level halves both sides); `CodedImage::width` and `height` then report
+/// the reduced size. A codestream with a palette decodes in full.
 pub(super) fn decode(
     doc: &DocumentView<'_>,
     data: &[u8],
     dict: &Dict,
     limits: &DecodeLimits,
     notes: &mut CodecNotes,
+    target: Option<(u32, u32)>,
 ) -> Result<CodedImage, ImageCodecError> {
     // A JP2 PALETTE AND A PDF `/Indexed` SPACE ARE THE SAME LOOKUP, AND
     // APPLYING BOTH PAINTS THE WRONG COLOUR.
@@ -396,13 +402,9 @@ pub(super) fn decode(
         // would be a fidelity loss with no safety gain, since every
         // buffer here is bounds-checked regardless.
         strict: false,
-        // No resolution reduction. `target_resolution` asks the decoder
-        // to stop at a lower wavelet resolution level, which is a
-        // performance/quality trade the renderer has not asked for and
-        // which would silently make `CodedImage::width` disagree with
-        // the codestream's actual geometry — the one field callers are
-        // told is the codestream's own declaration.
-        target_resolution: None,
+        // `Some` only on the reduced path, where `CodedImage::width` and
+        // `height` are the reduced size by contract.
+        target_resolution: target,
     };
 
     if let Some(tiles) = tile_count(data) {
@@ -485,38 +487,15 @@ pub(super) fn decode(
         );
     }
 
-    // §7.4.9's opacity channel, gated by Table 89's `/SMaskInData`.
-    let alpha_plane = if has_alpha {
-        components.get(colour_len)
-    } else {
-        None
-    };
-    let embedded_alpha = match (smask, alpha_plane) {
-        (SMaskInData::Opacity, Some(plane)) => {
-            let mut alpha = super::zeroed(pixel_count)?;
-            interleave(plane.samples(), plane.bit_depth(), 0, 1, &mut alpha);
-            Some(alpha)
-        }
-        // Value 2: recognized, counted, and NOT applied — the colour
-        // samples above are the preblended ones and are returned as
-        // such (module docs).
-        (SMaskInData::Preblended, _) => {
-            notes.jpx_smask_in_data_preblended = true;
-            None
-        }
-        // Value 0 is the default and means "shall be ignored"; a
-        // nonzero value with no opacity channel to point at is a
-        // dictionary that disagrees with its own codestream.
-        (SMaskInData::Opacity, None) => {
-            notes.geometry_mismatch = true;
-            None
-        }
-        (SMaskInData::Ignore, _) => None,
-    };
+    let alpha_plane = components.get(colour_len).filter(|_| has_alpha);
+    let alpha_plane = alpha_plane.map(|p| (p.samples(), p.bit_depth()));
+    let embedded_alpha = channels::embedded_alpha(smask, alpha_plane, pixel_count, notes)?;
 
     let (color_model, icc_profile) = color_model(&color);
 
-    notes.geometry_mismatch |= geometry_disagrees(doc, dict, width, height, colour_len);
+    // A reduced size is by request, not a disagreement.
+    notes.geometry_mismatch |=
+        target.is_none() && geometry_disagrees(doc, dict, width, height, colour_len);
 
     Ok(CodedImage {
         samples,

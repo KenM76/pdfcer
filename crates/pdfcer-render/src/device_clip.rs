@@ -570,7 +570,11 @@ impl FitPaint for PixmapMut<'_> {
                 #[allow(clippy::cast_precision_loss)] // a row index
                 let origin = row_origin() as f32;
                 paint.shader.transform(ts.post_translate(0.0, -origin));
-                self.fill_path(&p, &paint, rule, Transform::identity(), mask);
+                if p.len() < crate::dense_fill::DENSE_PATH_POINTS
+                    || !crate::dense_fill::fill(self, &p, &paint, rule, mask)
+                {
+                    self.fill_path(&p, &paint, rule, Transform::identity(), mask);
+                }
                 recycle(p);
             }
             Fit::Nothing => {}

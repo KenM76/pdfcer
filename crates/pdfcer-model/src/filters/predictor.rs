@@ -119,7 +119,7 @@ impl Params {
 
     /// `bpp` — the PNG left-neighbor distance in whole bytes,
     /// `max(1, ceil(bits_per_sample / 8))` (RFC 2083 §6.1).
-    fn bpp(self) -> usize {
+    pub(super) fn bpp(self) -> usize {
         let bits = self.colors as u64 * self.bits_per_component as u64;
         usize::try_from(bits.div_ceil(8).max(1)).unwrap_or(usize::MAX)
     }
@@ -201,7 +201,12 @@ fn unpredict_png(
 
 /// Reverses one PNG row filter in place (RFC 2083 §6), `prior` being the
 /// previous decoded row.
-fn unfilter_png_row(tag: u8, row: &mut [u8], prior: &[u8], bpp: usize) -> Result<(), FilterError> {
+pub(super) fn unfilter_png_row(
+    tag: u8,
+    row: &mut [u8],
+    prior: &[u8],
+    bpp: usize,
+) -> Result<(), FilterError> {
     match tag {
         0 => {} // None: Raw(x) = Filt(x)
         // Sub: Raw(x) = Filt(x) + Raw(x − bpp)
@@ -365,7 +370,7 @@ fn filter_row(tag: u8, row: &[u8], prior: &[u8], bpp: usize, out: &mut [u8]) {
 /// same algorithm on every row, per **component** (not per byte),
 /// arithmetic modulo 2^BitsPerComponent (TIFF 6.0 §14's "normal two's
 /// complement arithmetic does just what we want").
-fn unpredict_tiff(
+pub(super) fn unpredict_tiff(
     mut data: Vec<u8>,
     params: &Params,
     cancelled: &dyn Fn() -> bool,

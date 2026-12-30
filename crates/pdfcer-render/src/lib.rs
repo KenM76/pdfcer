@@ -188,7 +188,9 @@ pub(crate) mod cmyk_paint;
 pub mod color;
 pub mod compositor;
 pub mod convert_colours;
+mod cover_fill;
 mod coverage_warning;
+mod dense_fill;
 pub(crate) mod device_clip;
 pub mod display_list;
 mod divergence;
@@ -197,6 +199,7 @@ pub mod export;
 mod export_sites;
 pub mod font;
 mod font_memo;
+mod form_memo;
 mod glyph_mask;
 mod gouraud;
 #[cfg(feature = "gpu")]
@@ -3361,9 +3364,10 @@ mod tests {
     }
 
     #[test]
-    fn image_dimensions_past_the_guard_are_refused() {
-        // ARCHITECTURE.md §10.1: Width/Height are attacker-controlled,
-        // and the check happens BEFORE any allocation or decode.
+    fn image_dimensions_past_the_budget_are_decoded_reduced() {
+        // ARCHITECTURE.md §10.1: Width/Height are attacker-controlled, and
+        // the check happens BEFORE any allocation or decode. Over the
+        // budget the image is decoded smaller and the reduction is noted.
         let (doc, page) = doc_with_xobject(
             &format!("q {FULL_PAGE_CM} /X1 Do Q"),
             "/Type /XObject /Subtype /Image /Width 65535 /Height 65535 \
@@ -3371,8 +3375,17 @@ mod tests {
             b"\x00",
         );
         let out = render_page(&doc, &page, 1.0).unwrap();
-        assert_eq!(out.diagnostics.images_unsupported, 1);
-        assert_eq!(out.diagnostics.images_rendered, 0);
+        assert_eq!(out.diagnostics.images_unsupported, 0);
+        assert_eq!(out.diagnostics.images_rendered, 1);
+        assert!(
+            out.diagnostics
+                .image_notes
+                .iter()
+                .any(|n| n.contains("65535x65535 image decoded at")
+                    && n.contains("to fit the memory budget")),
+            "{:?}",
+            out.diagnostics.image_notes
+        );
     }
 
     #[test]

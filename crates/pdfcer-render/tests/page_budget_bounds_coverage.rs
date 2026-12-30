@@ -157,3 +157,27 @@ fn clip_only_paths_are_not_charged() {
     assert_eq!(p.diagnostics.content_truncated, 0);
     assert!(red_drawn(&p));
 }
+
+/// A fill that covers the whole clip is composited straight through the
+/// clip mask and charged a share of its area, so a page of them stays
+/// under the ceiling.
+#[test]
+fn covering_fills_under_a_clip_are_charged_a_share_of_their_area() {
+    let mut content = String::from("0 0 8 8 re 3992 3992 8 8 re W n\n");
+    for i in 0..fills_to_ceiling() + 50 {
+        let op = if i % 2 == 0 { "0 0 1 rg" } else { "1 0 0 rg" };
+        content.push_str(op);
+        content.push_str(" 0 0 4000 4000 re f\n");
+    }
+    content.push_str("0 1 0 rg 0 0 4000 4000 re f\n");
+    let p = render(pdf(&content));
+    assert_eq!(p.diagnostics.content_truncated, 0);
+    assert_eq!(p.diagnostics.content_approximated, 0);
+    let corner = p.pixmap.pixel(3996, 4).expect("on the page");
+    assert_eq!((corner.red(), corner.green(), corner.blue()), (0, 255, 0));
+    let middle = p.pixmap.pixel(2000, 2000).expect("on the page");
+    assert_eq!(
+        (middle.red(), middle.green(), middle.blue()),
+        (255, 255, 255)
+    );
+}

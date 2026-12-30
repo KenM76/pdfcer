@@ -129,6 +129,7 @@ mod degenerate;
 mod empty_path;
 mod fill_stroke;
 mod font_select;
+mod form_replay;
 mod image_blend;
 mod image_decode;
 mod implicit_bt;
@@ -8001,18 +8002,8 @@ impl<'a> Interpreter<'a> {
         // Those groups keep the old behaviour and are counted on
         // `soft_masks_reset_stale`, which is the counter that limit
         // already had.
-        let is_group_here = stream
-            .dict
-            .get(b"Group")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .is_some_and(|g| {
-                g.get(b"S")
-                    .map(|o| doc.resolve(o))
-                    .and_then(Object::as_name)
-                    .is_some_and(|n| n.as_bytes() == b"Transparency")
-            });
-        let group_mask = if is_group_here && self.gs.current.soft_mask.is_some() {
+        let (group_dict, is_transparency_group) = form_replay::group_of(doc, &stream.dict);
+        let group_mask = if is_transparency_group && self.gs.current.soft_mask.is_some() {
             match (
                 self.gs.current.clip_before_smask.clone(),
                 self.gs.current.clips_since_smask,
@@ -8045,6 +8036,7 @@ impl<'a> Interpreter<'a> {
         inner.clips_since_smask = 0;
 
         // --- (c) clip to /BBox, expressed in FORM space ---
+        let unboxed = inner.clip.clone();
         match rect_entry(doc, &stream.dict, b"BBox") {
             Some(rect) => {
                 // A zero-width or zero-height BBox is legal and means
@@ -8117,17 +8109,6 @@ impl<'a> Interpreter<'a> {
         // straight onto the page applies those to each object INSIDE
         // instead, which is the same answer only for a group holding one
         // opaque object.
-        let group_dict = stream
-            .dict
-            .get(b"Group")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict);
-        let is_transparency_group = group_dict.is_some_and(|g| {
-            g.get(b"S")
-                .map(|o| doc.resolve(o))
-                .and_then(Object::as_name)
-                .is_some_and(|n| n.as_bytes() == b"Transparency")
-        });
         let group_flag = |k: &[u8]| {
             group_dict.is_some_and(|g| {
                 matches!(
@@ -8306,6 +8287,24 @@ impl<'a> Interpreter<'a> {
                 nonseparable: self.gs.current.nonseparable,
             };
             let nested_active = active.clone();
+            let replay = form_replay::plan(
+                self,
+                &form_replay::FormUse {
+                    id,
+                    stream,
+                    raw,
+                    resources: form_resources,
+                    state: &group_state,
+                    active: &nested_active,
+                    space: group_space,
+                    eligible: group_flag(b"I")
+                        && !is_knockout
+                        && !hidden_here
+                        && !group_space.is_subtractive(),
+                },
+                unboxed,
+                canvas,
+            );
             // §11.4.4 / §11.4.5, through `Canvas::group` rather than
             // `Canvas::layer`: an ISOLATED group's initial backdrop is
             // transparent and `layer`'s buffer already is that, but a
@@ -8330,6 +8329,9 @@ impl<'a> Interpreter<'a> {
                 group_mask.as_deref(),
                 group_bounds,
                 |sub| {
+                    if replay.as_ref().is_some_and(|r| r.draw(sub)) {
+                        return (Diagnostics::default(), false);
+                    }
                     let nested = run_nested(
                         doc,
                         content().into(),

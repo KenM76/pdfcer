@@ -124,12 +124,15 @@ pub(crate) struct PageBudget {
     coverage: Cell<u64>,
     mesh_cuts: Cell<usize>,
     mesh_coarse: Cell<usize>,
+    mesh_reduced: Cell<usize>,
     /// Soft masks built so far, shared by every nested interpreter.
     pub(crate) masks: crate::mask_memo::MaskMemo,
     /// Image XObjects decoded and reduced so far, shared the same way.
     pub(crate) images: crate::image_memo::ImageMemo,
     /// Tiling-pattern cells rendered so far, shared the same way.
     pub(crate) tiles: crate::tile_memo::TileMemo,
+    /// Transparency-group forms rendered so far, shared the same way.
+    pub(crate) forms: crate::form_memo::FormMemo,
     /// Type 1 shading function work spent so far, shared the same way.
     pub(crate) functions: crate::shading::function_based::FunctionWork,
 }
@@ -152,6 +155,17 @@ impl<'a> MeshMeter<'a> {
     pub(crate) fn coarsened(&self) {
         let n = &self.budget.mesh_coarse;
         n.set(n.get() + 1);
+    }
+
+    /// Count this paint's mesh as scanned below device resolution.
+    pub(crate) fn reduced(&self) {
+        let n = &self.budget.mesh_reduced;
+        n.set(n.get() + 1);
+    }
+
+    /// The weighted coverage left under the ceiling.
+    pub(crate) fn left(&self) -> u64 {
+        coverage_limit(self.canvas_pixels).saturating_sub(self.budget.coverage.get())
     }
 
     /// A meter for a paint onto a canvas of `canvas_pixels`.
@@ -182,6 +196,11 @@ impl PageBudget {
     /// and the parse as well as the run.
     pub(crate) fn paints_spent(&self, depth: usize) -> bool {
         depth >= 2 && self.nested_paints.get() >= MAX_NESTED_PAINTS
+    }
+
+    /// Nested content streams run so far.
+    pub(crate) fn nested_paints(&self) -> usize {
+        self.nested_paints.get()
     }
 
     /// Charge one stream at XObject nesting `depth` that holds `bytes` of
@@ -251,6 +270,16 @@ impl PageBudget {
         }
         self.coverage.set(spent.saturating_add(pixels));
         true
+    }
+
+    /// The weighted coverage charged so far.
+    pub(crate) fn coverage_spent(&self) -> u64 {
+        self.coverage.get()
+    }
+
+    /// How many meshes were scanned below device resolution.
+    pub(crate) fn mesh_reduced(&self) -> usize {
+        self.mesh_reduced.get()
     }
 
     /// How many mesh paints a [`MeshMeter`] has stopped part-way.

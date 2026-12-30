@@ -170,6 +170,7 @@ use crate::page_budget::MeshMeter;
 use crate::shading::ColorRamp;
 
 mod lattice;
+pub(crate) mod reduced;
 pub(crate) mod walk;
 
 /// Ceiling on records (vertices or patches) decoded from one mesh stream.
@@ -1616,7 +1617,7 @@ pub(crate) fn paint<T: crate::shading::target::ShadeTarget>(
 ) -> Option<usize> {
     let (width, height) = pixmap.size();
     #[allow(clippy::cast_possible_wrap)]
-    let (scratch, ox, oy) = rasterise(
+    let (scratch, ox, oy) = reduced::rasterise(
         mesh,
         ramp,
         to_target,
@@ -1696,7 +1697,7 @@ pub(crate) fn paint_cmyk(
     }
 
     #[allow(clippy::cast_possible_wrap)]
-    let (scratch, ox, oy) = rasterise(
+    let (scratch, ox, oy) = reduced::rasterise(
         mesh,
         ramp,
         to_target,

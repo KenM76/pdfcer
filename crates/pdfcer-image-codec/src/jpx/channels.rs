@@ -5,7 +5,8 @@ use hayro_jpeg2000::{ColorSpace, Image};
 use pdfcer_model::object::Dict;
 use pdfcer_model::view::DocumentView;
 
-use super::{SMaskInData, dict_colorspace_components, smask_in_data};
+use super::{SMaskInData, dict_colorspace_components, interleave, smask_in_data};
+use crate::{CodecNotes, ImageCodecError};
 
 /// The colour space, opacity flag and `/SMaskInData` to decode with.
 ///
@@ -49,4 +50,35 @@ pub(super) fn dict_owned(
 /// index 15 to 255 reads past a 16-entry table.
 pub(super) fn index_depth(depth: u8, indices: bool) -> u8 {
     if indices { 8 } else { depth }
+}
+
+/// §7.4.9's opacity channel as 8-bit alpha, gated by Table 89's
+/// `/SMaskInData`. `plane` is the decoded opacity component's samples and
+/// bit depth, when the codestream has one.
+pub(super) fn embedded_alpha(
+    smask: SMaskInData,
+    plane: Option<(&[f32], u8)>,
+    pixel_count: usize,
+    notes: &mut CodecNotes,
+) -> Result<Option<Vec<u8>>, ImageCodecError> {
+    Ok(match (smask, plane) {
+        (SMaskInData::Opacity, Some((samples, depth))) => {
+            let mut alpha = crate::zeroed(pixel_count)?;
+            interleave(samples, depth, 0, 1, &mut alpha);
+            Some(alpha)
+        }
+        // Value 2: recognized, counted, and not applied; the colour samples
+        // are the preblended ones and are returned as such.
+        (SMaskInData::Preblended, _) => {
+            notes.jpx_smask_in_data_preblended = true;
+            None
+        }
+        // A nonzero value with no opacity channel to point at is a
+        // dictionary that disagrees with its own codestream.
+        (SMaskInData::Opacity, None) => {
+            notes.geometry_mismatch = true;
+            None
+        }
+        (SMaskInData::Ignore, _) => None,
+    })
 }

@@ -5968,9 +5968,9 @@ pub(crate) enum Command {
         ///
         /// `auto` (the default, also the `max_image_memory` setting's
         /// default) is half this machine's physical memory. An image
-        /// predicted to need more is left out of the raster, and a note
-        /// says how many bytes it needed against how many were allowed.
-        /// Raise this to draw it.
+        /// predicted to need more is drawn from a reduced decode (Flate,
+        /// LZW, unfiltered, JPEG 2000) or else left out; a note gives the
+        /// sizes. Raise this to draw it in full.
         #[arg(long, value_name = "SIZE")]
         max_image_memory: Option<String>,
         /// Strict mode: refuse any image with more than N pixels, even when
