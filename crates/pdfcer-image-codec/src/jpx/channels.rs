@@ -39,3 +39,14 @@ pub(super) fn dict_owned(
         _ => (color, has_alpha, smask),
     }
 }
+
+/// The depth to scale a decoded plane from: its own, or 8 when the samples
+/// are indices into a PDF `/Indexed` table.
+///
+/// An index is a table position, not an intensity, so it is delivered as
+/// stored and clamped to a byte (ISO 32000-1 8.6.6.3: an index outside
+/// `0..=hival` is adjusted to the nearest allowed value); scaling a 4-bit
+/// index 15 to 255 reads past a 16-entry table.
+pub(super) fn index_depth(depth: u8, indices: bool) -> u8 {
+    if indices { 8 } else { depth }
+}

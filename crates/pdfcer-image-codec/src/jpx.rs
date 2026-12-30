@@ -478,7 +478,7 @@ pub(super) fn decode(
     for (index, plane) in colour_planes.iter().enumerate() {
         interleave(
             plane.samples(),
-            plane.bit_depth(),
+            channels::index_depth(plane.bit_depth(), pdf_supplies_indexed),
             index,
             colour_len,
             &mut samples,

@@ -1363,6 +1363,30 @@ mod tests {
         assert!(img.notes.geometry_mismatch);
     }
 
+    /// Under a PDF `/Indexed` space the samples are table positions, so they
+    /// are delivered as stored (clamped to a byte), never scaled to 8 bits.
+    #[cfg(feature = "jpx")]
+    #[test]
+    fn jpx_indices_for_a_pdf_indexed_space_are_not_scaled() {
+        let mut dict = jpx_dict(vec![
+            (b"Width", Object::Integer(4)),
+            (b"Height", Object::Integer(2)),
+        ]);
+        dict.insert(
+            Name::from(b"ColorSpace"),
+            Object::Array(vec![
+                Object::Name(Name::from(b"Indexed")),
+                Object::Name(Name::from(b"DeviceGray")),
+                Object::Integer(255),
+                Object::String((0..=255).collect()),
+            ]),
+        );
+        let img = decode_fixture(fixtures_jpx::JPX_GRAY_16_JP2, &dict).unwrap();
+        // The stored sample 0x00FF is index 255; scaled from 16 bits it would be 1.
+        assert_eq!(img.samples.get(3), Some(&255));
+        assert_eq!(img.samples.first(), Some(&0));
+    }
+
     // Needs the `jpx` codec compiled in; see the feature block in Cargo.toml.
     #[cfg(feature = "jpx")]
     #[test]
