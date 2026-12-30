@@ -2457,14 +2457,10 @@ fn markup_without_ap_is_drawn_counted_and_switchable() {
     );
 }
 
-/// ISO 32000-1 Table 170: an annotation's `/CA` is not painted over its
-/// `/AP`. `--annotation-opacity over-appearance-stream` asks for it anyway,
-/// and the picture changes; naming the default changes nothing.
-#[test]
-fn annotation_opacity_chooses_whether_ca_is_painted_over_an_appearance() {
-    let dir = TempDir::new("annotation-opacity");
+/// A square with `/CA 0.5` beside an opaque red `/AP`, as `a.pdf` in `dir`.
+fn ca_over_an_opaque_appearance(dir: &TempDir) -> std::path::PathBuf {
     let ap = "1 0 0 rg 0 0 100 100 re f";
-    let pdf = dir.write(
+    dir.write(
         "a.pdf",
         &build_pdf(&[
             (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
@@ -2487,7 +2483,42 @@ fn annotation_opacity_chooses_whether_ca_is_painted_over_an_appearance() {
                 ),
             ),
         ]),
-    );
+    )
+}
+
+/// The count of `/CA` left off an appearance stream is said on stderr, and
+/// only when the render did leave one off.
+#[test]
+fn render_page_says_how_many_ca_it_did_not_apply() {
+    let dir = TempDir::new("annotation-opacity-note");
+    let pdf = ca_over_an_opaque_appearance(&dir);
+    let note = "1 annotation(s) carry /CA that was not applied over their appearance stream";
+    let render = |extra: &[&str]| {
+        let png = dir.join("out.png");
+        let mut args = vec![
+            "render-page",
+            pdf.to_str().unwrap(),
+            "-o",
+            png.to_str().unwrap(),
+        ];
+        args.extend_from_slice(extra);
+        let out = run(&args);
+        assert_eq!(code(&out), 0, "{extra:?}: {}", stderr(&out));
+        stderr(&out)
+    };
+    let default = render(&[]);
+    assert!(default.contains(note), "{default}");
+    let over = render(&["--annotation-opacity", "over-appearance-stream"]);
+    assert!(!over.contains("was not applied"), "{over}");
+}
+
+/// ISO 32000-1 Table 170: an annotation's `/CA` is not painted over its
+/// `/AP`. `--annotation-opacity over-appearance-stream` asks for it anyway,
+/// and the picture changes; naming the default changes nothing.
+#[test]
+fn annotation_opacity_chooses_whether_ca_is_painted_over_an_appearance() {
+    let dir = TempDir::new("annotation-opacity");
+    let pdf = ca_over_an_opaque_appearance(&dir);
     let render = |command: &str, name: &str, extra: &[&str]| {
         let png = dir.join(name);
         let mut args = vec![command, pdf.to_str().unwrap(), "-o", png.to_str().unwrap()];

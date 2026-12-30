@@ -2639,12 +2639,7 @@ flag; honoured (not painted) AND disclosed",
             d.annotations_placement_degenerate
         );
     }
-    if !d.annotation_notes.is_empty() {
-        eprintln!(
-            "pdfcer: note: annotation placement notes: {}",
-            d.annotation_notes.join("; ")
-        );
-    }
+    crate::render_annot_notes::report(d);
     report_color_diagnostics(&d.color);
     report_shading_diagnostics(&d.shading);
 }

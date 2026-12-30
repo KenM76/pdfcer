@@ -1689,6 +1689,12 @@ pub struct Diagnostics {
     /// Annotations whose selected `/AP` `/N` appearance was actually
     /// painted onto the page (a §12.5.5 placement succeeded).
     pub annotations_painted: usize,
+    /// Painted annotations whose `/CA` is below 1 and was not applied over
+    /// their appearance stream (ISO 32000-1 Table 170, ISO 32000-2 §12.5.2;
+    /// [`crate::AnnotationOpacity::AppearanceStreamOnly`]), so they show as
+    /// opaque as the stream draws them. An appearance pdfcer authored at that
+    /// opacity draws it itself and is not counted.
+    pub annotations_opacity_not_applied: usize,
     /// Annotations with **no usable appearance** ([`Appearance::None`]),
     /// keyed by `/Subtype`: no `/AP`, no `/N`, or an `/N` that is neither
     /// stream nor subdictionary. Under R43 these are named-not-painted
@@ -2024,8 +2030,9 @@ polarity unverifiable (decision 006 R30)",
     /// "how many, on this page" question — and the page includes
     /// whatever its forms painted. The two sample lists merge with the
     /// same dedup-and-cap policy as direct notes.
-    pub(crate) fn merge(&mut self, other: Self) {
+    pub(crate) fn merge(&mut self, mut other: Self) {
         self.merge_overprint(&other);
+        self.merge_annotations(&mut other);
         self.deferred_ops += other.deferred_ops;
         self.oc_sections_hidden += other.oc_sections_hidden;
         self.unknown_ops += other.unknown_ops;
@@ -2116,25 +2123,10 @@ polarity unverifiable (decision 006 R30)",
         self.content_truncated += other.content_truncated;
         self.content_approximated += other.content_approximated;
         self.type3_colors_ignored += other.type3_colors_ignored;
-        // Annotation counters are page-level, so `other` contributes zero
-        // here; merged anyway so a counter is never silently dropped.
-        self.annotations_total += other.annotations_total;
-        self.annotations_painted += other.annotations_painted;
-        self.annotations_hidden += other.annotations_hidden;
-        self.annotations_appearance_state_missing += other.annotations_appearance_state_missing;
-        self.annotations_widget += other.annotations_widget;
-        self.annotations_placement_degenerate += other.annotations_placement_degenerate;
-        self.annotations_out_of_scope += other.annotations_out_of_scope;
         // A `bool`, so the merge is OR rather than `+`: page-content
         // suppression is a property of the whole render, and a merged child
         // can only ever confirm it, never retract it.
         self.page_content_suppressed |= other.page_content_suppressed;
-        for (subtype, count) in other.annotations_without_ap {
-            *self.annotations_without_ap.entry(subtype).or_insert(0) += count;
-        }
-        for (subtype, count) in other.annotations_geometry_drawn {
-            *self.annotations_geometry_drawn.entry(subtype).or_insert(0) += count;
-        }
         self.images_colorant_none += other.images_colorant_none;
         self.images_uncalibrated_colorimetry += other.images_uncalibrated_colorimetry;
         self.color.merge(other.color);

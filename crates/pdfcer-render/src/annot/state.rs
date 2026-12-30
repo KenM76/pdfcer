@@ -10,10 +10,33 @@ use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::Transform;
 
+mod diag;
+
 use super::{markup, paint_appearance, paint_named_icon, widget};
 use crate::canvas::Canvas;
 use crate::font::{FontEnvironment, RenderPolicy};
 use crate::interpret::Diagnostics;
+
+/// Paint `annot`'s stored appearance stream, counting it first when its
+/// `/CA` is left off the stream (ISO 32000-1 Table 170).
+#[allow(clippy::too_many_arguments)]
+fn paint_stored(
+    doc: &DocumentView<'_>,
+    page: &Page,
+    ctm: Transform,
+    fonts: &FontEnvironment,
+    annot: &Annotation,
+    stream_id: Option<pdfcer_model::object::ObjId>,
+    diag: &mut Diagnostics,
+    canvas: &mut Canvas<'_>,
+    cancel: Option<&crate::cancel::RenderCancel>,
+    policy: RenderPolicy,
+) {
+    diag::note_opacity_not_applied(doc, annot, stream_id, policy, diag);
+    paint_appearance(
+        doc, page, ctm, fonts, annot, stream_id, diag, canvas, cancel, policy,
+    );
+}
 
 /// The appearance kind the render asks of `annot`: its
 /// [`crate::RenderOptions::appearance_states`] entry, else
@@ -112,7 +135,7 @@ pub(super) fn paint_annotation(
             {
                 diag.widgets_redrawn_for_need_appearances += 1;
             } else if in_scope {
-                paint_appearance(
+                paint_stored(
                     doc, page, ctm, fonts, annot, stream_id, diag, canvas, cancel, policy,
                 );
             }
