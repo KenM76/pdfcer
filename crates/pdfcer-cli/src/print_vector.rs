@@ -167,9 +167,39 @@ pub(crate) fn report_route(
             }
             report_text(index, &export.outcome.text);
             report_unmodelled(index, &export.outcome.diagnostics);
+            report_image_limits(index, &export.outcome.diagnostics);
         }
         Err(why) => eprintln!("pdfcer: page {}: raster ({why})", index + 1),
     }
+}
+
+/// What a raster-printed page `index` (0-based) discloses from its
+/// render: spot colorants flattened, and images left out or reduced.
+pub(crate) fn page_notes(index: usize, d: &pdfcer_render::Diagnostics) {
+    crate::render_export::note_spots_flattened(&format!("page {}: ", index + 1), d);
+    report_image_limits(index, d);
+}
+
+/// Say when page `index` (0-based) left images out for size or drew them
+/// from a reduced decode (rule 4). Printing renders under the library's
+/// fallback image budget, so no flag is named.
+pub(crate) fn report_image_limits(index: usize, d: &pdfcer_render::Diagnostics) {
+    for line in image_limit_lines(d) {
+        eprintln!("pdfcer: page {}: {line}", index + 1);
+    }
+}
+
+fn image_limit_lines(d: &pdfcer_render::Diagnostics) -> Vec<String> {
+    let left_out = (d.images_over_limit > 0).then(|| {
+        format!(
+            "{} image(s) left out: predicted to exceed an image limit",
+            d.images_over_limit
+        )
+    });
+    left_out
+        .into_iter()
+        .chain(crate::image_limits::reduced_line(d))
+        .collect()
 }
 
 /// Say when page `index` (0-based) used embedded colour profiles that no
@@ -267,6 +297,25 @@ mod tests {
             format!("trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes(),
         );
         Document::from_bytes(buf).expect("fixture loads")
+    }
+
+    /// A print page says how many images were left out and how many were
+    /// reduced, and nothing when neither happened.
+    #[test]
+    fn a_printed_page_discloses_images_left_out_and_reduced() {
+        let mut d = pdfcer_render::Diagnostics::default();
+        assert!(image_limit_lines(&d).is_empty());
+        d.images_reduced = 2;
+        d.largest_reduction = Some(pdfcer_render::image::ReducedDecode {
+            declared: (400, 300),
+            decoded: (100, 75),
+        });
+        let reduced = "2 image(s) drawn at reduced size to fit the memory budget; \
+                       largest 400x300 decoded at 100x75";
+        assert_eq!(image_limit_lines(&d), [reduced]);
+        d.images_over_limit = 1;
+        let left_out = "1 image(s) left out: predicted to exceed an image limit";
+        assert_eq!(image_limit_lines(&d), [left_out, reduced]);
     }
 
     fn route(doc: &Document) -> Result<Vec<u8>, String> {

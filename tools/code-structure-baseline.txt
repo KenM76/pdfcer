@@ -11,7 +11,7 @@ file pdfcer-cli/src/listing.rs | 2080
 file pdfcer-cli/src/navigation.rs | 2072
 file pdfcer-cli/src/objects.rs | 1489
 file pdfcer-cli/src/page_edit.rs | 908
-file pdfcer-cli/src/print.rs | 2365
+file pdfcer-cli/src/print.rs | 2353
 file pdfcer-cli/src/render_export.rs | 3403
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
@@ -167,7 +167,7 @@ fn pdfcer-cli/src/page_edit.rs::cmd_scale_pages | 122
 fn pdfcer-cli/src/page_edit.rs::cmd_set_page_size | 185
 fn pdfcer-cli/src/pages.rs::cmd_delete_pages | 98
 fn pdfcer-cli/src/pages.rs::cmd_split | 104
-fn pdfcer-cli/src/print.rs::cmd_print | 863
+fn pdfcer-cli/src/print.rs::cmd_print | 851
 fn pdfcer-cli/src/print.rs::cmd_print_preview | 171
 fn pdfcer-cli/src/print.rs::poster_sheets_for_page | 130
 fn pdfcer-cli/src/print.rs::resolve_paper | 146

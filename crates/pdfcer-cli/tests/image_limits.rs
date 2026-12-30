@@ -88,6 +88,9 @@ fn the_memory_budget_moves_the_boundary_and_names_the_way_out() {
         "{err}"
     );
     assert!(err.contains("raise --max-image-memory"), "{err}");
+    let counted = "pdfcer: note: 1 image(s) drawn at reduced size to fit the memory budget; \
+                   largest 64x64 decoded at ";
+    assert!(err.contains(counted), "{err}");
     assert!(
         err.contains("set by the operator"),
         "the budget is disclosed: {err}"
@@ -96,6 +99,7 @@ fn the_memory_budget_moves_the_boundary_and_names_the_way_out() {
     let (high, err) = render(&pdf, &png, &["--max-image-memory", "1048576"]);
     assert!(high.status.success(), "{err}");
     assert!(!err.contains("decoded at"), "{err}");
+    assert!(!err.contains("reduced"), "no reduction, no line: {err}");
     assert_ne!(std::fs::read(&png).unwrap(), reduced, "drawn in full");
     std::fs::remove_file(&pdf).ok();
     std::fs::remove_file(&png).ok();
@@ -135,6 +139,23 @@ fn export_image_honours_the_flags_too() {
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{err}");
     assert!(err.contains("image/limit/pixel-cap"), "{err}");
+    assert!(
+        !err.contains("reduced"),
+        "a refusal is not a reduction: {err}"
+    );
+
+    let out = Command::new(BIN)
+        .arg("export-image")
+        .arg(&pdf)
+        .args(["--max-image-memory", "1024", "--dpi", "72", "-o"])
+        .arg(&png)
+        .output()
+        .expect("the binary runs");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+    let counted = "1 image(s) drawn at reduced size to fit the memory budget; largest 64x64";
+    assert!(err.contains(counted), "{err}");
+    assert!(!err.contains("left out"), "{err}");
     std::fs::remove_file(&pdf).ok();
     std::fs::remove_file(&png).ok();
 }

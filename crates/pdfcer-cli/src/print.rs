@@ -546,10 +546,7 @@ pub(crate) fn cmd_print(
                     &options,
                 ) {
                     Ok(r) => {
-                        crate::render_export::note_spots_flattened(
-                            &format!("page {}: ", source + 1),
-                            &r.diagnostics,
-                        );
+                        crate::print_vector::page_notes(source, &r.diagnostics);
                         r
                     }
                     Err(err) => {
@@ -644,10 +641,7 @@ pub(crate) fn cmd_print(
                     &options,
                 ) {
                     Ok(r) => {
-                        crate::render_export::note_spots_flattened(
-                            &format!("page {}: ", index + 1),
-                            &r.diagnostics,
-                        );
+                        crate::print_vector::page_notes(index, &r.diagnostics);
                         r
                     }
                     Err(err) => {
@@ -806,10 +800,7 @@ untiled; {tiled_pages} page(s) were tiled."
                     &options,
                 ) {
                     Ok(r) => {
-                        crate::render_export::note_spots_flattened(
-                            &format!("page {}: ", source + 1),
-                            &r.diagnostics,
-                        );
+                        crate::print_vector::page_notes(source, &r.diagnostics);
                         r
                     }
                     Err(err) => {
@@ -965,10 +956,7 @@ untiled; {tiled_pages} page(s) were tiled."
                 &options,
             ) {
                 Ok(r) => {
-                    crate::render_export::note_spots_flattened(
-                        &format!("page {}: ", plan.index + 1),
-                        &r.diagnostics,
-                    );
+                    crate::print_vector::page_notes(plan.index, &r.diagnostics);
                     r
                 }
                 Err(err) => {

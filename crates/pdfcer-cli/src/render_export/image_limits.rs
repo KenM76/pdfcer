@@ -70,14 +70,26 @@ fn describe(derived: &DerivedLimits) -> String {
     )
 }
 
-/// What a reduced-decode image note says (`pdfcer_render::image::ReducedDecode`).
-const REDUCED_MARK: &str = "to fit the memory budget";
+/// `2 image(s) drawn at reduced size to fit the memory budget; largest
+/// 400x400 decoded at 100x100`, or `None` when every image was drawn from
+/// its full decode. The count is of draws
+/// (`pdfcer_render::Diagnostics::images_reduced`).
+pub(crate) fn reduced_line(d: &pdfcer_render::Diagnostics) -> Option<String> {
+    let largest = d.largest_reduction?;
+    let ((w, h), (dw, dh)) = (largest.declared, largest.decoded);
+    Some(format!(
+        "{} image(s) drawn at reduced size to fit the memory budget; largest {w}x{h} decoded at {dw}x{dh}",
+        d.images_reduced
+    ))
+}
 
-/// One note per limit that refused an image this render, naming the
-/// largest refusal's needed and allowed figures and how to override it. A
-/// reduced decode gets the override line too.
+/// The count of images drawn from a reduced decode with the largest
+/// reduction and how to override it, then one note per limit that refused
+/// an image this render, naming the largest refusal's needed and allowed
+/// figures and how to override it.
 pub(crate) fn report_refusals(d: &pdfcer_render::Diagnostics) {
-    if d.image_notes.iter().any(|n| n.contains(REDUCED_MARK)) {
+    if let Some(line) = reduced_line(d) {
+        eprintln!("pdfcer: note: {line}");
         eprintln!(
             "pdfcer: note: raise --max-image-memory or the `max_image_memory` setting to draw reduced images in full"
         );
