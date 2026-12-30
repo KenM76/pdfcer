@@ -1,7 +1,7 @@
 # Decision 245 — an annotation's `/CA` is not applied over an existing appearance stream, by default; today's behaviour stays as an option
 
 Date: 2026-12-30 (2062nd filing). Pass `984.0` (SHIPPED, `981b5bbd7a58d90842ed7e43d33a5513e91c35a9`, 2063rd filing). **Operator ruling**,
-answering operator question `(co)` (raised by the 2058th filing from `Pass 970.6`). Nothing was built at the 2062nd filing; the Pass shipped at the 2063rd. Residue: `Pass 989.0` (pdfcer-authored annotations write an opaque `/AP`).
+answering operator question `(co)` (raised by the 2058th filing from `Pass 970.6`). Nothing was built at the 2062nd filing; the Pass shipped at the 2063rd. Residue: `Pass 989.0` (pdfcer-authored annotations write an opaque `/AP`). *(Amended 2026-12-30, 2065th filing: `Pass 989.0` SHIPPED, `b21da0895d49df098b6538ff28cc6161133dae0d` .. `9949ca02db524c37b7fa41bf645bffb243896934`; authored annotations now draw their opacity into the `/AP`. Widgets stay unchanged under this decision: ISO 32000-1 gives them no `/CA`.)*
 
 ## Ruling
 
