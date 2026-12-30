@@ -45,3 +45,15 @@ for `972.0`: the operator has not said.
 max-cores setting of decision 080 (a) IS kept alongside the Cargo feature** (the project's "two defensible answers:
 ship both" rule). So the first "Not decided" question above is settled; the second (does the release wait for
 `972.0`) is still unanswered by the operator. Not an operator ruling; operator-reviewable.
+
+## Amendment 2026-12-29 (2055th filing): shipped in part, pages yes, bands no
+
+`Pass 972.0` merged as `8c0e4776b231545ce92970ff78b539b84f3679e9`. Delivered: feature `parallel` on `pdfcer-render`
+(off by default; `std::thread::scope`, a mutex and two condvars; no new dependency, rayon considered and not adopted);
+the CLI enables it; global `--threads N`; several pages at once for `export-image` (png, jpeg, jxl, svg, emf),
+`compare --visual`, `optimize --visual-diff` and `set-crop-box --remove-white-margins`. Decide 1 to 4 hold: output is
+identical at any thread count, wasm32 builds with the feature off and on.
+**NOT shipped: bands of one page** (point 5, second use) and parallel large-image decode. Bands are the new OPEN
+`Pass 977.0` (blocked on a thin-stroke band-edge defect and a diagnostics difference;
+`docs/design/972-band-parallelism.md`). **The release question is answered:** operator, 2026-12-29, verbatim: "Let's do
+a release when you have everything ready for pdf-arena and rebenchmark, then add those two features."

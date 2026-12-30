@@ -2966,8 +2966,11 @@ objecting. Two obligations follow, and they are cheap:
 Full reasoning, the operator's runtime max-cores design, and the
 byte-identical-output acceptance criterion: **decision 080** (§12) and
 `ROADMAP.md`'s `Pass 122.0`. **Narrowed 2026-12-29 by decision 242:** threads
-are now permitted behind an off-by-default Cargo feature (`Pass 972.0`); with
-it off the engine is thread-free and wasm32-clean exactly as above.
+are now permitted behind an off-by-default Cargo feature (`parallel` on
+`pdfcer-render`, `Pass 972.0`, SHIPPED 2026-12-29 for several pages at once;
+one page in bands is NOT shipped, `Pass 977.0`); the CLI enables it, global
+`--threads N`. With it off the engine is thread-free and wasm32-clean exactly
+as above.
 
 **★ ABOUT TO BE VALIDATED BY AN INDEPENDENT IMPLEMENTATION, 2026-08-13
 (decision 058, hundred-and-thirty-seventh filing).** The operator has
@@ -14258,8 +14261,12 @@ Full record in `docs/decisions/242-optional-multi-core.md`. **Decides (operator 
 
 **Amendment 2026-12-29 (2053rd filing).** `Pass 972.0` IN FLIGHT. Engineer's choice (not an operator ruling): decision 080 (a)'s runtime max-cores setting is KEPT alongside the Cargo feature, settling the first "Not decided" item of decision 242; whether the release waits for `972.0` stays unanswered. Recorded in `docs/decisions/242-optional-multi-core.md`. No new decision number; next free stays `243`.
 
+**Amendment 2026-12-29 (2055th filing): SHIPPED IN PART, pages yes, bands no.** `Pass 972.0` merged as `8c0e4776b231545ce92970ff78b539b84f3679e9`: feature `parallel` on `pdfcer-render` (off by default; no new dependency, `std::thread::scope`; rayon considered, not adopted), CLI enables it, global `--threads N` (0 all cores, default; 1 serial); output identical at any thread count. Splitting ONE page into bands is NOT shipped (new OPEN `Pass 977.0`, blocked on a thin-stroke band-edge defect and a diagnostics difference; `docs/design/972-band-parallelism.md`). Operator ruling the same day, verbatim: "Let's do a release when you have everything ready for pdf-arena and rebenchmark, then add those two features." (answers whether the release waits: it now waits for this Pass and `974.x`).
+
 ### 2026-12-29 (2054th filing, no code shipped) — decision 243: a keyless open can be saved where that is safe
 
 Full record in `docs/decisions/243-keyless-save-where-safe.md`. **Decides (operator ruling READ by the engineer, answering `(cm)`; verbatim "Re: no password saves. How are these normally handled by other editors? Seems like a pointless limitation.").** The keyless-save refusal of `Pass 971.0` is lifted where saving is safe: a file encrypted only for attachments, opened without the password, can be edited and saved; locked streams and strings, `/Encrypt`, the first `/ID` element and locked objects' number and generation never change; incremental save when no locked object is dirty; full rewrite only if locked objects are carried verbatim; still refused: modifying or replacing a locked attachment, changing or removing encryption, redaction (unless a full rewrite is provably safe, never downgraded to incremental); deleting a locked attachment allowed if sound and disclosed; adding one refused by default with an explicit unencrypted opt-in; the CLI prints how many attachments stayed locked. The claim that Acrobat saves such files freely is UNVERIFIED. `Pass 974.0` IN FLIGHT (branch `p978`).
 
 **Body-section effect.** None to a body section. **Decision ceiling.** Fills `243`; next free decision `244`. **New standing rule.** None. **Amends decision 241** point 5 (see that document's second amendment).
+
+**Amendment 2026-12-29 (2055th filing): SHIPPED (`Pass 974.0` + `974.1`, merge `e7868a9feebdce28a126a38fcd1e4258a76d925f`); point 4 REVERSED by operator ruling, verbatim: "Yes you should be able to add an attachment."** Adding a NEW attachment to a keyless open is now ALLOWED BY DEFAULT: stored unencrypted with its own Identity `/Crypt` filter (ISO 32000-1 §7.4.10, Table 14) and disclosed on every such save; CLI `--refuse-unencrypted-attachment` refuses instead (exit 9). The earlier opt-in flag no longer exists. Redaction APPLY stays refused keyless (refused, not weakened). The operator's earlier words on `(cm)` were "Re: no password saves. How are these normally handled by other editors? Seems like a pointless limitation."; the engineer's statement that Acrobat saves such files freely came from general knowledge and was NOT verified against Acrobat. Recorded in `docs/decisions/243-keyless-save-where-safe.md`. No new decision number; next free stays `244`.

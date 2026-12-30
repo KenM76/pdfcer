@@ -39,3 +39,19 @@ from general knowledge and was NOT checked against Acrobat or the Acrobat featur
 - `ObjectKind` cells driven: `doc.attachment` and `annot.file_attachment` for the save, delete and add verbs; the
   matrix columns are named in ROADMAP `Pass 974.0`.
 - Safeguards 1, 2 and 5 are the engineer's, reviewable; the operator's ruling is the lift itself.
+
+## Amendment 2026-12-29 (2055th filing): shipped; point 4 reversed by the operator
+
+`Pass 974.0` and `974.1` merged as `e7868a9feebdce28a126a38fcd1e4258a76d925f`. **Operator ruling, verbatim: "Yes you
+should be able to add an attachment."** Point 4 is REVERSED: adding a new attachment to a keyless open is **allowed by
+default**, stored unencrypted with its own Identity `/Crypt` filter (ISO 32000-1 §7.4.10, Table 14) and disclosed on
+every such save; the CLI global `--refuse-unencrypted-attachment` refuses instead (exit 9, no output file). The
+`--allow-unencrypted-attachment` flag of `974.0` no longer exists (pre-release, no alias).
+**Record of the earlier words.** On `(cm)` the operator wrote: "Re: no password saves. How are these normally handled
+by other editors? Seems like a pointless limitation." The engineer's statement that Acrobat saves such files freely
+came from general knowledge and was NOT verified against Acrobat.
+**Held as decided:** incremental, append-only save (§7.5.6) with `/Encrypt` and the first `/ID` compared to the base
+trailer before writing; full rewrite refused (`KeylessFullRewriteRefused`); APPLYING redaction stays refused;
+opening, copying, cutting, extracting, modifying or replacing a locked attachment stays refused; detaching a locked
+attachment is allowed and disclosed. **Not fixed, filed:** with the password pdfcer still cannot ADD an attachment to
+such a file (it does not write `/EFF` encryption): OPEN `Pass 978.0`.
