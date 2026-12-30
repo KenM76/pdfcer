@@ -4,7 +4,9 @@
 //! triangles and repeated `sh` paints cannot run unbounded. Past the
 //! ceiling the rest of the mesh is left out and counted in
 //! `content_truncated`; the page's later paths are drawn at reduced
-//! fidelity (`content_approximated`).
+//! fidelity (`content_approximated`). A triangle mesh that fits the ceiling
+//! at a whole fraction of device resolution is scanned there instead and
+//! drawn whole.
 //!
 //! The ceiling is spent first with `Separation /None` fills, which charge
 //! their reach but draw nothing (§8.6.6.4), leaving one canvas of headroom.
@@ -150,4 +152,26 @@ fn a_mesh_within_the_ceiling_draws_and_the_page_continues() {
         "drawn to its last triangle"
     );
     assert_eq!(rgb(&p, 200, 200), (255, 0, 0));
+}
+
+#[test]
+fn a_mesh_past_the_ceiling_that_fits_coarser_is_drawn_whole() {
+    // Six triangles cost about three canvases at device resolution and a
+    // fifth of one at a quarter of it.
+    let p = render(page(6));
+    assert_eq!(p.diagnostics.content_truncated, 0);
+    assert_eq!(
+        rgb(&p, 1100, 1100),
+        (0, 0, 255),
+        "drawn to its last triangle"
+    );
+    assert_eq!(rgb(&p, 1500, 1500), (255, 255, 255), "nothing outside it");
+    assert!(p.diagnostics.content_approximated > 0);
+    assert!(
+        p.diagnostics
+            .sample_ops
+            .iter()
+            .any(|n| n.starts_with("ContentApproximated(mesh scanned below device resolution")),
+        "the reduction is disclosed"
+    );
 }
