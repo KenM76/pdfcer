@@ -29,6 +29,8 @@ struct Shape<'a> {
     samples: usize,
     alpha: Option<AlphaPlane>,
     policy: RenderPolicy<'a>,
+    /// Applied to the generated sample bytes before decoding.
+    shaping: Option<fn(&mut Vec<u8>)>,
 }
 
 impl<'a> Shape<'a> {
@@ -41,7 +43,13 @@ impl<'a> Shape<'a> {
             samples: row * height as usize,
             alpha: None,
             policy: RenderPolicy::default(),
+            shaping: None,
         }
+    }
+
+    fn with_data(mut self, shaping: fn(&mut Vec<u8>)) -> Self {
+        self.shaping = Some(shaping);
+        self
     }
 
     fn truncated(mut self, samples: usize) -> Self {
@@ -54,10 +62,10 @@ impl<'a> Shape<'a> {
             "/Width {} /Height {} {}",
             self.width, self.height, self.dict
         );
-        let full = Shape::new(self.dict, self.width, self.height, 0)
-            .samples
-            .max(self.samples);
-        let data = noise(full.max(self.samples), 0x9E37_79B9);
+        let mut data = noise(self.samples, 0x9E37_79B9);
+        if let Some(shaping) = self.shaping {
+            shaping(&mut data);
+        }
         GENERAL_ONLY.with(|g| g.set(general));
         let decoded = with_image(&dict, &data, |view, dict, _, coded, resources| {
             let mut coded = coded.clone();
@@ -216,4 +224,54 @@ fn gray_and_rgb_under_an_alpha_plane_match() {
             shape.truncated(24 * 3 + 11).assert_fast_matches_general();
         }
     }
+}
+
+const CMYK: &str = "/ColorSpace /DeviceCMYK /BitsPerComponent";
+
+#[test]
+fn cmyk_fills_the_same_colour_and_ink_planes() {
+    for dict in [
+        format!("{CMYK} 8"),
+        format!("{CMYK} 8 /Decode [1 0 1 0 1 0 1 0]"),
+        format!("{CMYK} 8 /Decode [0.1 0.7 -1 2 0 1 1 0]"),
+        format!("{CMYK} 4"),
+        format!("{CMYK} 1"),
+    ] {
+        let shape = Shape::new(&dict, 19, 6, 32);
+        assert!(shape.decode(false).ink.is_some(), "{dict}");
+        shape.assert_fast_matches_general();
+        shape
+            .truncated(19 * 4 * 2 + 6)
+            .assert_fast_matches_general();
+    }
+}
+
+#[test]
+fn cmyk_under_an_alpha_plane_and_either_intent_matches() {
+    use pdfcer_color::color::CmykIntent;
+    for intent in [CmykIntent::Calibrated, CmykIntent::NeutralBlack] {
+        for (w, h) in [(19u32, 6u32), (4, 3)] {
+            let dict = format!("{CMYK} 8");
+            let mut shape = Shape::new(&dict, 19, 6, 32);
+            shape.alpha = alpha_plane(w, h);
+            shape.policy.cmyk_intent = intent;
+            shape.assert_fast_matches_general();
+        }
+    }
+}
+
+#[test]
+fn flat_cmyk_runs_match() {
+    // Runs of one colour exercise the reuse of the previous conversion.
+    let dict = format!("{CMYK} 8");
+    let shape = Shape::new(&dict, 16, 4, 32);
+    let flat = |data: &mut Vec<u8>| {
+        for texel in data.chunks_mut(16) {
+            let head: Vec<u8> = texel.iter().take(4).copied().collect();
+            for (b, h) in texel.iter_mut().zip(head.iter().cycle()) {
+                *b = *h;
+            }
+        }
+    };
+    shape.with_data(flat).assert_fast_matches_general();
 }

@@ -1,6 +1,7 @@
-//! The texel loop for the common image shape: no colour key, matte, ink,
+//! The texel loop for the common image shape: no colour key, matte,
 //! overprint or spot planes, at most 4 components of at most 8 bits, or an
-//! `/Indexed` palette ([`indexed_texels`]).
+//! `/Indexed` palette ([`indexed_texels`]). Ink planes are filled for
+//! `DeviceCMYK` only ([`cmyk_texels`]).
 //!
 //! The output must be byte-identical to `decode_sampled`'s general loop.
 //! So the per-component value is read from a table that the general loop's
@@ -14,8 +15,10 @@ use pdfcer_color::color::CmykIntent;
 use pdfcer_image_codec::sampling::MaskResample;
 use tiny_skia::Pixmap;
 
-use super::{ImageError, Space, TintCache, check_cancel, premultiplied, read_sample};
+use super::{CmykTexels, ImageError, Space, TintCache, check_cancel, premultiplied, read_sample};
 
+#[path = "cmyk_texels.rs"]
+mod cmyk_texels;
 #[path = "indexed_texels.rs"]
 mod indexed_texels;
 #[path = "plain_texels.rs"]
@@ -66,20 +69,54 @@ impl<T> ByAlpha<T> {
     }
 }
 
-/// Fill `pixmap` when the image fits this loop. `Ok(None)` means it does
-/// not, and nothing was written; otherwise the answer is whether a palette
-/// index fell past the palette's end.
-pub(super) fn fill(
+impl Texels<'_> {
+    /// Fill `pixmap`, and `ink` when the image carries ink planes, if the
+    /// image fits this loop. `Ok(None)` means it does not, and nothing was
+    /// written; otherwise the answer is whether a palette index fell past
+    /// the palette's end.
+    pub(super) fn fill(
+        &self,
+        pixmap: &mut Pixmap,
+        ink: &mut Option<CmykTexels>,
+        tint: &mut Option<TintCache>,
+        diag: &mut ColorDiagnostics,
+    ) -> Result<Option<bool>, ImageError> {
+        match ink {
+            None => fill(self, pixmap, tint, diag),
+            Some(ink) => fill_with_ink(self, pixmap, ink, tint.is_some(), diag),
+        }
+    }
+}
+
+fn fits(t: &Texels<'_>) -> bool {
+    #[cfg(test)]
+    if tests::general_only() {
+        return false;
+    }
+    t.bits <= 8 && t.comps == t.step
+}
+
+fn fill_with_ink(
+    t: &Texels<'_>,
+    pixmap: &mut Pixmap,
+    ink: &mut CmykTexels,
+    tinted: bool,
+    diag: &mut ColorDiagnostics,
+) -> Result<Option<bool>, ImageError> {
+    if !fits(t) || tinted || t.comps != 4 || !matches!(t.space, Space::Cmyk) {
+        return Ok(None);
+    }
+    cmyk_texels::rows(t, &value_tables(t), pixmap, ink, diag)?;
+    Ok(Some(false))
+}
+
+fn fill(
     t: &Texels<'_>,
     pixmap: &mut Pixmap,
     tint: &mut Option<TintCache>,
     diag: &mut ColorDiagnostics,
 ) -> Result<Option<bool>, ImageError> {
-    #[cfg(test)]
-    if tests::general_only() {
-        return Ok(None);
-    }
-    if t.bits > 8 || t.comps != t.step {
+    if !fits(t) {
         return Ok(None);
     }
     if let Some(palette) = t.space.palette() {

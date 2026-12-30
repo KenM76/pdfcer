@@ -1704,7 +1704,6 @@ fn decode_sampled(
         && !suppressed
         && !spots_carried
         && matte.is_none()
-        && ink.is_none()
         && op_planes.is_none()
         && readable == components;
     let texels = fast_texels::Texels {
@@ -1724,7 +1723,7 @@ fn decode_sampled(
         cancel,
     };
     let filled = if fast {
-        fast_texels::fill(&texels, &mut pixmap, &mut tint_cache, &mut scratch_diag)?
+        texels.fill(&mut pixmap, &mut ink, &mut tint_cache, &mut scratch_diag)?
     } else {
         None
     };
