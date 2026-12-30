@@ -229,6 +229,12 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
             d.glyphs_missing_from_substitute
         );
     }
+    if d.glyphs_notdef > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} glyph(s) had no mapping and were drawn as .notdef or omitted",
+            d.glyphs_notdef
+        );
+    }
     if d.type3_glyphs_missing > 0 {
         eprintln!(
             "pdfcer: page {n}: note: {} Type 3 character(s) had no glyph procedure and were not drawn",
