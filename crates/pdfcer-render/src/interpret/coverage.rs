@@ -79,7 +79,8 @@ impl<'a> Interpreter<'a> {
         });
         let cap = match width {
             Some(w) if !fill => Some(stroke_area(path, ctm, w)),
-            _ => None,
+            Some(_) => None,
+            None => direct_fill_charge(self, path, ctm, fill, canvas),
         };
         self.coverage_spent(bounds, cap, (fill, stroke), canvas)
     }
@@ -157,6 +158,29 @@ impl<'a> Interpreter<'a> {
             || (stroke && gs.stroke_alpha < 1.0);
         if blended { BLENDED_PAINT_WEIGHT } else { 1 }
     }
+}
+
+/// The area to charge a fill that [`crate::cover_fill`] composites directly
+/// through the clip mask; `None` for any other paint.
+fn direct_fill_charge(
+    it: &Interpreter<'_>,
+    path: &Path,
+    ctm: Transform,
+    fill: bool,
+    canvas: &Canvas<'_>,
+) -> Option<u64> {
+    let gs = &it.gs.current;
+    let clip = gs.clip_ref();
+    let direct = fill
+        && matches!(canvas, Canvas::Paint(_))
+        && clip.mask.is_some()
+        && it.color.paints(false)
+        && it.paint_weight(true, false) == 1;
+    let (w, h) = (canvas.width(), canvas.height());
+    let bbox = clip.bbox.filter(|_| direct)?;
+    let (x0, y0, x1, y1) = crate::cover_fill::covered(path, ctm, bbox, w, h)?;
+    let area = u64::from(x1 - x0) * u64::from(y1 - y0);
+    Some(area.div_ceil(crate::cover_fill::DIRECT_FILL_SHARE))
 }
 
 /// Pixels of `bounds` that land on a `w` x `h` canvas inside `clip`
