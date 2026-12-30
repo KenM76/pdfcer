@@ -3,7 +3,9 @@ use super::*;
 /// The image-decode budget (decision 227).
 pub(crate) mod image_limits;
 mod page_feed;
+mod px;
 mod render_notes;
+pub(crate) use px::num_px;
 
 /// The render-affecting flags `render-page` and `export-image` share, as
 /// one value (`Pass 248.0`).
@@ -1493,15 +1495,6 @@ images={} layers_rasterised={} dashed_pre_applied={} nonzero_multi_subpath={} bl
             o.nonzero_fills_multi_subpath
         );
     }
-}
-
-/// A device dimension recovered from points × scale, rounded up the way
-/// `page_device_geometry` rounds — for the stable line's `WxH` on the SVG
-/// route, where no pixmap exists to ask.
-pub(crate) fn num_px(v: f32) -> u32 {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let n = v.round().max(0.0) as u32;
-    n
 }
 
 /// Everything `export-image` was asked for (`Pass 248.0`).

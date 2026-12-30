@@ -1,5 +1,8 @@
 use super::*;
 
+mod accessors;
+pub(crate) use accessors::{cli_load_options, cli_password};
+
 #[derive(Debug, Parser)]
 #[command(
     name = "pdfcer",
@@ -134,6 +137,17 @@ pub(crate) struct Cli {
     /// signatures.
     #[arg(long, global = true)]
     pub(crate) allow_rc4_append: bool,
+
+    /// Refuse to add an attachment to a document opened without the password
+    /// that encrypts its attachments.
+    ///
+    /// Such a document opens without a password because only its attachments
+    /// are encrypted. A new attachment cannot be encrypted without that
+    /// password, so by default it is stored without encryption, readable by
+    /// anyone, and every such save says so. With this flag adding one is
+    /// refused and nothing is written. Existing attachments stay encrypted.
+    #[arg(long, global = true)]
+    pub(crate) refuse_unencrypted_attachment: bool,
 }
 
 /// The password supplied by `--open-password` / `--open-password-file`,
@@ -437,41 +451,6 @@ impl OnMalformedArg {
 pub(crate) static CLI_LOAD_OPTIONS: std::sync::OnceLock<pdfcer_model::document::LoadOptions> =
     std::sync::OnceLock::new();
 
-/// Set from `--allow-rc4-append` before dispatch; every document open
-/// applies it (decision 190).
-pub(crate) static CLI_RC4_APPEND: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// Apply `--allow-rc4-append` to a freshly opened document, and disclose a
-/// keyless open (locked attachments) on stderr.
-fn with_rc4_policy(mut doc: pdfcer_model::document::Document) -> pdfcer_model::document::Document {
-    crate::locked_notice::disclose(&doc);
-    if CLI_RC4_APPEND.load(std::sync::atomic::Ordering::Relaxed) {
-        doc.set_rc4_append(pdfcer_model::writer::Rc4Append::Preserve);
-    }
-    doc
-}
-
-/// The load options in force, defaulting to the tolerant ones.
-pub(crate) fn cli_load_options() -> pdfcer_model::document::LoadOptions {
-    CLI_LOAD_OPTIONS
-        .get()
-        .copied()
-        .unwrap_or_else(pdfcer_model::document::LoadOptions::new)
-}
-
-/// The password for opening encrypted documents, or `None` if none was given.
-///
-/// `None` is **not** the empty password. §7.6.3.1's silent empty-password
-/// attempt happens inside `pdfcer-core` for every document regardless; `None`
-/// means only that if that attempt fails there is nothing else to try.
-pub(crate) fn cli_password() -> Option<&'static [u8]> {
-    CLI_PASSWORD
-        .get()
-        .and_then(Option::as_ref)
-        .map(Vec::as_slice)
-}
-
 /// Resolve `--open-password` / `--open-password-file` into [`CLI_PASSWORD`].
 ///
 /// Returns an error string for an `--open-password-file` that cannot be read, since
@@ -526,7 +505,7 @@ pub(crate) fn open_document_with(
     password: Option<&[u8]>,
 ) -> Result<pdfcer_model::document::Document, pdfcer_model::document::DocError> {
     pdfcer_model::document::Document::load_with_options(path, password, cli_load_options())
-        .map(with_rc4_policy)
+        .map(crate::locked_notice::open_policy)
 }
 
 /// Parse a document from bytes, supplying the CLI password if one was given.
@@ -541,7 +520,7 @@ pub(crate) fn open_document_bytes(
         cli_password(),
         cli_load_options(),
     )
-    .map(with_rc4_policy)
+    .map(crate::locked_notice::open_policy)
 }
 
 /// The planned subcommand surface. Only [`Command::Inspect`] is implemented

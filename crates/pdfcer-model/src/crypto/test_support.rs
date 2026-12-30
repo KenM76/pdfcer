@@ -1,12 +1,13 @@
-//! Synthetic AES-256 fixtures for the attachments-only crypt-filter shape
+//! Synthetic fixtures for the attachments-only crypt-filter shape, at `/V` 4
+//! (RC4-128, AESV2) and `/V` 5 (AESV3)
 //! (ISO 32000-1 §7.6.5): built here so every crate's tests share one builder.
 
 use super::aes::encrypt_cbc_256;
 use super::encrypt::{assemble_permissions, build_aes256_r6};
 use super::r6::A13Reading;
 use super::rng::RngError;
-use super::standard::PermissionBit;
-use crate::object::{Name, ObjId, Object};
+use super::standard::{Cipher, EncryptionConfig, PermissionBit};
+use crate::object::{Dict, Name, ObjId, Object};
 use crate::writer::IdentityEncoder;
 use crate::writer::serialize::write_object;
 
@@ -30,19 +31,110 @@ pub enum Shape {
     StreamsToo,
 }
 
-/// A one-page, one-attachment PDF encrypted with user password `password`
-/// (owner password the same, §7.6.3.1) in the given [`Shape`].
+/// The algorithm the fixture's `/StdCF` crypt filter uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Algo {
+    /// `/V 4 /R 4`, `/CFM /V2`: RC4 with a 128-bit key.
+    Rc4,
+    /// `/V 4 /R 4`, `/CFM /AESV2`: AES-128.
+    Aes128,
+    /// `/V 5 /R 6`, `/CFM /AESV3`: AES-256.
+    Aes256,
+}
+
+/// The fixture's first `/ID` element.
+const ID0: [u8; 16] = [
+    0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+];
+/// The fixed IV every AES payload of the fixture uses.
+const IV: [u8; 16] = [7u8; 16];
+
+/// A one-page, one-attachment AES-256 PDF encrypted with user password
+/// `password` (owner password the same, §7.6.3.1) in the given [`Shape`].
 ///
 /// # Errors
 ///
 /// [`RngError`] if the OS random-number generator is unavailable.
 pub fn attachments_only_pdf(password: &[u8], shape: Shape) -> Result<Vec<u8>, RngError> {
-    let p = assemble_permissions(&[PermissionBit::Print, PermissionBit::ModifyContents]);
-    let built = build_aes256_r6(password, password, p, true, A13Reading::default())?;
-    let iv = [7u8; 16];
-    let enc = |data: &[u8]| encrypt_cbc_256(&built.file_key, &iv, data);
+    attachments_only_pdf_as(password, shape, Algo::Aes256)
+}
+
+/// A `/V 4 /R 4` encryption dictionary for user password `password` whose
+/// `/StdCF` filter is `cipher`, and the encryptor for one object's data.
+/// `/O` is arbitrary: only the user password opens the fixture.
+#[allow(
+    clippy::expect_used,
+    reason = "a fixture builder: a failure here is a broken test, not untrusted input"
+)]
+fn build_v4(password: &[u8], p: i32, cipher: Cipher) -> (Object, Encryptor) {
+    let name = |n: &[u8]| Object::Name(Name(n.to_vec()));
+    let mut filter = Dict::new();
+    let cfm: &[u8] = if cipher == Cipher::Rc4 {
+        b"V2"
+    } else {
+        b"AESV2"
+    };
+    filter.insert(Name(b"CFM".to_vec()), name(cfm));
+    filter.insert(Name(b"AuthEvent".to_vec()), name(b"DocOpen"));
+    filter.insert(Name(b"Length".to_vec()), Object::Integer(16));
+    let mut filters = Dict::new();
+    filters.insert(Name(b"StdCF".to_vec()), Object::Dict(filter));
+    let mut d = Dict::new();
+    d.insert(Name(b"Filter".to_vec()), name(b"Standard"));
+    d.insert(Name(b"V".to_vec()), Object::Integer(4));
+    d.insert(Name(b"R".to_vec()), Object::Integer(4));
+    d.insert(Name(b"Length".to_vec()), Object::Integer(128));
+    d.insert(Name(b"P".to_vec()), Object::Integer(i64::from(p)));
+    d.insert(Name(b"O".to_vec()), Object::String(vec![0x4f; 32]));
+    d.insert(Name(b"U".to_vec()), Object::String(vec![0; 32]));
+    d.insert(Name(b"CF".to_vec()), Object::Dict(filters));
+    d.insert(Name(b"StmF".to_vec()), name(b"StdCF"));
+    d.insert(Name(b"StrF".to_vec()), name(b"StdCF"));
+    let draft = EncryptionConfig::parse(&d, &|_| None).expect("a V4 dictionary parses");
+    let key = draft.file_key_from_user_password(password, &ID0);
+    let mut u = draft.expected_u(&key, &ID0);
+    u.resize(32, 0);
+    d.insert(Name(b"U".to_vec()), Object::String(u));
+    let config = EncryptionConfig::parse(&d, &|_| None).expect("a V4 dictionary parses");
+    let (file_key, _) = config
+        .authenticate(Some(password), &ID0)
+        .expect("the fixture's own password authenticates");
+    let enc = move |num: u32, data: &[u8]| file_key.encrypt_stream(ObjId::new(num, 0), data, &IV);
+    (Object::Dict(d), Box::new(enc))
+}
+
+/// Encrypts the data of object `num`.
+type Encryptor = Box<dyn Fn(u32, &[u8]) -> Vec<u8>>;
+
+/// As [`attachments_only_pdf`], under the chosen [`Algo`].
+///
+/// # Errors
+///
+/// [`RngError`] if the OS random-number generator is unavailable.
+pub fn attachments_only_pdf_as(
+    password: &[u8],
+    shape: Shape,
+    algo: Algo,
+) -> Result<Vec<u8>, RngError> {
+    let p = assemble_permissions(&[
+        PermissionBit::Print,
+        PermissionBit::ModifyContents,
+        PermissionBit::Annotate,
+        PermissionBit::Assemble,
+    ]);
+    let (mut dict, enc): (Object, Encryptor) = match algo {
+        Algo::Rc4 => build_v4(password, p, Cipher::Rc4),
+        Algo::Aes128 => build_v4(password, p, Cipher::Aes128),
+        Algo::Aes256 => {
+            let built = build_aes256_r6(password, password, p, true, A13Reading::default())?;
+            let key = built.file_key;
+            (
+                built.encrypt_dict(),
+                Box::new(move |_, data: &[u8]| encrypt_cbc_256(&key, &IV, data)),
+            )
+        }
+    };
     let all = matches!(shape, Shape::Everything | Shape::StreamsToo);
-    let mut dict = built.encrypt_dict();
     if let Object::Dict(d) = &mut dict {
         let ident = || Object::Name(Name(b"Identity".to_vec()));
         if !all {
@@ -55,8 +147,12 @@ pub fn attachments_only_pdf(password: &[u8], shape: Shape) -> Result<Vec<u8>, Rn
     }
     let mut encrypt = Vec::new();
     write_object(&mut encrypt, &dict, ObjId::new(7, 0), &[], &IdentityEncoder);
-    let content = if all { enc(CONTENT) } else { CONTENT.to_vec() };
-    let attachment = enc(ATTACHMENT);
+    let content = if all {
+        enc(4, CONTENT)
+    } else {
+        CONTENT.to_vec()
+    };
+    let attachment = enc(5, ATTACHMENT);
     let crypt = if shape == Shape::EffExplicitCrypt {
         " /Filter [/Crypt] /DecodeParms [<< /Name /StdCF >>]"
     } else {

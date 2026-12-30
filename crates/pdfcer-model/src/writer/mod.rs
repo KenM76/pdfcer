@@ -157,7 +157,17 @@ pub mod content;
 pub mod encoder;
 pub mod fileid;
 mod incremental;
+mod keyless;
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+mod keyless_tests;
 mod rebuild;
+mod report;
 mod save;
 pub mod serialize;
 pub mod xref_out;
@@ -167,7 +177,8 @@ use std::collections::BTreeMap;
 pub use encoder::{EncryptingEncoder, IdentityEncoder, ObjectEncoder};
 pub use incremental::save_incremental;
 pub use rebuild::{RebuildOptions, RebuildReport, rebuild, rebuild_declaring};
-pub use save::{EncryptParams, SaveReport, save_full, save_full_decrypted, save_full_encrypted};
+pub use report::{KeylessSave, SaveReport};
+pub use save::{EncryptParams, save_full, save_full_decrypted, save_full_encrypted};
 pub use xref_out::XrefOutError;
 
 use crate::object::{Dict, Name, ObjId, Object};
@@ -176,8 +187,8 @@ mod dirty;
 mod options;
 pub use dirty::DirtySet;
 pub use options::{
-    EditedStreamCompression, ProducerPolicy, Rc4Append, SaveOptions, TrailingEol, XrefEntryEol,
-    producer_string,
+    EditedStreamCompression, ProducerPolicy, Rc4Append, SaveOptions, TrailingEol,
+    UnencryptedAttachments, XrefEntryEol, producer_string,
 };
 
 /// Why a save could not be completed.
@@ -374,15 +385,58 @@ pub enum WriteError {
     )]
     Rc4AppendRefused,
 
-    /// The document was opened without its password, so no key exists to
-    /// encrypt the appended objects: only a document whose pages and strings
-    /// are unencrypted opens that way, and its embedded files stay locked
-    /// ([`crate::crypto::StreamLocked`]). Re-open it with its password.
+    /// The document was opened without its password
+    /// ([`DocumentEncryption::has_key`](crate::document::DocumentEncryption::has_key)
+    /// is `false`), and this save would need the key: it changes the
+    /// encryption dictionary or the first `/ID` element, writes a stream
+    /// under a real crypt filter, or turns a stored plaintext stream into an
+    /// embedded file (ISO 32000-1 §7.6.5). Nothing was written.
     #[error(
-        "this document was opened without its password, so pdfcer cannot encrypt a save; \
-         re-open it with its password to save an edit"
+        "this document was opened without its password, and this save needs its encryption \
+         key; re-open it with its password to save this edit"
     )]
     EncryptionKeyUnavailable,
+
+    /// A save of a document opened without its password would rewrite a
+    /// stream that is still encrypted
+    /// ([`DocumentEncryption::locked_streams`](crate::document::DocumentEncryption::locked_streams)),
+    /// or drop the `/EF` reference that marks it an embedded file. pdfcer
+    /// holds no key to write it again. Deleting the stream is not refused.
+    /// Nothing was written.
+    #[error(
+        "object {id} is an encrypted attachment and the document was opened without its \
+         password, so it cannot be changed; re-open the document with its password"
+    )]
+    LockedStreamChanged {
+        /// The locked stream.
+        id: ObjId,
+    },
+
+    /// A save of a document opened without its password would add an
+    /// embedded file stream, which cannot be encrypted like the document's
+    /// other attachments. Raised only under
+    /// [`UnencryptedAttachments::Refuse`]; the default,
+    /// [`UnencryptedAttachments::Allow`], stores it unencrypted and reports
+    /// it. Nothing was written.
+    #[error(
+        "object {id} is a new attachment, the document was opened without the password that \
+         encrypts its attachments, and storing a new one unencrypted was refused; lift the \
+         refusal to store it unencrypted"
+    )]
+    AttachmentKeyUnavailable {
+        /// The new embedded file stream.
+        id: ObjId,
+    },
+
+    /// A full rewrite of a document opened without its password. pdfcer
+    /// does not rewrite an encrypted file in full without re-encrypting it,
+    /// and that needs the key. Save incrementally instead; redaction, which
+    /// must rewrite in full, needs the password.
+    #[error(
+        "this document was opened without its password and holds encrypted attachments, so \
+         it cannot be rewritten in full; save incrementally, or re-open it with its password"
+    )]
+    KeylessFullRewriteRefused,
 
     /// An edited embedded file stream would have to be written under the
     /// document's `/EFF` crypt filter, which differs from `/StmF` (ISO

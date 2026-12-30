@@ -1215,8 +1215,7 @@ pub(crate) fn cmd_attach_file(
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let mut attachments = session.attachments_mut();
     if let Err(err) = attachments.attach_file_with(&stored, &bytes, meta) {
-        eprintln!("pdfcer: {}: {err}", input.display());
-        return exit::EDIT_REFUSED;
+        return crate::locked_notice::attach_refused(input, &err);
     }
     println!(
         "attach-file {} name={stored:?} bytes={} mime={} mode={} applied={}",
@@ -1345,10 +1344,7 @@ pub(crate) fn cmd_attach_file_annotation(a: &AttachFileAnnotationArgs<'_>) -> u8
     let mut annots = session.annotations_mut();
     let annot = match annots.add_file_attachment_annotation(page_index, &spec, &options) {
         Ok(id) => id,
-        Err(err) => {
-            eprintln!("pdfcer: {}: {err}", a.input.display());
-            return exit::EDIT_REFUSED;
-        }
+        Err(err) => return crate::locked_notice::attach_refused(a.input, &err),
     };
     println!(
         "attach-file-annotation {} page={} annot={} name={stored:?} bytes={} icon={} mime={} mode={} applied={}",
@@ -1666,10 +1662,7 @@ pub(crate) fn cmd_add_screen(a: &AddScreenArgs<'_>) -> u8 {
     let mut annots = session.annotations_mut();
     let annot = match annots.add_screen_annotation(page_index, &spec, &options) {
         Ok(id) => id,
-        Err(err) => {
-            eprintln!("pdfcer: {}: {err}", a.input.display());
-            return exit::EDIT_REFUSED;
-        }
+        Err(err) => return crate::locked_notice::attach_refused(a.input, &err),
     };
     println!(
         "add-screen {} page={} annot={} content-type={} bytes={} trigger={} temp={} mode={} applied={}",
@@ -1860,6 +1853,7 @@ pub(crate) fn finish_attachment_save(
         Err(err) => {
             eprintln!("pdfcer: {}: save refused: {err}", input.display());
             hint_recovered_base(&err);
+            crate::locked_notice::hint_save_refusal(&err);
             return exit::SAVE_REFUSED;
         }
     };
@@ -1867,7 +1861,7 @@ pub(crate) fn finish_attachment_save(
         eprintln!("pdfcer: {}: {err}", out.display());
         return exit::IO_ERROR;
     }
-    crate::edit_common::disclose_rc4(out, report.rc4_keystream_reused);
+    crate::locked_notice::disclose_save(out, &report);
     println!("  wrote {} bytes={}", out.display(), bytes.len());
     exit::SUCCESS
 }

@@ -2,7 +2,7 @@ dup pdfcer-image-codec::geometry_disagrees in pdfcer-image-codec/src/ccitt.rs, p
 file pdfcer-attach/src/read.rs | 1738
 file pdfcer-cli/src/annot_edit.rs | 1887
 file pdfcer-cli/src/arg_types.rs | 1771
-file pdfcer-cli/src/cli.rs | 16042
+file pdfcer-cli/src/cli.rs | 16038
 file pdfcer-cli/src/dimension.rs | 3053
 file pdfcer-cli/src/dispatch.rs | 5189
 file pdfcer-cli/src/extract.rs | 2701
@@ -39,7 +39,7 @@ file pdfcer-model/src/crypto/standard.rs | 1376
 file pdfcer-model/src/page_tree.rs | 1045
 file pdfcer-model/src/parser.rs | 1004
 file pdfcer-model/src/writer/content.rs | 811
-file pdfcer-model/src/writer/save.rs | 1611
+file pdfcer-model/src/writer/save.rs | 1527
 file pdfcer-model/src/xref.rs | 1333
 file pdfcer-pageops/src/assemble.rs | 1513
 file pdfcer-print/src/devmode.rs | 974
@@ -267,12 +267,12 @@ fn pdfcer-model/src/content/inline_image.rs::parse_inline_image | 92
 fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
 fn pdfcer-model/src/crypto/standard.rs::parse | 195
 fn pdfcer-model/src/document/assemble.rs::assemble | 177
-fn pdfcer-model/src/document/assemble.rs::decrypt_in_place | 105
+fn pdfcer-model/src/document/assemble.rs::decrypt_in_place | 97
 fn pdfcer-model/src/lexer.rs::scan_literal_string_body | 104
 fn pdfcer-model/src/page_tree.rs::resolve_page | 184
 fn pdfcer-model/src/parser.rs::parse_indirect_object | 122
-fn pdfcer-model/src/writer/save.rs::full_reencode | 208
-fn pdfcer-model/src/writer/save.rs::save_full | 402
+fn pdfcer-model/src/writer/save.rs::full_reencode | 206
+fn pdfcer-model/src/writer/save.rs::save_full | 401
 fn pdfcer-model/src/writer/xref_out.rs::build_xref_stream | 93
 fn pdfcer-model/src/xref.rs::load_xref_chain | 116
 fn pdfcer-model/src/xref.rs::parse_section_at | 129

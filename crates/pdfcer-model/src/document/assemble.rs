@@ -218,6 +218,22 @@ impl Document {
     /// [`DocError::PasswordRequired`] when nothing authenticated and the
     /// pages are encrypted. With `/StmF` and `/StrF` `/Identity` (§7.6.5) the
     /// open proceeds without a key and the `/EFF` streams stay locked.
+    fn password_refusal(
+        credential: Credential<'_>,
+        config: &crate::crypto::EncryptionConfig,
+    ) -> DocError {
+        // At /R 5 a non-ASCII password may have failed on the SASLprep
+        // step pdfcer does not implement; at /R 6 the A13 loop-exit
+        // ambiguity can reject a correct password. Say which.
+        match credential {
+            Credential::Password(Some(pw)) if config.password_may_need_normalisation(pw) => {
+                DocError::PasswordRequiresNormalisation
+            }
+            _ if config.revision == 6 => DocError::PasswordRequiredR6,
+            _ => DocError::PasswordRequired,
+        }
+    }
+
     fn decrypt_in_place(
         buf: &mut [u8],
         trailer: &Dict,
@@ -292,16 +308,7 @@ impl Document {
             && config.string_cipher == Cipher::None;
         let authenticated = authenticated.or(keyless.then_some((None, AuthKind::EmptyUser)));
         let Some((key, auth)) = authenticated else {
-            // At /R 5 a non-ASCII password may have failed on the SASLprep
-            // step pdfcer does not implement; at /R 6 the A13 loop-exit
-            // ambiguity can reject a correct password. Say which.
-            return Err(match credential {
-                Credential::Password(Some(pw)) if config.password_may_need_normalisation(pw) => {
-                    DocError::PasswordRequiresNormalisation
-                }
-                _ if config.revision == 6 => DocError::PasswordRequiredR6,
-                _ => DocError::PasswordRequired,
-            });
+            return Err(Self::password_refusal(credential, &config));
         };
 
         // Algorithm 3.13 runs once, before any object is decrypted: it needs
@@ -321,6 +328,7 @@ impl Document {
             encrypt_dict_id,
             ciphertext,
             rc4_append: crate::writer::Rc4Append::Refuse,
+            unencrypted_attachments: crate::writer::UnencryptedAttachments::default(),
         }))
     }
 }

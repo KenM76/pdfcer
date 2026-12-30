@@ -30,8 +30,16 @@ impl Document {
         // Order does not matter: each object's key depends only on its own
         // identity (Algorithm 1).
         for (id, obj) in objects.iter_mut() {
-            if apply::skip(obj, encrypt_dict_id, config.encrypt_metadata).is_some() {
-                continue;
+            match apply::skip(obj, encrypt_dict_id, config.encrypt_metadata) {
+                // §7.4.10: `/Crypt` only routes; the decoder never sees it.
+                Some(apply::Skip::IdentityCryptFilter) => {
+                    if let Object::Stream(stream) = &mut obj.value {
+                        crypt_filter::strip_crypt(&mut stream.dict);
+                    }
+                    continue;
+                }
+                Some(_) => continue,
+                None => {}
             }
             if let Object::Stream(stream) = &mut obj.value {
                 let route = route(*id, &stream.dict, config, &referenced);

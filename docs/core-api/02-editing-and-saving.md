@@ -3234,6 +3234,7 @@ is an annotation and stays on `annotations_mut()`. Decision 234,
 |---|---|---|
 | Embed a file | `attach_file(&mut self, name, bytes, description: Option<&str>) -> Result<ObjId, EditError>` | §7.11.4.1 route 2 (`/EmbeddedFiles` name tree). ONE undo entry. The stream's `/Subtype` is `media_type_for_name(name)` (see below). |
 | Embed a file, dated | `attach_file_with(&mut self, name, bytes, options: &AttachFileOptions) -> Result<ObjId, EditError>` | `X122`. `AttachFileOptions` (`#[non_exhaustive]`, `Default`; `with_description`, `with_modified`) = `{ description, modified: Option<String> }`. `modified` is a PDF date written verbatim as `/Params /ModDate` **and** `/CreationDate`; `None` writes neither — pdfcer reads no clock. A malformed date refuses with `MarkupDateMalformed` before anything is written. |
+| Allow or refuse an unencrypted attachment on a keyless open | `set_unencrypted_attachments(&mut self, policy: writer::UnencryptedAttachments)` | `Allow` (default) or `Refuse`. A session setting, not an undo entry. Only matters for a document opened without the password that encrypts its attachments (`01-reading-and-model.md` §3.5.1). Under `Allow` a new file is stored unencrypted and `SaveReport::keyless` names it, every save. Under `Refuse`, `attach_file`, `paste_attachment`, `add_file_attachment_annotation` and `add_screen_annotation` return `EditError::AttachmentKey(NewAttachment)` and stage nothing. `pdfcer_attach::verbs::refuse_new_attachment(&SessionCore) -> Result<(), AttachmentKeyRefusal>` is the gate they share, for any other verb that embeds a file. |
 | Attach a file to a page, behind an icon | `add_file_attachment_annotation(&mut self, page_index, spec: &FileAttachmentSpec, options: &MarkupOptions) -> Result<ObjId, EditError>` | `Pass 261.0`, §12.5.6.15. Returns the `/FileAttachment` annotation's id. ONE undo entry (annotation, `/AP`, filespec, embedded stream, `/Annots`). **Not** added to `/EmbeddedFiles`: the file is private to the annotation, and `delete_annotation` removes it — `detach_file` does not reach it. `list_attachments` reports it as `AttachmentKind::PageAnnotation`. `options.note` is the description (`/Contents`, also written as the filespec's `/Desc`) and author (`/T`); `opacity` and `layer` apply as on every markup verb. `FileAttachmentSpec::new(rect, file_name, bytes)` then set `icon: AttachmentIcon` (`PushPin` default, `Paperclip`, `Graph`, `Tag`, `Other(Vec<u8>)`; `name`/`from_name`/`from_name_lossless` as on `StickyIcon`) and `color`. Every icon is pdfcer's own drawing. `CommandKind::AddAnnotation { kind: AnnotKind::FileAttachment }` (new variant). Guards: `MarkupOpacityOutOfRange`, `LayerNotFound`, `DocumentEncrypted`, certification, `PageOutOfRange`, `ObjectCreationWouldExposeHiddenObjects`. |
 | Remove an attachment | `detach_file(&mut self, key: &[u8]) -> Result<(), EditError>` | By name-tree key. ⚠️ **Not a redaction verb** — see §5.4. ⚠️ **Refuses with `FieldObjectIsInPageTree` since `Pass 191.1`** when the name-tree value (the filespec) is a page or page-tree node — a filespec's declared type is a *dictionary*, so a type test cannot distinguish it from a page and the structural guard is the one that applies. ✅ **Its `/EF` `/F` and `/UF` are COLLATERAL and are FILTERED** (§7.11.4 Table 45 defines both as embedded-file **streams**): a malformed `/EF` must not make the attachment permanently undetachable, so the call returns `Ok` and leaves the wrong-kinded pointee alone. §6.8. |
 
@@ -4952,7 +4953,7 @@ Grep target for "what does this return actually contain".
 | `FieldRename` | `from`, `to`, **`descendants_renamed: usize`** |
 | `FlattenOutcome` | `fields_flattened`, `widgets_burned`, `pages_touched` |
 | `ImageAuthorOutcome` | `image_id`, `soft_mask_id: Option<ObjId>`, `content_id`, `resource_name: Vec<u8>`, `placed_rect: Rect`, `disclosures` |
-| `SaveReport` | `bytes_written`, `bytes_appended`, `objects_written`, `objects_verbatim`, `objects_reserialized`, `byte_identical`, `delinearized`, `promoted: Vec<ObjId>`, `objects_deleted` |
+| `SaveReport` | `bytes_written`, `bytes_appended`, `objects_written`, `objects_verbatim`, `objects_reserialized`, `byte_identical`, `delinearized`, `promoted: Vec<ObjId>`, `objects_deleted`, `keyless: Option<KeylessSave>` (`locked_carried`, `locked_removed`, `unencrypted_attachments: Vec<ObjId>`) |
 
 ---
 
@@ -6339,8 +6340,10 @@ A shell answers *"may I"* with `DocumentEncryption::grants(PermissionBit) -> boo
 words the remedy from the cause, `document::EncryptedRefusal`
 (`#[non_exhaustive]`): `Rc4NotAllowed` (lift with `set_rc4_append(Preserve)`) or
 `PermissionDenied` (lift only by reopening with the owner password) or
-`KeyUnavailable` (opened without its password, attachments-only encryption;
-lift by reopening with the password; `01-reading-and-model.md` §3.5.1).
+`KeyUnavailable` (opened without its password while strings or ordinary
+streams are encrypted; lift by reopening with the password). An
+attachments-only document opened without its password is held to `/P` and
+saves incrementally (`01-reading-and-model.md` §3.5.1).
 
 | Verb | Signature | Meaning |
 |---|---|---|
@@ -6446,7 +6449,7 @@ when the edit is made.
 
 ### 5.7 `SaveReport` — read it, do not synthesise it
 
-`crates/pdfcer-model/src/writer/save.rs` (re-exported as `pdfcer_model::writer::SaveReport`), `#[non_exhaustive]`. Field notes
+`crates/pdfcer-model/src/writer/report.rs` (re-exported as `pdfcer_model::writer::SaveReport`), `#[non_exhaustive]`. Field notes
 worth carrying:
 
 - `byte_identical` — *"Only ever true for an empty-dirty-set `save_incremental`."*
@@ -6456,6 +6459,10 @@ worth carrying:
   just counted (decision 007 W3). *"there is deliberately no separate counter
   field"* — use `promoted.len()`.
 - `objects_deleted` — counted, deliberately **not** named.
+- `keyless: Option<KeylessSave>` — `Some` when the document was saved without
+  its password (`01-reading-and-model.md` §3.5.1): how many locked streams
+  were carried untouched, how many were removed, and which new attachment
+  streams were written unencrypted. A shell discloses all three.
 - `delinearized` — set from `Linearization::save_invalidates_fast_web_view()`,
   which is true only for a **Live** linearization; a `Stale` one returns false
   because a previous save already spent the property
@@ -6745,9 +6752,10 @@ borrow it (`tests/image_placement.rs`).
 ### 6.7 The `EditError` taxonomy
 
 `edit.rs`, `#[derive(Debug, Clone, thiserror::Error)]`, `#[non_exhaustive]`.
-**225 variants**, counted at depth 1 inside `pub enum EditError`.
+**226 variants**, counted at depth 1 inside `pub enum EditError`.
 `RunningText(RunningTextError)` wraps `stamp_running_text`'s request errors.
 `PrinterMarks(PrinterMarksError)` wraps `add_printer_marks`'s request errors.
+`AttachmentKey(pdfcer_attach::verbs::AttachmentKeyRefusal)` wraps the attachment refusals of a document opened without its password (`01-reading-and-model.md` §3.5.1).
 (`DimensionModel(ModelError)`, from `add_dimension` and the group-creating verbs when every group or ce dimension id has been given out in the document — ids are never reused, so a record holding id `u32::MAX` refuses a new one and still takes every other edit — is the newest; `DimensionFormatOutOfRange { fraction }`, from `set_group_scale` / `set_dimension_style` when the number format is one the dimension record could not read back (decimal places over `MAX_PLACES` 12, or a denominator outside 1..=`MAX_DENOMINATOR` 4096; `FractionMode::is_storable` tests it); a group-wide re-bake with any member's annotation Locked (Table 165 bit 8) is refused as `AnnotationLocked` naming that annotation, before any write. `AnchorCycle { id, target }`, `AnchorPointOutOfRange { id, point, count }`, `AnchorRoleNotOnTarget { target }`, `AnchorConditionNeedsLinear { id }` and `AnchorAcrossPages { id, target }`, from `set_dimension_anchor` / `add_dimension_anchored`; `LineTypeScaleOutOfRange { value }`, from `set_group_style` / `set_dimension_style`; `CentreMarkRequired { id }` and `NotACentreMarkHost { id }`, from `set_centre_mark`; `LanguageTagMalformed { tag }`, `DocumentTitleMissing`, `DocumentNotTagged`, `XmpPacketUnwritable { reason }` and `PdfuaIdentificationWithheld { part, reasons }`, from the PDF/UA fixups (§1.38); `ColourConversionRefused { reason }`, from `convert_colours`; `InkNameRefused { name, reason }` and `InkAliasRefused { reason }`, from `alias_ink`; `PasteNamesCount { fields, names }`, from `paste_fields`; `PastePlacementsCount { fields, placements }`, from `paste_fields_each`; `InfoKeyReserved { key: ReservedInfoKey }` and `InvalidInfoKey { problem: InfoKeyProblem }`, from `set_info_entry`; `XfaNotDynamic` and `XfaSigned`; `SourcePageOutOfRange`: a SOURCE document's page index, kept
 distinct from `PageOutOfRange` because the two name different mistakes.)
 

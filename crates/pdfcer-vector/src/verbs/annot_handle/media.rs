@@ -90,7 +90,9 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     ///
     /// # Errors
     ///
-    /// As [`Self::add_file_attachment_annotation`].
+    /// As [`Self::add_file_attachment_annotation`], its
+    /// `AttachmentKeyRefusal::NewAttachment` included: the clip is an
+    /// embedded file.
     pub fn add_screen_annotation(
         &mut self,
         page_index: usize,
@@ -122,6 +124,7 @@ fn add_screen_annotation<H: AnnotHost>(
     options: &MarkupOptions,
 ) -> Result<ObjId, H::Error> {
     options.validate()?;
+    pdfcer_attach::verbs::refuse_new_attachment(this.core())?;
     this.on_layer_if(page_index, options.layer, |s| {
         let (slots, page_id) = s.annotation_author_target(page_index)?;
         let (annot_id, mut annot, ap_write) =

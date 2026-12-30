@@ -537,6 +537,7 @@ pub(crate) fn save_edited(
     let (bytes, report) = saved.map_err(|err| {
         eprintln!("pdfcer: save refused: {err}");
         hint_recovered_base(&err);
+        crate::locked_notice::hint_save_refusal(&err);
         exit::SAVE_REFUSED
     })?;
 
@@ -544,7 +545,7 @@ pub(crate) fn save_edited(
         eprintln!("pdfcer: {}: {err}", output.display());
         exit::IO_ERROR
     })?;
-    disclose_rc4(output, report.rc4_keystream_reused);
+    crate::locked_notice::disclose_save(output, &report);
 
     let mut undo_identical = false;
     if verify_undo {
@@ -656,6 +657,7 @@ pub(crate) fn report_edit_error(input: &Path, err: &pdfcer_core::edit::EditError
     if matches!(err, EditError::DocumentEncrypted) {
         hint_encrypted_refusal();
     }
+    crate::locked_notice::hint_attachment_refusal(err);
     match err {
         EditError::PageTree(_) => exit::RUNTIME_ERROR,
         _ => exit::EDIT_REFUSED,
@@ -700,7 +702,7 @@ pub(crate) fn write_output(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> s
 /// Print the CLI's remedy after an encryption refusal; the engine's message
 /// names no shell control.
 pub(crate) fn hint_encrypted_refusal() {
-    if crate::cli::CLI_RC4_APPEND.load(std::sync::atomic::Ordering::Relaxed) {
+    if crate::locked_notice::rc4_append_allowed() {
         eprintln!(
             "pdfcer: hint: the password that opened the document does not permit this edit; \
 pass the owner password with --open-password"

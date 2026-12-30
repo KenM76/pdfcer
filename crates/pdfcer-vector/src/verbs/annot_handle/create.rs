@@ -208,7 +208,11 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// order: [`EditError::MarkupOpacityOutOfRange`],
     /// [`EditError::LayerNotFound`], [`AnnotEditError::DocumentEncrypted`], the
     /// certification refusal, [`EditError::PageOutOfRange`] and
-    /// [`EditError::ObjectCreationWouldExposeHiddenObjects`].
+    /// [`EditError::ObjectCreationWouldExposeHiddenObjects`]. Before those,
+    /// `AttachmentKeyRefusal::NewAttachment` (as `EditError::AttachmentKey`)
+    /// when the document was opened without the password that encrypts its
+    /// attachments and the session refuses an unencrypted one; by default
+    /// the file is stored unencrypted and the save reports it.
     pub fn add_file_attachment_annotation(
         &mut self,
         page_index: usize,
@@ -216,6 +220,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
         options: &MarkupOptions,
     ) -> Result<ObjId, H::Error> {
         options.validate()?;
+        pdfcer_attach::verbs::refuse_new_attachment(self.session.core())?;
         self.session.on_layer_if(page_index, options.layer, |s| {
             s.add_file_attachment_annotation_inner(page_index, spec, options)
         })

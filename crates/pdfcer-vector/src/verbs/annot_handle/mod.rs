@@ -92,7 +92,8 @@ pub trait AnnotHost: MarkupAuthorHost {
         + From<pdfcer_annot::verbs::GroupEditError>
         + From<super::annot_restyle::RestyleError>
         + From<super::markup_reshape::ReshapeError>
-        + From<pdfcer_annot::markup_note::MarkupDateError>;
+        + From<pdfcer_annot::markup_note::MarkupDateError>
+        + From<pdfcer_attach::verbs::AttachmentKeyRefusal>;
 
     /// Copy the annotations at `annotation_indices` of page `page_index` to
     /// a clip, with no page objects.

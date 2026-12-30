@@ -73,6 +73,9 @@ pub struct DocumentEncryption {
     pub(super) ciphertext: std::sync::Arc<[u8]>,
     /// Whether an append may keep an RC4 handler; see [`Document::set_rc4_append`].
     pub(super) rc4_append: crate::writer::Rc4Append,
+    /// Whether a keyless save adds a new attachment unencrypted or refuses it; see
+    /// [`Document::set_unencrypted_attachments`].
+    pub(super) unencrypted_attachments: crate::writer::UnencryptedAttachments,
 }
 
 impl DocumentEncryption {
@@ -88,8 +91,9 @@ impl DocumentEncryption {
     /// a password that authenticates: ISO 32000-1 §7.6.5 lets a document
     /// encrypt only its embedded files (`/EFF`), and those then stay locked
     /// ([`Self::locked_streams`]) while everything else reads normally. Such
-    /// a document cannot be saved, edited, redacted or have its security
-    /// changed until it is re-opened with its password.
+    /// a document takes an edit and an incremental save that leave every
+    /// locked stream alone ([`crate::writer::save_incremental`]); a full
+    /// rewrite, a redaction and any change to its security need the password.
     #[must_use]
     pub fn has_key(&self) -> bool {
         self.key.is_some()
@@ -168,6 +172,29 @@ impl DocumentEncryption {
         self.rc4_append
     }
 
+    /// The policy for a new attachment on a keyless open;
+    /// [`UnencryptedAttachments::Allow`] unless
+    /// [`Document::set_unencrypted_attachments`] changed it.
+    ///
+    /// [`UnencryptedAttachments::Allow`]: crate::writer::UnencryptedAttachments::Allow
+    #[must_use]
+    pub fn unencrypted_attachments(&self) -> crate::writer::UnencryptedAttachments {
+        self.unencrypted_attachments
+    }
+
+    /// Whether a new attachment is refused: this open has no key
+    /// ([`Self::has_key`]) to encrypt it like the document's other embedded
+    /// files, and the policy was set to [`UnencryptedAttachments::Refuse`].
+    /// `false` by default: the attachment is then stored unencrypted and the
+    /// save reports it.
+    ///
+    /// [`UnencryptedAttachments::Refuse`]: crate::writer::UnencryptedAttachments::Refuse
+    #[must_use]
+    pub fn refuses_new_attachment(&self) -> bool {
+        !self.has_key()
+            && self.unencrypted_attachments == crate::writer::UnencryptedAttachments::Refuse
+    }
+
     /// Whether `bit` lets the operator who opened the document do what it
     /// governs (ISO 32000-2 Table 22). The owner password grants everything;
     /// a user (or empty-user) open is held to the declared `/P`. A bit the
@@ -204,6 +231,22 @@ impl Document {
     pub fn set_rc4_append(&mut self, policy: crate::writer::Rc4Append) {
         if let Some(enc) = self.encryption.as_mut() {
             enc.rc4_append = policy;
+        }
+    }
+
+    /// Choose whether a document opened without its password may gain a new
+    /// attachment, stored unencrypted ([`UnencryptedAttachments::Allow`], the
+    /// default), or refuses one ([`UnencryptedAttachments::Refuse`]). No
+    /// effect on a plain document or one opened with its password.
+    ///
+    /// Under `Allow` every save that writes such an attachment names it in
+    /// [`KeylessSave::unencrypted_attachments`](crate::writer::KeylessSave::unencrypted_attachments).
+    ///
+    /// [`UnencryptedAttachments::Allow`]: crate::writer::UnencryptedAttachments::Allow
+    /// [`UnencryptedAttachments::Refuse`]: crate::writer::UnencryptedAttachments::Refuse
+    pub fn set_unencrypted_attachments(&mut self, policy: crate::writer::UnencryptedAttachments) {
+        if let Some(enc) = self.encryption.as_mut() {
+            enc.unencrypted_attachments = policy;
         }
     }
 

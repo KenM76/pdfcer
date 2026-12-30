@@ -24,9 +24,12 @@ pub enum EncryptedRefusal {
     /// [`Rc4NotAllowed`](Self::Rc4NotAllowed) when both apply, because
     /// allowing RC4 alone would not let the edit through.
     PermissionDenied,
-    /// The document was opened without its password, so no key exists to
-    /// encrypt an edit's save ([`DocumentEncryption::has_key`]). Lifts when
-    /// the document is opened with its password.
+    /// The document was opened without its password
+    /// ([`DocumentEncryption::has_key`]) and encrypts more than its embedded
+    /// files, so no edit of it can be saved. Lifts when the document is
+    /// opened with its password. A keyless open whose strings and streams
+    /// are unencrypted is not refused for this cause: it is held to its
+    /// declared permissions like any open that proved no owner password.
     KeyUnavailable,
 }
 
@@ -43,15 +46,24 @@ impl DocumentEncryption {
     /// [`ModifyContents`](PermissionBit::ModifyContents).
     #[must_use]
     pub fn edit_refusal(&self, bits: &[PermissionBit]) -> Option<EncryptedRefusal> {
-        if !self.has_key() {
+        if self.key_needed_to_save() {
             Some(EncryptedRefusal::KeyUnavailable)
         } else if !bits.iter().any(|&b| self.grants(b)) {
             Some(EncryptedRefusal::PermissionDenied)
-        } else if !self.appendable() {
+        } else if self.has_key() && !self.appendable() {
             Some(EncryptedRefusal::Rc4NotAllowed)
         } else {
             None
         }
+    }
+
+    /// Whether this open has no key and the document encrypts its strings or
+    /// its ordinary streams, so nothing appended could be written correctly.
+    fn key_needed_to_save(&self) -> bool {
+        use crate::crypto::Cipher;
+        !self.has_key()
+            && (self.config.stream_cipher != Cipher::None
+                || self.config.string_cipher != Cipher::None)
     }
 
     /// The cause of an encryption refusal a verb has already returned, when
@@ -66,9 +78,9 @@ impl DocumentEncryption {
     /// allowed (use [`edit_refusal`](Self::edit_refusal) for that).
     #[must_use]
     pub fn refusal_cause(&self) -> EncryptedRefusal {
-        if !self.has_key() {
+        if self.key_needed_to_save() {
             EncryptedRefusal::KeyUnavailable
-        } else if self.appendable() {
+        } else if !self.has_key() || self.appendable() {
             EncryptedRefusal::PermissionDenied
         } else {
             EncryptedRefusal::Rc4NotAllowed

@@ -13,10 +13,10 @@ use crate::xref::{SectionShape, XrefEntry};
 
 use super::encoder::{IdentityEncoder, KeyEncoder, ObjectEncoder};
 use super::save::{
-    Emission, SaveReport, apply_free_list, bump_size, copy_trailer_without_prev, emit_object,
+    Emission, apply_free_list, bump_size, copy_trailer_without_prev, emit_object,
     refresh_changing_identifier, relist_shadowed_by_xref_stm,
 };
-use super::{DirtySet, SaveOptions, WriteError, serialize, xref_out};
+use super::{DirtySet, SaveOptions, SaveReport, WriteError, keyless, serialize, xref_out};
 
 /// Append a revision to `doc` and return the complete new file bytes
 /// (§7.5.6).
@@ -84,9 +84,11 @@ pub fn save_incremental(
     // Zero edits means zero bytes, checked before anything else so no later
     // code path can append to an unchanged document.
     if dirty.is_empty() {
-        return Ok((out, SaveReport::unchanged(base.len())));
+        return Ok((out, unchanged(doc, base.len())));
     }
+    let plan = keyless::plan_for(doc, dirty)?;
     let (encoder, rc4_keystream_reused) = encoder_for(doc, dirty)?;
+    let marked = plan.as_ref().map(|p| &p.marked);
 
     // Separate the appended region from an unterminated final line (§7.2.3).
     if !matches!(out.last(), Some(b'\n' | b'\r')) {
@@ -95,7 +97,7 @@ pub fn save_incremental(
     // §14.4's changing identifier is digested over exactly the appended
     // object definitions (see `super::fileid`).
     let body_start = out.len();
-    let mut bodies = write_bodies(&mut out, doc, dirty, (base, &combined), &*encoder)?;
+    let mut bodies = write_bodies(&mut out, doc, (dirty, marked), (base, &combined), &*encoder)?;
     let body_end = out.len();
     let deleted = close_entries(&mut bodies.entries, doc, dirty, base);
     let trailer = section_trailer(
@@ -105,6 +107,7 @@ pub fn save_incremental(
         base.len(),
         out.get(body_start..body_end).unwrap_or(&[]),
     );
+    keyless::check_trailer(plan.as_ref(), doc, &trailer)?;
     write_section(
         &mut out,
         doc,
@@ -125,8 +128,16 @@ pub fn save_incremental(
         promoted: bodies.promoted,
         objects_deleted: deleted,
         rc4_keystream_reused,
+        keyless: plan.map(|p| p.report),
     };
     Ok((out, report))
+}
+
+/// The report of a save that appends nothing to `len` stored bytes.
+fn unchanged(doc: &Document, len: usize) -> SaveReport {
+    let mut report = SaveReport::unchanged(len);
+    report.keyless = keyless::untouched(doc);
+    report
 }
 
 /// The encoder appended objects go through: identity for a plain document;
@@ -142,8 +153,10 @@ fn encoder_for<'d>(
     let Some(enc) = doc.encryption() else {
         return Ok((Box::new(IdentityEncoder), None));
     };
+    // A keyless open writes no ciphertext: `keyless::plan` has checked that
+    // everything appended is plaintext under the document's crypt filters.
     let Some(key) = enc.file_key() else {
-        return Err(WriteError::EncryptionKeyUnavailable);
+        return Ok((Box::new(IdentityEncoder), None));
     };
     if !enc.appendable() {
         return Err(WriteError::Rc4AppendRefused);
@@ -207,11 +220,12 @@ struct Bodies {
 
 /// Write every non-deleted dirty object in ascending order. `sources` is
 /// `(verbatim, values)`: the stored bytes an untouched definition is copied
-/// from, and the bytes a value's spans index.
+/// from, and the bytes a value's spans index. `marked` replaces a dirty
+/// value with the form a keyless save writes ([`keyless::Plan::marked`]).
 fn write_bodies(
     out: &mut Vec<u8>,
     doc: &Document,
-    dirty: &DirtySet,
+    (dirty, marked): (&DirtySet, Option<&BTreeMap<ObjId, Object>>),
     sources: (&[u8], &[u8]),
     encoder: &dyn ObjectEncoder,
 ) -> Result<Bodies, WriteError> {
@@ -236,6 +250,7 @@ fn write_bodies(
             {
                 b.promoted.push(id);
             }
+            let value = marked.and_then(|m| m.get(&id)).unwrap_or(value);
             serialize::write_indirect(out, id, value, values, encoder);
             b.reserialized += 1;
         } else {

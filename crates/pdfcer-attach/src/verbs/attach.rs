@@ -25,6 +25,7 @@ pub fn attach_file_with<H: SessionHost + ?Sized>(
 ) -> Result<ObjId, AttachEditError> {
     let core = host.core_mut();
     let (catalog_id, catalog) = creation_catalog(core)?;
+    super::key_refusal::check_new_attachment(core)?;
 
     // Resolve the existing tree FIRST, so a refusal happens before any
     // object number is allocated.

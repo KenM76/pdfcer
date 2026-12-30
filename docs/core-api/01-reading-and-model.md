@@ -444,11 +444,29 @@ real filter is refused as before.
 `EncryptionConfig::embedded_file_cipher` reports `/EFF`'s cipher (default:
 `/StmF`'s). Reopen with the password to unlock everything.
 
-Keyless saving is refused: `save_incremental` returns
-`WriteError::EncryptionKeyUnavailable`, `edit_refusal` returns
-`EncryptedRefusal::KeyUnavailable`, and removing or changing security fails
-with `EncryptError::StreamLocked` (also `PrintReadyError::StreamLocked`). With
-the key, an incremental save that writes an embedded file while `/EFF` differs
+A keyless open edits and saves incrementally (`save_incremental`,
+`to_incremental_bytes`): everything pdfcer writes is plaintext, as `/StmF` and
+`/StrF` `/Identity` require, and the locked streams, `/Encrypt` and the first
+`/ID` element are never rewritten (ISO 32000-1 §7.5.6, §7.6.2, §14.4).
+`SaveReport::keyless` is then `Some(KeylessSave)`; disclose it (project rule 4).
+The open is held to the declared `/P` like any user-password open:
+`edit_refusal` returns `PermissionDenied` for a bit `/P` withholds and `None`
+otherwise.
+
+| Keyless | Outcome |
+|---|---|
+| Edit pages, annotations, forms, metadata; save incrementally | Allowed. `KeylessSave::locked_carried` counts the streams left as they were. |
+| Detach a locked attachment | Allowed. `KeylessSave::locked_removed` counts it; its ciphertext stays in the earlier revision. |
+| Add an attachment | Allowed by default (`UnencryptedAttachments::Allow`): the new embedded file stream is written with a leading Identity `/Crypt` filter (§7.4.10, §7.6.5) and named in `KeylessSave::unencrypted_attachments`. It is NOT encrypted, and the shell must say so on every such save. After `Document::set_unencrypted_attachments(UnencryptedAttachments::Refuse)` or `session.attachments_mut().set_unencrypted_attachments(..)` it is refused instead: `AttachmentKeyRefusal::NewAttachment` (`EditError::AttachmentKey`) from `attach_file`, `paste_attachment`, `add_file_attachment_annotation` and `add_screen_annotation`, before anything is staged, and `WriteError::AttachmentKeyUnavailable { id }` at save for an embedded file staged any other way. CLI: `--refuse-unencrypted-attachment`. |
+| Copy or cut a locked attachment | `AttachmentKeyRefusal::Locked`. |
+| Save a change to a locked stream, or one that stops it being an embedded file | `WriteError::LockedStreamChanged { id }`. |
+| Save a change to `/Encrypt` or the first `/ID` element, or a stream naming a real crypt filter | `WriteError::EncryptionKeyUnavailable`. |
+| Full rewrite (`save_full`, `to_full_bytes`, `rebuild`), so also applying redactions and a print-ready copy | `WriteError::KeylessFullRewriteRefused`; redaction is never downgraded to an appended revision. |
+| Remove or change security | `EncryptError` (owner password required; `StreamLocked` once past that gate). |
+
+`EncryptedRefusal::KeyUnavailable` and `WriteError::EncryptionKeyUnavailable`
+remain for a keyless document whose strings or ordinary streams are encrypted.
+With the key, an incremental save that writes an embedded file while `/EFF` differs
 from `/StmF` returns `WriteError::EmbeddedFileFilterUnsupported` rather than
 encrypt it under the wrong filter.
 

@@ -2,10 +2,9 @@
 //! §7.6.5, `/StmF` `/StrF` `/Identity`, `/EFF` a real filter) opens without
 //! its password and keeps the attachment locked.
 
-use crate::crypto::standard::PermissionBit;
 use crate::crypto::test_support::{ATTACHMENT, CONTENT, Shape, attachments_only_pdf};
 use crate::crypto::{StreamLocked, check_unlocked};
-use crate::document::{DocError, Document, EncryptedRefusal};
+use crate::document::{DocError, Document};
 use crate::filters::decode_stream;
 use crate::object::{ObjId, Object};
 use crate::writer::serialize::stream_data;
@@ -88,21 +87,8 @@ fn encrypted_pages_are_still_refused_without_password() {
 }
 
 #[test]
-fn keyless_open_refuses_saving_edits_and_clearing() {
+fn keyless_open_refuses_clearing_encryption() {
     let mut doc = open(Shape::EffOnly, None).unwrap();
-    let mut dirty = DirtySet::empty();
-    dirty.replace(ObjId::new(8, 0), Object::Integer(1));
-    let err = save_incremental(&doc, &dirty, &SaveOptions::default()).unwrap_err();
-    assert!(
-        matches!(err, WriteError::EncryptionKeyUnavailable),
-        "{err:?}"
-    );
-    assert_eq!(
-        doc.encryption()
-            .unwrap()
-            .edit_refusal(&[PermissionBit::ModifyContents]),
-        Some(EncryptedRefusal::KeyUnavailable)
-    );
     assert_eq!(doc.clear_encryption(), Err(StreamLocked::new(ATTACHED)));
     assert!(
         doc.encryption().is_some(),

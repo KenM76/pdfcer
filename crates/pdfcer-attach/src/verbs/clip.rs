@@ -23,6 +23,7 @@ pub fn copy_attachment(core: &SessionCore, key: &[u8]) -> Result<AttachmentClip,
         .iter()
         .find(|a| a.name_bytes == key)
         .ok_or(AttachEditError::AttachmentNotFound)?;
+    super::key_refusal::check_readable(found)?;
     let bytes = attachment_bytes(&core.view(), found).ok_or(AttachEditError::AttachmentNotFound)?;
     Ok(AttachmentClip::new(
         found.name.clone(),

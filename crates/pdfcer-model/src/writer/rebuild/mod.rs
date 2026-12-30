@@ -157,9 +157,7 @@ fn rebuild_with(
     options: &SaveOptions,
     header: Option<PdfVersion>,
 ) -> Result<(Vec<u8>, RebuildReport), WriteError> {
-    if doc.encryption().is_some() {
-        return Err(WriteError::EncryptedSaveUnsupported);
-    }
+    super::keyless::refuse_full_rewrite(doc)?;
     let mut report = RebuildReport {
         objects_in: doc.object_count(),
         ..RebuildReport::default()
