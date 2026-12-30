@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-30 (2064th filing) — `Pass 990.0` (G358) and `Pass 991.0` (G359) SHIPPED; decision 246 ruled; `Pass 992.0`, `993.0` opened
+
+**Also filed here:** the 2063rd filing commit `2dab592` (`2dab59212ea81bac68acb370fd2a8a60849313d8`) carried one non-docs file, `tools/cross-cutting-baseline.txt` (two `untagged-kind` lines removed, `annot.text` and `annot.stamp`, because the rows it tagged now name them); pushed to `main` on 2026-12-30.
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked):**
+- **`Pass 990.0`**, commits `35e62377e` (host) and `06aca4be4` (cli), short hashes as given: CJK face discovery moved into `pdfcer-host` (`pdfcer_host::cjk_fonts`, `system_font_folders`, `home_dir`; new downward dependency on `pdfcer-render`); CLI behaviour unchanged (A/B 16 runs, 32 of 32 artifact pairs byte-identical). Not verified: wasm32, Linux and macOS font folders, GUI build.
+- **`Pass 991.0`**, commits `54d7b77ea` (render, short as given) and `70661cee2a22dde0e38925b9a2ffc92f212956e6` (cli): `Diagnostics::images_reduced` and `largest_reduction` on every route; CLI `render-page`, `export-image` and `print` disclose reduced images (`print` disclosed neither left-out nor reduced before). Not verified: `print` end to end; GPU scene route, Type 3 glyph images, annotation appearances untested directly.
+- **Gates (engineer's run on merged tree `70661cee2a22dde0e38925b9a2ffc92f212956e6`, not re-run here):** workspace tests all features exit 0; both clippy lines 0; four `--no-default-features` test lines 0; rustdoc links 0; rustfmt 0; Python gates 0 except `check-commits-filed` (these four commits, fixed by this filing) and `check-fmt-excluded` (worktree-only). `cargo tree`: core and render manifests untouched; host gained render; `check-core-ceiling` 0.
+- **Operator rulings (verbatim in `ROADMAP.md` and decision 246):** (1) speed profile and a read-only fast track: `Pass 992.0`; (2) safety limits as settings: **decision 246** and `Pass 993.0`. **Deviation disclosed to the operator, who may overrule:** the benchmark-testing build raises the limits to just under the benchmark's budget instead of turning them off, so a clean stop does not become a hang or an out-of-memory failure.
+- **Also:** decision 245's §12 entry corrected (it still read "no code shipped" and "None yet"; code is `Pass 984.0`, `981b5bbd7a58d90842ed7e43d33a5513e91c35a9`). Flaky `parallel_pages::results_arrive_in_job_order_when_later_jobs_finish_first` recorded as owed (seen three times). Channel `INDEX.md` rows G358 and G359 moved from SCOPED to SHIPPED (outside the repo), citing the two reply files.
+- **Edited:** `ROADMAP.md` (two Shipped entries; two bullets deleted; `992.0`, `993.0` and the flake bullet added), `FEATURES.md` (two Planned rows moved to Implemented, two Planned rows added), `ARCHITECTURE.md` §12 (245 corrected, 246 added), `docs/decisions/246-safety-limits-are-operator-settings.md` (new), this log. `docs/NEXT_SESSION.md` and `docs/cross-cutting.md` NOT edited.
+
+**Still in flight:** `Pass 989.0` (branch `p989`, worker). Arena PR `devruso-php-caca/pdf-arena#191` still OPEN with 0 comments. The Cargo cache prune is still owed (toolchains and temp done). **For next session:** `992.0` then `993.0`; `979.0` then `980.0` order unchanged; fix the flake. Next free: Pass `994.0`, decision `247`, question `(cq)`; next filing 2065th.
+
 ## 2026-12-30 (2063rd filing) — `Pass 984.0` SHIPPED (decision 245 delivered); `Pass 989.0`, `990.0`, `991.0` filed as in flight
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked):**
