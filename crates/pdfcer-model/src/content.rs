@@ -941,6 +941,19 @@ mod tests {
     /// white-space. `/L` wins over `/Length` (errata #3). Catches the key
     /// being ignored.
     #[test]
+    fn inline_ei_abutting_filtered_data_still_ends_the_image() {
+        // No white-space before `EI`, and binary bytes that spell `EI`
+        // earlier, followed by more binary data.
+        let buf = b"BI /W 8 /H 1 /BPC 1 /IM true /F /CCF ID \x01EI\x02\xff\x80@EI\nQ 0 g\n";
+        let cs = parse(buf);
+        let ContentTokenKind::InlineImage { data, .. } = &cs.tokens[0].kind else {
+            panic!("expected an inline image");
+        };
+        assert_eq!(data.slice(buf).unwrap(), b"\x01EI\x02\xff\x80@");
+        assert_eq!(cs.tokens.len(), 4);
+    }
+
+    #[test]
     fn inline_l_key_bounds_the_data() {
         let buf: &[u8] = b"BI /W 1 /H 1 /CS /G /BPC 8 /F /Fl /Length 2 /L 6 ID \x78 EI \x9cEI Q";
         let cs = parse(buf);
