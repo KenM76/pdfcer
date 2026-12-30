@@ -196,7 +196,7 @@ pub(crate) fn cmd_format_text(args: &FormatTextArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let doc = match open_document_bytes(source) {
+    let doc = match crate::damaged::open_input_bytes(args.input, source) {
         Ok(d) => d,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.input.display());

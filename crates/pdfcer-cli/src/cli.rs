@@ -504,8 +504,7 @@ pub(crate) fn open_document_with(
     path: &Path,
     password: Option<&[u8]>,
 ) -> Result<pdfcer_model::document::Document, pdfcer_model::document::DocError> {
-    pdfcer_model::document::Document::load_with_options(path, password, cli_load_options())
-        .map(crate::locked_notice::open_policy)
+    crate::damaged::open_path(path, password)
 }
 
 /// Parse a document from bytes, supplying the CLI password if one was given.

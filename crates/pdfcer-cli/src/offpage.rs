@@ -362,7 +362,7 @@ pub(crate) fn cmd_redact_offpage(
             return exit::IO_ERROR;
         }
     };
-    let doc = match open_document_bytes(source.clone()) {
+    let doc = match crate::damaged::open_input_bytes(input, source.clone()) {
         Ok(d) => d,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());

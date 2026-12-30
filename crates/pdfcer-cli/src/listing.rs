@@ -36,7 +36,7 @@ pub(crate) fn cmd_verify_signatures(
             return exit::IO_ERROR;
         }
     };
-    let doc = match open_document_bytes(bytes.clone()) {
+    let doc = match crate::damaged::open_input_bytes(input, bytes.clone()) {
         Ok(d) => d,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", input.display());
