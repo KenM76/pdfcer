@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-30 (2061st filing) — `v0.207.0` released
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Lightweight tag `v0.207.0` on `f7ed5a1e6edb259918b6055d37b53906cacc1117` (the 2060th filing commit; bump `0a29002a03e546e5794fc7e71796605e2fe172d3`); tag pushed; `origin/main` at that commit; CI on it: success.
+- Portable `D:\builds\pdfcer-20261230-0404-f7ed5a1` (`pdfcer.exe` 62,795,264 bytes); `package-portable.py` warned of no Tesseract bundle and no verified OCRcer model (as at 0.206.0). Fresh-folder smoke: `--version` 0.207.0 (revision `v0.206.0-141-gf7ed5a1e6`); `render-page` of `fixtures/synthetic/addtext/certified-locked.pdf` OK in the default glyph mode and with `--exact-glyphs --threads 2`; both PNGs valid; the 17-glyph substitution note printed both times.
+- GitHub release `v0.207.0`, 8 assets: `pdfcer-v0.207.0-windows-x64.zip` 37,333,979 bytes, sha256 `8ac99162f131e8b89ce23577c1f1fc56b2c401124e983c080faea73e14eae74a`; three OCR add-on zips reused from `v0.206.0` (verified with `sha256sum -c`); four `.sha256` files. `gh-release.py`: PASS.
+- OneDrive `pdfcer2` = 0.207.0 (held 0.205.0); `pdfcer1` = 0.206.0; next release writes `pdfcer1`. `verify-release.py v0.207.0`: clean, 9 checks, from a clean detached worktree at the tag.
+- Contents vs `v0.206.0` (already filed, not re-filed): `Pass 970.0`-`970.9`, `971.0`, `972.0`, `973.0`, `974.0`, `974.1`, `976.0`, `981.0`.
+- **Not done at filing time:** the PDF Arena pin request for 0.207.0 (needs `--features benchmark-testing` on the arena's cargo install line; must state the measured build bundles CJK fonts, decision 240; the arena recipe is being test-built locally first). Not recorded as sent.
+- Edited: `ROADMAP.md` (Next up head; new Shipped entry `v0.207.0` PUBLISHED; the `v0.206.0` entry retitled as superseded), this log. `FEATURES.md`: no change (`xc: none`). Decisions: none (next free 245; Pass `987.0`).
+
+**For next session:** arena pin request (after its local test build), then `Pass 979.0` and `980.0` (spec-librarian check first); answer `(co)` and `(cp)`; work the owed pdfcraft request `request_X193_attachment_copy_cut_shared_name_tree_key.md` (in `D:\Dev\FeatureRequests\pdfce_FeatureRequests\open`). Also open: `986.0`, `978.0`, `984.0` (waits on `(co)`), `985.0`, `982.0`, `983.0`, `975.0`, `977.0`.
+
 ## 2026-12-30 (2060th filing) — `v0.207.0` release in progress: version bump `0a29002a`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
