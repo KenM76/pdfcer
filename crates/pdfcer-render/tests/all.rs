@@ -11,6 +11,7 @@ mod annotation_fixed_placement;
 mod annotation_opacity_over_appearance;
 mod appearance_placement;
 mod augment_request_from_a_shell;
+mod authored_opacity_in_appearance;
 mod bake_appearances;
 mod cancel_stops_the_work;
 mod charstring_budget;
