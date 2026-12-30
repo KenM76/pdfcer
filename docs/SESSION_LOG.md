@@ -6,6 +6,8 @@ the affected entry. Maintained by `pdfce-librarian`.
 
 ## 2026-12-30 (2066th filing) — `v0.208.0` release in progress: version bump `a7e0d9f5f`
 
+**Also filed here:** `a201590f5` (`a201590f55d0b112037a7499dc1c0ac577b46473`) docs(cli): the `set-annot-opacity` help said only the dictionary changes; since `Pass 989.0` the verb redraws an existing appearance, and the help now says so. Found by the fresh-folder smoke of the first 0.208.0 package (`D:\builds\pdfcer-20261230-1101-83a5c8a`), which is therefore NOT the released one: the package is rebuilt on this commit and the tag goes on the commit that files it. `cargo test -p pdfcer-cli --bin pdfcer`: 140 passed.
+
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
 - Bump commit `a7e0d9f5f1fd70e65ed3a7890138a41abd48c3e7` ("chore: bump version to 0.208.0"; `Cargo.toml` (60 workspace version strings), `Cargo.lock`, `fuzz/Cargo.lock`, `tools/pdf-arena-adapter/Cargo.lock`) on the 2065th filing commit `3acd0f4d5d3d7eaef7a37be3914bca80ac806631`, branch p946. The two excluded-workspace locks also gain one `pdfcer-annot` dependency line (from the `989.0` import to annot edge). The 2065th commit is pushed to `origin/main`; its CI run was in progress when written; the 2064th run: success.
 - Contents vs `v0.207.0` (already filed, not re-filed): `Pass 987.0`, `987.1`, `984.0`, `989.0`, `990.0`, `991.0`, and the `parallel_pages` test fix.
