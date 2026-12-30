@@ -1406,6 +1406,7 @@ dependencies = [
  "clipboard-win",
  "libc",
  "pdfcer-image-codec",
+ "pdfcer-render",
  "thiserror",
  "tiny-skia",
  "windows",

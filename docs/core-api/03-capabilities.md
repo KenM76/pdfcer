@@ -4904,6 +4904,60 @@ for (also counted in `glyphs_notdef`);
 `fonts/cjk/` beside the executable (file name carrying `jp`/`sc`/`tc`/`kr`),
 then known Windows system CJK fonts; notes on stderr.
 
+**Finding those faces: `pdfcer_host::cjk_fonts`** (**`Pass 990.0`**, request
+G358). The CLI's search, in the shell-side `pdfcer-host` crate (it depends on
+`pdfcer-render`; neither engine crate depends on it), so both shells draw a
+non-embedded CJK font from the same file. No network, no global state: the
+search is its `CjkSearch` value.
+
+- `CjkSearch` (`Clone`, `PartialEq`, `#[non_exhaustive]`; fields `addon_dir:
+  Option<PathBuf>`, `system_dirs: Vec<PathBuf>`, `max_face_bytes: u64`):
+  `new()` (no folder, cap `MAX_FACE_BYTES`), `for_this_machine()` (what the
+  CLI uses: `exe_addon_dir()` + `pdfcer_host::system_font_folders()`),
+  `with_addon_dir(impl Into<PathBuf>)`, `with_system_dirs(impl
+  IntoIterator<Item = PathBuf>)`, `with_max_face_bytes(u64)`.
+- `ADDON_DIR = "fonts/cjk"`, `MAX_FACE_BYTES = 64 MiB` (a larger file is not
+  read), `COLLECTIONS: [CidCollection; 4]`, `addon_dir_in(app_dir: &Path) ->
+  PathBuf`, `exe_addon_dir() -> Option<PathBuf>`,
+  `system_candidates(CidCollection) -> &'static [&'static str]` (Windows
+  file names, most preferred first; empty elsewhere).
+- `CjkFaces::new(CjkSearch)`: the cache. `Clone` shares it, `Send + Sync`.
+  `attach(&self, &mut FontEnvironment)` installs it as the environment's
+  loader (nothing read until a page needs a collection),
+  `face(&self, CidCollection) -> Option<CjkFace>`, `resolve_all(&self) ->
+  CjkAttachReport` (search all four now), `report(&self) -> CjkAttachReport`
+  (collections asked for so far; reads nothing), `file_reads(&self) -> u64`,
+  `search(&self) -> &CjkSearch`. Each font file is read at most once per
+  cache; a collection's answer, a miss included, is decided once and not
+  revisited when the folders change (build a new `CjkFaces` to rescan).
+- `attach_cjk_faces(&mut FontEnvironment, &CjkSearch) -> CjkAttachReport`:
+  the eager one-shot (`insert_cjk` for each face found). Reads up to four
+  files before returning and caches nothing across environments.
+- `CjkAttachReport { scripts: Vec<CjkScriptReport> }` (`script(CidCollection)`,
+  `lines() -> Vec<String>`); `CjkScriptReport { collection, chosen:
+  Option<CjkChosen>, skipped: Vec<CjkSkipped> }` (`lines()`); `CjkChosen {
+  path, label, origin, bytes }`; `CjkSkipped { path, origin, reason }`;
+  `CjkOrigin::{AddOn, System}` (`as_str()`: `add-on`, `system`);
+  `CjkSkipReason::{Missing, Unreadable, TooSmall { bytes }, TooLarge { bytes,
+  limit }}` (`Display`). All `#[non_exhaustive]`.
+- `pdfcer_host::system_font_folders() -> Vec<PathBuf>` (the OS font folders,
+  named not checked) and `pdfcer_host::home_dir() -> Option<PathBuf>`.
+
+**A shell that builds a `FontEnvironment` per render** keeps ONE `CjkFaces`
+for the process (`CjkFaces::new(CjkSearch::for_this_machine())`, or
+`CjkSearch::new().with_addon_dir(..).with_system_dirs(..)` when its add-on
+folder is not beside the executable) and calls `faces.attach(&mut env)` on
+each new environment; the faces are then read once, on the first page that
+needs them. The label is `<file name> (add-on|system)`, the same string the
+CLI prints.
+
+**★ What the UI must disclose.** The face that drew the text is already in
+`Diagnostics::supplied_fonts`. `CjkFaces::report()` adds which file that
+label is and which candidates were passed over and why (missing, unreadable,
+too small, over the cap): show it off-canvas where the operator looks for
+font substitutions. A path in the report is the operator's own machine's;
+only the label ever reaches render notes.
+
 `pdfcer-cmap-data` (engine tier 0, `no_std`, no dependencies): `lookup(name:
 &[u8]) -> Option<&'static [u8]>` (the zlib-compressed predefined CMap of
 that name; 116 for the four collections; `Identity-H`/`-V` are not stored,

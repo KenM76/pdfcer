@@ -1,6 +1,6 @@
 [package]
 name = "pdfcer-host"
-description = "pdfcer shell-side machine services: the image-decode memory budget from physical memory (decision 227) and the OS clipboard. Not in pdfcer-core, which never queries the machine."
+description = "pdfcer shell-side machine services: the image-decode memory budget from physical memory (decision 227), the OS clipboard, the system font folders and CJK substitute-face discovery (decision 240). Not in pdfcer-core, which never queries the machine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,9 @@ autotests = false
 
 [dependencies]
 pdfcer-image-codec.workspace = true
+# The `cjk_fonts` module hands faces to the renderer's `FontEnvironment`.
+# No renderer feature is asked for here; the shell picks them.
+pdfcer-render.workspace = true
 # The clipboard module (rule 13; both already in the tree and attributed):
 # tiny-skia 0.11 (BSD-3-Clause) for the pixmap a CF_DIBV5 is built from,
 # at pdfcer-render's version; thiserror (MIT OR Apache-2.0) for its error.

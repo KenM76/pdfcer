@@ -1,6 +1,8 @@
 //! Machine facts and OS services pdfcer's shells need and its engine must
-//! never touch: the image-decode memory budget, and the OS clipboard
-//! ([`clipboard`]).
+//! never touch: the image-decode memory budget, the OS clipboard
+//! ([`clipboard`]), the system font folders ([`system_font_folders`]) and
+//! the faces for non-embedded Chinese, Japanese and Korean fonts
+//! ([`cjk_fonts`]).
 //!
 //! The engine is reproducible from its inputs and compiles for `wasm32`, so
 //! it never asks how much memory the machine has (decision 227). A shell
@@ -41,9 +43,12 @@
     clippy::unimplemented
 )]
 
+pub mod cjk_fonts;
 pub mod clipboard;
+mod font_folders;
 mod memory;
 
+pub use font_folders::{home_dir, system_font_folders};
 pub use memory::{parse_cgroup_limit, parse_meminfo_total, physical_memory_bytes};
 pub use pdfcer_image_codec::peak::DecodeLimits;
 
