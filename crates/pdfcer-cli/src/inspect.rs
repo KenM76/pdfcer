@@ -275,6 +275,10 @@ pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_model::document:
             LoadAnomaly::EncryptUndefined { object } => eprintln!(
                 "  encrypt_undefined object={object} -- the trailer /Encrypt names an object the file does not define; the file was read as not encrypted, nothing was decrypted, and any content the lost dictionary protected reads as damaged (--on-malformed refuse refuses the file)"
             ),
+            LoadAnomaly::ObjectUnreadable { object, reason } => eprintln!(
+                "  object_unreadable object={object} reason={} -- the object could not be loaded and reads as null (ISO 32000-2 7.3.10); everything else was kept",
+                sanitize_token(reason)
+            ),
             // `LoadAnomaly` is #[non_exhaustive]; a future kind must SAY
             // something rather than vanish, which is the whole point of the
             // list.

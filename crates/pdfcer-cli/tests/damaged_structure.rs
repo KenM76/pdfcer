@@ -172,3 +172,21 @@ fn an_editing_verb_prints_load_anomalies_and_still_succeeds() {
     assert!(!String::from_utf8_lossy(&out.stdout).contains("size_under_reported"));
     let _ = std::fs::remove_file(pdf);
 }
+
+#[test]
+fn an_unreadable_object_is_named_with_its_reason() {
+    let pdf = write_pdf(
+        "unreadable",
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            PAGE,
+            "<< /Broken >> >> )",
+        ],
+        None,
+    );
+    let (out, err) = edit(&pdf, "rotate", &["--degrees", "90"]);
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("object_unreadable object=4 0"), "{err}");
+    let _ = std::fs::remove_file(pdf);
+}
