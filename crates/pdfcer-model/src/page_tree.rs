@@ -625,7 +625,14 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     let (resources, resources_defaulted) =
         match share.page_resources(doc, page, inherited.resources) {
             Err(PageTreeError::BadResources) if lenient.is_some() => (
-                tolerant::fallback_resources(doc, id, page, inherited, share, lenient.as_deref_mut()),
+                tolerant::fallback_resources(
+                    doc,
+                    id,
+                    page,
+                    inherited,
+                    share,
+                    lenient.as_deref_mut(),
+                ),
                 true,
             ),
             other => other?,
@@ -638,7 +645,9 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
         .and_then(|o| parse_rect(doc, o, "MediaBox"));
     let media_box = match lenient {
         None => media_box?,
-        Some(repairs) => tolerant::usable_media_box(doc, id, page, inherited, media_box.ok(), repairs),
+        Some(repairs) => {
+            tolerant::usable_media_box(doc, id, page, inherited, media_box.ok(), repairs)
+        }
     };
 
     // CropBox: own → ancestor → default = resolved MediaBox, then clipped to

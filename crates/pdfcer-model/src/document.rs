@@ -537,7 +537,10 @@ mod tests {
         bytes[entry..entry + 10].copy_from_slice(b"4294967295");
         let doc = Document::from_bytes(bytes).unwrap();
         let report = doc.recovery().expect("rebuilt by scan");
-        assert_eq!(report.reason, crate::recover::RecoveryReason::EntryOutsideFile);
+        assert_eq!(
+            report.reason,
+            crate::recover::RecoveryReason::EntryOutsideFile
+        );
         assert!(crate::page_tree::pages(&doc).is_ok());
     }
 

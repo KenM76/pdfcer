@@ -168,7 +168,14 @@ fn visit_kid<'a, G: ObjectGraph + ?Sized>(
         return Err(PageTreeError::TooManyPages);
     }
     let lenient = acc.repairs.as_deref_mut();
-    let page = resolve_page(doc, kid_id, kid_dict, inherited, &mut acc.resources, lenient)?;
+    let page = resolve_page(
+        doc,
+        kid_id,
+        kid_dict,
+        inherited,
+        &mut acc.resources,
+        lenient,
+    )?;
     acc.out.push(page);
     Ok(None)
 }

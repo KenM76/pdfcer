@@ -428,7 +428,10 @@ mod tests {
         assert_eq!(ids(&t), [3, 4, 5]);
         assert_eq!(t.pages[0].media_box, DEFAULT_MEDIA_BOX);
         assert_eq!(t.pages[0].crop_box, DEFAULT_MEDIA_BOX);
-        assert_eq!(t.pages[1].media_box, Rect::from_corners(0.0, 0.0, 20.0, 30.0));
+        assert_eq!(
+            t.pages[1].media_box,
+            Rect::from_corners(0.0, 0.0, 20.0, 30.0)
+        );
         assert_eq!(t.pages[2].media_box, Rect::from_corners(1.0, 1.0, 3.0, 3.0));
         let sources: Vec<_> = t
             .repairs
