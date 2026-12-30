@@ -35,6 +35,15 @@ on: a clean complete stream.
   Pass; weak copyleft would be flagged to the operator, not decided.
 - wasm32 must keep building (the wasm check stays a gate).
 
+## Amendment 2026-12-30 (2059th filing): shipped
+
+`Pass 981.0` shipped (code `95a18de058bac032e03319470c333b12ceeecb8f`, merge `037d3294c9bc88bbb9983329c0aea4660a593742`).
+Points 1 to 3 hold, with one difference of means: the fast path is `zlib-rs` 0.6.10 used directly (no `flate2`), kept
+only for a stream that ends with a valid checksum within the bound, else the miniz_oxide path runs. Selectable through
+the Cargo feature `fast-inflate` on `pdfcer-model` (default on). The streaming decoder stays on miniz. Measured: 7% to
+44% less inflate time. Identity with miniz on 2,561 of 2,561 damaged-stream cases and over 2,000 differential cases;
+formal identity on clean streams not proven; fuzz target `flate_differential` unrun. Full record: ROADMAP Shipped.
+
 ## Amends
 
 Nothing. Supersedes the `Pass 981.0` scope of the 2056th filing on one point only: the backend is the default, not an
