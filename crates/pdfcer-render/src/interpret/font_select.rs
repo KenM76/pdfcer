@@ -197,7 +197,12 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
     let list = match font.source {
         GlyphSource::Bundled => &mut diag.substituted_fonts,
         GlyphSource::Supplied => &mut diag.supplied_fonts,
-        GlyphSource::Embedded => return,
+        GlyphSource::Embedded => {
+            if matches!(&font.kind, FontKind::Composite(c) if c.cid_map_out_of_place) {
+                diag.note(b"Tf(CIDToGIDMap followed on a CIDFontType0 font)");
+            }
+            return;
+        }
     };
     let FontKind::Composite(composite) = &font.kind else {
         push_name(list, font.base_font.clone());

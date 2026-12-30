@@ -437,6 +437,9 @@ pub struct CompositeFont {
     /// ([`crate::font::CjkFace::label`]), for the disclosure; `None`
     /// otherwise.
     pub substitute: Option<String>,
+    /// The glyphs come from a `/CIDToGIDMap` stream on a `CIDFontType0`
+    /// descendant, where Table 117 does not allow one. Disclosed.
+    pub cid_map_out_of_place: bool,
 }
 
 /// CID → GID strategies (§9.7.4.2).
@@ -879,6 +882,9 @@ fn load_composite(
         .as_number()
         .unwrap_or(f64::from(DEFAULT_CID_WIDTH)) as f32;
     let widths = crate::cid_widths::parse_w_array(doc, descendant);
+    let cid_map_out_of_place = source == GlyphSource::Embedded
+        && matches!(cid_to_gid, CidToGid::Stream(_))
+        && name_of(doc, descendant, b"Subtype").as_deref() == Some("CIDFontType0");
 
     Ok(LoadedFont {
         base_font,
@@ -893,6 +899,7 @@ fn load_composite(
             default_width,
             widths,
             substitute,
+            cid_map_out_of_place,
         })),
     })
 }
@@ -909,20 +916,18 @@ fn embedded_cid_to_gid(
         .resolve(descendant.get(b"Subtype").unwrap_or(&Object::Null))
         .as_name()
         .is_some_and(|n| n.as_bytes() == b"CIDFontType0");
-    if is_type0 {
-        // CIDs index the charset when the Top DICT uses CIDFont
-        // operators; otherwise they ARE the GIDs.
-        return if program.is_cid_cff() {
-            CidToGid::CffCharset
-        } else {
-            CidToGid::Identity
-        };
+    if is_type0 && program.is_cid_cff() {
+        // CIDs index the charset when the Top DICT uses CIDFont operators.
+        return CidToGid::CffCharset;
     }
     if let Some(map) = map {
         return CidToGid::Stream(map);
     }
-    // CIDFontType2. `/CIDToGIDMap` may be an indirect reference to either
-    // a name or a stream (§9.7 gotchas), and is only legal here.
+    // `/CIDToGIDMap` may be an indirect reference to either a name or a
+    // stream (§9.7 gotchas). It belongs to CIDFontType2 only; a
+    // CIDFontType0 whose program is not CID-keyed uses CIDs as GIDs, but
+    // a map the file carries anyway is the producer's stated glyph choice
+    // and is followed (the caller discloses it).
     match doc.resolve(descendant.get(b"CIDToGIDMap").unwrap_or(&Object::Null)) {
         // `doc.slice` (decision 018 §4) — a session view has two
         // buffers, so a span cannot be applied to one of them alone.
@@ -1432,6 +1437,7 @@ mod tests {
                 default_width: 1000.0,
                 widths: Vec::new(),
                 substitute: None,
+                cid_map_out_of_place: false,
             })),
         };
         // 0x0020 contains the byte 32 but is NOT a single-byte code 32
@@ -1479,6 +1485,7 @@ mod tests {
                 // §9.7.4.3 EXAMPLE 1.
                 widths: vec![(120, 120, 400.0), (121, 121, 325.0), (7080, 8032, 1000.0)],
                 substitute: None,
+                cid_map_out_of_place: false,
             })),
         };
         assert_eq!(font.width(120), 400.0);
@@ -1501,6 +1508,7 @@ mod tests {
                 default_width: 1000.0,
                 widths: Vec::new(),
                 substitute: None,
+                cid_map_out_of_place: false,
             })),
         };
         assert_eq!(font.gid(1, None), Some(0x0102));

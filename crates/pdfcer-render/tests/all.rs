@@ -13,6 +13,7 @@ mod bake_appearances;
 mod cancel_stops_the_work;
 mod charstring_budget;
 mod cid_cmap_vertical;
+mod cid_map_on_type0;
 mod cid_subset_augment;
 mod cid_subset_extend;
 mod cidfont_nocmap_render;

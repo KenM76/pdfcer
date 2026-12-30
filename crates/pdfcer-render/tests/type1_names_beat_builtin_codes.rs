@@ -63,7 +63,7 @@ fn box_glyph(y: i16) -> Vec<u8> {
 
 /// `.notdef`, `Glow` (SID 391), `Ghigh` (SID 392); built-in encoding
 /// code 65 → `Glow`, code 66 → `Ghigh`.
-fn cff() -> Vec<u8> {
+pub(crate) fn cff() -> Vec<u8> {
     let header = [1u8, 0, 4, 1];
     let name = index(&[b"Boxes".to_vec()]);
     let strings = index(&[b"Glow".to_vec(), b"Ghigh".to_vec()]);
@@ -104,7 +104,7 @@ fn cff() -> Vec<u8> {
     out
 }
 
-fn build(objects: &[(u32, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn build(objects: &[(u32, Vec<u8>)]) -> Vec<u8> {
     let mut buf = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::new();
     for (num, body) in objects {
@@ -129,7 +129,7 @@ fn build(objects: &[(u32, Vec<u8>)]) -> Vec<u8> {
     buf
 }
 
-fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
+pub(crate) fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
     let mut out = format!("<< {dict} /Length {} >>\nstream\n", data.len()).into_bytes();
     out.extend_from_slice(data);
     out.extend_from_slice(b"\nendstream");
@@ -164,14 +164,14 @@ fn page(encoding: &str) -> Vec<u8> {
     ])
 }
 
-fn render(bytes: Vec<u8>) -> RenderedPage {
+pub(crate) fn render(bytes: Vec<u8>) -> RenderedPage {
     let doc = Document::from_bytes(bytes).expect("fixture parses");
     let p = page_tree::pages(&doc).expect("page tree").remove(0);
     render_page_with(&doc, &p, 1.0, &RenderOptions::default()).expect("render")
 }
 
 /// Dark pixels in rows `rows` (device rows; row 0 is the top of the page).
-fn ink(r: &RenderedPage, rows: std::ops::Range<u32>) -> usize {
+pub(crate) fn ink(r: &RenderedPage, rows: std::ops::Range<u32>) -> usize {
     let pm = &r.pixmap;
     rows.flat_map(|y| (0..pm.width()).map(move |x| (x, y)))
         .filter(|&(x, y)| pm.pixel(x, y).is_some_and(|p| p.demultiply().red() < 128))
