@@ -1293,19 +1293,16 @@ fn decode_stencil(
     // premultiplied colour it will refuse to construct.
     let clear = PremultipliedColorU8::from_rgba(0, 0, 0, 0).unwrap_or(ink);
 
-    let texels = pixmap.pixels_mut();
-    for y in 0..height as usize {
-        check_cancel(cancel)?;
-        let row_bit_base = y.saturating_mul(stride).saturating_mul(8);
-        for x in 0..width as usize {
-            let raw = read_sample(data, row_bit_base + x * layout.bits as usize, layout.bits);
-            let sample = u32::from(raw != 0);
-            let Some(slot) = texels.get_mut(y * width as usize + x) else {
-                continue;
-            };
-            *slot = if sample == ink_sample { ink } else { clear };
-        }
-    }
+    let on = |sample: u32| if sample == ink_sample { ink } else { clear };
+    let (depth, paint) = ((stride, layout.bits), [on(0), on(1)]);
+    fast_texels::stencil_rows(
+        pixmap.pixels_mut(),
+        width as usize,
+        data,
+        depth,
+        paint,
+        cancel,
+    )?;
 
     // A stencil mask paints the CURRENT FILL COLOUR through a
     // 1-bit shape; it carries no colorants of its own, so there

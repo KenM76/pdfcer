@@ -23,6 +23,8 @@ mod cmyk_texels;
 mod indexed_texels;
 #[path = "plain_texels.rs"]
 mod plain_texels;
+#[path = "stencil_texels.rs"]
+mod stencil_texels;
 use crate::cancel::RenderCancel;
 use crate::color::ColorDiagnostics;
 use crate::mask::AlphaPlane;
@@ -210,6 +212,7 @@ fn colour_rows(
     Ok(())
 }
 
+pub(super) use stencil_texels::stencil_rows;
 #[cfg(test)]
 #[path = "fast_texels_tests.rs"]
 mod tests;
