@@ -9,7 +9,8 @@
 use tiny_skia::{Pixmap, PremultipliedColorU8};
 
 use super::super::{ImageError, check_cancel, premultiplied};
-use super::{ByAlpha, Texels, byte_row, sample};
+use super::plain_texels::raw_at;
+use super::{ByAlpha, Texels, byte_row};
 use crate::gstate::Rgb;
 
 type Row = [PremultipliedColorU8; 256];
@@ -37,10 +38,7 @@ pub(super) fn rows(
         let base = y.saturating_mul(t.stride).saturating_mul(8);
         let bytes = byte_row(t, y);
         for (x, px) in row.iter_mut().enumerate() {
-            let raw = match bytes.and_then(|b| b.get(x)) {
-                Some(&byte) => usize::from(byte),
-                None => sample(t, base, x) as usize,
-            };
+            let raw = raw_at(t, bytes, base, x);
             let a = t.alpha.map_or(255u8, |p| {
                 p.at(x as u32, y as u32, t.width, t.height, t.resample)
             });

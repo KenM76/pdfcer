@@ -198,3 +198,22 @@ fn indexed_under_an_alpha_plane_matches() {
         shape.assert_fast_matches_general();
     }
 }
+
+#[test]
+fn gray_and_rgb_under_an_alpha_plane_match() {
+    for (w, h) in [(24u32, 10u32), (7, 4)] {
+        for dict in [
+            format!("{GRAY} 8"),
+            format!("{RGB} 8"),
+            format!("{RGB} 8 /Decode [0.2 0.9 1 0 -1 2]"),
+            format!("{GRAY} 2"),
+            format!("{RGB} 4"),
+        ] {
+            let bits = if dict.starts_with(GRAY) { 8 } else { 24 };
+            let mut shape = Shape::new(&dict, 24, 10, bits);
+            shape.alpha = alpha_plane(w, h);
+            shape.assert_fast_matches_general();
+            shape.truncated(24 * 3 + 11).assert_fast_matches_general();
+        }
+    }
+}

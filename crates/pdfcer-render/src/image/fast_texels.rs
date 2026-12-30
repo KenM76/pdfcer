@@ -93,10 +93,10 @@ pub(super) fn fill(
         return Ok(None);
     }
     let values = value_tables(t);
-    if plain && t.alpha.is_none() {
-        plain_texels::opaque_rows(t, &values, pixmap)?;
-    } else {
-        colour_rows(t, &values, pixmap, tint, diag)?;
+    match t.alpha {
+        None if plain => plain_texels::opaque_rows(t, &values, pixmap)?,
+        Some(alpha) if plain => plain_texels::alpha_rows(t, alpha, &values, pixmap)?,
+        _ => colour_rows(t, &values, pixmap, tint, diag)?,
     }
     Ok(Some(false))
 }
