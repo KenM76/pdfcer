@@ -8327,9 +8327,10 @@ pub(crate) enum Command {
     /// (ISO 32000-2 §12.5.2 Table 166).
     ///
     /// Works on every annotation type, including notes, stamps, carets,
-    /// attachments, sounds, media and links. Only the dictionary changes; the
-    /// annotation's drawing is not redrawn. A value outside 0 to 1 is clamped
-    /// and the clamp is reported.
+    /// attachments, sounds, media and links. An existing drawing is redrawn at
+    /// the new opacity, and the report line says so (`appearance=`); where it
+    /// cannot be, a note says most readers will not show the change. A value
+    /// outside 0 to 1 is clamped and the clamp is reported.
     SetAnnotOpacity {
         /// Input PDF.
         input: PathBuf,
