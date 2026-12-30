@@ -3162,11 +3162,19 @@ notes have somewhere to go; every other caller (xref/object/content
 streams) uses the plain form.
 
 Individual filters are also public if you need one directly:
-`ascii::decode_hex` / `decode_85`, `flate::decode`,
+`ascii::decode_hex` / `decode_85`, `flate::decode`
+(`flate::decode_miniz_only` is the same result from `miniz_oxide` alone),
 `lzw::decode`, `runlength::decode`, `predictor::Params`
  / `::from_dict` / `unpredict`. Encoders: `flate::encode_with_level`,
 `runlength::encode` (ends with EOD, never fails), `lzw::encode`
 (`/EarlyChange 1`, so the key is omitted; `Result` because `weezl` returns one).
+
+**Flate backend.** `pdfcer-model`'s `fast-inflate` feature (default on)
+makes whole-stream FlateDecode try `zlib-rs` and keep its output only for
+a stream that ends cleanly; every other stream is decoded again by
+`miniz_oxide`. Results are identical with the feature off
+(`default-features = false` on `pdfcer-model`), only slower. `StreamDecoder`
+always uses `miniz_oxide`.
 
 **★ `decode_stream` deliberately refuses image codecs.** `filters/mod.rs`:
 hitting `DCTDecode`/`CCITTFaxDecode`/`JBIG2Decode`/`JPXDecode` returns

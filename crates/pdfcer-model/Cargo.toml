@@ -15,6 +15,12 @@ keywords = ["pdf", "parser", "cos", "xref", "iso-32000"]
 categories = ["parser-implementations", "encoding"]
 
 [features]
+default = ["fast-inflate"]
+# FlateDecode whole-stream decoding tries the zlib-rs inflater first and keeps
+# its output only for a stream that ends cleanly; anything else is decoded
+# again by miniz_oxide, so damaged streams behave identically with the feature
+# on or off. Off = miniz_oxide only (slower, same results).
+fast-inflate = ["dep:zlib-rs"]
 # Exposes `crypto::test_support`, the attachments-only encryption fixture, to
 # other crates' tests.
 test-support = []
@@ -36,6 +42,14 @@ thiserror = "2"
 # §6.2 and PRIOR_ART.md; never switch backends without a decision-log
 # entry. License: MIT OR Apache-2.0 (permissive per docs/LEGAL.md §6).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+# zlib-rs: the fast inflater behind the `fast-inflate` feature, used directly
+# (not as a flate2 backend: flate2's backends are exclusive per build, and the
+# miniz_oxide one above must stay the decoder of record for damaged streams).
+# Pure Rust; `rust-allocator` keeps it off the C allocator, so no C toolchain
+# and wasm32 builds. License: Zlib (permissive per docs/LEGAL.md §6). No
+# dependencies of its own.
+zlib-rs = { version = "0.6.10", default-features = false, features = ["std", "rust-allocator"], optional = true }
 
 # brotli: /BrotliDecode -- a PDF Association EXTENSION (EXTN-BROTLI-1 v1.3,
 # 2026-08-19), NOT part of ISO 32000-2:2020. `brotli` returns zero hits in

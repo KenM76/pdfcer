@@ -24,6 +24,19 @@
 //! tolerate-bad-checksum path in Pass 1 (real-world checksum sloppiness
 //! is a documented candidate for a *labeled* tolerance later,
 //! `filter__flate.md` gotchas → `C:\personal_rag\pdf\`).
+//!
+//! ## Two inflaters
+//!
+//! With the `fast-inflate` feature (default) a whole-stream decode tries
+//! `zlib-rs` first and keeps its bytes only when the zlib stream ends
+//! cleanly (final block seen, Adler-32 verified) within the bound. Every
+//! other outcome discards that attempt and decodes again with
+//! `miniz_oxide`, so a damaged stream's bytes, error kind and error text
+//! are `miniz_oxide`'s with the feature on or off. A clean stream has one
+//! decoding (RFC 1951), which is why the two may be interchanged there;
+//! [`decode_miniz_only`] is the reference the tests compare against.
+//! [`super::StreamDecoder`] hands bytes out before the stream's end is
+//! known, so it always uses `miniz_oxide`.
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 
@@ -44,6 +57,45 @@ pub fn decode(data: &[u8], parms: Option<&Dict>) -> Result<Vec<u8>, FilterError>
 
 /// [`decode`] under a cancel poll ([`super::decode_stream_cancellable`]).
 pub(super) fn decode_polled(
+    data: &[u8],
+    parms: Option<&Dict>,
+    bound: super::Bound,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, FilterError> {
+    #[cfg(feature = "fast-inflate")]
+    {
+        // Parsed first so a bad `/DecodeParms` is reported before any
+        // inflating, as the reference path does.
+        let params = super::predictor::Params::from_dict(parms)?;
+        match fast::inflate(data, bound.before(params.as_ref()), cancelled) {
+            fast::Outcome::Clean(raw) => {
+                let out = match params {
+                    None => raw,
+                    Some(p) => super::predictor::unpredict_polled(raw, &p, cancelled)?,
+                };
+                return Ok(bound.clip(out));
+            }
+            fast::Outcome::Cancelled => return Err(FilterError::Cancelled),
+            fast::Outcome::Unclean => {}
+        }
+    }
+    decode_reference(data, parms, bound, cancelled)
+}
+
+/// [`decode`] by `miniz_oxide` alone, whatever the `fast-inflate` feature
+/// says: the reference result. [`decode`] returns exactly this for every
+/// input, clean or damaged; the differential tests and the
+/// `flate_differential` fuzz target hold it to that.
+///
+/// # Errors
+///
+/// As [`decode`].
+pub fn decode_miniz_only(data: &[u8], parms: Option<&Dict>) -> Result<Vec<u8>, FilterError> {
+    decode_reference(data, parms, super::Bound::Ceiling, &super::never_cancelled)
+}
+
+/// The `miniz_oxide` decode: every damaged stream's result comes from here.
+fn decode_reference(
     data: &[u8],
     parms: Option<&Dict>,
     bound: super::Bound,
@@ -117,6 +169,88 @@ impl super::Pull for Inflate<'_> {
                     });
                 }
                 Ok(false)
+            }
+        }
+    }
+}
+
+/// The `zlib-rs` attempt at a whole zlib stream.
+#[cfg(feature = "fast-inflate")]
+mod fast {
+    use super::super::{Bound, CHUNK, MAX_DECODED_LEN};
+    use zlib_rs::{Inflate, InflateFlush, Status};
+
+    /// What the attempt established.
+    pub(super) enum Outcome {
+        /// The stream ended cleanly; these are its bytes, cut to the bound.
+        Clean(Vec<u8>),
+        /// The poll asked to stop.
+        Cancelled,
+        /// Anything else: an error, no end marker, output past the bound's
+        /// reach. The caller decodes again with the reference inflater.
+        Unclean,
+    }
+
+    /// One `decompress` call: `Some((produced, ended))`, or `None` when the
+    /// stream is damaged or cannot make progress (truncated).
+    fn step(inf: &mut Inflate, data: &[u8], dst: &mut [u8]) -> Option<(usize, bool)> {
+        let (before_in, before_out) = (inf.total_in(), inf.total_out());
+        let rest = usize::try_from(before_in)
+            .ok()
+            .and_then(|n| data.get(n..))
+            .unwrap_or(&[]);
+        let status = inf.decompress(rest, dst, InflateFlush::NoFlush).ok()?;
+        let produced = usize::try_from(inf.total_out() - before_out).ok()?;
+        match status {
+            Status::StreamEnd => Some((produced, true)),
+            Status::Ok | Status::BufError => {
+                (produced != 0 || inf.total_in() != before_in).then_some((produced, false))
+            }
+        }
+    }
+
+    /// Inflate `data` to its end marker under `bound`, polling `cancelled`
+    /// before every [`CHUNK`] of output.
+    ///
+    /// `Bound::Ceiling`: clean only if the whole output fits
+    /// [`MAX_DECODED_LEN`]. `Bound::StopAt(n)`: output stops at `n`, and
+    /// the end marker must then arrive within one more [`CHUNK`] of
+    /// (discarded) output, so no more of a hostile tail is decoded than
+    /// the reference path's one pull.
+    pub(super) fn inflate(data: &[u8], bound: Bound, cancelled: &dyn Fn() -> bool) -> Outcome {
+        let mut inf = Inflate::new(true, 15); // zlib wrapper, 32 KiB window (RFC 1950)
+        let mut out: Vec<u8> = Vec::new();
+        loop {
+            if cancelled() {
+                return Outcome::Cancelled;
+            }
+            let room = match bound {
+                Bound::StopAt(n) => n.saturating_sub(out.len()).min(CHUNK),
+                Bound::Ceiling if out.len() > MAX_DECODED_LEN => return Outcome::Unclean,
+                Bound::Ceiling => CHUNK,
+            };
+            if room == 0 {
+                let mut tail = vec![0u8; CHUNK];
+                return match step(&mut inf, data, &mut tail) {
+                    Some((_, true)) => Outcome::Clean(out),
+                    _ => Outcome::Unclean,
+                };
+            }
+            let len = out.len();
+            out.resize(len + room, 0);
+            let Some((produced, ended)) =
+                step(&mut inf, data, out.get_mut(len..).unwrap_or(&mut []))
+            else {
+                return Outcome::Unclean;
+            };
+            out.truncate(len + produced);
+            if ended {
+                let fits = !matches!(bound, Bound::Ceiling if out.len() > MAX_DECODED_LEN);
+                return if fits {
+                    Outcome::Clean(out)
+                } else {
+                    Outcome::Unclean
+                };
             }
         }
     }
@@ -202,6 +336,15 @@ pub fn encode_with_level(data: &[u8], level: u32) -> Vec<u8> {
     }
     out
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::cast_possible_truncation
+)]
+#[path = "flate_differential.rs"]
+mod differential;
 
 #[cfg(test)]
 #[allow(

@@ -87,6 +87,7 @@ substantial transitive addition (`ureq` → `rustls` → `ring`, table below).
 |---|---|---|
 | `thiserror` | MIT OR Apache-2.0 | Derives the error types. Every failure pdfcer reports is a typed error rather than a string, and this removes the boilerplate for that. |
 | `flate2` | MIT OR Apache-2.0 | **Deflate/zlib** — the `/FlateDecode` filter. The single most common compression in any PDF; nearly every modern file's page content and fonts are Flate-compressed. Built with `rust_backend`, so it is pure Rust with no C zlib linked in. |
+| `zlib-rs` | Zlib | **Fast inflate** for `/FlateDecode`, behind `pdfcer-model`'s default `fast-inflate` feature. Its output is kept only for a stream that ends cleanly; any other stream is decoded again by `flate2`, so damaged files read exactly as they do without it. Pure Rust, no dependencies. |
 | `zune-jpeg` | MIT OR Apache-2.0 OR Zlib | **Decodes JPEG** images (`/DCTDecode`) — every photo and most scans. |
 | `jpeg-encoder` | (MIT OR Apache-2.0) AND IJG | **Encodes JPEG**, for importing an image into a PDF. Note the `AND IJG` — unlike every other dependency here, that is a *conjunctive* licence with its own attribution requirement. |
 | `weezl` | MIT OR Apache-2.0 | **LZW** — the `/LZWDecode` filter (older PDFs and TIFF images). |

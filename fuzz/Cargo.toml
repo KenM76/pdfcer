@@ -184,6 +184,13 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "flate_differential"
+path = "fuzz_targets/flate_differential.rs"
+test = false
+doc = false
+bench = false
+
 # Pass 2.1 (decision 005 §6.5): fuzz the ADAPTER, not the vendor's
 # codec core — zune-jpeg already has its own targets and transitive
 # OSS-Fuzz coverage, so pdfcer's bugs will be in the marker pre-sniff,
