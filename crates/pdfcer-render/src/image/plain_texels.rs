@@ -106,6 +106,8 @@ pub(super) fn opaque_rows(
                     *px = opaque(at(t0, r), at(t1, g), at(t2, b));
                 }
             }
+            None if gray
+                && packed_row(t, y).is_some_and(|src| unpack_gray(row, src, t.bits, t0)) => {}
             None => {
                 let base = y.saturating_mul(t.stride).saturating_mul(8);
                 for (x, px) in row.iter_mut().enumerate() {
@@ -122,4 +124,36 @@ pub(super) fn opaque_rows(
         }
     }
     Ok(())
+}
+
+/// Row `y`'s bytes when its samples are narrower than a byte and every one
+/// is present.
+fn packed_row<'a>(t: &Texels<'a>, y: usize) -> Option<&'a [u8]> {
+    if !matches!(t.bits, 1 | 2 | 4) || t.step != 1 {
+        return None;
+    }
+    let start = y.checked_mul(t.stride)?;
+    let len = (t.width as usize).checked_mul(t.bits as usize)?.div_ceil(8);
+    t.data.get(start..start.checked_add(len)?)
+}
+
+/// Fill a gray row from packed samples, high-order sample first. `false`,
+/// with nothing written, for a depth that does not pack into a byte.
+fn unpack_gray(row: &mut [PremultipliedColorU8], src: &[u8], bits: u32, table: &[u8; 256]) -> bool {
+    let Some(per_byte) = 8u32.checked_div(bits).filter(|n| *n > 1) else {
+        return false;
+    };
+    let mask = (1u8 << bits) - 1;
+    for (pixels, &byte) in row.chunks_mut(per_byte as usize).zip(src) {
+        let mut shift = 8;
+        for px in pixels {
+            shift -= bits;
+            let v = table
+                .get(usize::from((byte >> shift) & mask))
+                .copied()
+                .unwrap_or(0);
+            *px = opaque(v, v, v);
+        }
+    }
+    true
 }

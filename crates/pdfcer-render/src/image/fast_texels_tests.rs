@@ -147,6 +147,19 @@ fn a_truncated_stream_matches_row_by_row() {
         .assert_fast_matches_general();
 }
 
+#[test]
+fn packed_gray_matches_inverted_and_truncated() {
+    for bits in [1usize, 2, 4] {
+        let stride = (37 * bits).div_ceil(8);
+        Shape::new(&format!("{GRAY} {bits} /Decode [1 0]"), 37, 9, bits)
+            .assert_fast_matches_general();
+        // Three whole rows, one cut mid-row, the rest absent.
+        Shape::new(&format!("{GRAY} {bits}"), 37, 9, bits)
+            .truncated(stride * 3 + 2)
+            .assert_fast_matches_general();
+    }
+}
+
 fn indexed(bits: usize, hival: usize, decode: &str) -> String {
     let lookup: String = noise(3 * (hival + 1), 7)
         .iter()
