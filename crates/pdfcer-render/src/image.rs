@@ -155,6 +155,8 @@ use crate::mask::{self, AlphaPlane};
 
 mod fast_texels;
 mod fine_mask;
+pub(crate) mod over_budget;
+pub use over_budget::ReducedDecode;
 mod side_planes;
 mod tint_hash;
 
@@ -378,6 +380,8 @@ pub struct ImageNotes {
     /// because a resampled mask cannot be pixel-exact and a parity
     /// investigation should not have to re-derive why.
     pub mask_resampled: bool,
+    /// The image was over the memory budget and was decoded smaller.
+    pub reduced_decode: Option<ReducedDecode>,
     /// The `/SMask` carried `/Matte` (Table 146) and pdfcer **undid the
     /// preblend** per §11.6.5.3's `c = m + (c′ − m)/α`.
     ///
@@ -890,49 +894,15 @@ pub(crate) fn decode_cancellable(
     .map_err(map_codec_error)?;
     check_cancel(cancel)?;
 
-    let mut notes = codec_notes(&coded);
-    // §8.9.6.2: an image mask has no colour space and no colour conversion;
-    // `Decode` is a polarity bit. Step 1 of the precedence ladder on
-    // [`decode`]: it short-circuits before any mask is looked for.
-    if matches!(
-        dict.get(b"ImageMask").map(|o| doc.resolve(o)),
-        Some(Object::Boolean(true))
-    ) {
-        return decode_stencil(dict, &coded, (width, height), fill, notes, cancel);
-    }
-    let mut tr = resolve_transparency(
+    let cx = over_budget::DecodeContext {
         doc,
-        dict,
-        &coded,
         resources,
-        &policy.decode_limits,
-        &mut notes,
-        &poll,
-    );
-    fine_mask::drop_resampled_matte(&mut tr, (width, height), &mut notes);
-    check_cancel(cancel)?;
-
-    let sampled = |notes: ImageNotes, tr: &Transparency<'_>| {
-        decode_sampled(
-            doc,
-            dict,
-            &coded,
-            width,
-            height,
-            resources,
-            notes,
-            tr.alpha.as_ref(),
-            tr.colour_key,
-            tr.matte.as_deref(),
-            policy,
-            icc,
-            cancel,
-        )
+        fill,
+        policy,
+        icc,
+        cancel,
     };
-    if let Some(fine) = fine_mask::decode(&tr, (width, height), policy, &notes, sampled)? {
-        return Ok(fine);
-    }
-    sampled(notes, &tr)
+    over_budget::finish(cx, dict, &coded, (width, height), true)
 }
 
 /// [`ImageError::Cancelled`] once `cancel` is set.

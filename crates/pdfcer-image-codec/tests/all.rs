@@ -6,4 +6,5 @@ mod decode_limits;
 mod evidence_bounds;
 mod peak_memory;
 mod real_page_sizes;
+mod reduced_decode;
 mod stream_bound;

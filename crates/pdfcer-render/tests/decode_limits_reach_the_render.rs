@@ -178,3 +178,40 @@ fn a_display_list_counts_its_texels_against_a_share_of_the_budget() {
         "{e:?}"
     );
 }
+
+/// An image over the budget is decoded smaller and drawn whole, with a note
+/// naming both sizes, instead of being left out.
+#[test]
+fn an_image_over_the_budget_is_drawn_from_a_reduced_decode() {
+    let doc = Document::from_bytes(page_of(DETAILED)).expect("fixture parses");
+    let view = doc.view();
+    let page = page_tree::pages(&doc).expect("page tree").remove(0);
+    let draw = |limits: DecodeLimits| {
+        let options = RenderOptions::default().with_decode_limits(limits);
+        render_page_with_view(&view, &page, 1.0, &options).expect("renders")
+    };
+    let full = draw(DecodeLimits::default());
+    // A quarter of the full decode's own figure: over at 400 x 400, inside
+    // at the 100 x 100 the device needs.
+    let refused = draw(DecodeLimits::new(1));
+    let needed = refused.diagnostics.largest_over_limit[0].needed;
+    let reduced = draw(DecodeLimits::new(needed / 4));
+
+    let d = &reduced.diagnostics;
+    assert_eq!(d.images_over_limit, 0, "{:?}", d.image_notes);
+    let note = "400x400 image decoded at 100x100 to fit the memory budget";
+    assert!(
+        d.image_notes.iter().any(|n| n.contains(note)),
+        "{:?}",
+        d.image_notes
+    );
+    assert!(full.diagnostics.image_notes.is_empty());
+    let worst = full
+        .pixmap
+        .data()
+        .iter()
+        .zip(reduced.pixmap.data())
+        .map(|(a, b)| a.abs_diff(*b))
+        .max();
+    assert!(worst <= Some(2), "the same picture: {worst:?}");
+}

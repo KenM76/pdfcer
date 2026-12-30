@@ -129,8 +129,10 @@ pub use evidence::DeclaredGeometry;
 
 /// The memory budget and pixel cap, checked before a decode starts.
 mod limits;
+mod reduced;
 mod stream_bound;
 pub use limits::{DecodeOptions, SizeLimit};
+pub use reduced::{Reduction, decode_image_reduced};
 
 mod codec;
 mod error;
@@ -446,7 +448,7 @@ pub fn decode_image_view_cancellable(
         // have. Everything configurable lives in the codestream or in
         // the image dictionary.
         #[cfg(feature = "jpx")]
-        Codec::Jpx => jpx::decode(doc, &data, dict, &options.limits, &mut notes),
+        Codec::Jpx => jpx::decode(doc, &data, dict, &options.limits, &mut notes, None),
         // A build compiled without the `jpx` feature says so BY NAME rather
         // than returning a blank or a grey box (rule R27). The distinction
         // matters: "this build cannot decode JPEG 2000" is actionable — get
@@ -1237,6 +1239,32 @@ mod tests {
         ])
     }
 
+    /// A reduced JPX decode stops at a lower resolution level and reports
+    /// that size, without calling it a geometry mismatch.
+    #[cfg(feature = "jpx")]
+    #[test]
+    fn jpx_decodes_at_a_lower_resolution_level_on_request() {
+        let reduction = Reduction {
+            x: 2,
+            y: 2,
+            average: true,
+        };
+        let img = decode_image_reduced(
+            &empty_document().view(),
+            &jpx_gray_dict(),
+            fixtures_jpx::JPX_GRAY_8_JP2,
+            false,
+            DecodeOptions::default(),
+            reduction,
+            &|| false,
+        )
+        .unwrap()
+        .expect("JPX has a reduced decode");
+        assert_eq!((img.width, img.height), (8, 2));
+        assert_eq!(img.samples.len(), 16);
+        assert!(!img.notes.geometry_mismatch);
+    }
+
     // Needs the `jpx` codec compiled in; see the feature block in Cargo.toml.
     #[cfg(feature = "jpx")]
     #[test]
@@ -1742,6 +1770,7 @@ mod tests {
             &jpx_gray_dict(),
             &peak::DecodeLimits::new(1 << 30),
             &mut CodecNotes::default(),
+            None,
         )
         .unwrap_err();
         assert!(is_budget_refusal(&err), "{err:?}");
