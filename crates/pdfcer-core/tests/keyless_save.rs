@@ -17,6 +17,12 @@ use pdfcer_redact::RedactError;
 const PW: &[u8] = b"pw";
 const NEW: &[u8] = b"a new attachment";
 const PAGE: ObjId = ObjId::new(3, 0);
+const ICON: pdfcer_model::page_tree::Rect = pdfcer_model::page_tree::Rect {
+    llx: 10.0,
+    lly: 10.0,
+    urx: 30.0,
+    ury: 30.0,
+};
 
 fn cases() -> Vec<(Algo, Shape)> {
     let mut out = Vec::new();
@@ -86,55 +92,101 @@ fn a_page_edit_saves_without_the_password_and_the_attachment_still_decrypts() {
     }
 }
 
+/// A file-attachment annotation spec embedding [`NEW`] as `b.txt`.
+fn pinned() -> pdfcer_forms::annot_author::FileAttachmentSpec {
+    pdfcer_forms::annot_author::FileAttachmentSpec::new(ICON, "b.txt", NEW.to_vec())
+}
+
+/// A screen annotation spec embedding [`NEW`] as `b.mp4`.
+fn screen() -> pdfcer_forms::annot_author::ScreenSpec {
+    pdfcer_forms::annot_author::ScreenSpec::new(ICON, "b.mp4", "video/mp4", NEW.to_vec())
+}
+
+/// Embed a new file through verb `which`: 0 the name tree, 1 a
+/// file-attachment annotation, 2 a screen annotation.
+fn embed(session: &mut EditSession, which: usize) -> Result<ObjId, EditError> {
+    let options = pdfcer_core::edit::MarkupOptions::default();
+    match which {
+        0 => session.attachments_mut().attach_file("b.txt", NEW, None),
+        1 => session
+            .annotations_mut()
+            .add_file_attachment_annotation(0, &pinned(), &options),
+        _ => session
+            .annotations_mut()
+            .add_screen_annotation(0, &screen(), &options),
+    }
+}
+
 #[test]
-fn a_new_attachment_is_refused_until_the_session_allows_it_unencrypted() {
+fn a_new_attachment_is_stored_unencrypted_by_default_and_the_save_names_it() {
     for case in cases() {
-        let base = base(case);
-        let mut session = EditSession::new(open(&base, None));
-        let err = session
-            .attachments_mut()
-            .attach_file("b.txt", NEW, None)
-            .unwrap_err();
-        assert!(
-            matches!(
-                err,
-                EditError::AttachmentKey(AttachmentKeyRefusal::NewAttachment)
-            ),
-            "{case:?}: {err:?}"
-        );
-        assert!(session.revision().dirty_set().is_empty(), "{case:?}");
+        for which in 0..3 {
+            let base = base(case);
+            let mut session = EditSession::new(open(&base, None));
+            embed(&mut session, which).expect("embeds");
+            let (out, report) = session
+                .to_incremental_bytes(&SaveOptions::identity())
+                .expect("saves");
+            let keyless = report.keyless.expect("a keyless save");
+            assert_eq!(keyless.unencrypted_attachments.len(), 1, "{case:?} {which}");
+            assert_eq!(keyless.locked_carried, 1, "{case:?} {which}");
+            // The base is a byte prefix: the locked stream, /Encrypt and
+            // ID[0] are as stored.
+            assert!(out.starts_with(&base), "{case:?} {which}");
+            let appended = String::from_utf8_lossy(&out[base.len()..]).into_owned();
+            assert!(appended.contains("/Name /Identity"), "{case:?} {which}");
 
-        session
-            .attachments_mut()
-            .set_unencrypted_attachments(UnencryptedAttachments::Allow);
-        session
-            .attachments_mut()
-            .attach_file("b.txt", NEW, None)
-            .expect("attaches");
-        let (out, report) = session
-            .to_incremental_bytes(&SaveOptions::identity())
-            .expect("saves");
-        let keyless = report.keyless.expect("a keyless save");
-        assert_eq!(keyless.unencrypted_attachments.len(), 1, "{case:?}");
-        assert_eq!(keyless.locked_carried, 1, "{case:?}");
+            let reopened = open(&out, None);
+            let locked = reopened.encryption().unwrap().locked_streams().len();
+            assert_eq!(locked, 1, "{case:?} {which}");
+            let new = keyless.unencrypted_attachments[0];
+            assert!(
+                matches!(reopened.get(new).map(|o| &o.value), Some(Object::Stream(_))),
+                "{case:?} {which}"
+            );
+            // A screen's clip is not listed as an attachment.
+            if which < 2 {
+                assert_eq!(
+                    readable(&reopened),
+                    vec![("b.txt".to_owned(), NEW.to_vec())],
+                    "{case:?} {which}"
+                );
+            }
+            let keyed = readable(&open(&out, Some(PW)));
+            assert!(
+                keyed.contains(&("a.txt".to_owned(), ATTACHMENT.to_vec())),
+                "{case:?} {which}"
+            );
+        }
+    }
+}
 
-        let reopened = open(&out, None);
-        assert_eq!(list_attachments(&reopened).len(), 2, "{case:?}");
-        assert_eq!(
-            readable(&reopened),
-            vec![("b.txt".to_owned(), NEW.to_vec())],
-            "{case:?}"
-        );
-        let mut keyed = readable(&open(&out, Some(PW)));
-        keyed.sort();
-        assert_eq!(
-            keyed,
-            vec![
-                ("a.txt".to_owned(), ATTACHMENT.to_vec()),
-                ("b.txt".to_owned(), NEW.to_vec())
-            ],
-            "{case:?}"
-        );
+#[test]
+fn a_session_that_refuses_unencrypted_attachments_refuses_every_embedding_verb() {
+    for case in cases() {
+        for which in 0..3 {
+            let mut session = EditSession::new(open(&base(case), None));
+            session
+                .attachments_mut()
+                .set_unencrypted_attachments(UnencryptedAttachments::Refuse);
+            let err = embed(&mut session, which).unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    EditError::AttachmentKey(AttachmentKeyRefusal::NewAttachment)
+                ),
+                "{case:?} {which}: {err:?}"
+            );
+            assert!(
+                session.revision().dirty_set().is_empty(),
+                "{case:?} {which}"
+            );
+
+            session
+                .attachments_mut()
+                .set_unencrypted_attachments(UnencryptedAttachments::Allow);
+            embed(&mut session, which).expect("embeds once allowed");
+        }
     }
 }
 

@@ -9,18 +9,21 @@ use crate::Attachment;
 /// the password protecting its embedded files (ISO 32000-1 §7.6.5: `/EFF`,
 /// with strings and other streams left unencrypted).
 ///
-/// Opening the document with its password lifts both.
+/// Opening the document with its password lifts [`Self::Locked`]. It does
+/// not make a new attachment saveable: pdfcer does not write an embedded
+/// file under its own crypt filter, with or without the key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[non_exhaustive]
 pub enum AttachmentKeyRefusal {
     /// A new attachment cannot be encrypted like the document's other
-    /// attachments, and the session has not allowed storing it unencrypted
+    /// attachments, and the session refuses to store it unencrypted
     /// (`Document::set_unencrypted_attachments` with
-    /// `UnencryptedAttachments::Allow`).
+    /// `UnencryptedAttachments::Refuse`; the default stores it and the save
+    /// reports it).
     #[error(
         "the document was opened without the password that encrypts its attachments, so a \
-         new attachment cannot be encrypted; open it with its password, or allow the \
-         attachment to be stored unencrypted"
+         new attachment cannot be encrypted, and storing it unencrypted was refused; lift \
+         the refusal to store it unencrypted"
     )]
     NewAttachment,
     /// The attachment's bytes are still encrypted, so they cannot be copied
@@ -32,12 +35,22 @@ pub enum AttachmentKeyRefusal {
     Locked,
 }
 
-/// Refuse a new embedded file the session's policy does not allow.
+/// Refuse a new embedded file when the session's policy refuses one.
 pub(super) fn check_new_attachment(core: &SessionCore) -> Result<(), AttachEditError> {
+    refuse_new_attachment(core).map_err(AttachEditError::AttachmentKey)
+}
+
+/// The gate every verb that embeds a new file applies before it stages
+/// anything, so a save cannot be the first to refuse it.
+///
+/// # Errors
+///
+/// [`AttachmentKeyRefusal::NewAttachment`] when the document was opened
+/// without the password that encrypts its attachments and the session's
+/// policy is `UnencryptedAttachments::Refuse`.
+pub fn refuse_new_attachment(core: &SessionCore) -> Result<(), AttachmentKeyRefusal> {
     match core.base.encryption() {
-        Some(enc) if enc.refuses_new_attachment() => Err(AttachEditError::AttachmentKey(
-            AttachmentKeyRefusal::NewAttachment,
-        )),
+        Some(enc) if enc.refuses_new_attachment() => Err(AttachmentKeyRefusal::NewAttachment),
         _ => Ok(()),
     }
 }

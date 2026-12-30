@@ -17,7 +17,9 @@ pub struct KeylessSave {
     /// stay in the earlier revision, still encrypted (§7.5.6).
     pub locked_removed: usize,
     /// New embedded file streams written unencrypted, under an `/Identity`
-    /// crypt filter, by [`UnencryptedAttachments::Allow`](super::UnencryptedAttachments::Allow).
+    /// crypt filter ([`UnencryptedAttachments::Allow`](super::UnencryptedAttachments::Allow),
+    /// the default). Anyone can read these without the password; a shell
+    /// tells the operator about every one, on every save.
     pub unencrypted_attachments: Vec<ObjId>,
 }
 

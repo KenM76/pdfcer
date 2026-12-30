@@ -414,13 +414,14 @@ pub enum WriteError {
 
     /// A save of a document opened without its password would add an
     /// embedded file stream, which cannot be encrypted like the document's
-    /// other attachments. Allowed only under
-    /// [`UnencryptedAttachments::Allow`], which stores it unencrypted.
-    /// Nothing was written.
+    /// other attachments. Raised only under
+    /// [`UnencryptedAttachments::Refuse`]; the default,
+    /// [`UnencryptedAttachments::Allow`], stores it unencrypted and reports
+    /// it. Nothing was written.
     #[error(
-        "object {id} is a new attachment, and the document was opened without the password \
-         that encrypts its attachments; re-open it with its password, or allow the new \
-         attachment to be stored unencrypted"
+        "object {id} is a new attachment, the document was opened without the password that \
+         encrypts its attachments, and storing a new one unencrypted was refused; lift the \
+         refusal to store it unencrypted"
     )]
     AttachmentKeyUnavailable {
         /// The new embedded file stream.

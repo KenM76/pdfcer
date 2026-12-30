@@ -1344,10 +1344,7 @@ pub(crate) fn cmd_attach_file_annotation(a: &AttachFileAnnotationArgs<'_>) -> u8
     let mut annots = session.annotations_mut();
     let annot = match annots.add_file_attachment_annotation(page_index, &spec, &options) {
         Ok(id) => id,
-        Err(err) => {
-            eprintln!("pdfcer: {}: {err}", a.input.display());
-            return exit::EDIT_REFUSED;
-        }
+        Err(err) => return crate::locked_notice::attach_refused(a.input, &err),
     };
     println!(
         "attach-file-annotation {} page={} annot={} name={stored:?} bytes={} icon={} mime={} mode={} applied={}",
@@ -1665,10 +1662,7 @@ pub(crate) fn cmd_add_screen(a: &AddScreenArgs<'_>) -> u8 {
     let mut annots = session.annotations_mut();
     let annot = match annots.add_screen_annotation(page_index, &spec, &options) {
         Ok(id) => id,
-        Err(err) => {
-            eprintln!("pdfcer: {}: {err}", a.input.display());
-            return exit::EDIT_REFUSED;
-        }
+        Err(err) => return crate::locked_notice::attach_refused(a.input, &err),
     };
     println!(
         "add-screen {} page={} annot={} content-type={} bytes={} trigger={} temp={} mode={} applied={}",

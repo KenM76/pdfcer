@@ -17,7 +17,10 @@
 //!   wrote as plaintext. An embedded file stream is the one class `/EFF`
 //!   claims; it is written only under its own `/Identity` crypt filter,
 //!   which §7.6.5 provides "to allow specific streams ... to be unencrypted
-//!   in an otherwise encrypted document" and Table 20 exempts from `/EFF`.
+//!   in an otherwise encrypted document" and Table 20 exempts from `/EFF`;
+//! - a new embedded file is therefore stored unencrypted, and the save
+//!   names each one in [`KeylessSave::unencrypted_attachments`] whenever it
+//!   writes one. [`UnencryptedAttachments::Refuse`] refuses it instead.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -132,9 +135,10 @@ fn plan(doc: &Document, enc: &DocumentEncryption, dirty: &DirtySet) -> Result<Pl
     Ok(plan)
 }
 
-/// Record a plaintext embedded file stream, refusing a new one the policy
-/// does not allow. `fresh` is `false` for a stream the file already stored
-/// unencrypted, which stays as it was under any policy.
+/// Record a new plaintext embedded file stream for the disclosure, or
+/// refuse it under [`UnencryptedAttachments::Refuse`]. `fresh` is `false`
+/// for a stream the file already stored unencrypted, which stays as it was
+/// under any policy and is not reported.
 fn admit(
     enc: &DocumentEncryption,
     id: ObjId,
@@ -144,7 +148,7 @@ fn admit(
     if !fresh {
         return Ok(());
     }
-    if enc.unencrypted_attachments() != UnencryptedAttachments::Allow {
+    if enc.unencrypted_attachments() == UnencryptedAttachments::Refuse {
         return Err(WriteError::AttachmentKeyUnavailable { id });
     }
     plan.report.unencrypted_attachments.push(id);

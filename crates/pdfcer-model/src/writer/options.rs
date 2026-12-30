@@ -91,17 +91,22 @@ pub enum Rc4Append {
 /// Such a document encrypts its embedded files and nothing else (ISO 32000-1
 /// §7.6.5, `/EFF`), and a password-less open has no key to encrypt another one
 /// with. The new file can only be stored unencrypted, beside encrypted
-/// neighbours, so that is the caller's explicit choice.
+/// neighbours. That is allowed unless the caller refuses it, and every save
+/// that does it says so: a shell must show
+/// [`KeylessSave::unencrypted_attachments`](super::KeylessSave::unencrypted_attachments)
+/// to the operator each time it is not empty.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum UnencryptedAttachments {
     /// Refuse the attachment: the verb with its own error, the save with
     /// [`WriteError::AttachmentKeyUnavailable`](super::WriteError::AttachmentKeyUnavailable).
-    #[default]
+    /// For a caller that will not have an unencrypted file beside encrypted
+    /// ones.
     Refuse,
     /// Store the new embedded file unencrypted, under its own `/Identity`
     /// crypt filter (§7.4.10, §7.6.5) so no reader decrypts it. The save
     /// names it in [`KeylessSave::unencrypted_attachments`](super::KeylessSave::unencrypted_attachments).
+    #[default]
     Allow,
 }
 

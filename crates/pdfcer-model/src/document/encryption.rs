@@ -73,7 +73,7 @@ pub struct DocumentEncryption {
     pub(super) ciphertext: std::sync::Arc<[u8]>,
     /// Whether an append may keep an RC4 handler; see [`Document::set_rc4_append`].
     pub(super) rc4_append: crate::writer::Rc4Append,
-    /// Whether a keyless save may add an unencrypted attachment; see
+    /// Whether a keyless save adds a new attachment unencrypted or refuses it; see
     /// [`Document::set_unencrypted_attachments`].
     pub(super) unencrypted_attachments: crate::writer::UnencryptedAttachments,
 }
@@ -173,10 +173,10 @@ impl DocumentEncryption {
     }
 
     /// The policy for a new attachment on a keyless open;
-    /// [`UnencryptedAttachments::Refuse`] unless
+    /// [`UnencryptedAttachments::Allow`] unless
     /// [`Document::set_unencrypted_attachments`] changed it.
     ///
-    /// [`UnencryptedAttachments::Refuse`]: crate::writer::UnencryptedAttachments::Refuse
+    /// [`UnencryptedAttachments::Allow`]: crate::writer::UnencryptedAttachments::Allow
     #[must_use]
     pub fn unencrypted_attachments(&self) -> crate::writer::UnencryptedAttachments {
         self.unencrypted_attachments
@@ -184,7 +184,9 @@ impl DocumentEncryption {
 
     /// Whether a new attachment is refused: this open has no key
     /// ([`Self::has_key`]) to encrypt it like the document's other embedded
-    /// files, and the policy is [`UnencryptedAttachments::Refuse`].
+    /// files, and the policy was set to [`UnencryptedAttachments::Refuse`].
+    /// `false` by default: the attachment is then stored unencrypted and the
+    /// save reports it.
     ///
     /// [`UnencryptedAttachments::Refuse`]: crate::writer::UnencryptedAttachments::Refuse
     #[must_use]
@@ -233,9 +235,12 @@ impl Document {
     }
 
     /// Choose whether a document opened without its password may gain a new
-    /// attachment, stored unencrypted ([`UnencryptedAttachments::Allow`]), or
-    /// refuses one ([`UnencryptedAttachments::Refuse`], the default). No
+    /// attachment, stored unencrypted ([`UnencryptedAttachments::Allow`], the
+    /// default), or refuses one ([`UnencryptedAttachments::Refuse`]). No
     /// effect on a plain document or one opened with its password.
+    ///
+    /// Under `Allow` every save that writes such an attachment names it in
+    /// [`KeylessSave::unencrypted_attachments`](crate::writer::KeylessSave::unencrypted_attachments).
     ///
     /// [`UnencryptedAttachments::Allow`]: crate::writer::UnencryptedAttachments::Allow
     /// [`UnencryptedAttachments::Refuse`]: crate::writer::UnencryptedAttachments::Refuse

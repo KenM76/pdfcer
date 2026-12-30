@@ -129,16 +129,16 @@ pub(crate) struct Cli {
     #[arg(long, global = true)]
     pub(crate) allow_rc4_append: bool,
 
-    /// Allow adding an attachment, stored unencrypted, to a document opened
-    /// without the password that encrypts its attachments.
+    /// Refuse to add an attachment to a document opened without the password
+    /// that encrypts its attachments.
     ///
     /// Such a document opens without a password because only its attachments
     /// are encrypted. A new attachment cannot be encrypted without that
-    /// password, so by default adding one is refused. With this flag it is
-    /// stored without encryption, readable by anyone, and the save says so.
-    /// The existing attachments stay encrypted and untouched.
+    /// password, so by default it is stored without encryption, readable by
+    /// anyone, and every such save says so. With this flag adding one is
+    /// refused and nothing is written. Existing attachments stay encrypted.
     #[arg(long, global = true)]
-    pub(crate) allow_unencrypted_attachment: bool,
+    pub(crate) refuse_unencrypted_attachment: bool,
 }
 
 /// The password supplied by `--open-password` / `--open-password-file`,

@@ -232,18 +232,25 @@ fn the_encryption_dictionary_and_first_id_cannot_change() {
 }
 
 #[test]
-fn a_new_attachment_is_refused_unless_allowed_and_then_stored_in_the_clear() {
+fn a_new_attachment_is_stored_in_the_clear_and_reported_unless_refused() {
+    assert_eq!(
+        UnencryptedAttachments::default(),
+        UnencryptedAttachments::Allow
+    );
     for case in cases() {
         for typed in [true, false] {
             let base = base(case);
             let mut doc = open(&base, None);
             let dirty = new_attachment(&doc, typed);
+            doc.set_unencrypted_attachments(UnencryptedAttachments::Refuse);
+            assert!(doc.encryption().unwrap().refuses_new_attachment());
             let err = save_incremental(&doc, &dirty, &SaveOptions::default()).unwrap_err();
             assert!(
                 matches!(err, WriteError::AttachmentKeyUnavailable { id } if id == NEW),
                 "{case:?}: {err:?}"
             );
-            doc.set_unencrypted_attachments(UnencryptedAttachments::Allow);
+            // A fresh open carries the default policy.
+            let doc = open(&base, None);
             let (out, report) =
                 save_incremental(&doc, &dirty, &SaveOptions::default()).expect("saves");
             assert!(out.starts_with(&base));
@@ -320,7 +327,8 @@ fn a_keyless_open_is_held_to_the_declared_permissions() {
     assert!(enc.grants(PermissionBit::Print));
     assert!(!enc.grants(PermissionBit::Copy));
     assert_eq!(enc.refusal_cause(), EncryptedRefusal::PermissionDenied);
-    assert!(enc.refuses_new_attachment());
+    assert_eq!(enc.unencrypted_attachments(), UnencryptedAttachments::Allow);
+    assert!(!enc.refuses_new_attachment());
     // RC4 is no obstacle to a save that writes no ciphertext.
     let doc = open(&base((Algo::Rc4, Shape::EffOnly)), None);
     let enc = doc.encryption().unwrap();

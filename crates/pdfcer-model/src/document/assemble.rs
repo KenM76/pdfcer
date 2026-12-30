@@ -328,7 +328,7 @@ impl Document {
             encrypt_dict_id,
             ciphertext,
             rc4_append: crate::writer::Rc4Append::Refuse,
-            unencrypted_attachments: crate::writer::UnencryptedAttachments::Refuse,
+            unencrypted_attachments: crate::writer::UnencryptedAttachments::default(),
         }))
     }
 }

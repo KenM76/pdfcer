@@ -22,7 +22,7 @@ pub use attachment_annot::add_file_attachment_annotation;
 pub use clip::{copy_attachment, cut_attachment, paste_attachment};
 pub use detach::detach_file;
 pub use handle::{AttachFileOptions, AttachHost, Attachments, AttachmentsMut};
-pub use key_refusal::AttachmentKeyRefusal;
+pub use key_refusal::{AttachmentKeyRefusal, refuse_new_attachment};
 
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::graph::ObjectGraph;

@@ -10,15 +10,15 @@ use pdfcer_model::writer::{Rc4Append, SaveReport, UnencryptedAttachments, WriteE
 
 /// `--allow-rc4-append` (decision 190), set once before dispatch.
 static RC4_APPEND: AtomicBool = AtomicBool::new(false);
-/// `--allow-unencrypted-attachment`, set once before dispatch.
-static UNENCRYPTED_ATTACHMENT: AtomicBool = AtomicBool::new(false);
+/// `--refuse-unencrypted-attachment`, set once before dispatch.
+static REFUSE_UNENCRYPTED_ATTACHMENT: AtomicBool = AtomicBool::new(false);
 /// The locked embedded file streams of the last keyless open.
 static LOCKED_AT_OPEN: AtomicUsize = AtomicUsize::new(0);
 
 /// Record the two global encryption flags; every later open applies them.
-pub(crate) fn set_policy(rc4_append: bool, unencrypted_attachment: bool) {
+pub(crate) fn set_policy(rc4_append: bool, refuse_unencrypted_attachment: bool) {
     RC4_APPEND.store(rc4_append, Ordering::Relaxed);
-    UNENCRYPTED_ATTACHMENT.store(unencrypted_attachment, Ordering::Relaxed);
+    REFUSE_UNENCRYPTED_ATTACHMENT.store(refuse_unencrypted_attachment, Ordering::Relaxed);
 }
 
 /// Whether `--allow-rc4-append` was given.
@@ -33,8 +33,8 @@ pub(crate) fn open_policy(mut doc: Document) -> Document {
     if rc4_append_allowed() {
         doc.set_rc4_append(Rc4Append::Preserve);
     }
-    if UNENCRYPTED_ATTACHMENT.load(Ordering::Relaxed) {
-        doc.set_unencrypted_attachments(UnencryptedAttachments::Allow);
+    if REFUSE_UNENCRYPTED_ATTACHMENT.load(Ordering::Relaxed) {
+        doc.set_unencrypted_attachments(UnencryptedAttachments::Refuse);
     }
     doc
 }
@@ -86,8 +86,10 @@ pub(crate) fn save_lines(report: &SaveReport) -> Vec<String> {
     }
     for id in &keyless.unencrypted_attachments {
         lines.push(format!(
-            "attachment stream {} {} was written NOT encrypted \
-             (--allow-unencrypted-attachment): anyone can read it without the password",
+            "attachment stream {} {} was written NOT encrypted, because the document was \
+             opened without the password that encrypts its other attachments: anyone can \
+             read it without the password; --refuse-unencrypted-attachment refuses this \
+             instead",
             id.num, id.generation
         ));
     }
@@ -118,7 +120,7 @@ pub(crate) fn disclose_signed(path: &Path, rc4_reused: Option<usize>) {
     }
 }
 
-/// Name the flag that lifts a refused new attachment.
+/// Name the flag that refused a new attachment.
 pub(crate) fn hint_attachment_refusal(err: &pdfcer_core::edit::EditError) {
     use pdfcer_attach::verbs::AttachmentKeyRefusal;
     if let pdfcer_core::edit::EditError::AttachmentKey(AttachmentKeyRefusal::NewAttachment) = err {
@@ -135,8 +137,8 @@ pub(crate) fn hint_save_refusal(err: &WriteError) {
 
 fn hint_new_attachment() {
     eprintln!(
-        "pdfcer: hint: pass --open-password to encrypt it like the others, or \
-         --allow-unencrypted-attachment to store it without encryption"
+        "pdfcer: hint: refused because --refuse-unencrypted-attachment was given; without \
+         that flag the attachment is stored NOT encrypted and the save says so"
     );
 }
 

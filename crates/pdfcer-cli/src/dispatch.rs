@@ -30,7 +30,7 @@ pub(crate) fn run() -> ExitCode {
     }
 
     let _ = CLI_LOAD_OPTIONS.set(cli.on_malformed.to_load_options());
-    crate::locked_notice::set_policy(cli.allow_rc4_append, cli.allow_unencrypted_attachment);
+    crate::locked_notice::set_policy(cli.allow_rc4_append, cli.refuse_unencrypted_attachment);
     if let Err(code) = crate::settings::install(cli.settings.as_deref(), cli.no_settings) {
         return ExitCode::from(code);
     }
