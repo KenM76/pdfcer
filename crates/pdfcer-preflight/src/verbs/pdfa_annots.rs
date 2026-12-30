@@ -8,6 +8,7 @@
 use super::pdfa_claim::Log;
 use super::{Claims, ObjectNumbersExhausted};
 use crate::PdfaLevel;
+use pdfcer_annot::verbs::ap_opacity;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_session::apply::SessionHost;
 use pdfcer_session::kind::CommandKind;
@@ -32,6 +33,8 @@ struct Tally {
     wrapped: usize,
     picked: usize,
     unpicked: Vec<String>,
+    /// Appearance streams redrawn without their opacity group, by object.
+    looks: Vec<(ObjId, Object)>,
 }
 
 impl<H: SessionHost + ?Sized> Claims<'_, H> {
@@ -98,6 +101,9 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
                 });
             }
         }
+        for (id, look) in std::mem::take(&mut tally.looks) {
+            writes.push(self.write_of(id, look));
+        }
         self.commit_writes(CommandKind::ConvertToPdfa, writes);
         tally.report(report);
         Ok(())
@@ -112,18 +118,51 @@ impl<H: SessionHost + ?Sized> Claims<'_, H> {
         (opacity_changed || flags_changed || ap_changed).then_some(out)
     }
 
-    /// IA-3 (1b): `/CA` absent or 1.0; a translucent annotation is made
-    /// opaque (disclosed: its appearance changes).
+    /// IA-3 (1b): `/CA` absent or 1.0, and an appearance pdfcer drew at that
+    /// opacity redrawn opaque (ISO 19005-1 §6.4 forbids its transparency
+    /// group). Disclosed. An appearance stream another program drew is not
+    /// touched here: a reader never applied `/CA` over it (ISO 32000-1
+    /// Table 170).
     fn settle_opacity(&self, a: &mut Dict, t: &mut Tally) -> bool {
+        let unfaded = self.unfade_appearance(a, t);
         let ca = a
             .get(b"CA")
             .and_then(|o| self.deref(o))
             .and_then(Object::as_number);
         if ca.is_none_or(|v| v >= 1.0) {
+            t.opaque = t.opaque.saturating_add(usize::from(unfaded));
             return false;
         }
         a.insert(Name::from(b"CA"), Object::Real(1.0));
         t.opaque = t.opaque.saturating_add(1);
+        true
+    }
+
+    /// Queue the opaque form of `a`'s appearance when it is the opacity
+    /// wrapper pdfcer authors (`pdfcer_annot::verbs::ap_opacity`): the look
+    /// replaces the wrapper, and the group form it named loses its group so
+    /// no transparency group is left in the file. Whether one was found.
+    fn unfade_appearance(&self, a: &Dict, t: &mut Tally) -> bool {
+        let Some(id) = pdfcer_annot::verbs::existing_appearance_id(a) else {
+            return false;
+        };
+        if t.looks.iter().any(|(done, _)| *done == id) {
+            return true;
+        }
+        let Some(Object::Stream(ap)) = self.value(id) else {
+            return false;
+        };
+        let core = self.core();
+        let (Some(group), Some(look)) = (
+            ap_opacity::opacity_group_of(core, &ap.dict),
+            ap_opacity::opaque_look(core, ap),
+        ) else {
+            return false;
+        };
+        let mut inner = look.clone();
+        inner.dict.remove(b"Matrix");
+        t.looks.push((group.look_id, Object::Stream(inner)));
+        t.looks.push((id, Object::Stream(look)));
         true
     }
 

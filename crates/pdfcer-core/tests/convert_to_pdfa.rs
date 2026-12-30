@@ -608,6 +608,46 @@ fn a_generated_appearance_is_opaque_at_1b_and_carries_ca_at_2b() {
     }
 }
 
+/// A look pdfcer drew at its `/CA` is a transparency group: 1b, which forbids
+/// one (ISO 19005-1 6.4), gets the opaque look back; 2b keeps the group.
+#[test]
+fn an_authored_translucent_appearance_is_opaque_at_1b_and_kept_at_2b() {
+    use pdfcer_forms::annot_author::{Color, MarkupSpec};
+    for (level, translucent) in [(PdfaLevel::A1b, false), (PdfaLevel::A2b, true)] {
+        let mut s = session(build(&[], "", ""));
+        let spec = MarkupSpec::Square {
+            rect: pdfcer_model::page_tree::Rect {
+                llx: 10.0,
+                lly: 10.0,
+                urx: 60.0,
+                ury: 60.0,
+            },
+            border: Some(Color::Rgb(0.0, 0.0, 1.0)),
+            interior: None,
+            border_width: 2.0,
+            border_effect: None,
+        };
+        let options = pdfcer_core::edit::MarkupOptions {
+            opacity: Some(0.5),
+            ..Default::default()
+        };
+        s.annotations_mut()
+            .add_markup_with(0, &spec, &options)
+            .expect("authors");
+        let authored = s.to_full_bytes(&Default::default()).expect("saves").0;
+        let has = |bytes: &[u8], needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+        assert!(has(&authored, b"/Transparency"), "authored as a group");
+        s.output_mut()
+            .pdfa()
+            .convert_to_pdfa(level, &conversion().with_keep_partial(true))
+            .expect("runs");
+        let saved = s.to_full_bytes(&Default::default()).expect("saves").0;
+        assert!(has(&saved, b"/AP"), "{level:?}: the appearance is kept");
+        assert_eq!(has(&saved, b"/Transparency"), translucent, "{level:?}");
+        assert_eq!(has(&saved, b"pdfceGs1"), translucent, "{level:?}");
+    }
+}
+
 /// One attachment, `data.csv`, with only `/F`, no MIME type, no
 /// relationship and no `/AF`.
 fn attached() -> Vec<u8> {
