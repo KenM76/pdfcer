@@ -169,7 +169,7 @@ pub fn codec_working_bytes(
     data: &[u8],
     dict: &Dict,
 ) -> Option<u64> {
-    let parms = crate::codec_parms(dict, filters::filter_names(dict).ok()?.len());
+    let parms = crate::codec_parms(doc, dict, filters::filter_names(dict).ok()?.len());
     let working = match codec {
         Codec::Dct => dct::working_bytes(data)?,
         Codec::Ccitt => ccitt_working_bytes(doc, parms, dict)?,
@@ -203,7 +203,7 @@ fn flate_peak(doc: &DocumentView<'_>, dict: &Dict, input: u64) -> Option<u64> {
         .saturating_mul(bits_per_component(doc, dict)?)
         .div_ceil(8);
     let samples = row.saturating_mul(height);
-    let params = predictor::Params::from_dict(crate::codec_parms(dict, 1)).ok()?;
+    let params = predictor::Params::from_dict(crate::codec_parms(doc, dict, 1)).ok()?;
     let png = params.filter(|p| p.predictor >= 10);
     let inflated = match png {
         Some(p) => {
