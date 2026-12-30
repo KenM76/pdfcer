@@ -98,7 +98,7 @@ pub(super) fn paint_from_geometry(
 
 /// Place `baked` against the annotation's `/Rect` exactly as the bake verb
 /// writes it ([`DerivedAppearance::place`]) and paint it at the file's
-/// `/CA`, composited as one object as `paint_appearance` does.
+/// `/CA`, composited as one object (Table 170: no appearance stream).
 #[allow(clippy::too_many_arguments)] // every argument is placement input.
 fn paint_baked(
     doc: &DocumentView<'_>,

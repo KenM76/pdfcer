@@ -8,8 +8,8 @@ use std::path::Path;
 
 use pdfcer_annot::annot::AppearanceKind;
 use pdfcer_render::{
-    Diagnostics, EdgeAntialiasing, FreeTextC, MarkupWithoutAp, NeedAppearances, OverprintPreview,
-    RenderOptions, SeparationPreview, SoftProof, WidgetsWithoutAp,
+    AnnotationOpacity, Diagnostics, EdgeAntialiasing, FreeTextC, MarkupWithoutAp, NeedAppearances,
+    OverprintPreview, RenderOptions, SeparationPreview, SoftProof, WidgetsWithoutAp,
 };
 
 /// `--markup-without-ap`: what to show for a markup annotation (Ink,
@@ -23,6 +23,46 @@ pub(crate) enum MarkupWithoutApArg {
     FromGeometry,
     /// Leave it blank, as the file stores no drawing.
     Blank,
+}
+
+/// `--annotation-opacity`: whether an annotation's own opacity (`/CA`) is
+/// painted over an appearance (`/AP`) the file stores for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub(crate) enum AnnotationOpacityArg {
+    /// The stored appearance is drawn as it is, with only the transparency
+    /// it carries itself. This is what the PDF standard specifies.
+    #[default]
+    AppearanceStreamOnly,
+    /// The annotation's opacity is applied on top of the stored
+    /// appearance, so a highlight that is already see-through is faded
+    /// again.
+    OverAppearanceStream,
+}
+
+/// The flags on how markup annotations are drawn, shared by the commands
+/// that render a page.
+#[derive(Debug, Clone, Copy, Default, clap::Args)]
+pub(crate) struct MarkupArgs {
+    /// What to show for a markup annotation (Ink, Highlight, Underline,
+    /// StrikeOut, Squiggly, Square, Circle, Polygon, PolyLine, Line,
+    /// FreeText)
+    /// that has no stored appearance: `from-geometry` draws it from its
+    /// own points and colours; `blank` leaves it out. A measurement
+    /// line, a missing colour or bad geometry is always left blank, and
+    /// stderr says why. The file is not changed.
+    #[arg(long, value_enum, default_value_t)]
+    pub(crate) markup_without_ap: MarkupWithoutApArg,
+    /// Whether an annotation's own opacity is painted over the appearance
+    /// the file stores for it. `appearance-stream-only` draws the stored
+    /// appearance as it is, with the transparency it carries itself, which
+    /// is what the PDF standard specifies. `over-appearance-stream` also
+    /// applies the annotation's opacity on top, as pdfcer did before this
+    /// flag existed; a highlight that is already see-through then comes out
+    /// fainter than other readers show it. An annotation with no stored
+    /// appearance is drawn at its opacity either way. The file is not
+    /// changed.
+    #[arg(long, value_enum, default_value_t)]
+    pub(crate) annotation_opacity: AnnotationOpacityArg,
 }
 
 /// `--free-text-c`: what a FreeText's colour (`/C`) paints when the file
@@ -86,6 +126,7 @@ pub(crate) struct ViewerPreview {
     overprint: OverprintPreview,
     separation: Option<SeparationPreview>,
     markup: MarkupWithoutAp,
+    annotation_opacity: AnnotationOpacity,
     /// `None`: the settings file's `free_text_c`, already on the options.
     free_text_c: Option<FreeTextC>,
     widgets: WidgetsWithoutAp,
@@ -160,15 +201,16 @@ impl ViewerPreview {
         Ok(self)
     }
 
-    /// This preview with the no-`/AP` drawing choices applied.
-    pub(crate) fn with_no_ap(
-        mut self,
-        markup: MarkupWithoutApArg,
-        widgets: WidgetsWithoutApArg,
-    ) -> Self {
-        self.markup = match markup {
+    /// This preview with the markup flags and the no-`/AP` widget choice
+    /// applied.
+    pub(crate) fn with_no_ap(mut self, markup: MarkupArgs, widgets: WidgetsWithoutApArg) -> Self {
+        self.markup = match markup.markup_without_ap {
             MarkupWithoutApArg::FromGeometry => MarkupWithoutAp::FromGeometry,
             MarkupWithoutApArg::Blank => MarkupWithoutAp::Blank,
+        };
+        self.annotation_opacity = match markup.annotation_opacity {
+            AnnotationOpacityArg::AppearanceStreamOnly => AnnotationOpacity::AppearanceStreamOnly,
+            AnnotationOpacityArg::OverAppearanceStream => AnnotationOpacity::OverAppearanceStream,
         };
         self.widgets = match widgets {
             WidgetsWithoutApArg::Draw => WidgetsWithoutAp::Draw,
@@ -226,6 +268,7 @@ impl ViewerPreview {
             .with_overprint_preview(self.overprint)
             .with_separation_preview(self.separation)
             .with_markup_without_ap(self.markup)
+            .with_annotation_opacity(self.annotation_opacity)
             .with_widgets_without_ap(self.widgets)
             .with_need_appearances(self.need_appearances)
             .with_widget_state(self.widget_state)

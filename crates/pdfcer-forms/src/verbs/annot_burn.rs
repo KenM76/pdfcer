@@ -28,10 +28,12 @@ pub enum AnnotBurnFault {
     ObjectNumbersExhausted,
 }
 
-/// How many burns needed a transparency group and how many an `/OC` form.
+/// How many burns needed an `/OC` form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BurnTally {
-    /// Burns painted inside a transparency group to keep their `/CA`.
+    /// Always 0. An annotation's `/CA` is not applied over its appearance
+    /// stream (ISO 32000-1 Table 170: "shall not used if the annotation has
+    /// an appearance stream"), so no burn is wrapped in a transparency group.
     pub grouped: usize,
     /// Burns inside a form carrying their `/OC`.
     pub layered: usize,
@@ -43,7 +45,6 @@ pub struct BurnTally {
 pub struct AnnotBurn {
     ap: ObjId,
     cm: [f64; 6],
-    alpha: Option<f64>,
     oc: Option<ObjId>,
     has_resources: bool,
     rect: [f64; 4],
@@ -164,7 +165,6 @@ pub fn annot_burn_of(core: &SessionCore, a: &Annotation, ap: ObjId, cm: [f64; 6]
     AnnotBurn {
         ap,
         cm,
-        alpha: a.constant_alpha.filter(|v| *v < 1.0).map(|v| v.max(0.0)),
         oc: a.oc,
         has_resources: core
             .resolved(ap)
@@ -189,14 +189,13 @@ fn burn_form_dict(bbox: [f64; 4], resources: Dict) -> Dict {
     form_dict(Rect { llx, lly, urx, ury }, resources)
 }
 
-/// The form that burns one annotation with `/CA` below 1 or an `/OC`: `W`
-/// carries the `/OC` and, for alpha, paints a transparency group `G`
-/// (holding the placed appearance) at that alpha, so the appearance
-/// composites as one object as it does unflattened. Both `/BBox`es are the
-/// annotation's `/Rect` in page space.
+/// The form `W` that burns one annotation carrying an `/OC`: it holds the
+/// `/OC` and paints the placed appearance. Its `/BBox` is the annotation's
+/// `/Rect` in page space.
 fn annot_burn_wrapper(
     core: &mut SessionCore,
     burn: &AnnotBurn,
+    oc: ObjId,
     page_resources: &Dict,
     objects: &mut Vec<ObjectWrite>,
     tally: &mut BurnTally,
@@ -221,44 +220,10 @@ fn annot_burn_wrapper(
     let cm = burn.cm;
     cb.concat_matrix(cm[0], cm[1], cm[2], cm[3], cm[4], cm[5]);
     cb.invoke_xobject(&inner);
-    let (res, content) = if let Some(alpha) = burn.alpha {
-        let mut group = Dict::new();
-        group.insert(Name::from(b"S"), Object::Name(Name::from(b"Transparency")));
-        let mut gdict = burn_form_dict(burn.rect, res);
-        gdict.insert(Name::from(b"Group"), Object::Dict(group));
-        let gid = new_stream(core, gdict, &cb.into_bytes(), objects)?;
-        let mut gs = Dict::new();
-        gs.insert(Name::from(b"CA"), Object::Real(alpha));
-        gs.insert(Name::from(b"ca"), Object::Real(alpha));
-        let mut outer = Dict::new();
-        page_overlay::put_resource(
-            core,
-            &mut outer,
-            b"ExtGState",
-            b"pdfceGs1",
-            Object::Dict(gs),
-        );
-        page_overlay::put_resource(
-            core,
-            &mut outer,
-            b"XObject",
-            b"pdfceGr1",
-            Object::Reference(gid),
-        );
-        let mut ob = ContentBuilder::new();
-        ob.set_ext_gstate(b"pdfceGs1");
-        ob.invoke_xobject(b"pdfceGr1");
-        tally.grouped = tally.grouped.saturating_add(1);
-        (outer, ob.into_bytes())
-    } else {
-        (res, cb.into_bytes())
-    };
     let mut wdict = burn_form_dict(burn.rect, res);
-    if let Some(oc) = burn.oc {
-        wdict.insert(Name::from(b"OC"), Object::Reference(oc));
-        tally.layered = tally.layered.saturating_add(1);
-    }
-    new_stream(core, wdict, &content, objects)
+    wdict.insert(Name::from(b"OC"), Object::Reference(oc));
+    tally.layered = tally.layered.saturating_add(1);
+    new_stream(core, wdict, &cb.into_bytes(), objects)
 }
 
 /// Stage the content stream drawing `burns` in order on `page_id`. Returns
@@ -280,11 +245,12 @@ pub fn burn_overlay(
     let mut xobjects: XObjectNames = Vec::new();
     let mut taken: BTreeSet<Vec<u8>> = BTreeSet::new();
     for burn in burns {
-        let (target, placement) = if burn.alpha.is_none() && burn.oc.is_none() {
-            (burn.ap, Some(burn.cm))
-        } else {
-            let target = annot_burn_wrapper(core, &burn, &page_resources, objects, tally)?;
-            (target, None)
+        let (target, placement) = match burn.oc {
+            None => (burn.ap, Some(burn.cm)),
+            Some(oc) => {
+                let target = annot_burn_wrapper(core, &burn, oc, &page_resources, objects, tally)?;
+                (target, None)
+            }
         };
         let name = page_overlay::free_page_resource_name(
             core, page_id, slots, b"XObject", "pdfceAn", &taken,

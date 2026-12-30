@@ -1,35 +1,21 @@
-//! # §12.5.2 `/CA` — an annotation's constant opacity must actually apply
+//! `/CA` painted over an appearance stream, the behaviour
+//! [`AnnotationOpacity::OverAppearanceStream`] selects.
 //!
-//! Reported by the `pdfcer-gui` session (2026-08-14). `pdfcer-render` read no
-//! annotation `/CA` at all, so **every** annotation carrying one rendered
-//! solid.
-//!
-//! ## Why this was a shipped fidelity defect, not a missing feature
-//!
-//! Their framing, which is what moved it up the queue and is worth preserving:
-//!
-//! > *"pdfcer-gui is a viewer before it is an editor… the stated audience is
-//! > drawing review, where incoming markup arrives from Bluebeam and Acrobat.
-//! > Reduced-opacity markup is the house style for a shaded area or a fill over
-//! > a drawing, precisely because the drawing underneath has to stay readable.
-//! > Every one of those renders solid in pdfcer right now — which does not look
-//! > like an opacity bug, it looks like the markup **covered the drawing**, and
-//! > the drawing is the thing the operator opened the file to read."*
-//!
-//! The authoring control it also unblocks is secondary to that.
-//!
-//! ## What is asserted, and why it is differential
+//! ISO 32000-1 Table 170 says `/CA` "shall not used if the annotation has an
+//! appearance stream", so the default render ignores it there (see
+//! `annotation_opacity_over_appearance`). These tests hold the opt-in
+//! composite to its contract: lighter at lower `/CA`, opaque when absent,
+//! clamped when out of range.
 //!
 //! A red square annotation over a white page, rendered at `/CA` 1.0 and 0.5.
-//! The half-opacity render must produce **lighter** ink — compared against the
-//! opaque render rather than against expected pixel values, because the exact
-//! composite depends on the blend and the point is the *relationship*.
+//! The half-opacity render must produce lighter ink, compared against the
+//! opaque render rather than against expected pixel values.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
-use pdfcer_render::render_page;
+use pdfcer_render::{AnnotationOpacity, RenderOptions, render_page_with};
 
 /// A one-page document with a single `/Square` annotation whose `/AP` fills
 /// the whole `/Rect` red, and whose `/CA` is `ca` (omitted when `None`).
@@ -74,7 +60,9 @@ fn doc_with_square(ca: Option<f64>) -> Document {
 /// that moves monotonically with opacity.
 fn mean_green(doc: &Document) -> f64 {
     let pages = page_tree::pages(doc).expect("page tree");
-    let out = render_page(doc, &pages[0], 1.0).expect("rasterises");
+    let options =
+        RenderOptions::default().with_annotation_opacity(AnnotationOpacity::OverAppearanceStream);
+    let out = render_page_with(doc, &pages[0], 1.0, &options).expect("rasterises");
     let data = out.pixmap.data();
     let total: u64 = data
         .as_chunks::<4>()

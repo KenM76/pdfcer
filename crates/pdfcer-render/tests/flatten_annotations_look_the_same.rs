@@ -1,5 +1,5 @@
 //! `flatten_annotations` must not change what the page looks like: the
-//! burned appearance, its `/CA` group and its `/OC` wrapper render as the
+//! burned appearance and its `/OC` wrapper render as the
 //! annotation did (rule 4's screenshot test, made a pixel comparison).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

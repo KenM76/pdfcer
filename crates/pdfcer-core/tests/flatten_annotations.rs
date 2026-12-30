@@ -47,7 +47,7 @@ fn stream(extra: &str, content: &str) -> String {
 ///  5 Square, /Popup 6, /StructParent 1, unprinted (/F 0)  -> burned
 ///  6 its Popup                                              -> removed with 5
 ///  7 Text reply to 5, no /AP                                -> skipped, un-linked
-///  8 Square /CA 0.5                                         -> burned, grouped
+///  8 Square /CA 0.5                                         -> burned as its /AP draws
 ///  9 Square /OC 16                                          -> burned, layered
 /// 10 Link                                                   -> skipped
 /// 11 Square Hidden                                          -> skipped
@@ -115,7 +115,7 @@ fn every_burnable_annotation_is_burned_and_the_rest_are_reported() {
         .expect("flatten");
     assert!(out.changed);
     assert_eq!(out.flattened, 3, "5, 8 and 9");
-    assert_eq!(out.grouped, 1);
+    assert_eq!(out.grouped, 0, "/CA is not applied over an /AP (Table 170)");
     assert_eq!(out.layered, 1);
     assert_eq!(out.popups_removed, 1);
     assert_eq!(out.replies_unlinked, 1);
@@ -180,56 +180,37 @@ fn the_burn_is_appended_as_one_content_stream_and_the_original_is_untouched() {
     );
 }
 
+/// ISO 32000-1 Table 170: `/CA` "shall not used if the annotation has an
+/// appearance stream", so the burn invokes the `/AP` stream itself, with no
+/// group or `ExtGState` adding the annotation's alpha.
 #[test]
-fn a_ca_annotation_is_burned_inside_a_transparency_group_at_that_alpha() {
+fn a_ca_annotation_is_burned_as_its_appearance_stream_alone() {
     let mut s = session(0);
-    s.annotations_mut()
+    let out = s
+        .annotations_mut()
         .flatten_annotations(0, Some(&[id(8)]))
         .unwrap();
+    assert_eq!(out.grouped, 0);
     let g = s.graph();
     let slots = s.revision().page_slots().unwrap();
     let page = g.resolved(slots[0].id).as_dict().cloned().unwrap();
     let res = page
         .get(b"Resources".as_slice())
-        .map(|o| g.resolve(o).clone());
+        .map(|o| g.resolve(o).clone())
+        .and_then(|o| o.as_dict().cloned())
+        .expect("page has resources");
     let xobjs = res
-        .as_ref()
-        .and_then(Object::as_dict)
-        .and_then(|r| r.get(b"XObject".as_slice()))
+        .get(b"XObject".as_slice())
         .map(|o| g.resolve(o).clone())
         .and_then(|o| o.as_dict().cloned())
         .expect("page has an XObject resource");
-    let (_, Object::Reference(wrapper)) = xobjs.iter().next().unwrap() else {
-        panic!()
-    };
-    let w = g.resolved(*wrapper).as_dict().cloned().unwrap();
-    let wres = w
-        .get(b"Resources".as_slice())
-        .and_then(Object::as_dict)
-        .unwrap();
-    let gs = wres
-        .get(b"ExtGState".as_slice())
-        .and_then(Object::as_dict)
-        .and_then(|d| d.get(b"pdfceGs1".as_slice()))
-        .and_then(Object::as_dict)
-        .unwrap();
+    let burned: Vec<&Object> = xobjs.iter().map(|(_, v)| v).collect();
     assert_eq!(
-        gs.get(b"CA".as_slice()).and_then(Object::as_number),
-        Some(0.5)
+        burned,
+        [&Object::Reference(id(14))],
+        "the /AP stream, unwrapped"
     );
-    assert_eq!(
-        gs.get(b"ca".as_slice()).and_then(Object::as_number),
-        Some(0.5)
-    );
-    let Some(Object::Reference(group)) = wres
-        .get(b"XObject".as_slice())
-        .and_then(Object::as_dict)
-        .and_then(|d| d.get(b"pdfceGr1".as_slice()))
-    else {
-        panic!()
-    };
-    let gd = g.resolved(*group).as_dict().cloned().unwrap();
-    assert!(gd.get(b"Group".as_slice()).is_some());
+    assert!(res.get(b"ExtGState".as_slice()).is_none());
 }
 
 #[test]

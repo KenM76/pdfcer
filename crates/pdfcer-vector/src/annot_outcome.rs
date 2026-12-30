@@ -595,7 +595,8 @@ pub struct AnnotFlattenOutcome {
     pub changed: bool,
     /// Annotations burned into the page and removed.
     pub flattened: usize,
-    /// Of those, burned inside a transparency group to keep their `/CA`.
+    /// Always 0: `/CA` is not applied over an appearance stream (ISO 32000-1
+    /// Table 170), so no burn is wrapped in a transparency group.
     pub grouped: usize,
     /// Of those, burned inside a form carrying their `/OC`, so they stay on
     /// their layer.

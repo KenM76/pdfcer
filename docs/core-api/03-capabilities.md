@@ -1901,6 +1901,24 @@ disclosures, each named in the annotation's note:
 
 Declined: rich text with no plain `/Contents`; a missing or unreadable `/DA`.
 
+**Annotation `/CA` over a stored `/AP` (`Pass 984.0`).** ISO 32000-1 Table
+170, `CA`: *"The specified value shall not used if the annotation has an
+appearance stream; in that case, the appearance stream shall specify any
+transparency."* ISO 32000-2 §12.5.2 (as corrected): a reader "shall ignore the
+values of the ... CA, ca ... keys" when rendering the appearance dictionary.
+So an annotation WITH `/AP /N` is painted with the stream's own transparency
+only, on every route (page, region, print, thumbnail, the display-list
+recorder behind SVG/EMF/GPU export) and in `flatten_annotations`. An
+annotation WITHOUT one, drawn from geometry or as a named icon, is painted
+at its `/CA` exactly as before, under both modes.
+
+| item | contract |
+|---|---|
+| `pdfcer_render::AnnotationOpacity` | re-export of `pdfcer_annot::options::AnnotationOpacity`; `#[non_exhaustive]` enum, `Copy + Eq + Hash + Default`. `AppearanceStreamOnly` (default, the standard's rule) or `OverAppearanceStream` (the annotation's `/CA` is also composited over its `/AP`, as one object; what pdfcer drew before this option existed). `over_appearance_stream(self, ca: Option<f64>) -> f64` = the alpha to composite an `/AP` at: 1.0 under the default, `ca` (absent = 1.0) under the option. |
+| `RenderOptions::with_annotation_opacity(mode)` | `const fn`, `#[must_use]`, carried into `RenderPolicy::annotation_opacity` (pub fields of the same name on both). No settings-file key. CLI `--annotation-opacity appearance-stream-only` or `over-appearance-stream` on `render-page` and `export-image`. |
+| not read | the annotation dictionary's `/ca` and `/BM` are not read by render under either mode. (32000-2 §12.5.5 as published says the appearance is composited using the annotation's `BM`, `ca` and `CA`, contradicting §12.5.2; the conflict is open upstream, and pdfcer follows §12.5.2 and 32000-1.) |
+| consequence for a shell | a file whose annotation has `/CA` < 1 and an opaque `/AP` now renders OPAQUE by default, as other readers show it. That includes annotations pdfcer's own opacity verbs wrote (`/CA` on the dictionary, the `/AP` left opaque); offer `OverAppearanceStream` where the previous look is wanted. `bake_missing_appearances` (02) draws `/CA` into the stream it writes, so a baked annotation keeps its opacity under the default; under `OverAppearanceStream` that one is faded twice. |
+
 **The derivation is core's (`Pass 646.23`)**, shared by render and the opt-in
 bake verb (`annotations_mut().bake_missing_appearances`, 02), so the two cannot
 drift:
@@ -4849,7 +4867,7 @@ builders**): `fonts: FontEnvironment`, `annotations: bool`
 `with_annotations`, `with_annotation_scope`, `with_print_intent`, `with_cmyk_intent`
 , `with_cancel`, `with_mask_resample`, `with_image_minify`, `with_image_magnify`
 , `with_cmyk_jpeg_polarity`, `with_decode_limits` and `with_image_texel_dpi` (**§7.3e**), `with_layers`,
-`with_view_magnification`, `with_missing_as`,
+`with_view_magnification`, `with_missing_as`, `with_annotation_opacity`,
 `with_max_cmyk_buffer_bytes` (`Pass 132.0` — see **§7.3a**, which is the one
 knob whose value you should COMPUTE rather than pick), `with_ink_probe`
 (`Pass 174.0` — see **§7.3b**; it is the only one of these that ANSWERS a

@@ -23,6 +23,7 @@ pub use augment::InstalledFaceAugmenter;
 /// Installed faces for the replacement-face ladder (decision 178).
 mod cjk;
 pub use cjk::{CidCollection, CjkFace, CjkLoader};
+mod annotation_knobs;
 mod face_catalog;
 mod raster_knobs;
 pub use raster_knobs::{EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay};
@@ -895,6 +896,9 @@ pub struct RenderOptions {
     /// What a `/FreeText`'s `/C` colours when one with no `/AP` and no `/IC`
     /// is drawn: the fill (Acrobat's reading, the default) or the border.
     pub free_text_c: crate::FreeTextC,
+    /// Whether an annotation's `/CA` is applied over its appearance stream.
+    /// Default [`crate::AnnotationOpacity::AppearanceStreamOnly`].
+    pub annotation_opacity: crate::AnnotationOpacity,
     /// Whether overprinting marks are composited as overprints. Default
     /// [`OverprintPreview::Simulate`](crate::OverprintPreview::Simulate).
     pub overprint_preview: crate::OverprintPreview,
@@ -1155,6 +1159,8 @@ pub struct RenderPolicy<'a> {
     pub markup_without_ap: crate::MarkupWithoutAp,
     /// See [`RenderOptions::free_text_c`].
     pub free_text_c: crate::FreeTextC,
+    /// See [`RenderOptions::annotation_opacity`].
+    pub annotation_opacity: crate::AnnotationOpacity,
 }
 
 impl Default for RenderOptions {
@@ -1221,8 +1227,7 @@ impl Default for RenderOptions {
             // document asks", which is the only correct default for a
             // caller that has no operator behind it.
             layers: None,
-            // See the field docs: the print-correct answer is the safe
-            // default, and a viewer opts in.
+            // Print-correct by default; a viewer opts in (see the field docs).
             view_magnification: None,
             // Nobody asked, so nothing is sampled. A probe is a question
             // the operator puts, never a cost every render pays.
@@ -1237,6 +1242,7 @@ impl Default for RenderOptions {
             appearance_states: Vec::new(),
             markup_without_ap: crate::MarkupWithoutAp::FromGeometry,
             free_text_c: crate::FreeTextC::Fill,
+            annotation_opacity: crate::AnnotationOpacity::AppearanceStreamOnly,
             overprint_preview: crate::OverprintPreview::Simulate,
             separation_preview: None,
             collapse: Collapse::Colour,
@@ -1631,11 +1637,6 @@ impl RenderOptions {
         self
     }
 
-    pub fn with_missing_as(mut self, policy: MissingAppearanceState) -> Self {
-        self.missing_as = policy;
-        self
-    }
-
     /// Set what the finished page is composited onto (`Pass 248.0`),
     /// returning `self` for chaining. See [`PageBackdrop`].
     ///
@@ -1747,22 +1748,6 @@ impl RenderOptions {
         self
     }
 
-    /// Set how a markup annotation with no `/AP` is painted, returning
-    /// `self` for chaining. See [`RenderOptions::markup_without_ap`].
-    #[must_use]
-    pub const fn with_markup_without_ap(mut self, mode: crate::MarkupWithoutAp) -> Self {
-        self.markup_without_ap = mode;
-        self
-    }
-
-    /// Set what a no-`/AP` `/FreeText`'s `/C` colours, returning `self` for
-    /// chaining. See [`RenderOptions::free_text_c`].
-    #[must_use]
-    pub const fn with_free_text_c(mut self, mode: crate::FreeTextC) -> Self {
-        self.free_text_c = mode;
-        self
-    }
-
     /// Set whether overprint is simulated, returning `self` for chaining.
     #[must_use]
     pub const fn with_overprint_preview(mut self, preview: crate::OverprintPreview) -> Self {
@@ -1827,6 +1812,7 @@ impl RenderOptions {
             appearance_states: self.appearance_states.as_slice(),
             markup_without_ap: self.markup_without_ap,
             free_text_c: self.free_text_c,
+            annotation_opacity: self.annotation_opacity,
         }
     }
 
@@ -1901,6 +1887,7 @@ mod render_policy_tests {
             )])
             .with_markup_without_ap(crate::MarkupWithoutAp::Blank)
             .with_free_text_c(crate::FreeTextC::Border)
+            .with_annotation_opacity(crate::AnnotationOpacity::OverAppearanceStream)
             .with_preserve_calibrated_cmyk(true)
             .with_image_texel_dpi(Some(150.0));
         assert_eq!(
@@ -1974,6 +1961,7 @@ mod render_policy_tests {
                 markup_without_ap: crate::MarkupWithoutAp::Blank,
                 // NOT the default (`Fill`).
                 free_text_c: crate::FreeTextC::Border,
+                annotation_opacity: crate::AnnotationOpacity::OverAppearanceStream,
                 print_intent: false,
             }
         );

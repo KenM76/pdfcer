@@ -16,10 +16,11 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
     /// Each annotation's normal appearance (§12.5.5) is invoked from a new
     /// content stream appended to the page, placed by the same §12.5.5
     /// algorithm render uses, in `/Annots` order. The original content
-    /// streams are not rewritten. An annotation with `/CA` below 1 is burned
-    /// inside a transparency group (§11.6.6) painted at that alpha, which is
-    /// how the annotation itself composites; one with `/OC` is burned inside
-    /// a form carrying that `/OC` (§8.11.3.3), so it stays on its layer.
+    /// streams are not rewritten. The annotation's `/CA` is not applied: with
+    /// an appearance stream "the appearance stream shall specify any
+    /// transparency" (ISO 32000-1 Table 170), as the default render draws
+    /// it. One with `/OC` is burned inside a form carrying that `/OC`
+    /// (§8.11.3.3), so it stays on its layer.
     ///
     /// The annotation dictionaries are deleted, with the pop-up each names;
     /// their appearance streams stay as page resources. Replies whose `/IRT`

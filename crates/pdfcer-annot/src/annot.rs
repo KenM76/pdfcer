@@ -247,13 +247,13 @@ pub struct Annotation {
     /// difference. The *render* default is 1.0; the *model* keeps what the
     /// document said.
     ///
-    /// # It applies to the annotation AS COMPOSITED, not inside its appearance
+    /// # It is not applied over an appearance stream
     ///
-    /// §12.5.2: the value is the constant opacity used when painting the
-    /// annotation onto the page. An appearance stream that also sets `/ca` in
-    /// its own `ExtGState` therefore **compounds** with this — 0.5 twice reads
-    /// as 0.25. That is why pdfcer's markup writer sets `/CA` alone and leaves
-    /// the appearance's graphics state at 1.0.
+    /// ISO 32000-1 Table 170: "The specified value shall not used if the
+    /// annotation has an appearance stream ...; in that case, the appearance
+    /// stream shall specify any transparency." A reader draws with it only
+    /// when it generates the look itself; see
+    /// [`crate::options::AnnotationOpacity`] for the opt-in other reading.
     pub constant_alpha: Option<f64>,
     /// `/C` — the annotation's colour, as the **raw component array**
     /// (§12.5.2, Table 164).

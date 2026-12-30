@@ -7,7 +7,7 @@ use pdfcer_forms::annot_author::{
     self, DERIVED_SUBTYPES, DerivedAppearance, FreeTextC, rect_array,
 };
 use pdfcer_model::crypto::PermissionBit;
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::{self, Rect};
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
@@ -59,12 +59,20 @@ struct Candidate {
     subtype: String,
     rect: Option<Rect>,
     locked: bool,
+    /// `/CA` when below 1: the opacity the look is painted at unbaked.
+    alpha: Option<f64>,
     dict: Dict,
 }
 
 /// `AnnotationsMut::bake_missing_appearances`: write the look pdfcer draws for
 /// each `/AP`-less markup annotation as its `/AP /N`, one undo entry; nothing
 /// to bake commits nothing.
+///
+/// A `/CA` below 1 is drawn into the stream, as an isolated transparency
+/// group painted at that opacity, because a reader does not apply `/CA`
+/// over an appearance stream (ISO 32000-1 Table 170: "if the compliant
+/// viewer regenerates the annotation's appearance stream, it may incorporate
+/// the CA value into the stream's content"). The `/CA` key is kept.
 ///
 /// # Errors
 ///
@@ -76,6 +84,28 @@ pub fn bake_missing_appearances<H: SessionHost + ?Sized>(
     host: &mut H,
     free_text_c: FreeTextC,
 ) -> Result<BakeAppearancesOutcome, AnnotEditError> {
+    bake(host, free_text_c, true)
+}
+
+/// [`bake_missing_appearances`] with every look written opaque, whatever the
+/// annotation's `/CA`: for a target that forbids transparency (PDF/A-1,
+/// ISO 19005-1 §6.4), whose caller also sets `/CA` to 1.
+///
+/// # Errors
+///
+/// Those of [`bake_missing_appearances`].
+pub fn bake_missing_appearances_opaque<H: SessionHost + ?Sized>(
+    host: &mut H,
+    free_text_c: FreeTextC,
+) -> Result<BakeAppearancesOutcome, AnnotEditError> {
+    bake(host, free_text_c, false)
+}
+
+fn bake<H: SessionHost + ?Sized>(
+    host: &mut H,
+    free_text_c: FreeTextC,
+    at_ca: bool,
+) -> Result<BakeAppearancesOutcome, AnnotEditError> {
     let core = host.core();
     if encryption_forbids(&core.base, &[PermissionBit::Annotate]) {
         return Err(AnnotEditError::DocumentEncrypted);
@@ -83,7 +113,8 @@ pub fn bake_missing_appearances<H: SessionHost + ?Sized>(
     check_certification_for_annotation(core)?;
     let mut outcome = BakeAppearancesOutcome::default();
     let mut derived = Vec::new();
-    for c in bake_candidates(core)? {
+    for mut c in bake_candidates(core)? {
+        c.alpha = c.alpha.filter(|_| at_ca);
         let skip = |reason: String| SkippedAppearance {
             annot_id: c.id,
             subtype: c.subtype.clone(),
@@ -145,11 +176,47 @@ fn bake_candidates(core: &SessionCore) -> Result<Vec<Candidate>, AnnotEditError>
                 subtype,
                 rect: annot.rect,
                 locked: annot.flags.locked(),
+                alpha: annot.constant_alpha.filter(|a| *a < 1.0),
                 dict: dict.clone(),
             });
         }
     }
     Ok(out)
+}
+
+/// The form that paints the look `(dict, content)` at `alpha` as one object:
+/// the look becomes an isolated transparency group (§11.6.6) staged into
+/// `objects`, and the returned form keeps the look's `/BBox` and `/Matrix`
+/// and paints that group under an `ExtGState` `/CA` and `/ca` of `alpha`.
+fn at_opacity(
+    core: &mut SessionCore,
+    dict: Dict,
+    content: &[u8],
+    alpha: f64,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(Dict, Vec<u8>), AnnotEditError> {
+    let mut outer = dict.clone();
+    let mut inner = dict;
+    inner.remove(b"Matrix");
+    let mut group = Dict::new();
+    group.insert(Name::from(b"S"), Object::Name(Name::from(b"Transparency")));
+    group.insert(Name::from(b"I"), Object::Boolean(true));
+    inner.insert(Name::from(b"Group"), Object::Dict(group));
+    let inner_id = core
+        .new_stream(inner, content, objects)
+        .ok_or(AnnotEditError::ObjectNumbersExhausted)?;
+    let mut gs = Dict::new();
+    gs.insert(Name::from(b"CA"), Object::Real(alpha));
+    gs.insert(Name::from(b"ca"), Object::Real(alpha));
+    let mut states = Dict::new();
+    states.insert(Name::from(b"pdfceGs1"), Object::Dict(gs));
+    let mut forms = Dict::new();
+    forms.insert(Name::from(b"pdfceGr1"), Object::Reference(inner_id));
+    let mut resources = Dict::new();
+    resources.insert(Name::from(b"ExtGState"), Object::Dict(states));
+    resources.insert(Name::from(b"XObject"), Object::Dict(forms));
+    outer.insert(Name::from(b"Resources"), Object::Dict(resources));
+    Ok((outer, b"/pdfceGs1 gs /pdfceGr1 Do".to_vec()))
 }
 
 /// Stage the `/AP /N` stream and the annotation's new dictionary.
@@ -160,24 +227,13 @@ fn bake_one(
     objects: &mut Vec<ObjectWrite>,
 ) -> Result<BakedAppearance, AnnotEditError> {
     let placed = look.place(c.rect);
-    let number = core
-        .alloc_number()
+    let (ap_dict, ap_content) = match c.alpha {
+        Some(alpha) => at_opacity(core, placed.ap_dict, &look.ap_content, alpha, objects)?,
+        None => (placed.ap_dict, look.ap_content),
+    };
+    let ap_id = core
+        .new_stream(ap_dict, &ap_content, objects)
         .ok_or(AnnotEditError::ObjectNumbersExhausted)?;
-    let ap_id = ObjId::new(number, 0);
-    let mut ap_dict = placed.ap_dict;
-    ap_dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(look.ap_content.len()).unwrap_or(i64::MAX)),
-    );
-    let data_span = core.stage_bytes(&look.ap_content);
-    objects.push(ObjectWrite {
-        id: ap_id,
-        before: None,
-        after: Some(Object::Stream(Stream {
-            dict: ap_dict,
-            data_span,
-        })),
-    });
     let mut updated = c.dict;
     if placed.rect_changed {
         updated.insert(Name::from(b"Rect"), rect_array(placed.rect));

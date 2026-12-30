@@ -1506,7 +1506,7 @@ pub(crate) fn run() -> ExitCode {
             soft_proof,
             simulate_paper,
             simulate_black_ink,
-            markup_without_ap,
+            markup,
             free_text_c,
             widgets_without_ap,
             need_appearances,
@@ -1545,7 +1545,7 @@ pub(crate) fn run() -> ExitCode {
                 Ok(preview) => preview,
                 Err(code) => return ExitCode::from(code),
             }
-            .with_no_ap(markup_without_ap, widgets_without_ap)
+            .with_no_ap(markup, widgets_without_ap)
             .with_need_appearances(need_appearances)
             .with_widget_state(widget_state)
             .with_free_text_c(free_text_c)
@@ -1592,7 +1592,7 @@ pub(crate) fn run() -> ExitCode {
             soft_proof,
             simulate_paper,
             simulate_black_ink,
-            markup_without_ap,
+            markup,
             free_text_c,
             widgets_without_ap,
             need_appearances,
@@ -1644,7 +1644,7 @@ pub(crate) fn run() -> ExitCode {
                 Ok(preview) => preview,
                 Err(code) => return ExitCode::from(code),
             }
-            .with_no_ap(markup_without_ap, widgets_without_ap)
+            .with_no_ap(markup, widgets_without_ap)
             .with_need_appearances(need_appearances)
             .with_widget_state(widget_state)
             .with_free_text_c(free_text_c)

@@ -486,8 +486,8 @@ pub struct WidgetEditOutcome {
     /// because the widget no longer looks the way its producer drew it.
     pub foreign_appearance_replaced: bool,
     /// Set when the edit left the widget translucent (`/CA` below 1): a
-    /// strict PDF 2.0 reader may ignore `/CA` when it draws the appearance
-    /// stream, so the field can look opaque elsewhere. pdfcer applies it.
+    /// reader following the standard ignores `/CA` when it draws the
+    /// appearance stream, as pdfcer's default render does.
     pub opacity_disclosure: Option<String>,
 }
 

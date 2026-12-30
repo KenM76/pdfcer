@@ -271,7 +271,7 @@ fn write_widget_opacity(updated: &mut Dict, opacity: Option<Option<f64>>) -> Opt
         Some(v) => {
             updated.insert(Name::from(b"CA"), Object::Real(v));
             (v < 1.0).then(|| {
-                "a strict PDF 2.0 reader may ignore a widget's /CA when it draws the appearance stream, so this field can look opaque there; pdfcer applies it"
+                "a reader following the standard ignores a widget's /CA when it draws the appearance stream, so this field looks opaque there and in pdfcer's default render; pdfcer applies it only when asked to paint annotation opacity over appearance streams"
                     .to_owned()
             })
         }

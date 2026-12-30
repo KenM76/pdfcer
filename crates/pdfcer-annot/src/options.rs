@@ -173,3 +173,43 @@ impl FreeTextC {
         }
     }
 }
+
+/// Whether an annotation's `/CA` is applied over its own appearance stream.
+///
+/// ISO 32000-1 §12.5.6.2 Table 170, `CA`: "The specified value shall not
+/// used if the annotation has an appearance stream (see 12.5.5, "Appearance
+/// Streams"); in that case, the appearance stream shall specify any
+/// transparency." ISO 32000-2 §12.5.2 (as corrected by errata) agrees:
+/// "When rendering the appearance dictionary, a PDF reader shall ignore the
+/// values of the C, IC, Border, BS, BE, CA, ca, H, DA, Q, DS, LE, LL, LLE,
+/// MK, and Sy keys." ISO 32000-2 §12.5.5 nonetheless composites the
+/// appearance "using the values of the BM, ca and CA entries in the
+/// annotation dictionary", and readers differ, so both readings are offered.
+///
+/// An annotation with no appearance stream, whose look pdfcer draws itself,
+/// is painted at its `/CA` under either variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum AnnotationOpacity {
+    /// The appearance stream alone specifies transparency; `/CA` is not
+    /// applied over it (Table 170, §12.5.2). The default.
+    #[default]
+    AppearanceStreamOnly,
+    /// `/CA` is also applied to the appearance stream, composited as one
+    /// object (the ISO 32000-2 §12.5.5 reading). A stream that already
+    /// carries the same opacity comes out fainter by that factor again.
+    OverAppearanceStream,
+}
+
+impl AnnotationOpacity {
+    /// The opacity to composite an existing appearance stream at, given the
+    /// annotation's `/CA` (`None` when absent). `1.0` means "paint the
+    /// stream as it is".
+    #[must_use]
+    pub fn over_appearance_stream(self, ca: Option<f64>) -> f64 {
+        match self {
+            Self::AppearanceStreamOnly => 1.0,
+            Self::OverAppearanceStream => ca.unwrap_or(1.0),
+        }
+    }
+}

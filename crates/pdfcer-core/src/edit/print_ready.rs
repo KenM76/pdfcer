@@ -91,7 +91,7 @@ impl super::Output<'_> {
     /// By ISO 32000-1 §12.5.3 Table 165, an annotation prints when Hidden is
     /// clear and Print is set, whatever NoView says, unless Invisible applies
     /// to its non-standard type. Those burn in `/Annots` order over the page
-    /// content, keeping `/CA` and `/OC`. That covers every type, including a
+    /// content, keeping `/OC` (not `/CA`: Table 170). That covers every type, including a
     /// 3D poster, form fields, media, and locked or action-carrying
     /// annotations. A markup annotation or form field with no look gets the
     /// one pdfcer would draw (`free_text_c` as for

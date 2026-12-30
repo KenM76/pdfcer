@@ -87,9 +87,9 @@ impl From<VarTextError> for MarkupStyleError {
     }
 }
 
-/// Write `/CA` (or remove it) from a style edit; `/CA` composites the whole
-/// appearance onto the page, so it is a dictionary key and not part of the
-/// re-bake.
+/// Write `/CA` (or remove it) from a style edit. It is a dictionary key and
+/// not part of the re-bake, so a reader draws the stored appearance without
+/// it (ISO 32000-1 Table 170).
 fn write_opacity(updated: &mut Dict, opacity: Option<&StyleEdit<f64>>, clamp: bool) {
     match opacity {
         Some(StyleEdit::Set(alpha)) => {

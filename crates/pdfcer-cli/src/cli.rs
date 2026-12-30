@@ -6128,15 +6128,8 @@ pub(crate) enum Command {
         /// it, without black point compensation.
         #[arg(long, requires = "soft_proof")]
         simulate_black_ink: bool,
-        /// What to show for a markup annotation (Ink, Highlight, Underline,
-        /// StrikeOut, Squiggly, Square, Circle, Polygon, PolyLine, Line,
-        /// FreeText)
-        /// that has no stored appearance: `from-geometry` draws it from its
-        /// own points and colours; `blank` leaves it out. A measurement
-        /// line, a missing colour or bad geometry is always left blank, and
-        /// stderr says why. The file is not changed.
-        #[arg(long, value_enum, default_value_t)]
-        markup_without_ap: crate::viewer_preview::MarkupWithoutApArg,
+        #[command(flatten)]
+        markup: crate::viewer_preview::MarkupArgs,
         /// What a text box's colour paints when it has no stored appearance
         /// and no interior colour: fill (as Acrobat reads it) fills the box;
         /// border draws the outline, as pdfcer writes its own text boxes.
@@ -6429,15 +6422,8 @@ pub(crate) enum Command {
         /// it, without black point compensation.
         #[arg(long, requires = "soft_proof")]
         simulate_black_ink: bool,
-        /// What to show for a markup annotation (Ink, Highlight, Underline,
-        /// StrikeOut, Squiggly, Square, Circle, Polygon, PolyLine, Line,
-        /// FreeText)
-        /// that has no stored appearance: `from-geometry` draws it from its
-        /// own points and colours; `blank` leaves it out. A measurement
-        /// line, a missing colour or bad geometry is always left blank, and
-        /// stderr says why. The file is not changed.
-        #[arg(long, value_enum, default_value_t)]
-        markup_without_ap: crate::viewer_preview::MarkupWithoutApArg,
+        #[command(flatten)]
+        markup: crate::viewer_preview::MarkupArgs,
         /// What a text box's colour paints when it has no stored appearance
         /// and no interior colour: fill (as Acrobat reads it) fills the box;
         /// border draws the outline, as pdfcer writes its own text boxes.
@@ -13657,8 +13643,10 @@ pub(crate) enum Command {
     /// `flatten-fields`; links, redaction marks, file attachments, media,
     /// locked, hidden and action-running annotations are never burned.
     ///
-    /// Each burn paints the annotation's appearance as it is shown: its
-    /// opacity and its layer are kept. Its pop-up note is removed with it,
+    /// Each burn paints the annotation's stored appearance, with whatever
+    /// transparency that appearance has, on the annotation's layer. An
+    /// opacity set on the annotation itself is not added, as in a default
+    /// render-page. Its pop-up note is removed with it,
     /// and replies to it are un-linked. An incremental save keeps the
     /// annotations in the previous revision.
     ///

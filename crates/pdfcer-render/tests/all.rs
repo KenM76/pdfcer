@@ -8,6 +8,7 @@ mod ambiguity_settings_reach_the_pixels;
 mod annot_author_paint;
 mod annotation_constant_alpha;
 mod annotation_fixed_placement;
+mod annotation_opacity_over_appearance;
 mod appearance_placement;
 mod augment_request_from_a_shell;
 mod bake_appearances;

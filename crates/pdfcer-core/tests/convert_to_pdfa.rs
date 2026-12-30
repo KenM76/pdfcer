@@ -582,6 +582,32 @@ fn a_missing_markup_appearance_is_generated_and_disclosed() {
     );
 }
 
+/// A translucent markup with no appearance: the generated one carries the
+/// `/CA` where transparency is allowed, and is opaque at 1b, which forbids it.
+#[test]
+fn a_generated_appearance_is_opaque_at_1b_and_carries_ca_at_2b() {
+    for (level, translucent) in [(PdfaLevel::A1b, false), (PdfaLevel::A2b, true)] {
+        let pdf = build(
+            &[(
+                5,
+                "<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /F 4 /C [1 0 0] \
+                 /Border [0 0 2] /CA 0.5 >>",
+            )],
+            "",
+            "/Annots [5 0 R]",
+        );
+        let mut s = session(pdf);
+        s.output_mut()
+            .pdfa()
+            .convert_to_pdfa(level, &conversion().with_keep_partial(true))
+            .expect("runs");
+        let saved = s.to_full_bytes(&Default::default()).expect("saves").0;
+        let has = |needle: &[u8]| saved.windows(needle.len()).any(|w| w == needle);
+        assert!(has(b"/AP"), "{level:?}: an appearance was generated");
+        assert_eq!(has(b"/Transparency"), translucent, "{level:?}");
+    }
+}
+
 /// One attachment, `data.csv`, with only `/F`, no MIME type, no
 /// relationship and no `/AF`.
 fn attached() -> Vec<u8> {

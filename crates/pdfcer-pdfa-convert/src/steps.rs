@@ -4,13 +4,16 @@
 
 use crate::{PdfaConversion, PdfaConversionReport, PdfaHost};
 use pdfcer_edit_error::EditError;
+use pdfcer_forms::annot_author::FreeTextC;
 use pdfcer_forms::verbs::RegenOutcome;
 use pdfcer_model::object::ObjId;
 use pdfcer_preflight::verbs::pdfa_defaults::{FAMILIES, Family};
 use pdfcer_preflight::{PdfaIntent, PdfaLevel, annotation_subtype_permitted};
 use pdfcer_prepress::{ColourConversion, ColourConverter, ColourDestination, ConvertScope};
 use pdfcer_vector::annot_outcome::AnnotFlattenOutcome;
-use pdfcer_vector::verbs::bake_appearances::BakeAppearancesOutcome;
+use pdfcer_vector::verbs::bake_appearances::{
+    BakeAppearancesOutcome, bake_missing_appearances_opaque,
+};
 
 /// One annotation of a page: its object number when it is an indirect
 /// object, and its `/Subtype`.
@@ -86,12 +89,19 @@ pub(crate) fn convert_pdfa_colours<H: PdfaHost>(
     Ok(())
 }
 
-/// Generate the missing annotation appearances, disclosed as inferred.
+/// Generate the missing annotation appearances, disclosed as inferred. At
+/// part 1 each is opaque: transparency is forbidden there and the `/CA` it
+/// would carry is set to 1 by the annotation step.
 pub(crate) fn bake_pdfa_appearances<H: PdfaHost>(
     host: &mut H,
+    level: PdfaLevel,
     report: &mut PdfaConversionReport,
 ) -> Result<(), EditError> {
-    let outcome: BakeAppearancesOutcome = host.bake_missing_appearances()?;
+    let outcome: BakeAppearancesOutcome = if level.part() == 1 {
+        bake_missing_appearances_opaque(host, FreeTextC::default())?
+    } else {
+        host.bake_missing_appearances()?
+    };
     if outcome.baked.is_empty() {
         return Ok(());
     }

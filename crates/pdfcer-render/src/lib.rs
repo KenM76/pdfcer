@@ -274,6 +274,7 @@ pub use annot::{
     AnnotationClass, AnnotationScope, FieldHighlight, FreeTextC, MarkupWithoutAp, NeedAppearances,
     WidgetsWithoutAp,
 };
+pub use pdfcer_annot::options::AnnotationOpacity;
 // The §8.6 colour-space model and its disclosures. `ColorDiagnostics` is a
 // field of `Diagnostics`, which is already re-exported here, so a shell
 // reading `diagnostics.color.tint_transform_not_applied` must be able to

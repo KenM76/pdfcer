@@ -2457,6 +2457,74 @@ fn markup_without_ap_is_drawn_counted_and_switchable() {
     );
 }
 
+/// ISO 32000-1 Table 170: an annotation's `/CA` is not painted over its
+/// `/AP`. `--annotation-opacity over-appearance-stream` asks for it anyway,
+/// and the picture changes; naming the default changes nothing.
+#[test]
+fn annotation_opacity_chooses_whether_ca_is_painted_over_an_appearance() {
+    let dir = TempDir::new("annotation-opacity");
+    let ap = "1 0 0 rg 0 0 100 100 re f";
+    let pdf = dir.write(
+        "a.pdf",
+        &build_pdf(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into()),
+            (
+                3,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Annots [4 0 R] /Resources << >> >>"
+                    .into(),
+            ),
+            (
+                4,
+                "<< /Type /Annot /Subtype /Square /Rect [0 0 100 100] /F 4 /CA 0.5 /AP << /N 5 0 R >> >>"
+                    .into(),
+            ),
+            (
+                5,
+                format!(
+                    "<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Length {} >>\nstream\n{ap}\nendstream",
+                    ap.len()
+                ),
+            ),
+        ]),
+    );
+    let render = |command: &str, name: &str, extra: &[&str]| {
+        let png = dir.join(name);
+        let mut args = vec![command, pdf.to_str().unwrap(), "-o", png.to_str().unwrap()];
+        args.extend_from_slice(extra);
+        let out = run(&args);
+        assert_eq!(code(&out), 0, "{command} {extra:?}: {}", stderr(&out));
+        std::fs::read(&png).unwrap()
+    };
+    for command in ["render-page", "export-image"] {
+        let default = render(command, "default.png", &[]);
+        let named = render(
+            command,
+            "named.png",
+            &["--annotation-opacity", "appearance-stream-only"],
+        );
+        let over = render(
+            command,
+            "over.png",
+            &["--annotation-opacity", "over-appearance-stream"],
+        );
+        assert_eq!(
+            default, named,
+            "{command}: the default is the standard's rule"
+        );
+        assert_ne!(default, over, "{command}: the option fades the appearance");
+    }
+    let bad = run(&[
+        "render-page",
+        pdf.to_str().unwrap(),
+        "-o",
+        dir.join("bad.png").to_str().unwrap(),
+        "--annotation-opacity",
+        "half",
+    ]);
+    assert_eq!(code(&bad), 2, "an unknown choice is a usage error");
+}
+
 /// A FreeText with no `/AP` is drawn; `--free-text-c` chooses what its
 /// `/C` paints, and stderr says which reading was used.
 #[test]

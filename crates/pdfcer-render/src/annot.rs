@@ -845,12 +845,12 @@ fn paint_appearance(
     ));
     let initial = GraphicsState::default_with_ctm(placement);
 
-    // §12.5.2 /CA -- the annotation's CONSTANT OPACITY, applied to the
-    // annotation AS COMPOSITED onto the page.
-    //
-    // Absent means opaque (§12.5.2), so the common path is unchanged and pays
-    // nothing: no scratch allocation, no composite.
-    let alpha = annot.constant_alpha.unwrap_or(1.0);
+    // ISO 32000-1 Table 170: /CA "shall not [be] used if the annotation has
+    // an appearance stream", so it applies only under `OverAppearanceStream`.
+    // At 1.0 the stream paints directly: no scratch allocation, no composite.
+    let alpha = policy
+        .annotation_opacity
+        .over_appearance_stream(annot.constant_alpha);
     #[allow(clippy::float_cmp)]
     let sub = if alpha >= 1.0 {
         interpret::run_form_at_on(

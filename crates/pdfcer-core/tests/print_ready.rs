@@ -191,8 +191,10 @@ fn the_open_session_is_untouched() {
     );
 }
 
+/// The `/CA` is not burned: ISO 32000-1 Table 170 has the appearance stream
+/// alone specify transparency, so the copy prints what a reader shows.
 #[test]
-fn opacity_and_layer_survive_the_burn() {
+fn the_layer_survives_the_burn_and_ca_is_not_added() {
     let copy = copy_of(assemble(&[
         "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [7 0 R] /D << /OFF [7 0 R] >> >> >>"
             .to_owned(),
@@ -204,7 +206,7 @@ fn opacity_and_layer_survive_the_burn() {
         "<< /Type /OCG /Name (L) >>".to_owned(),
     ]));
     assert_eq!(copy.report.burned, 2);
-    assert!(has(&copy.bytes, b"/ca 0.5"), "the /CA became an ExtGState");
+    assert!(!has(&copy.bytes, b"/ca 0.5"), "no ExtGState for the /CA");
     assert!(has(&copy.bytes, b"/OC"), "the /OC is on the burned form");
 }
 

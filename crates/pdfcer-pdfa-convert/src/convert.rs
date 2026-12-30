@@ -310,7 +310,7 @@ fn pdfa_steps<H: PdfaHost>(
         }
     }
     report.removed_actions = removed;
-    steps::bake_pdfa_appearances(host, report)?;
+    steps::bake_pdfa_appearances(host, level, report)?;
     steps::remove_forbidden_annotations(host, level, report)?;
     host.settle_pdfa_annotations(level, report)?;
     host.promote_inline_file_specs(report)?;
