@@ -122,17 +122,20 @@
 use crate::device_clip::{FitMask, FitPaint};
 
 mod clip_rect;
+mod clip_under_mask;
 mod coverage;
 mod dash_coverage;
 mod degenerate;
 mod empty_path;
 mod fill_stroke;
 mod font_select;
+mod image_blend;
 mod image_decode;
 mod implicit_bt;
 mod repeat;
 mod shading_record;
 mod soft_mask;
+mod stencil_paint;
 mod tiling;
 mod traced;
 mod windows;
@@ -3396,7 +3399,7 @@ impl<'a> Interpreter<'a> {
                     // gives no inline form for JPX, so the same
                     // dictionary that is legal as an XObject is not
                     // legal here.
-                    Some(raw) => self.draw_image(params, raw, canvas, (ImageOrigin::Inline, None)),
+                    Some(raw) => image_blend::draw_inline(self, params, raw, canvas),
                     None => self.diag.tolerated += 1,
                 }
             } else {
@@ -4550,7 +4553,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        intersect_clip(
+        clip_under_mask::intersect(
             &mut self.gs.current,
             &user,
             FillRule::Winding,
@@ -8066,7 +8069,7 @@ impl<'a> Interpreter<'a> {
                 // outside it — the BBox is geometry and belongs with the
                 // geometric clip.
 
-                intersect_clip(
+                clip_under_mask::intersect(
                     &mut inner,
                     &path,
                     FillRule::Winding,
@@ -8763,7 +8766,7 @@ impl<'a> Interpreter<'a> {
                 // Measured on the suite's spot-overprint patch: the two
                 // "mask" cells showed a white X where the "vector" cells
                 // beside them, painted in the same ink, were clean.
-                if is_stencil && self.paint_stencil_as_fill(&decoded.pixmap, interpolate, canvas) {
+                if is_stencil && stencil_paint::paint(self, &decoded.pixmap, interpolate, canvas) {
                     self.diag.images_rendered += 1;
                     return;
                 }
@@ -9738,7 +9741,7 @@ impl<'a> Interpreter<'a> {
         // NOW tighten the clip (§8.5.4: after the path is painted).
         repeat::end(self, &repeat, !skip_paint, canvas);
         if let Some(rule) = pending_clip {
-            intersect_clip(
+            clip_under_mask::intersect(
                 &mut self.gs.current,
                 &path,
                 rule,

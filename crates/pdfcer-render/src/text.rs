@@ -265,7 +265,8 @@ impl TextState {
     #[must_use]
     pub fn glyph_to_user(&self, tm: Mat64, upem: f32) -> Mat64 {
         let upem = f64::from(if upem > 0.0 { upem } else { 1000.0 });
-        let unit = Mat64::from_row(1.0 / upem, 0.0, 0.0, 1.0 / upem, 0.0, 0.0);
+        let sx = self.font.as_deref().map_or(1.0, LoadedFont::glyph_x_scale);
+        let unit = Mat64::from_row(f64::from(sx) / upem, 0.0, 0.0, 1.0 / upem, 0.0, 0.0);
         unit.post_concat(self.text_space_params()).post_concat(tm)
     }
 
@@ -379,6 +380,9 @@ pub struct LoadedFont {
     pub source: GlyphSource,
     /// Simple (§9.6) or composite (§9.7) machinery.
     pub kind: FontKind,
+    /// The embedded TrueType program stored its glyphs out of `loca`
+    /// order and [`Self::data`] is the reordered copy (disclosed at `Tf`).
+    pub glyphs_reordered: bool,
 }
 
 /// The font shapes this crate renders.
@@ -411,6 +415,14 @@ pub struct SimpleFont {
     /// from `/Widths`, else the AFM tables for a standard-14 font with
     /// no `/Widths`, else `/MissingWidth` (Table 122 default: 0).
     pub widths: [f32; 256],
+    /// True when the file gave no `/Widths` and the font is neither
+    /// embedded nor one of the standard 14: every advance is then the
+    /// AFM metric of the face drawing it, and is disclosed as such.
+    pub advances_inferred: bool,
+    /// Horizontal scale applied to a bundled substitute's outlines so the
+    /// face is as wide as the font's own `/Widths` say; `1.0` for an
+    /// embedded or supplied program. Disclosed when it is not `1.0`.
+    pub glyph_x_scale: f32,
 }
 
 /// A composite font (§9.7): an `Identity-H`/`Identity-V` or embedded CMap.
@@ -433,6 +445,9 @@ pub struct CompositeFont {
     /// ([`crate::font::CjkFace::label`]), for the disclosure; `None`
     /// otherwise.
     pub substitute: Option<String>,
+    /// The glyphs come from a `/CIDToGIDMap` stream on a `CIDFontType0`
+    /// descendant, where Table 117 does not allow one. Disclosed.
+    pub cid_map_out_of_place: bool,
 }
 
 /// CID → GID strategies (§9.7.4.2).
@@ -547,6 +562,15 @@ impl LoadedFont {
                 .iter()
                 .find(|&&(first, last, _)| code >= first && code <= last)
                 .map_or(f.default_width, |&(_, _, w)| w),
+        }
+    }
+
+    /// [`SimpleFont::glyph_x_scale`], `1.0` for every other kind.
+    #[must_use]
+    pub fn glyph_x_scale(&self) -> f32 {
+        match &self.kind {
+            FontKind::Simple(f) => f.glyph_x_scale,
+            _ => 1.0,
         }
     }
 
@@ -724,6 +748,7 @@ pub fn load(
                 // is substituted and nothing can be — there is no shape
                 // to substitute FOR.
                 source: crate::font::GlyphSource::Embedded,
+                glyphs_reordered: false,
                 kind: FontKind::Type3(Box::new(t3)),
             })
             // Only when Table 112's irreducible entries are missing — see
@@ -768,6 +793,7 @@ fn load_simple(
     let std14 = coredata::std14_by_base_font(select::strip_subset_tag(&base_font));
 
     let embedded = program.or_else(|| descriptor.and_then(|d| embedded_program(doc, d)));
+    let (embedded, glyphs_reordered) = reordered(embedded);
     let (data, source) = match embedded {
         Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded),
         None => substitute_face(env, &base_font, flags, italic_angle, descriptor, doc)?,
@@ -783,53 +809,42 @@ fn load_simple(
     let names = encoding_table(doc, font_dict, embedded_program_present, flags, std14);
     let gids = resolve_gids(&program, &names, flags, embedded_program_present);
 
-    // METRICS-ONLY std-14 widening (§9.6.2.2 has no answer for this file).
-    //
-    // A font with no `/Widths`, no embedded program, and a name that is
-    // not literally one of the fourteen — `/BaseFont /Arial` is the
-    // canonical case — used to fall all the way through to
-    // `/MissingWidth`, whose default is **0**. Every glyph then advanced
-    // by nothing and the whole run stacked on one point. Measured on
-    // `pdfium/testing/resources/bookmarks.pdf`: "Page1" rendered as an
-    // unreadable pile, while pdfium and Acrobat both laid it out
-    // correctly — both alias Arial to Helvetica. pdfcer disclosed only
-    // `substituted=1`, which says the SHAPES are pdfcer's and says nothing
-    // about the positions being wrong.
-    //
-    // `select::by_name` already knew: it maps Arial to `Sans` in order to
-    // pick the face. That knowledge simply never reached the width
-    // ladder. Taking the metrics from the family pdfcer is ALREADY drawing
-    // keeps shapes and advances from disagreeing about which font this
-    // is, and matches what both reference renderers do.
-    //
-    // Deliberately NOT reused for `encoding_table` above: `std14` there
-    // drives §9.6.6.1's symbolic classification, and widening it would
-    // change which encoding a non-embedded Arial gets. This is a metrics
-    // fix; it must not become an encoding change.
-    //
-    // Gated on `!embedded_program_present`, because a font that ships its
-    // own program and omits `/Widths` should take advances from that
-    // program, not from Helvetica's AFM table. That case is left alone.
-    let metrics_std14 = std14.or_else(|| {
-        if embedded_program_present {
-            return None;
-        }
-        select::by_name(select::strip_subset_tag(&base_font)).map(std14_for_fallback)
-    });
-    let widths = width_table(
+    // Metrics only: `std14` above also drives §9.6.6.1's symbolic
+    // classification, which a substitute's family must not change.
+    let metrics = crate::simple_widths::metrics_for(
+        std14,
+        embedded_program_present,
+        crate::simple_widths::has_widths(doc, font_dict),
+        select::by_name(select::strip_subset_tag(&base_font)),
+        || fallback_slot(&base_font, flags, italic_angle, descriptor, doc),
+    );
+    let widths = crate::simple_widths::table(
         doc,
         font_dict,
         &names,
         &program,
-        metrics_std14,
+        metrics.face,
         missing_width,
     );
+    let advances_inferred = metrics.inferred;
+    let glyph_x_scale = if source == GlyphSource::Bundled {
+        let slot = fallback_slot(&base_font, flags, italic_angle, descriptor, doc);
+        crate::simple_widths::substitute_x_scale(doc, font_dict, &names, slot)
+    } else {
+        1.0
+    };
 
     Ok(LoadedFont {
         base_font,
         data,
         source,
-        kind: FontKind::Simple(Box::new(SimpleFont { gids, widths })),
+        glyphs_reordered,
+        kind: FontKind::Simple(Box::new(SimpleFont {
+            gids,
+            widths,
+            advances_inferred,
+            glyph_x_scale,
+        })),
     })
 }
 
@@ -863,9 +878,9 @@ fn load_composite(
 
     let descriptor = dict_of(doc, descendant, b"FontDescriptor");
     let collection = crate::cid_collection::collection_of(doc, descendant);
-    let (data, source, substitute) = match program
-        .or_else(|| descriptor.and_then(|d| embedded_program(doc, d)))
-    {
+    let (embedded, glyphs_reordered) =
+        reordered(program.or_else(|| descriptor.and_then(|d| embedded_program(doc, d))));
+    let (data, source, substitute) = match embedded {
         Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded, None),
         None => {
             let name = name_of(doc, descendant, b"BaseFont").unwrap_or_else(|| base_font.clone());
@@ -894,11 +909,15 @@ fn load_composite(
         .as_number()
         .unwrap_or(f64::from(DEFAULT_CID_WIDTH)) as f32;
     let widths = crate::cid_widths::parse_w_array(doc, descendant);
+    let cid_map_out_of_place = source == GlyphSource::Embedded
+        && matches!(cid_to_gid, CidToGid::Stream(_))
+        && name_of(doc, descendant, b"Subtype").as_deref() == Some("CIDFontType0");
 
     Ok(LoadedFont {
         base_font,
         data,
         source,
+        glyphs_reordered,
         kind: FontKind::Composite(Box::new(CompositeFont {
             vertical: cmap
                 .is_vertical()
@@ -908,6 +927,7 @@ fn load_composite(
             default_width,
             widths,
             substitute,
+            cid_map_out_of_place,
         })),
     })
 }
@@ -924,20 +944,18 @@ fn embedded_cid_to_gid(
         .resolve(descendant.get(b"Subtype").unwrap_or(&Object::Null))
         .as_name()
         .is_some_and(|n| n.as_bytes() == b"CIDFontType0");
-    if is_type0 {
-        // CIDs index the charset when the Top DICT uses CIDFont
-        // operators; otherwise they ARE the GIDs.
-        return if program.is_cid_cff() {
-            CidToGid::CffCharset
-        } else {
-            CidToGid::Identity
-        };
+    if is_type0 && program.is_cid_cff() {
+        // CIDs index the charset when the Top DICT uses CIDFont operators.
+        return CidToGid::CffCharset;
     }
     if let Some(map) = map {
         return CidToGid::Stream(map);
     }
-    // CIDFontType2. `/CIDToGIDMap` may be an indirect reference to either
-    // a name or a stream (§9.7 gotchas), and is only legal here.
+    // `/CIDToGIDMap` may be an indirect reference to either a name or a
+    // stream (§9.7 gotchas). It belongs to CIDFontType2 only; a
+    // CIDFontType0 whose program is not CID-keyed uses CIDs as GIDs, but
+    // a map the file carries anyway is the producer's stated glyph choice
+    // and is followed (the caller discloses it).
     match doc.resolve(descendant.get(b"CIDToGIDMap").unwrap_or(&Object::Null)) {
         // `doc.slice` (decision 018 §4) — a session view has two
         // buffers, so a span cannot be applied to one of them alone.
@@ -1000,17 +1018,28 @@ fn substitute_face(
         return Ok((data.clone(), GlyphSource::Supplied));
     }
     // (3) the bundled Base-14 floor — pdfcer's own plausible shape.
+    let key = fallback_slot(base_font, flags, italic_angle, descriptor, doc);
+    env.fallback(key)
+        .cloned()
+        .map(|data| (data, GlyphSource::Bundled))
+        .ok_or(UnsupportedFont::UnusableProgram)
+}
+
+/// The bundled slot standing in for a non-embedded font: by name, else by
+/// its descriptor's style signals (Table 123).
+fn fallback_slot(
+    base_font: &str,
+    flags: u32,
+    italic_angle: f64,
+    descriptor: Option<&Dict>,
+    doc: &DocumentView<'_>,
+) -> FallbackKey {
     let bold = flags & FLAG_FORCE_BOLD != 0
         || descriptor
             .and_then(|d| doc.resolve(d.get(b"StemV")?).as_number())
             .is_some_and(|v| v >= BOLD_STEM_V)
         || base_font.to_ascii_lowercase().contains("bold");
-    let key = select::by_name(base_font)
-        .unwrap_or_else(|| select::by_descriptor(flags, italic_angle, bold));
-    env.fallback(key)
-        .cloned()
-        .map(|data| (data, GlyphSource::Bundled))
-        .ok_or(UnsupportedFont::UnusableProgram)
+    select::by_name(base_font).unwrap_or_else(|| select::by_descriptor(flags, italic_angle, bold))
 }
 
 /// Build the code → glyph-name table (§9.6.6.1, Table 114).
@@ -1214,10 +1243,15 @@ fn resolve_gids(
     embedded: bool,
 ) -> [Option<u32>; 256] {
     // Reverse Mac OS Roman table for Branch A's second chain, built
-    // once per font rather than once per code.
-    let mac: HashMap<&'static str, u8> = (0..=255u8)
-        .filter_map(|c| coredata::encoding_glyph_name(BaseEncoding::MacRoman, c).map(|n| (n, c)))
-        .collect();
+    // once per font rather than once per code. A name can sit at more
+    // than one code (`space` is 32 and 202), and a font may carry it at
+    // any of them.
+    let mut mac: HashMap<&'static str, Vec<u8>> = HashMap::new();
+    for c in 0..=255u8 {
+        if let Some(n) = coredata::encoding_glyph_name(BaseEncoding::MacRoman, c) {
+            mac.entry(n).or_default().push(c);
+        }
+    }
 
     // §9.6.6.4: with `Symbolic` set, the `/Encoding` entry is ignored and
     // the program's own cmap owns the code.
@@ -1242,7 +1276,10 @@ fn resolve_gids(
     // The other two halves ARE proven: ablating `FLAG_SYMBOLIC` reddens the
     // nonsymbolic mirror, and ablating the whole thing reddens the symbolic
     // case.
-    let builtin_first = flags & FLAG_SYMBOLIC != 0 && embedded;
+    // TrueType only: a Type 1 or CFF program is keyed by glyph NAME, and
+    // `/Differences` may name any glyph in it whatever the flags (§9.6.6.2).
+    let builtin_first =
+        flags & FLAG_SYMBOLIC != 0 && embedded && matches!(program, FontProgram::Sfnt(_));
 
     let num_glyphs = program.num_glyphs();
     let mut out = [None; 256];
@@ -1258,12 +1295,14 @@ fn resolve_gids(
             .filter(|&g| g != 0)
             .or_else(|| {
                 name.and_then(|n| {
+                    // Glyph 0 from a rung is "not here", not an answer.
                     coredata::glyph_name_to_unicode(n)
                         .and_then(|ch| program.glyph_for_char(ch))
+                        .filter(|&g| g != 0)
                         .or_else(|| {
-                            mac.get(n)
-                                .copied()
-                                .and_then(|mc| program.glyph_for_mac_code(mc))
+                            mac.get(n)?
+                                .iter()
+                                .find_map(|&mc| program.glyph_for_mac_code(mc).filter(|&g| g != 0))
                         })
                         .or_else(|| program.glyph_for_name(n))
                 })
@@ -1275,92 +1314,6 @@ fn resolve_gids(
         *slot = gid;
     }
     out
-}
-
-/// Build the code → width table (§9.2.4 / Table 111 / the text
-/// pipeline's Stage 2).
-///
-/// Ladder: `/Widths[code − /FirstChar]` → the AFM tables for a
-/// standard-14 font with no `/Widths` (keyed by glyph NAME, hence the
-/// encoding table and the program's built-in names) → `/MissingWidth`
-/// (Table 122 default 0).
-fn width_table(
-    doc: &DocumentView<'_>,
-    font_dict: &Dict,
-    names: &[Option<String>],
-    program: &FontProgram<'_>,
-    std14: Option<Std14>,
-    missing_width: f32,
-) -> [f32; 256] {
-    let first_char = doc
-        .resolve(font_dict.get(b"FirstChar").unwrap_or(&Object::Null))
-        .as_int()
-        .unwrap_or(0);
-    let widths = doc
-        .resolve(font_dict.get(b"Widths").unwrap_or(&Object::Null))
-        .as_array();
-
-    let mut out = [missing_width; 256];
-    for (code, slot) in out.iter_mut().enumerate() {
-        if let Some(list) = widths {
-            let idx = i64::try_from(code).unwrap_or(i64::MAX) - first_char;
-            if let Ok(idx) = usize::try_from(idx)
-                && let Some(w) = list
-                    .get(idx)
-                    .map(|o| doc.resolve(o))
-                    .and_then(Object::as_number)
-            {
-                *slot = w as f32;
-                continue;
-            }
-        }
-        // No `/Widths` coverage. A standard-14 font legitimately omits
-        // the array entirely (§9.6.2.2), and its metrics come from the
-        // AFM tables — keyed by glyph name, so use the PDF encoding's
-        // name when there is one and the program's built-in name
-        // otherwise.
-        if let Some(f) = std14 {
-            let code8 = u8::try_from(code).unwrap_or(0);
-            let name = names
-                .get(code)
-                .and_then(Option::as_deref)
-                .or_else(|| program.builtin_glyph_name(code8));
-            if let Some(w) = name.and_then(|n| coredata::std14_width(f, n)) {
-                *slot = f32::from(w);
-            }
-        }
-    }
-    out
-}
-
-/// The standard-14 face whose AFM metrics stand in for a substitute slot.
-///
-/// The two enumerations describe the same fourteen faces from opposite
-/// ends — [`FallbackKey`] names the slot pdfcer draws GLYPHS from,
-/// [`Std14`] names the table pdfcer reads WIDTHS from — so this is a
-/// total, information-preserving mapping rather than a guess.
-///
-/// It exists because those two answers were previously reached
-/// independently: a non-embedded `/BaseFont /Arial` selected the `Sans`
-/// face for shapes and found no std-14 match for metrics, so it drew
-/// Helvetica glyphs and advanced them by zero.
-const fn std14_for_fallback(key: FallbackKey) -> Std14 {
-    match key {
-        FallbackKey::Sans => Std14::Helvetica,
-        FallbackKey::SansBold => Std14::HelveticaBold,
-        FallbackKey::SansItalic => Std14::HelveticaOblique,
-        FallbackKey::SansBoldItalic => Std14::HelveticaBoldOblique,
-        FallbackKey::Serif => Std14::TimesRoman,
-        FallbackKey::SerifBold => Std14::TimesBold,
-        FallbackKey::SerifItalic => Std14::TimesItalic,
-        FallbackKey::SerifBoldItalic => Std14::TimesBoldItalic,
-        FallbackKey::Fixed => Std14::Courier,
-        FallbackKey::FixedBold => Std14::CourierBold,
-        FallbackKey::FixedItalic => Std14::CourierOblique,
-        FallbackKey::FixedBoldItalic => Std14::CourierBoldOblique,
-        FallbackKey::Symbol => Std14::Symbol,
-        FallbackKey::Dingbats => Std14::ZapfDingbats,
-    }
 }
 
 /// Decode the embedded font program from a `FontDescriptor` (§9.8,
@@ -1385,6 +1338,18 @@ fn embedded_program(doc: &DocumentView<'_>, descriptor: &Dict) -> Option<Vec<u8>
         }
     }
     None
+}
+
+/// An embedded program with its glyphs put back in `loca` order when a
+/// subsetter stored them otherwise, and whether that was done.
+fn reordered(program: Option<Vec<u8>>) -> (Option<Vec<u8>>, bool) {
+    match program
+        .as_deref()
+        .and_then(crate::font::sfnt::loca_order::rebuild)
+    {
+        Some(fixed) => (Some(fixed), true),
+        None => (program, false),
+    }
 }
 
 /// A resolved name-valued entry, as a `String`.
@@ -1512,6 +1477,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Composite(Box::new(CompositeFont {
                 cmap: crate::cid_cmap::CidCmap::identity(false),
                 vertical: None,
@@ -1519,6 +1485,7 @@ mod tests {
                 default_width: 1000.0,
                 widths: Vec::new(),
                 substitute: None,
+                cid_map_out_of_place: false,
             })),
         };
         // 0x0020 contains the byte 32 but is NOT a single-byte code 32
@@ -1540,9 +1507,12 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Simple(Box::new(SimpleFont {
                 gids: [None; 256],
                 widths: [0.0; 256],
+                advances_inferred: false,
+                glyph_x_scale: 1.0,
             })),
         };
         let codes = font.codes(b"A B");
@@ -1557,6 +1527,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Composite(Box::new(CompositeFont {
                 cmap: crate::cid_cmap::CidCmap::identity(false),
                 vertical: None,
@@ -1565,6 +1536,7 @@ mod tests {
                 // §9.7.4.3 EXAMPLE 1.
                 widths: vec![(120, 120, 400.0), (121, 121, 325.0), (7080, 8032, 1000.0)],
                 substitute: None,
+                cid_map_out_of_place: false,
             })),
         };
         assert_eq!(font.width(120), 400.0);
@@ -1579,6 +1551,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Composite(Box::new(CompositeFont {
                 cmap: crate::cid_cmap::CidCmap::identity(false),
                 vertical: None,
@@ -1587,6 +1560,7 @@ mod tests {
                 default_width: 1000.0,
                 widths: Vec::new(),
                 substitute: None,
+                cid_map_out_of_place: false,
             })),
         };
         assert_eq!(font.gid(1, None), Some(0x0102));

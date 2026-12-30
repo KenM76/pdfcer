@@ -435,7 +435,7 @@ pub fn decode_image_view_cancellable(
         return Ok(uncoded(doc, dict, data, notes));
     };
 
-    let parms = codec_parms(dict, names.len());
+    let parms = codec_parms(doc, dict, names.len());
     let decoded = match codec {
         Codec::Dct => dct::decode(doc, &data, parms, dict, &options, &mut notes, cancelled),
         Codec::Ccitt => ccitt::decode(doc, &data, parms, dict, &options.limits, &mut notes),
@@ -578,13 +578,14 @@ fn uncoded(doc: &DocumentView<'_>, dict: &Dict, samples: Vec<u8>, notes: CodecNo
 ///
 /// Table 5's positional rules apply unchanged: a lone dictionary when
 /// the chain has one filter, otherwise the array position matching the
-/// codec's index (the last one).
-fn codec_parms(dict: &Dict, total: usize) -> Option<&Dict> {
+/// codec's index (the last one). The entry, and each array element, may
+/// be an indirect reference (ISO 32000-1 §7.3.10) and is resolved.
+fn codec_parms<'a>(doc: &'a DocumentView<'_>, dict: &'a Dict, total: usize) -> Option<&'a Dict> {
     let parms = dict.get(b"DecodeParms").or_else(|| dict.get(b"DP"))?;
-    match parms {
+    match doc.resolve(parms) {
         Object::Dict(d) if total == 1 => Some(d),
-        Object::Array(items) => match items.get(total.checked_sub(1)?) {
-            Some(Object::Dict(d)) => Some(d),
+        Object::Array(items) => match doc.resolve(items.get(total.checked_sub(1)?)?) {
+            Object::Dict(d) => Some(d),
             _ => None,
         },
         _ => None,
@@ -2354,13 +2355,15 @@ mod tests {
 
     #[test]
     fn codec_parms_follows_table_5_positions() {
+        let doc = empty_document();
+        let doc = doc.view();
         let parms = dict_with(vec![(b"ColorTransform", Object::Integer(0))]);
         // Single filter → a lone dictionary applies to it.
         let single = dict_with(vec![
             (b"Filter", name(b"DCTDecode")),
             (b"DecodeParms", Object::Dict(parms.clone())),
         ]);
-        assert!(codec_parms(&single, 1).is_some());
+        assert!(codec_parms(&doc, &single, 1).is_some());
         // Two filters → the array position of the LAST one.
         let chained = dict_with(vec![
             (
@@ -2372,8 +2375,52 @@ mod tests {
                 Object::Array(vec![Object::Null, Object::Dict(parms)]),
             ),
         ]);
-        assert!(codec_parms(&chained, 2).is_some());
-        assert!(codec_parms(&chained, 1).is_none());
+        assert!(codec_parms(&doc, &chained, 2).is_some());
+        assert!(codec_parms(&doc, &chained, 1).is_none());
+    }
+
+    /// §7.3.10: `/DecodeParms`, or one element of its array, held as an
+    /// indirect reference is the same parameters as the direct form.
+    #[test]
+    fn codec_parms_follows_an_indirect_reference() {
+        let mut buf = b"%PDF-1.7\n".to_vec();
+        let mut offsets = Vec::new();
+        for (num, body) in [
+            (1u32, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [] /Count 0 >>"),
+            (3, "<< /Columns 16 /Rows 4 >>"),
+        ] {
+            offsets.push(buf.len());
+            buf.extend_from_slice(format!("{num} 0 obj\n{body}\nendobj\n").as_bytes());
+        }
+        let xref_at = buf.len();
+        buf.extend_from_slice(b"xref\n0 4\n0000000000 65535 f\r\n");
+        for off in offsets {
+            buf.extend_from_slice(format!("{off:010} 00000 n\r\n").as_bytes());
+        }
+        buf.extend_from_slice(
+            format!("trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
+        );
+        let doc = Document::from_bytes(buf).unwrap();
+        let doc = doc.view();
+        let by_ref = Object::Reference(pdfcer_model::object::ObjId::new(3, 0));
+
+        let single = dict_with(vec![
+            (b"Filter", name(b"CCITTFaxDecode")),
+            (b"DecodeParms", by_ref.clone()),
+        ]);
+        let found = codec_parms(&doc, &single, 1).expect("indirect dictionary");
+        assert_eq!(found.get(b"Columns"), Some(&Object::Integer(16)));
+
+        let chained = dict_with(vec![
+            (
+                b"Filter",
+                Object::Array(vec![name(b"ASCII85Decode"), name(b"CCITTFaxDecode")]),
+            ),
+            (b"DecodeParms", Object::Array(vec![Object::Null, by_ref])),
+        ]);
+        let found = codec_parms(&doc, &chained, 2).expect("indirect array element");
+        assert_eq!(found.get(b"Rows"), Some(&Object::Integer(4)));
     }
 
     // -----------------------------------------------------------------

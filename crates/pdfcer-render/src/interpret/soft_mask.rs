@@ -10,10 +10,7 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use tiny_skia::{FillRule, Mask, PathBuilder, Pixmap};
 
-use super::{
-    Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, intersect_clip, matrix_entry64, rect_entry,
-    run_nested,
-};
+use super::{Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, matrix_entry64, rect_entry, run_nested};
 use crate::canvas::Canvas;
 use crate::color::ColorSpace;
 use crate::compositor::BlendSpace;
@@ -84,7 +81,13 @@ pub(super) fn draw_xobject_image(
             ),
         }
     }
-    it.draw_image(dict, raw, canvas, (crate::image::ImageOrigin::XObject, id));
+    super::image_blend::draw(
+        it,
+        dict,
+        raw,
+        canvas,
+        (crate::image::ImageOrigin::XObject, id),
+    );
     if let Some(clip) = masked {
         it.gs.current.clip = clip;
     }
@@ -260,7 +263,7 @@ impl Interpreter<'_> {
             }
             let path = PathBuilder::from_rect(rect);
             let form_ctm = inner.ctm;
-            intersect_clip(
+            super::clip_under_mask::intersect(
                 &mut inner,
                 &path,
                 FillRule::Winding,

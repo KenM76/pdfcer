@@ -229,6 +229,7 @@ mod print_face;
 pub mod profile;
 mod separation_preview;
 pub mod shading;
+mod simple_widths;
 mod supersample;
 pub mod svg;
 mod svg_text;
@@ -1162,9 +1163,12 @@ mod tests {
         // supplied). Because positions come from /Widths, this is the
         // strongest possible statement of "positions are identical across
         // the two runs."
+        // The widths are the fallback's own (H 722, I 278): a bundled
+        // substitute is set to the font's /Widths, a supplied face is not.
+        let font = CALIBRI_NONEMBEDDED.replace("[600 600]", "[722 278]");
         let bundled_out = render_with_fonts(
             "BT /F1 40 Tf 5 40 Td (HI) Tj ET",
-            CALIBRI_NONEMBEDDED,
+            &font,
             crate::font::FontEnvironment::bundled(),
         );
         let mut env = crate::font::FontEnvironment::bundled();
@@ -1174,8 +1178,7 @@ mod tests {
             .expect("bundled sans present")
             .clone();
         env.insert_named("Calibri", same);
-        let supplied_out =
-            render_with_fonts("BT /F1 40 Tf 5 40 Td (HI) Tj ET", CALIBRI_NONEMBEDDED, env);
+        let supplied_out = render_with_fonts("BT /F1 40 Tf 5 40 Td (HI) Tj ET", &font, env);
 
         assert_eq!(
             bundled_out.pixmap.data(),

@@ -197,10 +197,26 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
     let list = match font.source {
         GlyphSource::Bundled => &mut diag.substituted_fonts,
         GlyphSource::Supplied => &mut diag.supplied_fonts,
-        GlyphSource::Embedded => return,
+        GlyphSource::Embedded => {
+            if font.glyphs_reordered {
+                diag.note(b"Tf(embedded TrueType glyphs stored out of loca order: reordered)");
+            }
+            if matches!(&font.kind, FontKind::Composite(c) if c.cid_map_out_of_place) {
+                diag.note(b"Tf(CIDToGIDMap followed on a CIDFontType0 font)");
+            }
+            return;
+        }
     };
     let FontKind::Composite(composite) = &font.kind else {
         push_name(list, font.base_font.clone());
+        if matches!(&font.kind, FontKind::Simple(simple) if simple.advances_inferred) {
+            diag.note(b"Tf(font without /Widths: advances are the substitute face's)");
+        }
+        let scale = font.glyph_x_scale();
+        if (scale - 1.0).abs() > f32::EPSILON {
+            let percent = (scale * 100.0).round();
+            diag.note(format!("Tf(substitute face set {percent}% wide to fit /Widths)").as_bytes());
+        }
         return;
     };
     // Decision 012 FF2 / decision 240: drawn through Unicode, so the

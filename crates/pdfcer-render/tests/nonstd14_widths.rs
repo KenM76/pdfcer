@@ -149,3 +149,124 @@ fn the_serif_and_fixed_aliases_map_to_their_own_families() {
         "a monospaced alias must not silently take Helvetica's metrics"
     );
 }
+
+/// A page whose font has no `/Widths`, a name matching no family, and
+/// the given descriptor flags (Table 123).
+fn page_by_descriptor(base_font: &str, flags: u32) -> Vec<u8> {
+    let font = format!(
+        "<< /Type /Font /Subtype /TrueType /BaseFont /{base_font} \
+         /Encoding /WinAnsiEncoding /FontDescriptor << /Type /FontDescriptor \
+         /FontName /{base_font} /Flags {flags} >> >>"
+    );
+    let content = "BT /F1 24 Tf 10 40 Td (HHHHHHHH) Tj ET\n";
+    build(&[
+        (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+        (
+            2,
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 80] \
+             /Resources << /Font << /F1 5 0 R >> >> >>",
+        ),
+        (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>"),
+        (
+            4,
+            &format!(
+                "<< /Length {} >>\nstream\n{content}endstream",
+                content.len()
+            ),
+        ),
+        (5, &font),
+    ])
+}
+
+#[test]
+fn an_unknown_name_without_widths_advances_as_the_face_drawing_it() {
+    // "Qzxv" names no family, so the sans slot draws it; with no /Widths
+    // and no /MissingWidth every advance used to be 0.
+    let unknown = render(page("Qzxv"));
+    assert_eq!(
+        ink_width(&unknown),
+        ink_width(&render(page("Helvetica"))),
+        "an unknown sans name must advance as the Helvetica drawing it"
+    );
+    assert!(
+        unknown
+            .diagnostics
+            .sample_ops
+            .iter()
+            .any(|n| n.contains("without /Widths")),
+        "inferred advances must be disclosed: {:?}",
+        unknown.diagnostics.sample_ops
+    );
+}
+
+#[test]
+fn a_fixed_pitch_descriptor_without_widths_advances_as_courier() {
+    // Flags bit 1 (FixedPitch) selects the fixed slot for the shapes, so
+    // the advances are Courier's.
+    assert_eq!(
+        ink_width(&render(page_by_descriptor("Qzxv", 1))),
+        ink_width(&render(page("Courier"))),
+    );
+}
+
+#[test]
+fn a_standard_14_font_without_widths_discloses_nothing() {
+    let r = render(page("Helvetica"));
+    assert!(
+        !r.diagnostics
+            .sample_ops
+            .iter()
+            .any(|n| n.contains("without /Widths")),
+        "the standard 14 may omit /Widths (9.6.2.2)"
+    );
+}
+
+/// One `H` in a non-embedded font named for no family, whose `/Widths`
+/// gives `H` the advance `width` (Helvetica's own is 722).
+fn page_with_h_width(width: u32) -> Vec<u8> {
+    let font = format!(
+        "<< /Type /Font /Subtype /TrueType /BaseFont /Qzxv /Encoding /WinAnsiEncoding \
+         /FirstChar 72 /LastChar 72 /Widths [{width}] >>"
+    );
+    let content = "BT /F1 48 Tf 10 20 Td (H) Tj ET\n";
+    build(&[
+        (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+        (
+            2,
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 80] \
+             /Resources << /Font << /F1 5 0 R >> >> >>",
+        ),
+        (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>"),
+        (
+            4,
+            &format!(
+                "<< /Length {} >>\nstream\n{content}endstream",
+                content.len()
+            ),
+        ),
+        (5, &font),
+    ])
+}
+
+fn noted(r: &RenderedPage, what: &str) -> bool {
+    r.diagnostics.sample_ops.iter().any(|n| n.contains(what))
+}
+
+#[test]
+fn a_substitute_is_set_as_narrow_as_the_fonts_own_widths() {
+    let full = render(page_with_h_width(722));
+    let half = render(page_with_h_width(361));
+    let (full_w, half_w) = (ink_width(&full), ink_width(&half));
+    assert!(
+        half_w.abs_diff(full_w / 2) <= 2,
+        "an H advancing 361 must be drawn half as wide as one advancing 722 \
+         (full {full_w}px, half {half_w}px)"
+    );
+    assert!(
+        noted(&half, "50% wide"),
+        "{:?}",
+        half.diagnostics.sample_ops
+    );
+    assert!(!noted(&full, "% wide"), "{:?}", full.diagnostics.sample_ops);
+    assert_eq!(half.diagnostics.substituted_fonts, ["Qzxv"]);
+}

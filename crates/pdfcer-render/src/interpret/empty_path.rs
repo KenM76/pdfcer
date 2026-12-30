@@ -21,7 +21,12 @@ pub(super) fn clip_out(it: &mut Interpreter<'_>, ctm: Transform, canvas: &mut Ca
         ctm,
         parent: it.gs.current.clip_id,
     });
-    it.gs.current.clip = Some(std::sync::Arc::new(mask));
+    let mask = std::sync::Arc::new(mask);
+    // The clip a later `/SMask /None` reinstates admits nothing either.
+    if let Some(mask_free) = it.gs.current.clip_before_smask.as_mut() {
+        *mask_free = Some(mask.clone());
+    }
+    it.gs.current.clip = Some(mask);
     // An all-zero mask admits nothing, so the bbox is EMPTY, not `None`
     // (which means "no clip at all"). Left > right, so every paint tests
     // as outside.

@@ -521,12 +521,8 @@ pub struct GraphicsState {
     /// Saved and restored by `q`/`Q` along with the rest of the state, so
     /// the common `q … gs … Q` shape needs no help from it at all.
     ///
-    /// KNOWN LIMIT, disclosed rather than hidden: a `W n` clip established
-    /// **while** a soft mask is in force updates [`Self::clip`] but not
-    /// this snapshot, so a subsequent `/SMask /None` in the same `q` level
-    /// would restore a clip that predates that `W n`. The renderer counts
-    /// that case (`soft_masks_reset_stale`) instead of silently producing
-    /// the wrong clip.
+    /// A clip established while the mask is in force is applied to this
+    /// copy as well (`interpret::clip_under_mask`), so the reset keeps it.
     pub clip_before_smask: Option<Option<std::sync::Arc<tiny_skia::Mask>>>,
     /// The soft mask **as built**, before it was multiplied into
     /// [`Self::clip`] — §11.6.5.
