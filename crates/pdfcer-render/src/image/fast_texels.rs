@@ -7,14 +7,17 @@
 //! own expression builds (`(dmin + raw * slope).clamp(lo, hi)`), and colour
 //! goes through the same `Space::to_rgb`, `TintCache::lookup` and
 //! `premultiplied`. The time saved is the general loop's per-texel
-//! bookkeeping, plus, for untagged `DeviceGray`/`DeviceRGB` without a soft
-//! mask, a direct byte table.
+//! bookkeeping, plus, for untagged `DeviceGray`/`DeviceRGB`, the byte
+//! tables of [`super::plain_texels`].
 
 use pdfcer_color::color::CmykIntent;
 use pdfcer_image_codec::sampling::MaskResample;
-use tiny_skia::{Pixmap, PremultipliedColorU8};
+use tiny_skia::Pixmap;
 
 use super::{ImageError, Space, TintCache, check_cancel, premultiplied, read_sample};
+
+#[path = "plain_texels.rs"]
+mod plain_texels;
 use crate::cancel::RenderCancel;
 use crate::color::ColorDiagnostics;
 use crate::mask::AlphaPlane;
@@ -60,9 +63,13 @@ pub(super) fn fill(
     {
         return Ok(false);
     }
+    #[cfg(test)]
+    if tests::general_only() {
+        return Ok(false);
+    }
     let values = value_tables(t);
     if plain && t.alpha.is_none() {
-        byte_rows(t, &values, pixmap)?;
+        plain_texels::opaque_rows(t, &values, pixmap)?;
     } else {
         colour_rows(t, &values, pixmap, tint, diag)?;
     }
@@ -91,43 +98,15 @@ fn sample(t: &Texels<'_>, row_bit_base: usize, index: usize) -> u32 {
     }
 }
 
-/// Opaque `DeviceGray`/`DeviceRGB`: each channel's output byte depends on
-/// one raw sample, so it is tabled through the exact general-loop chain.
-fn byte_rows(t: &Texels<'_>, values: &[Vec<f32>], pixmap: &mut Pixmap) -> Result<(), ImageError> {
-    let bytes: Vec<Vec<u8>> = values
-        .iter()
-        .map(|table| {
-            table
-                .iter()
-                .map(|&v| {
-                    let rgb = crate::gstate::Rgb::from_gray(v);
-                    premultiplied(rgb, 255).red()
-                })
-                .collect()
-        })
-        .collect();
-    let width = t.width as usize;
-    let gray = t.comps == 1;
-    for (y, row) in pixmap.pixels_mut().chunks_mut(width.max(1)).enumerate() {
-        check_cancel(t.cancel)?;
-        let base = y.saturating_mul(t.stride).saturating_mul(8);
-        for (x, px) in row.iter_mut().enumerate() {
-            let first = x.saturating_mul(t.step);
-            let byte = |c: usize| {
-                let raw = sample(t, base, first + c) as usize;
-                bytes.get(c).and_then(|b| b.get(raw)).copied().unwrap_or(0)
-            };
-            let (r, g, b) = if gray {
-                let v = byte(0);
-                (v, v, v)
-            } else {
-                (byte(0), byte(1), byte(2))
-            };
-            *px = PremultipliedColorU8::from_rgba(r, g, b, 255)
-                .unwrap_or(PremultipliedColorU8::TRANSPARENT);
-        }
+/// Row `y`'s samples when they are whole bytes and every one is present:
+/// byte `x * step + c` is what [`sample`] reads for texel `x`, component `c`.
+fn byte_row<'a>(t: &Texels<'a>, y: usize) -> Option<&'a [u8]> {
+    if t.bits != 8 {
+        return None;
     }
-    Ok(())
+    let start = y.checked_mul(t.stride)?;
+    let len = (t.width as usize).checked_mul(t.step)?;
+    t.data.get(start..start.checked_add(len)?)
 }
 
 /// Every other eligible image: tabled values, then the general loop's own
@@ -168,3 +147,7 @@ fn colour_rows(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "fast_texels_tests.rs"]
+mod tests;

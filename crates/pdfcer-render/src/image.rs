@@ -3796,7 +3796,7 @@ mod tests {
     }
 
     /// Run `f` over `/X1`'s dictionary, raw bytes and coded samples.
-    fn with_image<R>(
+    pub(super) fn with_image<R>(
         dict_extra: &str,
         data: &[u8],
         f: impl FnOnce(&DocumentView<'_>, &Dict, &[u8], &CodedImage, &Dict) -> R,
