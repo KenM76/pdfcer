@@ -15,10 +15,12 @@ pub(crate) fn render_pages(input: &Path, doc: &Document) -> Result<Vec<Page>, Pa
     crate::inspect::disclose_load_anomalies(input, doc);
     let tolerant = pdfcer_model::page_tree::pages_tolerant(doc)?;
     for repair in &tolerant.repairs {
-        eprintln!(
-            "pdfcer: {}: note: {repair}; the other pages are kept and page numbers count only them",
-            input.display()
-        );
+        let tail = if repair.drops_pages() {
+            "; the other pages are kept and page numbers count only them"
+        } else {
+            ""
+        };
+        eprintln!("pdfcer: {}: note: {repair}{tail}", input.display());
     }
     Ok(tolerant.pages)
 }

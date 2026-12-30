@@ -40,6 +40,17 @@ impl ResourceShare {
             Some(_) => Err(PageTreeError::BadResources),
         }
     }
+
+    /// The shared copy of `resources` when it resolves to a dictionary.
+    pub(super) fn dict_of<G: ObjectGraph + ?Sized>(
+        &mut self,
+        doc: &G,
+        resources: Option<&Object>,
+    ) -> Option<Arc<Dict>> {
+        let d = doc.resolve(resources?).as_dict()?;
+        let shared = self.0.entry(std::ptr::from_ref(d));
+        Some(Arc::clone(shared.or_insert_with(|| Arc::new(d.clone()))))
+    }
 }
 
 /// The walk's accumulators. `repairs` is `Some` only for [`pages_tolerant`].
@@ -156,7 +167,8 @@ fn visit_kid<'a, G: ObjectGraph + ?Sized>(
     if acc.out.len() >= MAX_PAGES {
         return Err(PageTreeError::TooManyPages);
     }
-    let page = resolve_page(doc, kid_id, kid_dict, inherited, &mut acc.resources)?;
+    let lenient = acc.repairs.as_deref_mut();
+    let page = resolve_page(doc, kid_id, kid_dict, inherited, &mut acc.resources, lenient)?;
     acc.out.push(page);
     Ok(None)
 }

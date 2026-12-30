@@ -88,7 +88,12 @@ fn run() -> ExitCode {
     };
     disclose_load(&doc);
     for repair in &tolerant.repairs {
-        eprintln!("pdfcer: load: note: {repair}; the other pages are kept");
+        let tail = if repair.drops_pages() {
+            "; the other pages are kept"
+        } else {
+            ""
+        };
+        eprintln!("pdfcer: load: note: {repair}{tail}");
     }
     let pages = tolerant.pages;
     event(&format!(

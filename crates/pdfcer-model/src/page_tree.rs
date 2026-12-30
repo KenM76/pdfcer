@@ -56,7 +56,7 @@ mod walk;
 use walk::{ResourceShare, Walk, walk};
 
 pub use slots::{InheritedRaw, PageSlot, page_slots};
-pub use tolerant::{PageTreeRepair, TolerantPages, pages_tolerant};
+pub use tolerant::{DEFAULT_MEDIA_BOX, PageTreeRepair, TolerantPages, pages_tolerant};
 
 /// Maximum page-tree nesting depth for [`page_slots`] (pdfcer policy,
 /// ARCHITECTURE.md §10), whose slots each carry their ancestor chain, so
@@ -543,6 +543,7 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     page: &Dict,
     inherited: &Inherited<'_>,
     share: &mut ResourceShare,
+    mut lenient: Option<&mut Vec<PageTreeRepair>>,
 ) -> Result<Page, PageTreeError> {
     // Resources: own → ancestor; §7.7.3.3 Table 30 calls it "required;
     // inheritable". NOTE the empty-vs-absent distinction is preserved
@@ -621,13 +622,24 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     // array or a stream has no spec-sanctioned reading and still fails the
     // page — laundering those into an empty dictionary would hide a real
     // structural defect behind a page that merely renders emptier.
-    let (resources, resources_defaulted) = share.page_resources(doc, page, inherited.resources)?;
+    let (resources, resources_defaulted) =
+        match share.page_resources(doc, page, inherited.resources) {
+            Err(PageTreeError::BadResources) if lenient.is_some() => (
+                tolerant::fallback_resources(doc, id, page, inherited, share, lenient.as_deref_mut()),
+                true,
+            ),
+            other => other?,
+        };
 
     let media_box = page
         .get(b"MediaBox")
         .or(inherited.media_box)
         .ok_or(PageTreeError::MissingRequired("MediaBox"))
-        .and_then(|o| parse_rect(doc, o, "MediaBox"))?;
+        .and_then(|o| parse_rect(doc, o, "MediaBox"));
+    let media_box = match lenient {
+        None => media_box?,
+        Some(repairs) => tolerant::usable_media_box(doc, id, page, inherited, media_box.ok(), repairs),
+    };
 
     // CropBox: own → ancestor → default = resolved MediaBox, then clipped to
     // the media box (§14.11.2.1). A malformed CropBox still fails the page,
