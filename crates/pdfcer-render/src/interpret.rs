@@ -132,6 +132,7 @@ mod font_select;
 mod form_replay;
 mod image_blend;
 mod image_decode;
+mod image_limit_notes;
 mod implicit_bt;
 mod repeat;
 mod shading_record;
@@ -1365,6 +1366,21 @@ pub struct Diagnostics {
     /// most one per [`pdfcer_image_codec::SizeLimit`], so a shell can
     /// say what the budget would have to be raised to.
     pub largest_over_limit: Vec<crate::image::LimitRefusal>,
+    /// Draws of an image from a decode below its declared size, made to
+    /// fit [`crate::RenderOptions::decode_limits`]' memory budget
+    /// ([`crate::image::ImageNotes::reduced_decode`]). Each is drawn whole
+    /// and coarser, and is in [`Diagnostics::images_rendered`] too, never
+    /// in [`Diagnostics::images_over_limit`].
+    ///
+    /// Counted per draw, as [`Diagnostics::images_over_limit`] is: an image
+    /// drawn twice counts twice, whether the second draw decoded again or
+    /// reused the first's texels. Content rendered once and repeated (a
+    /// tiling pattern's cell, a soft mask's group) counts once per render.
+    pub images_reduced: usize,
+    /// The largest reduction behind [`Diagnostics::images_reduced`]: the
+    /// one with the most declared pixels; between equals, the one decoded
+    /// to the fewest pixels. `None` when no image was reduced.
+    pub largest_reduction: Option<crate::image::ReducedDecode>,
     /// Images refused because a codec **sub-feature** is unimplemented,
     /// keyed by a stable name: `"DCT/arithmetic"`, `"DCT/lossless"`,
     /// `"DCT/12-bit"`, `"DCT/adobe-transform-3"`,
@@ -1881,20 +1897,6 @@ impl Diagnostics {
         push_sample(&mut self.image_notes, reason);
     }
 
-    /// Keep `refusal` in [`Diagnostics::largest_over_limit`] if it is the
-    /// largest for its limit.
-    fn note_over_limit(&mut self, refusal: crate::image::LimitRefusal) {
-        match self
-            .largest_over_limit
-            .iter_mut()
-            .find(|r| r.limit == refusal.limit)
-        {
-            Some(kept) if kept.needed >= refusal.needed => {}
-            Some(kept) => *kept = refusal,
-            None => self.largest_over_limit.push(refusal),
-        }
-    }
-
     /// Record a distinct annotation-handling reason (degenerate box,
     /// missing `/Rect`/`/BBox`, deferred flag adjustment) for the
     /// [`Diagnostics::annotation_notes`] list. Called by [`crate::annot`].
@@ -2074,6 +2076,7 @@ polarity unverifiable (decision 006 R30)",
         self.soft_masks_reset_stale += other.soft_masks_reset_stale;
         self.tolerated += other.tolerated;
         self.merge_glyphs(&other);
+        self.merge_image_limits(&other);
         self.fonts_unsupported += other.fonts_unsupported;
         for (reason, count) in other.fonts_unsupported_by_reason {
             *self.fonts_unsupported_by_reason.entry(reason).or_insert(0) += count;
@@ -2081,10 +2084,6 @@ polarity unverifiable (decision 006 R30)",
         self.images_rendered += other.images_rendered;
         self.images_unsupported += other.images_unsupported;
         self.images_codec_unsupported += other.images_codec_unsupported;
-        self.images_over_limit += other.images_over_limit;
-        for refusal in other.largest_over_limit {
-            self.note_over_limit(refusal);
-        }
         self.codec_geometry_mismatch += other.codec_geometry_mismatch;
         self.dct_cmyk_images += other.dct_cmyk_images;
         self.dct_cmyk_polarity_unverifiable += other.dct_cmyk_polarity_unverifiable;

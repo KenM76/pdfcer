@@ -5808,6 +5808,28 @@ allowed M (image/limit/memory-budget); raise --max-image-memory or the
 `max_image_memory` setting to draw it"*. A mask decode is checked against
 the fallback budget only, not the caller's.
 
+An image over the **memory budget** whose filter chain has a reduced decode
+is instead **drawn whole from a smaller decode and counted**
+(reading-and-model, `ImageNotes::reduced_decode`):
+`Diagnostics::images_reduced: usize`, and
+`Diagnostics::largest_reduction: Option<image::ReducedDecode>`
+(`ReducedDecode { declared: (u32, u32), decoded: (u32, u32) }`, `Copy`,
+`Display`). Such an image is in `images_rendered` and never in
+`images_over_limit` or `images_unsupported`; one refused at every size is
+the reverse. **Counted per draw**, as `images_over_limit` is: an image drawn
+twice counts twice, whether the second draw decoded again or reused the
+first's texels (`images_reused`); content rendered once and repeated (a
+tiling cell, a soft-mask group) counts once per render. `largest_reduction`
+is the one with the most declared pixels, then the fewest decoded pixels,
+then the greater `(declared, decoded)`, so it is the same whatever order
+nested content is merged in. Every route that returns a `Diagnostics`
+carries both: page and region renders, `parallel::render_pages`,
+`DisplayList::diagnostics`, `ExportRecording::diagnostics` and the SVG and
+EMF outcomes built on it. Key on the fields, not on the `image_notes`
+sentence, which is a sample. The CLI's wording is *"N image(s) drawn at
+reduced size to fit the memory budget; largest WxH decoded at wxh"*, then
+the `--max-image-memory` line.
+
 **Holding images at a viewer's resolution.** `RenderOptions::with_image_texel_dpi(Option<f32>)`
 (field `image_texel_dpi`, carried in `RenderPolicy::image_texel_dpi`) box-reduces
 each image right after its decode to at most that many texels per inch of the

@@ -3299,8 +3299,9 @@ CCITT, JBIG2, JPEG XL, or an ASCII filter applied last. The renderer calls
 it when the full decode answers `LimitExceeded { MemoryBudget }`, starting
 at the device's own reduction and doubling until it fits, and reports
 `ImageNotes::reduced_decode` (`ReducedDecode { declared, decoded }`) as an
-image note; an image with no reduced decode keeps the refusal and adds a
-note saying so.
+image note, counted in `Diagnostics::images_reduced` with the largest in
+`Diagnostics::largest_reduction` (capabilities, decode limits); an image
+with no reduced decode keeps the refusal and adds a note saying so.
 
 **Deriving the budget is the shell's job.** The engine never queries the
 machine. The `pdfcer-host` crate (not a core or render dependency) does:

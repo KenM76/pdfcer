@@ -101,6 +101,7 @@ mod preserve_calibrated_cmyk;
 mod preview_equals_saved;
 mod print_ready_copy;
 mod redaction_leaves_no_ink;
+mod reduced_decodes_are_counted;
 mod reflow_kerned_word_pixels;
 mod reflowed_output_renders;
 mod region_matches_full_page;

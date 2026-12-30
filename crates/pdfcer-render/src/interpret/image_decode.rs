@@ -78,7 +78,7 @@ impl Interpreter<'_> {
         if let Some(hit) = key.as_ref().and_then(|k| self.budget.images.get(k)) {
             self.diag.images_reused += 1;
             if let Some(reduced) = hit.notes.reduced_decode {
-                self.diag.note_image(&reduced.to_string());
+                self.diag.note_reduced(reduced);
             }
             return Ok(hit);
         }
@@ -120,7 +120,7 @@ impl Interpreter<'_> {
             other => other?,
         };
         if let Some(reduced) = decoded.notes.reduced_decode {
-            self.diag.note_image(&reduced.to_string());
+            self.diag.note_reduced(reduced);
         }
         let decoded = self.reduced(decoded);
         if let Some(key) = key
