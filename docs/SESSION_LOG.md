@@ -4,6 +4,20 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-30 (2067th filing) — `v0.208.0` released
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Lightweight tag `v0.208.0` on `b585e28a5afa72584f9e8a6de86e1c34635f6781` (the 2066th addendum commit, which files the help fix `a201590f55d0b112037a7499dc1c0ac577b46473`; bump `a7e0d9f5f1fd70e65ed3a7890138a41abd48c3e7`; 2066th filing `83a5c8acadb9e84f5f62d9cfb62a6a1088a8294e`); tag pushed; `origin/main` at that commit; CI on it: success.
+- Portable `D:\builds\pdfcer-20261230-1143-b585e28` (`pdfcer.exe` 62,873,600 bytes); `package-portable.py` warned of no Tesseract bundle and no verified OCRcer model (as before). A first package at `83a5c8a` was discarded because its fresh-folder smoke found the stale `set-annot-opacity` help. Fresh-folder smoke of the rebuilt package: `--version` 0.208.0 (revision `v0.207.0-27-gb585e28a5`); `render-page` of `fixtures/synthetic/addtext/certified-locked.pdf` OK in the default glyph mode and with `--exact-glyphs --threads 2`; both PNGs valid; the 17-glyph substitution note printed; `set-annot-opacity --help` shows the corrected text.
+- GitHub release `v0.208.0` ("pdfcer 0.208.0"), 8 assets: `pdfcer-v0.208.0-windows-x64.zip` 37,355,808 bytes, sha256 `62de569f14fb3cf870848a5a3b192de2f591f7958bea82ac5c6d281877a300f2`; three OCR add-on zips reused from `v0.207.0` (sha256 re-verified); four `.sha256` files. `gh-release.py`: PASS.
+- OneDrive `pdfcer1` = 0.208.0 (held 0.206.0); `pdfcer2` = 0.207.0; next release writes `pdfcer2`. `verify-release.py v0.208.0`: clean, from a clean detached worktree at the tag.
+- Contents vs `v0.207.0` (already filed, not re-filed): `Pass 984.0`, `987.0`, `987.1`, `989.0`, `990.0`, `991.0`, the `parallel_pages` test fix, the help fix.
+- **Not verified in this release:** no second-reader check of the `Pass 989.0` output; GUI not built against it.
+- **Not done at filing time:** the PDF Arena repoint of pull request 191 from 0.207.0 to 0.208.0 (operator go-ahead 2026-12-30: "Might as well point it to the latest version."); the arena recipe is being test-built locally against the tag first. Not recorded as sent.
+- Edited: `ROADMAP.md` (Next up head; new Shipped entry `v0.208.0` PUBLISHED; the `v0.207.0` entry retitled as superseded), this log. `FEATURES.md`: no change (`xc: none`). Decisions: none (next free 247; Pass `995.0`; question `(cq)`).
+
+**For next session:** arena PR 191 repoint (after its local test build), then `992.0`, `993.0`, `979.0`, `980.0` (spec-librarian first), `994.0`; answer `(cp)`. Next filing 2068th.
+
 ## 2026-12-30 (2066th filing) — `v0.208.0` release in progress: version bump `a7e0d9f5f`
 
 **Also filed here:** `a201590f5` (`a201590f55d0b112037a7499dc1c0ac577b46473`) docs(cli): the `set-annot-opacity` help said only the dictionary changes; since `Pass 989.0` the verb redraws an existing appearance, and the help now says so. Found by the fresh-folder smoke of the first 0.208.0 package (`D:\builds\pdfcer-20261230-1101-83a5c8a`), which is therefore NOT the released one: the package is rebuilt on this commit and the tag goes on the commit that files it. `cargo test -p pdfcer-cli --bin pdfcer`: 140 passed.
