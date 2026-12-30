@@ -65,6 +65,7 @@ fn appearance_has_dash(s: &EditSession, id: ObjId) -> bool {
     let Some(Object::Stream(stream)) = ap.get(b"N").map(|o| s.resolve(o)) else {
         return false;
     };
+    let stream = pdfcer_annot::verbs::ap_opacity::look_stream(s, stream);
     let text = String::from_utf8_lossy(s.stream_bytes(stream).unwrap_or_default()).into_owned();
     text.contains(" d\n") || text.contains(" d ")
 }

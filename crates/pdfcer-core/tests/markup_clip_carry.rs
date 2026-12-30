@@ -207,6 +207,8 @@ fn a_plain_markup_gains_nothing_it_did_not_have() {
 }
 
 /// The raw bytes of an annotation's `/AP` `/N` stream.
+/// The bytes of the look itself: a look drawn at `/CA` is read through its
+/// opacity group.
 fn normal_ap(s: &EditSession, id: ObjId) -> Vec<u8> {
     let g = s.graph();
     let d = g.resolved(id).as_dict().cloned().expect("a dict");
@@ -218,6 +220,7 @@ fn normal_ap(s: &EditSession, id: ObjId) -> Vec<u8> {
     let Some(Object::Stream(st)) = n else {
         panic!("no /AP /N stream: {n:?}");
     };
+    let st = pdfcer_annot::verbs::ap_opacity::look_stream(&g, &st);
     s.view().slice(st.data_span).expect("stream bytes").to_vec()
 }
 

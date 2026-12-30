@@ -6,7 +6,7 @@ use pdfcer_session::apply::commit;
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 
-use super::appearance_stage::{alloc_id, gate, page_target, stage_stream, wire, write_note_keys};
+use super::appearance_stage::{alloc_id, gate, page_target, stage_look, wire, write_note_keys};
 use super::{MarkupAuthorFault, MarkupAuthorHost, MarkupAuthorOptions, validate_geometry};
 use crate::annot_author::spec_kind::annot_kind_of;
 use crate::annot_author::{AppearanceOptions, MarkupSpec, build_appearance_opts};
@@ -40,8 +40,6 @@ pub fn add_markup<H: MarkupAuthorHost + ?Sized>(
     let core = host.core_mut();
     let ap_id = alloc_id(core)?;
     let annot_id = alloc_id(core)?;
-    let ap_stream = stage_stream(core, authored.ap_dict, &authored.ap_content);
-
     let mut annot = authored.annot;
     wire(&mut annot, ap_id, page_id, AnnotFlags::PRINT);
     if let Some(alpha) = options.opacity {
@@ -51,18 +49,14 @@ pub fn add_markup<H: MarkupAuthorHost + ?Sized>(
         write_note_keys(&mut annot, note);
     }
 
-    let mut objects = vec![
-        ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(ap_stream),
-        },
-        ObjectWrite {
-            id: annot_id,
-            before: None,
-            after: Some(Object::Dict(annot)),
-        },
-    ];
+    let mut objects = Vec::new();
+    let look = (authored.ap_dict, authored.ap_content.as_slice());
+    stage_look(core, ap_id, look, &annot, &mut objects)?;
+    objects.push(ObjectWrite {
+        id: annot_id,
+        before: None,
+        after: Some(Object::Dict(annot)),
+    });
     objects.append(&mut annots_append(core, page_id, &[annot_id], &slots)?);
     commit(
         host,

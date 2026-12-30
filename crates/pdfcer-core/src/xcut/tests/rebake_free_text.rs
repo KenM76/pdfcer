@@ -36,6 +36,7 @@ fn appearance(s: &EditSession, id: ObjId) -> String {
     let Some(Object::Stream(stream)) = ap.get(b"N").map(|o| s.resolve(o)) else {
         panic!("{id:?} has no /AP /N stream");
     };
+    let stream = pdfcer_annot::verbs::ap_opacity::look_stream(s, stream);
     String::from_utf8_lossy(s.stream_bytes(stream).unwrap_or_default()).into_owned()
 }
 

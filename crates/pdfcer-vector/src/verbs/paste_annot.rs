@@ -267,7 +267,7 @@ fn rebake_pasted_markup<H: SessionHost + ?Sized>(
         &mut regen.updated,
         &markup_rebake_keys::Rewrites::default(),
     );
-    markup_regen::commit_regenerated_markup(host, annot_id, regen, CommandKind::PasteObjects);
+    markup_regen::commit_regenerated_markup(host, annot_id, regen, CommandKind::PasteObjects)?;
     if !fold::coalesce(host, 2, CommandKind::PasteObjects) {
         disclosures.push(format!(
             "paste: undoing the /{subtype} annotation's paste takes two steps -- the paste and its redraw could not be grouped."

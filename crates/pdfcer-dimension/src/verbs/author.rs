@@ -12,8 +12,8 @@ use pdfcer_session::session::SessionCore;
 use super::anchors::detach_for_delete;
 use super::centre::check_centre_kind;
 use super::model::{
-    appearance_stream, catalog_write, check_document, check_sidecar, commit_model, open_model,
-    page_user_unit, read_model, refuse_locked,
+    catalog_write, check_document, check_sidecar, commit_model, open_model, page_user_unit,
+    read_model, refuse_locked, stage_look,
 };
 use super::vertex::check_area_kind;
 use super::{DimensionEditError as E, MIN_DIMENSION_ARC_RADIUS};
@@ -66,7 +66,6 @@ pub fn add_dimension<H: SessionHost + ?Sized>(
     let ap_id = alloc_id(core)?;
     let annot_id = alloc_id(core)?;
     let mut annot = std::mem::take(&mut authored.annot);
-    let ap_stream = appearance_stream(core, authored);
     let mut ap = Dict::new();
     ap.insert(Name::from(b"N"), Object::Reference(ap_id));
     annot.insert(Name::from(b"AP"), Object::Dict(ap));
@@ -84,7 +83,7 @@ pub fn add_dimension<H: SessionHost + ?Sized>(
 
     let catalog = catalog_write(core, &model)?;
     let mut annots = annots_append(core, page_id, &[annot_id], &slots)?;
-    objects.push(created(ap_id, ap_stream));
+    stage_look(core, ap_id, authored, &annot, &mut objects)?;
     objects.push(created(annot_id, Object::Dict(annot)));
     objects.push(catalog);
     objects.append(&mut annots);

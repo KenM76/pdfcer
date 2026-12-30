@@ -8,14 +8,16 @@
 
 use pdfcer_annot::annot::Annotation;
 use pdfcer_annot::options::QuadPointOrder;
-use pdfcer_annot::verbs::{AnnotEditError, check_certification_for_annotation, locate_annotation};
+use pdfcer_annot::verbs::{
+    AnnotEditError, ap_opacity, check_certification_for_annotation, locate_annotation,
+};
 use pdfcer_fonts::vartext::VarTextError;
 use pdfcer_forms::annot_author::{self, SpecReadError};
 use pdfcer_forms::verbs::markup_ap::{self, AppearanceSlot, apply_stamp_parameters, scale_flat};
 use pdfcer_forms::verbs::markup_rebake_keys::keep_markup_source_keys;
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::graph::ObjectGraph;
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
@@ -577,20 +579,9 @@ pub fn resize_annotation<H: SessionHost + ?Sized>(
         ap.insert(Name::from(b"N"), Object::Reference(ap_id));
         updated.insert(Name::from(b"AP"), Object::Dict(ap));
 
-        let mut ap_dict = authored_ap_dict;
-        ap_dict.insert(
-            Name::from(b"Length"),
-            Object::Integer(i64::try_from(authored_ap_content.len()).unwrap_or(i64::MAX)),
-        );
-        let ap_span = host.core_mut().stage_bytes(&authored_ap_content);
-        objects.push(ObjectWrite {
-            id: ap_id,
-            before: host.core().state.get(&ap_id).cloned(),
-            after: Some(Object::Stream(Stream {
-                dict: ap_dict,
-                data_span: ap_span,
-            })),
-        });
+        let alpha = ap_opacity::translucent_alpha(host.core(), &updated);
+        let (look, content) = (authored_ap_dict, &authored_ap_content);
+        ap_opacity::stage_appearance(host.core_mut(), ap_id, look, content, alpha, &mut objects)?;
     }
 
     objects.push(ObjectWrite {

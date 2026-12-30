@@ -73,6 +73,11 @@ to = "pdfcer-layers"
 reason = "attach re-exports the layer reader, layer edit values and layer verbs at their old paths"
 
 [[edge]]
+from = "pdfcer-import"
+to = "pdfcer-annot"
+reason = "a translucent SVG or EMF stamp draws its /CA into the appearance through the shared opacity wrapper (annot::verbs::ap_opacity)"
+
+[[edge]]
 from = "pdfcer-attach"
 to = "pdfcer-annot"
 reason = "the file-attachment annotation is staged through the annotation authoring options and its faults"

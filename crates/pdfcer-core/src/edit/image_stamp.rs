@@ -59,9 +59,9 @@ impl AnnotationsMut<'_> {
             let mut objects = Vec::new();
             let mut authored = annot_author::image_stamp_frame(rect);
             s.attach_fitted_image(&mut authored, image, &mut objects)?;
-            let (annot_id, annot, ap_write) =
+            let (annot_id, annot, ap_writes) =
                 crate::edit::authoring::stage_authored_icon(s, authored, page_id, options)?;
-            objects.push(ap_write);
+            objects.extend(ap_writes);
             objects.push(ObjectWrite {
                 id: annot_id,
                 before: None,

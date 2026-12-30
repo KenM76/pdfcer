@@ -1,12 +1,12 @@
 //! Setting or clearing a markup annotation's `/Contents` + `/T` + `/M` note.
 
 use pdfcer_annot::markup_note::MarkupNote;
-use pdfcer_annot::verbs::AnnotEditError;
+use pdfcer_annot::verbs::{AnnotEditError, ap_opacity};
 use pdfcer_fonts::textstring::{decode_text_string, encode_text_string};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_session::apply::commit;
-use pdfcer_session::history::{Command, ObjectWrite};
+use pdfcer_session::history::Command;
 use pdfcer_session::kind::CommandKind;
 
 use super::note_guards::guard_note_edit;
@@ -114,19 +114,17 @@ pub fn write_markup_note<H: MarkupAuthorHost + ?Sized>(
         .flatten();
     let appearance_rebaked = rebake.is_some();
 
-    let state = &host.core().state;
-    let write = |id: ObjId, after: Object| ObjectWrite {
-        id,
-        before: state.get(&id).cloned(),
-        after: Some(after),
+    let core = host.core_mut();
+    let mut objects = Vec::new();
+    let updated = match rebake {
+        Some(regen) => {
+            let (id, look) = (regen.ap_id, regen.ap_stream);
+            ap_opacity::stage_look_of(core, &regen.updated, id, look, &mut objects)?;
+            regen.updated
+        }
+        None => updated,
     };
-    let objects = match rebake {
-        Some(regen) => vec![
-            write(annot_id, Object::Dict(regen.updated)),
-            write(regen.ap_id, regen.ap_stream),
-        ],
-        None => vec![write(annot_id, Object::Dict(updated))],
-    };
+    objects.insert(0, core.dict_write(annot_id, updated));
     commit(
         host,
         Command {

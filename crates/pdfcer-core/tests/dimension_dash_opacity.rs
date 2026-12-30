@@ -64,8 +64,15 @@ fn session_with_one() -> (EditSession, ObjId, DimensionId) {
     (s, annot, dim)
 }
 
-/// The saved annotation dictionary and its `/AP /N` content.
+/// The saved annotation dictionary and the content of its look, read through
+/// the opacity group when the look is drawn at `/CA`.
 fn saved(s: &EditSession, id: ObjId) -> (Dict, String) {
+    let (annot, text, _) = saved_look(s, id);
+    (annot, text)
+}
+
+/// [`saved`], plus the alpha the `/AP /N` stream paints its look at.
+fn saved_look(s: &EditSession, id: ObjId) -> (Dict, String, Option<f64>) {
     let bytes = s.to_incremental_bytes(&SaveOptions::identity()).unwrap().0;
     let doc = Document::from_bytes(bytes).unwrap();
     let Object::Dict(annot) = doc.get(id).unwrap().value.clone() else {
@@ -77,11 +84,13 @@ fn saved(s: &EditSession, id: ObjId) -> (Dict, String) {
     let Object::Stream(st) = doc.resolve(ap.get(b"N").unwrap()) else {
         panic!("no /N");
     };
+    let drawn = pdfcer_annot::verbs::ap_opacity::opacity_group_of(&doc, &st.dict).map(|g| g.alpha);
+    let st = pdfcer_annot::verbs::ap_opacity::look_stream(&doc, st);
     let raw = st.data_span.slice(doc.bytes()).unwrap();
     let text =
         String::from_utf8_lossy(&pdfcer_model::filters::decode_stream(&st.dict, raw).unwrap())
             .into_owned();
-    (annot, text)
+    (annot, text, drawn)
 }
 
 fn ca(annot: &Dict) -> Option<f64> {
@@ -114,13 +123,13 @@ fn a_group_dash_and_opacity_reach_every_member() {
             },
         )
         .unwrap();
-    let (dict, ap) = saved(&s, annot);
+    let (dict, ap, drawn) = saved_look(&s, annot);
     assert!(ap.contains("[3 1.5] 0 d"), "{ap}");
     assert_eq!(ca(&dict), Some(0.4));
-    assert!(
-        !ap.contains(" gs"),
-        "opacity is /CA, not an ExtGState: {ap}"
-    );
+    // ISO 32000-1 Table 170: /CA is not applied over an appearance stream,
+    // so the stream paints the look at it, once, as a group.
+    assert_eq!(drawn, Some(0.4), "the appearance paints the look at /CA");
+    assert!(!ap.contains(" gs"), "the look sets no second alpha: {ap}");
     // The rest of the drawing is the solid one with a `d` inserted.
     assert_eq!(ap.replace("[3 1.5] 0 d\n", ""), before, "{ap}");
 }

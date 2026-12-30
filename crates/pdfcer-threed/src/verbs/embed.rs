@@ -47,7 +47,7 @@ pub fn add_3d_annotation<H: ThreeDHost>(
             page_id,
             &options.as_author_options(),
         )?;
-        let (annot_id, mut annot, ap_write) = (staged.annot_id, staged.annot, staged.ap_write);
+        let (annot_id, mut annot, ap_writes) = (staged.annot_id, staged.annot, staged.ap_writes);
         let (stream_id, stream_write) = stage_three_d_stream(h.core_mut(), spec)?;
         annot.insert(Name::from(b"3DD"), Object::Reference(stream_id));
         let mut activation = Dict::new();
@@ -56,7 +56,7 @@ pub fn add_3d_annotation<H: ThreeDHost>(
             Object::Name(Name::from(spec.activation.name())),
         );
         annot.insert(Name::from(b"3DA"), Object::Dict(activation));
-        objects.push(ap_write);
+        objects.extend(ap_writes);
         objects.push(ObjectWrite {
             id: annot_id,
             before: None,

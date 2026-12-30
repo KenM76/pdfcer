@@ -5,7 +5,7 @@ use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_session::history::ObjectWrite;
 use pdfcer_session::session::SessionCore;
 
-use super::appearance_stage::{alloc_id, stage_stream, wire, write_note_keys};
+use super::appearance_stage::{alloc_id, stage_look, wire, write_note_keys};
 use super::{MarkupAuthorFault, MarkupAuthorOptions};
 use crate::annot_author::AuthoredTextAnnot;
 
@@ -18,8 +18,9 @@ pub struct StagedIcon {
     pub annot_id: ObjId,
     /// The annotation dictionary; the caller adds verb-specific keys.
     pub annot: Dict,
-    /// The write creating the appearance stream.
-    pub ap_write: ObjectWrite,
+    /// The writes creating the appearance: one stream, or two when the
+    /// annotation is translucent and its look is drawn at `/CA`.
+    pub ap_writes: Vec<ObjectWrite>,
 }
 
 /// Allocate ids for `authored` and its appearance stream, stage the stream and
@@ -30,7 +31,8 @@ pub struct StagedIcon {
 /// # Errors
 ///
 /// [`MarkupAuthorFault::Annot`] carrying `ObjectNumbersExhausted` when no
-/// object number is left.
+/// object number is left, or `ObjectCreationWouldExposeHiddenObjects` for
+/// a translucent annotation in a file whose `/Size` hides objects.
 pub fn stage_authored_icon(
     core: &mut SessionCore,
     authored: AuthoredTextAnnot,
@@ -39,12 +41,6 @@ pub fn stage_authored_icon(
 ) -> Result<StagedIcon, MarkupAuthorFault> {
     let ap_id = alloc_id(core)?;
     let annot_id = alloc_id(core)?;
-    let ap_stream = stage_stream(core, authored.ap_dict, &authored.ap_content);
-    let ap_write = ObjectWrite {
-        id: ap_id,
-        before: None,
-        after: Some(ap_stream),
-    };
     let mut annot = authored.annot;
     wire(&mut annot, ap_id, page_id, authored.flags);
     if let Some(alpha) = options.opacity {
@@ -53,9 +49,12 @@ pub fn stage_authored_icon(
     if let Some(note) = options.note {
         write_note_keys(&mut annot, note);
     }
+    let mut ap_writes = Vec::new();
+    let look = (authored.ap_dict, authored.ap_content.as_slice());
+    stage_look(core, ap_id, look, &annot, &mut ap_writes)?;
     Ok(StagedIcon {
         annot_id,
         annot,
-        ap_write,
+        ap_writes,
     })
 }

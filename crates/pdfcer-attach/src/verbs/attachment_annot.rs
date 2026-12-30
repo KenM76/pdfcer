@@ -42,12 +42,12 @@ pub fn add_file_attachment_annotation<H: SessionHost + ?Sized>(
         embedded_file_objects(core, &spec.file_name, &spec.bytes, meta, file_id);
     annot.insert(Name::from(b"FS"), Object::Reference(spec_id));
 
-    let mut objects = vec![
-        staged.ap_write,
+    let mut objects = staged.ap_writes;
+    objects.extend([
         written(annot_id, Object::Dict(annot)),
         written(file_id, file_stream),
         written(spec_id, Object::Dict(filespec)),
-    ];
+    ]);
     objects.append(&mut pdfcer_annot::verbs::annots_append(
         core,
         page_id,

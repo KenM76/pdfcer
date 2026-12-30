@@ -77,15 +77,17 @@ pub(super) trait AnnotHostExt: AnnotHost {
         authored: AuthoredTextAnnot,
         page_id: ObjId,
         options: &MarkupOptions,
-    ) -> Result<(ObjId, Dict, ObjectWrite), pdfcer_forms::verbs::markup_author::MarkupAuthorFault>
-    {
+    ) -> Result<
+        (ObjId, Dict, Vec<ObjectWrite>),
+        pdfcer_forms::verbs::markup_author::MarkupAuthorFault,
+    > {
         let staged = pdfcer_forms::verbs::markup_author::stage_authored_icon(
             self.core_mut(),
             authored,
             page_id,
             &options.as_author_options(),
         )?;
-        Ok((staged.annot_id, staged.annot, staged.ap_write))
+        Ok((staged.annot_id, staged.annot, staged.ap_writes))
     }
 
     fn stamp_parameters_of(&self, annot: &Dict) -> Option<StampLabelParameters> {

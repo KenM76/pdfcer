@@ -987,12 +987,11 @@ fn read_appearance_font<G: ObjectGraph + ?Sized>(
     annot: &Dict,
     name: &[u8],
 ) -> Option<pdfcer_fonts::fontdata::Std14> {
-    let Object::Dict(ap) = graph.resolve(annot.get(b"AP")?) else {
-        return None;
-    };
+    let ap = graph.resolve(annot.get(b"AP")?).as_dict()?;
     let Object::Stream(stream) = graph.resolve(ap.get(b"N")?) else {
         return None;
     };
+    let stream = pdfcer_annot::verbs::ap_opacity::look_stream(graph, stream);
     let Object::Dict(resources) = graph.resolve(stream.dict.get(b"Resources")?) else {
         return None;
     };

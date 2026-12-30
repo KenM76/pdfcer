@@ -5,7 +5,7 @@ use pdfcer_session::apply::commit;
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 
-use super::appearance_stage::{alloc_id, gate, page_target, stage_stream, wire, write_note_keys};
+use super::appearance_stage::{alloc_id, gate, page_target, stage_look, wire, write_note_keys};
 use super::{MarkupAuthorFault, MarkupAuthorHost, MarkupAuthorOptions, TextAnnotOutcome};
 use crate::annot_author::spec_kind::text_annot_kind_of;
 use crate::annot_author::{TextAnnotSpec, build_text_annotation};
@@ -84,28 +84,21 @@ pub fn add_text_annotation<H: MarkupAuthorHost + ?Sized>(
         Some(_) => Some(alloc_id(core)?),
         None => None,
     };
-    let ap_stream = stage_stream(
-        core,
-        std::mem::take(&mut authored.ap_dict),
-        &authored.ap_content,
-    );
-
     let mut annot = std::mem::take(&mut authored.annot);
     wire(&mut annot, ap_id, page_id, authored.flags);
     finish_annot_dict(&mut annot, options, popup_id, reply_to, extra);
 
-    let mut objects = vec![
-        ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(ap_stream),
-        },
-        ObjectWrite {
-            id: annot_id,
-            before: None,
-            after: Some(Object::Dict(annot)),
-        },
-    ];
+    let mut objects = Vec::new();
+    let look = (
+        std::mem::take(&mut authored.ap_dict),
+        authored.ap_content.as_slice(),
+    );
+    stage_look(core, ap_id, look, &annot, &mut objects)?;
+    objects.push(ObjectWrite {
+        id: annot_id,
+        before: None,
+        after: Some(Object::Dict(annot)),
+    });
     let mut annot_refs = vec![annot_id];
     if let (Some(mut popup), Some(pid)) = (authored.popup.take(), popup_id) {
         popup.insert(Name::from(b"Parent"), Object::Reference(annot_id));

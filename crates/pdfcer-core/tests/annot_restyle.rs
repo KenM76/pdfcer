@@ -46,9 +46,23 @@ fn saved_from(doc: &Document, id: ObjId) -> (Dict, String) {
     let Object::Stream(st) = doc.resolve(ap.get(b"N").expect("/N")) else {
         panic!("no /N stream");
     };
+    let st = pdfcer_annot::verbs::ap_opacity::look_stream(doc, st);
     let text =
         String::from_utf8_lossy(st.data_span.slice(doc.bytes()).expect("bytes")).into_owned();
     (annot, text)
+}
+
+/// The alpha the saved `/AP /N` stream paints its look at; `None` when the
+/// look is the stream itself.
+fn drawn_alpha(s: &EditSession, id: ObjId) -> Option<f64> {
+    let bytes = s.to_full_bytes(&SaveOptions::identity()).expect("save").0;
+    let doc = Document::from_bytes(bytes).expect("re-parse");
+    let annot = doc.get(id).expect("annotation").value.as_dict()?.clone();
+    let ap = doc.resolve(annot.get(b"AP")?).as_dict()?;
+    let Object::Stream(st) = doc.resolve(ap.get(b"N")?) else {
+        return None;
+    };
+    pdfcer_annot::verbs::ap_opacity::opacity_group_of(&doc, &st.dict).map(|g| g.alpha)
 }
 
 fn ca(annot: &Dict) -> Option<f64> {
@@ -103,7 +117,7 @@ fn markers(s: &mut EditSession) -> Vec<ObjId> {
 }
 
 #[test]
-fn opacity_sets_clamps_and_clears_ca_without_touching_the_appearance() {
+fn opacity_sets_clamps_and_clears_ca_and_paints_the_look_at_it() {
     let mut s = session();
     let id = markers(&mut s)[0];
     let (_, ap_before) = saved(&s, id);
@@ -118,8 +132,13 @@ fn opacity_sets_clamps_and_clears_ca_without_touching_the_appearance() {
     );
     let (annot, ap) = saved(&s, id);
     assert_eq!(ca(&annot), Some(0.4));
-    assert_eq!(ap, ap_before, "the appearance is not re-baked");
-    assert!(!ap.contains(" gs"), "/CA stays out of the stream: {ap}");
+    assert_eq!(ap, ap_before, "the look itself is not re-baked");
+    assert!(
+        !ap.contains(" gs"),
+        "the look sets no alpha of its own: {ap}"
+    );
+    // ISO 32000-1 Table 170: /CA is not applied over an appearance stream.
+    assert_eq!(drawn_alpha(&s, id), Some(0.4));
 
     let change = s
         .annotations_mut()
@@ -127,6 +146,8 @@ fn opacity_sets_clamps_and_clears_ca_without_touching_the_appearance() {
         .unwrap();
     assert!(change.clamped);
     assert_eq!(ca(&saved(&s, id).0), Some(1.0));
+    assert_eq!(drawn_alpha(&s, id), None, "an opaque look is not grouped");
+    assert_eq!(saved(&s, id).1, ap_before);
 
     s.annotations_mut()
         .set_annot_opacity(id, StyleEdit::Clear)

@@ -675,7 +675,7 @@ pub fn reshape_annotation<H: SessionHost + ?Sized>(
         annot_id,
         regen,
         CommandKind::ReshapeAnnotation { edit: f.edit },
-    );
+    )?;
     Ok(report)
 }
 
@@ -725,6 +725,6 @@ pub fn reshape_ink<H: SessionHost + ?Sized>(
             edit: f.edit,
             stroke: f.stroke,
         },
-    );
+    )?;
     Ok(report)
 }

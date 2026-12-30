@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use pdfcer_annot::verbs::ap_opacity;
 use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
 use pdfcer_model::page_tree::{PageSlot, Rect};
 use pdfcer_model::view::DocumentView;
@@ -248,10 +249,35 @@ pub fn commit_drawn_form<H: PlaceHost>(
     Ok(content_id)
 }
 
+/// Redraw the staged form `form_id` at `annot`'s `/CA` when that is below 1:
+/// a reader does not apply `/CA` over an appearance stream (ISO 32000-1
+/// Table 170), so the stamp's own content has to carry it.
+fn draw_opacity<H: PlaceHost>(
+    host: &mut H,
+    form_id: ObjId,
+    annot: &Dict,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(), PlaceFault> {
+    let core = host.core_mut();
+    let Some(alpha) = ap_opacity::translucent_alpha(core, annot) else {
+        return Ok(());
+    };
+    let Some(at) = objects.iter().position(|w| w.id == form_id) else {
+        return Ok(());
+    };
+    let Some(Object::Stream(form)) = objects.get(at).and_then(|w| w.after.clone()) else {
+        return Ok(());
+    };
+    objects.remove(at);
+    ap_opacity::stage_stream_at_opacity(core, form_id, form, alpha, objects)
+        .map_err(|_| PlaceFault::ObjectNumbersExhausted)
+}
+
 /// Place the Form XObject `form_id` as a `/Stamp` annotation over `rect`
 /// (ISO 32000-1 §12.5.6.12) whose `/AP /N` is the form, and commit `objects`
 /// with it as one command. `finish` adds the caller's markup entries to the
-/// annotation dictionary. Returns the annotation's id.
+/// annotation dictionary; a `/CA` below 1 among them is drawn into the
+/// appearance. Returns the annotation's id.
 pub fn commit_stamp<H: PlaceHost>(
     host: &mut H,
     page: (ObjId, &[PageSlot]),
@@ -274,6 +300,7 @@ pub fn commit_stamp<H: PlaceHost>(
     annot.insert(Name::from(b"AP"), Object::Dict(ap));
     annot.insert(Name::from(b"F"), Object::Integer(FLAG_PRINT));
     finish(&mut annot);
+    draw_opacity(host, form_id, &annot, &mut objects)?;
     objects.push(created(annot_id, Object::Dict(annot)));
     let mut annots = host.annots_append(page_id, &[annot_id], slots)?;
     objects.append(&mut annots);

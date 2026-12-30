@@ -251,16 +251,14 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
             let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (annot_id, annot, ap_write) =
+            let (annot_id, annot, ap_writes) =
                 s.stage_authored_icon(annot_author::caret(spec), page_id, options)?;
-            let mut objects = vec![
-                ap_write,
-                ObjectWrite {
-                    id: annot_id,
-                    before: None,
-                    after: Some(Object::Dict(annot)),
-                },
-            ];
+            let mut objects = ap_writes;
+            objects.extend([ObjectWrite {
+                id: annot_id,
+                before: None,
+                after: Some(Object::Dict(annot)),
+            }]);
             objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
             s.commit(Command {
                 kind: CommandKind::AddAnnotation {

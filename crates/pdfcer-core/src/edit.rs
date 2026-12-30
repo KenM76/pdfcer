@@ -125,9 +125,7 @@ mod pdfua_artifacts;
 mod pdfua_fix;
 mod pdfua_title;
 pub(crate) mod xcut_probe;
-pub use annot_restyle::{
-    AnnotOpacityChange, MARKER_SUBTYPES, MarkerColor, MarkerStyle, MarkerStyleChange,
-};
+pub use annot_restyle::*;
 pub use hairlines::HairlineFixReport;
 pub use pdfua_artifacts::ArtifactMarkReport;
 pub use pdfua_fix::{

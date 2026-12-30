@@ -2,7 +2,7 @@
 //! none (the opt-in half of the derived-appearance rule).
 
 use pdfcer_annot::annot::{self, Appearance};
-use pdfcer_annot::verbs::{AnnotEditError, check_certification_for_annotation};
+use pdfcer_annot::verbs::{AnnotEditError, ap_opacity, check_certification_for_annotation};
 use pdfcer_forms::annot_author::{
     self, DERIVED_SUBTYPES, DerivedAppearance, FreeTextC, rect_array,
 };
@@ -184,41 +184,6 @@ fn bake_candidates(core: &SessionCore) -> Result<Vec<Candidate>, AnnotEditError>
     Ok(out)
 }
 
-/// The form that paints the look `(dict, content)` at `alpha` as one object:
-/// the look becomes an isolated transparency group (§11.6.6) staged into
-/// `objects`, and the returned form keeps the look's `/BBox` and `/Matrix`
-/// and paints that group under an `ExtGState` `/CA` and `/ca` of `alpha`.
-fn at_opacity(
-    core: &mut SessionCore,
-    dict: Dict,
-    content: &[u8],
-    alpha: f64,
-    objects: &mut Vec<ObjectWrite>,
-) -> Result<(Dict, Vec<u8>), AnnotEditError> {
-    let mut outer = dict.clone();
-    let mut inner = dict;
-    inner.remove(b"Matrix");
-    let mut group = Dict::new();
-    group.insert(Name::from(b"S"), Object::Name(Name::from(b"Transparency")));
-    group.insert(Name::from(b"I"), Object::Boolean(true));
-    inner.insert(Name::from(b"Group"), Object::Dict(group));
-    let inner_id = core
-        .new_stream(inner, content, objects)
-        .ok_or(AnnotEditError::ObjectNumbersExhausted)?;
-    let mut gs = Dict::new();
-    gs.insert(Name::from(b"CA"), Object::Real(alpha));
-    gs.insert(Name::from(b"ca"), Object::Real(alpha));
-    let mut states = Dict::new();
-    states.insert(Name::from(b"pdfceGs1"), Object::Dict(gs));
-    let mut forms = Dict::new();
-    forms.insert(Name::from(b"pdfceGr1"), Object::Reference(inner_id));
-    let mut resources = Dict::new();
-    resources.insert(Name::from(b"ExtGState"), Object::Dict(states));
-    resources.insert(Name::from(b"XObject"), Object::Dict(forms));
-    outer.insert(Name::from(b"Resources"), Object::Dict(resources));
-    Ok((outer, b"/pdfceGs1 gs /pdfceGr1 Do".to_vec()))
-}
-
 /// Stage the `/AP /N` stream and the annotation's new dictionary.
 fn bake_one(
     core: &mut SessionCore,
@@ -227,13 +192,19 @@ fn bake_one(
     objects: &mut Vec<ObjectWrite>,
 ) -> Result<BakedAppearance, AnnotEditError> {
     let placed = look.place(c.rect);
-    let (ap_dict, ap_content) = match c.alpha {
-        Some(alpha) => at_opacity(core, placed.ap_dict, &look.ap_content, alpha, objects)?,
-        None => (placed.ap_dict, look.ap_content),
-    };
-    let ap_id = core
-        .new_stream(ap_dict, &ap_content, objects)
-        .ok_or(AnnotEditError::ObjectNumbersExhausted)?;
+    let ap_id = ObjId::new(
+        core.alloc_number()
+            .ok_or(AnnotEditError::ObjectNumbersExhausted)?,
+        0,
+    );
+    ap_opacity::stage_appearance(
+        core,
+        ap_id,
+        placed.ap_dict,
+        &look.ap_content,
+        c.alpha,
+        objects,
+    )?;
     let mut updated = c.dict;
     if placed.rect_changed {
         updated.insert(Name::from(b"Rect"), rect_array(placed.rect));

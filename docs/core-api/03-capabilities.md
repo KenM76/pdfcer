@@ -165,9 +165,11 @@ designing anything in this area; do not re-derive it.
   not "unset": `Some(DimDash::SOLID)` keeps one member solid under a dashed
   group. `DimDash::new(&[f64])` returns `None` for a negative, non-finite,
   all-zero or over-long pattern. `opacity: Option<f64>` in `0..=1` is
-  written as the annotation's `/CA` (§12.5.2 Table 166), **not** into the
-  `/AP` — the same mechanism as `set_annot_opacity` — and only below 1.0;
-  `/CA` is an authored key, so an opaque restyle removes it. A solid,
+  written as the annotation's `/CA` (§12.5.2 Table 166) **and** drawn into
+  the `/AP` (the look as an isolated transparency group under an
+  `ExtGState` `/CA`+`/ca`; ISO 32000-1 Table 170: a reader does not apply
+  `/CA` over an appearance stream) — only below 1.0; `/CA` is an authored
+  key, so an opaque restyle removes it and the group. A solid,
   opaque ce dimension's bytes are unchanged. ⚠️ **Breaking for struct
   literals:** `GroupStyle`, `StyleOverrides`, `StyleDefaults` and
   `DimensionStyle` gained two public fields; use `..Default::default()`.
@@ -1917,7 +1919,8 @@ at its `/CA` exactly as before, under both modes.
 | `pdfcer_render::AnnotationOpacity` | re-export of `pdfcer_annot::options::AnnotationOpacity`; `#[non_exhaustive]` enum, `Copy + Eq + Hash + Default`. `AppearanceStreamOnly` (default, the standard's rule) or `OverAppearanceStream` (the annotation's `/CA` is also composited over its `/AP`, as one object; what pdfcer drew before this option existed). `over_appearance_stream(self, ca: Option<f64>) -> f64` = the alpha to composite an `/AP` at: 1.0 under the default, `ca` (absent = 1.0) under the option. |
 | `RenderOptions::with_annotation_opacity(mode)` | `const fn`, `#[must_use]`, carried into `RenderPolicy::annotation_opacity` (pub fields of the same name on both). No settings-file key. CLI `--annotation-opacity appearance-stream-only` or `over-appearance-stream` on `render-page` and `export-image`. |
 | not read | the annotation dictionary's `/ca` and `/BM` are not read by render under either mode. (32000-2 §12.5.5 as published says the appearance is composited using the annotation's `BM`, `ca` and `CA`, contradicting §12.5.2; the conflict is open upstream, and pdfcer follows §12.5.2 and 32000-1.) |
-| consequence for a shell | a file whose annotation has `/CA` < 1 and an opaque `/AP` now renders OPAQUE by default, as other readers show it. That includes annotations pdfcer's own opacity verbs wrote (`/CA` on the dictionary, the `/AP` left opaque); offer `OverAppearanceStream` where the previous look is wanted. `bake_missing_appearances` (02) draws `/CA` into the stream it writes, so a baked annotation keeps its opacity under the default; under `OverAppearanceStream` that one is faded twice. |
+| consequence for a shell | a file whose annotation has `/CA` < 1 and an opaque `/AP` now renders OPAQUE by default, as other readers show it. Offer `OverAppearanceStream` where the previous look is wanted. Every pdfcer verb that authors or restyles an annotation at an opacity below 1 (`add_markup_with`, `add_text_annotation_with`, the icon and stamp authors, `set_markup_style`, `set_annot_opacity`, resize/reshape/respan/paste regeneration, ce dimension styles, `bake_missing_appearances`) draws the opacity into the `/AP` it writes (`pdfcer_annot::verbs::ap_opacity`: the look as an isolated transparency group under an `ExtGState` `/CA`+`/ca`, a Highlight's `/BM` hoisted onto it) and keeps `/CA`, so such an annotation keeps its opacity under the default, in other readers, and through `flatten_annotations`; under `OverAppearanceStream` it is faded twice. Files pdfcer saved before this had `/CA` beside an opaque `/AP`: `set_annot_opacity` or a restyle redraws them. |
+| `Diagnostics::annotations_opacity_not_applied: usize` | painted annotations with `/CA` < 1 whose appearance stream was painted without it under the default (0 under `OverAppearanceStream`); an appearance pdfcer drew at that opacity is not counted. Off-canvas only: the pixels are the same whether or not it is read. CLI `render-page` / `export-image` print `note: N annotation(s) carry /CA that was not applied over their appearance stream` on stderr. |
 
 **The derivation is core's (`Pass 646.23`)**, shared by render and the opt-in
 bake verb (`annotations_mut().bake_missing_appearances`, 02), so the two cannot

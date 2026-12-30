@@ -336,27 +336,17 @@ fn the_text_route_refuses_out_of_range_identically() {
     assert!(matches!(err, EditError::MarkupOpacityOutOfRange { .. }));
 }
 
-/// **`/CA` goes on the dictionary, never into the appearance stream.**
+/// **The appearance paints the look at `/CA` exactly once.**
 ///
-/// The load-bearing placement claim, and the one a later "optimisation" would
-/// most plausibly break by folding the alpha into the appearance's own `gs`.
-/// §12.5.2 makes `/CA` composite the *annotation* onto the page, and pdfcer's
-/// generated appearances deliberately leave their graphics-state alpha at
-/// 1.0 — so if the alpha were also written into the stream, a 0.5 authored
-/// here and a 0.5 restyled later would render at **0.25** while every
-/// dictionary in the file said 0.5.
-///
-/// # Why this asserts on `/ExtGState` rather than on the stream's operators
-///
-/// Constant alpha is not expressible in a content stream directly. §11.6.4.4
-/// Table 58 puts `ca`/`CA` in an **`/ExtGState` dictionary**, reached by a
-/// `gs` operator that names an entry in the resource dictionary's
-/// `/ExtGState`. So an appearance whose resources carry no `/ExtGState` at
-/// all **cannot** set an alpha, whatever its operators say — which makes this
-/// a stronger assertion than grepping the decoded bytes for `gs`, and one
-/// that does not depend on how the stream happens to be spelled.
+/// ISO 32000-1 §12.5.6.2 Table 170: `/CA` is not used when the annotation has
+/// an appearance stream, so the stream has to carry the alpha itself or the
+/// mark renders opaque. Constant alpha lives only in an `/ExtGState`
+/// (§11.6.4.4), so two claims pin "once": the `/AP /N` stream is the opacity
+/// group at the authored value, and the look inside it has no `/ExtGState`
+/// that could set a second one.
 #[test]
-fn the_appearance_stream_can_carry_no_alpha_of_its_own() {
+fn the_appearance_stream_carries_the_alpha_exactly_once() {
+    use pdfcer_annot::verbs::ap_opacity;
     let mut s = session("annot/no-ap-circle.pdf");
     let id = s
         .annotations_mut()
@@ -383,14 +373,18 @@ fn the_appearance_stream_can_carry_no_alpha_of_its_own() {
     let Some(Object::Stream(stream)) = graph.value(*n) else {
         panic!("the appearance is a stream");
     };
-    match stream.dict.get(b"Resources") {
+    let group = ap_opacity::opacity_group_of(&graph, &stream.dict)
+        .expect("the appearance is the opacity group");
+    assert_eq!(group.alpha, 0.4);
+    let Some(Object::Stream(look)) = graph.value(group.look_id) else {
+        panic!("the group form is a stream");
+    };
+    match look.dict.get(b"Resources") {
         None => {}
         Some(Object::Dict(res)) => assert!(
             res.get(b"ExtGState").is_none(),
-            "an /ExtGState in the appearance's resources is the ONLY way its \
-             operators could set an alpha, and that alpha would COMPOUND with \
-             /CA — rendering at alpha squared while every dictionary in the \
-             file reported the single value"
+            "an /ExtGState in the look's resources could set a second alpha, \
+             compounding with the group's"
         ),
         Some(other) => panic!("/Resources must be a dictionary, got {other:?}"),
     }

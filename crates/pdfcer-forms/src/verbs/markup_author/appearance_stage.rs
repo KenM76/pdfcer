@@ -2,11 +2,12 @@
 //! appearance stream, and the keys every authored annotation carries.
 
 use pdfcer_annot::markup_note::MarkupNote;
-use pdfcer_annot::verbs::AnnotEditError;
+use pdfcer_annot::verbs::{AnnotEditError, ap_opacity};
 use pdfcer_fonts::textstring::encode_text_string;
 use pdfcer_model::crypto::PermissionBit;
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::{self, PageSlot};
+use pdfcer_session::history::ObjectWrite;
 use pdfcer_session::session::{SessionCore, encryption_forbids};
 
 use super::MarkupAuthorFault;
@@ -52,14 +53,19 @@ pub(super) fn alloc_id(core: &mut SessionCore) -> Result<ObjId, MarkupAuthorFaul
     Ok(ObjId::new(number, 0))
 }
 
-/// Stage `content` and wrap it as a stream with a correct `/Length`.
-pub(super) fn stage_stream(core: &mut SessionCore, mut dict: Dict, content: &[u8]) -> Object {
-    dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(content.len()).unwrap_or(i64::MAX)),
-    );
-    let data_span = core.stage_bytes(content);
-    Object::Stream(Stream { dict, data_span })
+/// Stage the look `(dict, content)` as `annot`'s appearance stream `ap_id`,
+/// drawn at the annotation's `/CA` when that is below 1 (ISO 32000-1 Table
+/// 170), and push the writes onto `objects`.
+pub(super) fn stage_look(
+    core: &mut SessionCore,
+    ap_id: ObjId,
+    look: (Dict, &[u8]),
+    annot: &Dict,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(), MarkupAuthorFault> {
+    let alpha = ap_opacity::translucent_alpha(core, annot);
+    ap_opacity::stage_appearance(core, ap_id, look.0, look.1, alpha, objects)?;
+    Ok(())
 }
 
 /// Wire `/AP /N`, `/P` and `/F` onto a fresh annotation dictionary.

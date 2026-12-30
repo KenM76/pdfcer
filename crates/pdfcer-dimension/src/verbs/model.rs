@@ -2,10 +2,10 @@
 //! authored ce dimension's objects.
 
 use pdfcer_annot::annot::{AnnotFlags, page_annotations};
-use pdfcer_annot::verbs::AnnotEditError;
+use pdfcer_annot::verbs::{AnnotEditError, ap_opacity};
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::graph::ObjectGraph as _;
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::page_slots;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
@@ -176,22 +176,27 @@ pub fn regenerate_writes(
         // must not overwrite the page tree or any other non-stream object.
         refuse_if_occupied_by_non_stream(core, ap_id)?;
         let annot = reauthored_annot(core, annot_id, &authored.annot);
-        let stream = appearance_stream(core, authored);
-        objects.push(core.object_write(ap_id, stream));
+        stage_look(core, ap_id, authored, &annot, &mut objects)?;
         objects.push(core.dict_write(annot_id, annot));
     }
     Ok(objects)
 }
 
-/// `authored`'s appearance as a stream object, its content staged.
-pub(super) fn appearance_stream(core: &mut SessionCore, authored: AuthoredDimension) -> Object {
-    let mut dict = authored.ap_dict;
-    dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(authored.ap_content.len()).unwrap_or(i64::MAX)),
-    );
-    let data_span = core.stage_bytes(&authored.ap_content);
-    Object::Stream(Stream { dict, data_span })
+/// Stage `authored`'s appearance as the stream `ap_id` of the ce dimension
+/// whose dictionary is `annot`, drawn at its `/CA` when the style is
+/// translucent (ISO 32000-1 Table 170: a reader does not apply `/CA` over an
+/// appearance stream).
+pub(super) fn stage_look(
+    core: &mut SessionCore,
+    ap_id: ObjId,
+    authored: AuthoredDimension,
+    annot: &Dict,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(), E> {
+    let alpha = ap_opacity::translucent_alpha(core, annot);
+    let (look, content) = (authored.ap_dict, &authored.ap_content);
+    ap_opacity::stage_appearance(core, ap_id, look, content, alpha, objects)?;
+    Ok(())
 }
 
 /// The annotation dictionary after a redraw: the existing one, so `/P`,

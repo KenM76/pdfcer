@@ -144,6 +144,6 @@ pub fn respan_text_markup<H: SessionHost + ?Sized>(
         dropped: dropped_properties(host.core(), &current, was_pdfces, false),
         mod_date_written: modified.is_some(),
     };
-    commit_regenerated_markup(host, annot_id, regen, CommandKind::RespanTextMarkup);
+    commit_regenerated_markup(host, annot_id, regen, CommandKind::RespanTextMarkup)?;
     Ok(report)
 }

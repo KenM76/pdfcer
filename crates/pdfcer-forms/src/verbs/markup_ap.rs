@@ -4,7 +4,7 @@
 //! parameters a stamp or free-text box was drawn with.
 
 use pdfcer_annot::annot::{StampLabelParameters, stamp_label_parameters_in};
-use pdfcer_annot::verbs::{AnnotEditError, existing_appearance_id};
+use pdfcer_annot::verbs::{AnnotEditError, ap_opacity, existing_appearance_id};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree;
@@ -167,8 +167,9 @@ pub fn stamp_parameters_of(core: &SessionCore, annot: &Dict) -> Option<StampLabe
     )
 }
 
-/// True when the annotation's normal appearance stream still has exactly the
-/// `expected` decoded bytes, i.e. nothing has edited it since pdfcer baked it.
+/// True when the annotation's normal appearance still draws exactly the
+/// `expected` bytes, i.e. nothing has edited it since pdfcer baked it. A look
+/// painted at the annotation's `/CA` is compared through its opacity group.
 pub fn appearance_matches(core: &SessionCore, annot: &Dict, expected: &[u8]) -> bool {
     let Some(ap_id) = existing_appearance_id(annot) else {
         return false;
@@ -176,6 +177,7 @@ pub fn appearance_matches(core: &SessionCore, annot: &Dict, expected: &[u8]) -> 
     let Some(Object::Stream(stream)) = core.value(ap_id) else {
         return false;
     };
+    let stream = ap_opacity::look_stream(core, stream);
     StreamSource::Split {
         base: core.base.bytes(),
         staged: &core.staging,

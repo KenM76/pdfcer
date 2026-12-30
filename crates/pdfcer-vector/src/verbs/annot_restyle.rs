@@ -13,12 +13,14 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_session::apply::{self, SessionHost};
-use pdfcer_session::history::{Command, ObjectWrite};
+use pdfcer_session::history::Command;
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::{SessionCore, encryption_forbids};
 
 use crate::annot_outcome::AppearanceWrite;
 
+pub use super::annot_opacity::{OpacityAppearance, OpacityNotDrawn};
+use super::annot_opacity::{redraw_at_opacity, settled};
 use super::markup_regen;
 use super::markup_style::is_ce_dimension;
 
@@ -47,6 +49,8 @@ pub struct AnnotOpacityChange {
     pub current: Option<f64>,
     /// The requested value lay outside `0.0..=1.0` and was clamped.
     pub clamped: bool,
+    /// Whether the appearance stream shows the new opacity.
+    pub appearance: OpacityAppearance,
 }
 
 /// A colour restyle of a marker annotation, applied by
@@ -240,10 +244,16 @@ pub fn marker_color(core: &SessionCore, annot_id: ObjId) -> Result<MarkerColor, 
 /// Set or remove an annotation's constant opacity `/CA` (ISO 32000-2 §12.5.2
 /// Table 166; ISO 32000-1 Table 170 for markup annotations). One undo entry.
 ///
-/// `/CA` is written to the annotation dictionary only, so the appearance is
-/// not re-baked. A finite value outside `0.0..=1.0` is clamped and reported in
+/// A reader does not apply `/CA` over an appearance stream (ISO 32000-2
+/// §12.5.2), so the existing `/AP /N` stream is redrawn in the same undo
+/// entry to paint its look, unchanged, at the new opacity (ISO 32000-1 Table
+/// 170 allows a regenerated appearance to incorporate `/CA`). Where that is
+/// not done, [`AnnotOpacityChange::appearance`] says why.
+///
+/// A finite value outside `0.0..=1.0` is clamped and reported in
 /// [`AnnotOpacityChange::clamped`]. A call that changes nothing commits
-/// nothing.
+/// nothing; a call naming the value already there still redraws an
+/// appearance that does not show it.
 ///
 /// # Errors
 ///
@@ -269,16 +279,22 @@ pub fn set_annot_opacity<H: SessionHost + ?Sized>(
     let on_disk = current.get(b"CA").map(|o| host.core().resolve(o));
     let previous = on_disk.and_then(Object::as_number);
     let malformed = on_disk.is_some() && previous.is_none();
-    let change = AnnotOpacityChange {
+    let mut updated = current;
+    let mut objects = Vec::new();
+    let mut change = AnnotOpacityChange {
         annot_id,
         previous,
         current: wanted,
         clamped,
+        appearance: OpacityAppearance::NoAppearance,
     };
-    if previous == wanted && !malformed {
+    if previous == wanted
+        && !malformed
+        && let Some(appearance) = settled(host.core(), &updated)
+    {
+        change.appearance = appearance;
         return Ok(change);
     }
-    let mut updated = current;
     match wanted {
         Some(a) => {
             updated.insert(Name::from(b"CA"), Object::Real(a));
@@ -287,16 +303,14 @@ pub fn set_annot_opacity<H: SessionHost + ?Sized>(
             updated.remove(b"CA");
         }
     }
-    let before = host.core().state.get(&annot_id).cloned();
+    let core = host.core_mut();
+    change.appearance = redraw_at_opacity(core, annot_id, &mut updated, &mut objects)?;
+    objects.push(core.dict_write(annot_id, updated));
     apply::commit(
         host,
         Command {
             kind: CommandKind::SetAnnotOpacity,
-            objects: vec![ObjectWrite {
-                id: annot_id,
-                before,
-                after: Some(Object::Dict(updated)),
-            }],
+            objects,
             removals: Vec::new(),
             trailer: None,
         },
@@ -359,7 +373,7 @@ pub fn set_marker_style<H: SessionHost + ?Sized>(
         },
     )?;
     let appearance = regen.appearance;
-    markup_regen::commit_regenerated_markup(host, annot_id, regen, CommandKind::SetMarkerStyle);
+    markup_regen::commit_regenerated_markup(host, annot_id, regen, CommandKind::SetMarkerStyle)?;
     Ok(MarkerStyleChange {
         annot_id,
         subtype,

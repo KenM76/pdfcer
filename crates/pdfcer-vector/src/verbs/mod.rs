@@ -8,6 +8,7 @@
 
 pub mod adopt;
 pub mod annot_handle;
+pub mod annot_opacity;
 pub mod annot_restyle;
 pub mod bake_appearances;
 pub mod clip_annot;

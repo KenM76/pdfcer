@@ -1,6 +1,7 @@
 //! Replace Text authoring and the review-state reply chain.
 
 use pdfcer_annot::annot::{AnnotFlags, Annotation, page_annotations};
+use pdfcer_annot::verbs::ap_opacity;
 use pdfcer_forms::annot_author::{
     self, AppearanceOptions, CaretSpec, MarkupSpec, Quad, TextMarkupKind,
 };
@@ -8,7 +9,7 @@ use pdfcer_forms::verbs::markup_author::{
     MarkupAuthorFault, MarkupAuthorHost, MarkupAuthorOptions, stage_authored_icon,
     validate_geometry,
 };
-use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
+use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::page_slots;
 use pdfcer_session::apply::commit;
 use pdfcer_session::history::{Command, ObjectWrite};
@@ -47,14 +48,16 @@ pub fn add_replace_text<H: MarkupAuthorHost + ?Sized>(
     let (caret_id, mut caret_annot) = (staged.annot_id, staged.annot);
     caret_annot.insert(Name::from(b"IT"), Object::Name(Name::from(b"Replace")));
 
-    let (strike_id, strike_write, strike_ap_write) =
-        stage_strike_out(core, &strike_spec, order, page_id, caret_id, options)?;
-    let mut objects = vec![
-        staged.ap_write,
-        written(caret_id, Object::Dict(caret_annot)),
-        strike_ap_write,
-        strike_write,
-    ];
+    let mut objects = staged.ap_writes;
+    objects.push(written(caret_id, Object::Dict(caret_annot)));
+    let strike_id = stage_strike_out(
+        core,
+        &strike_spec,
+        order,
+        [page_id, caret_id],
+        options,
+        &mut objects,
+    )?;
     objects.append(&mut pdfcer_annot::verbs::annots_append(
         core,
         page_id,
@@ -89,26 +92,20 @@ pub fn replace_text_strike_spec(caret: &CaretSpec, struck: &[Quad]) -> MarkupSpe
     }
 }
 
-/// Allocate and build the subordinate strikeout; returns its id, its write
-/// and its appearance stream's write.
+/// Allocate and build the subordinate strikeout on `[page, caret]`, pushing
+/// its appearance and its own write onto `objects`; returns its id.
 fn stage_strike_out(
     core: &mut SessionCore,
     spec: &MarkupSpec,
     order: pdfcer_annot::options::QuadPointOrder,
-    page_id: ObjId,
-    caret_id: ObjId,
+    [page_id, caret_id]: [ObjId; 2],
     options: &MarkupAuthorOptions<'_>,
-) -> Result<(ObjId, ObjectWrite, ObjectWrite), MarkupAuthorFault> {
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<ObjId, MarkupAuthorFault> {
     let strike =
         annot_author::build_appearance_opts(spec, &AppearanceOptions::new(order, None, false));
     let ap_id = alloc(core)?;
     let id = alloc(core)?;
-    let mut ap_dict = strike.ap_dict;
-    ap_dict.insert(
-        Name::from(b"Length"),
-        Object::Integer(i64::try_from(strike.ap_content.len()).unwrap_or(i64::MAX)),
-    );
-    let data_span = core.stage_bytes(&strike.ap_content);
     let mut annot = strike.annot;
     let mut ap = Dict::new();
     ap.insert(Name::from(b"N"), Object::Reference(ap_id));
@@ -127,14 +124,17 @@ fn stage_strike_out(
         Name::from(b"IT"),
         Object::Name(Name::from(b"StrikeOutTextEdit")),
     );
-    let ap_write = written(
+    let alpha = ap_opacity::translucent_alpha(core, &annot);
+    ap_opacity::stage_appearance(
+        core,
         ap_id,
-        Object::Stream(Stream {
-            dict: ap_dict,
-            data_span,
-        }),
-    );
-    Ok((id, written(id, Object::Dict(annot)), ap_write))
+        strike.ap_dict,
+        &strike.ap_content,
+        alpha,
+        objects,
+    )?;
+    objects.push(written(id, Object::Dict(annot)));
+    Ok(id)
 }
 
 fn alloc(core: &mut SessionCore) -> Result<ObjId, MarkupAuthorFault> {

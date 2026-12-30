@@ -81,20 +81,20 @@ pub(super) fn annotation_author_target(
 /// Allocate and stage an icon-style annotation built by `annot_author`:
 /// its `/AP /N` stream, `/P`, `/F`, `/CA`, and `/Contents` + `/T` + `/M`
 /// from `options.note`. Returns the annotation's id, its dictionary (for
-/// the caller to extend and write) and the appearance stream's write.
+/// the caller to extend and write) and the appearance's writes.
 pub(super) fn stage_authored_icon(
     session: &mut EditSession,
     authored: annot_author::AuthoredTextAnnot,
     page_id: ObjId,
     options: &MarkupOptions,
-) -> Result<(ObjId, Dict, ObjectWrite), EditError> {
+) -> Result<(ObjId, Dict, Vec<ObjectWrite>), EditError> {
     let staged = pdfcer_forms::verbs::markup_author::stage_authored_icon(
         &mut session.core,
         authored,
         page_id,
         &options.as_author_options(),
     )?;
-    Ok((staged.annot_id, staged.annot, staged.ap_write))
+    Ok((staged.annot_id, staged.annot, staged.ap_writes))
 }
 
 /// Re-bake a `/FreeText`'s `/AP` `/N` from the words now in its

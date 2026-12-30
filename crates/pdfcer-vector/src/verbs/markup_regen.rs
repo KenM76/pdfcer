@@ -4,13 +4,13 @@
 //! One route for every verb that redraws a markup from its geometry, so a
 //! cloud bakes the same whichever verb touched it.
 
-use pdfcer_annot::verbs::{AnnotEditError, existing_appearance_id};
+use pdfcer_annot::verbs::{AnnotEditError, ap_opacity, existing_appearance_id};
 use pdfcer_forms::annot_author;
 use pdfcer_forms::verbs::markup_ap::{self, AppearanceSlot};
 use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
 use pdfcer_model::page_tree;
 use pdfcer_session::apply::{self, SessionHost};
-use pdfcer_session::history::{Command, ObjectWrite};
+use pdfcer_session::history::Command;
 use pdfcer_session::kind::CommandKind;
 
 use crate::annot_outcome::AppearanceWrite;
@@ -199,29 +199,36 @@ pub fn regenerate_markup_appearance<H: SessionHost + ?Sized>(
     })
 }
 
-/// Commit a [`RegeneratedMarkup`] as one undoable command of `kind`.
+/// Commit a [`RegeneratedMarkup`] as one undoable command of `kind`. The
+/// appearance is drawn at the `/CA` the dictionary ends up with (ISO 32000-1
+/// Table 170), whichever verb set it.
+///
+/// # Errors
+///
+/// For a translucent annotation only, the two
+/// [`ap_opacity::stage_appearance`] raises.
 pub fn commit_regenerated_markup<H: SessionHost + ?Sized>(
     host: &mut H,
     annot_id: ObjId,
     regen: RegeneratedMarkup,
     kind: CommandKind,
-) {
+) -> Result<(), AnnotEditError> {
+    let core = host.core_mut();
+    let mut objects = Vec::new();
+    ap_opacity::stage_look_of(
+        core,
+        &regen.updated,
+        regen.ap_id,
+        regen.ap_stream,
+        &mut objects,
+    )?;
+    objects.insert(0, core.dict_write(annot_id, regen.updated));
     let command = Command {
         kind,
-        objects: vec![
-            ObjectWrite {
-                id: annot_id,
-                before: host.core().state.get(&annot_id).cloned(),
-                after: Some(Object::Dict(regen.updated)),
-            },
-            ObjectWrite {
-                id: regen.ap_id,
-                before: host.core().state.get(&regen.ap_id).cloned(),
-                after: Some(regen.ap_stream),
-            },
-        ],
+        objects,
         removals: Vec::new(),
         trailer: None,
     };
     apply::commit(host, command);
+    Ok(())
 }

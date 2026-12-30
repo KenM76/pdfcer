@@ -87,9 +87,9 @@ impl From<VarTextError> for MarkupStyleError {
     }
 }
 
-/// Write `/CA` (or remove it) from a style edit. It is a dictionary key and
-/// not part of the re-bake, so a reader draws the stored appearance without
-/// it (ISO 32000-1 Table 170).
+/// Write `/CA` (or remove it) from a style edit. A reader does not apply it
+/// over the stored appearance (ISO 32000-1 Table 170), so the commit draws
+/// the regenerated appearance at this value.
 fn write_opacity(updated: &mut Dict, opacity: Option<&StyleEdit<f64>>, clamp: bool) {
     match opacity {
         Some(StyleEdit::Set(alpha)) => {
@@ -241,7 +241,7 @@ pub fn set_text_annot_style<H: SessionHost + ?Sized>(
     }
     write_opacity(&mut regen.updated, style.opacity.as_ref(), false);
     let appearance = regen.appearance;
-    commit_regenerated_markup(host, annot_id, regen, CommandKind::SetTextAnnotStyle);
+    commit_regenerated_markup(host, annot_id, regen, CommandKind::SetTextAnnotStyle)?;
 
     Ok(TextAnnotStyleChange {
         annot_id,
@@ -445,7 +445,7 @@ pub fn set_markup_style<H: SessionHost + ?Sized>(
         appearance: regen.appearance,
         dropped: dropped_properties(host.core(), &current, was_pdfces, dash_after.is_some()),
     };
-    commit_regenerated_markup(host, annot_id, regen, CommandKind::SetMarkupStyle);
+    commit_regenerated_markup(host, annot_id, regen, CommandKind::SetMarkupStyle)?;
     Ok(change)
 }
 

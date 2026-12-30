@@ -27,7 +27,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
         options.validate()?;
         self.session.on_layer_if(page_index, options.layer, |s| {
             let (slots, page_id) = s.annotation_author_target(page_index)?;
-            let (annot_id, mut annot, ap_write) =
+            let (annot_id, mut annot, ap_writes) =
                 s.stage_authored_icon(annot_author::sound(spec), page_id, options)?;
             let sound_id = ObjId::new(s.alloc_number()?, 0);
             let encoded = pdfcer_model::filters::flate::encode(&spec.sound.samples);
@@ -43,8 +43,8 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
             let data_span = s.stage_bytes(&encoded);
             annot.insert(Name::from(b"Sound"), Object::Reference(sound_id));
 
-            let mut objects = vec![
-                ap_write,
+            let mut objects = ap_writes;
+            objects.extend([
                 ObjectWrite {
                     id: annot_id,
                     before: None,
@@ -55,7 +55,7 @@ impl<H: AnnotHost> AnnotationsMut<'_, H> {
                     before: None,
                     after: Some(Object::Stream(Stream { dict, data_span })),
                 },
-            ];
+            ]);
             objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
             s.commit(Command {
                 kind: CommandKind::AddAnnotation {
@@ -127,7 +127,7 @@ fn add_screen_annotation<H: AnnotHost>(
     pdfcer_attach::verbs::refuse_new_attachment(this.core())?;
     this.on_layer_if(page_index, options.layer, |s| {
         let (slots, page_id) = s.annotation_author_target(page_index)?;
-        let (annot_id, mut annot, ap_write) =
+        let (annot_id, mut annot, ap_writes) =
             s.stage_authored_icon(annot_author::screen(spec), page_id, options)?;
         annot.remove(b"T");
         if let Some(title) = &spec.title {
@@ -158,14 +158,14 @@ fn add_screen_annotation<H: AnnotHost>(
             before: None,
             after: Some(obj),
         };
-        let mut objects = vec![
-            ap_write,
+        let mut objects = ap_writes;
+        objects.extend([
             new(annot_id, Object::Dict(annot)),
             new(rendition_id, Object::Dict(rendition)),
             new(clip_id, Object::Dict(clip)),
             new(spec_id, Object::Dict(filespec)),
             new(file_id, file_stream),
-        ];
+        ]);
         objects.append(&mut s.annots_append(page_id, &[annot_id], &slots)?);
         s.commit(Command {
             kind: CommandKind::AddAnnotation {
