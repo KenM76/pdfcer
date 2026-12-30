@@ -129,6 +129,7 @@ mod degenerate;
 mod empty_path;
 mod fill_stroke;
 mod font_select;
+mod image_blend;
 mod image_decode;
 mod implicit_bt;
 mod repeat;
@@ -3398,7 +3399,7 @@ impl<'a> Interpreter<'a> {
                     // gives no inline form for JPX, so the same
                     // dictionary that is legal as an XObject is not
                     // legal here.
-                    Some(raw) => self.draw_image(params, raw, canvas, (ImageOrigin::Inline, None)),
+                    Some(raw) => image_blend::draw_inline(self, params, raw, canvas),
                     None => self.diag.tolerated += 1,
                 }
             } else {
@@ -8448,7 +8449,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        self.draw_image(&stream.dict, raw, canvas, (ImageOrigin::XObject, id));
+        image_blend::draw(self, &stream.dict, raw, canvas, (ImageOrigin::XObject, id));
     }
 
     /// Decode and paint one sampled image — the single path shared by
