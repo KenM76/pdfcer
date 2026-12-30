@@ -54,19 +54,16 @@ const IV: [u8; 16] = [7u8; 16];
 ///
 /// # Errors
 ///
-/// [`RngError`] if the OS random-number generator is unavailable.
-pub fn attachments_only_pdf(password: &[u8], shape: Shape) -> Result<Vec<u8>, RngError> {
+/// [`FixtureError`] if the OS random-number generator is unavailable or the
+/// fixture does not build.
+pub fn attachments_only_pdf(password: &[u8], shape: Shape) -> Result<Vec<u8>, FixtureError> {
     attachments_only_pdf_as(password, shape, Algo::Aes256)
 }
 
 /// A `/V 4 /R 4` encryption dictionary for user password `password` whose
 /// `/StdCF` filter is `cipher`, and the encryptor for one object's data.
 /// `/O` is arbitrary: only the user password opens the fixture.
-#[allow(
-    clippy::expect_used,
-    reason = "a fixture builder: a failure here is a broken test, not untrusted input"
-)]
-fn build_v4(password: &[u8], p: i32, cipher: Cipher) -> (Object, Encryptor) {
+fn build_v4(password: &[u8], p: i32, cipher: Cipher) -> Result<(Object, Encryptor), FixtureError> {
     let name = |n: &[u8]| Object::Name(Name(n.to_vec()));
     let mut filter = Dict::new();
     let cfm: &[u8] = if cipher == Cipher::Rc4 {
@@ -90,17 +87,28 @@ fn build_v4(password: &[u8], p: i32, cipher: Cipher) -> (Object, Encryptor) {
     d.insert(Name(b"CF".to_vec()), Object::Dict(filters));
     d.insert(Name(b"StmF".to_vec()), name(b"StdCF"));
     d.insert(Name(b"StrF".to_vec()), name(b"StdCF"));
-    let draft = EncryptionConfig::parse(&d, &|_| None).expect("a V4 dictionary parses");
+    let draft = EncryptionConfig::parse(&d, &|_| None).map_err(|_| FixtureError::Build)?;
     let key = draft.file_key_from_user_password(password, &ID0);
     let mut u = draft.expected_u(&key, &ID0);
     u.resize(32, 0);
     d.insert(Name(b"U".to_vec()), Object::String(u));
-    let config = EncryptionConfig::parse(&d, &|_| None).expect("a V4 dictionary parses");
+    let config = EncryptionConfig::parse(&d, &|_| None).map_err(|_| FixtureError::Build)?;
     let (file_key, _) = config
         .authenticate(Some(password), &ID0)
-        .expect("the fixture's own password authenticates");
+        .ok_or(FixtureError::Build)?;
     let enc = move |num: u32, data: &[u8]| file_key.encrypt_stream(ObjId::new(num, 0), data, &IV);
-    (Object::Dict(d), Box::new(enc))
+    Ok((Object::Dict(d), Box::new(enc)))
+}
+
+/// Why a fixture could not be built.
+#[derive(Debug, thiserror::Error)]
+pub enum FixtureError {
+    /// The OS random-number generator is unavailable.
+    #[error(transparent)]
+    Rng(#[from] RngError),
+    /// The fixture's own encryption dictionary did not parse or authenticate.
+    #[error("the fixture's encryption dictionary did not build")]
+    Build,
 }
 
 /// Encrypts the data of object `num`.
@@ -110,12 +118,13 @@ type Encryptor = Box<dyn Fn(u32, &[u8]) -> Vec<u8>>;
 ///
 /// # Errors
 ///
-/// [`RngError`] if the OS random-number generator is unavailable.
+/// [`FixtureError`] if the OS random-number generator is unavailable or the
+/// fixture does not build.
 pub fn attachments_only_pdf_as(
     password: &[u8],
     shape: Shape,
     algo: Algo,
-) -> Result<Vec<u8>, RngError> {
+) -> Result<Vec<u8>, FixtureError> {
     let p = assemble_permissions(&[
         PermissionBit::Print,
         PermissionBit::ModifyContents,
@@ -123,8 +132,8 @@ pub fn attachments_only_pdf_as(
         PermissionBit::Assemble,
     ]);
     let (mut dict, enc): (Object, Encryptor) = match algo {
-        Algo::Rc4 => build_v4(password, p, Cipher::Rc4),
-        Algo::Aes128 => build_v4(password, p, Cipher::Aes128),
+        Algo::Rc4 => build_v4(password, p, Cipher::Rc4)?,
+        Algo::Aes128 => build_v4(password, p, Cipher::Aes128)?,
         Algo::Aes256 => {
             let built = build_aes256_r6(password, password, p, true, A13Reading::default())?;
             let key = built.file_key;

@@ -107,6 +107,7 @@ pub(crate) fn disclose_save(path: &Path, report: &SaveReport) {
 /// [`disclose_save`] for a signing save, whose report carries no keyless
 /// account: signing deletes nothing, so every stream locked at open was
 /// carried.
+#[cfg(feature = "signing")]
 pub(crate) fn disclose_signed(path: &Path, rc4_reused: Option<usize>) {
     crate::edit_common::disclose_rc4(path, rc4_reused);
     let locked = LOCKED_AT_OPEN.load(Ordering::Relaxed);
