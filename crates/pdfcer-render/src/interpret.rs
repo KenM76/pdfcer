@@ -8446,7 +8446,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        self.draw_image(&stream.dict, raw, canvas, (ImageOrigin::XObject, id));
+        soft_mask::draw_xobject_image(self, &stream.dict, raw, canvas, id);
     }
 
     /// Decode and paint one sampled image — the single path shared by

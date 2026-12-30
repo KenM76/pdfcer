@@ -56,6 +56,40 @@ struct MaskGroup<'g> {
     space: BlendSpace,
 }
 
+/// Paints an image XObject, lifting the graphics-state soft mask for
+/// the duration when the image carries its own `/SMask`: that entry
+/// "shall override the current soft mask in the graphics state"
+/// (ISO 32000-1 §11.6.5.3, Table 89).
+///
+/// A clip set while the mask was in force cannot be separated from it,
+/// so there the image stays under both and a note says so.
+pub(super) fn draw_xobject_image(
+    it: &mut Interpreter<'_>,
+    dict: &Dict,
+    raw: &[u8],
+    canvas: &mut Canvas<'_>,
+    id: Option<ObjId>,
+) {
+    let own = dict
+        .get(b"SMask")
+        .is_some_and(|o| matches!(it.doc.resolve(o), Object::Stream(_)));
+    let gs = &mut it.gs.current;
+    let mut masked = None;
+    if own && gs.soft_mask.is_some() {
+        match (&gs.clip_before_smask, gs.clips_since_smask) {
+            (Some(before), 0) => masked = Some(std::mem::replace(&mut gs.clip, before.clone())),
+            _ => it.diag.note(
+                b"image /SMask under a gs /SMask with an intervening clip; \
+                  both masks applied",
+            ),
+        }
+    }
+    it.draw_image(dict, raw, canvas, (crate::image::ImageOrigin::XObject, id));
+    if let Some(clip) = masked {
+        it.gs.current.clip = clip;
+    }
+}
+
 impl Interpreter<'_> {
     /// Build the soft mask a `gs` `/SMask` dictionary describes, or
     /// [`None`] if it cannot be built.
