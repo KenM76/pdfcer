@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-30 (2060th filing) — `v0.207.0` release in progress: version bump `0a29002a`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `0a29002a03e546e5794fc7e71796605e2fe172d3` ("chore: bump version to 0.207.0"; `Cargo.toml` (60 workspace version strings), `Cargo.lock`, `fuzz/Cargo.lock`, `tools/pdf-arena-adapter/Cargo.lock`) on the 2059th filing and its trim follow-up, branch p946. The adapter lock is refreshed in the same commit this time (at `0.206.0` it was a separate commit, after the tag).
+- Contents vs `v0.206.0`: the `Pass 970.x` arena arc (`970.1`-`970.9`), `971.0`, `972.0` (multi-core pages), `973.0`, `974.0`/`974.1` (keyless save), `976.0`, `981.0` (fast inflate), `970.5` (rest); see their Shipped entries.
+- Plan, none of it done or verified: tag, package, fresh-folder smoke, GitHub release, OneDrive slot `pdfcer2` (`pdfcer1` holds 0.206.0), `verify-release.py`; then the arena pin request (operator go-ahead 2026-12-29; it must state the measured build bundles CJK fonts).
+- Open, unchanged: operator questions `(co)` and `(cp)`; `Pass 986.0` OPEN.
+- Edited: `ROADMAP.md` (Next up head), this log. `FEATURES.md`: no change (as at the 2043rd). Decisions: none (next free 245; Pass `987.0`).
+
+**For next session:** CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive `pdfcer2`; arena pin request; answer `(co)` and `(cp)`.
+
 ## 2026-12-30 (2059th filing) — `Pass 981.0` (merge `037d3294c9bc88bbb9983329c0aea4660a593742`) and `Pass 970.5` rest (merge `c1a84b267cc80cc1c6220fd1f7cfc86d5babaa59`) SHIPPED; residue filed as `Pass 986.0`
 
 **Filed (engineer-reported; no shell: git, CI, push and backup state not checked here):**
