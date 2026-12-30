@@ -1293,19 +1293,16 @@ fn decode_stencil(
     // premultiplied colour it will refuse to construct.
     let clear = PremultipliedColorU8::from_rgba(0, 0, 0, 0).unwrap_or(ink);
 
-    let texels = pixmap.pixels_mut();
-    for y in 0..height as usize {
-        check_cancel(cancel)?;
-        let row_bit_base = y.saturating_mul(stride).saturating_mul(8);
-        for x in 0..width as usize {
-            let raw = read_sample(data, row_bit_base + x * layout.bits as usize, layout.bits);
-            let sample = u32::from(raw != 0);
-            let Some(slot) = texels.get_mut(y * width as usize + x) else {
-                continue;
-            };
-            *slot = if sample == ink_sample { ink } else { clear };
-        }
-    }
+    let on = |sample: u32| if sample == ink_sample { ink } else { clear };
+    let (depth, paint) = ((stride, layout.bits), [on(0), on(1)]);
+    fast_texels::stencil_rows(
+        pixmap.pixels_mut(),
+        width as usize,
+        data,
+        depth,
+        paint,
+        cancel,
+    )?;
 
     // A stencil mask paints the CURRENT FILL COLOUR through a
     // 1-bit shape; it carries no colorants of its own, so there
@@ -1689,7 +1686,6 @@ fn decode_sampled(
         }
     }
     let spots_carried = !spot_colorants.is_empty() && spot_planes.len() == spot_colorants.len();
-    let mut out_of_range = false;
     // ALL-OR-NOTHING, and it is the safety net under `Space::yields_cmyk`'s
     // probe. Set the moment a texel's `to_cmyk` answers `None` on an image
     // whose space claimed it would not; the planes are then dropped for the
@@ -1701,12 +1697,10 @@ fn decode_sampled(
     // in the middle of a photograph. `ColorRamp::new` refuses the same thing
     // for the same reason, one line of its own.
     let mut ink_incomplete = false;
-    let fast = palette.is_none()
-        && !keying
+    let fast = !keying
         && !suppressed
         && !spots_carried
         && matte.is_none()
-        && ink.is_none()
         && op_planes.is_none()
         && readable == components;
     let texels = fast_texels::Texels {
@@ -1725,12 +1719,13 @@ fn decode_sampled(
         resample: policy.mask_resample,
         cancel,
     };
-    let rows =
-        if fast && fast_texels::fill(&texels, &mut pixmap, &mut tint_cache, &mut scratch_diag)? {
-            0
-        } else {
-            height as usize
-        };
+    let filled = if fast {
+        texels.fill(&mut pixmap, &mut ink, &mut tint_cache, &mut scratch_diag)?
+    } else {
+        None
+    };
+    let mut out_of_range = filled.unwrap_or(false);
+    let rows = if filled.is_some() { 0 } else { height as usize };
 
     for y in 0..rows {
         // Per row: one relaxed load against `width` texels of colour work.
@@ -3796,7 +3791,7 @@ mod tests {
     }
 
     /// Run `f` over `/X1`'s dictionary, raw bytes and coded samples.
-    fn with_image<R>(
+    pub(super) fn with_image<R>(
         dict_extra: &str,
         data: &[u8],
         f: impl FnOnce(&DocumentView<'_>, &Dict, &[u8], &CodedImage, &Dict) -> R,

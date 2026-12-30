@@ -444,7 +444,7 @@ fn decode_prefix_inner(
 ) -> Result<Vec<u8>, FilterError> {
     let filters = filter_names(dict)?;
     let take = take.min(filters.len());
-    let mut data: Vec<u8> = raw.to_vec();
+    let mut data = std::borrow::Cow::Borrowed(raw);
     for (i, name) in filters.iter().enumerate().take(take) {
         if cancelled() {
             return Err(FilterError::Cancelled);
@@ -454,9 +454,9 @@ fn decode_prefix_inner(
             Some(n) if i + 1 == take => Bound::StopAt(n),
             _ => Bound::Ceiling,
         };
-        data = apply_one(name, parms, &data, bound, notes, cancelled)?;
+        data = apply_one(name, parms, &data, bound, notes, cancelled)?.into();
     }
-    Ok(data)
+    Ok(data.into_owned())
 }
 
 /// Apply a single named filter.

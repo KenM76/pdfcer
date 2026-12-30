@@ -1,20 +1,30 @@
-//! The texel loop for the common image shape: no palette, colour key,
-//! matte, ink, overprint or spot planes, at most 4 components of at most
-//! 8 bits.
+//! The texel loop for the common image shape: no colour key, matte,
+//! overprint or spot planes, at most 4 components of at most 8 bits, or an
+//! `/Indexed` palette ([`indexed_texels`]). Ink planes are filled for
+//! `DeviceCMYK` only ([`cmyk_texels`]).
 //!
 //! The output must be byte-identical to `decode_sampled`'s general loop.
 //! So the per-component value is read from a table that the general loop's
 //! own expression builds (`(dmin + raw * slope).clamp(lo, hi)`), and colour
 //! goes through the same `Space::to_rgb`, `TintCache::lookup` and
 //! `premultiplied`. The time saved is the general loop's per-texel
-//! bookkeeping, plus, for untagged `DeviceGray`/`DeviceRGB` without a soft
-//! mask, a direct byte table.
+//! bookkeeping, plus, for untagged `DeviceGray`/`DeviceRGB`, the byte
+//! tables of [`super::plain_texels`].
 
 use pdfcer_color::color::CmykIntent;
 use pdfcer_image_codec::sampling::MaskResample;
-use tiny_skia::{Pixmap, PremultipliedColorU8};
+use tiny_skia::Pixmap;
 
-use super::{ImageError, Space, TintCache, check_cancel, premultiplied, read_sample};
+use super::{CmykTexels, ImageError, Space, TintCache, check_cancel, premultiplied, read_sample};
+
+#[path = "cmyk_texels.rs"]
+mod cmyk_texels;
+#[path = "indexed_texels.rs"]
+mod indexed_texels;
+#[path = "plain_texels.rs"]
+mod plain_texels;
+#[path = "stencil_texels.rs"]
+mod stencil_texels;
 use crate::cancel::RenderCancel;
 use crate::color::ColorDiagnostics;
 use crate::mask::AlphaPlane;
@@ -43,30 +53,91 @@ pub(super) struct Texels<'a> {
     pub cancel: Option<&'a RenderCancel>,
 }
 
-/// Fill `pixmap` when the image fits this loop. `Ok(false)` means it does
-/// not, and nothing was written.
-pub(super) fn fill(
+/// A table per alpha value, each built the first time a texel needs it.
+struct ByAlpha<T> {
+    rows: Vec<Option<Box<T>>>,
+}
+
+impl<T> ByAlpha<T> {
+    fn new() -> Self {
+        Self {
+            rows: std::iter::repeat_with(|| None).take(256).collect(),
+        }
+    }
+
+    fn row(&mut self, alpha: u8, make: impl FnOnce(u8) -> T) -> Option<&T> {
+        let slot = self.rows.get_mut(usize::from(alpha))?;
+        Some(slot.get_or_insert_with(|| Box::new(make(alpha))))
+    }
+}
+
+impl Texels<'_> {
+    /// Fill `pixmap`, and `ink` when the image carries ink planes, if the
+    /// image fits this loop. `Ok(None)` means it does not, and nothing was
+    /// written; otherwise the answer is whether a palette index fell past
+    /// the palette's end.
+    pub(super) fn fill(
+        &self,
+        pixmap: &mut Pixmap,
+        ink: &mut Option<CmykTexels>,
+        tint: &mut Option<TintCache>,
+        diag: &mut ColorDiagnostics,
+    ) -> Result<Option<bool>, ImageError> {
+        match ink {
+            None => fill(self, pixmap, tint, diag),
+            Some(ink) => fill_with_ink(self, pixmap, ink, tint.is_some(), diag),
+        }
+    }
+}
+
+fn fits(t: &Texels<'_>) -> bool {
+    #[cfg(test)]
+    if tests::general_only() {
+        return false;
+    }
+    t.bits <= 8 && t.comps == t.step
+}
+
+fn fill_with_ink(
+    t: &Texels<'_>,
+    pixmap: &mut Pixmap,
+    ink: &mut CmykTexels,
+    tinted: bool,
+    diag: &mut ColorDiagnostics,
+) -> Result<Option<bool>, ImageError> {
+    if !fits(t) || tinted || t.comps != 4 || !matches!(t.space, Space::Cmyk) {
+        return Ok(None);
+    }
+    cmyk_texels::rows(t, &value_tables(t), pixmap, ink, diag)?;
+    Ok(Some(false))
+}
+
+fn fill(
     t: &Texels<'_>,
     pixmap: &mut Pixmap,
     tint: &mut Option<TintCache>,
     diag: &mut ColorDiagnostics,
-) -> Result<bool, ImageError> {
+) -> Result<Option<bool>, ImageError> {
+    if !fits(t) {
+        return Ok(None);
+    }
+    if let Some(palette) = t.space.palette() {
+        if t.comps != 1 {
+            return Ok(None);
+        }
+        return indexed_texels::rows(t, palette, pixmap).map(Some);
+    }
     let plain = matches!(t.space, Space::Gray | Space::Rgb);
-    if t.bits > 8
-        || t.comps == 0
-        || t.comps > MAX_FAST_COMPONENTS
-        || t.comps != t.step
-        || (!plain && tint.is_none())
-    {
-        return Ok(false);
+    if t.comps == 0 || t.comps > MAX_FAST_COMPONENTS || (!plain && tint.is_none()) {
+        return Ok(None);
     }
     let values = value_tables(t);
-    if plain && t.alpha.is_none() {
-        byte_rows(t, &values, pixmap)?;
-    } else {
-        colour_rows(t, &values, pixmap, tint, diag)?;
+    match t.alpha {
+        None if plain => plain_texels::opaque_rows(t, &values, pixmap)?,
+        Some(alpha) if plain => plain_texels::alpha_rows(t, alpha, &values, pixmap)?,
+        _ => colour_rows(t, &values, pixmap, tint, diag)?,
     }
-    Ok(true)
+    Ok(Some(false))
 }
 
 /// Per component, the general loop's clamped value for every raw sample.
@@ -91,43 +162,15 @@ fn sample(t: &Texels<'_>, row_bit_base: usize, index: usize) -> u32 {
     }
 }
 
-/// Opaque `DeviceGray`/`DeviceRGB`: each channel's output byte depends on
-/// one raw sample, so it is tabled through the exact general-loop chain.
-fn byte_rows(t: &Texels<'_>, values: &[Vec<f32>], pixmap: &mut Pixmap) -> Result<(), ImageError> {
-    let bytes: Vec<Vec<u8>> = values
-        .iter()
-        .map(|table| {
-            table
-                .iter()
-                .map(|&v| {
-                    let rgb = crate::gstate::Rgb::from_gray(v);
-                    premultiplied(rgb, 255).red()
-                })
-                .collect()
-        })
-        .collect();
-    let width = t.width as usize;
-    let gray = t.comps == 1;
-    for (y, row) in pixmap.pixels_mut().chunks_mut(width.max(1)).enumerate() {
-        check_cancel(t.cancel)?;
-        let base = y.saturating_mul(t.stride).saturating_mul(8);
-        for (x, px) in row.iter_mut().enumerate() {
-            let first = x.saturating_mul(t.step);
-            let byte = |c: usize| {
-                let raw = sample(t, base, first + c) as usize;
-                bytes.get(c).and_then(|b| b.get(raw)).copied().unwrap_or(0)
-            };
-            let (r, g, b) = if gray {
-                let v = byte(0);
-                (v, v, v)
-            } else {
-                (byte(0), byte(1), byte(2))
-            };
-            *px = PremultipliedColorU8::from_rgba(r, g, b, 255)
-                .unwrap_or(PremultipliedColorU8::TRANSPARENT);
-        }
+/// Row `y`'s samples when they are whole bytes and every one is present:
+/// byte `x * step + c` is what [`sample`] reads for texel `x`, component `c`.
+fn byte_row<'a>(t: &Texels<'a>, y: usize) -> Option<&'a [u8]> {
+    if t.bits != 8 {
+        return None;
     }
-    Ok(())
+    let start = y.checked_mul(t.stride)?;
+    let len = (t.width as usize).checked_mul(t.step)?;
+    t.data.get(start..start.checked_add(len)?)
 }
 
 /// Every other eligible image: tabled values, then the general loop's own
@@ -168,3 +211,8 @@ fn colour_rows(
     }
     Ok(())
 }
+
+pub(super) use stencil_texels::stencil_rows;
+#[cfg(test)]
+#[path = "fast_texels_tests.rs"]
+mod tests;

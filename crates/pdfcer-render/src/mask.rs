@@ -134,7 +134,8 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
 
-use crate::image::{decode_pairs, read_sample, resolve_space, row_stride};
+use crate::image::{decode_pairs, resolve_space, row_stride};
+use crate::mask_fill::fill_alpha;
 
 /// Why a `/SMask` or `/Mask` could not be turned into alpha.
 ///
@@ -196,43 +197,6 @@ pub enum MaskRefusal {
     /// refusal: the image it belongs to is abandoned with it.
     #[error("mask decode cancelled by the caller")]
     Cancelled,
-}
-
-/// A zeroed alpha plane, allocated fallibly.
-fn zeroed_alpha(width: u32, height: u32) -> Result<Vec<u8>, MaskRefusal> {
-    let len = (width as usize).saturating_mul(height as usize);
-    let mut alpha = Vec::new();
-    alpha
-        .try_reserve_exact(len)
-        .map_err(|_| MaskRefusal::AllocationFailed(len as u64))?;
-    alpha.resize(len, 0);
-    Ok(alpha)
-}
-
-/// A `width × height` alpha plane whose texel `(x, y)` is `alpha_of` the
-/// `bits`-deep sample at that position of `samples` (rows `stride` bytes
-/// apart), asking `cancelled` before each row.
-fn fill_alpha(
-    (width, height): (u32, u32),
-    samples: &[u8],
-    (stride, bits): (usize, u32),
-    cancelled: &dyn Fn() -> bool,
-    alpha_of: impl Fn(u32) -> u8,
-) -> Result<Vec<u8>, MaskRefusal> {
-    let mut alpha = zeroed_alpha(width, height)?;
-    for y in 0..height as usize {
-        if cancelled() {
-            return Err(MaskRefusal::Cancelled);
-        }
-        let row_bit_base = y.saturating_mul(stride).saturating_mul(8);
-        for x in 0..width as usize {
-            let raw = read_sample(samples, row_bit_base + x * bits as usize, bits);
-            if let Some(slot) = alpha.get_mut(y * width as usize + x) {
-                *slot = alpha_of(raw);
-            }
-        }
-    }
-    Ok(alpha)
 }
 
 /// The decoded mask stream, or the refusal: a cancel stays a cancel.

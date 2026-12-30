@@ -182,17 +182,19 @@ fn unpredict_png(
     let bpp = params.bpp();
 
     let mut out: Vec<u8> = Vec::with_capacity(data.len() / png_row * row_len);
-    let mut prior: Vec<u8> = vec![0; row_len];
-    let mut row: Vec<u8> = vec![0; row_len];
+    let first_prior: Vec<u8> = vec![0; row_len];
 
     for chunk in data.chunks_exact(png_row) {
         poll(cancelled)?;
         let (tag, filt) = chunk.split_first().ok_or(FilterError::RaggedRows)?;
-        row.clear();
-        row.extend_from_slice(filt);
-        unfilter_png_row(*tag, &mut row, &prior, bpp)?;
-        out.extend_from_slice(&row);
-        std::mem::swap(&mut prior, &mut row);
+        let start = out.len();
+        out.extend_from_slice(filt);
+        let (done, row) = out.split_at_mut(start);
+        let prior = start
+            .checked_sub(row_len)
+            .and_then(|at| done.get(at..))
+            .unwrap_or(&first_prior);
+        unfilter_png_row(*tag, row, prior, bpp)?;
     }
     Ok(out)
 }
@@ -200,61 +202,70 @@ fn unpredict_png(
 /// Reverses one PNG row filter in place (RFC 2083 §6), `prior` being the
 /// previous decoded row.
 fn unfilter_png_row(tag: u8, row: &mut [u8], prior: &[u8], bpp: usize) -> Result<(), FilterError> {
-    let row_len = row.len();
     match tag {
         0 => {} // None: Raw(x) = Filt(x)
-        1 => {
-            // Sub: Raw(x) = Filt(x) + Raw(x − bpp)
-            for x in bpp..row_len {
-                let left = row.get(x - bpp).copied().unwrap_or(0);
-                if let Some(v) = row.get_mut(x) {
-                    *v = v.wrapping_add(left);
-                }
-            }
-        }
+        // Sub: Raw(x) = Filt(x) + Raw(x − bpp)
+        1 => reconstruct(row, prior, bpp, |left, _, _| left),
         2 => {
             // Up: Raw(x) = Filt(x) + Prior(x)
             for (v, &p) in row.iter_mut().zip(prior.iter()) {
                 *v = v.wrapping_add(p);
             }
         }
-        3 => {
-            // Average: inner sum computed WIDE, not mod 256
-            // (module docs / RFC 2083 §6.4).
-            for x in 0..row_len {
-                let left = if x >= bpp {
-                    row.get(x - bpp).copied().unwrap_or(0)
-                } else {
-                    0
-                };
-                let above = prior.get(x).copied().unwrap_or(0);
-                let avg = ((u16::from(left) + u16::from(above)) / 2) as u8;
-                if let Some(v) = row.get_mut(x) {
-                    *v = v.wrapping_add(avg);
-                }
-            }
-        }
-        4 => {
-            // Paeth: Raw(x) = Filt(x) + Paeth(left, above, upper-left)
-            for x in 0..row_len {
-                let (left, upleft) = if x >= bpp {
-                    (
-                        row.get(x - bpp).copied().unwrap_or(0),
-                        prior.get(x - bpp).copied().unwrap_or(0),
-                    )
-                } else {
-                    (0, 0)
-                };
-                let above = prior.get(x).copied().unwrap_or(0);
-                let predicted = paeth_predictor(left, above, upleft);
-                if let Some(v) = row.get_mut(x) {
-                    *v = v.wrapping_add(predicted);
-                }
-            }
-        }
+        // Average: inner sum computed WIDE, not mod 256
+        // (module docs / RFC 2083 §6.4).
+        3 => reconstruct(row, prior, bpp, |left, above, _| {
+            ((u16::from(left) + u16::from(above)) / 2) as u8
+        }),
+        // Paeth: Raw(x) = Filt(x) + Paeth(left, above, upper-left)
+        4 => reconstruct(row, prior, bpp, paeth_predictor),
         t => return Err(FilterError::UnknownPngTag(t)),
     }
     Ok(())
+}
+
+/// `Raw(x) = Filt(x) + predict(Raw(x − bpp), Prior(x), Prior(x − bpp))` over
+/// one row, both left-hand terms being 0 where `x < bpp`.
+fn reconstruct(row: &mut [u8], prior: &[u8], bpp: usize, predict: impl Fn(u8, u8, u8) -> u8) {
+    let whole_pixels = row.len().is_multiple_of(bpp.max(1));
+    match bpp {
+        1 if whole_pixels => reconstruct_pixels::<1>(row, prior, predict),
+        2 if whole_pixels => reconstruct_pixels::<2>(row, prior, predict),
+        3 if whole_pixels => reconstruct_pixels::<3>(row, prior, predict),
+        4 if whole_pixels => reconstruct_pixels::<4>(row, prior, predict),
+        _ => reconstruct_bytes(row, prior, bpp, predict),
+    }
+}
+
+/// [`reconstruct`] for a row of whole `N`-byte pixels: the left and
+/// upper-left pixels are carried in locals instead of re-read from the rows.
+fn reconstruct_pixels<const N: usize>(
+    row: &mut [u8],
+    prior: &[u8],
+    predict: impl Fn(u8, u8, u8) -> u8,
+) {
+    let (mut left, mut upleft) = ([0u8; N], [0u8; N]);
+    let pixels = row.as_chunks_mut::<N>().0.iter_mut();
+    for (pixel, above) in pixels.zip(prior.as_chunks::<N>().0) {
+        let terms = above.iter().zip(&left).zip(&upleft);
+        for (v, ((&b, &a), &c)) in pixel.iter_mut().zip(terms) {
+            *v = v.wrapping_add(predict(a, b, c));
+        }
+        left = *pixel;
+        upleft = *above;
+    }
+}
+
+/// [`reconstruct`] for any `bpp` and any row length.
+fn reconstruct_bytes(row: &mut [u8], prior: &[u8], bpp: usize, predict: impl Fn(u8, u8, u8) -> u8) {
+    let cells = std::cell::Cell::from_mut(row).as_slice_of_cells();
+    for (v, &above) in cells.iter().zip(prior).take(bpp) {
+        v.set(v.get().wrapping_add(predict(0, above, 0)));
+    }
+    let behind = cells.iter().zip(prior);
+    for ((v, &above), (left, &upleft)) in cells.iter().zip(prior).skip(bpp).zip(behind) {
+        v.set(v.get().wrapping_add(predict(left.get(), above, upleft)));
+    }
 }
 
 /// RFC 2083 §6.6 `PaethPredictor`, transcribed exactly — including the
@@ -581,6 +592,59 @@ mod tests {
         assert_eq!(paeth_predictor(5, 3, 1), 5);
         // Exact tie pa==pb==pc: a wins (first branch, <=).
         assert_eq!(paeth_predictor(2, 2, 2), 2);
+    }
+
+    /// Rows of pseudo-random samples, each filtered with `tag`.
+    fn filtered(tag: u8, p: &Params, rows: usize) -> (Vec<u8>, Vec<u8>) {
+        let row_len = p.row_data_bytes();
+        let mut seed = 0x2545_F491u32;
+        let raw: Vec<u8> = (0..rows * row_len)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                seed.to_le_bytes()[2]
+            })
+            .collect();
+        let mut prior = vec![0u8; row_len];
+        let mut coded = Vec::new();
+        for row in raw.chunks_exact(row_len) {
+            let mut out = vec![0u8; row_len];
+            filter_row(tag, row, &prior, p.bpp(), &mut out);
+            coded.push(tag);
+            coded.extend_from_slice(&out);
+            prior.copy_from_slice(row);
+        }
+        (raw, coded)
+    }
+
+    #[test]
+    fn every_png_filter_reverses_at_every_pixel_width() {
+        // bpp 1 to 4 take the whole-pixel route; 6, 8 and 9 the byte route;
+        // 3 columns of 3 four-bit samples is a row that ends mid-pixel.
+        let shapes = [
+            (1, 8, 17),
+            (1, 1, 21),
+            (1, 16, 9),
+            (3, 8, 11),
+            (4, 8, 7),
+            (3, 16, 5),
+            (4, 16, 5),
+            (9, 8, 4),
+            (3, 4, 3),
+            (3, 8, 1),
+        ];
+        for (colors, bpc, columns) in shapes {
+            let p = params(15, colors, bpc, columns);
+            for tag in 0..=4u8 {
+                let (raw, coded) = filtered(tag, &p, 5);
+                assert_eq!(
+                    unpredict(coded, &p).unwrap(),
+                    raw,
+                    "tag {tag} colors {colors} bpc {bpc} columns {columns}"
+                );
+            }
+        }
     }
 
     #[test]
