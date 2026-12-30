@@ -197,6 +197,7 @@ pub mod export;
 mod export_sites;
 pub mod font;
 mod font_memo;
+mod form_memo;
 mod glyph_mask;
 mod gouraud;
 #[cfg(feature = "gpu")]

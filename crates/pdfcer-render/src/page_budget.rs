@@ -130,6 +130,8 @@ pub(crate) struct PageBudget {
     pub(crate) images: crate::image_memo::ImageMemo,
     /// Tiling-pattern cells rendered so far, shared the same way.
     pub(crate) tiles: crate::tile_memo::TileMemo,
+    /// Transparency-group forms rendered so far, shared the same way.
+    pub(crate) forms: crate::form_memo::FormMemo,
     /// Type 1 shading function work spent so far, shared the same way.
     pub(crate) functions: crate::shading::function_based::FunctionWork,
 }
@@ -182,6 +184,11 @@ impl PageBudget {
     /// and the parse as well as the run.
     pub(crate) fn paints_spent(&self, depth: usize) -> bool {
         depth >= 2 && self.nested_paints.get() >= MAX_NESTED_PAINTS
+    }
+
+    /// Nested content streams run so far.
+    pub(crate) fn nested_paints(&self) -> usize {
+        self.nested_paints.get()
     }
 
     /// Charge one stream at XObject nesting `depth` that holds `bytes` of
