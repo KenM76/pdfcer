@@ -8,9 +8,7 @@ carry crates/pdfcer-cli/src/ce_dimension_report.rs::CeCarry
 # untagged-kind <id>: a kind no FEATURES.md row tags yet. Delete the line in
 # the same commit as the first `<!-- xc: ... -->` tag naming it.
 untagged-kind content.text
-untagged-kind annot.text
 untagged-kind annot.caret
-untagged-kind annot.stamp
 untagged-kind annot.popup
 untagged-kind annot.sound
 untagged-kind annot.screen

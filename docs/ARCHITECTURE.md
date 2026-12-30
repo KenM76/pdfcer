@@ -14281,6 +14281,6 @@ Full record in `docs/decisions/244-fast-inflate-default-with-automatic-fallback.
 
 ### 2026-12-30 (2062nd filing, no code shipped) — decision 245: an annotation's `/CA` is not applied over an existing appearance, by default
 
-Full record in `docs/decisions/245-annotation-ca-not-applied-over-an-existing-appearance.md`. **Decides (operator ruling, answering `(co)`; verbatim "Yes").** An annotation that has an appearance stream is drawn as its appearance, with its `/CA` NOT applied over it (ISO 32000-1 Table 170); today's behaviour (apply `/CA` over the appearance) stays available as an option; pdfcer-authored appearances bake their own alpha first so flatten, bake and burn keep their look. `Pass 984.0` IN FLIGHT (branch `p9840`).
+Full record in `docs/decisions/245-annotation-ca-not-applied-over-an-existing-appearance.md`. **Decides (operator ruling, answering `(co)`; verbatim "Yes").** An annotation that has an appearance stream is drawn as its appearance, with its `/CA` NOT applied over it (ISO 32000-1 Table 170); today's behaviour (apply `/CA` over the appearance) stays available as an option; pdfcer-authored appearances bake their own alpha first so flatten, bake and burn keep their look. `Pass 984.0` SHIPPED (`981b5bbd7a58d90842ed7e43d33a5513e91c35a9`, 2063rd filing; CLI `--annotation-opacity`; `Pass 989.0` covers pdfcer-authored appearances).
 
 **Body-section effect.** None yet (nothing built). **Decision ceiling.** Fills `245`; next free decision `246`. **New standing rule.** None.

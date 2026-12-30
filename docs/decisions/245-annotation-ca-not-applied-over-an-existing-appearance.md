@@ -1,7 +1,7 @@
 # Decision 245 — an annotation's `/CA` is not applied over an existing appearance stream, by default; today's behaviour stays as an option
 
-Date: 2026-12-30 (2062nd filing). Pass `984.0` (IN FLIGHT, a worker is running on branch `p9840`). **Operator ruling**,
-answering operator question `(co)` (raised by the 2058th filing from `Pass 970.6`). Nothing is built at filing time.
+Date: 2026-12-30 (2062nd filing). Pass `984.0` (SHIPPED, `981b5bbd7a58d90842ed7e43d33a5513e91c35a9`, 2063rd filing). **Operator ruling**,
+answering operator question `(co)` (raised by the 2058th filing from `Pass 970.6`). Nothing was built at the 2062nd filing; the Pass shipped at the 2063rd. Residue: `Pass 989.0` (pdfcer-authored annotations write an opaque `/AP`).
 
 ## Ruling
 
