@@ -134,6 +134,7 @@ mod implicit_bt;
 mod repeat;
 mod shading_record;
 mod soft_mask;
+mod stencil_paint;
 mod tiling;
 mod traced;
 mod windows;
@@ -8764,7 +8765,7 @@ impl<'a> Interpreter<'a> {
                 // Measured on the suite's spot-overprint patch: the two
                 // "mask" cells showed a white X where the "vector" cells
                 // beside them, painted in the same ink, were clean.
-                if is_stencil && self.paint_stencil_as_fill(&decoded.pixmap, interpolate, canvas) {
+                if is_stencil && stencil_paint::paint(self, &decoded.pixmap, interpolate, canvas) {
                     self.diag.images_rendered += 1;
                     return;
                 }
