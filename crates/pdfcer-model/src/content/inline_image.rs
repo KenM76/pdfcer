@@ -139,32 +139,35 @@ fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usi
         }
     }
 
-    // Case 3 fallback (NOT spec-sourced — module docs): scan for `EI`
-    // preceded by whitespace and followed by whitespace/delimiter/EOF.
-    let mut i = start;
-    while i + 1 < buf.len() {
-        if buf.get(i) == Some(&b'E')
-            && buf.get(i + 1) == Some(&b'I')
-            && i > start
-            && buf
-                .get(i - 1)
-                .copied()
-                .is_some_and(crate::lexer::is_whitespace)
-        {
-            let after = buf.get(i + 2).copied();
-            let terminated = match after {
-                None => true,
-                Some(b) => crate::lexer::is_whitespace(b) || crate::lexer::is_delimiter(b),
-            };
-            if terminated {
-                // Return the offset of the whitespace before EI so the
-                // caller's lexer re-lexes EI itself.
-                return Some(i - 1);
-            }
+    scan_for_ei(buf, start, true).or_else(|| scan_for_ei(buf, start, false))
+}
+
+/// The fallback scan (not spec-sourced, module docs): the first `EI`
+/// followed by white-space, a delimiter or the end. With `spaced` it must
+/// also follow white-space, and the offset of that white-space is returned.
+/// Without, `EI` may abut the data (a writer that left the delimiter out),
+/// but only when the bytes after it read as content rather than as more
+/// image data; the offset of `EI` itself is returned.
+fn scan_for_ei(buf: &[u8], start: usize, spaced: bool) -> Option<usize> {
+    let ws = crate::lexer::is_whitespace;
+    (start + usize::from(spaced)..buf.len().saturating_sub(1)).find_map(|i| {
+        let rest = buf.get(i..)?;
+        let ended = rest.starts_with(b"EI")
+            && rest
+                .get(2)
+                .is_none_or(|&b| ws(b) || crate::lexer::is_delimiter(b));
+        if !ended {
+            return None;
         }
-        i += 1;
-    }
-    None
+        if spaced {
+            return ws(*buf.get(i - 1)?).then_some(i - 1);
+        }
+        let after = rest.get(2..rest.len().min(34)).unwrap_or_default();
+        after
+            .iter()
+            .all(|&b| ws(b) || b.is_ascii_graphic())
+            .then_some(i)
+    })
 }
 
 /// The data end the PDF 2.0 `/L` key declares (ISO 32000-2 §8.9.7: *"the

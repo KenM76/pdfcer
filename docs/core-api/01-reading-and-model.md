@@ -606,12 +606,25 @@ lists and records `LoadAnomaly::SizeUnderReported { size, highest, kept }`
 or `LoadOptions::strict()` takes the clause literally, and an edit that would
 create an object number hidden that way is refused.
 
+**A trailer `/Encrypt` that names no object** (§7.3.10: a reference to an
+undefined object is null; §7.3.7: a null entry is an absent one). The document
+loads as not encrypted and records `LoadAnomaly::EncryptUndefined { object }`
+(`kind() == "encrypt_undefined"`); no key is derived and nothing is decrypted,
+so protected content reads as damaged. `UnreadableObjectPolicy::Refuse`
+(`LoadOptions::strict()`) refuses the file, and an `/Encrypt` naming an object
+that exists but is not a dictionary is always refused.
+
+**An in-use cross-reference entry whose offset is at or past the end of the
+file** (§7.5.4) sends the load to recovery by scan, reported as
+`RecoveryReason::EntryOutsideFile`; if the scan finds no document the table is
+used as written.
+
 **Damaged pages draw; the document is not rewritten.** Two read-side recoveries
 for drawing shells, neither of which changes what an edit or save sees:
 
 | you want | call |
 |---|---|
-| the pages of a tree with one bad kid | `page_tree::pages_tolerant(&doc) -> Result<TolerantPages, _>`: `pages` plus `repairs: Vec<PageTreeRepair>` (`KidSkipped { kid, error }`, `RootIsPage { root }`). Depth, page-count and cycle guards stay fatal, and a tree with every kid skipped fails with the first skip's error. `page_tree::pages` stays strict; editing uses it. |
+| the pages of a tree with one bad kid | `page_tree::pages_tolerant(&doc) -> Result<TolerantPages, _>`: `pages` plus `repairs: Vec<PageTreeRepair>` (`KidSkipped { kid, error }`, `RootIsPage { root }`, `ResourcesReplaced { page, inherited }` for a `/Resources` that is not a dictionary, `MediaBoxReplaced { page, source }` for a `/MediaBox` that is missing, malformed or without area: the page's `CropBox`, `TrimBox`, `BleedBox` or `ArtBox` is used, else `page_tree::DEFAULT_MEDIA_BOX`, 612 x 792 pt; `PageTreeRepair::drops_pages()` tells a skipped kid from a kept page). Depth, page-count and cycle guards stay fatal, and a tree with every kid skipped fails with the first skip's error. `page_tree::pages` stays strict; editing uses it. |
 | content read up to its damage | `ContentChunks::from_page(..)?.keep_damaged_prefix()` (any constructor); afterwards `damage() -> Option<&ContentError>` and `keywords_skipped() -> usize` (operator keywords dropped from array operands). Content with nothing readable before the damage still errors. `ContentStream::from_page` stays strict. |
 
 Show the repairs and the damage to the operator (the CLI prints both, as notes);

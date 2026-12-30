@@ -100,3 +100,93 @@ fn an_under_reported_size_keeps_the_page_tree_and_says_so() {
     assert!(err.contains("catalog /Pages missing"), "{err}");
     let _ = std::fs::remove_file(pdf);
 }
+
+/// Runs an editing verb on `pdf`, writing to a scratch output.
+fn edit(pdf: &PathBuf, verb: &str, args: &[&str]) -> (Output, String) {
+    let out_pdf = std::env::temp_dir().join(format!(
+        "pdfcer_damaged_structure_edit_{verb}_{}.pdf",
+        std::process::id()
+    ));
+    let out = Command::new(BIN)
+        .arg(verb)
+        .arg(pdf)
+        .args(args)
+        .arg("-o")
+        .arg(&out_pdf)
+        .output()
+        .expect("the binary runs");
+    let _ = std::fs::remove_file(out_pdf);
+    let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    (out, err)
+}
+
+#[test]
+fn editing_verbs_print_the_load_notes_of_a_recovered_file() {
+    let pdf = write_pdf(
+        "edit_recovered",
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            PAGE,
+            PAGE,
+        ],
+        None,
+    );
+    // Break the `startxref` offset so the file opens only by scan.
+    let mut bytes = std::fs::read(&pdf).unwrap();
+    let at = bytes.windows(9).rposition(|w| w == b"startxref").unwrap() + 10;
+    bytes[at] = b'9';
+    std::fs::write(&pdf, bytes).unwrap();
+
+    let verbs: [(&str, &[&str]); 3] = [
+        ("rotate", &["--degrees", "90"]),
+        ("delete-pages", &["--pages", "2"]),
+        ("set-info", &["--title", "t"]),
+    ];
+    for (verb, args) in verbs {
+        let (_, err) = edit(&pdf, verb, args);
+        assert_eq!(
+            err.matches("opened via cross-reference recovery").count(),
+            1,
+            "{verb}: {err}"
+        );
+    }
+    let _ = std::fs::remove_file(pdf);
+}
+
+#[test]
+fn an_editing_verb_prints_load_anomalies_and_still_succeeds() {
+    let pdf = write_pdf(
+        "edit_size",
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            PAGE,
+            "(spare)",
+        ],
+        Some(4),
+    );
+    let (out, err) = edit(&pdf, "rotate", &["--degrees", "90"]);
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("size_under_reported"), "{err}");
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("size_under_reported"));
+    let _ = std::fs::remove_file(pdf);
+}
+
+#[test]
+fn an_unreadable_object_is_named_with_its_reason() {
+    let pdf = write_pdf(
+        "unreadable",
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            PAGE,
+            "<< /Broken >> >> )",
+        ],
+        None,
+    );
+    let (out, err) = edit(&pdf, "rotate", &["--degrees", "90"]);
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("object_unreadable object=4 0"), "{err}");
+    let _ = std::fs::remove_file(pdf);
+}

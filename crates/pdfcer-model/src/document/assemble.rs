@@ -112,25 +112,8 @@ impl Document {
                     };
                     push_repairs(&mut anomalies, id, repairs);
                     if io.id != id {
-                        // The table and the body disagree about which object
-                        // lives here. Neither is more authoritative than the
-                        // other, so pdfcer does not pick: the object the table
-                        // promised is treated as undefined (§7.3.10), which is
-                        // the same answer as "the table pointed at nothing".
-                        if options.unreadable_objects == UnreadableObjectPolicy::Refuse {
-                            return Err(DocError::ObjectIdMismatch {
-                                expected: id,
-                                found: io.id,
-                                offset,
-                            });
-                        }
-                        anomalies.push(LoadAnomaly::ObjectUnreadable {
-                            object: id,
-                            reason: format!(
-                                "the cross-reference table points at offset {offset}, where the file declares {} instead",
-                                io.id
-                            ),
-                        });
+                        let mismatch = load_options::id_mismatch(options, id, io.id, offset)?;
+                        anomalies.push(mismatch);
                         continue;
                     }
                     objects.insert(id, io);
@@ -149,6 +132,12 @@ impl Document {
         // Phase 1.5. Decrypt (7.6) after phase 1, which needs only plaintext
         // spans and `/Length`, and before phase 2 inflates object streams:
         // strings inside an object stream are not separately encrypted (T4).
+        let mut trailer = trailer;
+        anomalies.extend(load_options::drop_undefined_encrypt(
+            &mut trailer,
+            &objects,
+            options.unreadable_objects,
+        ));
         let mut encryption = Self::decrypt_in_place(&mut buf, &trailer, &mut objects, credential)?;
 
         // Phase 2. Resolve compressed objects through their containers,
@@ -156,13 +145,7 @@ impl Document {
         // that a file with several broken containers always reports the
         // same one (`iter()` over a HashMap is not ordered).
         compressed.sort_unstable();
-        Self::load_compressed(
-            &buf,
-            &compressed,
-            &mut objects,
-            options.unreadable_objects,
-            &mut anomalies,
-        )?;
+        Self::load_compressed(&buf, &compressed, &mut objects, options, &mut anomalies)?;
         Self::route_late_embedded(&mut buf, &compressed, &mut objects, encryption.as_mut());
 
         // Annex F detection runs on the raw buffer and needs no xref
@@ -395,9 +378,10 @@ impl Document {
         buf: &[u8],
         compressed: &[(u32, u32, u32)],
         objects: &mut HashMap<ObjId, IndirectObject>,
-        policy: UnreadableObjectPolicy,
+        options: LoadOptions,
         anomalies: &mut Vec<LoadAnomaly>,
     ) -> Result<(), DocError> {
+        let policy = options.unreadable_objects;
         let mut cache: HashMap<u32, ObjectStream> = HashMap::new();
         // Containers that could not be decoded, with the reason, so a bad
         // stream costs one decode per load rather than one per member.
@@ -449,8 +433,12 @@ impl Document {
                 },
             };
 
-            let value = match member_at(objstm, container, num, index) {
-                Ok(value) => value,
+            let read = member_at(objstm, container, (num, index), options.duplicate_keys);
+            let value = match read {
+                Ok((value, repairs)) => {
+                    push_repairs(anomalies, ObjId::new(num, 0), repairs);
+                    value
+                }
                 Err((reason, err)) => give_up_on!(num, reason, err),
             };
 
@@ -562,11 +550,12 @@ pub(crate) fn parse_object_at(
 pub(super) fn member_at(
     objstm: &ObjectStream,
     container: ObjId,
-    num: u32,
-    index: u32,
-) -> Result<Object, (String, DocError)> {
+    (num, index): (u32, u32),
+    duplicates: crate::parser::DuplicateKeyPolicy,
+) -> Result<(Object, ParseRepairs), (String, DocError)> {
     let idx = usize::try_from(index).unwrap_or(usize::MAX);
-    let (found, value) = objstm.object_at(idx).map_err(|source| {
+    let read = objstm.object_at_with(idx, duplicates);
+    let (found, value, duplicate_keys) = read.map_err(|source| {
         (
             format!("index {index} of object stream {container} could not be read: {source}"),
             DocError::ObjectStream { container, source },
@@ -585,7 +574,12 @@ pub(super) fn member_at(
             },
         ));
     }
-    Ok(value)
+    let repairs = ParseRepairs {
+        duplicate_keys,
+        stream_lengths: 0,
+        missing_endobj: 0,
+    };
+    Ok((value, repairs))
 }
 
 /// Decode the object stream `container` for member `num`, or return the

@@ -249,6 +249,18 @@ pub enum LoadAnomaly {
         /// How many entries numbered at or above `size` were kept.
         kept: usize,
     },
+    /// The trailer's `/Encrypt` named an object the file does not define (or
+    /// defines unreadably), and the document was loaded as **not encrypted**.
+    ///
+    /// §7.3.10 makes a reference to an undefined object the null object, and
+    /// §7.3.7 makes a null-valued entry the same as an absent one. No key is
+    /// derived and nothing is decrypted: every string and stream the lost
+    /// dictionary protected stays ciphertext, and reads as damaged data.
+    /// Under [`UnreadableObjectPolicy::Refuse`] the load is refused instead.
+    EncryptUndefined {
+        /// The object `/Encrypt` named.
+        object: ObjId,
+    },
 }
 
 impl LoadAnomaly {
@@ -259,7 +271,8 @@ impl LoadAnomaly {
             Self::DuplicateDictKey { object, .. } => *object,
             Self::StreamLengthRecovered { object }
             | Self::MissingEndobjRecovered { object }
-            | Self::ObjectUnreadable { object, .. } => Some(*object),
+            | Self::ObjectUnreadable { object, .. }
+            | Self::EncryptUndefined { object } => Some(*object),
             Self::SizeUnderReported { .. } => None,
         }
     }
@@ -273,6 +286,7 @@ impl LoadAnomaly {
             Self::MissingEndobjRecovered { .. } => "missing_endobj_recovered",
             Self::ObjectUnreadable { .. } => "object_unreadable",
             Self::SizeUnderReported { .. } => "size_under_reported",
+            Self::EncryptUndefined { .. } => "encrypt_undefined",
         }
     }
 }
@@ -303,6 +317,53 @@ pub(crate) struct ParseRepairs {
     /// Definitions accepted with no `endobj` keyword
     /// ([`TerminatorPolicy::RecoverAtNextHeader`]).
     pub missing_endobj: usize,
+}
+
+/// The table and the body disagree about which object lives at `offset`.
+/// Neither is more authoritative, so the object the table promised is
+/// treated as undefined (§7.3.10); under
+/// [`UnreadableObjectPolicy::Refuse`] the load fails instead.
+pub(super) fn id_mismatch(
+    options: LoadOptions,
+    expected: ObjId,
+    found: ObjId,
+    offset: u64,
+) -> Result<LoadAnomaly, DocError> {
+    if options.unreadable_objects == UnreadableObjectPolicy::Refuse {
+        return Err(DocError::ObjectIdMismatch {
+            expected,
+            found,
+            offset,
+        });
+    }
+    Ok(LoadAnomaly::ObjectUnreadable {
+        object: expected,
+        reason: format!(
+            "the cross-reference table points at offset {offset}, where the file declares {found} instead"
+        ),
+    })
+}
+
+/// Removes a trailer `/Encrypt` that references an undefined object and says
+/// so ([`LoadAnomaly::EncryptUndefined`]); a no-op under
+/// [`UnreadableObjectPolicy::Refuse`], where the load then fails on it.
+pub(super) fn drop_undefined_encrypt(
+    trailer: &mut Dict,
+    objects: &HashMap<ObjId, IndirectObject>,
+    policy: UnreadableObjectPolicy,
+) -> Option<LoadAnomaly> {
+    let Some(Object::Reference(id)) = trailer.get(b"Encrypt") else {
+        return None;
+    };
+    let object = *id;
+    let undefined = objects
+        .get(&object)
+        .is_none_or(|o| matches!(o.value, Object::Null));
+    if !undefined || policy == UnreadableObjectPolicy::Refuse {
+        return None;
+    }
+    trailer.remove(b"Encrypt");
+    Some(LoadAnomaly::EncryptUndefined { object })
 }
 
 /// The objects a lenient load recorded as unreadable.

@@ -88,7 +88,12 @@ fn run() -> ExitCode {
     };
     disclose_load(&doc);
     for repair in &tolerant.repairs {
-        eprintln!("pdfcer: load: note: {repair}; the other pages are kept");
+        let tail = if repair.drops_pages() {
+            "; the other pages are kept"
+        } else {
+            ""
+        };
+        eprintln!("pdfcer: load: note: {repair}{tail}");
     }
     let pages = tolerant.pages;
     event(&format!(
@@ -222,6 +227,18 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
         eprintln!(
             "pdfcer: page {n}: note: {} character(s) had no glyph in the substitute face drawing their font",
             d.glyphs_missing_from_substitute
+        );
+    }
+    if d.glyphs_notdef > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} glyph(s) had no mapping and were drawn as .notdef or omitted",
+            d.glyphs_notdef
+        );
+    }
+    if d.type3_glyphs_missing > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} Type 3 character(s) had no glyph procedure and were not drawn",
+            d.type3_glyphs_missing
         );
     }
     if !d.sample_ops.is_empty() {

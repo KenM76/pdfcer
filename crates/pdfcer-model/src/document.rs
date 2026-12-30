@@ -531,6 +531,42 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_offset_past_the_end_of_the_file_sends_the_load_to_recovery() {
+        let mut bytes = minimal_doc();
+        let entry = bytes.windows(8).rposition(|w| w == b" 00000 n").unwrap() - 10;
+        bytes[entry..entry + 10].copy_from_slice(b"4294967295");
+        let doc = Document::from_bytes(bytes).unwrap();
+        let report = doc.recovery().expect("rebuilt by scan");
+        assert_eq!(
+            report.reason,
+            crate::recover::RecoveryReason::EntryOutsideFile
+        );
+        assert!(crate::page_tree::pages(&doc).is_ok());
+    }
+
+    #[test]
+    fn an_encrypt_reference_to_no_object_loads_unencrypted_and_says_so() {
+        let objects = [
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [] /Count 0 >>"),
+            (4, "42"),
+        ];
+        let bytes = build_pdf(&objects, "/Encrypt 9 0 R ");
+        let doc = Document::from_bytes(bytes.clone()).unwrap();
+        assert!(doc.encryption().is_none());
+        assert_eq!(
+            doc.load_anomalies(),
+            [LoadAnomaly::EncryptUndefined {
+                object: ObjId::new(9, 0)
+            }]
+        );
+        assert!(Document::from_bytes_with_options(bytes, None, LoadOptions::strict()).is_err());
+        // An object that exists and is not a dictionary is still refused.
+        let wrong = build_pdf(&objects, "/Encrypt 4 0 R ");
+        assert!(Document::from_bytes(wrong).is_err());
+    }
+
+    #[test]
     fn an_object_id_mismatch_is_recorded_by_default_and_refused_under_strict() {
         // Corrupt the xref so object 2's entry points at object 1's offset.
         let bytes = minimal_doc();

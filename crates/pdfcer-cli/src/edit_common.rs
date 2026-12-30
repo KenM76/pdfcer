@@ -450,7 +450,7 @@ pub(crate) fn open_for_edit(input: &Path) -> Result<(Vec<u8>, pdfcer_core::edit:
         eprintln!("pdfcer: {}: {err}", input.display());
         exit::IO_ERROR
     })?;
-    let doc = open_document_bytes(source.clone()).map_err(|err| {
+    let doc = crate::damaged::open_input_bytes(input, source.clone()).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", input.display());
         exit_code_for_doc(&err)
     })?;

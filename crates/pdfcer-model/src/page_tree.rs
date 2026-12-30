@@ -56,7 +56,7 @@ mod walk;
 use walk::{ResourceShare, Walk, walk};
 
 pub use slots::{InheritedRaw, PageSlot, page_slots};
-pub use tolerant::{PageTreeRepair, TolerantPages, pages_tolerant};
+pub use tolerant::{DEFAULT_MEDIA_BOX, PageTreeRepair, TolerantPages, pages_tolerant};
 
 /// Maximum page-tree nesting depth for [`page_slots`] (pdfcer policy,
 /// ARCHITECTURE.md §10), whose slots each carry their ancestor chain, so
@@ -543,6 +543,7 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     page: &Dict,
     inherited: &Inherited<'_>,
     share: &mut ResourceShare,
+    mut lenient: Option<&mut Vec<PageTreeRepair>>,
 ) -> Result<Page, PageTreeError> {
     // Resources: own → ancestor; §7.7.3.3 Table 30 calls it "required;
     // inheritable". NOTE the empty-vs-absent distinction is preserved
@@ -621,13 +622,33 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     // array or a stream has no spec-sanctioned reading and still fails the
     // page — laundering those into an empty dictionary would hide a real
     // structural defect behind a page that merely renders emptier.
-    let (resources, resources_defaulted) = share.page_resources(doc, page, inherited.resources)?;
+    let (resources, resources_defaulted) =
+        match share.page_resources(doc, page, inherited.resources) {
+            Err(PageTreeError::BadResources) if lenient.is_some() => (
+                tolerant::fallback_resources(
+                    doc,
+                    id,
+                    page,
+                    inherited,
+                    share,
+                    lenient.as_deref_mut(),
+                ),
+                true,
+            ),
+            other => other?,
+        };
 
     let media_box = page
         .get(b"MediaBox")
         .or(inherited.media_box)
         .ok_or(PageTreeError::MissingRequired("MediaBox"))
-        .and_then(|o| parse_rect(doc, o, "MediaBox"))?;
+        .and_then(|o| parse_rect(doc, o, "MediaBox"));
+    let media_box = match lenient {
+        None => media_box?,
+        Some(repairs) => {
+            tolerant::usable_media_box(doc, id, page, inherited, media_box.ok(), repairs)
+        }
+    };
 
     // CropBox: own → ancestor → default = resolved MediaBox, then clipped to
     // the media box (§14.11.2.1). A malformed CropBox still fails the page,
@@ -650,56 +671,8 @@ fn resolve_page<G: ObjectGraph + ?Sized>(
     let (art_box, art_box_resolution) = production_box(b"ArtBox");
 
     // Rotate: own → ancestor → 0; multiple of 90; positive modulo.
-    let rotate = match page
-        .get(b"Rotate")
-        .or(inherited.rotate)
-        .map(|o| doc.resolve(o))
-    {
-        None => 0,
-        Some(Object::Integer(v)) if v % 90 == 0 => u16::try_from(v.rem_euclid(360)).unwrap_or(0),
-        Some(Object::Integer(v)) => return Err(PageTreeError::BadRotate(*v)),
-        Some(_) => return Err(PageTreeError::BadRotate(i64::MIN)),
-    };
-
-    // Contents: absent = empty page; single stream ref; or array of
-    // stream refs (streams are always indirect, §7.3.8.1).
-    //
-    // The two failure modes are deliberately NOT treated alike:
-    //
-    //   * A reference that resolves to **null** — because the object is
-    //     absent from the file, or because the file explicitly wrote
-    //     `null` — is not an error at all. §7.3.10 makes a reference to an
-    //     undefined object *be* the null object, and §7.3.9 makes a null
-    //     value equivalent to omitting the entry; Table 30 then says an
-    //     absent `Contents` means an empty page. So it degrades: that
-    //     element contributes nothing, the rest of the page still loads,
-    //     and the omission is COUNTED into `contents_unresolved` for
-    //     disclosure.
-    //   * A value of the wrong **type** — a number, a name, a dictionary,
-    //     a direct non-reference array element — is a genuine structural
-    //     error with no spec-sanctioned reading, and still fails the page
-    //     with `BadContents`. Degrading these too would convert a real
-    //     defect into a silent blank page, which is precisely the outcome
-    //     "fuzzy, never sneaky" forbids.
-    let (contents, contents_unresolved, contents_flattened) = match page.get(b"Contents") {
-        None => (Vec::new(), 0, 0),
-        // A direct `null` value: §7.3.9 "equivalent to omitting the entry",
-        // so this is a well-formed empty page, not a degradation — nothing
-        // is missing, so nothing is counted.
-        Some(Object::Null) => (Vec::new(), 0, 0),
-        Some(entry @ Object::Reference(r)) => match doc.resolve(entry) {
-            Object::Stream(_) => (vec![*r], 0, 0),
-            // A reference to an ARRAY of streams is also legal
-            // (substitutability, §7.3.10) — recurse into the array.
-            Object::Array(items) => contents::from_array(doc, items)?,
-            // §7.3.10 + Table 30: the whole `Contents` value is the null
-            // object, which reads as absent — an empty page, disclosed.
-            Object::Null => (Vec::new(), 1, 0),
-            _ => return Err(PageTreeError::BadContents),
-        },
-        Some(Object::Array(items)) => contents::from_array(doc, items)?,
-        Some(_) => return Err(PageTreeError::BadContents),
-    };
+    let rotate = walk::rotate_of(doc, page, inherited)?;
+    let (contents, contents_unresolved, contents_flattened) = walk::contents_of(doc, page)?;
 
     Ok(Page {
         id,

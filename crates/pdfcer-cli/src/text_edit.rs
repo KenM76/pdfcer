@@ -95,7 +95,7 @@ pub(crate) fn cmd_edit_text(args: &EditTextArgs<'_>) -> u8 {
             return exit::IO_ERROR;
         }
     };
-    let doc = match open_document_bytes(source) {
+    let doc = match crate::damaged::open_input_bytes(args.input, source) {
         Ok(d) => d,
         Err(err) => {
             eprintln!("pdfcer: {}: {err}", args.input.display());
@@ -451,7 +451,7 @@ fn read_add_text_input(path: &Path) -> Result<pdfcer_model::document::Document, 
         eprintln!("pdfcer: {}: {err}", path.display());
         exit::IO_ERROR
     })?;
-    open_document_bytes(source).map_err(|err| {
+    crate::damaged::open_input_bytes(path, source).map_err(|err| {
         eprintln!("pdfcer: {}: {err}", path.display());
         exit_code_for_doc(&err)
     })
