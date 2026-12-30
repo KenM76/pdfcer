@@ -378,11 +378,11 @@ pub enum TerminatorPolicy {
     Strict,
     /// Accept a definition whose body parsed cleanly but whose `endobj` is
     /// missing, **provided the terminator looks like the start of the next
-    /// object header** (an integer) or the buffer ended.
+    /// object header** (an integer), is a file-structure keyword no object
+    /// body can hold (`xref`, `trailer`, `startxref`; ISO 32000-1 §7.5.4,
+    /// §7.5.5), or the buffer ended.
     ///
-    /// The integer guard is what keeps this from swallowing arbitrary
-    /// garbage: `2 0 obj << … >> 3 0 obj` recovers, while a body followed
-    /// by an unexpected keyword still fails. Every such repair is counted
+    /// Any other keyword after the body still fails. Every such repair is counted
     /// in [`Parser::missing_endobj_recovered`] so it can be disclosed
     /// (R20, fuzzy-never-sneaky) rather than silently absorbed.
     RecoverAtNextHeader,
@@ -886,11 +886,7 @@ impl<'a> Parser<'a> {
         }
         // --- no terminator: policy decides -------------------------------
         //
-        // Under RecoverAtNextHeader, a body that parsed cleanly and is
-        // followed by what looks like the next object header is accepted.
-        // The integer guard matters: `2 0 obj << … >> 3 0 obj` recovers,
-        // while a body followed by an unexpected keyword still fails, so
-        // this cannot swallow arbitrary trailing garbage.
+        // The guard is on `TerminatorPolicy::RecoverAtNextHeader`.
         //
         // The provenance is RecoveredFile, NOT File, and that is
         // load-bearing rather than cosmetic. These source bytes do not
@@ -899,7 +895,10 @@ impl<'a> Parser<'a> {
         // could not reload — the same trap the stream-length repair above
         // documents. RecoveredFile forces the writer to re-serialize.
         if self.terminator_policy == TerminatorPolicy::RecoverAtNextHeader
-            && matches!(term.kind, TokenKind::Integer(_))
+            && (matches!(term.kind, TokenKind::Integer(_))
+                || [&b"xref"[..], b"trailer", b"startxref"]
+                    .iter()
+                    .any(|k| self.is_keyword(&term, k)))
         {
             self.missing_endobj_recovered += 1;
             return Ok(IndirectObject {
@@ -1153,6 +1152,27 @@ endobj
             );
         };
         assert!(span.end() <= buf.windows(7).position(|w| w == b"3 0 obj").unwrap());
+    }
+
+    #[test]
+    fn missing_endobj_before_a_file_structure_keyword_is_recovered() {
+        for tail in ["xref\n0 1\n", "trailer\n<< >>\n", "startxref\n0\n"] {
+            let buf = format!("7 0 obj\n<< /Type /Font >>\n{tail}");
+            let lenient = TerminatorPolicy::RecoverAtNextHeader;
+            let mut parser = Parser::at(buf.as_bytes(), 0).with_terminator_policy(lenient);
+            let io = parser.parse_indirect_object(&mut |_| None).expect(tail);
+            assert_eq!(io.id, ObjId::new(7, 0));
+            assert_eq!(parser.missing_endobj_recovered(), 1);
+            let Provenance::RecoveredFile(span) = io.provenance else {
+                panic!("must be re-serialized on save");
+            };
+            assert!(span.end() <= buf.find(tail).unwrap());
+        }
+        // Any other keyword after the body is still refused.
+        let mut parser = Parser::at(b"7 0 obj\n<< >>\nfoo\n", 0)
+            .with_terminator_policy(TerminatorPolicy::RecoverAtNextHeader);
+        let err = parser.parse_indirect_object(&mut |_| None).unwrap_err();
+        assert_eq!(err.kind, ParseErrorKind::MissingEndobj);
     }
 
     // ---- strictness ----
