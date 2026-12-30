@@ -265,7 +265,8 @@ impl TextState {
     #[must_use]
     pub fn glyph_to_user(&self, tm: Mat64, upem: f32) -> Mat64 {
         let upem = f64::from(if upem > 0.0 { upem } else { 1000.0 });
-        let unit = Mat64::from_row(1.0 / upem, 0.0, 0.0, 1.0 / upem, 0.0, 0.0);
+        let sx = self.font.as_deref().map_or(1.0, LoadedFont::glyph_x_scale);
+        let unit = Mat64::from_row(f64::from(sx) / upem, 0.0, 0.0, 1.0 / upem, 0.0, 0.0);
         unit.post_concat(self.text_space_params()).post_concat(tm)
     }
 
@@ -415,6 +416,10 @@ pub struct SimpleFont {
     /// embedded nor one of the standard 14: every advance is then the
     /// AFM metric of the face drawing it, and is disclosed as such.
     pub advances_inferred: bool,
+    /// Horizontal scale applied to a bundled substitute's outlines so the
+    /// face is as wide as the font's own `/Widths` say; `1.0` for an
+    /// embedded or supplied program. Disclosed when it is not `1.0`.
+    pub glyph_x_scale: f32,
 }
 
 /// A composite font (§9.7): an `Identity-H`/`Identity-V` or embedded CMap.
@@ -554,6 +559,15 @@ impl LoadedFont {
                 .iter()
                 .find(|&&(first, last, _)| code >= first && code <= last)
                 .map_or(f.default_width, |&(_, _, w)| w),
+        }
+    }
+
+    /// [`SimpleFont::glyph_x_scale`], `1.0` for every other kind.
+    #[must_use]
+    pub fn glyph_x_scale(&self) -> f32 {
+        match &self.kind {
+            FontKind::Simple(f) => f.glyph_x_scale,
+            _ => 1.0,
         }
     }
 
@@ -808,6 +822,12 @@ fn load_simple(
         missing_width,
     );
     let advances_inferred = metrics.inferred;
+    let glyph_x_scale = if source == GlyphSource::Bundled {
+        let slot = fallback_slot(&base_font, flags, italic_angle, descriptor, doc);
+        crate::simple_widths::substitute_x_scale(doc, font_dict, &names, slot)
+    } else {
+        1.0
+    };
 
     Ok(LoadedFont {
         base_font,
@@ -817,6 +837,7 @@ fn load_simple(
             gids,
             widths,
             advances_inferred,
+            glyph_x_scale,
         })),
     })
 }
@@ -1470,6 +1491,7 @@ mod tests {
                 gids: [None; 256],
                 widths: [0.0; 256],
                 advances_inferred: false,
+                glyph_x_scale: 1.0,
             })),
         };
         let codes = font.codes(b"A B");

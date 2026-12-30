@@ -128,3 +128,55 @@ const fn std14_for_fallback(key: FallbackKey) -> Std14 {
         FallbackKey::Dingbats => Std14::ZapfDingbats,
     }
 }
+
+/// Under this, two faces differ by metric rounding, not by set width.
+const SAME_SET_WIDTH: f32 = 0.01;
+
+/// How much wider or narrower the font is than the bundled face in `slot`
+/// that draws it: the sum of its `/Widths` over the sum of the face's AFM
+/// widths for the same glyph names. `1.0` when the font has no `/Widths`,
+/// shares no named glyph with the face, or differs by under one percent.
+///
+/// §9.2.4: the advance is the font dictionary's, whatever draws the glyph,
+/// so a face of another set width overlaps or gaps unless it is scaled.
+/// One scale for the whole font keeps its stroke weights even.
+pub(crate) fn substitute_x_scale(
+    doc: &DocumentView<'_>,
+    font_dict: &Dict,
+    names: &[Option<String>],
+    slot: FallbackKey,
+) -> f32 {
+    let face = std14_for_fallback(slot);
+    let first_char = doc
+        .resolve(font_dict.get(b"FirstChar").unwrap_or(&Object::Null))
+        .as_int()
+        .and_then(|v| usize::try_from(v).ok())
+        .unwrap_or(0);
+    let Some(widths) = doc
+        .resolve(font_dict.get(b"Widths").unwrap_or(&Object::Null))
+        .as_array()
+    else {
+        return 1.0;
+    };
+    let (mut own, mut drawn) = (0.0f64, 0.0f64);
+    for (i, w) in widths.iter().enumerate() {
+        let name = names.get(first_char + i).and_then(Option::as_deref);
+        let afm = name.and_then(|n| coredata::std14_width(face, n));
+        if let (Some(w), Some(afm)) = (doc.resolve(w).as_number(), afm)
+            && w > 0.0
+            && afm > 0
+        {
+            own += w;
+            drawn += f64::from(afm);
+        }
+    }
+    if drawn <= 0.0 {
+        return 1.0;
+    }
+    let scale = (own / drawn) as f32;
+    if (scale - 1.0).abs() < SAME_SET_WIDTH {
+        1.0
+    } else {
+        scale
+    }
+}

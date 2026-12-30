@@ -209,6 +209,11 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
         if matches!(&font.kind, FontKind::Simple(simple) if simple.advances_inferred) {
             diag.note(b"Tf(font without /Widths: advances are the substitute face's)");
         }
+        let scale = font.glyph_x_scale();
+        if (scale - 1.0).abs() > f32::EPSILON {
+            let percent = (scale * 100.0).round();
+            diag.note(format!("Tf(substitute face set {percent}% wide to fit /Widths)").as_bytes());
+        }
         return;
     };
     // Decision 012 FF2 / decision 240: drawn through Unicode, so the
