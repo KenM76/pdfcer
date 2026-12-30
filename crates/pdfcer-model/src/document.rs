@@ -531,6 +531,17 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_offset_past_the_end_of_the_file_sends_the_load_to_recovery() {
+        let mut bytes = minimal_doc();
+        let entry = bytes.windows(8).rposition(|w| w == b" 00000 n").unwrap() - 10;
+        bytes[entry..entry + 10].copy_from_slice(b"4294967295");
+        let doc = Document::from_bytes(bytes).unwrap();
+        let report = doc.recovery().expect("rebuilt by scan");
+        assert_eq!(report.reason, crate::recover::RecoveryReason::EntryOutsideFile);
+        assert!(crate::page_tree::pages(&doc).is_ok());
+    }
+
+    #[test]
     fn an_object_id_mismatch_is_recorded_by_default_and_refused_under_strict() {
         // Corrupt the xref so object 2's entry points at object 1's offset.
         let bytes = minimal_doc();

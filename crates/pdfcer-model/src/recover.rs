@@ -174,6 +174,10 @@ pub enum RecoveryReason {
     /// headerless); recovery is header-independent and attempts a rebuild
     /// anyway, succeeding only if it finds objects **and** a `/Catalog`.
     MissingHeader,
+    /// The cross-reference table parsed, but an in-use entry's offset lies at
+    /// or past the end of the file (§7.5.4), so the table cannot be trusted
+    /// for that object.
+    EntryOutsideFile,
 }
 
 /// Where the recovered trailer's keys came from — disclosed and counted

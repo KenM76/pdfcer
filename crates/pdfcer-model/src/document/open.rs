@@ -195,6 +195,17 @@ impl Document {
             // Header OK: try the strict §7.5.5 cross-reference load.
             Ok(header_version) => match xref::load_xref_chain(&buf) {
                 Ok(mut loaded) => {
+                    if entry_outside_file(&loaded.table, buf.len())
+                        && let Ok(rec) =
+                            recover::recover(&buf, recover::RecoveryReason::EntryOutsideFile)
+                    {
+                        return Self::assemble_recovered(
+                            buf,
+                            Some(header_version),
+                            rec,
+                            credential,
+                        );
+                    }
                     loaded.apply_size_policy(options.size);
                     let hybrid = loaded.hybrid_partition();
                     let size_note = size_under_reported(&loaded);
@@ -244,6 +255,18 @@ impl Document {
             },
         }
     }
+}
+
+/// Whether an in-use entry (ISO 32000-2 §7.5.4: its offset is "the byte
+/// offset of the object, starting from the beginning of the PDF file") names
+/// a byte the file does not have. Such a table is provably wrong about that
+/// object, so the document is rebuilt by scan; when the scan finds no
+/// document the strict reading stands and the object is undefined (§7.3.10).
+fn entry_outside_file(table: &xref::XrefTable, len: usize) -> bool {
+    table.iter().any(|(_, entry)| {
+        matches!(entry, xref::XrefEntry::InUse { offset, .. }
+            if usize::try_from(offset).map_or(true, |o| o >= len))
+    })
 }
 
 /// The disclosure for entries an under-reported `/Size` would have hidden and

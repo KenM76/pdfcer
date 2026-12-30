@@ -606,6 +606,11 @@ lists and records `LoadAnomaly::SizeUnderReported { size, highest, kept }`
 or `LoadOptions::strict()` takes the clause literally, and an edit that would
 create an object number hidden that way is refused.
 
+**An in-use cross-reference entry whose offset is at or past the end of the
+file** (§7.5.4) sends the load to recovery by scan, reported as
+`RecoveryReason::EntryOutsideFile`; if the scan finds no document the table is
+used as written.
+
 **Damaged pages draw; the document is not rewritten.** Two read-side recoveries
 for drawing shells, neither of which changes what an edit or save sees:
 
