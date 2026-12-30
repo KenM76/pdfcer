@@ -133,6 +133,7 @@ mod text_clipping_modes;
 mod text_matrix_precision;
 mod tiling_pattern;
 mod transparency_is_disclosed;
+mod type1_names_beat_builtin_codes;
 mod type3_fonts;
 mod vector_cross_check;
 mod vector_edit_render;

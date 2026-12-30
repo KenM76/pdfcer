@@ -1238,7 +1238,10 @@ fn resolve_gids(
     // The other two halves ARE proven: ablating `FLAG_SYMBOLIC` reddens the
     // nonsymbolic mirror, and ablating the whole thing reddens the symbolic
     // case.
-    let builtin_first = flags & FLAG_SYMBOLIC != 0 && embedded;
+    // TrueType only: a Type 1 or CFF program is keyed by glyph NAME, and
+    // `/Differences` may name any glyph in it whatever the flags (§9.6.6.2).
+    let builtin_first =
+        flags & FLAG_SYMBOLIC != 0 && embedded && matches!(program, FontProgram::Sfnt(_));
 
     let num_glyphs = program.num_glyphs();
     let mut out = [None; 256];
