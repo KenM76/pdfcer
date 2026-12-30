@@ -7,8 +7,9 @@ use pdfcer_session::fold;
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
+use super::key_refusal::AttachmentKeyRefusal;
 use super::{AttachEditError, attach_file_with, check_encryption, detach_file};
-use crate::{AttachmentClip, attachment_bytes, list_attachments};
+use crate::{Attachment, AttachmentClip, AttachmentKind, attachment_bytes, list_attachments};
 
 /// Workspace-internal body of `Attachments::copy_attachment`: the DECODED
 /// bytes, what `extract-attachment` gives and what an attach expects back,
@@ -19,10 +20,7 @@ use crate::{AttachmentClip, attachment_bytes, list_attachments};
 /// As that verb.
 pub fn copy_attachment(core: &SessionCore, key: &[u8]) -> Result<AttachmentClip, AttachEditError> {
     let listed = list_attachments(core);
-    let found = listed
-        .iter()
-        .find(|a| a.name_bytes == key)
-        .ok_or(AttachEditError::AttachmentNotFound)?;
+    let found = sole_entry(&listed, key)?;
     super::key_refusal::check_readable(found)?;
     let bytes = attachment_bytes(&core.view(), found).ok_or(AttachEditError::AttachmentNotFound)?;
     Ok(AttachmentClip::new(
@@ -30,6 +28,25 @@ pub fn copy_attachment(core: &SessionCore, key: &[u8]) -> Result<AttachmentClip,
         bytes,
         found.description.clone(),
     ))
+}
+
+/// The one document-level attachment filed under name-tree `key`, compared
+/// byte for byte (ISO 32000-1 §7.9.6) against the tree's key and not the
+/// file specification's own name, so copy, cut and detach address the same
+/// entry. §7.9.6 gives no rule for a key that occurs twice, so a second
+/// match is refused: taking either would carry one file under a key that
+/// also names another.
+fn sole_entry<'a>(listed: &'a [Attachment], key: &[u8]) -> Result<&'a Attachment, AttachEditError> {
+    let mut hits = listed.iter().filter(
+        |a| matches!(&a.kind, AttachmentKind::DocumentLevel { tree_key } if tree_key == key),
+    );
+    let first = hits.next().ok_or(AttachEditError::AttachmentNotFound)?;
+    if hits.next().is_some() {
+        return Err(AttachEditError::AttachmentKey(
+            AttachmentKeyRefusal::SharedTreeKey,
+        ));
+    }
+    Ok(first)
 }
 
 /// Workspace-internal body of `AttachmentsMut::cut_attachment`: the copy runs

@@ -1894,7 +1894,7 @@ pub enum EditError {
     /// surviving members instead and cannot raise this.
     #[error(transparent)]
     SeparationSplit(#[from] SeparationSplitRefused),
-    /// An attachment edit on a document opened without its password.
+    /// An attachment edit refused over the document's password or a shared name-tree key.
     #[error(transparent)]
     AttachmentKey(#[from] pdfcer_attach::verbs::AttachmentKeyRefusal),
     /// The document is encrypted, and the password that opened it does not

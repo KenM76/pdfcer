@@ -151,6 +151,8 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// includes the case of a page-level file-attachment ANNOTATION, since
     /// those live on a page's `/Annots` and are removed with
     /// `EditSession::delete_annotation` instead.
+    /// `AttachmentKeyRefusal::SharedTreeKey` (as `EditError::AttachmentKey`)
+    /// when more than one entry has that key; nothing is removed.
     pub fn detach_file(&mut self, key: &[u8]) -> Result<(), H::Error> {
         Ok(verbs::detach_file(self.session, key)?)
     }

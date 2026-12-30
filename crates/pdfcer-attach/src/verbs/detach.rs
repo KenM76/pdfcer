@@ -8,8 +8,8 @@ use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
 use super::{
-    AttachEditError, catalog_dict, check_certification, check_encryption, names_node, node_pairs,
-    single_node,
+    AttachEditError, AttachmentKeyRefusal, NameTreeEntry, catalog_dict, check_certification,
+    check_encryption, names_node, node_pairs, single_node,
 };
 
 /// Workspace-internal body of `AttachmentsMut::detach_file`: free the
@@ -36,18 +36,7 @@ pub fn detach_file<H: SessionHost + ?Sized>(
     let node = single_node(core, &tree_obj)?;
     let entries = node_pairs(core, &node).ok_or(AttachEditError::AttachmentNotFound)?;
 
-    // Keep everything that is not the target, capturing the target's
-    // filespec so its objects can be freed.
-    let mut victim: Option<Object> = None;
-    let mut kept = Vec::with_capacity(entries.len());
-    for (k, value) in entries {
-        if k.as_slice() == key {
-            victim = Some(value);
-        } else {
-            kept.push((k, value));
-        }
-    }
-    let victim = victim.ok_or(AttachEditError::AttachmentNotFound)?;
+    let (victim, kept) = take_sole(entries, key)?;
 
     let doomed = match victim {
         Object::Reference(spec_id) => doomed_objects(core, spec_id)?,
@@ -94,6 +83,29 @@ pub fn detach_file<H: SessionHost + ?Sized>(
         },
     );
     Ok(())
+}
+
+/// Split `entries` into the value filed under `key` and every other pair.
+/// A key carried by two entries is refused before anything is staged:
+/// dropping both would lose a file, and ISO 32000-1 §7.9.6 gives no rule
+/// for which of them the key names.
+fn take_sole(
+    entries: Vec<NameTreeEntry>,
+    key: &[u8],
+) -> Result<(Object, Vec<NameTreeEntry>), AttachEditError> {
+    let mut victim: Option<Object> = None;
+    let mut kept = Vec::with_capacity(entries.len());
+    for (k, value) in entries {
+        if k.as_slice() != key {
+            kept.push((k, value));
+        } else if victim.replace(value).is_some() {
+            return Err(AttachEditError::AttachmentKey(
+                AttachmentKeyRefusal::SharedTreeKey,
+            ));
+        }
+    }
+    let victim = victim.ok_or(AttachEditError::AttachmentNotFound)?;
+    Ok((victim, kept))
 }
 
 /// The file specification and its embedded streams: the objects freed along

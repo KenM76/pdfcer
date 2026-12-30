@@ -5,9 +5,10 @@ use pdfcer_session::session::SessionCore;
 use super::AttachEditError;
 use crate::Attachment;
 
-/// Why an attachment verb is refused on a document that was opened without
-/// the password protecting its embedded files (ISO 32000-1 §7.6.5: `/EFF`,
-/// with strings and other streams left unencrypted).
+/// Why an attachment verb is refused over a key: the password protecting the
+/// document's embedded files (ISO 32000-1 §7.6.5: `/EFF`, with strings and
+/// other streams left unencrypted), or the name-tree key an attachment is
+/// filed under (§7.9.6).
 ///
 /// Opening the document with its password lifts [`Self::Locked`]. It does
 /// not make a new attachment saveable: pdfcer does not write an embedded
@@ -33,6 +34,16 @@ pub enum AttachmentKeyRefusal {
          its contents cannot be read; open the document with its password"
     )]
     Locked,
+    /// Two or more entries of the `/EmbeddedFiles` name tree carry the
+    /// requested key, so copy, cut and detach cannot tell which file was
+    /// meant. §7.9.6 neither forbids a repeated key nor says which entry it
+    /// finds; choosing one could carry the wrong file's bytes or free a
+    /// file that was never carried. Nothing is staged.
+    #[error(
+        "more than one attachment is filed under that name in the document's embedded-file \
+         list, so pdfcer cannot tell which one was meant; nothing was copied, cut or removed"
+    )]
+    SharedTreeKey,
 }
 
 /// Refuse a new embedded file when the session's policy refuses one.

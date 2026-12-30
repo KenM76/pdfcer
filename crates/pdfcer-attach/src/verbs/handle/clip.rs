@@ -9,19 +9,19 @@ impl<H: AttachHost> Attachments<'_, H> {
     /// **Copy an embedded file onto the clipboard** (`Pass 173.0`).
     ///
     /// `key` is the attachment's name-tree key, as
-    /// [`Attachment::name_bytes`](crate::Attachment::name_bytes)
-    /// gives it — the raw bytes, not the decoded display name, because
-    /// §7.9.6 makes a name-tree key a byte string and two attachments can
-    /// decode to the same text.
+    /// [`AttachmentKind::DocumentLevel`](crate::AttachmentKind::DocumentLevel)
+    /// gives it in `tree_key`: the raw bytes, compared byte for byte
+    /// (§7.9.6), and the same key `detach_file` takes. It is not
+    /// [`Attachment::name_bytes`](crate::Attachment::name_bytes), which is
+    /// the file specification's own name and may differ from the key.
     ///
     /// # Errors
     ///
-    /// `EditError::AttachmentNotFound` when nothing bears that key,
-    /// `EditError::AttachmentTreeUnsupported` when the embedded-file tree
-    /// is a shape this build does not walk, and
-    /// `AttachmentKeyRefusal::Locked` (as `EditError::AttachmentKey`) when
-    /// the attachment is still encrypted because the document was opened
-    /// without its password.
+    /// `EditError::AttachmentNotFound` when no document-level attachment is
+    /// filed under that key, and as `EditError::AttachmentKey`:
+    /// `AttachmentKeyRefusal::SharedTreeKey` when more than one is, and
+    /// `AttachmentKeyRefusal::Locked` when the attachment is still encrypted
+    /// because the document was opened without its password.
     pub fn copy_attachment(self, key: &[u8]) -> Result<AttachmentClip, H::Error> {
         Ok(verbs::copy_attachment(self.session.core(), key)?)
     }
