@@ -319,6 +319,31 @@ pub(crate) struct ParseRepairs {
     pub missing_endobj: usize,
 }
 
+/// The table and the body disagree about which object lives at `offset`.
+/// Neither is more authoritative, so the object the table promised is
+/// treated as undefined (§7.3.10); under
+/// [`UnreadableObjectPolicy::Refuse`] the load fails instead.
+pub(super) fn id_mismatch(
+    options: LoadOptions,
+    expected: ObjId,
+    found: ObjId,
+    offset: u64,
+) -> Result<LoadAnomaly, DocError> {
+    if options.unreadable_objects == UnreadableObjectPolicy::Refuse {
+        return Err(DocError::ObjectIdMismatch {
+            expected,
+            found,
+            offset,
+        });
+    }
+    Ok(LoadAnomaly::ObjectUnreadable {
+        object: expected,
+        reason: format!(
+            "the cross-reference table points at offset {offset}, where the file declares {found} instead"
+        ),
+    })
+}
+
 /// Removes a trailer `/Encrypt` that references an undefined object and says
 /// so ([`LoadAnomaly::EncryptUndefined`]); a no-op under
 /// [`UnreadableObjectPolicy::Refuse`], where the load then fails on it.

@@ -112,25 +112,8 @@ impl Document {
                     };
                     push_repairs(&mut anomalies, id, repairs);
                     if io.id != id {
-                        // The table and the body disagree about which object
-                        // lives here. Neither is more authoritative than the
-                        // other, so pdfcer does not pick: the object the table
-                        // promised is treated as undefined (§7.3.10), which is
-                        // the same answer as "the table pointed at nothing".
-                        if options.unreadable_objects == UnreadableObjectPolicy::Refuse {
-                            return Err(DocError::ObjectIdMismatch {
-                                expected: id,
-                                found: io.id,
-                                offset,
-                            });
-                        }
-                        anomalies.push(LoadAnomaly::ObjectUnreadable {
-                            object: id,
-                            reason: format!(
-                                "the cross-reference table points at offset {offset}, where the file declares {} instead",
-                                io.id
-                            ),
-                        });
+                        let mismatch = load_options::id_mismatch(options, id, io.id, offset)?;
+                        anomalies.push(mismatch);
                         continue;
                     }
                     objects.insert(id, io);

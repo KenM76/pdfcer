@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::{
-    Inherited, MAX_PAGES, MAX_TREE_NODES, Page, PageTreeError, PageTreeRepair, is_pages_node,
-    resolve_page, tolerant,
+    Inherited, MAX_PAGES, MAX_TREE_NODES, Page, PageTreeError, PageTreeRepair, contents,
+    is_pages_node, resolve_page, tolerant,
 };
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, ObjId, Object};
@@ -171,4 +171,41 @@ fn visit_kid<'a, G: ObjectGraph + ?Sized>(
     let page = resolve_page(doc, kid_id, kid_dict, inherited, &mut acc.resources, lenient)?;
     acc.out.push(page);
     Ok(None)
+}
+
+/// A page's `/Rotate` (own, then inherited): a multiple of 90 reduced to
+/// `0..360`, 0 when absent (Table 30).
+pub(super) fn rotate_of<G: ObjectGraph + ?Sized>(
+    doc: &G,
+    page: &Dict,
+    inherited: &Inherited<'_>,
+) -> Result<u16, PageTreeError> {
+    let written = page.get(b"Rotate").or(inherited.rotate);
+    match written.map(|o| doc.resolve(o)) {
+        None => Ok(0),
+        Some(Object::Integer(v)) if v % 90 == 0 => {
+            Ok(u16::try_from(v.rem_euclid(360)).unwrap_or(0))
+        }
+        Some(Object::Integer(v)) => Err(PageTreeError::BadRotate(*v)),
+        Some(_) => Err(PageTreeError::BadRotate(i64::MIN)),
+    }
+}
+
+/// A page's content streams in order, with the count of unresolved
+/// references and of flattened nested arrays (§7.7.3.3 `Contents`).
+pub(super) fn contents_of<G: ObjectGraph + ?Sized>(
+    doc: &G,
+    page: &Dict,
+) -> Result<(Vec<ObjId>, usize, usize), PageTreeError> {
+    match page.get(b"Contents") {
+        None | Some(Object::Null) => Ok((Vec::new(), 0, 0)),
+        Some(entry @ Object::Reference(r)) => match doc.resolve(entry) {
+            Object::Stream(_) => Ok((vec![*r], 0, 0)),
+            Object::Array(items) => contents::from_array(doc, items),
+            Object::Null => Ok((Vec::new(), 1, 0)),
+            _ => Err(PageTreeError::BadContents),
+        },
+        Some(Object::Array(items)) => contents::from_array(doc, items),
+        Some(_) => Err(PageTreeError::BadContents),
+    }
 }
