@@ -5809,7 +5809,7 @@ endstream",
                  /Resources << >> >>",
                 "<< /Type /Page /Parent 2 0 R >>",
             ],
-            "/Encrypt 9 0 R /ID [<01> <02>] ",
+            "/Encrypt << /Filter /Nope >> /ID [<01> <02>] ",
         );
         assert!(
             Document::from_bytes(bytes).is_err(),
