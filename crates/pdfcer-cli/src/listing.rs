@@ -1116,6 +1116,10 @@ pub(crate) fn cmd_extract_attachment(
         );
         return exit::EDIT_REFUSED;
     };
+    let cut_key = match cut.map(|_| crate::attachment_rows::cut_key(input, &items, found)) {
+        Some(Err(code)) => return code,
+        key => key.and_then(Result::ok).unwrap_or_default(),
+    };
     match pdfcer_attach::extract_attachment(&view, found) {
         Ok(extracted) => {
             if let Err(err) = write_output(output, &extracted.data) {
@@ -1132,37 +1136,12 @@ pub(crate) fn cmd_extract_attachment(
             // length (§7.11.4.1 Table 46). A mismatch is REPORTED, not treated
             // as corruption — the bytes are still the bytes.
             println!("  size_check={:?}", extracted.size_check);
-            let Some(cut_output) = cut else {
-                return exit::SUCCESS;
-            };
-            // The CUT half, through the core verb so the detach and the
-            // extraction are the same gesture and one undo entry -- not two
-            // CLI invocations an operator has to get the order of right.
-            let (source, mut session) = match open_for_edit(input) {
-                Ok(pair) => pair,
-                Err(code) => return code,
-            };
-            if let Err(err) = session.attachments_mut().cut_attachment(&found.name_bytes) {
-                return report_edit_error(input, &err);
+            match cut {
+                Some(cut_output) => {
+                    crate::attachment_rows::cut_out(input, cut_output, &cut_key, mode)
+                }
+                None => exit::SUCCESS,
             }
-            let outcome = match save_edited(
-                &mut session,
-                &source,
-                cut_output,
-                mode,
-                ProducerArg::Preserve,
-                false,
-            ) {
-                Ok(outcome) => outcome,
-                Err(code) => return code,
-            };
-            println!(
-                "  cut=1 cut_out={} mode={} changed={}",
-                cut_output.display(),
-                mode.name(),
-                outcome.changed,
-            );
-            finish_edit(input, &outcome)
         }
         Err(err) => {
             eprintln!("pdfcer: {}: {name:?}: {err}", input.display());

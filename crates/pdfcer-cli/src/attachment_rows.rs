@@ -1,6 +1,12 @@
-//! The row and summary formatting of `list-attachments`.
+//! Row formatting for `list-attachments`, and the cut half of `extract-attachment`.
 
-use pdfcer_attach::{Attachment, AttachmentNotes};
+use std::path::Path;
+
+use pdfcer_attach::verbs::AttachmentKeyRefusal;
+use pdfcer_attach::{Attachment, AttachmentKind, AttachmentNotes};
+
+use crate::arg_types::{ProducerArg, SaveMode};
+use crate::edit_common::{finish_edit, open_for_edit, report_edit_error, save_edited};
 
 /// Print one `attachment …` row; a locked one ends in ` LOCKED`.
 pub(crate) fn print_attachment_row(a: &Attachment) {
@@ -83,4 +89,66 @@ pub(crate) fn attachment_warnings(notes: &AttachmentNotes, locked: usize) -> Str
     } else {
         n.join(" ")
     }
+}
+
+/// The name-tree key `extract-attachment --cut` removes `found` by.
+///
+/// Checked before anything is written, so a cut that cannot happen extracts
+/// nothing either. `Err` is the exit code, the reason already on stderr.
+pub(crate) fn cut_key(
+    input: &Path,
+    items: &[Attachment],
+    found: &Attachment,
+) -> Result<Vec<u8>, u8> {
+    let AttachmentKind::DocumentLevel { tree_key } = &found.kind else {
+        eprintln!(
+            "pdfcer: {}: {:?} lives on a page as an annotation, not in the document's \
+             embedded-file list, so --cut cannot remove it; nothing was extracted. Extract it \
+             without --cut, and remove it as an annotation.",
+            input.display(),
+            found.name
+        );
+        return Err(crate::exit::EDIT_REFUSED);
+    };
+    let same_key = |a: &&Attachment| matches!(&a.kind, AttachmentKind::DocumentLevel { tree_key: other } if other == tree_key);
+    if items.iter().filter(same_key).count() > 1 {
+        eprintln!(
+            "pdfcer: {}: {:?}: {}",
+            input.display(),
+            found.name,
+            AttachmentKeyRefusal::SharedTreeKey
+        );
+        return Err(crate::exit::EDIT_REFUSED);
+    }
+    Ok(tree_key.clone())
+}
+
+/// The cut half of `extract-attachment --cut`: remove the entry filed under
+/// `key` through the engine's cut verb and save the result to `cut_output`.
+pub(crate) fn cut_out(input: &Path, cut_output: &Path, key: &[u8], mode: SaveMode) -> u8 {
+    let (source, mut session) = match open_for_edit(input) {
+        Ok(pair) => pair,
+        Err(code) => return code,
+    };
+    if let Err(err) = session.attachments_mut().cut_attachment(key) {
+        return report_edit_error(input, &err);
+    }
+    let outcome = match save_edited(
+        &mut session,
+        &source,
+        cut_output,
+        mode,
+        ProducerArg::Preserve,
+        false,
+    ) {
+        Ok(outcome) => outcome,
+        Err(code) => return code,
+    };
+    println!(
+        "  cut=1 cut_out={} mode={} changed={}",
+        cut_output.display(),
+        mode.name(),
+        outcome.changed,
+    );
+    finish_edit(input, &outcome)
 }
