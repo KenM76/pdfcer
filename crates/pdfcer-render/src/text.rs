@@ -380,6 +380,9 @@ pub struct LoadedFont {
     pub source: GlyphSource,
     /// Simple (§9.6) or composite (§9.7) machinery.
     pub kind: FontKind,
+    /// The embedded TrueType program stored its glyphs out of `loca`
+    /// order and [`Self::data`] is the reordered copy (disclosed at `Tf`).
+    pub glyphs_reordered: bool,
 }
 
 /// The font shapes this crate renders.
@@ -745,6 +748,7 @@ pub fn load(
                 // is substituted and nothing can be — there is no shape
                 // to substitute FOR.
                 source: crate::font::GlyphSource::Embedded,
+                glyphs_reordered: false,
                 kind: FontKind::Type3(Box::new(t3)),
             })
             // Only when Table 112's irreducible entries are missing — see
@@ -789,6 +793,7 @@ fn load_simple(
     let std14 = coredata::std14_by_base_font(select::strip_subset_tag(&base_font));
 
     let embedded = program.or_else(|| descriptor.and_then(|d| embedded_program(doc, d)));
+    let (embedded, glyphs_reordered) = reordered(embedded);
     let (data, source) = match embedded {
         Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded),
         None => substitute_face(env, &base_font, flags, italic_angle, descriptor, doc)?,
@@ -833,6 +838,7 @@ fn load_simple(
         base_font,
         data,
         source,
+        glyphs_reordered,
         kind: FontKind::Simple(Box::new(SimpleFont {
             gids,
             widths,
@@ -872,9 +878,9 @@ fn load_composite(
 
     let descriptor = dict_of(doc, descendant, b"FontDescriptor");
     let collection = crate::cid_collection::collection_of(doc, descendant);
-    let (data, source, substitute) = match program
-        .or_else(|| descriptor.and_then(|d| embedded_program(doc, d)))
-    {
+    let (embedded, glyphs_reordered) =
+        reordered(program.or_else(|| descriptor.and_then(|d| embedded_program(doc, d))));
+    let (data, source, substitute) = match embedded {
         Some(bytes) => (FontData::new(bytes), GlyphSource::Embedded, None),
         None => {
             let name = name_of(doc, descendant, b"BaseFont").unwrap_or_else(|| base_font.clone());
@@ -911,6 +917,7 @@ fn load_composite(
         base_font,
         data,
         source,
+        glyphs_reordered,
         kind: FontKind::Composite(Box::new(CompositeFont {
             vertical: cmap
                 .is_vertical()
@@ -1333,6 +1340,18 @@ fn embedded_program(doc: &DocumentView<'_>, descriptor: &Dict) -> Option<Vec<u8>
     None
 }
 
+/// An embedded program with its glyphs put back in `loca` order when a
+/// subsetter stored them otherwise, and whether that was done.
+fn reordered(program: Option<Vec<u8>>) -> (Option<Vec<u8>>, bool) {
+    match program
+        .as_deref()
+        .and_then(crate::font::sfnt::loca_order::rebuild)
+    {
+        Some(fixed) => (Some(fixed), true),
+        None => (program, false),
+    }
+}
+
 /// A resolved name-valued entry, as a `String`.
 fn name_of(doc: &DocumentView<'_>, dict: &Dict, key: &[u8]) -> Option<String> {
     let n = doc.resolve(dict.get(key)?).as_name()?;
@@ -1458,6 +1477,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Composite(Box::new(CompositeFont {
                 cmap: crate::cid_cmap::CidCmap::identity(false),
                 vertical: None,
@@ -1487,6 +1507,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Simple(Box::new(SimpleFont {
                 gids: [None; 256],
                 widths: [0.0; 256],
@@ -1506,6 +1527,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Composite(Box::new(CompositeFont {
                 cmap: crate::cid_cmap::CidCmap::identity(false),
                 vertical: None,
@@ -1529,6 +1551,7 @@ mod tests {
             base_font: "X".into(),
             data: FontData::new(Vec::new()),
             source: GlyphSource::Embedded,
+            glyphs_reordered: false,
             kind: FontKind::Composite(Box::new(CompositeFont {
                 cmap: crate::cid_cmap::CidCmap::identity(false),
                 vertical: None,

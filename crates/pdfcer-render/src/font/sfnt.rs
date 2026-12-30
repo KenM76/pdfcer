@@ -2,6 +2,8 @@
 //! checksums and `head.checkSumAdjustment` (OpenType 1.9.1, "The OpenType
 //! font file").
 
+pub(crate) mod loca_order;
+
 use std::collections::BTreeMap;
 
 /// An sfnt table directory over borrowed bytes.
