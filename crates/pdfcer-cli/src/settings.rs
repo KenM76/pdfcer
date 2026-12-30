@@ -278,7 +278,7 @@ fn resolve_folder(value: &str, base: &Path) -> PathBuf {
     let home_rest = value
         .strip_prefix("~/")
         .or_else(|| value.strip_prefix("~\\"));
-    if let (Some(rest), Some(home)) = (home_rest, home_dir()) {
+    if let (Some(rest), Some(home)) = (home_rest, pdfcer_host::home_dir()) {
         return home.join(rest);
     }
     let path = PathBuf::from(value);
@@ -287,13 +287,6 @@ fn resolve_folder(value: &str, base: &Path) -> PathBuf {
     } else {
         base.join(path)
     }
-}
-
-fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from)
 }
 
 /// The one stderr line naming an active file and what it enabled.
@@ -316,52 +309,6 @@ pub(crate) fn summary_line(s: &Settings) -> String {
     )
 }
 
-/// The OS font folders `system_fonts = on` searches, in this order.
-#[cfg(windows)]
-pub(crate) fn system_font_folders() -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    if let Some(win) = std::env::var_os("WINDIR").or_else(|| std::env::var_os("SystemRoot")) {
-        out.push(PathBuf::from(win).join("Fonts"));
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        out.push(PathBuf::from(local).join(r"Microsoft\Windows\Fonts"));
-    }
-    out
-}
-
-/// The OS font folders `system_fonts = on` searches, in this order.
-#[cfg(target_os = "macos")]
-pub(crate) fn system_font_folders() -> Vec<PathBuf> {
-    let mut out = vec![
-        PathBuf::from("/System/Library/Fonts"),
-        PathBuf::from("/Library/Fonts"),
-    ];
-    if let Some(home) = home_dir() {
-        out.push(home.join("Library/Fonts"));
-    }
-    out
-}
-
-/// The OS font folders `system_fonts = on` searches, in this order.
-#[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) fn system_font_folders() -> Vec<PathBuf> {
-    let mut out = vec![
-        PathBuf::from("/usr/share/fonts"),
-        PathBuf::from("/usr/local/share/fonts"),
-    ];
-    if let Some(home) = home_dir() {
-        out.push(home.join(".local/share/fonts"));
-        out.push(home.join(".fonts"));
-    }
-    out
-}
-
-/// No OS font folders are known for this target.
-#[cfg(not(any(windows, unix)))]
-pub(crate) fn system_font_folders() -> Vec<PathBuf> {
-    Vec::new()
-}
-
 /// The folders the settings file adds to every `--font-dir` consumer, walked
 /// once per process on first use, in search order: OS folders, then
 /// `font_folder` lines. Empty without an active file that enables fonts.
@@ -373,7 +320,11 @@ pub(crate) fn font_dirs() -> &'static [PathBuf] {
         }
         let mut roots: Vec<(PathBuf, bool)> = Vec::new();
         if s.system_fonts {
-            roots.extend(system_font_folders().into_iter().map(|p| (p, false)));
+            roots.extend(
+                pdfcer_host::system_font_folders()
+                    .into_iter()
+                    .map(|p| (p, false)),
+            );
         }
         roots.extend(s.font_folders.iter().map(|p| (p.clone(), true)));
         let walk = walk_font_folders(&roots, s.max_font_files);
