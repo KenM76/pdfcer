@@ -3,10 +3,11 @@
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::object::{Name, ObjId, Object};
 use pdfcer_session::apply::{self, SessionHost};
-use pdfcer_session::history::{Command, ObjectWrite, Removal};
+use pdfcer_session::history::{Command, Removal};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
+use super::associated;
 use super::{
     AttachEditError, AttachmentKeyRefusal, NameTreeEntry, catalog_dict, check_certification,
     check_encryption, names_node, node_pairs, single_node,
@@ -38,29 +39,26 @@ pub fn detach_file<H: SessionHost + ?Sized>(
 
     let (victim, kept) = take_sole(entries, key)?;
 
-    let doomed = match victim {
-        Object::Reference(spec_id) => doomed_objects(core, spec_id)?,
-        _ => Vec::new(),
-    };
+    let mut new_catalog = catalog.clone();
+    let mut objects = Vec::new();
+    let mut doomed = Vec::new();
+    if let Object::Reference(spec_id) = victim {
+        doomed = doomed_objects(core, spec_id)?;
+        let (write, emptied) = associated::unlist(core, &mut new_catalog, spec_id);
+        objects.extend(write);
+        doomed.extend(emptied);
+    }
 
     let new_node = names_node(kept, node);
-    let mut objects = Vec::new();
     if let Object::Reference(node_id) = tree_obj {
-        objects.push(ObjectWrite {
-            id: node_id,
-            before: core.value(node_id).cloned(),
-            after: Some(Object::Dict(new_node)),
-        });
+        objects.push(core.dict_write(node_id, new_node));
     } else {
         let mut new_names = names_dict;
         new_names.insert(Name::from(b"EmbeddedFiles"), Object::Dict(new_node));
-        let mut new_catalog = catalog.clone();
         new_catalog.insert(Name::from(b"Names"), Object::Dict(new_names));
-        objects.push(ObjectWrite {
-            id: catalog_id,
-            before: Some(Object::Dict(catalog)),
-            after: Some(Object::Dict(new_catalog)),
-        });
+    }
+    if new_catalog != catalog {
+        objects.push(core.dict_write(catalog_id, new_catalog));
     }
 
     let removals: Vec<Removal> = doomed

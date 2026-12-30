@@ -6,6 +6,7 @@
 //! variant. A verb takes any [`SessionHost`](pdfcer_session::apply::SessionHost),
 //! so the wrapper's commit hooks run exactly as when the body lived in core.
 
+mod associated;
 mod attach;
 mod attachment_annot;
 mod clip;

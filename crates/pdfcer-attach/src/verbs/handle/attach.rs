@@ -145,6 +145,13 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// than let "delete" imply erasure — the same disclosure obligation every
     /// other deletion in this type carries.
     ///
+    /// # Associated files
+    ///
+    /// A file the catalog's `/AF` array lists (ISO 32000-2 §14.13.3,
+    /// Table 29) is dropped from that array in the same undo entry, so the
+    /// array never points at a freed object; an `/AF` left empty is removed.
+    /// `/AF` on a page, an annotation or any other holder is not searched.
+    ///
     /// # Errors
     ///
     /// `EditError::AttachmentNotFound` when no entry has that key — which

@@ -21,6 +21,7 @@ mod annotation_clip_serialisation;
 mod annotation_open_state;
 mod annotation_rich_text_read;
 mod appearance_aliases_page_content;
+mod attachment_associated_files;
 mod attachment_clipboard;
 mod attachment_shared_key;
 mod attachments;
