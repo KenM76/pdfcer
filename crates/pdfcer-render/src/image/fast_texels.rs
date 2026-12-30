@@ -1,6 +1,6 @@
-//! The texel loop for the common image shape: no palette, colour key,
-//! matte, ink, overprint or spot planes, at most 4 components of at most
-//! 8 bits.
+//! The texel loop for the common image shape: no colour key, matte, ink,
+//! overprint or spot planes, at most 4 components of at most 8 bits, or an
+//! `/Indexed` palette ([`indexed_texels`]).
 //!
 //! The output must be byte-identical to `decode_sampled`'s general loop.
 //! So the per-component value is read from a table that the general loop's
@@ -16,6 +16,8 @@ use tiny_skia::Pixmap;
 
 use super::{ImageError, Space, TintCache, check_cancel, premultiplied, read_sample};
 
+#[path = "indexed_texels.rs"]
+mod indexed_texels;
 #[path = "plain_texels.rs"]
 mod plain_texels;
 use crate::cancel::RenderCancel;
@@ -46,26 +48,49 @@ pub(super) struct Texels<'a> {
     pub cancel: Option<&'a RenderCancel>,
 }
 
-/// Fill `pixmap` when the image fits this loop. `Ok(false)` means it does
-/// not, and nothing was written.
+/// A table per alpha value, each built the first time a texel needs it.
+struct ByAlpha<T> {
+    rows: Vec<Option<Box<T>>>,
+}
+
+impl<T> ByAlpha<T> {
+    fn new() -> Self {
+        Self {
+            rows: std::iter::repeat_with(|| None).take(256).collect(),
+        }
+    }
+
+    fn row(&mut self, alpha: u8, make: impl FnOnce(u8) -> T) -> Option<&T> {
+        let slot = self.rows.get_mut(usize::from(alpha))?;
+        Some(slot.get_or_insert_with(|| Box::new(make(alpha))))
+    }
+}
+
+/// Fill `pixmap` when the image fits this loop. `Ok(None)` means it does
+/// not, and nothing was written; otherwise the answer is whether a palette
+/// index fell past the palette's end.
 pub(super) fn fill(
     t: &Texels<'_>,
     pixmap: &mut Pixmap,
     tint: &mut Option<TintCache>,
     diag: &mut ColorDiagnostics,
-) -> Result<bool, ImageError> {
-    let plain = matches!(t.space, Space::Gray | Space::Rgb);
-    if t.bits > 8
-        || t.comps == 0
-        || t.comps > MAX_FAST_COMPONENTS
-        || t.comps != t.step
-        || (!plain && tint.is_none())
-    {
-        return Ok(false);
-    }
+) -> Result<Option<bool>, ImageError> {
     #[cfg(test)]
     if tests::general_only() {
-        return Ok(false);
+        return Ok(None);
+    }
+    if t.bits > 8 || t.comps != t.step {
+        return Ok(None);
+    }
+    if let Some(palette) = t.space.palette() {
+        if t.comps != 1 {
+            return Ok(None);
+        }
+        return indexed_texels::rows(t, palette, pixmap).map(Some);
+    }
+    let plain = matches!(t.space, Space::Gray | Space::Rgb);
+    if t.comps == 0 || t.comps > MAX_FAST_COMPONENTS || (!plain && tint.is_none()) {
+        return Ok(None);
     }
     let values = value_tables(t);
     if plain && t.alpha.is_none() {
@@ -73,7 +98,7 @@ pub(super) fn fill(
     } else {
         colour_rows(t, &values, pixmap, tint, diag)?;
     }
-    Ok(true)
+    Ok(Some(false))
 }
 
 /// Per component, the general loop's clamped value for every raw sample.

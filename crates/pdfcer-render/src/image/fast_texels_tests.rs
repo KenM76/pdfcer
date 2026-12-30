@@ -138,3 +138,63 @@ fn a_truncated_stream_matches_row_by_row() {
         .truncated(16 * 2 + 5)
         .assert_fast_matches_general();
 }
+
+fn indexed(bits: usize, hival: usize, decode: &str) -> String {
+    let lookup: String = noise(3 * (hival + 1), 7)
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect();
+    format!(
+        "/ColorSpace [/Indexed /DeviceRGB {hival} <{lookup}>] /BitsPerComponent {bits} {decode}"
+    )
+}
+
+fn alpha_plane(width: u32, height: u32) -> Option<AlphaPlane> {
+    AlphaPlane::from_bytes(width, height, noise((width * height) as usize, 99))
+}
+
+#[test]
+fn indexed_matches_at_every_depth() {
+    for (bits, hival) in [(1usize, 1usize), (2, 3), (4, 15), (8, 255)] {
+        let dict = indexed(bits, hival, "");
+        Shape::new(&dict, 41, 7, bits).assert_fast_matches_general();
+    }
+}
+
+#[test]
+fn an_index_past_a_short_palette_is_black_and_noted_on_both_routes() {
+    let dict = indexed(8, 99, "");
+    let shape = Shape::new(&dict, 41, 7, 8);
+    assert!(shape.decode(false).notes.palette_out_of_range);
+    shape.assert_fast_matches_general();
+    let dict = indexed(4, 15, "");
+    assert!(
+        !Shape::new(&dict, 9, 3, 4)
+            .decode(false)
+            .notes
+            .palette_out_of_range
+    );
+}
+
+#[test]
+fn indexed_matches_under_a_decode_array_and_truncation() {
+    for decode in ["/Decode [255 0]", "/Decode [0 100.4]", "/Decode [-20 300]"] {
+        let dict = indexed(8, 255, decode);
+        Shape::new(&dict, 33, 6, 8).assert_fast_matches_general();
+    }
+    let dict = indexed(8, 255, "");
+    Shape::new(&dict, 16, 8, 8)
+        .truncated(16 * 2 + 5)
+        .assert_fast_matches_general();
+}
+
+#[test]
+fn indexed_under_an_alpha_plane_matches() {
+    for (w, h) in [(24u32, 10u32), (5, 3)] {
+        let dict = indexed(8, 200, "");
+        let mut shape = Shape::new(&dict, 24, 10, 8);
+        shape.alpha = alpha_plane(w, h);
+        assert!(shape.alpha.is_some());
+        shape.assert_fast_matches_general();
+    }
+}
