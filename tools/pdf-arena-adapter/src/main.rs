@@ -229,6 +229,12 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
             d.glyphs_missing_from_substitute
         );
     }
+    if d.type3_glyphs_missing > 0 {
+        eprintln!(
+            "pdfcer: page {n}: note: {} Type 3 character(s) had no glyph procedure and were not drawn",
+            d.type3_glyphs_missing
+        );
+    }
     if !d.sample_ops.is_empty() {
         eprintln!(
             "pdfcer: page {n}: note: render notes: {}",
