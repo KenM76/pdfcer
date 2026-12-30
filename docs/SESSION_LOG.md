@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-29 (2057th filing) — CI-fix follow-up to `Pass 972.0` and `974.x` (commit `48109f972351cfe1eb72006892e22d681f8a58c2`)
+
+**Filed (engineer-reported; no shell: git, CI, push and backup state not checked here):**
+- CI on `947e5050f5723386de620534aeeef38c1bb80ce1` failed two jobs: the `--no-default-features` clippy line (`disclose_signed` unused without the `signing` feature) and `check-panic-allows.py` (new `expect_used` exemption on `build_v4` in `pdfcer-model` test support). Fixed in `48109f97`: `disclose_signed` gated on `signing`; `build_v4` returns a new `FixtureError` (`Rng`, `Build`) and the two hidden fixture functions return `Result<Vec<u8>, FixtureError>`. No behaviour, `docs/core-api` or dependency change. Full entry in ROADMAP Shipped.
+- **Why missed:** the hand-kept pre-push list lacked that gate and that clippy line; it is now generated from `.github/workflows/ci.yml`.
+- **Verification (engineer's run, not re-run here):** 41 Python gates 0 failing except `check-fmt-excluded.py`, which fails only inside a git worktree (passed on GitHub); both clippy lines, the no-default-features tests, the model/attach all-features tests, the keyless and locked tests and rustfmt all 0.
+- **`Pass 972.0` amendment:** the earlier single `DIFF .../certified-locked.pdf` line in the `--threads 1` vs `--threads 4` check did not reproduce; a dedicated run over all 426 fixtures (export-image at 40 dpi; exit code, stdout, stderr, output hashes) found 0 differing; cause of the earlier line not found.
+- `FEATURES.md` unaffected (`xc: none`). The 2056th entry's "Still in flight: none" stands.
+
+**Still in flight:** none. **For next session:** push the three commits together (engineer-stated), watch CI colour from GitHub; governing order unchanged. Next free: Pass `984.0`, decision `244`, question `(co)`; next filing 2058th.
+
 ## 2026-12-29 (2056th filing) — `Pass 976.0` SHIPPED (merge `0495ac9dd891b3f088d440882eea9d140d6be20d`, `p979`); `Pass 981.0`-`983.0` opened; question `(cn)` opened
 
 **Filed (engineer-reported; no shell: git, CI, push and backup state not checked here):**
