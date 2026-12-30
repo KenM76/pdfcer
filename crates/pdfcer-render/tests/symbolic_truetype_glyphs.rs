@@ -240,3 +240,18 @@ fn a_nonsymbolic_twin_of_the_same_font_resolves_by_name_instead() {
          with its /Differences (low={low}, high={high})"
     );
 }
+
+/// Mac OS Roman names `space` at codes 32 and 202. The font's `(1,0)` table
+/// has it at 32 and glyph 0 at 202, and its `.notdef` is an inked box: a
+/// ladder that asks for 202, gets glyph 0 and stops paints the box for
+/// every space.
+#[test]
+fn a_name_mac_roman_lists_twice_is_found_at_either_code() {
+    let r = render("text/truetype-mac-space-twice.pdf");
+    assert_eq!(r.diagnostics.glyphs_notdef, 0);
+    assert_eq!(
+        ink_in_band(&r, 100.0, 0.0, 100.0),
+        0,
+        "a space draws nothing"
+    );
+}

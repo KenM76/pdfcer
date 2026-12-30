@@ -1215,10 +1215,15 @@ fn resolve_gids(
     embedded: bool,
 ) -> [Option<u32>; 256] {
     // Reverse Mac OS Roman table for Branch A's second chain, built
-    // once per font rather than once per code.
-    let mac: HashMap<&'static str, u8> = (0..=255u8)
-        .filter_map(|c| coredata::encoding_glyph_name(BaseEncoding::MacRoman, c).map(|n| (n, c)))
-        .collect();
+    // once per font rather than once per code. A name can sit at more
+    // than one code (`space` is 32 and 202), and a font may carry it at
+    // any of them.
+    let mut mac: HashMap<&'static str, Vec<u8>> = HashMap::new();
+    for c in 0..=255u8 {
+        if let Some(n) = coredata::encoding_glyph_name(BaseEncoding::MacRoman, c) {
+            mac.entry(n).or_default().push(c);
+        }
+    }
 
     // §9.6.6.4: with `Symbolic` set, the `/Encoding` entry is ignored and
     // the program's own cmap owns the code.
@@ -1262,12 +1267,14 @@ fn resolve_gids(
             .filter(|&g| g != 0)
             .or_else(|| {
                 name.and_then(|n| {
+                    // Glyph 0 from a rung is "not here", not an answer.
                     coredata::glyph_name_to_unicode(n)
                         .and_then(|ch| program.glyph_for_char(ch))
+                        .filter(|&g| g != 0)
                         .or_else(|| {
-                            mac.get(n)
-                                .copied()
-                                .and_then(|mc| program.glyph_for_mac_code(mc))
+                            mac.get(n)?
+                                .iter()
+                                .find_map(|&mc| program.glyph_for_mac_code(mc).filter(|&g| g != 0))
                         })
                         .or_else(|| program.glyph_for_name(n))
                 })
