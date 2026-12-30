@@ -411,6 +411,10 @@ pub struct SimpleFont {
     /// from `/Widths`, else the AFM tables for a standard-14 font with
     /// no `/Widths`, else `/MissingWidth` (Table 122 default: 0).
     pub widths: [f32; 256],
+    /// True when the file gave no `/Widths` and the font is neither
+    /// embedded nor one of the standard 14: every advance is then the
+    /// AFM metric of the face drawing it, and is disclosed as such.
+    pub advances_inferred: bool,
 }
 
 /// A composite font (§9.7): an `Identity-H`/`Identity-V` or embedded CMap.
@@ -783,53 +787,34 @@ fn load_simple(
     let names = encoding_table(doc, font_dict, embedded_program_present, flags, std14);
     let gids = resolve_gids(&program, &names, flags, embedded_program_present);
 
-    // METRICS-ONLY std-14 widening (§9.6.2.2 has no answer for this file).
-    //
-    // A font with no `/Widths`, no embedded program, and a name that is
-    // not literally one of the fourteen — `/BaseFont /Arial` is the
-    // canonical case — used to fall all the way through to
-    // `/MissingWidth`, whose default is **0**. Every glyph then advanced
-    // by nothing and the whole run stacked on one point. Measured on
-    // `pdfium/testing/resources/bookmarks.pdf`: "Page1" rendered as an
-    // unreadable pile, while pdfium and Acrobat both laid it out
-    // correctly — both alias Arial to Helvetica. pdfcer disclosed only
-    // `substituted=1`, which says the SHAPES are pdfcer's and says nothing
-    // about the positions being wrong.
-    //
-    // `select::by_name` already knew: it maps Arial to `Sans` in order to
-    // pick the face. That knowledge simply never reached the width
-    // ladder. Taking the metrics from the family pdfcer is ALREADY drawing
-    // keeps shapes and advances from disagreeing about which font this
-    // is, and matches what both reference renderers do.
-    //
-    // Deliberately NOT reused for `encoding_table` above: `std14` there
-    // drives §9.6.6.1's symbolic classification, and widening it would
-    // change which encoding a non-embedded Arial gets. This is a metrics
-    // fix; it must not become an encoding change.
-    //
-    // Gated on `!embedded_program_present`, because a font that ships its
-    // own program and omits `/Widths` should take advances from that
-    // program, not from Helvetica's AFM table. That case is left alone.
-    let metrics_std14 = std14.or_else(|| {
-        if embedded_program_present {
-            return None;
-        }
-        select::by_name(select::strip_subset_tag(&base_font)).map(std14_for_fallback)
-    });
-    let widths = width_table(
+    // Metrics only: `std14` above also drives §9.6.6.1's symbolic
+    // classification, which a substitute's family must not change.
+    let metrics = crate::simple_widths::metrics_for(
+        std14,
+        embedded_program_present,
+        crate::simple_widths::has_widths(doc, font_dict),
+        select::by_name(select::strip_subset_tag(&base_font)),
+        || fallback_slot(&base_font, flags, italic_angle, descriptor, doc),
+    );
+    let widths = crate::simple_widths::table(
         doc,
         font_dict,
         &names,
         &program,
-        metrics_std14,
+        metrics.face,
         missing_width,
     );
+    let advances_inferred = metrics.inferred;
 
     Ok(LoadedFont {
         base_font,
         data,
         source,
-        kind: FontKind::Simple(Box::new(SimpleFont { gids, widths })),
+        kind: FontKind::Simple(Box::new(SimpleFont {
+            gids,
+            widths,
+            advances_inferred,
+        })),
     })
 }
 
@@ -1000,17 +985,28 @@ fn substitute_face(
         return Ok((data.clone(), GlyphSource::Supplied));
     }
     // (3) the bundled Base-14 floor — pdfcer's own plausible shape.
+    let key = fallback_slot(base_font, flags, italic_angle, descriptor, doc);
+    env.fallback(key)
+        .cloned()
+        .map(|data| (data, GlyphSource::Bundled))
+        .ok_or(UnsupportedFont::UnusableProgram)
+}
+
+/// The bundled slot standing in for a non-embedded font: by name, else by
+/// its descriptor's style signals (Table 123).
+fn fallback_slot(
+    base_font: &str,
+    flags: u32,
+    italic_angle: f64,
+    descriptor: Option<&Dict>,
+    doc: &DocumentView<'_>,
+) -> FallbackKey {
     let bold = flags & FLAG_FORCE_BOLD != 0
         || descriptor
             .and_then(|d| doc.resolve(d.get(b"StemV")?).as_number())
             .is_some_and(|v| v >= BOLD_STEM_V)
         || base_font.to_ascii_lowercase().contains("bold");
-    let key = select::by_name(base_font)
-        .unwrap_or_else(|| select::by_descriptor(flags, italic_angle, bold));
-    env.fallback(key)
-        .cloned()
-        .map(|data| (data, GlyphSource::Bundled))
-        .ok_or(UnsupportedFont::UnusableProgram)
+    select::by_name(base_font).unwrap_or_else(|| select::by_descriptor(flags, italic_angle, bold))
 }
 
 /// Build the code → glyph-name table (§9.6.6.1, Table 114).
@@ -1277,92 +1273,6 @@ fn resolve_gids(
     out
 }
 
-/// Build the code → width table (§9.2.4 / Table 111 / the text
-/// pipeline's Stage 2).
-///
-/// Ladder: `/Widths[code − /FirstChar]` → the AFM tables for a
-/// standard-14 font with no `/Widths` (keyed by glyph NAME, hence the
-/// encoding table and the program's built-in names) → `/MissingWidth`
-/// (Table 122 default 0).
-fn width_table(
-    doc: &DocumentView<'_>,
-    font_dict: &Dict,
-    names: &[Option<String>],
-    program: &FontProgram<'_>,
-    std14: Option<Std14>,
-    missing_width: f32,
-) -> [f32; 256] {
-    let first_char = doc
-        .resolve(font_dict.get(b"FirstChar").unwrap_or(&Object::Null))
-        .as_int()
-        .unwrap_or(0);
-    let widths = doc
-        .resolve(font_dict.get(b"Widths").unwrap_or(&Object::Null))
-        .as_array();
-
-    let mut out = [missing_width; 256];
-    for (code, slot) in out.iter_mut().enumerate() {
-        if let Some(list) = widths {
-            let idx = i64::try_from(code).unwrap_or(i64::MAX) - first_char;
-            if let Ok(idx) = usize::try_from(idx)
-                && let Some(w) = list
-                    .get(idx)
-                    .map(|o| doc.resolve(o))
-                    .and_then(Object::as_number)
-            {
-                *slot = w as f32;
-                continue;
-            }
-        }
-        // No `/Widths` coverage. A standard-14 font legitimately omits
-        // the array entirely (§9.6.2.2), and its metrics come from the
-        // AFM tables — keyed by glyph name, so use the PDF encoding's
-        // name when there is one and the program's built-in name
-        // otherwise.
-        if let Some(f) = std14 {
-            let code8 = u8::try_from(code).unwrap_or(0);
-            let name = names
-                .get(code)
-                .and_then(Option::as_deref)
-                .or_else(|| program.builtin_glyph_name(code8));
-            if let Some(w) = name.and_then(|n| coredata::std14_width(f, n)) {
-                *slot = f32::from(w);
-            }
-        }
-    }
-    out
-}
-
-/// The standard-14 face whose AFM metrics stand in for a substitute slot.
-///
-/// The two enumerations describe the same fourteen faces from opposite
-/// ends — [`FallbackKey`] names the slot pdfcer draws GLYPHS from,
-/// [`Std14`] names the table pdfcer reads WIDTHS from — so this is a
-/// total, information-preserving mapping rather than a guess.
-///
-/// It exists because those two answers were previously reached
-/// independently: a non-embedded `/BaseFont /Arial` selected the `Sans`
-/// face for shapes and found no std-14 match for metrics, so it drew
-/// Helvetica glyphs and advanced them by zero.
-const fn std14_for_fallback(key: FallbackKey) -> Std14 {
-    match key {
-        FallbackKey::Sans => Std14::Helvetica,
-        FallbackKey::SansBold => Std14::HelveticaBold,
-        FallbackKey::SansItalic => Std14::HelveticaOblique,
-        FallbackKey::SansBoldItalic => Std14::HelveticaBoldOblique,
-        FallbackKey::Serif => Std14::TimesRoman,
-        FallbackKey::SerifBold => Std14::TimesBold,
-        FallbackKey::SerifItalic => Std14::TimesItalic,
-        FallbackKey::SerifBoldItalic => Std14::TimesBoldItalic,
-        FallbackKey::Fixed => Std14::Courier,
-        FallbackKey::FixedBold => Std14::CourierBold,
-        FallbackKey::FixedItalic => Std14::CourierOblique,
-        FallbackKey::FixedBoldItalic => Std14::CourierBoldOblique,
-        FallbackKey::Symbol => Std14::Symbol,
-        FallbackKey::Dingbats => Std14::ZapfDingbats,
-    }
-}
-
 /// Decode the embedded font program from a `FontDescriptor` (§9.8,
 /// Table 122; §9.9 Table 126 for the three stream keys).
 ///
@@ -1543,6 +1453,7 @@ mod tests {
             kind: FontKind::Simple(Box::new(SimpleFont {
                 gids: [None; 256],
                 widths: [0.0; 256],
+                advances_inferred: false,
             })),
         };
         let codes = font.codes(b"A B");

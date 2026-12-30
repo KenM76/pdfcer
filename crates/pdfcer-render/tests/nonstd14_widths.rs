@@ -149,3 +149,74 @@ fn the_serif_and_fixed_aliases_map_to_their_own_families() {
         "a monospaced alias must not silently take Helvetica's metrics"
     );
 }
+
+/// A page whose font has no `/Widths`, a name matching no family, and
+/// the given descriptor flags (Table 123).
+fn page_by_descriptor(base_font: &str, flags: u32) -> Vec<u8> {
+    let font = format!(
+        "<< /Type /Font /Subtype /TrueType /BaseFont /{base_font} \
+         /Encoding /WinAnsiEncoding /FontDescriptor << /Type /FontDescriptor \
+         /FontName /{base_font} /Flags {flags} >> >>"
+    );
+    let content = "BT /F1 24 Tf 10 40 Td (HHHHHHHH) Tj ET\n";
+    build(&[
+        (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+        (
+            2,
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 80] \
+             /Resources << /Font << /F1 5 0 R >> >> >>",
+        ),
+        (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>"),
+        (
+            4,
+            &format!(
+                "<< /Length {} >>\nstream\n{content}endstream",
+                content.len()
+            ),
+        ),
+        (5, &font),
+    ])
+}
+
+#[test]
+fn an_unknown_name_without_widths_advances_as_the_face_drawing_it() {
+    // "Qzxv" names no family, so the sans slot draws it; with no /Widths
+    // and no /MissingWidth every advance used to be 0.
+    let unknown = render(page("Qzxv"));
+    assert_eq!(
+        ink_width(&unknown),
+        ink_width(&render(page("Helvetica"))),
+        "an unknown sans name must advance as the Helvetica drawing it"
+    );
+    assert!(
+        unknown
+            .diagnostics
+            .sample_ops
+            .iter()
+            .any(|n| n.contains("without /Widths")),
+        "inferred advances must be disclosed: {:?}",
+        unknown.diagnostics.sample_ops
+    );
+}
+
+#[test]
+fn a_fixed_pitch_descriptor_without_widths_advances_as_courier() {
+    // Flags bit 1 (FixedPitch) selects the fixed slot for the shapes, so
+    // the advances are Courier's.
+    assert_eq!(
+        ink_width(&render(page_by_descriptor("Qzxv", 1))),
+        ink_width(&render(page("Courier"))),
+    );
+}
+
+#[test]
+fn a_standard_14_font_without_widths_discloses_nothing() {
+    let r = render(page("Helvetica"));
+    assert!(
+        !r.diagnostics
+            .sample_ops
+            .iter()
+            .any(|n| n.contains("without /Widths")),
+        "the standard 14 may omit /Widths (9.6.2.2)"
+    );
+}

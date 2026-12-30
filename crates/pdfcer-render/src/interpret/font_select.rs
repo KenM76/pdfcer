@@ -201,6 +201,9 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
     };
     let FontKind::Composite(composite) = &font.kind else {
         push_name(list, font.base_font.clone());
+        if matches!(&font.kind, FontKind::Simple(simple) if simple.advances_inferred) {
+            diag.note(b"Tf(font without /Widths: advances are the substitute face's)");
+        }
         return;
     };
     // Decision 012 FF2 / decision 240: drawn through Unicode, so the

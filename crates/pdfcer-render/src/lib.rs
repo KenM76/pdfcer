@@ -228,6 +228,7 @@ pub mod plates;
 mod print_face;
 pub mod profile;
 mod separation_preview;
+mod simple_widths;
 pub mod shading;
 mod supersample;
 pub mod svg;
