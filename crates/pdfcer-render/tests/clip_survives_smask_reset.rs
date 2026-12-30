@@ -56,3 +56,11 @@ fn the_reset_without_a_clip_still_uncovers_the_whole_page() {
     let r = render(page("/Plain gs 0 g 0 0 100 100 re f"));
     assert_eq!(ink(&r, 0..100), 10_000);
 }
+
+#[test]
+fn an_empty_clip_made_under_the_mask_still_admits_nothing_after_the_reset() {
+    // A lone `m` is an empty path, and clipping to it leaves no region
+    // (§8.5.4).
+    let r = render(page("q 50 50 m W n /Plain gs 0 g 0 0 100 100 re f Q"));
+    assert_eq!(ink(&r, 0..100), 0);
+}
