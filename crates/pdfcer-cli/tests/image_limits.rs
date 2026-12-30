@@ -1,6 +1,7 @@
 //! `--max-image-memory` and `--max-image-pixels` (decision 227): each moves
-//! the refusal boundary, the refusal names its figures and the way out, and
-//! both verbs that take the flags honour them.
+//! the boundary, the note names the way out (a pixel-cap refusal its
+//! figures, a memory-budget reduction its sizes), and both verbs that take
+//! the flags honour them.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
 
@@ -78,11 +79,12 @@ fn the_memory_budget_moves_the_boundary_and_names_the_way_out() {
     let png = pdf.with_extension("png");
 
     let (low, err) = render(&pdf, &png, &["--max-image-memory", "1024"]);
-    assert!(low.status.success(), "a refusal is not a failure: {err}");
-    let refused = std::fs::read(&png).unwrap();
-    assert!(err.contains("1 image(s) left out"), "{err}");
+    assert!(low.status.success(), "a reduction is not a failure: {err}");
+    let reduced = std::fs::read(&png).unwrap();
+    assert!(!err.contains("left out"), "{err}");
     assert!(
-        err.contains("against an allowed 1024 (image/limit/memory-budget)"),
+        err.contains("64x64 image decoded at ")
+            && err.contains("to fit the memory budget (image/limit/memory-budget)"),
         "{err}"
     );
     assert!(err.contains("raise --max-image-memory"), "{err}");
@@ -90,28 +92,11 @@ fn the_memory_budget_moves_the_boundary_and_names_the_way_out() {
         err.contains("set by the operator"),
         "the budget is disclosed: {err}"
     );
-    let needed: u64 = err
-        .split("the largest needs ")
-        .nth(1)
-        .and_then(|t| t.split(' ').next())
-        .and_then(|t| t.parse().ok())
-        .unwrap_or_else(|| panic!("no needed figure in: {err}"));
-    assert!(
-        needed >= 64 * 64 * 4,
-        "needed covers the RGBA pixmap: {needed}"
-    );
 
-    // Exactly the needed figure is admitted: the boundary is the figure
-    // the refusal printed, not something near it.
-    let at = needed.to_string();
-    let (high, err) = render(&pdf, &png, &["--max-image-memory", &at]);
+    let (high, err) = render(&pdf, &png, &["--max-image-memory", "1048576"]);
     assert!(high.status.success(), "{err}");
-    assert!(!err.contains("left out"), "{err}");
-    assert_ne!(std::fs::read(&png).unwrap(), refused, "the image is drawn");
-
-    let below = (needed - 1).to_string();
-    let (_, err) = render(&pdf, &png, &["--max-image-memory", &below]);
-    assert!(err.contains("left out"), "one byte under refuses: {err}");
+    assert!(!err.contains("decoded at"), "{err}");
+    assert_ne!(std::fs::read(&png).unwrap(), reduced, "drawn in full");
     std::fs::remove_file(&pdf).ok();
     std::fs::remove_file(&png).ok();
 }
@@ -199,7 +184,7 @@ fn the_settings_file_supplies_the_limits_and_the_flags_override_it() {
     );
     let err = run(&["--max-image-pixels", "off", "--max-image-memory", "1024"]);
     assert!(
-        err.contains("against an allowed 1024 (image/limit/memory-budget)"),
+        err.contains("to fit the memory budget (image/limit/memory-budget)"),
         "{err}"
     );
     std::fs::remove_dir_all(&dir).ok();
