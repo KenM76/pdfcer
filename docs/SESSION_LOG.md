@@ -4,6 +4,17 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-30 (2066th filing) — `v0.208.0` release in progress: version bump `a7e0d9f5f`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `a7e0d9f5f1fd70e65ed3a7890138a41abd48c3e7` ("chore: bump version to 0.208.0"; `Cargo.toml` (60 workspace version strings), `Cargo.lock`, `fuzz/Cargo.lock`, `tools/pdf-arena-adapter/Cargo.lock`) on the 2065th filing commit `3acd0f4d5d3d7eaef7a37be3914bca80ac806631`, branch p946. The two excluded-workspace locks also gain one `pdfcer-annot` dependency line (from the `989.0` import to annot edge). The 2065th commit is pushed to `origin/main`; its CI run was in progress when written; the 2064th run: success.
+- Contents vs `v0.207.0` (already filed, not re-filed): `Pass 987.0`, `987.1`, `984.0`, `989.0`, `990.0`, `991.0`, and the `parallel_pages` test fix.
+- Plan, none of it done or verified: tag `v0.208.0` on this filing's commit, package, fresh-folder smoke, GitHub release, OneDrive slot `pdfcer1` (`pdfcer2` holds 0.207.0), `verify-release.py`. Arena pin: PR 191 (for 0.207.0) still open with no reply; repoint at 0.208.0 or wait for `992.0`/`993.0` is with the operator, not sent.
+- Open, unchanged: operator question `(cp)`; the raised-not-off default in decision 246 awaits any overrule; `992.0`, `993.0`, `994.0`, `979.0`, `980.0`.
+- Edited: `ROADMAP.md` (Next up head; the 2065th head relabelled superseded), this log. `FEATURES.md`: no change (`xc: none`, a version bump). Decisions: none (next free 247; Pass `995.0`; question `(cq)`).
+
+**For next session:** CI colour from GitHub, tag, package, fresh-folder smoke, `verify-release.py`, publish; OneDrive `pdfcer1`; decide the arena pin; answer `(cp)`. Next filing 2067th.
+
 ## 2026-12-30 (2065th filing) — `Pass 989.0` SHIPPED (authored annotations draw their opacity into the appearance); the owed `parallel_pages` flake fixed; `Pass 994.0` opened
 
 **Also filed here:** `c92db9885` (`c92db9885696de3cc6eda31e7df9618bad0029d9`) chore(xcut): the `untagged-kind annot.three_d` line leaves `tools/cross-cutting-baseline.txt`, because the Pass 989.0 FEATURES row now tags that kind (the baseline only shrinks).
