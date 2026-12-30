@@ -122,6 +122,7 @@
 use crate::device_clip::{FitMask, FitPaint};
 
 mod clip_rect;
+mod clip_under_mask;
 mod coverage;
 mod dash_coverage;
 mod degenerate;
@@ -4550,7 +4551,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        intersect_clip(
+        clip_under_mask::intersect(
             &mut self.gs.current,
             &user,
             FillRule::Winding,
@@ -8066,7 +8067,7 @@ impl<'a> Interpreter<'a> {
                 // outside it — the BBox is geometry and belongs with the
                 // geometric clip.
 
-                intersect_clip(
+                clip_under_mask::intersect(
                     &mut inner,
                     &path,
                     FillRule::Winding,
@@ -9738,7 +9739,7 @@ impl<'a> Interpreter<'a> {
         // NOW tighten the clip (§8.5.4: after the path is painted).
         repeat::end(self, &repeat, !skip_paint, canvas);
         if let Some(rule) = pending_clip {
-            intersect_clip(
+            clip_under_mask::intersect(
                 &mut self.gs.current,
                 &path,
                 rule,

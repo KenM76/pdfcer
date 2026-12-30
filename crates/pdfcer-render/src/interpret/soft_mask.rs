@@ -10,10 +10,7 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use tiny_skia::{FillRule, Mask, PathBuilder, Pixmap};
 
-use super::{
-    Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, intersect_clip, matrix_entry64, rect_entry,
-    run_nested,
-};
+use super::{Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, matrix_entry64, rect_entry, run_nested};
 use crate::canvas::Canvas;
 use crate::color::ColorSpace;
 use crate::compositor::BlendSpace;
@@ -226,7 +223,7 @@ impl Interpreter<'_> {
             }
             let path = PathBuilder::from_rect(rect);
             let form_ctm = inner.ctm;
-            intersect_clip(
+            super::clip_under_mask::intersect(
                 &mut inner,
                 &path,
                 FillRule::Winding,

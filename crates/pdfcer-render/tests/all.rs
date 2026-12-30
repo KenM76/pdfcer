@@ -17,6 +17,7 @@ mod cid_map_on_type0;
 mod cid_subset_augment;
 mod cid_subset_extend;
 mod cidfont_nocmap_render;
+mod clip_survives_smask_reset;
 mod cmyk_intent;
 mod cmyk_variants;
 mod constant_alpha;
