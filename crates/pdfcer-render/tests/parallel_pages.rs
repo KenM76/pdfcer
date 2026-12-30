@@ -7,7 +7,7 @@
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree::{self, Page};
@@ -269,19 +269,25 @@ fn page_comparisons_report_the_same_at_every_thread_count() {
 fn results_arrive_in_job_order_when_later_jobs_finish_first() {
     for threads in THREADS {
         let finished = Mutex::new(Vec::new());
+        let several = parallel::worker_count(threads, 16) > 1;
         let taken = parallel::in_order(
             threads,
             16,
             |i| {
-                // Job 0 is the slowest, job 15 the fastest.
-                std::thread::sleep(Duration::from_millis(3 * (16 - i as u64)));
+                // Job 0 holds until another job has finished, so the order is
+                // out of step by construction and not by a race of sleeps.
+                let deadline = Instant::now() + Duration::from_secs(30);
+                while several && i == 0 && finished.lock().expect("lock").is_empty() {
+                    assert!(Instant::now() < deadline, "no other job ran beside job 0");
+                    std::thread::sleep(Duration::from_millis(1));
+                }
                 finished.lock().expect("lock").push(i);
                 i
             },
             |results| results.collect::<Vec<_>>(),
         );
         assert_eq!(taken, (0..16).collect::<Vec<_>>(), "threads={threads}");
-        if parallel::worker_count(threads, 16) > 1 {
+        if several {
             let finished = finished.into_inner().expect("lock");
             assert_ne!(
                 finished, taken,
