@@ -191,6 +191,7 @@ pub mod convert_colours;
 mod coverage_warning;
 pub(crate) mod device_clip;
 pub mod display_list;
+mod dense_fill;
 mod divergence;
 pub mod edit_preview;
 pub mod export;
