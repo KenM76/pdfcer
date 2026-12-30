@@ -100,7 +100,7 @@
 use crate::filters::{self, FilterError};
 use crate::lexer::{Lexer, TokenKind};
 use crate::object::{Dict, Name, Object};
-use crate::parser::{ParseError, Parser};
+use crate::parser::{DuplicateKeyPolicy, DuplicateKeyRecord, ParseError, Parser};
 
 /// Maximum number of objects (`/N`) accepted in a single object stream.
 ///
@@ -310,6 +310,24 @@ impl ObjectStream {
     /// [`ObjStmError::IndexOutOfRange`], [`ObjStmError::OffsetOutOfRange`],
     /// [`ObjStmError::Parse`], or [`ObjStmError::SoleReference`].
     pub fn object_at(&self, index: usize) -> Result<(u32, Object), ObjStmError> {
+        let (num, value, _) = self.object_at_with(index, DuplicateKeyPolicy::default())?;
+        Ok((num, value))
+    }
+
+    /// [`Self::object_at`] under a duplicate-key policy (ISO 32000-2
+    /// §7.3.7), also returning every duplicate key resolved inside the
+    /// object so the caller can disclose it. The list is empty under
+    /// [`DuplicateKeyPolicy::Refuse`], where a duplicate is
+    /// [`ObjStmError::Parse`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::object_at`].
+    pub fn object_at_with(
+        &self,
+        index: usize,
+        policy: DuplicateKeyPolicy,
+    ) -> Result<(u32, Object, Vec<DuplicateKeyRecord>), ObjStmError> {
         let &(num, rel) = self.pairs.get(index).ok_or(ObjStmError::IndexOutOfRange {
             index,
             count: self.pairs.len(),
@@ -323,11 +341,12 @@ impl ObjectStream {
             return Err(ObjStmError::OffsetOutOfRange);
         }
         // No `obj`/`endobj` framing (module docs rule 3): a bare value.
-        let value = Parser::at(&self.data, start).parse_object()?;
+        let mut parser = Parser::at(&self.data, start).with_duplicate_key_policy(policy);
+        let value = parser.parse_object()?;
         if matches!(value, Object::Reference(_)) {
             return Err(ObjStmError::SoleReference);
         }
-        Ok((num, value))
+        Ok((num, value, parser.duplicate_keys().to_vec()))
     }
 }
 

@@ -601,6 +601,39 @@ fn container_disagreeing_with_the_xref_is_refused() {
     );
 }
 
+/// A duplicate key inside a compressed object is resolved under the same
+/// policy as one in a file-level object (ISO 32000-2 §7.3.7) and disclosed,
+/// rather than costing the object.
+#[test]
+fn a_duplicate_key_in_a_compressed_object_follows_the_duplicate_policy() {
+    let container = objstm_body(&[(4, "<< /I [1] /V (a) /I [2] >>")], "");
+    let bytes = build_xref_stream_pdf(
+        &[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [] /Count 0 >>"),
+            (3, &container),
+        ],
+        &[(4, 3, 0)],
+        [1, 4, 2],
+        false,
+    );
+    let doc = Document::from_bytes(bytes.clone()).expect("opens");
+    let four = doc.get(ObjId::new(4, 0)).expect("object 4 is kept");
+    let kept = four.value.as_dict().and_then(|d| d.get(b"I"));
+    assert_eq!(kept, Some(&Object::Array(vec![Object::Integer(2)])));
+    assert!(
+        doc.load_anomalies().iter().any(|a| matches!(
+            a,
+            LoadAnomaly::DuplicateDictKey { object: Some(id), key, .. }
+                if *id == ObjId::new(4, 0) && key == b"I"
+        )),
+        "{:?}",
+        doc.load_anomalies()
+    );
+    let strict = Document::from_bytes_with_options(bytes, None, LoadOptions::strict());
+    assert!(matches!(strict, Err(DocError::ObjectStream { .. })));
+}
+
 #[test]
 fn type2_entry_naming_a_missing_container_is_refused() {
     let err = {
