@@ -75,6 +75,7 @@ pub fn stamp_label_parameters_in<G: pdfcer_model::graph::ObjectGraph + ?Sized>(
     let Some(Object::Stream(stream)) = graph.value(ap_id) else {
         return None;
     };
+    let stream = crate::verbs::ap_opacity::look_stream(graph, stream);
     let raw = source.slice(stream.data_span)?;
     let decoded =
         pdfcer_model::filters::decode_stream(&stream.dict, raw).unwrap_or_else(|_| raw.to_vec());

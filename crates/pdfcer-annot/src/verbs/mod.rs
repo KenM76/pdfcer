@@ -7,6 +7,7 @@
 //! the wrapper's commit hooks run exactly as when the body lived in core.
 
 mod annots;
+pub mod ap_opacity;
 mod delete;
 mod flags;
 pub mod geometry;

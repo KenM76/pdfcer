@@ -260,11 +260,7 @@ pub fn appearance_streams_owned_by(
         // above for the measured defect this closes; the test is applied
         // at the single point every branch below funnels through, so a
         // future fourth branch cannot bypass it by omission.
-        let push_if_stream = |r: ObjId, out: &mut Vec<ObjId>| {
-            if matches!(graph.resolved(r), Object::Stream(_)) {
-                out.push(r);
-            }
-        };
+        let push_if_stream = |r: ObjId, out: &mut Vec<ObjId>| push_look(graph, r, out);
         for key in [b"N".as_slice(), b"R".as_slice(), b"D".as_slice()] {
             let Some(entry) = ap.get(key) else { continue };
             if let Some(r) = entry.as_reference() {
@@ -285,7 +281,7 @@ pub fn appearance_streams_owned_by(
                             push_if_stream(member, &mut out);
                         }
                     }
-                    Object::Stream(_) => out.push(r),
+                    Object::Stream(_) => push_if_stream(r, &mut out),
                     // Neither a stream nor a subdictionary: not an
                     // appearance at all. Dropped, not doomed.
                     _ => {}
@@ -315,6 +311,15 @@ pub fn appearance_streams_owned_by(
         }
     }
     doomed.into_iter().collect()
+}
+
+/// Collects `r` when it is a stream, with the group form it paints when it
+/// is a look drawn at the annotation's `/CA`.
+fn push_look(graph: &SessionCore, r: ObjId, out: &mut Vec<ObjId>) {
+    if let Object::Stream(stream) = graph.resolved(r) {
+        out.push(r);
+        out.extend(super::ap_opacity::opacity_group_of(graph, &stream.dict).map(|g| g.look_id));
+    }
 }
 
 /// Cascade 1, write half: every parent that named the doomed pop-up stops naming it.
