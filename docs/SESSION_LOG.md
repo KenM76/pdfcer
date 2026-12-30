@@ -18,6 +18,8 @@ the affected entry. Maintained by `pdfce-librarian`.
 
 **For next session:** arena PR 191 repoint (after its local test build), then `992.0`, `993.0`, `979.0`, `980.0` (spec-librarian first), `994.0`; answer `(cp)`. Next filing 2068th.
 
+**Addendum, same day: the PDF Arena pin request now names `v0.208.0`.** Pull request 191 on `devruso-php-caca/pdf-arena` (open, not merged, no maintainer comment) was repointed from `v0.207.0` to `b585e28a5afa72584f9e8a6de86e1c34635f6781` under the operator go-ahead quoted above: one added commit on the fork branch (no force-push), title and description updated. Engineer-run first: the arena recipe (`cargo install --locked --git ... --rev b585e28a... --features benchmark-testing --bin pdf-arena-adapter pdf-arena-adapter`) built from the public tag on Windows; the adapter rendered `fixtures/synthetic/addtext/certified-locked.pdf`, reported `"version":"0.208.0"` and printed the bundled-CJK-faces note. The request states that the measured build bundles CJK fonts (decision 240). Not verified: nothing was run against the arena corpus; scores change only if the maintainers merge and re-measure.
+
 ## 2026-12-30 (2066th filing) — `v0.208.0` release in progress: version bump `a7e0d9f5f`
 
 **Also filed here:** `a201590f5` (`a201590f55d0b112037a7499dc1c0ac577b46473`) docs(cli): the `set-annot-opacity` help said only the dictionary changes; since `Pass 989.0` the verb redraws an existing appearance, and the help now says so. Found by the fresh-folder smoke of the first 0.208.0 package (`D:\builds\pdfcer-20261230-1101-83a5c8a`), which is therefore NOT the released one: the package is rebuilt on this commit and the tag goes on the commit that files it. `cargo test -p pdfcer-cli --bin pdfcer`: 140 passed.
