@@ -606,6 +606,14 @@ lists and records `LoadAnomaly::SizeUnderReported { size, highest, kept }`
 or `LoadOptions::strict()` takes the clause literally, and an edit that would
 create an object number hidden that way is refused.
 
+**A trailer `/Encrypt` that names no object** (§7.3.10: a reference to an
+undefined object is null; §7.3.7: a null entry is an absent one). The document
+loads as not encrypted and records `LoadAnomaly::EncryptUndefined { object }`
+(`kind() == "encrypt_undefined"`); no key is derived and nothing is decrypted,
+so protected content reads as damaged. `UnreadableObjectPolicy::Refuse`
+(`LoadOptions::strict()`) refuses the file, and an `/Encrypt` naming an object
+that exists but is not a dictionary is always refused.
+
 **An in-use cross-reference entry whose offset is at or past the end of the
 file** (§7.5.4) sends the load to recovery by scan, reported as
 `RecoveryReason::EntryOutsideFile`; if the scan finds no document the table is

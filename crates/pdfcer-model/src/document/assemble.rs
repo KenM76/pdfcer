@@ -149,6 +149,12 @@ impl Document {
         // Phase 1.5. Decrypt (7.6) after phase 1, which needs only plaintext
         // spans and `/Length`, and before phase 2 inflates object streams:
         // strings inside an object stream are not separately encrypted (T4).
+        let mut trailer = trailer;
+        anomalies.extend(load_options::drop_undefined_encrypt(
+            &mut trailer,
+            &objects,
+            options.unreadable_objects,
+        ));
         let mut encryption = Self::decrypt_in_place(&mut buf, &trailer, &mut objects, credential)?;
 
         // Phase 2. Resolve compressed objects through their containers,

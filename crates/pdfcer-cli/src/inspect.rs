@@ -272,6 +272,9 @@ pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_model::document:
             } => eprintln!(
                 "  size_under_reported size={size} highest={highest} kept={kept} -- the trailer /Size is too small; the {kept} listed object(s) at or above it were kept, as other readers do (--on-malformed refuse hides them, as ISO 32000-2 Table 15 reads)"
             ),
+            LoadAnomaly::EncryptUndefined { object } => eprintln!(
+                "  encrypt_undefined object={object} -- the trailer /Encrypt names an object the file does not define; the file was read as not encrypted, nothing was decrypted, and any content the lost dictionary protected reads as damaged (--on-malformed refuse refuses the file)"
+            ),
             // `LoadAnomaly` is #[non_exhaustive]; a future kind must SAY
             // something rather than vanish, which is the whole point of the
             // list.
