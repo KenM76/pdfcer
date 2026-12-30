@@ -1,6 +1,6 @@
 # attachments — provenance and attribution
 
-Eleven minimal PDFs for the embedded-file (attachment) **reader** in
+Fifteen minimal PDFs for the embedded-file (attachment) **reader** in
 `crates/pdfcer-core/src/attachments.rs` (ISO 32000-1 §7.11 file
 specifications and embedded file streams, §7.7.4/§7.9.6 name trees,
 §12.5.6.15 file attachment annotations).
@@ -33,7 +33,7 @@ antivirus scanner examines, and exactly the kind of thing that must
 never contain a payload that could be mistaken for a live one.
 
 The single non-hand-rolled step is `zlib.compress` for
-`flate-size-truth.pdf` (§7.4.4 delegates `/FlateDecode` to RFC 1950).
+`flate-size-truth.pdf` and `indirect-decode-parms.pdf` (§7.4.4 delegates `/FlateDecode` to RFC 1950).
 Hand-authoring a deflate stream would add nothing but the chance of a
 typo, and the fixture's point is precisely that the *encoded* and
 *decoded* lengths differ.
@@ -97,6 +97,19 @@ in PDFDocEncoding**, so by the time `/F`'s bytes have been through
 and a sanitiser that checked only `char::is_control` waved the
 extension-spoof straight through. The fixture is why
 `NameHazard::UndecodableBytes` exists.
+
+### Editing verbs: shared keys, indirect filter parameters, associated files
+
+| File | Structure | Claim it pins |
+|---|---|---|
+| `duplicate-tree-key.pdf` | flat tree with the key `dup.txt` **twice** (payloads `first`, `second-longer`) and `unique.txt` once | §7.9.6 gives no rule for a repeated key, so copy, cut and detach refuse it and stage nothing, while the unique key beside it still works |
+| `indirect-decode-parms.pdf` | six Flate streams with a PNG Up predictor (`/Predictor 12 /Columns 4`), the parameters written as: a direct dictionary (control), an indirect dictionary, an array holding a reference, an indirect array, and `[null N 0 R]` behind `/ASCIIHexDecode`; a sixth has an indirect `/Filter` name | §7.3.10 lets any value be an indirect reference, so `/Filter` and `/DecodeParms` (§7.3.8.2 Table 5) are resolved before decoding; unresolved, each file comes back two bytes longer than its `/Size`, with the row tags still in it |
+| `catalog-af.pdf` | three entries; the catalog's **direct** `/AF` array lists two of them | detaching a listed file drops its reference from `/AF` (ISO 32000-2 §14.13.3) in the same undo entry, and removes the key with its last element |
+| `catalog-af-indirect.pdf` | the same, with `/AF` an **indirect** array | the same claim when the array is its own object |
+
+`/AF` is a PDF 2.0 key; the two `catalog-af` files still carry the
+`%PDF-1.7` header every fixture here does, which is how PDF/A-3 files
+that introduced the key present it.
 
 ## What these fixtures deliberately do NOT cover
 

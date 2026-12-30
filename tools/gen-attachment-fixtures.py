@@ -360,11 +360,17 @@ def simple_page_tree(pdf: Pdf, count: int = 1) -> tuple[int, list[int]]:
     return pages_num, page_nums
 
 
-def catalog(pdf: Pdf, pages_num: int, *, names: bytes | None = None) -> int:
-    """The document catalog (§7.7.2), optionally carrying `/Names`."""
+def catalog(
+    pdf: Pdf, pages_num: int, *, names: bytes | None = None, extra: bytes = b""
+) -> int:
+    """The document catalog (§7.7.2), optionally carrying `/Names`.
+
+    `extra` is appended to the dictionary body verbatim.
+    """
     body = bytearray(b"/Type /Catalog /Pages " + str(pages_num).encode("ascii") + b" 0 R")
     if names is not None:
         body += b" /Names " + names
+    body += extra
     return pdf.add(b"<< " + bytes(body) + b" >>")
 
 
@@ -735,6 +741,104 @@ def degenerate() -> bytes:
     return pdf.serialise(root)
 
 
+def ref(num: int) -> bytes:
+    return str(num).encode("ascii") + b" 0 R"
+
+
+def duplicate_tree_key() -> bytes:
+    """Two name-tree entries under one key, plus one under a key of its own."""
+    pdf = Pdf()
+    pages_num, _ = simple_page_tree(pdf)
+    pairs = []
+    for key, data in [
+        (b"dup.txt", b"first\n"),
+        (b"dup.txt", b"second-longer\n"),
+        (b"unique.txt", b"only one\n"),
+    ]:
+        ef = add_embedded_file(pdf, data)
+        fs = filespec(pdf, f=pdf_string(key), uf=pdf_string(key), ef=ef)
+        pairs.append(pdf_string(key) + b" " + ref(fs))
+    names = pdf.add(b"<< /EmbeddedFiles << /Names [" + b" ".join(pairs) + b"] >> >>")
+    return pdf.serialise(catalog(pdf, pages_num, names=ref(names)))
+
+
+def png_up_rows(data: bytes, columns: int) -> bytes:
+    """`data` as PNG-predicted rows, every row tagged Up (filter type 2)."""
+    out = bytearray()
+    prior = bytes(columns)
+    for start in range(0, len(data), columns):
+        row = data[start : start + columns]
+        out.append(2)
+        out += bytes((b - a) & 0xFF for b, a in zip(row, prior))
+        prior = row
+    return bytes(out)
+
+
+def indirect_decode_parms() -> bytes:
+    """Embedded files whose Flate predictor parameters sit behind references."""
+    pdf = Pdf()
+    pages_num, _ = simple_page_tree(pdf)
+    parms = pdf.add(b"<< /Predictor 12 /Columns 4 >>")
+    parms_array = pdf.add(b"[" + ref(parms) + b"]")
+    filter_name = pdf.add(b"/FlateDecode")
+    flate = b"/Filter /FlateDecode /DecodeParms "
+    flate_array = b"/Filter [/FlateDecode] /DecodeParms "
+    cases = [
+        (b"array-of-indirect.bin", b"arrayind", flate_array + b"[" + ref(parms) + b"]", False),
+        (
+            b"chain.bin",
+            b"chained!",
+            b"/Filter [/ASCIIHexDecode /FlateDecode] /DecodeParms [null " + ref(parms) + b"]",
+            True,
+        ),
+        (b"direct.bin", b"direct01", flate + b"<< /Predictor 12 /Columns 4 >>", False),
+        (b"indirect-array.bin", b"indarray", flate_array + ref(parms_array), False),
+        (b"indirect-dict.bin", b"indirect", flate + ref(parms), False),
+        (
+            b"indirect-filter.bin",
+            b"indfiltr",
+            b"/Filter " + ref(filter_name) + b" /DecodeParms << /Predictor 12 /Columns 4 >>",
+            False,
+        ),
+    ]
+    pairs = []
+    for key, data, filter_body, as_hex in cases:
+        payload = zlib.compress(png_up_rows(data, 4), 9)
+        if as_hex:
+            payload = payload.hex().upper().encode("ascii") + b">"
+        num = pdf.reserve()
+        size = str(len(data)).encode("ascii")
+        pdf.stream(num, b"/Type /EmbeddedFile /Params << /Size " + size + b" >> " + filter_body, payload)
+        fs = filespec(pdf, f=pdf_string(key), uf=pdf_string(key), ef=num)
+        pairs.append(pdf_string(key) + b" " + ref(fs))
+    names = pdf.add(b"<< /EmbeddedFiles << /Names [" + b" ".join(pairs) + b"] >> >>")
+    return pdf.serialise(catalog(pdf, pages_num, names=ref(names)))
+
+
+def catalog_af(*, indirect: bool) -> bytes:
+    """Three attachments, two of them also listed by the catalog's `/AF`."""
+    pdf = Pdf()
+    pages_num, _ = simple_page_tree(pdf)
+    specs = {}
+    for key in (b"listed-a.txt", b"listed-b.txt", b"unlisted.txt"):
+        ef = add_embedded_file(pdf, b"bytes of " + key + b"\n")
+        specs[key] = filespec(pdf, f=pdf_string(key), uf=pdf_string(key), ef=ef)
+    pairs = [pdf_string(key) + b" " + ref(num) for key, num in specs.items()]
+    names = pdf.add(b"<< /EmbeddedFiles << /Names [" + b" ".join(pairs) + b"] >> >>")
+    af = b"[" + ref(specs[b"listed-a.txt"]) + b" " + ref(specs[b"listed-b.txt"]) + b"]"
+    if indirect:
+        af = ref(pdf.add(af))
+    return pdf.serialise(catalog(pdf, pages_num, names=ref(names), extra=b" /AF " + af))
+
+
+def catalog_af_direct() -> bytes:
+    return catalog_af(indirect=False)
+
+
+def catalog_af_indirect() -> bytes:
+    return catalog_af(indirect=True)
+
+
 FIXTURES = {
     "doc-level-simple.pdf": doc_level_simple,
     "doc-level-unicode-name.pdf": doc_level_unicode_name,
@@ -747,6 +851,10 @@ FIXTURES = {
     "ef-platform-slots.pdf": ef_platform_slots,
     "hostile-names.pdf": hostile_names,
     "degenerate.pdf": degenerate,
+    "duplicate-tree-key.pdf": duplicate_tree_key,
+    "indirect-decode-parms.pdf": indirect_decode_parms,
+    "catalog-af.pdf": catalog_af_direct,
+    "catalog-af-indirect.pdf": catalog_af_indirect,
 }
 
 

@@ -1,0 +1,66 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Pages /Count 1 /Kids [2 0 R] >>
+endobj
+2 0 obj
+<< /Type /Page /Parent 1 0 R /MediaBox [0 0 200 200] /Resources << >> >>
+endobj
+3 0 obj
+<< /Type /EmbeddedFile /Subtype /text#2Fplain /Params << /Size 22 /CreationDate (D:20260101000000Z) /ModDate (D:20260810123000Z) >> /Length 22 >>
+stream
+bytes of listed-a.txt
+
+endstream
+endobj
+4 0 obj
+<< /Type /Filespec /F (listed-a.txt) /UF (listed-a.txt) /EF << /F 3 0 R >> >>
+endobj
+5 0 obj
+<< /Type /EmbeddedFile /Subtype /text#2Fplain /Params << /Size 22 /CreationDate (D:20260101000000Z) /ModDate (D:20260810123000Z) >> /Length 22 >>
+stream
+bytes of listed-b.txt
+
+endstream
+endobj
+6 0 obj
+<< /Type /Filespec /F (listed-b.txt) /UF (listed-b.txt) /EF << /F 5 0 R >> >>
+endobj
+7 0 obj
+<< /Type /EmbeddedFile /Subtype /text#2Fplain /Params << /Size 22 /CreationDate (D:20260101000000Z) /ModDate (D:20260810123000Z) >> /Length 22 >>
+stream
+bytes of unlisted.txt
+
+endstream
+endobj
+8 0 obj
+<< /Type /Filespec /F (unlisted.txt) /UF (unlisted.txt) /EF << /F 7 0 R >> >>
+endobj
+9 0 obj
+<< /EmbeddedFiles << /Names [(listed-a.txt) 4 0 R (listed-b.txt) 6 0 R (unlisted.txt) 8 0 R] >> >>
+endobj
+10 0 obj
+[4 0 R 6 0 R]
+endobj
+11 0 obj
+<< /Type /Catalog /Pages 1 0 R /Names 9 0 R /AF 10 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000072 00000 n 
+0000000160 00000 n 
+0000000361 00000 n 
+0000000454 00000 n 
+0000000655 00000 n 
+0000000748 00000 n 
+0000000949 00000 n 
+0000001042 00000 n 
+0000001156 00000 n 
+0000001186 00000 n 
+trailer
+<< /Size 12 /Root 11 0 R >>
+startxref
+1260
+%%EOF
