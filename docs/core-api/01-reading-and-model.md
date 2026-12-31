@@ -109,7 +109,7 @@ builds `--no-default-features`, so both configurations compile.
 | Get a page's MediaBox / CropBox / rotation | `Page::media_box`, `::crop_box`, `::rotate` — `page_tree.rs` | §6 |
 | Build a read view to pass to render/vector/content | `Document::view() -> DocumentView<'_>` — `document.rs` | §5.2 |
 | Decode + tokenize a page's content streams | `ContentStream::from_page(&DocumentView, &Page)` — `content.rs` | §7 |
-| Read a page, form or any content stream a window at a time (no size ceiling; what the renderer uses) | `ContentChunks::from_page` / `::from_form` / `::from_stream`, then `next_chunk()` until `None`; `truncation()` says why it stopped early; `.keep_damaged_prefix()` reads damaged content up to the damage (§3.6b) — `content/chunked.rs` | §7 |
+| Read a page, form or any content stream a window at a time (no size ceiling; what the renderer uses) | `ContentChunks::from_page` / `::from_form` / `::from_stream` (`::from_graph` when `/Filter` or `/DecodeParms` may be indirect, §7.3.10), then `next_chunk()` until `None`; `truncation()` says why it stopped early; `.keep_damaged_prefix()` reads damaged content up to the damage (§3.6b) — `content/chunked.rs` | §7 |
 | Walk content-stream operators semantically | `ContentStream::operations()` — `content.rs`; name via `Operation::operator_name(buf)` — `content.rs` | §7 |
 | Extract all text from one page | `text_extract::extract_page(&Document, &Page, idx, &ExtractOptions)` — `text_extract/mod.rs` | §8 |
 | Extract all text from the whole document | `text_extract::extract_document(&Document, &ExtractOptions)` — `mod.rs` | §8 |
@@ -146,6 +146,7 @@ builds `--no-default-features`, so both configurations compile.
 | Pick a straight edge (CAD-style measuring) | `vector::linepick::pick_line_in_page` — `vector/linepick.rs` | §10.5 |
 | Classify two picked edges as parallel/angled | `vector::linepick::classify_two_lines` — `vector/linepick.rs` | §10.5 |
 | Decode a stream through its `/Filter` chain | `filters::decode_stream(&Dict, &[u8])` — `filters/mod.rs` | §11.1 |
+| Resolve an indirect `/Filter`, `/DecodeParms` or `/DP` (and their array elements) before decoding (§7.3.10) | `filters::with_direct_filter_entries(&graph, &Dict) -> Cow<Dict>` — `filters/indirect.rs`; `ObjectSource::decoded_stream` and `ContentChunks::from_graph` already do it | §11.1 |
 | Decode one stream a chunk at a time under a ratio budget | `filters::StreamDecoder::new(&Dict, &[u8])`, `read(&mut Vec<u8>) -> ReadStatus` — `filters/stream.rs` | §11.1 |
 | Know which image codec a stream ends in, without decoding | `image_codec::terminal_codec(&Dict)` — `pdfcer-image-codec/src/lib.rs` | §11.2 |
 | Decode an image XObject to samples | `image_codec::decode_image(&Document, &Dict, &[u8], inline)` — `pdfcer-image-codec/src/lib.rs` | §11.2 |
@@ -2510,6 +2511,8 @@ with Outer off is hidden although `oc()` is the shown Inner.
 the sections around each enclosing form's `Do` and each form's own `/OC` come
 first. Unresolvable `/OC` names are absent (the renderer draws them).
 `ImageObject` is no longer `Copy` (it holds the chain); clone it.
+
+An `/OC` value as written (a reference, or a membership dictionary written in place, §8.11.3.2) is evaluated by `optional_content::oc_object_is_hidden(&graph, &Object, &off) -> bool`; any other direct value is visible.
 
 ### 10.2 The object types
 
