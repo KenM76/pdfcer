@@ -6,6 +6,7 @@ use crate::{
     Blend, Ceiling, Colour, Element, FlattenError, Group, Inks, Limits, Overprint, Paint,
     SPOT_PLANES, Shape, Space, Spots,
 };
+use pdfcer_ink::pixel::composite_partial;
 
 /// The process components, then the spot planes.
 pub(crate) type Chans = [f32; 4 + SPOT_PLANES];
@@ -138,27 +139,50 @@ impl Ctx<'_> {
     }
 
     /// An overprinting paint: the named components and spot planes
-    /// replaced, the rest kept, mixed into the backdrop by alpha. The blend
-    /// mode is not used.
+    /// replaced, the rest kept. The blend mode is not used. Over an opaque
+    /// backdrop the result moves toward that by alpha; over one that is not,
+    /// it is ISO 32000-1 §11.3.3's composite with the paint over paper
+    /// standing in for the missing backdrop, as the raster's
+    /// [`composite_partial`] computes it.
     fn overprint(&self, b: Px, p: &Paint, o: Overprint) -> Px {
         let t = p.alpha.clamp(0.0, 1.0);
-        let base = if b.a <= 0.0 {
-            join(self.space.paper(), [0.0; SPOT_PLANES])
-        } else {
-            b.c
+        let paper = join(self.space.paper(), [0.0; SPOT_PLANES]);
+        let base = if b.a <= 0.0 { paper } else { b.c };
+        let opaque = b.a >= 1.0;
+        let Some(over) = self.overprinted(base, o, opaque) else {
+            return b;
         };
-        let (process, planes) = split(base);
+        let a = b.a + (1.0 - b.a) * t;
+        if opaque {
+            return Px {
+                c: lerp(base, over, t),
+                a,
+            };
+        }
+        let alone = self.overprinted(paper, o, false).unwrap_or(paper);
+        let ab = b.a.clamp(0.0, 1.0);
+        let mut c = base;
+        for ((v, &ov), &al) in c.iter_mut().zip(&over).zip(&alone) {
+            *v = composite_partial(*v, ab, ov, al, t);
+        }
+        Px { c, a }
+    }
+
+    /// `under` with `o`'s components and spot planes replaced, or `None`
+    /// where that changes nothing over an `opaque` backdrop.
+    fn overprinted(&self, under: Chans, o: Overprint, opaque: bool) -> Option<Chans> {
+        let (process, planes) = split(under);
         let mut spots = planes;
-        for (o, tint) in spots.iter_mut().zip(o.spots) {
+        for (s, tint) in spots.iter_mut().zip(o.spots) {
             if let Some(v) = tint {
-                *o = v.clamp(0.0, 1.0);
+                *s = v.clamp(0.0, 1.0);
             }
         }
         let rule = |under: [f32; 4]| {
             let mut out = under;
-            for (o, tint) in out.iter_mut().zip(o.tints) {
+            for (c, tint) in out.iter_mut().zip(o.tints) {
                 if let Some(v) = tint {
-                    *o = v.clamp(0.0, 1.0);
+                    *c = v.clamp(0.0, 1.0);
                 }
             }
             out
@@ -170,9 +194,9 @@ impl Ctx<'_> {
                     .inks
                     .to_cmyk(o.model, [process[0], process[1], process[2]]);
                 let out = rule(under);
-                if out == under && b.a >= 1.0 {
-                    if spots == planes {
-                        return b;
+                if out == under {
+                    if opaque && spots == planes {
+                        return None;
                     }
                     process
                 } else {
@@ -181,10 +205,7 @@ impl Ctx<'_> {
                 }
             }
         };
-        Px {
-            c: lerp(base, join(target, spots), t),
-            a: b.a + (1.0 - b.a) * t,
-        }
+        Some(join(target, spots))
     }
 
     fn paint(&self, b: Px, p: &Paint) -> Px {
@@ -458,6 +479,33 @@ mod tests {
         ]);
         let s = spots_of(eval(&g, Space::Cmyk, &[true, true]));
         assert!((s[0] - 0.8).abs() < 1e-6 && (s[1] - 0.3).abs() < 1e-6);
+    }
+
+    #[test]
+    fn overprint_over_a_transparent_backdrop_lands_its_ink_once() {
+        let op = |alpha| {
+            Element::Paint(Paint {
+                alpha,
+                overprint: Some(Overprint {
+                    spots: [None, Some(1.0), None, None],
+                    ..Overprint::default()
+                }),
+                ..Paint::default()
+            })
+        };
+        let alone = eval(&page(vec![op(0.6)]), Space::Cmyk, &[true]);
+        assert!((alone.a - 0.6).abs() < 1e-6, "{alone:?}");
+        assert!(
+            (spots_of(alone)[1] * alone.a - 0.6).abs() < 1e-6,
+            "{alone:?}"
+        );
+
+        let under = spot_paint([0.8, 0.0, 0.0, 0.0], 0.5, Blend::Normal);
+        let px = eval(&page(vec![under, op(0.6)]), Space::Cmyk, &[true, true]);
+        let s = spots_of(px);
+        assert!((px.a - 0.8).abs() < 1e-6, "{px:?}");
+        assert!((s[0] * px.a - 0.4).abs() < 1e-6, "kept ink {px:?}");
+        assert!((s[1] * px.a - 0.6).abs() < 1e-6, "landed ink {px:?}");
     }
 
     #[test]

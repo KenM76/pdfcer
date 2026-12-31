@@ -1336,6 +1336,7 @@ name = "pdfcer-flatten"
 version = "0.208.0"
 dependencies = [
  "i_overlay",
+ "pdfcer-ink",
  "thiserror",
 ]
 
