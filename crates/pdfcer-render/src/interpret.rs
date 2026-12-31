@@ -1147,10 +1147,10 @@ pub struct Diagnostics {
     ///   border** on a semi-transparent fill-then-stroke is missing
     ///   knockout.
     ///
-    /// Ranked by likely frequency in real files that is `B`/`b` ≫ `/TK` >
-    /// explicit `/K`. **None of them is treated as knockout today**, and
-    /// none of them reaches this counter either — so a zero here does not
-    /// mean a page had no knockout semantics to get wrong.
+    /// `/TK` text objects are knockout groups counted here; `B`/`b` are
+    /// knockout groups this does not count; shading patterns are neither,
+    /// so a zero here does not mean a page had no knockout semantics to
+    /// get wrong.
     pub transparency_groups_knockout_approximated: usize,
     /// **Non-isolated** transparency groups whose content stream was walked
     /// a **second time**, over a copy of their own backdrop, so §11.4.4's
@@ -4899,21 +4899,15 @@ impl<'a> Interpreter<'a> {
         // §11.6.4.4 constant alpha. `/ca` is non-stroking, `/CA` is
         // stroking, both in 0..1 and both initially 1.0.
         //
-        // These were "deferred" with NO COUNTER until 2026-08-09, which
-        // made them invisible twice over: the page rendered fully opaque,
-        // and nothing told the operator a transparency instruction had
-        // been dropped. The benign-bucket audit found the cluster —
-        // ~120 flagged pages across the veraPDF PDF/A transparency and
-        // colour-space suites, where the fixture's own bookmark says
-        // "The ExtGState contains the /ca key with value 0.5" and pdfcer
-        // painted the glyph solid black while pdfium and Acrobat painted
-        // it 50% grey.
-        //
         // Clamped rather than refused: §11.6.4.4 gives the range but a
         // malformed file is not a reason to abandon the page, and a
         // value outside 0..1 has an obvious intended reading at each end.
         if let Some(v) = ext.get(b"ca").and_then(Object::as_number) {
             self.gs.current.fill_alpha = (v as f32).clamp(0.0, 1.0);
+        }
+        // §9.3.8 text knockout.
+        if let Some(Object::Boolean(tk)) = ext.get(b"TK").map(|o| self.doc.resolve(o)) {
+            self.gs.current.text.knockout = *tk;
         }
         // §11.3.5 `/BM` and §11.6.5 `/SMask` — clause 11 transparency.
         //
@@ -8062,9 +8056,9 @@ impl<'a> Interpreter<'a> {
         // modes 2 and 6 knockout. §11.7.4.4's NOTE 2 names the visible
         // symptom outright: the DOUBLE BORDER on a semi-transparent
         // fill-then-stroke is missing knockout. Ranked by likely frequency
-        // that is `B`/`b` >> `/TK` > explicit `/K` — so the one pdfcer
-        // implements is the rarest, and `transparency_groups_knockout_
-        // approximated` reading zero says nothing about the other three.
+        // that is `B`/`b` >> `/TK` > explicit `/K`. `B`/`b` and `/TK` are
+        // knockout groups too (`fill_stroke`, `windows::text_knockout`);
+        // shading patterns are not.
         //
         // AND THE FIXTURE WARNING, because it is the degenerate-fixture
         // trap again: knockout and non-knockout are IDENTICAL when every

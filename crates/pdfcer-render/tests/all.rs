@@ -141,6 +141,7 @@ mod synthetic_style_render;
 mod tac_meter;
 mod text_annotation_preview_paint;
 mod text_clipping_modes;
+mod text_knockout;
 mod text_matrix_precision;
 mod text_stroke_width;
 mod tiling_pattern;

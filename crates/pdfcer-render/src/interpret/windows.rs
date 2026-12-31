@@ -7,6 +7,8 @@
 //! the split is invisible. Each window is charged to the
 //! [`PageBudget`] only while it runs.
 
+mod text_knockout;
+
 use std::borrow::Cow;
 
 use pdfcer_model::content::{ChunkTruncation, ContentChunks, ContentStream};
@@ -146,12 +148,20 @@ fn run_window(
     window: &ContentStream,
     canvas: &mut Canvas<'_>,
 ) -> bool {
-    for op in window.operations() {
+    let mut ops = window.operations();
+    while let Some(op) = ops.next() {
         // THE CANCELLATION POLL: one relaxed load per operator
         // (`crate::cancel` module docs). Stopping leaves `interp.diag`
         // intact; the caller turns a set flag into `RenderError::Cancelled`.
         if interp.cancel.is_some_and(RenderCancel::is_cancelled) {
             return false;
+        }
+        if text_knockout::opens_text(&op, window) {
+            let body = text_knockout::body(&mut ops, window);
+            if !text_knockout::run(interp, &op, &body, window, canvas) {
+                return false;
+            }
+            continue;
         }
         interp.execute(&op, window, canvas);
     }

@@ -123,9 +123,7 @@ const FLAG_FORCE_BOLD: u32 = 1 << 18;
 /// measurement, not a classification.
 const BOLD_STEM_V: f64 = 140.0;
 
-/// The nine §9.3 text-state parameters (Table 104), minus `Tk`, which
-/// has no operator and arrives only through `gs` `/TK` (§9.3.8 — the
-/// transparent imaging model, out of this Pass's scope).
+/// The §9.3 text-state parameters (Table 104).
 ///
 /// Lives inside the graphics state and is therefore saved/restored by
 /// `q`/`Q` — see the module docs for why that is the spec's answer and
@@ -159,6 +157,9 @@ pub struct TextState {
     /// `Trise` — text rise, unscaled text space units (§9.3.7).
     /// Initial 0; positive moves the baseline UP.
     pub rise: f32,
+    /// `Tk` — text knockout, set only by `gs` `/TK` (§9.3.8). Initial
+    /// `true`: a text object paints as one knockout group.
+    pub knockout: bool,
 }
 
 impl Default for TextState {
@@ -174,6 +175,7 @@ impl Default for TextState {
             font_size: 0.0,
             render_mode: 0,
             rise: 0.0,
+            knockout: true,
         }
     }
 }
