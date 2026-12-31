@@ -5,38 +5,12 @@
 //! content". The look itself is kept; only the opacity it is painted at
 //! changes, so this works on an appearance another program drew.
 
+pub use pdfcer_annot::verbs::ap_opacity::{OpacityAppearance, OpacityNotDrawn};
 use pdfcer_annot::verbs::{AnnotEditError, ap_opacity, existing_appearance_id};
 use pdfcer_forms::verbs::markup_ap::{self, AppearanceSlot};
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_session::history::ObjectWrite;
 use pdfcer_session::session::SessionCore;
-
-/// Where an annotation's opacity shows after `EditSession::set_annot_opacity`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum OpacityAppearance {
-    /// The annotation has no appearance stream: a reader draws it from its
-    /// dictionary and applies `/CA` itself (ISO 32000-1 Table 170).
-    NoAppearance,
-    /// The appearance stream paints its look at the opacity now on the
-    /// dictionary, so every reader shows it.
-    Drawn,
-    /// The appearance stream was left as it is, and a reader that follows the
-    /// standard does not apply `/CA` over it (ISO 32000-2 §12.5.2).
-    NotDrawn(OpacityNotDrawn),
-}
-
-/// Why an appearance stream was not redrawn at the new opacity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum OpacityNotDrawn {
-    /// `/AP /N` is a dictionary of appearance states (§12.5.5), or `/AP` is
-    /// not a direct dictionary naming one stream.
-    AppearanceStates,
-    /// The look already fades itself with its own graphics state; a second
-    /// opacity over it would not be the value asked for.
-    OwnTransparency,
-}
 
 /// The answer when `annot`'s appearance needs no redraw to agree with its
 /// `/CA`; `None` when it has to be redrawn.

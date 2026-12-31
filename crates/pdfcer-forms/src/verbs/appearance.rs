@@ -1,6 +1,7 @@
 //! The single §12.7.3.3 appearance engine every form fill, reset and property
 //! change draws a widget through, so no two paths draw one value differently.
 
+use pdfcer_annot::verbs::ap_opacity;
 use pdfcer_fonts::vartext::FontResource;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object, Stream};
@@ -69,9 +70,56 @@ pub fn superseded_session_appearances(core: &SessionCore, field: &Field) -> Vec<
                 was_deleted: false,
                 is_deleted: true,
             });
+            // The group form a wrapper drawing the widget's opacity paints
+            // goes with it when this session created it too.
+            if let Some(Object::Stream(wrapper)) = core.value(*n)
+                && let Some(group) = ap_opacity::opacity_group_of(core, &wrapper.dict)
+                && core.base.get(group.look_id).is_none()
+                && !core.deleted.contains(&group.look_id)
+                && !out.iter().any(|r| r.id == group.look_id)
+            {
+                out.push(Removal {
+                    id: group.look_id,
+                    was_deleted: false,
+                    is_deleted: true,
+                });
+            }
         }
     }
     out
+}
+
+/// Stage `look` as the new appearance stream `ap_id` of `widget_id`, drawn
+/// at the widget's `/CA` as this command leaves it: a reader does not apply
+/// `/CA` over an appearance stream (ISO 32000-1 Table 170), so a translucent
+/// widget's regenerated look carries its opacity itself, or every fill would
+/// stand a faded field back up opaque.
+pub(crate) fn stage_at_widget_opacity(
+    core: &mut SessionCore,
+    widget_id: ObjId,
+    ap_id: ObjId,
+    look: Stream,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(), FormEditError> {
+    let widget = match objects.iter().rev().find(|w| w.id == widget_id) {
+        Some(write) => write.after.as_ref().and_then(Object::as_dict).cloned(),
+        None => core.value(widget_id).and_then(Object::as_dict).cloned(),
+    };
+    let alpha = widget.and_then(|w| ap_opacity::translucent_alpha(core, &w));
+    match alpha {
+        Some(alpha) if !ap_opacity::fades_itself(core, &look.dict) => {
+            ap_opacity::stage_stream_at_opacity(core, ap_id, look, alpha, objects)
+                .map_err(|e| super::FieldRefusal::Annot(e).into())
+        }
+        _ => {
+            objects.push(ObjectWrite {
+                id: ap_id,
+                before: None,
+                after: Some(Object::Stream(look)),
+            });
+            Ok(())
+        }
+    }
 }
 
 /// Points `widget` at its regenerated `/AP` `/N`: a merged widget reports the
@@ -327,14 +375,11 @@ pub fn regen_field_appearance(
             Object::Integer(i64::try_from(appearance.content.len()).unwrap_or(i64::MAX)),
         );
         let span = core.stage_bytes(&appearance.content);
-        objects.push(ObjectWrite {
-            id: ap_id,
-            before: None,
-            after: Some(Object::Stream(Stream {
-                dict: ap_dict,
-                data_span: span,
-            })),
-        });
+        let look = Stream {
+            dict: ap_dict,
+            data_span: span,
+        };
+        stage_at_widget_opacity(core, widget.id, ap_id, look, objects)?;
         attach_ap(core, objects, widget, ap_id, &mut merged_ap)?;
     }
     Ok(merged_ap)

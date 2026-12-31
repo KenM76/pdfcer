@@ -2,12 +2,13 @@
 //! §12.5.4 Table 166, §12.5.6.19 Table 189).
 
 use pdfcer_annot::style::BorderSpec;
+use pdfcer_annot::verbs::ap_opacity::OpacityAppearance;
 use pdfcer_fonts::textstring::{decode_text_string, encode_text_string};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 use pdfcer_model::page_tree::Rect;
 use pdfcer_session::apply;
-use pdfcer_session::history::{Command, ObjectWrite};
+use pdfcer_session::history::{Command, ObjectWrite, Removal};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
@@ -19,6 +20,7 @@ use super::property_redraw::{only_widget, regen_after_property_change};
 use super::tree::deletion_preflight;
 use super::widget_edit_types::{AppearanceOutcome, MkColorEdit, WidgetEdit, WidgetEditOutcome};
 use super::widget_icon::apply_button_icon_edit;
+use super::widget_opacity::{self, Untouched};
 use super::widget_place::refuse_if_turned;
 use super::{FieldRefusal, FormEditError, FormHost, WidgetRefusal};
 use crate::annot_author::restyle::StyleEdit;
@@ -44,6 +46,8 @@ struct Redrawn {
     regenerated: bool,
     stale: Option<String>,
     foreign_replaced: bool,
+    /// The redraw found the artwork is not pdfcer's to rebuild.
+    foreign_kept: bool,
 }
 
 /// Change one widget's widget-scope properties; see `FormsMut::edit_widget`
@@ -70,11 +74,7 @@ pub fn edit_widget<H: FormHost + ?Sized>(
     if geometry.resized {
         refuse_if_turned(host.core(), fqn, index, &widget, "a resize")?;
     }
-    if let Some(Some(v)) = edit.opacity
-        && !(v.is_finite() && (0.0..=1.0).contains(&v))
-    {
-        return Err(FieldRefusal::WidgetOpacityOutOfRange { value: v }.into());
-    }
+    check_opacity(edit)?;
 
     let patched = patch_widget(host.core_mut(), &field, &widget, edit, &geometry)?;
     let mut objects = patched.objects;
@@ -104,13 +104,22 @@ pub fn edit_widget<H: FormHost + ?Sized>(
         &mut layout,
     )?;
 
+    let (opacity, removals) = draw_opacity(
+        host.core_mut(),
+        &field,
+        widget.id,
+        edit,
+        &redrawn,
+        &mut objects,
+    )?;
+
     let siblings_untouched = field.widgets.len().saturating_sub(1);
     apply::commit(
         host,
         Command {
             kind: CommandKind::EditWidget,
             objects,
-            removals: Vec::new(),
+            removals,
             trailer: None,
         },
     );
@@ -122,8 +131,48 @@ pub fn edit_widget<H: FormHost + ?Sized>(
         redrawn,
         siblings_untouched,
         layout,
-        patched.opacity_disclosure,
+        (opacity, matches!(edit.opacity, Some(Some(v)) if v < 1.0)),
     ))
+}
+
+/// An opacity outside `0..=1`, or not finite, is refused before anything is staged.
+fn check_opacity(edit: &WidgetEdit) -> Result<(), FormEditError> {
+    match edit.opacity {
+        Some(Some(v)) if !(v.is_finite() && (0.0..=1.0).contains(&v)) => {
+            Err(FieldRefusal::WidgetOpacityOutOfRange { value: v }.into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Draw the widget's `/CA` into its appearance streams (ISO 32000-1 Table
+/// 170): every stream this command wrote, and when the edit set the opacity,
+/// every other one too unless it is artwork pdfcer keeps as another producer
+/// drew it. `None` when the edit did not set the opacity.
+fn draw_opacity(
+    core: &mut SessionCore,
+    field: &forms::Field,
+    widget_id: ObjId,
+    edit: &WidgetEdit,
+    redrawn: &Redrawn,
+    objects: &mut Vec<ObjectWrite>,
+) -> Result<(Option<OpacityAppearance>, Vec<Removal>), FormEditError> {
+    let foreign = redrawn.foreign_kept
+        || match field.field_type {
+            Some(forms::FieldType::Signature) => field.value.is_present(),
+            Some(forms::FieldType::Button) => field.button_kind.is_none(),
+            Some(forms::FieldType::Text | forms::FieldType::Choice) => false,
+            None => true,
+        };
+    let untouched = if edit.opacity.is_some() && !foreign {
+        Untouched::Redraw
+    } else {
+        Untouched::Foreign
+    };
+    let mut removals = Vec::new();
+    let drawn =
+        widget_opacity::draw_widget_opacity(core, widget_id, untouched, objects, &mut removals)?;
+    Ok((edit.opacity.map(|_| drawn), removals))
 }
 
 /// What `patch_widget` computed for the redraw and the outcome.
@@ -132,7 +181,6 @@ struct Patched {
     chrome: annot_author::WidgetChrome,
     staged_icon: Option<Option<(annot_author::ButtonIcon, ObjId)>>,
     effects: ResizeEffects,
-    opacity_disclosure: Option<String>,
 }
 
 /// The widget dictionary as this edit leaves it, plus any staged icon objects.
@@ -150,7 +198,7 @@ fn patch_widget(
         });
     };
     let mut updated = widget_dict.clone();
-    let opacity_disclosure = write_widget_opacity(&mut updated, edit.opacity);
+    write_widget_opacity(&mut updated, edit.opacity);
     if let Some(r) = geometry.after {
         updated.insert(Name::from(b"Rect"), rect_array(r));
     }
@@ -171,7 +219,6 @@ fn patch_widget(
         chrome,
         staged_icon,
         effects,
-        opacity_disclosure,
     })
 }
 
@@ -182,7 +229,7 @@ fn outcome_of(
     redrawn: Redrawn,
     siblings_untouched: usize,
     layout: LayoutDisclosure,
-    opacity_disclosure: Option<String>,
+    (opacity, translucent): (Option<OpacityAppearance>, bool),
 ) -> WidgetEditOutcome {
     WidgetEditOutcome {
         name: fqn.to_owned(),
@@ -205,7 +252,10 @@ fn outcome_of(
         layout,
         appearance_stale: redrawn.stale,
         foreign_appearance_replaced: redrawn.foreign_replaced,
-        opacity_disclosure,
+        opacity_appearance: opacity,
+        opacity_disclosure: opacity
+            .filter(|_| translucent)
+            .and_then(widget_opacity::opacity_disclosure),
     }
 }
 
@@ -260,21 +310,14 @@ fn plan_geometry(
     })
 }
 
-/// Write or remove `/CA` on a widget dictionary; the disclosure when the
-/// result is translucent.
-fn write_widget_opacity(updated: &mut Dict, opacity: Option<Option<f64>>) -> Option<String> {
-    match opacity? {
-        None => {
+/// Write or remove `/CA` on a widget dictionary.
+fn write_widget_opacity(updated: &mut Dict, opacity: Option<Option<f64>>) {
+    match opacity {
+        Some(None) => {
             updated.remove(b"CA");
-            None
         }
-        Some(v) => {
-            updated.insert(Name::from(b"CA"), Object::Real(v));
-            (v < 1.0).then(|| {
-                "a reader following the standard ignores a widget's /CA when it draws the appearance stream, so this field looks opaque there and in pdfcer's default render; pdfcer applies it only when asked to paint annotation opacity over appearance streams"
-                    .to_owned()
-            })
-        }
+        Some(Some(v)) => updated.insert(Name::from(b"CA"), Object::Real(v)),
+        None => {}
     }
 }
 
@@ -552,13 +595,17 @@ fn redraw<H: FormHost + ?Sized>(
     // radio button's mark. Table 189 defines it for buttons alone.
     let caption_drawn =
         field.button_kind.is_some() && field.field_type == Some(forms::FieldType::Button);
-    let needs_regen = geometry.resized
+    let property_changed = geometry.resized
         || edit.border.is_some()
         || edit.border_dash.is_some()
         || (edit.caption.is_some() && caption_drawn)
         || edit.background.is_some()
         || edit.border_color.is_some()
         || edit.touches_button_icon();
+    // A button's opacity is drawn into its artwork only when the artwork is
+    // pdfcer's, and the redraw is what tells: it writes nothing for pdfcer's
+    // own artwork and reports another producer's as such.
+    let needs_regen = property_changed || (edit.opacity.is_some() && caption_drawn);
     let caption_not_drawn = || {
         edit.caption.as_ref().filter(|_| !caption_drawn).map(|_| {
             "pdfcer wrote this widget's /MK /CA caption but did NOT redraw its appearance -- \
@@ -573,6 +620,7 @@ fn redraw<H: FormHost + ?Sized>(
             regenerated: false,
             stale: caption_not_drawn(),
             foreign_replaced: false,
+            foreign_kept: false,
         });
     }
     let precedence = host.rich_style_precedence();
@@ -590,7 +638,7 @@ fn redraw<H: FormHost + ?Sized>(
     if redraw == Redraw::Unchanged {
         stale = caption_not_drawn();
     }
-    if redraw == Redraw::NotRebuilt {
+    if redraw == Redraw::NotRebuilt && property_changed {
         // Nothing here is pdfcer's to rebuild: a signature field, or a
         // button carrying another producer's artwork. Whether that is a
         // refusal or a disclosure depends on whether the geometry actually
@@ -601,6 +649,7 @@ fn redraw<H: FormHost + ?Sized>(
         regenerated: matches!(redraw, Redraw::Rebuilt | Redraw::Replaced),
         stale,
         foreign_replaced: redraw == Redraw::Replaced,
+        foreign_kept: redraw == Redraw::NotRebuilt,
     })
 }
 

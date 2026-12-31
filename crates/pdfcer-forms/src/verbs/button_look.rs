@@ -1,6 +1,7 @@
 //! What a button widget's artwork is drawn from, and the one function that
 //! draws it (ISO 32000-1 §12.7.4.2, Table 189 `/MK`).
 
+use pdfcer_annot::verbs::ap_opacity;
 use pdfcer_fonts::fontdata::Std14;
 use pdfcer_fonts::vartext::{FontResource, TextColor, VarTextError};
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
@@ -93,7 +94,9 @@ pub enum ButtonSlot {
     Foreign(Option<Vec<u8>>),
 }
 
-/// Whether the stream object `id` currently holds exactly `expected`.
+/// Whether the stream object `id` currently holds exactly `expected`: its
+/// look, when it is the wrapper that draws a widget's opacity
+/// ([`ap_opacity::look_stream`]), since that look is still pdfcer's artwork.
 ///
 /// A button's states are reached through a sub-dictionary, so this takes the
 /// object id directly where the annotation-level test takes a single `/AP`.
@@ -102,6 +105,7 @@ pub fn stream_bytes_match(core: &SessionCore, id: ObjId, expected: &[u8]) -> boo
     let Some(Object::Stream(stream)) = core.value(id) else {
         return false;
     };
+    let stream = ap_opacity::look_stream(core, stream);
     StreamSource::Split {
         base: core.base.bytes(),
         staged: &core.staging,

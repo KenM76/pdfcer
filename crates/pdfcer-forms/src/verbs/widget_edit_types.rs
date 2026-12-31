@@ -2,6 +2,7 @@
 //! button-icon and foreign-appearance choices it carries.
 
 use pdfcer_annot::style::{BorderSpec, Visibility};
+use pdfcer_annot::verbs::ap_opacity::OpacityAppearance;
 use pdfcer_import::image_import::ImportedImage;
 use pdfcer_model::page_tree;
 
@@ -485,9 +486,21 @@ pub struct WidgetEditOutcome {
     /// alongside [`AppearanceOutcome::Regenerated`]; owed a disclosure,
     /// because the widget no longer looks the way its producer drew it.
     pub foreign_appearance_replaced: bool,
-    /// Set when the edit left the widget translucent (`/CA` below 1): a
-    /// reader following the standard ignores `/CA` when it draws the
-    /// appearance stream, as pdfcer's default render does.
+    /// Where the widget's opacity shows, when the edit set or cleared it;
+    /// `None` when it did not touch `/CA`.
+    ///
+    /// A reader does not apply `/CA` over an appearance stream (ISO 32000-1
+    /// Table 170), so the edit draws it into every stream the widget's `/AP`
+    /// names — `/N`, `/R`, `/D`, and each state of a check box or radio
+    /// button — and [`OpacityAppearance::Drawn`] says it shows in every
+    /// render. `NotDrawn` names why a stream kept as another producer drew
+    /// it, or one shared through an `/AP` object, still looks opaque;
+    /// clearing the opacity reports `Drawn` once every stream is back to its
+    /// look.
+    pub opacity_appearance: Option<OpacityAppearance>,
+    /// Set when the widget is left translucent (`/CA` below 1) but the
+    /// opacity is not drawn into every appearance stream: says which, and
+    /// that a reader following the standard shows those opaque.
     pub opacity_disclosure: Option<String>,
 }
 

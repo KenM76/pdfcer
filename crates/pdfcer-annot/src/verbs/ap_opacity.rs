@@ -26,6 +26,43 @@ const GROUP_NAME: &[u8] = b"pdfceGr1";
 /// The whole content of an `/AP /N` stream that paints its look at an opacity.
 const GROUP_CONTENT: &[u8] = b"/pdfceGs1 gs /pdfceGr1 Do";
 
+/// Where an annotation's opacity shows after a verb that sets `/CA`:
+/// `EditSession::set_annot_opacity`, and `EditSession::edit_widget` for a
+/// field widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum OpacityAppearance {
+    /// The annotation has no appearance stream: a reader draws it from its
+    /// dictionary and applies `/CA` itself (ISO 32000-1 Table 170).
+    NoAppearance,
+    /// The appearance stream paints its look at the opacity now on the
+    /// dictionary, so every reader shows it.
+    Drawn,
+    /// The appearance stream was left as it is, and a reader that follows the
+    /// standard does not apply `/CA` over it (ISO 32000-2 §12.5.2).
+    NotDrawn(OpacityNotDrawn),
+}
+
+/// Why an appearance stream was not redrawn at the new opacity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum OpacityNotDrawn {
+    /// `/AP /N` is a dictionary of appearance states (§12.5.5), or `/AP` is
+    /// not a direct dictionary naming one stream.
+    AppearanceStates,
+    /// The look already fades itself with its own graphics state; a second
+    /// opacity over it would not be the value asked for.
+    OwnTransparency,
+    /// The appearance is artwork pdfcer keeps as another producer drew it: a
+    /// button whose streams are not pdfcer's own drawing, or a signed
+    /// signature field, whose appearance belongs to its signer.
+    ForeignAppearance,
+    /// The stream is shared with another annotation and the `/AP` that names
+    /// it is its own object, so it cannot be pointed at a faded copy without
+    /// fading the other annotation too (§12.5.2: appearances may be shared).
+    SharedAppearance,
+}
+
 /// An `/AP /N` stream recognised as one [`stage_appearance`] wrote for a
 /// translucent annotation.
 #[derive(Debug, Clone, Copy, PartialEq)]

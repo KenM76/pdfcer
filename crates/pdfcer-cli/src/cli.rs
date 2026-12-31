@@ -10042,12 +10042,15 @@ pub(crate) enum Command {
         /// (`/MK /TP`). Refused on any other kind of field.
         #[arg(long, value_enum)]
         caption_position: Option<CaptionPositionArg>,
-        /// The widget's opacity, `/CA`: 0 is invisible, 1 is opaque. Some
-        /// strict PDF 2.0 readers ignore it when they draw the field, which
-        /// is printed when the value is below 1.
+        /// The widget's opacity, `/CA`: 0 is invisible, 1 is opaque. A
+        /// reader ignores `/CA` when it draws a field's appearance, so the
+        /// opacity is also drawn into the field's appearance, in every state
+        /// and look it has; 1 draws it opaque again. A button whose artwork
+        /// another program drew, or a signed signature, is left as drawn and
+        /// that is printed.
         #[arg(long, value_name = "0-1", conflicts_with = "clear_opacity")]
         opacity: Option<f64>,
-        /// Remove the widget's `/CA`, so it draws opaque.
+        /// Remove the widget's `/CA` and draw its appearance opaque again.
         #[arg(long)]
         clear_opacity: bool,
 

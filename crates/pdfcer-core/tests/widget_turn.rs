@@ -342,7 +342,12 @@ fn opacity_is_written_cleared_and_range_checked() {
         Some(0.4)
     );
     assert_eq!(widget(&s, "T").opacity, Some(0.4));
-    assert!(out.opacity_disclosure.is_some());
+    // Drawn into the appearance (request G360), so nothing is owed.
+    assert_eq!(
+        out.opacity_appearance,
+        Some(pdfcer_core::edit::OpacityAppearance::Drawn)
+    );
+    assert!(out.opacity_disclosure.is_none());
     let opaque = s
         .forms_mut()
         .edit_widget("T", 0, &WidgetEdit::new().with_opacity(1.0))

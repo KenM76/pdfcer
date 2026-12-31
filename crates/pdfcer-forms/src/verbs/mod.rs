@@ -73,6 +73,7 @@ pub mod turn_widget;
 pub mod widget_edit;
 pub mod widget_edit_types;
 pub mod widget_icon;
+pub mod widget_opacity;
 pub mod widget_place;
 
 pub use acroform::{acroform_write, acroform_write_parts};

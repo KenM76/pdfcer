@@ -13,14 +13,20 @@ const BIN: &str = env!("CARGO_BIN_EXE_pdfcer");
 
 /// One text field `T` at `[100 100 200 120]` with a foreign appearance.
 fn input(tag: &str) -> PathBuf {
+    input_with(tag, "/FT /Tx")
+}
+
+/// [`input`] with `kind` (`/FT` and `/Ff`) in place of a text field's.
+fn input_with(tag: &str, kind: &str) -> PathBuf {
     let ap = "0 0 1 rg 0 0 100 20 re f\n";
     let objs = [
         "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [4 0 R] >>".to_owned(),
-        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (T) /P 3 0 R /Rect [100 100 200 120] \
-         /AP << /N 5 0 R >> >>"
-            .to_owned(),
+        format!(
+            "<< /Type /Annot /Subtype /Widget {kind} /T (T) /P 3 0 R /Rect [100 100 200 120] \
+             /AP << /N 5 0 R >> >>"
+        ),
         format!(
             "<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Length {} >>\nstream\n{ap}endstream",
             ap.len()
@@ -131,11 +137,22 @@ fn edit_widget_writes_and_clears_opacity() {
         half.to_str().unwrap(),
     ]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("/CA"));
-    assert_eq!(
-        widget(&half).get(b"CA").and_then(Object::as_number),
-        Some(0.5)
+    let note = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert!(
+        !note.contains("not drawn"),
+        "drawn, so nothing owed: {note}"
     );
+    let w = widget(&half);
+    assert_eq!(w.get(b"CA").and_then(Object::as_number), Some(0.5));
+    let doc = Document::load(&half).unwrap();
+    let Some(Object::Dict(ap)) = w.get(b"AP") else {
+        panic!("no /AP");
+    };
+    let Object::Stream(n) = doc.resolve(ap.get(b"N").unwrap()) else {
+        panic!("no /N stream");
+    };
+    let data = pdfcer_model::filters::decode_stream(&n.dict, doc.stream_raw(n).unwrap()).unwrap();
+    assert_eq!(data, b"/pdfceGs1 gs /pdfceGr1 Do", "the fade is drawn in");
     let clear = src.with_extension("clear.pdf");
     let o = run(&[
         "edit-widget",
@@ -148,4 +165,30 @@ fn edit_widget_writes_and_clears_opacity() {
     ]);
     assert!(o.status.success());
     assert!(widget(&clear).get(b"CA").is_none());
+}
+
+#[test]
+fn edit_widget_prints_why_a_foreign_button_stays_opaque() {
+    let src = input_with("foreign", "/FT /Btn /Ff 65536");
+    let half = src.with_extension("half.pdf");
+    let o = run(&[
+        "edit-widget",
+        src.to_str().unwrap(),
+        "--name",
+        "T",
+        "--opacity",
+        "0.5",
+        "-o",
+        half.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let note = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert!(
+        note.contains("/CA was written but not drawn into the appearance"),
+        "{note}"
+    );
+    assert_eq!(
+        widget(&half).get(b"CA").and_then(Object::as_number),
+        Some(0.5)
+    );
 }

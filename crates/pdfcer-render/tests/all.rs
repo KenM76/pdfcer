@@ -156,4 +156,5 @@ mod version_banner_names_icccer;
 mod visual_diff;
 mod white_margin_crop;
 mod widget_appearance_states;
+mod widget_opacity_in_appearance;
 mod widget_without_ap;

@@ -1,6 +1,7 @@
 //! Redrawing a button field's appearance streams after a property change,
 //! and replacing artwork another producer drew (ISO 32000-1 §12.7.4.2).
 
+use pdfcer_annot::verbs::ap_opacity;
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_fonts::vartext::FontResource;
 use pdfcer_model::graph::ObjectGraph;
@@ -12,7 +13,7 @@ use super::button_look::{
     ButtonApPlan, ButtonLook, ButtonSlot, Redraw, StagedFont, build_button_states, quarter_of,
     stored_button_icon, stream_bytes_match,
 };
-use super::{FormEditError, appearance, pending::PendingWidgetEdit, turn};
+use super::{FormEditError, appearance, pending::PendingWidgetEdit, turn, widget_opacity};
 use crate::annot_author::{self, CheckBoxStateAppearance};
 use crate::forms::{self, ButtonKind};
 
@@ -122,6 +123,15 @@ pub fn regen_button_appearance(
                 replaced = true;
             }
         }
+        // Each stream just written is drawn at the widget's `/CA`, as any
+        // regenerated widget appearance is (ISO 32000-1 Table 170).
+        widget_opacity::draw_widget_opacity(
+            core,
+            widget.id,
+            widget_opacity::Untouched::Foreign,
+            objects,
+            &mut Vec::new(),
+        )?;
     }
     Ok(if replaced {
         Redraw::Replaced
@@ -253,7 +263,10 @@ pub fn rewrite_button_slots(
             Name::from(b"Length"),
             Object::Integer(i64::try_from(content.content.len()).unwrap_or(i64::MAX)),
         );
-        if matches!(core.value(*id), Some(Object::Stream(old)) if old.dict == dict)
+        // The look under the wrapper that draws the widget's opacity is what
+        // the redraw reproduces; the wrapper itself is redrawn afterwards.
+        if matches!(core.value(*id), Some(Object::Stream(old))
+                if ap_opacity::opaque_look(core, old).map_or(old.dict == dict, |l| l.dict == dict))
             && stream_bytes_match(core, *id, &content.content)
         {
             continue;
