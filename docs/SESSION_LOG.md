@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2071st filing) — `Pass 992.0` SHIPPED, unreleased: read-only fast track became a profile plus two render speed-ups
+
+**Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub or backup state checked):**
+- `Pass 992.0`: commits `8b732ac59d7d21a9d1379e9654e5140c38a2364b` (branch-free white-backdrop flatten; its message overstates the gain, the second commit corrects it) and `f3f066272dc0f098194747e6b3da0ab3547b26a4` (new public `pdfcer_render::recycle_page_image`, one image kept per thread, up to 256 MiB, zeroed before reuse), base `8f4d570ec07880412e2258ef46693a99126ace3f`, branch p946, not pushed at filing time. `8f4d570ec` is a docs-only handoff commit already pushed (arena pull request 213, the `v0.209.0` pin request, sent on the operator's go-ahead 2026-12-31, open).
+- Outcome: the profile showed a read-only open has almost nothing to skip (0.12 to 0.62 ms for 1 to 50 pages, 17.9 ms at 2,000 pages; rendering is over 90% of open-and-show), so the lazy open was NOT built. Gains (medians of 21, page 779x1008, machine loaded by another build so under 1 ms is noise): page turn 12.0 to 13.0 down to 8.5 to 9.9 ms on text documents; same page again 10.4 to 12.3 down to 8.0 to 9.4; repeat 2x render about 26 down to 19 ms; first 2x 34.5 to 39.6 down to 32.7 to 36.0.
+- Pixel A/B, 443 files, 4,667 pages asked, 4,658 rendered, 0 differing images, 0 differing stdout, stderr or exit. Engineer at merge: `pdfcer-render` and `pdfcer-cli` tests 0 failed; clippy, rustfmt, rustdoc and CI audit gates rc 0 except `check-commits-filed.py` (pending this filing) and `check-fmt-excluded.py` (worktree only). Full workspace tests and fuzz not run. Detail in the Shipped entry.
+- Opened: `Pass 1026.0` (glyph mask rasterisation on a miss, NEXT UP), `1027.0` (lazy open, not scheduled), `1028.0` to `1031.0`; four accuracy-trading options recorded under `992.0`, not Passes.
+- Edited: `ROADMAP.md` (new head, Shipped entry, `992.0` bullet removed from Next up, follow-ups added), `FEATURES.md` (the Planned `992.0` row rewritten to the residue, no box changed), this log. Decisions: none (next free 249; Pass `1032.0`; question `(cr)`).
+
+**Still open for the operator:** `(cp)`, `(cq)`, the slow stress page (`Pass 1024.0`), the R64 guess option. **Held:** `979.0`, `980.0`.
+
+**Lesson:** a profile before the build overturned the Pass's premise; the brief asked the worker to report wrong premises and it returned five.
+
+**For next session:** push and read CI; `Pass 1026.0`; answer `(cp)` and `(cq)`. Next filing 2072nd.
+
 ## 2026-12-31 (2070th filing) — `v0.209.0` released
 
 **Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
