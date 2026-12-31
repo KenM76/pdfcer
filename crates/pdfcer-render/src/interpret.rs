@@ -144,6 +144,7 @@ mod oc;
 mod repeat;
 mod shading_record;
 mod soft_mask;
+mod stamped_glyph;
 mod stencil_paint;
 mod text_clip;
 mod tiling;
@@ -4498,11 +4499,15 @@ impl<'a> Interpreter<'a> {
         let (Some(program), Some(tobj)) = (program, self.text) else {
             return;
         };
+        if stamped_glyph::paint_stamped_glyph(self, font, program, (gid, tobj.tm), canvas) {
+            return;
+        }
         let Some(path) = font.data.outline(program, gid, &mut self.diag) else {
             return;
         };
-        let to_user = ts.glyph_to_user(tobj.tm, program.upem());
-        let Some((path, ctm)) = glyph_placement(path, to_user, &self.gs.current) else {
+        let gs = &self.gs.current;
+        let to_user = gs.text.glyph_to_user(tobj.tm, program.upem());
+        let Some((path, ctm)) = glyph_placement(path, to_user, gs) else {
             self.diag.tolerated += 1;
             return;
         };
@@ -4531,7 +4536,7 @@ impl<'a> Interpreter<'a> {
         let clip = self.gs.current.clip_ref();
         crate::profile::note_paint(
             clip.mask.is_some(),
-            paint_is_cullable(&path, ctm, self.gs.current.clip_bbox),
+            paint_is_cullable(path.bounds(), ctm, self.gs.current.clip_bbox),
         );
         // MEASUREMENT ABLATIONS — see `paint_path`. A glyph is one more
         // paint under the same mask, so it must honour the same switches
@@ -4570,11 +4575,7 @@ impl<'a> Interpreter<'a> {
         // See the note above `paint_nonseparable`: text takes the same
         // composite as a path, and forgetting it is a documented past defect
         // rather than a hypothetical one.
-        let ns_glyph = if skip_paint {
-            None
-        } else {
-            self.gs.current.nonseparable
-        };
+        let ns_glyph = self.gs.current.nonseparable.filter(|_| !skip_paint);
         if !skip_paint
             && ns_glyph.is_none()
             && self.gs.current.text.fills()
@@ -9387,7 +9388,7 @@ impl<'a> Interpreter<'a> {
         let clip = self.gs.current.clip_ref();
         crate::profile::note_paint(
             clip.mask.is_some(),
-            paint_is_cullable(&path, ctm, self.gs.current.clip_bbox),
+            paint_is_cullable(path.bounds(), ctm, self.gs.current.clip_bbox),
         );
         // MEASUREMENT ABLATIONS — both fold away without `profile`.
         // `clip-sample` keeps the mask built and drops only the
@@ -9636,11 +9637,11 @@ impl<'a> Interpreter<'a> {
 /// paints (2026-08-07) and a cull that skips one paint in seventy-five
 /// costs more in branches than it saves in fills. The counter exists so
 /// the next proposal starts from the number.
-fn paint_is_cullable(path: &Path, ctm: Transform, bbox: Option<(f32, f32, f32, f32)>) -> bool {
+fn paint_is_cullable(bounds: Rect, ctm: Transform, bbox: Option<(f32, f32, f32, f32)>) -> bool {
     let Some((l, t, r, b)) = bbox else {
         return false;
     };
-    let Some(pb) = path.bounds().transform(ctm) else {
+    let Some(pb) = bounds.transform(ctm) else {
         return false;
     };
     pb.right() < l || pb.left() > r || pb.bottom() < t || pb.top() > b

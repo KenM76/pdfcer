@@ -53,6 +53,18 @@ pub(super) fn note_placed_glyph(
     path: &Path,
     ctm: Transform,
 ) {
+    note_glyph_source(it, font);
+    if it.gs.current.text.clips()
+        && let Some(device) = path.clone().transform(ctm)
+    {
+        it.text_clip
+            .get_or_insert_with(PathBuilder::new)
+            .push_path(&device);
+    }
+}
+
+/// Count a placed glyph's source (R63).
+pub(super) fn note_glyph_source(it: &mut Interpreter<'_>, font: &LoadedFont) {
     // Both bundled and supplied substitutes have exact positions (from
     // `/Widths`); only the shapes differ, and an operator needs to
     // tell pdfcer's guess from their own supplied face.
@@ -60,12 +72,5 @@ pub(super) fn note_placed_glyph(
         GlyphSource::Bundled => it.diag.glyphs_substituted += 1,
         GlyphSource::Supplied => it.diag.glyphs_supplied += 1,
         GlyphSource::Embedded => {}
-    }
-    if it.gs.current.text.clips()
-        && let Some(device) = path.clone().transform(ctm)
-    {
-        it.text_clip
-            .get_or_insert_with(PathBuilder::new)
-            .push_path(&device);
     }
 }

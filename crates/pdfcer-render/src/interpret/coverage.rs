@@ -73,14 +73,7 @@ impl<'a> Interpreter<'a> {
         }
         let width = stroke.then(|| device_width(self.gs.current.line_width, ctm));
         let pad = width.unwrap_or(0.0) / 2.0 + 1.0;
-        let bounds = path.bounds().transform(ctm).and_then(|b| {
-            Rect::from_ltrb(
-                b.left() - pad,
-                b.top() - pad,
-                b.right() + pad,
-                b.bottom() + pad,
-            )
-        });
+        let bounds = padded_device(path.bounds(), ctm, pad);
         let cap = match width {
             Some(w) if !fill => Some(stroke_area(path, ctm, w)),
             Some(_) => None,
@@ -176,6 +169,31 @@ impl<'a> Interpreter<'a> {
             || (stroke && gs.stroke_alpha < 1.0);
         if blended { BLENDED_PAINT_WEIGHT } else { 1 }
     }
+}
+
+/// User-space `bounds` under `ctm`, grown by `pad` device pixels a side.
+fn padded_device(bounds: Rect, ctm: Transform, pad: f32) -> Option<Rect> {
+    bounds.transform(ctm).and_then(|b| {
+        Rect::from_ltrb(
+            b.left() - pad,
+            b.top() - pad,
+            b.right() + pad,
+            b.bottom() + pad,
+        )
+    })
+}
+
+/// [`Interpreter::path_coverage_spent`] for a fill-only paint with no clip mask
+/// in force, from the path's user-space `bounds` alone.
+pub(super) fn fill_bounds_coverage_spent(
+    it: &mut Interpreter<'_>,
+    bounds: Rect,
+    ctm: Transform,
+    canvas: &Canvas<'_>,
+) -> bool {
+    debug_assert!(it.gs.current.clip_ref().mask.is_none());
+    let bounds = padded_device(bounds, ctm, 1.0);
+    it.coverage_spent(bounds, None, (true, false), canvas)
 }
 
 /// The area to charge a fill that [`crate::cover_fill`] composites directly

@@ -185,7 +185,7 @@ impl Glyph<'_> {
 }
 
 /// Whether `mode` stamps a glyph shown under `gs`: plain fill, no soft mask.
-fn stamps(gs: &GraphicsState, mode: GlyphRaster) -> bool {
+pub(crate) fn stamps(gs: &GraphicsState, mode: GlyphRaster) -> bool {
     mode == GlyphRaster::Fast && !gs.text.strokes() && !gs.text.clips() && gs.soft_mask.is_none()
 }
 

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use skrifa::raw::ps::type1::Type1Font;
-use tiny_skia::Path;
+use tiny_skia::{Path, Point, Rect, Transform};
 
 use super::{FontProgram, ProgramError, counted_outline};
 use crate::font::FontData;
@@ -24,6 +24,13 @@ use crate::interpret::Diagnostics;
 /// Points kept per font program before the cache stops growing. Bounds
 /// what a hostile font can pin in memory (ARCHITECTURE §10).
 const MAX_CACHED_POINTS: usize = 1 << 18;
+
+/// Points [`FontData::placed_bounds`] keeps allocated between glyphs.
+const MAX_SCRATCH_POINTS: usize = 4096;
+
+thread_local! {
+    static PLACED: std::cell::RefCell<Vec<Point>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 
 /// The shared program bytes [`FontData`] wraps.
 pub(crate) type FontBytes = std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>;
@@ -89,5 +96,68 @@ impl FontData {
             }
         }
         path
+    }
+    /// The bounds `Path::transform(ts)` gives the cached outline of `gid`,
+    /// bit for bit, without building that path. `None` when the outline is
+    /// not cached, is empty, or does not survive the transform.
+    pub(crate) fn placed_bounds(&self, gid: u32, ts: Transform) -> Option<Rect> {
+        let cache = self.1.0.lock().ok()?;
+        let path = cache.paths.get(&gid)?.as_ref()?;
+        if ts.is_identity() {
+            return Some(path.bounds());
+        }
+        PLACED.with_borrow_mut(|points| {
+            points.clear();
+            points.extend_from_slice(path.points());
+            ts.map_points(points);
+            let bounds = Rect::from_points(points);
+            if points.capacity() > MAX_SCRATCH_POINTS {
+                *points = Vec::new();
+            }
+            bounds
+        })
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::font::FallbackKey;
+
+    fn bits(r: Rect) -> [u32; 4] {
+        [r.left(), r.top(), r.right(), r.bottom()].map(f32::to_bits)
+    }
+
+    #[test]
+    fn placed_bounds_are_the_transformed_outlines_bounds_bit_for_bit() {
+        let face = crate::font::bundled::faces()
+            .remove(&FallbackKey::Serif)
+            .unwrap();
+        let program = face.program().unwrap();
+        let transforms = [
+            Transform::identity(),
+            Transform::from_translate(301.37, -12.6),
+            Transform::from_scale(0.011, -0.011),
+            Transform::from_row(0.0117, 0.0031, -0.0029, 0.0123, 71.9, 640.33),
+            Transform::from_row(f32::NAN, 0.0, 0.0, 1.0, 0.0, 0.0),
+        ];
+        let mut outlined = 0;
+        for gid in 0..300 {
+            // Not drawn yet, so nothing to read the bounds from.
+            assert!(face.placed_bounds(gid, transforms[3]).is_none());
+            let outline = face.outline(&program, gid, &mut Diagnostics::default());
+            outlined += usize::from(outline.is_some());
+            for ts in transforms {
+                let want = outline.clone().and_then(|o| o.transform(ts));
+                let got = face.placed_bounds(gid, ts);
+                assert_eq!(
+                    got.map(bits),
+                    want.map(|p| bits(p.bounds())),
+                    "glyph {gid} under {ts:?}"
+                );
+            }
+        }
+        assert!(outlined > 100, "only {outlined} glyphs had outlines");
     }
 }
