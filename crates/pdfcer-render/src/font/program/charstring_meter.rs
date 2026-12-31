@@ -18,6 +18,8 @@
 
 use std::cell::Cell;
 
+mod fold;
+
 use skrifa::GlyphId;
 
 use super::{FontProgram, ProgramError};
@@ -134,7 +136,8 @@ impl<C: CharstringContext> CharstringContext for Metered<'_, C> {
 }
 
 /// [`CffFontRef::draw`] (unscaled, default coordinates) under
-/// [`MAX_GLYPH_CHARSTRING_BYTES`]. A CFF2 font, whose blend state
+/// [`MAX_GLYPH_CHARSTRING_BYTES`]. A glyph using an operator `read-fonts`
+/// lacks is drawn from [`fold::flatten`]. A CFF2 font, whose blend state
 /// `read-fonts` keeps private, is drawn unmetered.
 pub(crate) fn draw_cff(
     cff: &CffFontRef<'_>,
@@ -173,13 +176,19 @@ pub(crate) fn draw_cff(
         return Err(MeteredError::Budget);
     }
     let transform = cff.transform(subfont, None);
+    // `read-fonts` skips an operator it lacks, clearing the stack, so a
+    // glyph that uses one is drawn from its folded form instead.
+    let flat = fold::flatten(charstring, cff.global_subrs(), &subrs)
+        .ok()
+        .flatten();
     let mut nop = NopFilterSink::new(pen);
     let mut sink = TransformSink::new(&mut nop, transform);
-    let width = match cs::evaluate(&ctx, None, charstring, &mut sink) {
-        Ok(w) => w.map(|w| w + subfont.nominal_width()),
+    let width = match cs::evaluate(&ctx, None, flat.as_deref().unwrap_or(charstring), &mut sink) {
+        Ok(w) => w,
         Err(_) if ctx.over() => return Err(MeteredError::Budget),
         Err(e) => return Err(fail(e)),
     };
+    let width = width.map(|w| w + subfont.nominal_width());
     let width = width.or(subfont.default_width());
     Ok(width.map(|w| transform.transform_h_metric(w).to_f32().max(0.0)))
 }

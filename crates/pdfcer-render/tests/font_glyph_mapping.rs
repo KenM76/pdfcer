@@ -74,3 +74,11 @@ fn an_afii_glyph_name_reaches_a_truetype_through_its_unicode_cmap() {
 fn an_opentype_wrapped_cid_cff_maps_cids_through_its_charset() {
     assert_low_only("otf-cid-charset.pdf");
 }
+
+/// A Type 2 glyph that computes its coordinates with `sub`, `div`, `mul`,
+/// `abs`, `neg`, `sqrt`, `put`/`get`, `ifelse`, `roll`, `index` and the
+/// logic operators (Adobe TN5177 §4.4–4.6) draws, rather than nothing.
+#[test]
+fn a_cff_glyph_built_with_arithmetic_operators_draws() {
+    assert_low_only("cff-arith.pdf");
+}
