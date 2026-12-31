@@ -243,6 +243,24 @@ pub(crate) struct KnockoutTarget {
     pub(super) approximated: usize,
 }
 
+/// The group alpha `α_g` for a pixel only a destination-reading paint
+/// (`Canvas::pixmap_mut`) changed, which therefore has no `α_g` of its own.
+///
+/// It is the value whose union with the initial alpha `α_0` gives the pixel's
+/// accumulated alpha `α_n` (ISO 32000-2 §11.4.4, `α = Union(α_0, α_g)`). Over an opaque backdrop
+/// any `α_g > 0` composites back to the accumulated colour, and `1` needs no
+/// clamping in the backdrop removal, so that is the one taken there. The
+/// paint then layers as in a non-knockout group, which is what the
+/// `knockout_approximated` count already discloses, instead of vanishing.
+fn direct_write_alpha(initial: u8, accum: u8) -> f32 {
+    let (a0, an) = (f32::from(initial) / 255.0, f32::from(accum) / 255.0);
+    if a0 >= 1.0 {
+        1.0
+    } else {
+        ((an - a0) / (1.0 - a0)).clamp(0.0, 1.0)
+    }
+}
+
 impl KnockoutTarget {
     /// Build the state for a knockout group whose initial backdrop is
     /// `initial`.
@@ -477,6 +495,11 @@ impl KnockoutTarget {
             .zip(self.accum.pixels())
             .zip(out.pixels_mut());
         for (((&agn, &initial), &over), dst) in texels {
+            let agn = if agn <= 0.0 && self.approximated > 0 && over != initial {
+                direct_write_alpha(initial.alpha(), over.alpha())
+            } else {
+                agn
+            };
             if agn <= 0.0 {
                 continue;
             }

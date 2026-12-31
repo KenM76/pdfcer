@@ -90,3 +90,37 @@ fn alpha_set_inside_the_text_object_still_knocks_out() {
     assert!((120..=135).contains(&single), "single glyph {single}");
     assert_eq!(overlap, single);
 }
+
+/// Dark pixels of a Helvetica "1" drawn by `content` with `/G1` = `g1`.
+fn helvetica_ink(content: &str, g1: &str) -> usize {
+    let bytes = build(&[
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        &format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 80 120] /Contents 4 0 R \
+             /Resources << /Font << /F1 5 0 R >> /ExtGState << /G1 {g1} >> >> >>"
+        ),
+        &stream(content),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]);
+    let doc = Document::from_bytes(bytes).expect("fixture parses");
+    let p = page_tree::pages(&doc).expect("page tree").remove(0);
+    let r = render_page_with(&doc, &p, 1.0, &RenderOptions::default()).expect("render");
+    r.pixmap
+        .pixels()
+        .iter()
+        .filter(|px| px.demultiply().red() < 230)
+        .count()
+}
+
+/// An overprinted glyph (ISO 32000-2 §11.7.4.3) reads its backdrop back, so
+/// it cannot be given knockout semantics; set inside the text object, it
+/// still lands, exactly as when the same state is set before `BT`.
+#[test]
+fn an_overprint_set_inside_the_text_object_still_paints() {
+    let op = "<< /OPM 1 /op true >>";
+    let inside = helvetica_ink("0 0 0 0.4 k BT /G1 gs /F1 100 Tf 10 20 Td (1) Tj ET", op);
+    let before = helvetica_ink("0 0 0 0.4 k /G1 gs BT /F1 100 Tf 10 20 Td (1) Tj ET", op);
+    assert!(before > 500, "control drew {before} px");
+    assert_eq!(inside, before, "the overprinted glyph must still land");
+}
