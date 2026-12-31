@@ -49,13 +49,15 @@ impl<'c, 'a> Content<'c, 'a> {
     /// Split off the first window. A caller that must report a damaged
     /// stream itself primes its [`ContentChunks`] first; otherwise content
     /// damaged before its first operator draws nothing, as other readers
-    /// draw it, and the diagnostics returned say so.
-    pub(crate) fn first_window(self) -> Result<Split<'c, 'a>, Diagnostics> {
+    /// draw it (the caller reports it with [`Diagnostics::undrawable`]).
+    /// The error stays small: this runs once per nesting level of a form
+    /// chain, so a `Diagnostics` here would sit in every recursive frame.
+    pub(crate) fn first_window(self) -> Result<Split<'c, 'a>, ContentError> {
         match self {
             Self::Parsed(c) => Ok((Cow::Borrowed(c), None)),
             Self::Chunks(mut chunks) => match chunks.next_chunk() {
                 Ok(first) => Ok((Cow::Owned(first.unwrap_or_default()), Some(chunks))),
-                Err(e) => Err(Diagnostics::undrawable(&e)),
+                Err(e) => Err(e),
             },
         }
     }
