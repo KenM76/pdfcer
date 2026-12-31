@@ -124,11 +124,14 @@ pub(super) fn grid_for(
         3
     };
     let probe = grid.whole_domain(n, color_diag);
-    if probe.nodes.iter().any(Option::is_none) {
+    if let Some(k) = probe.nodes.iter().position(Option::is_none) {
         diag.ramps_incomplete += 1;
-        diag.note(
-            "type 1 shading /Function failed at one or more samples; those cells paint nothing",
-        );
+        let why = grid
+            .failure(&grid.node_point(n, k))
+            .unwrap_or_else(|| "no colour for the result".to_owned());
+        diag.note(&format!(
+            "type 1 shading /Function failed at one or more samples ({why}); those cells paint nothing"
+        ));
     }
     Some(Arc::new(grid))
 }
@@ -153,6 +156,16 @@ impl Sampler {
         self.bridges
             .to_rgb(&self.space, &comps, self.intent, diag)
             .map(|c| [c.r, c.g, c.b])
+    }
+
+    /// Why evaluation at `inputs` fails, or `None` when it succeeds.
+    fn failure(&self, inputs: &[f64]) -> Option<String> {
+        let fs = match &self.function {
+            ShadingFunction::Single(f) => std::slice::from_ref(f),
+            ShadingFunction::PerComponent(fs) => fs.as_slice(),
+        };
+        fs.iter()
+            .find_map(|f| f.eval(inputs).err().map(|e| e.to_string()))
     }
 
     /// [`pdfcer_function::function::PdfFunction::cost`] of one sample.
@@ -224,17 +237,26 @@ impl FunctionGrid {
     }
 
     /// An `n` x `n` lattice over the whole domain.
-    fn whole_domain(&self, n: usize, diag: &mut ColorDiagnostics) -> Lattice {
+    fn failure(&self, inputs: &[f64]) -> Option<String> {
+        self.sampler.failure(inputs)
+    }
+
+    /// Domain point of node `k` of the `n × n` whole-domain lattice.
+    fn node_point(&self, n: usize, k: usize) -> [f64; 2] {
         let [x0, x1, y0, y1] = self.domain;
         #[allow(clippy::cast_precision_loss)] // n is at most GRID
         let step = |lo: f32, hi: f32, i: usize| {
             f64::from(lo) + f64::from(hi - lo) * i as f64 / (n - 1) as f64
         };
+        [step(x0, x1, k % n), step(y0, y1, k / n)]
+    }
+
+    fn whole_domain(&self, n: usize, diag: &mut ColorDiagnostics) -> Lattice {
+        let [x0, x1, y0, y1] = self.domain;
         let mut nodes = Vec::with_capacity(n * n);
-        for j in 0..n {
-            for i in 0..n {
-                nodes.push(self.sampler.at((step(x0, x1, i), step(y0, y1, j)), diag));
-            }
+        for k in 0..n * n {
+            let [u, v] = self.node_point(n, k);
+            nodes.push(self.sampler.at((u, v), diag));
         }
         #[allow(clippy::cast_precision_loss)]
         let last = (n - 1) as f32;

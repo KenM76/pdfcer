@@ -187,3 +187,21 @@ fn a_type_1_shading_is_sampled_at_device_resolution() {
     assert!(near(px(393), [0, 0, 0]), "{:?}", px(393));
     assert_eq!(r.diagnostics.content_approximated, 0);
 }
+
+/// §7.10.5.1: an evaluation error is the function's failure at that point;
+/// the note names the error so a reader can tell a malformed program from a
+/// pdfcer execution cap.
+#[test]
+fn a_failing_function_note_says_why() {
+    // `1 x div` fails at domain x = 0 only.
+    let objects = vec![(6, function("{ pop 1 exch div dup dup }", "[0 1 0 1 0 1]"))];
+    let r = render(page(&shading("", "6 0 R"), "/Sh0 sh", objects));
+    let note = r
+        .diagnostics
+        .shading
+        .notes
+        .iter()
+        .find(|n| n.starts_with("type 1 shading /Function failed"))
+        .expect("the failure is noted");
+    assert!(note.contains("type 4 undefined result at div"), "{note}");
+}
