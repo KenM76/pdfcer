@@ -2553,8 +2553,8 @@ shifted toward the matte colour. The reason is in the image divergences below",
     }
     if d.xobject_depth_overflows > 0 {
         eprintln!(
-            "pdfcer: note: {} form XObject invocation(s) refused as too deeply nested or \
-cyclic; their content is missing from the raster",
+            "pdfcer: note: {} nested content stream(s) refused (past the thread's stack or the \
+memory budget, or cyclic; see the render notes); their content is missing from the raster",
             d.xobject_depth_overflows
         );
     }

@@ -227,7 +227,7 @@ fn disclose(n: usize, d: &pdfcer_render::Diagnostics) {
     }
     if d.xobject_depth_overflows > 0 {
         eprintln!(
-            "pdfcer: page {n}: note: {} form or soft-mask invocation(s) refused as too deeply nested or cyclic",
+            "pdfcer: page {n}: note: {} nested content stream(s) refused (past the stack or memory budget, or cyclic)",
             d.xobject_depth_overflows
         );
     }
