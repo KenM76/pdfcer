@@ -4,6 +4,24 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2070th filing) — `v0.209.0` released
+
+**Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Lightweight tag `v0.209.0` on `92a14605555cb2dbd15e4ddbc630353b80ba13dd` (the 2069th addendum); tag pushed; `origin/main` at that commit. Contains bump `7bf0457fd5b1eaed78bc56188d0a2516eff004b6`, the 2069th filing `081a035cc0bbb91515925ee1ba1e2a414821d425` and test-only fix `6f0ea01da72f75615318e13354dc1c0a84875779`.
+- CI: run 52952189362 on `081a035cc0bb` FAILED in "repository audits" on `bash tools/check-string-gaps.sh` (a test assertion string with a run of spaces in `crates/pdfcer-cli/tests/render_limits.rs`). Cause: the local pre-push gate list held only the Python gates from `ci.yml`, not its two shell gates. Fixed by `6f0ea01da72f` (marks the line string-gap-exempt). Run 52960815898 on `92a14605555c` succeeded.
+- Portable built at the bump commit, before `6f0ea01da72f`; that commit changes one test file, so the shipped binary is the tagged source. Fresh-folder smoke passed (`--version` 0.209.0; `render-page` of a `Pass 999.0` fontmap fixture; `render-limits`; the new flags present).
+- GitHub release `v0.209.0`: 8 assets, `gh-release.py` PASS; zip 37,500,054 bytes, sha256 prefix `674a1c26e2dd`; OCR add-ons reused from `v0.208.0`. OneDrive `pdfcer2` = 0.209.0 (held 0.207.0), `pdfcer1` = 0.208.0; next release writes `pdfcer1`.
+- `verify-release.py v0.209.0`: all ok except "working tree clean" (9 uncommitted paths, all under `.claude/agent-memory/`, never committed by rule).
+- GUI hand-off: replies for `G360` and `X195` (SHIPPED) in `pdfce_FeatureRequests\open\`; note `X198` in `pdfcer-gui\`.
+- Arena: no pin request sent for 0.209.0; the operator's fresh go-ahead is required; arena still measures 0.208.0.
+- Edited: `ROADMAP.md` (new Next up head; 2069th head relabelled superseded; new Shipped entry `v0.209.0` PUBLISHED; `v0.208.0` entry retitled), this log. `FEATURES.md`: no change. Decisions: none (next free 249; Pass `1026.0`; question `(cr)`).
+
+**Still open for the operator:** `(cp)`, `(cq)`, the slow stress page (`Pass 1024.0`), the R64 guess option. **Held:** `Pass 992.0`, then `979.0`, `980.0`.
+
+**Lesson (engineer-stated cause):** the pre-push gate list must come from `ci.yml` in full, shell gates included.
+
+**For next session:** answer `(cp)` and `(cq)`; arena pin on the operator's go-ahead; `992.0`. Next filing 2071st.
+
 ## 2026-12-31 (2069th filing) — `v0.209.0` release in progress: version bump `7bf0457fd5b1`
 
 **Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
