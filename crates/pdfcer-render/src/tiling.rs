@@ -247,7 +247,9 @@ pub(crate) fn downsample(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
     let mut sums = vec![[0u32; 5]; w * h];
     for (i, p) in src.pixels().iter().enumerate() {
         let (x, y) = (i % sw, i / sw);
-        let cell = &mut sums[(y * h / sh) * w + x * w / sw];
+        let Some(cell) = sums.get_mut((y * h / sh) * w + x * w / sw) else {
+            continue;
+        };
         for (acc, v) in cell
             .iter_mut()
             .zip([p.red(), p.green(), p.blue(), p.alpha()])
