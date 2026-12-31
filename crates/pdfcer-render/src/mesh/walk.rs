@@ -115,7 +115,7 @@ pub(crate) fn walk(
             }
         }
         MeshData::Patches(patches) => {
-            let (plan, coarse) = subdivisions(patches, to_device, mesh.max_triangles);
+            let (plan, coarse) = subdivisions(patches, to_device, mesh.limits.mesh_triangles());
             if coarse {
                 meter.coarsened();
             }

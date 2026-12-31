@@ -317,6 +317,11 @@ fn the_mesh_triangle_cap_is_the_operators() {
         RenderLimits::default().with_max_mesh_triangles(Some(1)),
     );
     assert!(inked(&one) < all / 4, "one triangle kept: {}", inked(&one));
+    assert!(
+        noted(&one, "max_mesh_triangles limit of 1"),
+        "{:?}",
+        one.diagnostics.shading
+    );
     assert_eq!(inked(&render(bytes, RenderLimits::off())), all);
 }
 

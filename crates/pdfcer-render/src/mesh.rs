@@ -606,8 +606,9 @@ pub struct Mesh {
     /// where that ink lives. Decided once, at parse — see
     /// [`MeshColorants`].
     pub colorants: MeshColorants,
-    /// The triangle cap a patch mesh is subdivided within.
-    pub(crate) max_triangles: usize,
+    /// The limits it was parsed under; a patch mesh is subdivided within
+    /// their triangle cap.
+    pub(crate) limits: crate::RenderLimits,
 }
 
 impl Mesh {
@@ -620,6 +621,20 @@ impl Mesh {
         }
         if let Some(rows) = self.rows_inferred {
             out.push(format!("type 5 mesh row count is not in the dictionary and was inferred from the stream length: {rows} row(s)"));
+        }
+        let cap = match self.data {
+            MeshData::Triangles(_) if self.shading_type == 4 => {
+                Some(("max_mesh_triangles", self.limits.mesh_triangles()))
+            }
+            MeshData::Patches(_) => Some(("max_mesh_records", self.limits.mesh_records())),
+            MeshData::Triangles(_) => None,
+        };
+        if let Some((name, n)) = cap
+            && self.records >= n
+        {
+            out.push(format!(
+                "mesh shading reached the {name} limit of {n}; any records after it were not drawn"
+            ));
         }
         if let Some(step) = self.decimated {
             out.push(format!("type 5 mesh lattice is past the vertex ceiling; every {step}th row and column (and the last) were drawn, so the whole lattice is shown coarser"));
@@ -1071,7 +1086,7 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
         rows_inferred,
         decimated,
         colorants,
-        max_triangles: params.limits.mesh_triangles(),
+        limits: params.limits,
     })
 }
 

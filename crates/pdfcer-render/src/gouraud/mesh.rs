@@ -39,7 +39,7 @@ pub(super) fn each_triangle(
             }
         }
         MeshData::Patches(patches) => {
-            let (plan, _) = walk::subdivisions(patches, to_device, mesh.max_triangles);
+            let (plan, _) = walk::subdivisions(patches, to_device, mesh.limits.mesh_triangles());
             let (mut grid_p, mut grid_s) = (Vec::new(), Vec::new());
             for (patch, &cells) in patches.iter().zip(&plan) {
                 let side = walk::grid(patch, to_device, cells, &mut grid_p, &mut grid_s);
