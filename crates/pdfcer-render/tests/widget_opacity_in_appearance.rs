@@ -192,6 +192,7 @@ fn back_to_one_is_the_original_and_twice_is_once() {
         let before = shown(&s);
         fade(&mut s, 0.5);
         let once = shown(&s);
+        assert!(max_diff(&once, &before) > 20, "{kind:?}: faded at all");
         fade(&mut s, 0.5);
         assert_eq!(shown(&s), once, "{kind:?}: twice is once");
         assert_eq!(fade(&mut s, 1.0), Some(OpacityAppearance::Drawn));
@@ -209,6 +210,7 @@ fn undo_and_redo_restore_the_drawn_fade() {
         let opaque = shown(&s);
         fade(&mut s, 0.5);
         let half = shown(&s);
+        assert!(max_diff(&half, &opaque) > 20, "{kind:?}: faded at all");
         s.history_mut().undo();
         assert_eq!(shown(&s), opaque, "{kind:?}: undo");
         s.history_mut().redo();
@@ -235,8 +237,10 @@ fn a_flatten_paints_the_fade() {
     for kind in KINDS {
         let mut s = session();
         add(&mut s, kind);
+        let opaque = shown(&s);
         fade(&mut s, 0.5);
         let got = shown(&s);
+        assert!(max_diff(&got, &opaque) > 20, "{kind:?}: faded at all");
         s.forms_mut().flatten_fields(None).unwrap();
         let off = max_diff(&got, &shown(&s));
         assert!(off <= 1, "{kind:?}: flatten off by {off}");
