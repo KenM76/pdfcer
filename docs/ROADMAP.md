@@ -124,7 +124,7 @@ wherever it appears.*
 - **Delivered:** render-side library (flatten, EMF); cli inherits; gui `[ ]`. **Open residue:** RGB group-space overprint over a partly covered backdrop is untested in flatten (`Pass 1023.0`).
 - **Cross-cutting:** `xc: none "render-only"`. **`FEATURES.md`:** folded into the conformance-batch row.
 
-### Pass 1005.0 — structure ratchet: bit decoding, dict readers and EMF notes leave three over-baseline files — SHIPPED, commit `2e2f86f31154`, 2026-12-31 (2068th filing; `pdfcer-render`, `pdfcer-cli`; no behaviour change; no decision)
+### Pass 1005.0 — structure ratchet: bit decoding, dict readers and EMF notes leave three over-baseline files — SHIPPED, commits `2e2f86f31154` and `b021f4a23ae2` (doc lines on two moved helpers), 2026-12-31 (2068th filing; `pdfcer-render`, `pdfcer-cli`; no behaviour change; no decision)
 
 - Moves code only, to keep three files under the structure baseline. No `FEATURES.md` row; `xc: none "no behaviour change"`.
 
