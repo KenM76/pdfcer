@@ -82,8 +82,9 @@ impl Diagnostics {
     /// as a stream that is not valid Flate data from its first byte
     /// (§7.4.4, §7.8.2).
     pub(crate) fn undrawable(e: &ContentError) -> Self {
-        let mut diag = Self::truncated(format!("ContentDamaged(nothing drawn: {e})").as_bytes());
+        let mut diag = Self::default();
         diag.tolerated += 1;
+        diag.note(format!("ContentDamaged(nothing drawn: {e})").as_bytes());
         diag
     }
 }

@@ -182,4 +182,6 @@ fn a_page_undecodable_from_its_first_byte_draws_blank_and_says_so() {
         p.diagnostics.sample_ops
     );
     assert!(p.diagnostics.tolerated > 0);
+    // Nothing was left out by a work limit.
+    assert_eq!(p.diagnostics.content_truncated, 0);
 }
