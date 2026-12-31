@@ -203,3 +203,28 @@ fn a_default_with_the_wrong_component_count_is_ignored() {
     let content = b"1 0 0 rg 0 0 100 100 re f";
     assert_eq!(strips(wrong, content), [RED; 3]);
 }
+
+/// A 250 x 2 image drawn 100 x 100: shrunk across, 50:1 tall. Its two rows
+/// stay point-sampled (§8.9.5.3, no `/Interpolate`) even though the shrunk
+/// axis is smoothed.
+#[test]
+fn a_wide_short_image_keeps_its_rows_hard_edged() {
+    let mut texels = vec![0u8; 250];
+    texels.extend([255u8; 250]);
+    let image = stream_object(
+        "/Type /XObject /Subtype /Image /Width 250 /Height 2 \
+         /BitsPerComponent 8 /ColorSpace /DeviceGray",
+        &texels,
+    );
+    let objects = [
+        catalog(""),
+        pages(),
+        page("/XObject << /I 5 0 R >>", ""),
+        (4, stream_object("", b"q 100 0 0 100 0 0 cm /I Do Q")),
+        (5, image),
+    ];
+    let (doc, page) = build_pdf(&objects);
+    let pm = render_page(&doc, &page, 1.0).unwrap().pixmap;
+    assert_eq!(pixel(&pm, 50, 46), (0, 0, 0));
+    assert_eq!(pixel(&pm, 50, 54), (255, 255, 255));
+}

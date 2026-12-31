@@ -7,7 +7,7 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use tiny_skia::Transform;
 
-use super::{Interpreter, MinifyFilter, RenderCancel};
+use super::{Interpreter, MagnifyFilter, MinifyFilter, RenderCancel};
 use crate::gstate::Rgb;
 use crate::image::over_budget::DecodeContext;
 use crate::image::{self, DecodedImage, ImageError, ImageOrigin};
@@ -122,7 +122,11 @@ impl Interpreter<'_> {
         if let Some(reduced) = decoded.notes.reduced_decode {
             self.diag.note_reduced(reduced);
         }
-        let decoded = self.reduced(decoded);
+        let interpolate = matches!(
+            dict.get(b"Interpolate").map(|o| self.doc.resolve(o)),
+            Some(Object::Boolean(true))
+        );
+        let decoded = self.reduced(decoded, interpolate);
         if let Some(key) = key
             && !self.cancel.is_some_and(RenderCancel::is_cancelled)
         {
@@ -139,7 +143,10 @@ impl Interpreter<'_> {
     /// on an axis, under [`MinifyFilter::AreaAverage`] outside a Type 3
     /// glyph and for every `type3_minified` glyph image. The same box filter
     /// both times, so at the device resolution the second finds nothing left.
-    fn reduced(&self, decoded: DecodedImage) -> DecodedImage {
+    /// Last, an image shrunk on one axis and magnified on the other has the
+    /// magnified axis's texels repeated (`crate::minify::repeats`), so the
+    /// bilinear filter its shrunk axis gets leaves that axis point-sampled.
+    fn reduced(&self, decoded: DecodedImage, interpolate: bool) -> DecodedImage {
         let cancelled = || self.cancel.is_some_and(RenderCancel::is_cancelled);
         let mut decoded = decoded;
         if let (Some(cap), Some(device)) = (self.policy.image_texel_dpi, self.policy.device_dpi)
@@ -158,7 +165,13 @@ impl Interpreter<'_> {
         if !page_image && !self.type3_minified(w, h) {
             return decoded;
         }
-        let factors = crate::minify::factors(w, h, self.gs.current.ctm);
-        crate::minify::reduce_decoded(decoded, factors, &cancelled)
+        let ctm = self.gs.current.ctm;
+        let decoded =
+            crate::minify::reduce_decoded(decoded, crate::minify::factors(w, h, ctm), &cancelled);
+        if interpolate || !matches!(self.policy.image_magnify, MagnifyFilter::PointSample) {
+            return decoded;
+        }
+        let (w, h) = (decoded.pixmap.width(), decoded.pixmap.height());
+        crate::minify::repeat_decoded(decoded, crate::minify::repeats(w, h, ctm))
     }
 }

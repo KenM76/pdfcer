@@ -154,14 +154,7 @@ pub(crate) fn reduce_decoded(
     if (fx, fy) == (1, 1) {
         return decoded;
     }
-    let mut targets: Vec<&mut Pixmap> = vec![&mut decoded.pixmap];
-    if let Some(ink) = decoded.ink.as_mut() {
-        targets.extend([&mut ink.cmy, &mut ink.k]);
-    }
-    if let Some(op) = decoded.overprint.as_mut() {
-        targets.extend([&mut op.tints.cmy, &mut op.tints.k]);
-        targets.extend(op.spots.iter_mut().map(|s| &mut s.tint));
-    }
+    let targets = planes(&mut decoded);
     let reduced: Option<Vec<Pixmap>> = targets
         .iter()
         .map(|p| box_reduce(p, fx, fy, cancelled))
@@ -172,6 +165,97 @@ pub(crate) fn reduce_decoded(
         }
     }
     decoded
+}
+
+/// Every pixmap of `decoded`: the sRGB texels, the authored CMYK tints and
+/// each spot plane, which every resampling step treats alike.
+fn planes(decoded: &mut DecodedImage) -> Vec<&mut Pixmap> {
+    let mut targets: Vec<&mut Pixmap> = vec![&mut decoded.pixmap];
+    if let Some(ink) = decoded.ink.as_mut() {
+        targets.extend([&mut ink.cmy, &mut ink.k]);
+    }
+    if let Some(op) = decoded.overprint.as_mut() {
+        targets.extend([&mut op.tints.cmy, &mut op.tints.k]);
+        targets.extend(op.spots.iter_mut().map(|s| &mut s.tint));
+    }
+    targets
+}
+
+/// The largest pixmap [`repeat_decoded`] builds; above it the image keeps
+/// its grid and that axis is smoothed.
+const MAX_REPEATED_PIXELS: u64 = 1 << 22;
+
+/// Repeat counts for an image drawn smaller than its texels on one axis
+/// and at least 2:1 larger on the other: `floor(device / texels)` on the
+/// magnified axis, `1` on the other, `(1, 1)` otherwise.
+///
+/// The minified axis is sampled bilinearly, and the filter cannot differ
+/// per axis. Repeating the magnified axis's texels first keeps that axis
+/// point-sampled ([`MagnifyFilter::PointSample`]) but for a one-pixel
+/// blend at each texel edge.
+///
+/// [`MagnifyFilter::PointSample`]: pdfcer_image_codec::sampling::MagnifyFilter::PointSample
+pub(crate) fn repeats(w: u32, h: u32, ctm: Transform) -> (u32, u32) {
+    let (dx, dy) = (ctm.sx.hypot(ctm.ky), ctm.kx.hypot(ctm.sy));
+    let k = |texels: u32, device: f32| {
+        let k = (device / texels as f32).floor();
+        // `k` is checked to lie in 2..=2^22 before the cast.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let k = if k.is_finite() && (2.0..=4_194_304.0).contains(&k) {
+            k as u32
+        } else {
+            1
+        };
+        k
+    };
+    let (rx, ry) = match (dx < w as f32, dy < h as f32) {
+        (false, true) => (k(w, dx), 1),
+        (true, false) => (1, k(h, dy)),
+        _ => (1, 1),
+    };
+    let size = u64::from(w) * u64::from(rx) * u64::from(h) * u64::from(ry);
+    if size > MAX_REPEATED_PIXELS {
+        (1, 1)
+    } else {
+        (rx, ry)
+    }
+}
+
+/// `decoded` with every pixmap's columns repeated `rx` times and rows `ry`
+/// times; unchanged if an allocation fails, so the routes stay aligned.
+pub(crate) fn repeat_decoded(mut decoded: DecodedImage, (rx, ry): (u32, u32)) -> DecodedImage {
+    if (rx, ry) == (1, 1) {
+        return decoded;
+    }
+    let targets = planes(&mut decoded);
+    let grown: Option<Vec<Pixmap>> = targets.iter().map(|p| repeat(p, rx, ry)).collect();
+    if let Some(grown) = grown {
+        for (dst, px) in targets.into_iter().zip(grown) {
+            *dst = px;
+        }
+    }
+    decoded
+}
+
+fn repeat(src: &Pixmap, rx: u32, ry: u32) -> Option<Pixmap> {
+    let mut out = Pixmap::new(src.width().checked_mul(rx)?, src.height().checked_mul(ry)?)?;
+    let stride = out.width() as usize * 4;
+    let rows = src.data().chunks_exact(src.width() as usize * 4);
+    for (row, band) in rows.zip(out.data_mut().chunks_exact_mut(stride * ry as usize)) {
+        let (first, rest) = band.split_at_mut(stride);
+        for (px, dst) in row
+            .chunks_exact(4)
+            .zip(first.chunks_exact_mut(4 * rx as usize))
+        {
+            for d in dst.chunks_exact_mut(4) {
+                d.copy_from_slice(px);
+            }
+        }
+        for d in rest.chunks_exact_mut(stride) {
+            d.copy_from_slice(first);
+        }
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -287,6 +371,42 @@ mod tests {
         assert_eq!(out.width(), 3);
         let reds: Vec<u8> = out.pixels().iter().map(|p| p.red()).collect();
         assert_eq!(reds, [0, 0, 100]);
+    }
+
+    #[test]
+    fn only_the_magnified_axis_of_a_mixed_image_is_repeated() {
+        // 1000 x 4 texels into 100 x 100: shrunk across, 25:1 tall.
+        assert_eq!(
+            repeats(1000, 4, Transform::from_scale(100.0, 100.0)),
+            (1, 25)
+        );
+        assert_eq!(
+            repeats(4, 1000, Transform::from_scale(100.0, 100.0)),
+            (25, 1)
+        );
+        // Magnified or shrunk on both axes: nothing to repeat.
+        assert_eq!(repeats(4, 4, Transform::from_scale(100.0, 100.0)), (1, 1));
+        assert_eq!(
+            repeats(1000, 1000, Transform::from_scale(100.0, 100.0)),
+            (1, 1)
+        );
+        // Under 2:1 tall, and past the pixel ceiling.
+        assert_eq!(
+            repeats(1000, 60, Transform::from_scale(100.0, 100.0)),
+            (1, 1)
+        );
+        assert_eq!(repeats(1000, 1, Transform::from_scale(100.0, 1e7)), (1, 1));
+    }
+
+    #[test]
+    fn repeat_copies_each_texel_into_a_block() {
+        let src = pixmap(2, 2, |x, y| if (x + y) % 2 == 0 { 0 } else { 255 });
+        let out = repeat(&src, 2, 3).unwrap();
+        assert_eq!((out.width(), out.height()), (4, 6));
+        let reds: Vec<u8> = out.pixels().iter().map(|p| p.red()).collect();
+        assert_eq!(&reds[..4], [0, 0, 255, 255]);
+        assert_eq!(&reds[8..12], [0, 0, 255, 255]);
+        assert_eq!(&reds[12..16], [255, 255, 0, 0]);
     }
 
     #[test]
