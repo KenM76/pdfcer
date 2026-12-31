@@ -143,7 +143,7 @@ fn a_saved_limit_is_used_and_shown() {
 
     let (ok, out, err) = run(&exe, &["render-limits", "set", "max_ps_steps", "20"]);
     assert!(ok, "{err}");
-    assert!(out.contains("max_ps_steps = 20    (this run: 20)"), "{out}");
+    assert!(out.contains("max_ps_steps = 20    (this run: 20)"), "{out}"); // string-gap-exempt: the report aligns its columns
     let (ok, err) = render(&exe, &pdf, &[]);
     assert!(ok, "{err}");
     assert!(
