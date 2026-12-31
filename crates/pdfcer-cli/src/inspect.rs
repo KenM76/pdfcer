@@ -260,6 +260,11 @@ pub(crate) fn disclose_load_anomalies(file: &Path, doc: &pdfcer_model::document:
                     "  stream_length_recovered object={object} -- its /Length was missing or unusable and the data extent was re-derived by scanning to `endstream`; there is no second reading to choose from"
                 );
             }
+            LoadAnomaly::StreamEolRecovered { object } => {
+                eprintln!(
+                    "  stream_eol_recovered object={object} -- its `stream` keyword ended in CR alone; the data was read from the byte after it because /Length ends there at `endstream`"
+                );
+            }
             LoadAnomaly::MissingEndobjRecovered { object } => {
                 eprintln!(
                     "  missing_endobj_recovered object={object} -- the definition had no `endobj` and was ended at the next object header"

@@ -199,6 +199,16 @@ pub enum LoadAnomaly {
         /// The object accepted without its terminator.
         object: ObjId,
     },
+    /// A stream's `stream` keyword ended in CR alone, which §7.3.8.1
+    /// forbids, and pdfcer read the data from the byte after the CR because
+    /// the stored `/Length` from there ends exactly at `endstream`.
+    ///
+    /// Same shape as [`Self::StreamLengthRecovered`]: one reading fits the
+    /// file, and the record says the file broke the rule.
+    StreamEolRecovered {
+        /// The object whose stream was read.
+        object: ObjId,
+    },
     /// One object could not be loaded at all, and the document was loaded
     /// **without it**.
     ///
@@ -279,6 +289,7 @@ impl LoadAnomaly {
             Self::DuplicateDictKey { object, .. } => *object,
             Self::StreamLengthRecovered { object }
             | Self::MissingEndobjRecovered { object }
+            | Self::StreamEolRecovered { object }
             | Self::ObjectUnreadable { object, .. }
             | Self::EncryptUndefined { object } => Some(*object),
             Self::SizeUnderReported { .. } | Self::XrefRenumbered { .. } => None,
@@ -292,6 +303,7 @@ impl LoadAnomaly {
             Self::DuplicateDictKey { .. } => "duplicate_dict_key",
             Self::StreamLengthRecovered { .. } => "stream_length_recovered",
             Self::MissingEndobjRecovered { .. } => "missing_endobj_recovered",
+            Self::StreamEolRecovered { .. } => "stream_eol_recovered",
             Self::ObjectUnreadable { .. } => "object_unreadable",
             Self::SizeUnderReported { .. } => "size_under_reported",
             Self::EncryptUndefined { .. } => "encrypt_undefined",
@@ -326,6 +338,8 @@ pub(crate) struct ParseRepairs {
     /// Definitions accepted with no `endobj` keyword
     /// ([`TerminatorPolicy::RecoverAtNextHeader`]).
     pub missing_endobj: usize,
+    /// Streams read after a `stream` keyword ended by CR alone (§7.3.8.1).
+    pub lone_cr_eols: usize,
 }
 
 /// The table and the body disagree about which object lives at `offset`.

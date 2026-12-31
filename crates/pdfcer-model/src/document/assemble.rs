@@ -464,6 +464,9 @@ fn push_repairs(anomalies: &mut Vec<LoadAnomaly>, id: ObjId, repairs: ParseRepai
     if repairs.missing_endobj > 0 {
         anomalies.push(LoadAnomaly::MissingEndobjRecovered { object: id });
     }
+    if repairs.lone_cr_eols > 0 {
+        anomalies.push(LoadAnomaly::StreamEolRecovered { object: id });
+    }
     anomalies.extend(
         repairs
             .duplicate_keys
@@ -541,6 +544,7 @@ pub(crate) fn parse_object_at(
             duplicate_keys: parser.duplicate_keys().to_vec(),
             stream_lengths: parser.stream_lengths_recovered(),
             missing_endobj: parser.missing_endobj_recovered(),
+            lone_cr_eols: parser.lone_cr_stream_eols(),
         },
     ))
 }
@@ -595,6 +599,7 @@ pub(super) fn member_at(
         duplicate_keys,
         stream_lengths: 0,
         missing_endobj: 0,
+        lone_cr_eols: 0,
     };
     Ok((value, repairs))
 }

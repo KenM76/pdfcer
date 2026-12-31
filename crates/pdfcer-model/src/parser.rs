@@ -30,10 +30,9 @@
 //!
 //! ## Stream framing rules enforced (§7.3.8.1)
 //!
-//! - The `stream` keyword shall be followed by CRLF or LF alone —
-//!   **CR alone is a hard error** (the spec's own NOTE 2 explains the
-//!   ambiguity it would create). The RAG calls this "the single
-//!   highest-value byte rule in the whole file-structure area."
+//! - The `stream` keyword shall be followed by CRLF or LF alone. CR alone
+//!   (NOTE 2's ambiguity) is accepted only where `/Length` from the byte
+//!   after it ends at `endstream`, and counted (`stream_eol.rs`).
 //! - Data is exactly `/Length` bytes from the byte after that EOL.
 //! - After the data: optional EOL, then `endstream`, then `endobj`.
 //!   Anything else is a `/Length` inconsistency (§7.3.8.2 "an error") —
@@ -64,6 +63,7 @@ use crate::span::ByteSpan;
 
 mod budget;
 mod dict_keys;
+mod stream_eol;
 mod stream_extent;
 
 pub(crate) use stream_extent::ParseMeter;
@@ -417,6 +417,8 @@ pub struct Parser<'a> {
     /// How many definitions this parser accepted without an `endobj`. Only
     /// ever non-zero under [`TerminatorPolicy::RecoverAtNextHeader`].
     missing_endobj_recovered: usize,
+    /// Streams whose `stream` keyword ended in CR alone; see `stream_eol.rs`.
+    lone_cr_eols: usize,
     /// Strictness for a dictionary that names one key twice (§7.3.7). Strict
     /// unless a caller opted in via [`Parser::with_duplicate_key_policy`].
     duplicate_key_policy: DuplicateKeyPolicy,
@@ -446,6 +448,7 @@ impl<'a> Parser<'a> {
             stream_lengths_recovered: 0,
             terminator_policy: TerminatorPolicy::Strict,
             missing_endobj_recovered: 0,
+            lone_cr_eols: 0,
             duplicate_key_policy: DuplicateKeyPolicy::Refuse,
             duplicate_keys: Vec::new(),
             meter: None,
@@ -922,23 +925,8 @@ impl<'a> Parser<'a> {
         stream_kw: &Token,
         resolve_length: LengthResolver<'_>,
     ) -> Result<Stream, ParseError> {
-        // The peek buffer must be empty here: `stream` was just
-        // consumed and stream *data* must not be lexed. (It is empty by
-        // construction — parse_value never leaves lookahead beyond the
-        // value it returned, and the `stream` token itself was taken
-        // with expect_any. debug_assert documents the reasoning.)
+        // Stream data must not be lexed, so nothing may be peeked here.
         debug_assert!(self.peeked.is_empty());
-
-        // §7.3.8.1: `stream` followed by CRLF or LF alone; CR alone is
-        // FORBIDDEN. Data begins at the byte after that EOL.
-        let after_kw = stream_kw.span.end();
-        let data_start = match (self.buf.get(after_kw), self.buf.get(after_kw + 1)) {
-            (Some(b'\r'), Some(b'\n')) => after_kw + 2,
-            (Some(b'\n'), _) => after_kw + 1,
-            _ => {
-                return Err(ParseError::new(after_kw, ParseErrorKind::BadStreamEol));
-            }
-        };
 
         // /Length: required, integer, non-negative; possibly indirect.
         // Under RecoverFromEndstream an unusable /Length is not fatal — it
@@ -950,6 +938,17 @@ impl<'a> Parser<'a> {
                 resolve_length(*id).and_then(|v| usize::try_from(v).ok())
             }
             _ => None,
+        };
+
+        // §7.3.8.1: `stream` followed by CRLF or LF; data begins after it.
+        let after_kw = stream_kw.span.end();
+        let data_start = match (self.buf.get(after_kw), self.buf.get(after_kw + 1)) {
+            (Some(b'\r'), Some(b'\n')) => after_kw + 2,
+            (Some(b'\n'), _) => after_kw + 1,
+            (Some(b'\r'), _) if self.lone_cr_fits(after_kw + 1, stored_length) => after_kw + 1,
+            _ => {
+                return Err(ParseError::new(after_kw, ParseErrorKind::BadStreamEol));
+            }
         };
         let length = match stored_length {
             Some(length) => length,
@@ -1248,12 +1247,30 @@ endobj
 
     #[test]
     fn stream_cr_alone_after_keyword_is_error() {
-        // §7.3.8.1: "and NOT by CR alone."
-        let buf: &[u8] = b"5 0 obj << /Length 4 >>\nstream\rabcd\nendstream endobj";
+        // §7.3.8.1: "and NOT by CR alone." `/Length` 3 from the byte after
+        // the CR does not end at `endstream`, so no reading fits.
+        let buf: &[u8] = b"5 0 obj << /Length 3 >>\nstream\rabcd\nendstream endobj";
         let e = Parser::at(buf, 0)
             .parse_indirect_object(&mut no_lengths)
             .unwrap_err();
         assert_eq!(e.kind, ParseErrorKind::BadStreamEol);
+        let missing = b"5 0 obj << >>\nstream\rabcd\nendstream endobj";
+        let e = Parser::at(missing, 0)
+            .parse_indirect_object(&mut no_lengths)
+            .unwrap_err();
+        assert_eq!(e.kind, ParseErrorKind::BadStreamEol);
+    }
+
+    #[test]
+    fn stream_cr_alone_is_read_where_length_ends_at_endstream() {
+        let buf: &[u8] = b"5 0 obj << /Length 4 >>\nstream\rabcd\rendstream endobj";
+        let mut p = Parser::at(buf, 0);
+        let io = p.parse_indirect_object(&mut no_lengths).unwrap();
+        let Object::Stream(s) = &io.value else {
+            panic!("not a stream");
+        };
+        assert_eq!(s.data_span.slice(buf).unwrap(), b"abcd");
+        assert_eq!(p.lone_cr_stream_eols(), 1);
     }
 
     #[test]

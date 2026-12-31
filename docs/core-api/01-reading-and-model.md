@@ -554,6 +554,7 @@ for a in doc.load_anomalies() {                      // 2. what was decided
     // LoadAnomaly::DuplicateDictKey { object, key, kept, discarded }
     // LoadAnomaly::StreamLengthRecovered { object }
     // LoadAnomaly::MissingEndobjRecovered { object }
+    // LoadAnomaly::StreamEolRecovered { object }
     // LoadAnomaly::XrefRenumbered { subsections }
 }
 // 3. the operator takes the other value — re-load, do not patch
@@ -569,6 +570,8 @@ now decided and recorded: a dictionary naming one key twice (§7.3.7), a stream
 whose `/Length` is absent or unusable (§7.3.8.2), and an object with no
 `endobj` (§7.3.10). Each was already recoverable — the last two by policies
 that existed and were reachable only from the cross-reference-recovery path.
+A `stream` keyword ended by CR alone (§7.3.8.1) is read from the byte after the
+CR only where `/Length` from there ends at `endstream` (`StreamEolRecovered`).
 A classic subsection headed `1 n` over object 0's free entry is read from 0
 when its objects carry the shifted numbers (§7.5.4, `XrefRenumbered`).
 

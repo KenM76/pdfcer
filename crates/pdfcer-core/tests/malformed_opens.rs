@@ -182,6 +182,33 @@ fn a_recovered_stream_length_is_recorded_even_with_no_alternative() {
     );
 }
 
+/// A `stream` keyword ended by CR alone (§7.3.8.1 NOTE 2 forbids it) is read
+/// from the byte after the CR when `/Length` from there ends at `endstream`,
+/// and the acceptance is recorded against the object.
+#[test]
+fn a_stream_keyword_ended_by_cr_alone_is_read_and_recorded() {
+    let doc = Document::from_bytes(build(&[
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R >>",
+        "<< /Length 16 >>\nstream\r0 0 100 100 re f\rendstream",
+    ]))
+    .unwrap();
+    let Some(Object::Stream(s)) = doc.get(ObjId::new(4, 0)).map(|o| &o.value) else {
+        panic!("object 4 is not a stream");
+    };
+    let data = pdfcer_model::writer::serialize::stream_data(s, doc.bytes());
+    assert_eq!(data, Some(&b"0 0 100 100 re f"[..]));
+    let anomalies = doc.load_anomalies();
+    assert!(
+        anomalies
+            .iter()
+            .any(|a| matches!(a, LoadAnomaly::StreamEolRecovered { object }
+                if *object == ObjId::new(4, 0))),
+        "{anomalies:?}"
+    );
+}
+
 /// A classic subsection headed `1 n` whose first entry is object 0's free
 /// entry, and whose objects carry the shifted numbers, is read from object 0
 /// (§7.5.4) — the page tree resolves — and the renumbering is recorded.
