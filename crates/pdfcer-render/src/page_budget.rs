@@ -67,8 +67,11 @@ pub const MESH_TRIANGLE_COST: u64 = 16;
 /// no cheaper drawing and stop at the ceiling itself. Measured: dropping
 /// anti-aliasing makes a wide curved stroke about 4.6 times cheaper but a
 /// rectangle fill no cheaper (its cost is compositing), so a fill-only page
-/// takes up to this many times as long as the ceiling alone allows.
-pub const REDUCED_COVERAGE_FACTOR: u64 = 2;
+/// takes up to this many times as long as the ceiling alone allows. Four
+/// lets a page of 20,000 full-page fills finish at 1008 x 1008 pixels;
+/// measured worst case of a fill-only page, release: 8.5 s at 1008 x 1008,
+/// 23 s at 3000 x 3000.
+pub const REDUCED_COVERAGE_FACTOR: u64 = 4;
 
 /// How [`PageBudget::cover_tiered`] lets a paint through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

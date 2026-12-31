@@ -114,6 +114,16 @@ fn fills_past_the_hard_ceiling_leave_the_rest_of_the_page_out() {
     );
 }
 
+/// A legitimate page of 20,001 full-page fills rendered 1008 pixels square
+/// paints its last fill: charged here as the same device area on this page.
+#[test]
+fn twenty_thousand_full_page_fills_at_1008_pixels_still_draw_the_last() {
+    let fills = (20_001 * 1008 * 1008_u64).div_ceil(SIDE * SIDE);
+    let p = render(page(fills, FULL_FILL));
+    assert_eq!(p.diagnostics.content_truncated, 0);
+    assert!(red_drawn(&p));
+}
+
 #[test]
 fn fills_under_the_ceiling_draw_everything() {
     let p = render(page(fills_to_ceiling() - 10, FULL_FILL));

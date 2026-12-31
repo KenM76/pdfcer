@@ -5633,7 +5633,7 @@ the page's work budget was spent (`pdfcer_render::page_budget`):
 and `MAX_PAGE_CONTENT` (512 MiB) of decoded content held at once by the
 streams on the stack. Depths 0 and 1 are free. It also counts each
 fill, stroke, glyph, `sh` or image skipped once the page has painted past
-`REDUCED_COVERAGE_FACTOR` (2) times its coverage ceiling: the device area
+`REDUCED_COVERAGE_FACTOR` (4) times its coverage ceiling: the device area
 each paint can reach, summed over the render, against `COVERAGE_PER_CANVAS`
 (256) canvases or `MIN_COVERAGE` (2^33 pixels), whichever is larger.
 Between the ceiling and that hard ceiling a fill, stroke, glyph, `sh` or
