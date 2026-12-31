@@ -135,6 +135,11 @@ fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usi
                     return Some(end);
                 }
             }
+            b"FlateDecode" => {
+                if let Some(end) = flate_end(buf, start).filter(|&e| ei_follows(buf, e)) {
+                    return Some(end);
+                }
+            }
             _ => {}
         }
     }
@@ -142,32 +147,78 @@ fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usi
     scan_for_ei(buf, start, true).or_else(|| scan_for_ei(buf, start, false))
 }
 
-/// The fallback scan (not spec-sourced, module docs): the first `EI`
-/// followed by white-space, a delimiter or the end. With `spaced` it must
-/// also follow white-space, and the offset of that white-space is returned.
-/// Without, `EI` may abut the data (a writer that left the delimiter out),
-/// but only when the bytes after it read as content rather than as more
-/// image data; the offset of `EI` itself is returned.
+/// The fallback scan (not spec-sourced, module docs): an `EI` followed by
+/// white-space, a delimiter or the end. With `spaced` it must also follow
+/// white-space, and the offset of that white-space is returned: the first
+/// such `EI` whose following bytes read as content, else the first of all,
+/// so an `EI` that binary data happens to spell (a CCITT row, say) is passed
+/// over when a real one follows. Without `spaced`, `EI` may abut the data (a
+/// writer that left the delimiter out), but only when the bytes after it read
+/// as content; the offset of `EI` itself is returned.
 fn scan_for_ei(buf: &[u8], start: usize, spaced: bool) -> Option<usize> {
     let ws = crate::lexer::is_whitespace;
-    (start + usize::from(spaced)..buf.len().saturating_sub(1)).find_map(|i| {
-        let rest = buf.get(i..)?;
+    let mut first = None;
+    for i in start + usize::from(spaced)..buf.len().saturating_sub(1) {
+        let Some(rest) = buf.get(i..) else { break };
         let ended = rest.starts_with(b"EI")
             && rest
                 .get(2)
                 .is_none_or(|&b| ws(b) || crate::lexer::is_delimiter(b));
-        if !ended {
-            return None;
+        if !ended || (spaced && !buf.get(i - 1).copied().is_some_and(ws)) {
+            continue;
+        }
+        let at = if spaced { i - 1 } else { i };
+        if reads_as_content(rest.get(2..).unwrap_or_default()) {
+            return Some(at);
         }
         if spaced {
-            return ws(*buf.get(i - 1)?).then_some(i - 1);
+            first.get_or_insert(at);
         }
-        let after = rest.get(2..rest.len().min(34)).unwrap_or_default();
-        after
-            .iter()
-            .all(|&b| ws(b) || b.is_ascii_graphic())
-            .then_some(i)
-    })
+    }
+    first
+}
+
+/// Whether the bytes after a candidate `EI` look like content rather than
+/// more image data: printable or white-space up to 32 bytes, stopping at a
+/// literal string's `(` (whose bytes may be binary) and after the next `ID`.
+fn reads_as_content(after: &[u8]) -> bool {
+    let window = after.get(..after.len().min(32)).unwrap_or_default();
+    let window = window.split(|&b| b == b'(').next().unwrap_or_default();
+    let stop = window
+        .windows(3)
+        .position(|t| t.starts_with(b"ID") && crate::lexer::is_whitespace(t[2]))
+        .map_or(window.len(), |p| p + 2);
+    window
+        .get(..stop)
+        .unwrap_or_default()
+        .iter()
+        .all(|&b| crate::lexer::is_whitespace(b) || b.is_ascii_graphic())
+}
+
+/// The end of `FlateDecode` data: just past the zlib stream, found by
+/// inflating it to its end and discarding the output (§8.9.7: without
+/// `/L`, a reader finds the end of filtered data by decoding it; issue
+/// #543). `None` when the data is not one complete zlib stream or would
+/// inflate past [`crate::filters::MAX_DECODED_LEN`]; the scan decides then.
+fn flate_end(buf: &[u8], start: usize) -> Option<usize> {
+    use flate2::{Decompress, FlushDecompress, Status};
+    let data = buf.get(start..)?;
+    let mut z = Decompress::new(true);
+    let mut sink = vec![0u8; 64 * 1024];
+    loop {
+        let consumed = usize::try_from(z.total_in()).ok()?;
+        let before = (z.total_in(), z.total_out());
+        let status = z
+            .decompress(data.get(consumed..)?, &mut sink, FlushDecompress::None)
+            .ok()?;
+        if status == Status::StreamEnd {
+            return start.checked_add(usize::try_from(z.total_in()).ok()?);
+        }
+        let stalled = (z.total_in(), z.total_out()) == before;
+        if stalled || z.total_out() > crate::filters::MAX_DECODED_LEN as u64 {
+            return None;
+        }
+    }
 }
 
 /// The data end the PDF 2.0 `/L` key declares (ISO 32000-2 §8.9.7: *"the
@@ -352,3 +403,6 @@ fn normalize_value(key: &Name, value: Object) -> Object {
         other => other,
     }
 }
+
+#[cfg(test)]
+mod tests;
