@@ -225,8 +225,8 @@ pub struct Annotation {
     /// name.
     pub line: Option<[(f64, f64); 2]>,
     /// `/InkList` — the strokes of an `/Ink` annotation (§12.5.6.13,
-    /// Table 182), one inner vector per stroke. `None` when absent or not
-    /// an array; a stroke that is not itself an array of numbers reads as
+    /// Table 182), one inner vector per stroke. `None` when absent, not an
+    /// array, or past [`crate::style::MAX_INK_POINTS`] points in all; a stroke that is not itself an array of numbers reads as
     /// empty rather than being skipped, so stroke indices stay aligned
     /// with the file's.
     ///

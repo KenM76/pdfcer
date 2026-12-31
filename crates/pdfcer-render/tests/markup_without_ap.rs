@@ -319,3 +319,29 @@ fn rd_insets_the_free_text_box() {
     );
     assert_eq!(pixel(&out, 200, 55), (255, 0, 0), "inside it");
 }
+
+/// An `/InkList` citing one stroke `cites` times, the stroke 1000 points.
+fn cited_ink(cites: usize) -> RenderedPage {
+    let annot = format!(
+        "<< /Type /Annot /Subtype /Ink /C [1 0 0] /Rect [40 40 260 260] /InkList [{}] >>",
+        "5 0 R ".repeat(cites)
+    );
+    let stroke = format!("[{}]", "50 50 250 250 ".repeat(500));
+    render(no_ap_pdf("4 0 R", &format!("{annot}|{stroke}"), 2))
+}
+
+/// ISO 32000-2 §12.5.6.13 sets no size; pdfcer reads at most
+/// `MAX_INK_POINTS` points, counted before any is copied, and says so.
+#[test]
+fn an_ink_list_past_the_point_limit_is_left_blank_with_a_note() {
+    let within = cited_ink(1000);
+    assert_eq!(drawn(&within, "Ink"), 1);
+    let past = cited_ink(1001);
+    assert_eq!(drawn(&past, "Ink"), 0);
+    assert_eq!(ink(&past), 0);
+    let notes = &past.diagnostics.annotation_notes;
+    assert!(
+        notes.iter().any(|n| n.contains("more than 1000000 points")),
+        "{notes:?}"
+    );
+}

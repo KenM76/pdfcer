@@ -78,8 +78,9 @@
 
 use crate::forms::MkColor;
 use pdfcer_annot::options::QuadPointOrder;
-pub use pdfcer_annot::style::{BorderDash, Color, Quad};
 #[doc(hidden)]
+use pdfcer_annot::style::ink_strokes;
+pub use pdfcer_annot::style::{BorderDash, Color, Quad};
 pub use pdfcer_annot::style::{mk_component, pairs_of, read_border_dash, read_numbers, tf_size_in};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, Object};
@@ -510,14 +511,11 @@ pub fn spec_from_dict<G: ObjectGraph + ?Sized>(
             })
         }
         b"Ink" => {
-            let Some(Object::Array(list)) = annot.get(b"InkList").map(|o| graph.resolve(o)) else {
+            let list = annot.get(b"InkList").map(|o| graph.resolve(o));
+            let Some(mut strokes) = list.and_then(|l| ink_strokes(l, graph)) else {
                 return Err(SpecReadError::BadGeometry { key: "InkList" });
             };
-            let strokes: Vec<Vec<(f64, f64)>> = list
-                .iter()
-                .map(|stroke| pairs_of(graph.resolve(stroke), graph))
-                .filter(|s| !s.is_empty())
-                .collect();
+            strokes.retain(|s| !s.is_empty());
             if strokes.is_empty() {
                 return Err(SpecReadError::BadGeometry { key: "InkList" });
             }

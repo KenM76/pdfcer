@@ -74,15 +74,9 @@ pub(super) fn model_annotation<G: ObjectGraph + ?Sized>(
             _ => None,
         }
     });
-    let ink_list = dict.get(b"InkList").and_then(|o| {
-        let strokes = graph.resolve(o).as_array()?;
-        Some(
-            strokes
-                .iter()
-                .map(|stroke| crate::style::pairs_of(graph.resolve(stroke), graph))
-                .collect::<Vec<_>>(),
-        )
-    });
+    let ink_list = dict
+        .get(b"InkList")
+        .and_then(|o| crate::style::ink_strokes(graph.resolve(o), graph));
 
     // §8.11.3.3 annotation /OC entry — an OCG or OCMD indirect reference. Only
     // the reference is modelled here; the render path resolves its default

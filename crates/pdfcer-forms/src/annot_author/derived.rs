@@ -18,6 +18,7 @@
 //!   ARR-A1); the callout is drawn by the restyle's own builder and noted.
 
 use super::{ColorEntry, MarkupSpec, Rect, TextAnnotSpec};
+use pdfcer_annot::style::{MAX_INK_POINTS, ink_strokes};
 use pdfcer_fonts::fontdata::{self, Std14};
 use pdfcer_fonts::vartext;
 use pdfcer_model::graph::ObjectGraph;
@@ -234,6 +235,14 @@ fn markup_spec<G: ObjectGraph + ?Sized>(
         return Err(NotDerived::new(
             "it is a measurement (a dimension intent or /PCMeasureKind)",
         ));
+    }
+    let ink = dict.get(b"InkList").map(|o| graph.resolve(o));
+    if subtype == "Ink"
+        && ink.is_some_and(|l| l.as_array().is_some() && ink_strokes(l, graph).is_none())
+    {
+        return Err(NotDerived::new(format!(
+            "its /InkList holds more than {MAX_INK_POINTS} points (pdfcer limit)"
+        )));
     }
     let closed = matches!(subtype, "Square" | "Circle" | "Polygon");
     let coloured = has_colour(graph, dict, b"C") || (closed && has_colour(graph, dict, b"IC"));

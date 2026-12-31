@@ -342,6 +342,35 @@ pub fn read_numbers<G: ObjectGraph + ?Sized>(graph: &G, annot: &Dict, key: &[u8]
     }
 }
 
+/// Most points an `/InkList` may hold across all its strokes; past it
+/// [`ink_strokes`] reads none. pdfcer policy: ISO 32000-2 §12.5.6.13 sets
+/// no limit, and one stroke array cited many times would otherwise be
+/// copied once per citation.
+pub const MAX_INK_POINTS: usize = 1_000_000;
+
+/// The strokes of an `/InkList` (ISO 32000-2 §12.5.6.13), each a point
+/// list, or `None` when `list` is not an array or its strokes hold more
+/// than [`MAX_INK_POINTS`] points in all. Counted before any is copied.
+pub fn ink_strokes<G: ObjectGraph + ?Sized>(
+    list: &Object,
+    graph: &G,
+) -> Option<Vec<Vec<(f64, f64)>>> {
+    let strokes = list.as_array()?;
+    let mut points = 0usize;
+    for stroke in strokes {
+        points += graph.resolve(stroke).as_array().map_or(0, |a| a.len() / 2);
+        if points > MAX_INK_POINTS {
+            return None;
+        }
+    }
+    Some(
+        strokes
+            .iter()
+            .map(|s| pairs_of(graph.resolve(s), graph))
+            .collect(),
+    )
+}
+
 /// Turn a flat `[x1 y1 x2 y2 …]` array object into coordinate pairs,
 /// dropping a trailing unpaired value.
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
