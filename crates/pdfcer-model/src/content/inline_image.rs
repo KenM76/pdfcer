@@ -186,7 +186,7 @@ fn reads_as_content(after: &[u8]) -> bool {
     let window = window.split(|&b| b == b'(').next().unwrap_or_default();
     let stop = window
         .windows(3)
-        .position(|t| t.starts_with(b"ID") && crate::lexer::is_whitespace(t[2]))
+        .position(|t| matches!(t, [b'I', b'D', w] if crate::lexer::is_whitespace(*w)))
         .map_or(window.len(), |p| p + 2);
     window
         .get(..stop)
