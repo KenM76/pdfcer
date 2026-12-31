@@ -108,3 +108,25 @@ fn stroked_text_with_a_sub_pixel_dash_paints_its_coverage() {
     let darkest = r.pixmap.pixels().iter().map(|p| p.red()).min().unwrap();
     assert!((110..=145).contains(&darkest), "{darkest}");
 }
+
+/// §8.4.3.6: a line far longer than the page under a fine dash is dashed
+/// where it shows, its phase counted from the subpath's start off the page.
+#[test]
+fn a_dash_too_long_to_dash_whole_keeps_its_phase_on_the_page() {
+    // 10^7 units of [4 4] is 1.25 million dashes. At x = 0 the line is
+    // 4999998 = 6 (mod 8) units along: 2 more off, then on from x = 2 to 6.
+    let r = page("0 g 20 w [4 4] 0 d -4999998 40 m 5000000 40 l S\n");
+    let red = |x: u32| r.pixmap.pixel(x, 40).unwrap().red();
+    assert_eq!(
+        [red(0), red(3), red(4), red(7), red(11)],
+        [255, 0, 0, 255, 0]
+    );
+}
+
+/// A dash too long to dash whole paints nothing where the stroke lies
+/// wholly off the page.
+#[test]
+fn a_dash_too_long_to_dash_whole_paints_nothing_off_the_page() {
+    let r = page("0 g 20 w [4 4] 0 d -4999998 400 m 5000000 400 l S\n");
+    assert!(r.pixmap.pixels().iter().all(|p| p.red() == 255));
+}

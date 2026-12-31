@@ -125,6 +125,7 @@ mod clip_rect;
 mod clip_under_mask;
 mod coverage;
 mod dash_coverage;
+mod dash_window;
 mod degenerate;
 mod device_colour;
 mod empty_path;
@@ -9369,9 +9370,7 @@ impl<'a> Interpreter<'a> {
             }
             _ => captured.unwrap_or(self.gs.current.ctm),
         };
-        self.current = None;
-        self.subpath_start = None;
-        self.needs_move = false;
+        (self.current, self.subpath_start, self.needs_move) = (None, None, false);
         let pending_clip = self.pending_clip.take();
 
         let Some(path) = builder.finish() else {
@@ -9389,7 +9388,8 @@ impl<'a> Interpreter<'a> {
             trace.push(traced::traced_path(&path, ctm, fill, stroke));
         }
 
-        let (path, stroke) = degenerate::strokable(path, stroke, self.gs.current.line_cap);
+        let keep = fill || pending_clip.is_some();
+        let (path, stroke) = dash_window::strokable(self, path, (stroke, keep), ctm, canvas);
         let paints = (fill_rule.filter(|_| fill), stroke);
         let repeat = repeat::begin(self, &path, ctm, paints, pending_clip.is_some(), canvas);
         // Charged before `clip` borrows the state; hidden content is not charged.
