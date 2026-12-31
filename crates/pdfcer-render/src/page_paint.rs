@@ -575,10 +575,29 @@ fn probe_ink_screen(x: u32, y: u32, width: u32, height: u32) -> InkProbe {
 /// Composite the page group over an opaque white backdrop, in place, so
 /// every pixel leaves fully opaque.
 pub(crate) fn flatten_page_group_over_white(pixmap: &mut Pixmap) {
-    // Branch-free so the loop vectorises: a fully covered pixel adds 0 and
-    // is rewritten with its own bytes. Saturating because a malformed
-    // premultiplied pixel (`stored > alpha`) must clamp, not wrap.
-    for px in pixmap.data_mut().as_chunks_mut::<4>().0 {
+    // Sixteen pixels at a time, in two passes the compiler turns into wide
+    // integer operations: the white each pixel still needs, spread to its
+    // three colour bytes with 255 in the alpha byte, then one saturating
+    // byte add. A per-pixel loop that does both at once stays scalar.
+    let (blocks, tail) = pixmap.data_mut().as_chunks_mut::<64>();
+    for block in blocks {
+        let mut add = [0u8; 64];
+        for (a, px) in add
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(block.as_chunks::<4>().0)
+        {
+            let white = !u32::from_le_bytes(*px) >> 24;
+            *a = (white | white << 8 | white << 16 | 0xFF00_0000).to_le_bytes();
+        }
+        for (byte, a) in block.iter_mut().zip(add) {
+            *byte = byte.saturating_add(a);
+        }
+    }
+    // Saturating because a malformed premultiplied pixel (`stored > alpha`)
+    // must clamp, not wrap.
+    for px in tail.as_chunks_mut::<4>().0 {
         let add = 255 - px[3];
         *px = [
             px[0].saturating_add(add),
@@ -624,5 +643,28 @@ mod tests {
         flatten_page_group_over_white(&mut pixmap);
         let want: Vec<u8> = cases.iter().flat_map(|c| over_white(*c)).collect();
         assert_eq!(pixmap.data(), want);
+    }
+
+    #[test]
+    fn flattening_over_white_treats_block_and_remainder_pixels_alike() {
+        // Widths either side of the sixteen-pixel block, so a pixel lands in
+        // the block loop at one width and in the remainder at another.
+        for width in 1..=50u32 {
+            let mut pixmap = Pixmap::new(width, 3).unwrap();
+            let mut seed = width;
+            for px in pixmap.data_mut().as_chunks_mut::<4>().0 {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                *px = seed.to_le_bytes();
+            }
+            let want: Vec<u8> = pixmap
+                .data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|px| over_white(*px))
+                .collect();
+            flatten_page_group_over_white(&mut pixmap);
+            assert_eq!(pixmap.data(), want, "width {width}");
+        }
     }
 }
