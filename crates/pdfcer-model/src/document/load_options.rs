@@ -261,6 +261,14 @@ pub enum LoadAnomaly {
         /// The object `/Encrypt` named.
         object: ObjId,
     },
+    /// A classic cross-reference subsection headed `1 n` whose first entry is
+    /// object 0's free entry (`0000000000 65535 f`) was read from object 0,
+    /// because the object at its first in-use offset carries the number that
+    /// shift predicts (§7.5.4). Other readers read such a section the same way.
+    XrefRenumbered {
+        /// How many subsections were read from 0.
+        subsections: usize,
+    },
 }
 
 impl LoadAnomaly {
@@ -273,7 +281,7 @@ impl LoadAnomaly {
             | Self::MissingEndobjRecovered { object }
             | Self::ObjectUnreadable { object, .. }
             | Self::EncryptUndefined { object } => Some(*object),
-            Self::SizeUnderReported { .. } => None,
+            Self::SizeUnderReported { .. } | Self::XrefRenumbered { .. } => None,
         }
     }
 
@@ -287,6 +295,7 @@ impl LoadAnomaly {
             Self::ObjectUnreadable { .. } => "object_unreadable",
             Self::SizeUnderReported { .. } => "size_under_reported",
             Self::EncryptUndefined { .. } => "encrypt_undefined",
+            Self::XrefRenumbered { .. } => "xref_renumbered",
         }
     }
 }

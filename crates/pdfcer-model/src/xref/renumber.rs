@@ -13,8 +13,14 @@ use crate::lexer::{Lexer, TokenKind};
 const OBJECT_ZERO: &[u8] = b"0000000000 65535 f";
 
 /// The object number the subsection at `entries` really starts at, given
-/// its header's `first` and `count`.
-pub(super) fn subsection_start(buf: &[u8], first: u32, entries: usize, count: usize) -> u32 {
+/// its header's `first` and `count`; a renumbering adds one to `shifted`.
+pub(super) fn start(
+    buf: &[u8],
+    first: u32,
+    entries: usize,
+    count: usize,
+    shifted: &mut usize,
+) -> u32 {
     if first != 1 || buf.get(entries..entries + OBJECT_ZERO.len()) != Some(OBJECT_ZERO) {
         return first;
     }
@@ -36,6 +42,7 @@ pub(super) fn subsection_start(buf: &[u8], first: u32, entries: usize, count: us
             _ => None,
         });
     if number == u32::try_from(k).ok() {
+        *shifted += 1;
         0
     } else {
         first
@@ -78,6 +85,7 @@ mod tests {
         assert_eq!(offset_of(&buf, 1), Some(9));
         assert!(offset_of(&buf, 3).is_none());
         assert_eq!(offset_of(&buf, 1), offset_of(&file(0), 1));
+        assert_eq!(load_xref_chain(&buf).unwrap().shifted_subsections, 1);
     }
 
     #[test]
@@ -88,5 +96,6 @@ mod tests {
         let at = buf.windows(7).position(|w| w == b"1 0 obj").unwrap();
         buf[at] = b'2';
         assert_eq!(offset_of(&buf, 2), Some(9));
+        assert_eq!(load_xref_chain(&buf).unwrap().shifted_subsections, 0);
     }
 }

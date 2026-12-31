@@ -209,6 +209,10 @@ impl Document {
                     loaded.apply_size_policy(options.size);
                     let hybrid = loaded.hybrid_partition();
                     let size_note = size_under_reported(&loaded);
+                    let renumber_note =
+                        (loaded.shifted_subsections > 0).then(|| LoadAnomaly::XrefRenumbered {
+                            subsections: loaded.shifted_subsections,
+                        });
                     let mut doc = Self::assemble(
                         buf,
                         header_version,
@@ -223,7 +227,8 @@ impl Document {
                         credential,
                         options,
                     )?;
-                    doc.anomalies.extend(size_note);
+                    doc.anomalies
+                        .extend(size_note.into_iter().chain(renumber_note));
                     Ok(doc)
                 }
                 // The strict path failed. Decision 013: attempt

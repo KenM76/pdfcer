@@ -428,21 +428,9 @@ pub struct LoadedXref {
     /// The physical form of the newest section — see [`SectionShape`].
     pub newest_shape: SectionShape,
     /// The highest object number the chain mentions **before** the
-    /// `/Size` filter runs.
-    ///
-    /// ## Why the unfiltered number has to be kept
-    ///
-    /// `/Size` is a hard reader-side filter (Table 15, §7.5.5), so a
-    /// file whose `/Size` under-reports loads with those entries
-    /// *invisible* — and a writer that allocates a "new" object number
-    /// from the filtered view will happily pick a number the file
-    /// already defines. The result is an update section whose entry
-    /// collides with a live one, which is the worst failure shape
-    /// available: a file that looks fine and resolves an object to the
-    /// wrong bytes.
-    ///
-    /// Found by the `writer_roundtrip` fuzz target on a corpus file
-    /// carrying `/Size 3` over six real entries.
+    /// `/Size` filter runs (Table 15, §7.5.5). A writer allocating new
+    /// numbers must start above it, or an under-reported `/Size` makes it
+    /// reuse a number the file already defines.
     pub highest_object_number: u32,
     /// How many entries the `/Size` filter ([`Self::hide_above_size`])
     /// removed; `0` until it runs.
@@ -491,6 +479,9 @@ pub struct LoadedXref {
     /// be a guess. [`crate::writer::WriteError::HybridFullRewrite`] keeps that
     /// case.
     pub hybrid_stream_unreadable: bool,
+    /// Classic subsections headed `1 n` over object 0's free entry, read from
+    /// object 0 instead (§7.5.4; see `LoadAnomaly::XrefRenumbered`).
+    pub shifted_subsections: usize,
 }
 
 /// Which objects a hybrid-reference file hides, and whether pdfcer could tell
@@ -547,6 +538,7 @@ pub fn load_xref_chain(buf: &[u8]) -> Result<LoadedXref, XrefError> {
     let mut next_offset = Some(first_offset);
     let mut hidden_objects: BTreeSet<u32> = BTreeSet::new();
     let mut hybrid_stream_unreadable = false;
+    let mut shifted_subsections = 0;
 
     while let Some(offset) = next_offset {
         if visited.contains(&offset) || visited.len() >= MAX_XREF_SECTIONS {
@@ -556,6 +548,7 @@ pub fn load_xref_chain(buf: &[u8]) -> Result<LoadedXref, XrefError> {
 
         let section = parse_section_at(buf, offset, table.entries.len())?;
         merge_first_wins(&mut table, section.entries);
+        shifted_subsections += section.shifted;
 
         // §7.5.8.4 hybrid-reference lookup: the `XRefStm` stream is
         // consulted BEFORE `/Prev`, and merged first-wins so it can
@@ -571,12 +564,8 @@ pub fn load_xref_chain(buf: &[u8]) -> Result<LoadedXref, XrefError> {
             visited.push(stm_offset);
             match parse_xref_stream_section(buf, stm_offset, table.entries.len()) {
                 Ok(hidden) => {
-                    // WHICH numbers this stream ESTABLISHED, not which it
-                    // mentioned. `merge_first_wins` is first-wins, so a number
-                    // a newer classic table already defined is not hidden even
-                    // though the stream names it — and the writer needs the
-                    // set that would be LOST if the stream were dropped, which
-                    // is exactly the set that was inserted here.
+                    // The numbers this stream ESTABLISHED (first-wins), i.e.
+                    // the set lost if the stream were dropped.
                     let before: Vec<u32> = hidden.entries.iter().map(|(n, _)| *n).collect();
                     let already: BTreeSet<u32> = before
                         .iter()
@@ -651,6 +640,7 @@ pub fn load_xref_chain(buf: &[u8]) -> Result<LoadedXref, XrefError> {
         newest_shape,
         hidden_objects,
         hybrid_stream_unreadable,
+        shifted_subsections,
     })
 }
 
@@ -730,6 +720,8 @@ struct Section {
     /// The section's physical form — carried up to [`LoadedXref`] for
     /// the newest section only, where the writer needs it (R33).
     shape: SectionShape,
+    /// Subsections read from 0 rather than their header's 1 (`renumber`).
+    shifted: usize,
 }
 
 /// Classify and parse one cross-reference section at `offset`
@@ -766,12 +758,12 @@ fn parse_section_at(
     // offsets, using the lexer only for the variable-width subsection
     // headers and the trailer.
     let mut cursor = first.span.end();
+    let mut shifted = 0;
     let mut entries: Vec<(u32, XrefEntry)> = Vec::new();
     let mut seen: HashSet<u32> = HashSet::new();
 
     loop {
-        // Peek the next token to decide: subsection header (integer),
-        // or `trailer`.
+        // Peek: a subsection header (integer) or `trailer`.
         let mut peek_lx = crate::lexer::Lexer::at(buf, cursor);
         let tok = match peek_lx.next_token() {
             Ok(Some(t)) => t,
@@ -809,6 +801,7 @@ fn parse_section_at(
                     entries,
                     trailer: dict,
                     shape: SectionShape::Classic { xref_stm },
+                    shifted,
                 });
             }
             crate::lexer::TokenKind::Integer(first_num) => {
@@ -839,10 +832,9 @@ fn parse_section_at(
                     ));
                 }
 
-                // Entries start after the single EOL (§7.5.4) following
-                // the count token.
+                // Entries start after the single EOL (§7.5.4) after the count.
                 let mut entry_pos = skip_one_eol(buf, count_tok.span.end());
-                let first_num = renumber::subsection_start(buf, first_num, entry_pos, count);
+                let first_num = renumber::start(buf, first_num, entry_pos, count, &mut shifted);
                 for k in 0..count {
                     let record = buf
                         .get(entry_pos..entry_pos + 20)
@@ -850,10 +842,8 @@ fn parse_section_at(
                     let span = ByteSpan::new(entry_pos, 20);
                     let entry = parse_entry(record)
                         .ok_or(XrefError::new(span.start, XrefErrorKind::BadEntry))?;
-                    // Object number = subsection first + index. A number
-                    // defined twice IN THE SAME SECTION is spec-invalid; the
-                    // first occurrence wins (`seen`: a set, so no quadratic
-                    // scan on a 300,000-entry section).
+                    // Object number = first + index; a number repeated in one
+                    // section is spec-invalid and its first occurrence wins.
                     let num = first_num.saturating_add(u32::try_from(k).unwrap_or(u32::MAX));
                     if seen.insert(num) {
                         entries.push((num, entry));
@@ -996,10 +986,8 @@ fn parse_xref_stream_section(
         }
     }
 
-    // Field widths beyond the third are not pdfcer's to reproduce (PDF
-    // 1.5's `/W` "always contains three integers"); the first three are
-    // what a re-emitted section needs. A shorter `/W` reads as
-    // zero-width trailing fields, which is exactly Table 17's rule.
+    // A re-emitted section needs the first three `/W` widths; a shorter
+    // `/W` reads as zero-width trailing fields (Table 17).
     let widths = [
         spec.fields.first().copied().unwrap_or(0),
         spec.fields.get(1).copied().unwrap_or(0),
@@ -1010,6 +998,7 @@ fn parse_xref_stream_section(
         entries,
         trailer: dict,
         shape: SectionShape::Stream { id: io.id, widths },
+        shifted: 0,
     })
 }
 

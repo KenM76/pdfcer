@@ -182,6 +182,34 @@ fn a_recovered_stream_length_is_recorded_even_with_no_alternative() {
     );
 }
 
+/// A classic subsection headed `1 n` whose first entry is object 0's free
+/// entry, and whose objects carry the shifted numbers, is read from object 0
+/// (§7.5.4) — the page tree resolves — and the renumbering is recorded.
+#[test]
+fn a_subsection_numbered_one_too_high_is_read_from_zero_and_recorded() {
+    let good = pdf_with_lengthless_stream();
+    let mut shifted = good.clone();
+    let at = shifted.windows(7).position(|w| w == b"xref\n0 ").unwrap();
+    shifted[at + 5] = b'1';
+    let doc = Document::from_bytes(shifted).unwrap();
+    assert!(doc.get(ObjId::new(3, 0)).is_some());
+    assert!(doc.get(ObjId::new(5, 0)).is_none());
+    let anomalies = doc.load_anomalies();
+    assert!(
+        anomalies
+            .iter()
+            .any(|a| *a == LoadAnomaly::XrefRenumbered { subsections: 1 }),
+        "{anomalies:?}"
+    );
+    let control = Document::from_bytes(good).unwrap();
+    assert!(
+        !control
+            .load_anomalies()
+            .iter()
+            .any(|a| matches!(a, LoadAnomaly::XrefRenumbered { .. }))
+    );
+}
+
 // ------------------------------------------ 3. intervention stays OPTIONAL
 
 /// A clean file records nothing — the control.
