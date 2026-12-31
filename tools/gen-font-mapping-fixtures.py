@@ -18,6 +18,10 @@ in the bottom half of the em (0-300), and HIGH, a box in the top half
 - cff-arith.pdf: Type1 over /FontFile3 /Type1C whose glyph A is LOW drawn
   with every coordinate computed by the Type 2 arithmetic, storage and
   conditional operators (Adobe TN5177 4.4-4.6). Shows "A".
+- symbolic-3-1-cmap.pdf: symbolic TrueType, /Encoding /Identity-H (not a
+  simple-font encoding), whose only cmap subtable is (3,1) keyed by the raw
+  codes 0x18 (LOW) and 0x19 (HIGH): no (3,0) or (1,0) for 9.6.6.4's
+  symbolic route. Shows code 0x18.
 
 Run: python tools/gen-font-mapping-fixtures.py (needs fontTools)
 """
@@ -97,11 +101,14 @@ def ttf_box(band) -> object:
     return pen.glyph()
 
 
-def named_ttf(low: int, high: int, names: bytes) -> bytes:
+def ttf_face(low: int, high: int, only_3_1: bool = False) -> bytes:
+    """LOW at `low` and HIGH at `high` in the Unicode cmap; no post names."""
     order = [".notdef", "g1", "g2"]
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap({low: "g1", high: "g2"})
+    if only_3_1:
+        fb.font["cmap"].tables = [t for t in fb.font["cmap"].tables if (t.platformID, t.platEncID) == (3, 1)]
     fb.setupGlyf({".notdef": TTGlyphPen(None).glyph(), "g1": ttf_box(LOW), "g2": ttf_box(HIGH)})
     fb.setupHorizontalMetrics({n: (1000, 0) for n in order})
     fb.setupHorizontalHeader(ascent=800, descent=0)
@@ -110,11 +117,25 @@ def named_ttf(low: int, high: int, names: bytes) -> bytes:
     fb.setupPost(keepGlyphNames=False)
     face = saved(fb)
     assert "post" in fb.font and fb.font["post"].formatType == 3.0
+    return face
+
+
+def named_ttf(low: int, high: int, names: bytes) -> bytes:
+    face = ttf_face(low, high)
     font = (b"<< /Type /Font /Subtype /TrueType /BaseFont /Synth /FirstChar 200 "
             b"/LastChar 201 /Widths [1000 1000] /FontDescriptor 6 0 R /Encoding "
             b"<< /Type /Encoding /BaseEncoding /WinAnsiEncoding "
             b"/Differences [200 " + names + b"] >> >>")
     return document(b"<C8>", font, descriptor(FLAGS["afii"], b"FontFile2"),
+                    stream(b"/Length1 %d " % len(face), face), [])
+
+
+def symbolic_unicode_cmap() -> bytes:
+    """Symbolic TrueType whose only cmap is (3,1), keyed by the raw codes."""
+    face = ttf_face(0x18, 0x19, only_3_1=True)
+    font = (b"<< /Type /Font /Subtype /TrueType /BaseFont /Synth /FirstChar 24 "
+            b"/LastChar 25 /Widths [1000 1000] /FontDescriptor 6 0 R /Encoding /Identity-H >>")
+    return document(b"<18>", font, descriptor(FLAGS["cid"], b"FontFile2"),
                     stream(b"/Length1 %d " % len(face), face), [])
 
 
@@ -229,7 +250,8 @@ def arith() -> bytes:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, build in (("afii-names", afii), ("ligature-names", ligatures),
-                        ("otf-cid-charset", otf_cid), ("cff-arith", arith)):
+                        ("otf-cid-charset", otf_cid), ("cff-arith", arith),
+                        ("symbolic-3-1-cmap", symbolic_unicode_cmap)):
         (OUT / f"{name}.pdf").write_bytes(build())
         print("wrote", name)
 

@@ -1310,6 +1310,8 @@ fn resolve_gids(
                 })
             })
             .or_else(|| program.glyph_for_builtin_code(code8))
+            // §9.6.6.4's closing "MAY supply a mapping" (see the method).
+            .or_else(|| builtin_first.then(|| program.glyph_for_code_in_unicode_cmap(code8)).flatten())
             // GID 0 IS `.notdef` — treat "resolved to notdef" the same
             // as "did not resolve" so the diagnostic is honest.
             .filter(|&g| g != 0 && g < num_glyphs);

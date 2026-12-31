@@ -89,3 +89,11 @@ fn an_opentype_wrapped_cid_cff_maps_cids_through_its_charset() {
 fn a_cff_glyph_built_with_arithmetic_operators_draws() {
     assert_low_only("cff-arith.pdf");
 }
+
+/// A symbolic TrueType whose only cmap is `(3, 1)`, keyed by the raw
+/// codes, maps its codes through that table (§9.6.6.4's closing "MAY
+/// supply a mapping") instead of drawing nothing.
+#[test]
+fn a_symbolic_truetype_with_only_a_unicode_cmap_maps_its_raw_codes() {
+    assert_low_only("symbolic-3-1-cmap.pdf");
+}

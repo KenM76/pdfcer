@@ -432,6 +432,27 @@ impl<'a> FontProgram<'a> {
         }
     }
 
+    /// Raw code → GID through the `(3, 1)` subtable, read at the code and
+    /// at `0xF000 | code`, for an sfnt with neither a `(3, 0)` nor a
+    /// `(1, 0)` subtable.
+    ///
+    /// §9.6.6.4 Branch B names only those two subtables; past them "a
+    /// conforming reader MAY supply a mapping of its choosing". Symbolic
+    /// subsets that carry only a Unicode cmap keyed by their own codes
+    /// occur in real files, and their codes reach no glyph any other way.
+    #[must_use]
+    pub fn glyph_for_code_in_unicode_cmap(&self, code: u8) -> Option<u32> {
+        let Self::Sfnt(font) = self else { return None };
+        if cmap_subtable(font, CMAP_MS_SYMBOL).is_some() || cmap_subtable(font, CMAP_MAC_ROMAN).is_some() {
+            return None;
+        }
+        let sub = cmap_subtable(font, CMAP_MS_UNICODE)?;
+        [0x0000, 0xF000]
+            .into_iter()
+            .find_map(|page: u32| sub.map_codepoint(page | u32::from(code)))
+            .map(GlyphId::to_u32)
+    }
+
     /// The built-in encoding's glyph NAME for a code, when the program
     /// carries names (bare CFF / Type 1).
     ///
