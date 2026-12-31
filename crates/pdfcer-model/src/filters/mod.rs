@@ -85,12 +85,14 @@ pub mod brotli;
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)] // test assertions
 mod cancel_tests;
 pub mod flate;
+mod indirect;
 pub mod lzw;
 pub mod predictor;
 mod rows;
 pub mod runlength;
 mod stream;
 
+pub use indirect::with_direct_filter_entries;
 pub use rows::RowReader;
 pub use stream::{MAX_DECODE_RATIO, ReadStatus, StreamDecoder};
 

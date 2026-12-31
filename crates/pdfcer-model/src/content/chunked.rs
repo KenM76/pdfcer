@@ -12,8 +12,11 @@
 //! read so far are held back to the next window, because a number, name or
 //! `EI` cut by the window edge looks complete.
 
+use std::borrow::Cow;
+
 use super::{ContentError, ContentStream, Syntax, tokenize_with};
-use crate::filters::{ReadStatus, StreamDecoder};
+use crate::filters::{ReadStatus, StreamDecoder, with_direct_filter_entries};
+use crate::graph::ObjectGraph;
 use crate::object::{Dict, ObjId, Object};
 use crate::page_tree::Page;
 use crate::view::DocumentView;
@@ -55,7 +58,7 @@ pub enum ChunkTruncation {
 /// ```
 #[derive(Debug)]
 pub struct ContentChunks<'a> {
-    sources: Vec<(&'a Dict, &'a [u8])>,
+    sources: Vec<(Cow<'a, Dict>, &'a [u8])>,
     next: usize,
     cur: Option<StreamDecoder<'a>>,
     started: bool,
@@ -85,7 +88,7 @@ impl<'a> ContentChunks<'a> {
             .iter()
             .map(|id| stream_of(view, *id))
             .collect::<Result<_, _>>()?;
-        Ok(Self::new(sources))
+        Ok(Self::resolved(sources))
     }
 
     /// A form XObject's own content, as [`ContentStream::from_form`] reads it.
@@ -94,7 +97,7 @@ impl<'a> ContentChunks<'a> {
     ///
     /// [`ContentError::NotAStream`] when `id` is absent or not a stream.
     pub fn from_form(view: &DocumentView<'a>, id: ObjId) -> Result<Self, ContentError> {
-        Ok(Self::new(vec![stream_of(view, id)?]))
+        Ok(Self::resolved(vec![stream_of(view, id)?]))
     }
 
     /// One stream given by its dictionary and encoded bytes.
@@ -103,7 +106,24 @@ impl<'a> ContentChunks<'a> {
         Self::new(vec![(dict, raw)])
     }
 
+    /// [`Self::from_stream`] for a stream of `graph`, whose `/Filter` and
+    /// `/DecodeParms` may be indirect references (§7.3.10); see
+    /// [`crate::filters::with_direct_filter_entries`].
+    #[must_use]
+    pub fn from_graph<G: ObjectGraph + ?Sized>(graph: &G, dict: &'a Dict, raw: &'a [u8]) -> Self {
+        Self::resolved(vec![(with_direct_filter_entries(graph, dict), raw)])
+    }
+
     fn new(sources: Vec<(&'a Dict, &'a [u8])>) -> Self {
+        Self::resolved(
+            sources
+                .into_iter()
+                .map(|(d, r)| (Cow::Borrowed(d), r))
+                .collect(),
+        )
+    }
+
+    fn resolved(sources: Vec<(Cow<'a, Dict>, &'a [u8])>) -> Self {
         Self {
             sources,
             next: 0,
@@ -325,7 +345,7 @@ impl<'a> ContentChunks<'a> {
 
     /// Start the next source; `false` (and ended) when there is none.
     fn open_next(&mut self) -> bool {
-        let Some(&(dict, raw)) = self.sources.get(self.next) else {
+        let Some((dict, raw)) = self.sources.get(self.next) else {
             self.ended = true;
             return false;
         };
@@ -345,14 +365,17 @@ impl<'a> ContentChunks<'a> {
     }
 }
 
-fn stream_of<'a>(view: &DocumentView<'a>, id: ObjId) -> Result<(&'a Dict, &'a [u8]), ContentError> {
+fn stream_of<'a>(
+    view: &DocumentView<'a>,
+    id: ObjId,
+) -> Result<(Cow<'a, Dict>, &'a [u8]), ContentError> {
     let Some(Object::Stream(stream)) = view.graph().value(id) else {
         return Err(ContentError::NotAStream);
     };
     let raw = view
         .slice(stream.data_span)
         .ok_or(ContentError::NotAStream)?;
-    Ok((&stream.dict, raw))
+    Ok((with_direct_filter_entries(view, &stream.dict), raw))
 }
 
 #[cfg(test)]

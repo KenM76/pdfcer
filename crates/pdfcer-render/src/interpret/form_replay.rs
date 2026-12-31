@@ -167,7 +167,8 @@ fn render(interp: &mut Interpreter<'_>, form: &FormUse<'_>, room: usize) -> Opti
         &mut clips,
         aa,
     );
-    let content = ContentChunks::from_stream(&form.stream.dict, form.raw).keep_damaged_prefix();
+    let content =
+        ContentChunks::from_graph(interp.doc, &form.stream.dict, form.raw).keep_damaged_prefix();
     let nested = run_nested(
         interp.doc,
         content.into(),

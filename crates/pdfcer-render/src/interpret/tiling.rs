@@ -379,7 +379,7 @@ impl TileJob<'_> {
         let doc = it.doc;
         let content = doc.stream_raw(self.stream).and_then(|raw| {
             let mut chunks =
-                ContentChunks::from_stream(&self.stream.dict, raw).keep_damaged_prefix();
+                ContentChunks::from_graph(doc, &self.stream.dict, raw).keep_damaged_prefix();
             chunks.prime().ok().map(|()| chunks)
         });
         let Some(content) = content else {

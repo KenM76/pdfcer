@@ -4446,7 +4446,7 @@ impl<'a> Interpreter<'a> {
             self.diag.type3_glyphs_missing += 1;
             return;
         };
-        let mut content = ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix();
+        let mut content = ContentChunks::from_graph(doc, &stream.dict, raw).keep_damaged_prefix();
         if let Err(e) = content.prime() {
             self.diag.type3_glyphs_missing += 1;
             self.diag.note(match e {
@@ -7939,7 +7939,7 @@ impl<'a> Interpreter<'a> {
             self.diag.tolerated += 1;
             return;
         };
-        let mut primed = ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix();
+        let mut primed = ContentChunks::from_graph(doc, &stream.dict, raw).keep_damaged_prefix();
         if let Err(e) = primed.prime() {
             // A form whose content stream needs an unimplemented filter
             // is content pdfcer cannot show — same honesty posture as an
@@ -7956,7 +7956,7 @@ impl<'a> Interpreter<'a> {
         let mut primed = Some(primed);
         let mut content = || {
             primed.take().unwrap_or_else(|| {
-                ContentChunks::from_stream(&stream.dict, raw).keep_damaged_prefix()
+                ContentChunks::from_graph(doc, &stream.dict, raw).keep_damaged_prefix()
             })
         };
 

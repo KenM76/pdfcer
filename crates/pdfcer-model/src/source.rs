@@ -123,7 +123,8 @@ pub trait ObjectSource: ObjectGraph {
     /// stream; [`SourceError::Filter`] when a filter fails.
     fn decoded_stream(&self, stream: &Stream) -> Result<Vec<u8>, SourceError> {
         let raw = self.stream_raw(stream).ok_or(SourceError::MissingData)?;
-        Ok(filters::decode_stream(&stream.dict, raw)?)
+        let dict = filters::with_direct_filter_entries(self, &stream.dict);
+        Ok(filters::decode_stream(&dict, raw)?)
     }
 
     /// A page's content streams, decoded and concatenated (§7.8.2).

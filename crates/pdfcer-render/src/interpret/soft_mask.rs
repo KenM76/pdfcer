@@ -135,7 +135,7 @@ impl Interpreter<'_> {
         };
         let g_dict = stream.dict.clone();
         let raw = doc.stream_raw(stream)?;
-        let mut content = ContentChunks::from_stream(&g_dict, raw).keep_damaged_prefix();
+        let mut content = ContentChunks::from_graph(doc, &g_dict, raw).keep_damaged_prefix();
         content.prime().ok()?;
         let resources = self.mask_resources(&g_dict);
         let cs = self.mask_group_cs(&g_dict, resources);
@@ -315,7 +315,7 @@ impl Interpreter<'_> {
         let Some(inner) = self.mask_group_state(g.dict, canvas) else {
             return Some(Vec::new());
         };
-        let mut content = ContentChunks::from_stream(g.dict, g.raw).keep_damaged_prefix();
+        let mut content = ContentChunks::from_graph(self.doc, g.dict, g.raw).keep_damaged_prefix();
         content.prime().ok()?;
         canvas.record_aside(|c| {
             let _ = self.run_mask_group(g, content, inner, c);

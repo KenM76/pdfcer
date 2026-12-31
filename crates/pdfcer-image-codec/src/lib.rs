@@ -410,6 +410,7 @@ pub fn decode_image_view_cancellable(
     options: DecodeOptions,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<CodedImage, ImageCodecError> {
+    let dict = &*filters::with_direct_filter_entries(doc, dict);
     let names = filters::filter_names(dict)?;
 
     let codec = chain_codec(&names, inline)?;

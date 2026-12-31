@@ -943,7 +943,8 @@ fn decoded_item(view: &DocumentView<'_>, item: &Object) -> Option<Vec<u8>> {
     let Object::Stream(stream) = view.resolve(item) else {
         return None;
     };
-    crate::filters::decode_stream(&stream.dict, view.slice(stream.data_span)?).ok()
+    let dict = crate::filters::with_direct_filter_entries(view, &stream.dict);
+    crate::filters::decode_stream(&dict, view.slice(stream.data_span)?).ok()
 }
 
 /// Whether `item` is a stream decoding to exactly `bytes`.
