@@ -158,6 +158,51 @@ fn a_cut_whose_copy_refuses_detaches_nothing() {
     );
 }
 
+/// A source whose permissions forbid modification refuses the cut before
+/// anything is copied or detached (ISO 32000-2 §7.6.4.2 Table 22, bit 4),
+/// so neither the source nor the document the clip was bound for changes.
+#[test]
+fn a_cut_from_a_source_that_forbids_modification_touches_neither_document() {
+    use pdfcer_core::edit::EncryptionSettings;
+    use pdfcer_model::crypto::PermissionBit;
+    use pdfcer_model::writer::SaveOptions;
+
+    let mut plain = session("hello.pdf");
+    let key = with_attachment(&mut plain);
+    let bytes = plain.to_full_bytes(&SaveOptions::identity()).unwrap().0;
+    let mut settings = EncryptionSettings::new(Vec::new(), b"ownerpw".to_vec());
+    settings.permissions = vec![PermissionBit::Print];
+    let locked = EditSession::new(Document::from_bytes(bytes).unwrap())
+        .output()
+        .set_encryption(&settings, &SaveOptions::identity())
+        .unwrap()
+        .0;
+    let mut source =
+        EditSession::new(Document::from_bytes_with_password(locked, None).expect("opens"));
+    let mut destination = session("hello.pdf");
+    let listed = |s: &EditSession| list_attachments(&s.graph()).len();
+    let (source_before, destination_before) = (listed(&source), listed(&destination));
+    assert_eq!(source_before, 1, "the attachment survived encryption");
+    let depth = source.history().undo_depth();
+
+    let cut = source.attachments_mut().cut_attachment(&key);
+    assert!(
+        matches!(cut, Err(EditError::DocumentEncrypted)),
+        "refused: {cut:?}"
+    );
+    if let Ok(clip) = &cut {
+        let _ = destination.attachments_mut().paste_attachment(clip);
+    }
+    assert_eq!(listed(&source), source_before, "the source keeps it");
+    assert_eq!(source.history().undo_depth(), depth, "nothing committed");
+    assert!(source.revision().dirty_set().is_empty(), "source untouched");
+    assert_eq!(listed(&destination), destination_before);
+    assert!(
+        destination.revision().dirty_set().is_empty(),
+        "destination untouched"
+    );
+}
+
 /// A shell can build a clip from a file the operator dropped on the window —
 /// which is the honest way to implement "attach this": it is a paste.
 #[test]
