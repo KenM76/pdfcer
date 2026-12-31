@@ -126,6 +126,7 @@ mod clip_under_mask;
 mod coverage;
 mod dash_coverage;
 mod degenerate;
+mod device_colour;
 mod empty_path;
 mod fill_stroke;
 mod font_select;
@@ -134,7 +135,6 @@ mod image_blend;
 mod image_decode;
 mod image_limit_notes;
 mod implicit_bt;
-mod device_colour;
 mod oc;
 mod repeat;
 mod shading_record;
@@ -5371,7 +5371,8 @@ impl<'a> Interpreter<'a> {
         let Some(hidden) = oc::property_hidden(self, &key) else {
             self.mc_stack.push(false);
             self.diag.tolerated += 1;
-            self.diag.note(b"BDC(/OC name not a classifiable /Properties entry)");
+            self.diag
+                .note(b"BDC(/OC name not a classifiable /Properties entry)");
             return;
         };
         self.mc_stack.push(hidden);
