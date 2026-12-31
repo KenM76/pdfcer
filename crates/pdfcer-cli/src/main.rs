@@ -543,6 +543,7 @@ mod inspect_prepress;
 use coverage_warning_cmd::*;
 use inspect_ink::*;
 use inspect_overprint::*;
+mod render_limits;
 mod text_locate_cmd;
 mod threads;
 use text_locate_cmd::*;

@@ -28,14 +28,13 @@ pub(crate) fn run() -> ExitCode {
             return ExitCode::from(3);
         }
     }
-
     let _ = CLI_LOAD_OPTIONS.set(cli.on_malformed.to_load_options());
+    crate::render_limits::install(cli.render_limits);
     crate::locked_notice::set_policy(cli.allow_rc4_append, cli.refuse_unencrypted_attachment);
     crate::threads::set(cli.threads);
     if let Err(code) = crate::settings::install(cli.settings.as_deref(), cli.no_settings) {
         return ExitCode::from(code);
     }
-
     let code = match cli.command {
         Command::Inspect {
             file,
@@ -4925,6 +4924,7 @@ pub(crate) fn run() -> ExitCode {
                 exit::EDIT_REFUSED
             }
         },
+        Command::RenderLimits(a) => crate::render_limits::run(a),
         Command::ScalePages(a) => cmd_scale_pages(
             &a.input,
             &a.pages,

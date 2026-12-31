@@ -152,31 +152,20 @@ impl Settings {
             },
             "max_cmyk_buffer_bytes" => match parse_byte_size(value) {
                 Ok(parsed) => self.max_cmyk_buffer_bytes = parsed,
-                Err(_) => notes.push(SettingNote::BadValue {
-                    key: key.to_owned(),
-                    value: value.to_owned(),
-                    line,
-                    using: "default".to_owned(),
-                }),
+                Err(_) => notes.push(bad_value(key, value, line, "default")),
             },
             "max_image_memory" => match parse_image_memory(value) {
                 Ok(parsed) => self.max_image_memory = parsed,
-                Err(_) => notes.push(SettingNote::BadValue {
-                    key: key.to_owned(),
-                    value: value.to_owned(),
-                    line,
-                    using: "auto".to_owned(),
-                }),
+                Err(_) => notes.push(bad_value(key, value, line, "auto")),
             },
             "max_image_pixels" => match parse_pixel_cap(value) {
                 Ok(parsed) => self.max_image_pixels = parsed,
-                Err(_) => notes.push(SettingNote::BadValue {
-                    key: key.to_owned(),
-                    value: value.to_owned(),
-                    line,
-                    using: "off".to_owned(),
-                }),
+                Err(_) => notes.push(bad_value(key, value, line, "off")),
             },
+            "render_limits" => notes.extend(self.render_limits.apply(key, value, line)),
+            key if RenderLimitSettings::owns(key) => {
+                notes.extend(self.render_limits.apply(key, value, line));
+            }
             // Unvalidated on purpose — see the field docs.
             "theme" => self.theme = value.to_owned(),
             "parallel_epsilon_degrees" => match value.parse::<f64>() {
@@ -485,5 +474,15 @@ impl Settings {
                 line,
             }),
         }
+    }
+}
+
+/// The note for a value `key` could not take; `using` is what applies instead.
+fn bad_value(key: &str, value: &str, line: usize, using: &str) -> SettingNote {
+    SettingNote::BadValue {
+        key: key.to_owned(),
+        value: value.to_owned(),
+        line,
+        using: using.to_owned(),
     }
 }

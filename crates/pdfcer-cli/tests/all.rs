@@ -156,6 +156,7 @@ mod reflow;
 mod refusal_names_a_font;
 mod region_ops;
 mod remove_metadata_cli;
+mod render_limits;
 mod render_need_appearances;
 mod render_notes;
 mod render_page;

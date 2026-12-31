@@ -130,6 +130,11 @@
 pub use pdfcer_annot::options::{MissingAppearanceState, QuadPointOrder};
 mod host_dir;
 mod image_limits;
+mod render_limits;
+pub use render_limits::{
+    LimitSetting, LimitSettingError, RENDER_LIMIT_KEYS, RenderLimitSettings, format_limit_setting,
+    parse_limit_setting,
+};
 /// Named render-setting bundles for the PDF subset standards
 /// (PDF/X, PDF/A, PDF/UA) - each value carrying its own evidence tier.
 pub mod presets;
@@ -468,6 +473,9 @@ pub struct Settings {
     /// is refused, whatever memory allows. `None` (written `off`, the
     /// default) means memory alone decides.
     pub max_image_pixels: Option<u64>,
+    /// The render limits and their off switch (decision 246); a shell
+    /// turns them into `pdfcer_render::RenderLimits`.
+    pub render_limits: RenderLimitSettings,
     /// Which visual theme the GUI uses, as an opaque token.
     ///
     /// # A `String`, deliberately, and core does not validate it
@@ -645,6 +653,7 @@ impl Default for Settings {
             max_cmyk_buffer_bytes: None,
             max_image_memory: None,
             max_image_pixels: None,
+            render_limits: RenderLimitSettings::default(),
             // The shell's default preset name, as a literal rather than
             // an import, for the layering reason on the field. The GUI's
             // `theme::Preset::default().key()` must agree, and
@@ -1087,6 +1096,14 @@ mod tests {
             // NOT the defaults (`auto`, `off`).
             max_image_memory: Some(3 << 30),
             max_image_pixels: Some(50_000_000),
+            render_limits: {
+                let mut r = RenderLimitSettings::default();
+                r.off = true;
+                r.set("max_ps_steps", LimitSetting::At(7));
+                r.set("max_page_content", LimitSetting::At(1 << 30));
+                r.set("max_coverage", LimitSetting::Unlimited);
+                r
+            },
             // A token core does NOT know, on purpose: this pins that the
             // round trip preserves whatever the shell wrote rather than
             // normalising it to something core recognises — which is the

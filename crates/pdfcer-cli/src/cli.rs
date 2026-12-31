@@ -148,6 +148,9 @@ pub(crate) struct Cli {
     /// refused and nothing is written. Existing attachments stay encrypted.
     #[arg(long, global = true)]
     pub(crate) refuse_unencrypted_attachment: bool,
+
+    #[command(flatten)]
+    pub(crate) render_limits: crate::render_limits::RenderLimitFlags,
 }
 
 /// The password supplied by `--open-password` / `--open-password-file`,
@@ -1227,6 +1230,10 @@ pub(crate) enum Command {
     /// List the existing measurement scales whose factor equals `--factor`
     /// (read-only), for `scale-pages --shared-measure reuse=N`.
     MatchingMeasures(crate::scale_measure_cmd::MatchingMeasuresArgs),
+
+    /// Show the render limits, or save one to the settings file. A limit
+    /// caps the work one page may take; each is also a --max-* flag.
+    RenderLimits(crate::render_limits::RenderLimitsArgs),
 
     /// Set or remove document information entries (§14.3.3), keeping the
     /// XMP metadata packet in step.

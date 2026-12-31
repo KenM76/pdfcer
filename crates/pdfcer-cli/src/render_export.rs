@@ -235,9 +235,9 @@ pub(crate) fn resolve_render_options(
         None => settings.max_cmyk_buffer_bytes,
     };
     let decode_limits = crate::image_limits::resolve(verb, &settings, image_limits)?;
-
     let mut render_options = pdfcer_render::RenderOptions::default()
         .with_decode_limits(decode_limits)
+        .with_render_limits(crate::render_limits::resolve(&settings))
         .with_annotations(annotations)
         .with_cmyk_intent(settings.cmyk_intent)
         // The subtractive compositing ceiling. Not a spec ambiguity and not
@@ -2278,6 +2278,7 @@ pub(crate) fn report_diagnostics(
 ) {
     crate::viewer_preview::report_separation_preview(d);
     crate::image_limits::report_refusals(d);
+    crate::render_limits::report(d);
     if !d.substituted_fonts.is_empty() {
         eprintln!(
             "pdfcer: note: {} glyph(s) drawn with bundled substitute faces, not the \

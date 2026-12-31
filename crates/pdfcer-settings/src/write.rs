@@ -24,7 +24,6 @@ impl Settings {
              # program files, and everything in this folder is yours, not the\n\
              # program's.\n\n",
         );
-
         out.push_str(
             "# What to do when a page operation splits a preseparated page set —\n\
              # a print-ready file where one logical page is several page objects,\n\
@@ -155,6 +154,7 @@ impl Settings {
             "max_image_pixels = {}\n",
             format_pixel_cap(self.max_image_pixels)
         );
+        self.render_limits.write(&mut out);
 
         out.push_str(
             "# How far apart two glyphs must be, as a multiple of the font size,\n\
