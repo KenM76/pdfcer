@@ -49,7 +49,9 @@ impl Inked {
             let (x0, x1) = (at(r.left()) * 4, at(r.right()) * 4);
             let data = pixmap.data_mut();
             for y in at(r.top())..at(r.bottom()) {
-                data[y * stride + x0..y * stride + x1].fill(0);
+                if let Some(span) = data.get_mut(y * stride + x0..y * stride + x1) {
+                    span.fill(0);
+                }
             }
         }
         SPARE.with(|s| {

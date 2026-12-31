@@ -210,7 +210,7 @@ impl Document {
                     let hybrid = loaded.hybrid_partition();
                     let size_note = size_under_reported(&loaded);
                     let renumber_note =
-                        (loaded.shifted_subsections > 0).then(|| LoadAnomaly::XrefRenumbered {
+                        (loaded.shifted_subsections > 0).then_some(LoadAnomaly::XrefRenumbered {
                             subsections: loaded.shifted_subsections,
                         });
                     let mut doc = Self::assemble(

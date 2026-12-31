@@ -50,7 +50,7 @@ pub(super) fn start(
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)] // a panic fails the test
 mod tests {
     use crate::xref::{XrefEntry, load_xref_chain};
 

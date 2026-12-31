@@ -223,9 +223,7 @@ fn a_subsection_numbered_one_too_high_is_read_from_zero_and_recorded() {
     assert!(doc.get(ObjId::new(5, 0)).is_none());
     let anomalies = doc.load_anomalies();
     assert!(
-        anomalies
-            .iter()
-            .any(|a| *a == LoadAnomaly::XrefRenumbered { subsections: 1 }),
+        anomalies.contains(&LoadAnomaly::XrefRenumbered { subsections: 1 }),
         "{anomalies:?}"
     );
     let control = Document::from_bytes(good).unwrap();

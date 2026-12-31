@@ -99,19 +99,16 @@ pub(super) fn painted_extent(
         return None;
     }
     let px = group.pixels();
-    let row = |y: usize| &px[y * w + x0..y * w + x1];
+    let row = |y: usize| px.get(y * w + x0..y * w + x1).unwrap_or(&[]);
     // Premultiplied, so a pixel with zero alpha is four zero bytes, and a
     // row is blank exactly when its bytes OR to zero; folded in blocks so
     // the scan vectorises.
     let data = group.data();
     let inked = |y: usize| {
-        let bytes = &data[(y * w + x0) * 4..(y * w + x1) * 4];
-        let blocks = bytes.chunks_exact(64);
-        let rest = blocks.remainder().iter().fold(0, |a, &b| a | b);
-        rest != 0
-            || blocks
-                .into_iter()
-                .any(|c| c.iter().fold(0, |a, &b| a | b) != 0)
+        let bytes = data.get((y * w + x0) * 4..(y * w + x1) * 4).unwrap_or(&[]);
+        let (blocks, rest) = bytes.as_chunks::<64>();
+        rest.iter().fold(0, |a, &b| a | b) != 0
+            || blocks.iter().any(|c| c.iter().fold(0, |a, &b| a | b) != 0)
     };
     let top = (y0..y1).find(|&y| inked(y))?;
     let bottom = (top..y1).rev().find(|&y| inked(y))?;

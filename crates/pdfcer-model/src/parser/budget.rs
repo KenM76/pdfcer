@@ -42,6 +42,7 @@ impl<'a> Parser<'a> {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)] // a panic fails the test
 mod tests {
     use super::*;
 

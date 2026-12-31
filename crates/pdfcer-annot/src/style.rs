@@ -358,7 +358,7 @@ pub fn ink_strokes<G: ObjectGraph + ?Sized>(
     let strokes = list.as_array()?;
     let mut points = 0usize;
     for stroke in strokes {
-        points += graph.resolve(stroke).as_array().map_or(0, |a| a.len() / 2);
+        points = points.saturating_add(graph.resolve(stroke).as_array().map_or(0, |a| a.len() / 2));
         if points > MAX_INK_POINTS {
             return None;
         }
