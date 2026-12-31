@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2069th filing) — `v0.209.0` release in progress: version bump `7bf0457fd5b1`
+
+**Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
+- Bump commit `7bf0457fd5b1eaed78bc56188d0a2516eff004b6` ("chore: bump version to 0.209.0"; `Cargo.toml` (60 workspace version strings), `Cargo.lock`, `fuzz/Cargo.lock`, `tools/pdf-arena-adapter/Cargo.lock`) on `dc920b614eb0f186bccf20728b83571bab3ea882` (the 2068th addendum, citing doc-line commit `b021f4a23ae22b115a927c0b6b886b48544087a8`), branch p946, not pushed.
+- Contents vs `v0.208.0` (already filed, not re-filed): `Pass 993.0`, `995.0` to `1006.0`. No new Pass.
+- Verification on `dc920b614eb0`: workspace tests with all features rc=0 (156 suites, 0 failed); clippy (two configurations), rustfmt and rustdoc clean; three wasm32 checks and the aarch64-apple-darwin check clean (run on `09d1ca13a5e8`, before the doc-line commit, which adds two doc comments only); 41 CI Python gates rc=0 except `check-fmt-excluded` (fails only inside a git worktree).
+- Render A/B against `364fa77230f5`, 436 fixtures at 1008 px, pages 1 to 3: 421 identical, 15 differ, all intended. Five `fontmap` fixtures (from `Pass 999.0`) now draw a glyph the base drew as missing (34,526 px each). Ten shading/mesh overprint "vs-fill" fixtures differ on 0.28 to 0.83 percent of pixels; four sampled, all differing pixels on shape edges (0 interior), consistent with `Pass 1001.0` and `1003.0`. The other six were not sampled individually. Fixture names are in the `ROADMAP.md` head.
+- Plan, none done: push main, read CI, package, fresh-folder smoke, GitHub release, OneDrive `pdfcer2` (`pdfcer1` keeps 0.208.0), `verify-release.py`. A new arena pin request needs the operator's fresh go-ahead.
+- Edited: `ROADMAP.md` (Next up head; the 2068th head relabelled superseded on release state), this log. `FEATURES.md`: no change (`xc: none`, a version bump). Decisions: none (next free 249; Pass `1026.0`; question `(cr)`).
+
+**For next session:** push, CI colour from GitHub, package, smoke, release, `verify-release.py`; then answer `(cq)` and `(cp)`. Next filing 2070th.
+
 ## 2026-12-31 (2068th filing) — thirteen Passes SHIPPED (`993.0`, `995.0` to `1006.0`); decisions 247, 248 minted, 246 delivered; `Pass 1007.0` to `1025.0` opened; PDF Arena measured at 0.208.0
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked; nothing pushed at filing time; version still 0.208.0, release 0.209.0 to follow):**
