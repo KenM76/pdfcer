@@ -553,6 +553,7 @@ pub(super) struct Metered {
 }
 
 impl Metered {
+    /// `stream` with a full `MAX_OBJSTM_NODES` budget.
     pub(super) const fn new(stream: ObjectStream) -> Self {
         let nodes = std::cell::Cell::new(crate::objstm::MAX_OBJSTM_NODES);
         Self { stream, nodes }
