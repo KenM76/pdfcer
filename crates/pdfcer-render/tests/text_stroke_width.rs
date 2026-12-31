@@ -48,12 +48,7 @@ fn update(objects: &[(u32, String)]) -> Vec<u8> {
     let prev = {
         let s = String::from_utf8_lossy(&buf);
         let at = s.rfind("startxref").expect("startxref");
-        s[at + 9..]
-            .trim()
-            .split_whitespace()
-            .next()
-            .unwrap()
-            .to_owned()
+        s[at + 9..].split_whitespace().next().unwrap().to_owned()
     };
     buf.push(b'\n');
     let mut offsets = Vec::new();
@@ -293,6 +288,9 @@ fn form(body: &str, extra_dict: &str) -> String {
     )
 }
 
+/// A route's name, page content, extra page-dictionary entries and update objects.
+type Route = (&'static str, String, String, Vec<(u32, String)>);
+
 /// Every paint route draws the thin outline at its true width: a form, an
 /// isolated group under a non-separable blend, a tiling pattern, an
 /// annotation appearance, a CMYK page group and an overprinting state.
@@ -304,7 +302,7 @@ fn every_route_draws_the_true_width() {
          /BBox [0 0 120 120] /XStep 120 /YStep 120 /Resources << /Font << /F1 5 0 R >> >>",
         &t,
     );
-    let routes: Vec<(&str, String, String, Vec<(u32, String)>)> = vec![
+    let routes: Vec<Route> = vec![
         ("direct", t.clone(), String::new(), vec![]),
         (
             "form",
