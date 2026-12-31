@@ -15,7 +15,7 @@ use super::*;
 /// for any of those, skipping the pixels outside a group's bounds changes the
 /// raster. None is reachable from a PDF `/BM`; this function is what makes
 /// that a checked fact rather than a comment.
-const fn blend_leaves_backdrop_where_source_is_clear(mode: BlendMode) -> bool {
+pub(super) const fn blend_leaves_backdrop_where_source_is_clear(mode: BlendMode) -> bool {
     matches!(
         mode,
         BlendMode::SourceOver
@@ -71,6 +71,67 @@ pub(super) const fn nothing_painted_outside(
     _bounds: Option<tiny_skia::IntRect>,
 ) -> bool {
     true
+}
+
+/// The smallest rectangle inside `bounds` (the whole of `group` when
+/// `None`) holding every pixel of `group` with non-zero alpha, or `None`
+/// when there is none.
+///
+/// Outside it the group's alpha is zero, which is the premise
+/// `composite_group_result`'s narrowed path rests on, so a group whose
+/// `/BBox` spans the page but paints a few pixels composites over those
+/// pixels only. One read of the buffer.
+pub(super) fn painted_extent(
+    group: &Pixmap,
+    bounds: Option<tiny_skia::IntRect>,
+) -> Option<tiny_skia::IntRect> {
+    let (w, h) = (group.width() as usize, group.height() as usize);
+    let (x0, y0, x1, y1) = match bounds {
+        Some(b) => (
+            usize::try_from(b.x().max(0)).ok()?,
+            usize::try_from(b.y().max(0)).ok()?,
+            usize::try_from(b.right().max(0)).ok()?.min(w),
+            usize::try_from(b.bottom().max(0)).ok()?.min(h),
+        ),
+        None => (0, 0, w, h),
+    };
+    if x0 >= x1 || y0 >= y1 {
+        return None;
+    }
+    let px = group.pixels();
+    let row = |y: usize| &px[y * w + x0..y * w + x1];
+    // Premultiplied, so a pixel with zero alpha is four zero bytes, and a
+    // row is blank exactly when its bytes OR to zero; folded in blocks so
+    // the scan vectorises.
+    let data = group.data();
+    let inked = |y: usize| {
+        let bytes = &data[(y * w + x0) * 4..(y * w + x1) * 4];
+        let blocks = bytes.chunks_exact(64);
+        let rest = blocks.remainder().iter().fold(0, |a, &b| a | b);
+        rest != 0
+            || blocks
+                .into_iter()
+                .any(|c| c.iter().fold(0, |a, &b| a | b) != 0)
+    };
+    let top = (y0..y1).find(|&y| inked(y))?;
+    let bottom = (top..y1).rev().find(|&y| inked(y))?;
+    let (mut left, mut right) = (x1, x0);
+    for y in top..=bottom {
+        let r = row(y);
+        if let Some(i) = r.iter().position(|p| p.alpha() != 0) {
+            left = left.min(x0 + i);
+        }
+        if let Some(i) = r.iter().rposition(|p| p.alpha() != 0) {
+            right = right.max(x0 + i + 1);
+        }
+    }
+    let side = |v: usize| u32::try_from(v).ok();
+    tiny_skia::IntRect::from_xywh(
+        i32::try_from(left).ok()?,
+        i32::try_from(top).ok()?,
+        side(right - left)?,
+        side(bottom + 1 - top)?,
+    )
 }
 
 /// Composite an **isolated** group's result — the path this crate has

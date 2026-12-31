@@ -2,8 +2,10 @@
 //! `Canvas::group` and the composite of a group's result.
 
 use super::composite::{
-    composite_group_result, composite_non_isolated_group, nothing_painted_outside,
+    blend_leaves_backdrop_where_source_is_clear, composite_group_result,
+    composite_non_isolated_group, nothing_painted_outside,
 };
+use super::group_pool::{self, Inked};
 use super::*;
 
 impl Canvas<'_> {
@@ -318,12 +320,10 @@ fn group_cmyk<R>(
 /// runs only for a non-isolated group whose interior blends (about 4% of
 /// the time on the measured pages, not an order of magnitude).
 ///
-/// Time scales with page area. What is per-group and area-proportional is
-/// the `Pixmap::new` below plus the full-canvas `draw_pixmap` in
-/// `composite_group_result`, about 8 ms per group for about 2M pixel
-/// operations. Both go away only with a buffer the size of the group's own
-/// `/BBox`, which needs the interior's CTM and clip masks translated with
-/// it; not done here.
+/// The buffer comes from [`group_pool`] and goes back to it cleared, and
+/// the composite covers only the ink the group painted, so a group that
+/// paints a few pixels costs one read of a warm page-sized buffer rather
+/// than a fresh allocation and a page-wide `draw_pixmap`.
 fn group_paint<R>(
     p: &mut Pixmap,
     paint: LayerPaint,
@@ -332,7 +332,7 @@ fn group_paint<R>(
     bounds: Option<tiny_skia::IntRect>,
     mut f: impl FnMut(&mut Canvas<'_>) -> (R, bool),
 ) -> Option<GroupOutcome<R>> {
-    let mut iso = Pixmap::new(p.width(), p.height())?;
+    let mut iso = group_pool::take(p.width(), p.height())?;
     let (result, backdrop_dependent) = {
         let mut sub = Canvas::Paint(&mut iso);
         f(&mut sub)
@@ -364,7 +364,16 @@ fn group_paint<R>(
     // isolated group's backdrop, so there is nothing to run
     // twice and nothing to remove.
     if isolated || !backdrop_dependent || !p.pixels().iter().any(|px| px.alpha() > 0) {
-        composite_group_result(p, &iso, paint, mask, bounds);
+        // Narrowed to the ink actually painted, which lies inside `bounds`
+        // whenever the claim above holds. Where nothing was painted every
+        // pixel is `αs = 0`, and the composite would return the backdrop.
+        let inked = Inked::new(iso);
+        match inked.extent {
+            Some(ink) => composite_group_result(p, &inked.pixmap, paint, mask, Some(ink)),
+            None if blend_leaves_backdrop_where_source_is_clear(paint.blend) => {}
+            None => composite_group_result(p, &inked.pixmap, paint, mask, bounds),
+        }
+        inked.recycle();
         return Some(GroupOutcome {
             result,
             backdrop_rerun: false,

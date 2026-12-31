@@ -52,6 +52,7 @@ use crate::cmyk_paint::{device_region, paint_solid_into_cmyk};
 mod brush;
 mod composite;
 mod group;
+mod group_pool;
 mod group_space;
 mod image;
 mod knockout;

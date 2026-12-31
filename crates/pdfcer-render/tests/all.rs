@@ -131,6 +131,7 @@ mod soft_mask_backdrop_colour_space;
 mod soft_mask_recursion;
 mod soft_mask_transfer;
 mod soft_proof;
+mod sparse_transparency_groups;
 mod stencil_mask_pattern_colour;
 mod stray_q_and_text_pen;
 mod stroke_display_hairline;
