@@ -9,6 +9,8 @@ in the bottom half of the em (0-300), and HIGH, a box in the top half
   /afii10018] over WinAnsi; the (3,1) cmap maps U+0410 -> LOW and U+0411 ->
   HIGH and there is no post glyph-name table, so the names reach the glyphs
   only through the Adobe Glyph List (ISO 32000-1 9.6.6.4). Shows code 200.
+- ligature-names.pdf: the same over /ffi /ffl, U+FB03 -> LOW and U+FB04 ->
+  HIGH: ligature names outside the standard Latin set. Shows code 200.
 - otf-cid-charset.pdf: Type0 / Identity-H over CIDFontType0 whose
   /FontFile3 /OpenType wraps a CID-keyed CFF; its charset gives LOW CID 300
   and HIGH CID 7000, and the cmap has no subtables, so only the charset maps
@@ -95,11 +97,11 @@ def ttf_box(band) -> object:
     return pen.glyph()
 
 
-def afii() -> bytes:
+def named_ttf(low: int, high: int, names: bytes) -> bytes:
     order = [".notdef", "g1", "g2"]
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(order)
-    fb.setupCharacterMap({0x0410: "g1", 0x0411: "g2"})
+    fb.setupCharacterMap({low: "g1", high: "g2"})
     fb.setupGlyf({".notdef": TTGlyphPen(None).glyph(), "g1": ttf_box(LOW), "g2": ttf_box(HIGH)})
     fb.setupHorizontalMetrics({n: (1000, 0) for n in order})
     fb.setupHorizontalHeader(ascent=800, descent=0)
@@ -111,9 +113,17 @@ def afii() -> bytes:
     font = (b"<< /Type /Font /Subtype /TrueType /BaseFont /Synth /FirstChar 200 "
             b"/LastChar 201 /Widths [1000 1000] /FontDescriptor 6 0 R /Encoding "
             b"<< /Type /Encoding /BaseEncoding /WinAnsiEncoding "
-            b"/Differences [200 /afii10017 /afii10018] >> >>")
+            b"/Differences [200 " + names + b"] >> >>")
     return document(b"<C8>", font, descriptor(FLAGS["afii"], b"FontFile2"),
                     stream(b"/Length1 %d " % len(face), face), [])
+
+
+def afii() -> bytes:
+    return named_ttf(0x0410, 0x0411, b"/afii10017 /afii10018")
+
+
+def ligatures() -> bytes:
+    return named_ttf(0xFB03, 0xFB04, b"/ffi /ffl")
 
 
 def box_cs(band, private=None, gsubrs=None) -> T2CharString:
@@ -218,7 +228,8 @@ def arith() -> bytes:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, build in (("afii-names", afii), ("otf-cid-charset", otf_cid), ("cff-arith", arith)):
+    for name, build in (("afii-names", afii), ("ligature-names", ligatures),
+                        ("otf-cid-charset", otf_cid), ("cff-arith", arith)):
         (OUT / f"{name}.pdf").write_bytes(build())
         print("wrote", name)
 

@@ -67,6 +67,13 @@ fn an_afii_glyph_name_reaches_a_truetype_through_its_unicode_cmap() {
     assert_low_only("afii-names.pdf");
 }
 
+/// The ligature names `ffi` and `ffl`, outside the standard Latin set, reach
+/// a TrueType through U+FB03 / U+FB04 in its `(3,1)` cmap.
+#[test]
+fn a_ligature_glyph_name_reaches_a_truetype_through_its_unicode_cmap() {
+    assert_low_only("ligature-names.pdf");
+}
+
 /// A CIDFontType0 whose `/FontFile3 /OpenType` holds a CID-keyed `CFF `
 /// table maps CIDs through that table's charset (ISO 32000-1 §9.7.4.2),
 /// exactly as a bare `/CIDFontType0C` does; CID 300 is glyph 1 here.
