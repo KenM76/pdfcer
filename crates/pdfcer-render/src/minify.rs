@@ -244,10 +244,12 @@ fn repeat(src: &Pixmap, rx: u32, ry: u32) -> Option<Pixmap> {
     for (row, band) in rows.zip(out.data_mut().chunks_exact_mut(stride * ry as usize)) {
         let (first, rest) = band.split_at_mut(stride);
         for (px, dst) in row
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .zip(first.chunks_exact_mut(4 * rx as usize))
         {
-            for d in dst.chunks_exact_mut(4) {
+            for d in dst.as_chunks_mut::<4>().0 {
                 d.copy_from_slice(px);
             }
         }
@@ -404,9 +406,9 @@ mod tests {
         let out = repeat(&src, 2, 3).unwrap();
         assert_eq!((out.width(), out.height()), (4, 6));
         let reds: Vec<u8> = out.pixels().iter().map(|p| p.red()).collect();
-        assert_eq!(&reds[..4], [0, 0, 255, 255]);
-        assert_eq!(&reds[8..12], [0, 0, 255, 255]);
-        assert_eq!(&reds[12..16], [255, 255, 0, 0]);
+        let rows: Vec<&[u8]> = reds.chunks(4).collect();
+        let (even, odd): (&[u8], &[u8]) = (&[0, 0, 255, 255], &[255, 255, 0, 0]);
+        assert_eq!(rows, [even, even, even, odd, odd, odd]);
     }
 
     #[test]

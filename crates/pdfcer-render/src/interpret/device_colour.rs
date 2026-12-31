@@ -25,8 +25,7 @@ pub(super) fn operator(interp: &mut Interpreter<'_>, name: &[u8], nums: &[f32]) 
     if let Some(rgb) = interp.color.set_device_remapped(
         interp.doc,
         interp.resources,
-        space,
-        nums,
+        (space, nums),
         stroking,
         intent,
         &mut interp.diag.color,

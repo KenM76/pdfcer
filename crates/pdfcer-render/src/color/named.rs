@@ -124,15 +124,15 @@ fn remapped(
 
 impl ColorState {
     /// `g`/`rg`/`k` (and the stroking forms) under a default colour space
-    /// (§8.6.5.6): installs the default for `space` and sets `comps` in it,
+    /// (§8.6.5.6): `colour` is the device space and its components; installs
+    /// the default for the space and sets the components in it,
     /// returning the colour to paint. `None` when no default applies, and
     /// the caller sets the device colour as usual.
     pub(crate) fn set_device_remapped(
         &mut self,
         doc: &DocumentView<'_>,
         resources: &Dict,
-        space: DeviceSpace,
-        comps: &[f32],
+        (space, comps): (DeviceSpace, &[f32]),
         stroking: bool,
         intent: CmykIntent,
         diag: &mut ColorDiagnostics,
