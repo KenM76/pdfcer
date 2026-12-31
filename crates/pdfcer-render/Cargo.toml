@@ -79,6 +79,8 @@ pdfcer-preflight.workspace = true
 # Separation analysis over plain buffers: TAC regions, the soft-proof
 # transform, plate grey arithmetic and coverage-warning masks.
 pdfcer-separations.workspace = true
+# pdfcer-settings: the saved render-limit settings RenderLimits::resolve reads.
+pdfcer-settings.workspace = true
 # Visual comparison over plain pixel buffers: diff, regions, page matching
 # and the white-margin finder.
 pdfcer-visual-diff.workspace = true
@@ -255,5 +257,4 @@ pdfcer-fontsub.workspace = true
 pdfcer-import.workspace = true
 pdfcer-ocr.workspace = true
 pdfcer-redact.workspace = true
-pdfcer-settings.workspace = true
 pdfcer-vector.workspace = true

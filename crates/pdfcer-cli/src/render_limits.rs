@@ -105,32 +105,7 @@ pub(crate) fn resolve(settings: &Settings) -> RenderLimits {
 }
 
 fn combine(settings: &Settings, flags: &RenderLimitFlags) -> RenderLimits {
-    let mut limits = if settings.render_limits.off {
-        RenderLimits::off()
-    } else {
-        RenderLimits::default()
-    };
-    for (key, saved) in settings.render_limits.iter() {
-        put(&mut limits, key, saved);
-    }
-    if flags.no_limits {
-        limits = RenderLimits::off();
-    }
-    for (key, flag) in RENDER_LIMIT_KEYS.iter().zip(flags.by_key()) {
-        if let Some(setting) = flag {
-            put(&mut limits, key, setting);
-        }
-    }
-    limits
-}
-
-fn put(limits: &mut RenderLimits, key: &str, setting: LimitSetting) {
-    let cap = match setting {
-        LimitSetting::Unlimited => None,
-        LimitSetting::At(n) => Some(n),
-        _ => RenderLimits::default().get(key).flatten(),
-    };
-    limits.set(key, cap);
+    RenderLimits::resolve(&settings.render_limits, flags.no_limits, &flags.by_key())
 }
 
 /// `render limits off (depth, nesting and cycle guards stay on)`, or the

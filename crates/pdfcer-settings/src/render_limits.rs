@@ -3,8 +3,9 @@
 //! one switch that lifts them all.
 //!
 //! This crate does not depend on the renderer, so it carries the names and
-//! the values; a shell turns them into `RenderLimits`. The renderer's tests
-//! pin that [`RENDER_LIMIT_KEYS`] and `RenderLimits::NAMES` agree.
+//! the values; `pdfcer_render::RenderLimits::resolve` turns them into the
+//! limits a run renders under, for every shell. The renderer's tests pin
+//! that [`RENDER_LIMIT_KEYS`] and `RenderLimits::NAMES` agree.
 
 use super::{SettingNote, format_byte_size, parse_byte_size};
 use std::fmt::Write as _;
@@ -123,8 +124,8 @@ pub fn format_limit_setting(key: &str, setting: LimitSetting) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub struct RenderLimitSettings {
-    /// `render_limits = off`: every render limit is lifted, and a value
-    /// set for one key still applies on top. Depth and cycle guards are
+    /// `render_limits = off`: every render limit is lifted, and a number
+    /// set for one key still caps that one. Depth and cycle guards are
     /// not render limits and stay on.
     pub off: bool,
     values: [LimitSetting; 9],

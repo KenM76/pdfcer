@@ -5944,6 +5944,17 @@ carried in `RenderPolicy::limits`) sets the caps that can cut a page short.
 `pdfcer_settings::RENDER_LIMIT_KEYS`), `get(name) -> Option<Option<u64>>`,
 `set(name, Option<u64>) -> bool`. `is_default()`, `is_off()`.
 
+`RenderLimits::resolve(saved: &pdfcer_settings::RenderLimitSettings, lift_all:
+bool, overrides: &[Option<LimitSetting>; 9]) -> RenderLimits` is the one place
+saved settings become limits; `pdfcer` calls it and a shell should too, rather
+than folding the keys itself. Precedence, lowest first: the defaults, the saved
+settings, `lift_all` (a run's lift-everything switch, `--no-limits`), then
+`overrides` in `NAMES` order (a run's per-limit switches). With `saved.off`
+every limit is lifted and only a saved number caps one: a saved `default` (what
+the file holds for every key nobody set) leaves its limit lifted. An override of
+`LimitSetting::Default` restores that one built-in cap over `saved.off` and
+`lift_all`. Pass `false` and `&[None; 9]` to resolve the file alone.
+
 | Field | Default | Counts | Note when it cuts |
 |---|---|---|---|
 | `max_ps_steps` | 1,000,000 | type 4 operators per evaluation (shading, `/TR`); tint transforms keep the default | `…-step execution cap` (the shading is not drawn) |

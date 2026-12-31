@@ -175,3 +175,40 @@ fn a_saved_limit_is_used_and_shown() {
     assert!(!ok, "{err}");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_saved_off_switch_lifts_every_limit_nobody_set() {
+    let dir = scratch("saved_off");
+    let exe = dir.join(Path::new(BIN).file_name().unwrap());
+    std::fs::copy(BIN, &exe).unwrap();
+    let pdf = write_pdf(&dir);
+
+    let (ok, out, err) = run(&exe, &["render-limits", "set", "render_limits", "off"]);
+    assert!(ok, "{err}");
+    assert!(out.starts_with("render_limits = off"), "{out}");
+    for key in pdfcer_settings::RENDER_LIMIT_KEYS {
+        let line = format!("{key} = default    (this run: unlimited)"); // string-gap-exempt: the report aligns its columns
+        assert!(out.contains(&line), "{key}: {out}");
+    }
+    let (ok, err) = render(&exe, &pdf, &[]);
+    assert!(ok, "{err}");
+    assert!(
+        err.contains("render limits off; depth, nesting and cycle guards stay on"),
+        "{err}"
+    );
+
+    let (ok, err) = render(&exe, &pdf, &["--max-ps-steps", "20"]);
+    assert!(ok, "{err}");
+    assert!(
+        err.contains("the max_ps_steps limit (20) shaped this page"),
+        "a flag outranks the saved switch: {err}"
+    );
+    let (ok, err) = render(&exe, &pdf, &["--max-coverage", "default"]);
+    assert!(ok, "{err}");
+    assert!(
+        err.contains("render limits changed: max_ps_steps unlimited"),
+        "a default flag restores that one cap: {err}"
+    );
+    assert!(!err.contains("max_coverage"), "{err}");
+    std::fs::remove_dir_all(&dir).ok();
+}

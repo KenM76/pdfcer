@@ -3,6 +3,7 @@
 //! switch.
 
 use crate::RenderOptions;
+use pdfcer_settings::{LimitSetting, RenderLimitSettings};
 
 /// The safety limits one render runs under.
 ///
@@ -182,6 +183,62 @@ impl RenderLimits {
         self
     }
 
+    /// The limits one run renders under, lowest precedence first: the
+    /// defaults, `saved` (the settings file), `lift_all` (a shell's
+    /// lift-every-limit switch for this run), then `overrides`, one per
+    /// [`Self::NAMES`] entry in that order (a shell's per-limit switches).
+    ///
+    /// With `saved.off` every limit is lifted and only a saved number caps
+    /// one; a saved `default` leaves its limit lifted, because the file
+    /// writes `default` for every key nobody set. An override of `default`
+    /// is a choice made for this run, so it restores the built-in cap over
+    /// `saved.off` and `lift_all` alike.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pdfcer_render::RenderLimits;
+    /// use pdfcer_settings::{LimitSetting, RenderLimitSettings};
+    ///
+    /// let mut saved = RenderLimitSettings::default();
+    /// assert!(RenderLimits::resolve(&saved, false, &[None; 9]).is_default());
+    /// saved.off = true;
+    /// assert!(RenderLimits::resolve(&saved, false, &[None; 9]).is_off());
+    /// saved.set("max_coverage", LimitSetting::At(8));
+    /// let limits = RenderLimits::resolve(&saved, false, &[None; 9]);
+    /// assert_eq!(limits, RenderLimits::off().with_max_coverage(Some(8)));
+    /// ```
+    #[must_use]
+    pub fn resolve(
+        saved: &RenderLimitSettings,
+        lift_all: bool,
+        overrides: &[Option<LimitSetting>; 9],
+    ) -> Self {
+        let defaults = Self::default();
+        let mut limits = if saved.off { Self::off() } else { defaults };
+        for (name, setting) in saved.iter() {
+            match setting {
+                LimitSetting::Unlimited => limits.set(name, None),
+                LimitSetting::At(n) => limits.set(name, Some(n)),
+                // `default`, and any spelling added later: the starting value.
+                _ => false,
+            };
+        }
+        if lift_all {
+            limits = Self::off();
+        }
+        for (name, setting) in Self::NAMES.iter().zip(overrides) {
+            let cap = match setting {
+                None => continue,
+                Some(LimitSetting::Unlimited) => None,
+                Some(LimitSetting::At(n)) => Some(*n),
+                Some(_) => defaults.get(name).flatten(),
+            };
+            limits.set(name, cap);
+        }
+        limits
+    }
+
     /// The field names. They are also the settings keys and, with `_`
     /// spelled `-`, the CLI flags.
     pub const NAMES: [&'static str; 9] = [
@@ -256,5 +313,71 @@ impl RenderOptions {
     pub const fn with_render_limits(mut self, limits: RenderLimits) -> Self {
         self.render_limits = limits;
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NONE: [Option<LimitSetting>; 9] = [None; 9];
+
+    fn saved(off: bool, set: &[(&str, LimitSetting)]) -> RenderLimitSettings {
+        let mut s = RenderLimitSettings::default();
+        s.off = off;
+        for (key, setting) in set {
+            assert!(s.set(key, *setting), "{key}");
+        }
+        s
+    }
+
+    #[test]
+    fn saved_off_with_no_key_set_lifts_every_limit() {
+        assert!(RenderLimits::resolve(&saved(true, &[]), false, &NONE).is_off());
+    }
+
+    #[test]
+    fn saved_off_with_one_key_set_caps_that_one_alone() {
+        for name in RenderLimits::NAMES {
+            let s = saved(true, &[(name, LimitSetting::At(7))]);
+            let limits = RenderLimits::resolve(&s, false, &NONE);
+            for other in RenderLimits::NAMES {
+                let want = (other == name).then_some(7);
+                assert_eq!(limits.get(other), Some(want), "{name} set, reading {other}");
+            }
+        }
+    }
+
+    #[test]
+    fn saved_on_keeps_the_defaults_and_applies_each_key() {
+        assert!(RenderLimits::resolve(&saved(false, &[]), false, &NONE).is_default());
+        let s = saved(
+            false,
+            &[
+                ("max_ps_steps", LimitSetting::At(20)),
+                ("max_coverage", LimitSetting::Unlimited),
+            ],
+        );
+        let want = RenderLimits::default()
+            .with_max_ps_steps(Some(20))
+            .with_max_coverage(None);
+        assert_eq!(RenderLimits::resolve(&s, false, &NONE), want);
+    }
+
+    #[test]
+    fn the_run_switches_outrank_the_file() {
+        let s = saved(false, &[("max_ps_steps", LimitSetting::At(20))]);
+        assert!(RenderLimits::resolve(&s, true, &NONE).is_off());
+        let mut flags = NONE;
+        flags[0] = Some(LimitSetting::Default);
+        flags[8] = Some(LimitSetting::At(3));
+        let limits = RenderLimits::resolve(&s, false, &flags);
+        let want = RenderLimits::default().with_max_tile_copies(Some(3));
+        assert_eq!(limits, want, "a default flag restores the built-in cap");
+        let lifted = RenderLimits::resolve(&saved(true, &[]), true, &flags);
+        let want = RenderLimits::off()
+            .with_max_ps_steps(RenderLimits::default().max_ps_steps)
+            .with_max_tile_copies(Some(3));
+        assert_eq!(lifted, want, "a per-limit flag outranks lift_all");
     }
 }
