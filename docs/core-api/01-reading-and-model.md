@@ -228,6 +228,30 @@ Two coordinate subtleties inside user space itself:
   general quadrilateral (`/QuadPoints`, §12.5.6.10), so take bounds over
   all four corners, never from `ll`/`ur` alone.
 
+### 2.1a Page ↔ device pixels at deep zoom (`pdfcer-render`)
+
+The renderer's own mapping, for a shell that draws overlays or reads a
+pointer over a region render. `region_base_geometry(&Page, scale, Rect)`
+returns `RegionGeometry`; its `ctm64` (`Mat64`, `f64`) is default user space
+→ the region raster's pixels, exactly the transform `render_page_region`
+paints with.
+
+- `RegionGeometry::page_to_device(x, y) -> (f64, f64)` — where a page point
+  lands in the returned raster.
+- `RegionGeometry::device_to_page(x, y) -> Option<(f64, f64)>` — a pointer
+  or pixel position back to the page; `None` only for a degenerate page box.
+- `Mat64::invert(self) -> Option<Mat64>` — the general `f64` inverse.
+
+Do the mapping in `f64` end to end; `RegionGeometry::ctm` (`f32`) is
+quantised to hundreds of pixels at deep zoom and is for handing straight to
+`tiny_skia` only. Paths, clips, strokes, glyphs, images, form `/BBox` clips,
+soft masks and annotation appearances land within 0.5 px of
+`page_to_device` up to `MAX_GUARANTEED_REGION_SCALE`. Shading colour
+boundaries (`sh`, shading patterns) are the exception: they are evaluated in
+`f32` shading space and can sit about `1.2e-4 pt × scale` px off for content
+near 2300 pt (measured: 0 px at scale 10^4, 9 px at 10^5, 21 px at 10^6,
+over 100 px at 10^7).
+
 ### 2.2 Page rotation is NOT applied to geometry
 
 `Page::rotate` (`page_tree.rs`) is a display instruction — 0/90/180/270

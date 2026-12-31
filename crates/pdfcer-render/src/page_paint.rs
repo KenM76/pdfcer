@@ -177,7 +177,7 @@ fn paint_onto(
     page: &Page,
     options: &RenderOptions,
     scope: AnnotationScope,
-    (base_ctm, base_ctm64): (Transform, gstate::Mat64),
+    base_ctm64: gstate::Mat64,
     group: (compositor::BlendSpace, interpret::BlendSpaceFrom),
     canvas: &mut canvas::Canvas<'_>,
 ) -> Result<Diagnostics, RenderError> {
@@ -200,7 +200,7 @@ fn paint_onto(
     annot::survey_page_annotations(
         doc,
         page,
-        base_ctm,
+        base_ctm64,
         &options.fonts,
         scope,
         &mut diagnostics,
@@ -402,7 +402,7 @@ pub(crate) fn rasterize_at(
     region: Option<pdfcer_model::page_tree::Rect>,
     band: Option<banding::Band>,
     options: &RenderOptions,
-    (width, height, base_ctm, base_ctm64): (u32, u32, Transform, gstate::Mat64),
+    (width, height, _, base_ctm64): (u32, u32, Transform, gstate::Mat64),
 ) -> Result<RenderedPage, RenderError> {
     if width == 0 || height == 0 || width > MAX_PIXMAP_EDGE || height > MAX_PIXMAP_EDGE {
         return Err(RenderError::BadRasterSize { width, height });
@@ -447,7 +447,7 @@ pub(crate) fn rasterize_at(
             page,
             options,
             scope,
-            (base_ctm, base_ctm64),
+            base_ctm64,
             (page_space, page_space_from),
             &mut canvas,
         )?

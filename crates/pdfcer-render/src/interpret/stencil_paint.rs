@@ -52,14 +52,16 @@ fn paint_with_pattern(
     let (Some(mut scratch), Some(mut coverage)) = (Pixmap::new(w, h), Mask::new(w, h)) else {
         return false;
     };
-    let ctm = it.gs.current.ctm;
+    let ctm = geom.ctm;
+    let (texels, to_path) =
+        crate::deep_zoom::sampled(texels, geom.image_to_user, &geom.path, ctm, (w, h));
     let paint = tiny_skia::Paint {
         shader: tiny_skia::Pattern::new(
-            texels.as_ref(),
+            texels.as_ref().as_ref(),
             tiny_skia::SpreadMode::Pad,
             geom.quality,
             1.0,
-            geom.image_to_user,
+            to_path,
         ),
         blend_mode: tiny_skia::BlendMode::SourceOver,
         anti_alias: geom.anti_alias,

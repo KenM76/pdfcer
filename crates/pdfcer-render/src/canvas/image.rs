@@ -34,7 +34,7 @@ impl Canvas<'_> {
         // colorant buffer reads it; every other destination has no planes.
         spot_source: crate::cmyk_buffer::SpotSource,
         quality: FilterQuality,
-        image_to_user: Transform,
+        image_to_user: crate::deep_zoom::ImageMap,
         // §11.6.4.4: the fill's constant alpha `/ca`, which an image paint
         // takes exactly as a path fill does (§11.3.7.2).
         alpha: f32,
@@ -124,7 +124,7 @@ impl Canvas<'_> {
         // How an sRGB destination converts; a CMYK destination ignores it.
         pair: crate::overprint::InkPair,
         quality: FilterQuality,
-        image_to_user: Transform,
+        image_to_user: crate::deep_zoom::ImageMap,
         anti_alias: bool,
         ctm: Transform,
         clip: ClipRef<'_>,
@@ -228,7 +228,7 @@ impl Canvas<'_> {
 pub(super) struct ImageShape<'p> {
     pub path: &'p Path,
     pub quality: FilterQuality,
-    pub image_to_user: Transform,
+    pub image_to_user: crate::deep_zoom::ImageMap,
     pub anti_alias: bool,
     pub ctm: Transform,
     pub clip: Option<&'p Mask>,
@@ -237,13 +237,16 @@ pub(super) struct ImageShape<'p> {
 impl ImageShape<'_> {
     /// Rasterise `src` through this placement into `dst`.
     pub(super) fn draw(&self, src: &Pixmap, dst: &mut Pixmap, opacity: f32, blend: BlendMode) {
+        let size = (dst.width(), dst.height());
+        let (src, to_path) =
+            crate::deep_zoom::sampled(src, self.image_to_user, self.path, self.ctm, size);
         let paint = Paint {
             shader: Pattern::new(
-                src.as_ref(),
+                src.as_ref().as_ref(),
                 SpreadMode::Pad,
                 self.quality,
                 opacity,
-                self.image_to_user,
+                to_path,
             ),
             blend_mode: blend,
             anti_alias: self.anti_alias,
@@ -274,7 +277,7 @@ fn record_image(
                 brush: Brush::Image {
                     texels: Arc::new(texels.clone()),
                     quality: shape.quality,
-                    transform: shape.image_to_user,
+                    transform: shape.image_to_user.to_path,
                     opacity: alpha,
                 },
                 blend,

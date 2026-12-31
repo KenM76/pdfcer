@@ -105,16 +105,17 @@ fn an_a4_sheet_is_not_silently_wrong_past_its_old_boundary() {
 #[test]
 fn the_published_floor_is_exact_far_from_the_origin() {
     // A non-integer edge far from the origin is where precision runs out
-    // first (measured exact to ~33.5 million).
+    // first (measured exact to just under 1e12).
     assert_edge_centred(E_SIZE, 3301.37, pdfcer_render::MAX_GUARANTEED_REGION_SCALE);
 }
 
 /// The floor must sit under the lowest measured pixel-exact boundary
-/// (E-size, edge at 3301.37 pt: 33,554,982). A `const` item, so raising the
+/// (`examples/deep_zoom_pixels.rs --bisect`, E-size, A1 and A4:
+/// 999,999,999,981). A `const` item, so raising the
 /// constant past the measurement is a compile error rather than a test
 /// someone could ignore.
 const _: () = assert!(
-    pdfcer_render::MAX_GUARANTEED_REGION_SCALE < 33_554_982.0,
+    pdfcer_render::MAX_GUARANTEED_REGION_SCALE < 999_999_999_981.0,
     "the published floor must be below the lowest measured exact boundary"
 );
 

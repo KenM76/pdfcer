@@ -8,7 +8,6 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
-use tiny_skia::Transform;
 
 mod diag;
 
@@ -23,7 +22,7 @@ use crate::interpret::Diagnostics;
 fn paint_stored(
     doc: &DocumentView<'_>,
     page: &Page,
-    ctm: Transform,
+    ctm: crate::gstate::Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     stream_id: Option<pdfcer_model::object::ObjId>,
@@ -107,7 +106,7 @@ fn report_fallback(annot: &Annotation, kind: AppearanceKind, diag: &mut Diagnost
 pub(super) fn paint_annotation(
     doc: &DocumentView<'_>,
     page: &Page,
-    ctm: Transform,
+    ctm: crate::gstate::Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     in_scope: bool,

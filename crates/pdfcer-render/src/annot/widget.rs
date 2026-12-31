@@ -13,12 +13,10 @@ use pdfcer_model::page_tree::Rect;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{BlendMode, FillRule, PathBuilder, Stroke, Transform};
 
-use super::{
-    fit_matrix, fixed_placement_ctm, read_matrix, read_rect_numbers, transformed_appearance_box,
-};
+use super::{placed_state, read_matrix, read_rect_numbers, transformed_appearance_box};
 use crate::canvas::{BrushSpec, Canvas, ClipRef};
 use crate::font::{FontEnvironment, RenderPolicy};
-use crate::gstate::{GraphicsState, Rgb};
+use crate::gstate::{Mat64, Rgb};
 use crate::interpret::Diagnostics;
 
 /// What the renderer does with a form-field widget that has no `/AP`.
@@ -139,7 +137,7 @@ impl FormCache {
 #[allow(clippy::too_many_arguments)] // every argument is placement input.
 pub(super) fn paint_synthesized_widget(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     form: &mut FormCache,
@@ -201,7 +199,7 @@ fn synthesized_note(id: pdfcer_model::object::ObjId, drawn: &SynthesizedAppearan
 #[allow(clippy::too_many_arguments)] // every argument is placement input.
 pub(super) fn paint_for_need_appearances(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     form: &mut FormCache,
@@ -243,7 +241,7 @@ pub(super) fn paint_for_need_appearances(
 #[allow(clippy::too_many_arguments)] // every argument is placement input.
 fn paint_built(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     drawn: SynthesizedAppearance,
@@ -261,12 +259,7 @@ fn paint_built(
     let Some(tbox) = transformed_appearance_box(bbox, read_matrix(doc, &drawn.ap_dict)) else {
         return false;
     };
-    let placement = fit_matrix(tbox, rect).post_concat(fixed_placement_ctm(
-        base_ctm,
-        annot,
-        rect,
-        policy.view_magnification,
-    ));
+    let placement = placed_state(base_ctm, tbox, rect, annot, policy.view_magnification);
     let Ok(content) = pdfcer_model::content::ContentStream::parse(drawn.content) else {
         return false;
     };
@@ -282,7 +275,7 @@ fn paint_built(
         &content,
         &resources,
         fonts,
-        GraphicsState::default_with_ctm(placement),
+        placement,
         canvas,
         cancel,
         policy,
@@ -309,7 +302,7 @@ fn highlight_of(form: &WidgetAppearances, id: ObjId) -> Option<bool> {
 /// Returns the border colour still owed over it, for a required field.
 pub(super) fn paint_highlight_fill(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     annot: &Annotation,
     form: &mut FormCache,
     canvas: &mut Canvas<'_>,
@@ -321,25 +314,20 @@ pub(super) fn paint_highlight_fill(
     }
     let rect = annot.rect?;
     let required = highlight_of(form.get(doc)?, annot.id?)?;
-    let path = PathBuilder::from_rect(device_rect(rect, 0.0)?);
-    canvas.fill(
-        &path,
-        &brush(tint.fill),
-        FillRule::Winding,
-        base_ctm,
-        no_clip(),
-    );
+    let (r, ctm) = device_rect(rect, 0.0, base_ctm)?;
+    let path = PathBuilder::from_rect(r);
+    canvas.fill(&path, &brush(tint.fill), FillRule::Winding, ctm, no_clip());
     required.then_some(tint.required_border)
 }
 
 /// Stroke a required field's border just inside its `/Rect`.
 pub(super) fn paint_highlight_border(
     annot: &Annotation,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     colour: [u8; 4],
     canvas: &mut Canvas<'_>,
 ) {
-    let Some(r) = annot.rect.and_then(|r| device_rect(r, 0.5)) else {
+    let Some((r, ctm)) = annot.rect.and_then(|r| device_rect(r, 0.5, base_ctm)) else {
         return;
     };
     let path = PathBuilder::from_rect(r);
@@ -347,20 +335,24 @@ pub(super) fn paint_highlight_border(
         width: 1.0,
         ..Stroke::default()
     };
-    canvas.stroke(&path, &brush(colour), &stroke, base_ctm, no_clip());
+    canvas.stroke(&path, &brush(colour), &stroke, ctm, no_clip());
 }
 
 /// `rect` inset by `inset` points, as a `tiny_skia` rectangle.
 #[allow(clippy::cast_possible_truncation)] // page coordinates fit an f32.
-fn device_rect(rect: Rect, inset: f64) -> Option<tiny_skia::Rect> {
+/// `rect` inset, in a path space relative to `base`'s pixmap origin at deep
+/// zoom ([`crate::deep_zoom::origin_or_zero`]), with its path → device map.
+fn device_rect(rect: Rect, inset: f64, base: Mat64) -> Option<(tiny_skia::Rect, Transform)> {
+    let ((ox, oy), ctm) = crate::deep_zoom::origin_or_zero(base);
     let (x0, x1) = (rect.llx.min(rect.urx), rect.llx.max(rect.urx));
     let (y0, y1) = (rect.lly.min(rect.ury), rect.lly.max(rect.ury));
-    tiny_skia::Rect::from_ltrb(
-        (x0 + inset) as f32,
-        (y0 + inset) as f32,
-        (x1 - inset) as f32,
-        (y1 - inset) as f32,
-    )
+    let r = tiny_skia::Rect::from_ltrb(
+        (x0 + inset - ox) as f32,
+        (y0 + inset - oy) as f32,
+        (x1 - inset - ox) as f32,
+        (y1 - inset - oy) as f32,
+    )?;
+    Some((r, ctm))
 }
 
 fn brush([r, g, b, a]: [u8; 4]) -> BrushSpec {

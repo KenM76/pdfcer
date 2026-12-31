@@ -54,24 +54,26 @@
 //! - **NoZoom / NoRotate** (§12.5.3; a `/Text` annotation behaves as if
 //!   both are set, §12.5.6.4): the appearance keeps the `/Rect` upper-left
 //!   corner where the page puts it and turns or scales about it — see
-//!   [`fixed_placement_ctm`].
+//!   `placement::fixed_placement_ctm`.
 
 use pdfcer_annot::annot::{Annotation, Appearance};
 // decision 018: read paths take a `DocumentView` (graph + byte source), so
 // the same code renders a loaded file or an editing session's unsaved state.
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
-use pdfcer_model::page_tree::{Page, Rect};
+use pdfcer_model::page_tree::Page;
 use pdfcer_model::view::DocumentView;
 use tiny_skia::{Point, Transform};
 
 use crate::canvas::Canvas;
 
 use crate::font::{FontEnvironment, RenderPolicy};
-use crate::gstate::GraphicsState;
+use crate::gstate::Mat64;
 use crate::interpret::{self, Diagnostics};
+use placement::{fit_matrix, placed_state};
 
 mod markup;
+mod placement;
 mod state;
 mod widget;
 pub use markup::{FreeTextC, MarkupWithoutAp};
@@ -512,7 +514,7 @@ impl AnnotationScope {
 pub(crate) fn survey_page_annotations(
     doc: &DocumentView<'_>,
     page: &Page,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     scope: AnnotationScope,
     diag: &mut Diagnostics,
@@ -670,7 +672,7 @@ pub(crate) fn survey_page_annotations(
 #[allow(clippy::too_many_arguments)]
 fn paint_named_icon(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     diag: &mut Diagnostics,
@@ -731,12 +733,7 @@ fn paint_named_icon(
     let Some(tbox) = transformed_appearance_box(bbox, matrix) else {
         return false;
     };
-    let placement = fit_matrix(tbox, rect).post_concat(fixed_placement_ctm(
-        base_ctm,
-        annot,
-        rect,
-        policy.view_magnification,
-    ));
+    let placement = placed_state(base_ctm, tbox, rect, annot, policy.view_magnification);
 
     let Ok(content) = pdfcer_model::content::ContentStream::parse(authored.ap_content) else {
         return false;
@@ -754,7 +751,7 @@ fn paint_named_icon(
         &content,
         &resources,
         fonts,
-        GraphicsState::default_with_ctm(placement),
+        placement,
         canvas,
         cancel,
         policy,
@@ -785,7 +782,7 @@ fn paint_named_icon(
 fn paint_appearance(
     doc: &DocumentView<'_>,
     page: &Page,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     stream_id: Option<ObjId>,
@@ -834,16 +831,9 @@ fn paint_appearance(
     };
 
     // step b: A maps the transformed box to /Rect (anisotropic).
-    let a = fit_matrix(tbox, rect);
     // AA = Matrix × A applied to the page CTM: initial = A × base, and
     // `run_form_at`'s `do_form` concatenates /Matrix on top (module docs).
-    let placement = a.post_concat(fixed_placement_ctm(
-        base_ctm,
-        annot,
-        rect,
-        policy.view_magnification,
-    ));
-    let initial = GraphicsState::default_with_ctm(placement);
+    let initial = placed_state(base_ctm, tbox, rect, annot, policy.view_magnification);
 
     // ISO 32000-1 Table 170: /CA "shall not [be] used if the annotation has
     // an appearance stream", so it applies only under `OverAppearanceStream`.
@@ -912,64 +902,6 @@ fn paint_appearance(
     };
     diag.merge(sub);
     diag.annotations_painted += 1;
-}
-
-/// The page-to-device transform an annotation's appearance is placed under,
-/// after §12.5.3's `NoZoom` and `NoRotate` adjustment.
-///
-/// Both flags keep the upper-left corner of `/Rect` where the page transform
-/// puts it — the one position §12.5.3 fixes — and change only how the
-/// appearance turns and scales about that point:
-///
-/// * `NoRotate` drops the transform's rotation, keeping its scale and its
-///   y-flip, so the appearance stays upright on the output whatever the
-///   page's `/Rotate`.
-/// * `NoZoom` divides out `magnification` ([`RenderOptions::view_magnification`]).
-///   `None` is 100 %, the print answer, and leaves the scale alone.
-///
-/// A `/Text` annotation behaves as if both flags were set (§12.5.6.4). With
-/// neither, `base_ctm` comes back unchanged.
-///
-/// [`RenderOptions::view_magnification`]: crate::RenderOptions::view_magnification
-fn fixed_placement_ctm(
-    base_ctm: Transform,
-    annot: &Annotation,
-    rect: Rect,
-    magnification: Option<f32>,
-) -> Transform {
-    let text = annot.subtype == b"Text";
-    let no_rotate = text || annot.flags.no_rotate();
-    let zoom = magnification
-        .filter(|m| m.is_finite() && *m > 0.0)
-        .filter(|_| text || annot.flags.no_zoom());
-    if !no_rotate && zoom.is_none() {
-        return base_ctm;
-    }
-    let det = base_ctm.sx * base_ctm.sy - base_ctm.kx * base_ctm.ky;
-    let scale = det.abs().sqrt();
-    if !scale.is_finite() || scale <= 0.0 {
-        return base_ctm;
-    }
-    let k = zoom.map_or(1.0, |m| 1.0 / m);
-    let linear = if no_rotate {
-        Transform::from_row(scale * k, 0.0, 0.0, scale * k * det.signum(), 0.0, 0.0)
-    } else {
-        Transform::from_row(
-            base_ctm.sx * k,
-            base_ctm.ky * k,
-            base_ctm.kx * k,
-            base_ctm.sy * k,
-            0.0,
-            0.0,
-        )
-    };
-    #[allow(clippy::cast_possible_truncation)]
-    let (px, py) = (rect.llx as f32, rect.ury as f32);
-    let mut anchor = Point::from_xy(px, py);
-    base_ctm.map_point(&mut anchor);
-    Transform::from_translate(-px, -py)
-        .post_concat(linear)
-        .post_concat(Transform::from_translate(anchor.x, anchor.y))
 }
 
 /// **Where an annotation's appearance actually lands on the page** — the
@@ -1096,26 +1028,6 @@ fn transformed_appearance_box(bbox: [f64; 4], matrix: Transform) -> Option<[f32;
         return None;
     }
     Some([tminx, tminy, tmaxx, tmaxy])
-}
-
-/// §12.5.5 step b: the scale-and-translate matrix **A** mapping the
-/// transformed appearance box `tbox` (`[minx, miny, maxx, maxy]`) onto the
-/// annotation `/Rect`, **independently in x and y** (anisotropic — aspect
-/// ratio is not preserved; normative).
-///
-/// A maps `tbox` lower-left → `/Rect` lower-left and `tbox` upper-right →
-/// `/Rect` upper-right, so
-/// `sx = Rect.width / tbox.width`, `sy = Rect.height / tbox.height`,
-/// `tx = Rect.llx − sx·tbox.minx`, `ty = Rect.lly − sy·tbox.miny`.
-/// `tbox`'s extents are guaranteed positive by
-/// [`transformed_appearance_box`], so the divisions are safe here.
-fn fit_matrix(tbox: [f32; 4], rect: Rect) -> Transform {
-    let [tminx, tminy, tmaxx, tmaxy] = tbox;
-    let sx = (rect.width() as f32) / (tmaxx - tminx);
-    let sy = (rect.height() as f32) / (tmaxy - tminy);
-    let tx = rect.llx as f32 - sx * tminx;
-    let ty = rect.lly as f32 - sy * tminy;
-    Transform::from_row(sx, 0.0, 0.0, sy, tx, ty)
 }
 
 /// Read a `/Matrix` array (Table 95) as a [`Transform`], defaulting to the

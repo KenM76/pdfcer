@@ -11,14 +11,11 @@ use pdfcer_forms::annot_author::{self, DERIVED_SUBTYPES, DerivedAppearance};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::Object;
 use pdfcer_model::view::DocumentView;
-use tiny_skia::Transform;
 
-use super::{
-    fit_matrix, fixed_placement_ctm, read_matrix, read_rect_numbers, transformed_appearance_box,
-};
+use super::{placed_state, read_matrix, read_rect_numbers, transformed_appearance_box};
 use crate::canvas::Canvas;
 use crate::font::{FontEnvironment, RenderPolicy};
-use crate::gstate::GraphicsState;
+use crate::gstate::Mat64;
 use crate::interpret::Diagnostics;
 
 pub use pdfcer_forms::annot_author::FreeTextC;
@@ -46,7 +43,7 @@ pub enum MarkupWithoutAp {
 #[allow(clippy::too_many_arguments)] // every argument is placement input.
 pub(super) fn paint_from_geometry(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     diag: &mut Diagnostics,
@@ -102,7 +99,7 @@ pub(super) fn paint_from_geometry(
 #[allow(clippy::too_many_arguments)] // every argument is placement input.
 fn paint_baked(
     doc: &DocumentView<'_>,
-    base_ctm: Transform,
+    base_ctm: Mat64,
     fonts: &FontEnvironment,
     annot: &Annotation,
     baked: &DerivedAppearance,
@@ -119,12 +116,7 @@ fn paint_baked(
     let Some(tbox) = transformed_appearance_box(bbox, read_matrix(doc, &placed.ap_dict)) else {
         return false;
     };
-    let placement = fit_matrix(tbox, rect).post_concat(fixed_placement_ctm(
-        base_ctm,
-        annot,
-        rect,
-        policy.view_magnification,
-    ));
+    let placement = placed_state(base_ctm, tbox, rect, annot, policy.view_magnification);
     // §8.10.1: a form's /BBox clips it. The saved /AP gets that clip from
     // `do_form`; this path must apply it too, or a stroke touching the box
     // edge bleeds past it here and not once baked.
@@ -147,7 +139,7 @@ fn paint_baked(
             &content,
             &resources,
             fonts,
-            GraphicsState::default_with_ctm(placement),
+            placement,
             c,
             cancel,
             policy,

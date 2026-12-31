@@ -199,6 +199,35 @@ pub struct RegionGeometry {
     pub y0: f32,
 }
 
+impl RegionGeometry {
+    /// A default-user-space point (§8.3.2.3) to **region-local** device
+    /// pixels, through [`Self::ctm64`] in `f64`. This is where the render
+    /// returned by [`crate::render_page_region`] paints that point, to within
+    /// the deep-zoom bound in [`crate::MAX_GUARANTEED_REGION_SCALE`].
+    ///
+    /// ```
+    /// # use pdfcer_render::region_base_geometry_of;
+    /// # use pdfcer_model::page_tree::Rect;
+    /// let page = Rect { llx: 0.0, lly: 0.0, urx: 612.0, ury: 792.0 };
+    /// let region = Rect { llx: 300.0, lly: 400.0, urx: 300.001, ury: 400.001 };
+    /// let g = region_base_geometry_of(page, 0, 1.0e6, region).unwrap();
+    /// let (x, y) = g.page_to_device(300.0005, 400.0005);
+    /// assert!((x - 500.0).abs() < 1e-3 && (y - 500.0).abs() < 1e-3);
+    /// ```
+    #[must_use]
+    pub fn page_to_device(&self, x: f64, y: f64) -> (f64, f64) {
+        self.ctm64.map(x, y)
+    }
+
+    /// The inverse of [`Self::page_to_device`]: a region-local device
+    /// position (a pointer, a pixel centre) to default user space, in
+    /// `f64`. `None` only for a degenerate transform.
+    #[must_use]
+    pub fn device_to_page(&self, x: f64, y: f64) -> Option<(f64, f64)> {
+        self.ctm64.invert().map(|m| m.map(x, y))
+    }
+}
+
 /// [`region_base_geometry`] against a page box and rotation given
 /// directly, for callers that hold those rather than a [`Page`].
 ///

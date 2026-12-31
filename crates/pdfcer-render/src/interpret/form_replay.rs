@@ -108,6 +108,9 @@ pub(super) fn plan(
         || interp.trace.is_some()
         || !matches!(canvas, Canvas::Paint(_))
         || interp.budget.nested_paints() < MEMO_AFTER_NESTED_PAINTS
+        // A replay places its cell through an `f32` transform; at deep zoom
+        // that narrowing moves it, so the form runs directly instead.
+        || form.state.ctm64.needs_precise_paths()
     {
         return None;
     }
@@ -124,7 +127,11 @@ pub(super) fn plan(
             cell
         }
     };
-    let transform = invert(cell.to_cell)?.post_concat(form.state.ctm64).to_f32();
+    let transform = cell
+        .to_cell
+        .invert()?
+        .post_concat(form.state.ctm64)
+        .to_f32();
     interp.diag.content_approximated += 1;
     interp.diag.note(NOTE);
     Some(Replay {
@@ -206,40 +213,4 @@ fn device_box(m: Mat64, bbox: tiny_skia::Rect) -> (f64, f64, f64, f64) {
     }
     let (ox, oy) = (x0.floor(), y0.floor());
     (ox, oy, (x1 - ox).ceil(), (y1 - oy).ceil())
-}
-
-/// The inverse of `m`, or `None` when it is singular.
-fn invert(m: Mat64) -> Option<Mat64> {
-    let det = m.sx * m.sy - m.ky * m.kx;
-    if !det.is_finite() || det == 0.0 {
-        return None;
-    }
-    let (sx, ky, kx, sy) = (m.sy / det, -m.ky / det, -m.kx / det, m.sx / det);
-    Some(Mat64::from_row(
-        sx,
-        ky,
-        kx,
-        sy,
-        -(m.tx * sx + m.ty * kx),
-        -(m.tx * ky + m.ty * sy),
-    ))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_transform_composed_with_its_inverse_is_the_identity() {
-        let m = Mat64::from_row(0.4, 0.3, -0.3, 0.4, 120.0, -7.5);
-        let i = invert(m).map(|inv| m.post_concat(inv));
-        let near = |a: f64, b: f64| (a - b).abs() < 1e-12;
-        assert!(i.is_some_and(|i| near(i.sx, 1.0)
-            && near(i.sy, 1.0)
-            && near(i.kx, 0.0)
-            && near(i.ky, 0.0)
-            && near(i.tx, 0.0)
-            && near(i.ty, 0.0)));
-        assert!(invert(Mat64::from_row(1.0, 2.0, 2.0, 4.0, 0.0, 0.0)).is_none());
-    }
 }

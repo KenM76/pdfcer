@@ -1223,7 +1223,7 @@ fn record_impl(
         crate::annot::survey_page_annotations(
             doc,
             page,
-            page_ctm,
+            crate::gstate::Mat64::from_f32(page_ctm),
             &options.fonts,
             scope,
             &mut diagnostics,

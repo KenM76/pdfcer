@@ -140,6 +140,7 @@ mod repeat;
 mod shading_record;
 mod soft_mask;
 mod stencil_paint;
+mod text_clip;
 mod tiling;
 mod traced;
 mod windows;
@@ -165,6 +166,7 @@ use tiny_skia::{
 
 use crate::cancel::RenderCancel;
 use crate::canvas::{BrushSpec, Canvas, ClipRef, LayerPaint};
+use crate::deep_zoom::glyph_placement;
 use crate::display_list::{ClipDef, PoisonReason};
 use crate::font::program::FontProgram;
 use crate::font::{FontEnvironment, RenderPolicy, StrokeDisplay};
@@ -3007,14 +3009,18 @@ struct OverprintPlan {
 struct ImageGeometry {
     /// §8.9.4's user-space unit square, the region the image is filled into.
     path: Path,
-    /// Image space → user space: `[1/w 0 0 -1/h 0 1]`, including the y-flip.
-    image_to_user: Transform,
+    /// Image space → path space: `[1/w 0 0 -1/h 0 1]`, including the
+    /// y-flip, shifted with [`Self::path`] at deep zoom.
+    image_to_user: crate::deep_zoom::ImageMap,
     /// The sampling filter, after `/Interpolate` and the operator's
     /// minification setting have both been consulted.
     quality: FilterQuality,
     /// Whether the image's outer edge is anti-aliased — a sampling
     /// boundary, not a shape edge, so this is not unconditionally true.
     anti_alias: bool,
+    /// Path space → device: the CTM, rebased at deep zoom
+    /// ([`crate::deep_zoom::image_placement`]).
+    ctm: Transform,
 }
 
 struct Interpreter<'a> {
@@ -3167,9 +3173,11 @@ struct Interpreter<'a> {
     /// The `f64` CTM captured with [`Self::path_ctm`], used to place the
     /// path when [`Self::path_precise`] is set.
     path_ctm64: Mat64,
-    /// The path's own FIRST POINT, in user space, when
-    /// [`Self::path_precise`] is set — the origin every later coordinate
-    /// is expressed relative to.
+    /// The user-space preimage of pixmap pixel `(0, 0)` under
+    /// [`Self::path_ctm64`], when [`Self::path_precise`] is set — the origin
+    /// every coordinate is expressed relative to. Visible offsets from it
+    /// are a viewport wide, so narrowing them costs about `2^-24` of a
+    /// viewport rather than of the distance to the path's first point.
     path_origin: Option<(f64, f64)>,
     /// Current point (§8.5.2.1), `None` = undefined.
     ///
@@ -4484,35 +4492,6 @@ impl<'a> Interpreter<'a> {
         self.diag.merge(nested);
     }
 
-    /// Intersect the clip with the glyphs a text object showed in a
-    /// clipping mode (§9.3.6), then forget them.
-    ///
-    /// Nonzero winding, after every paint of the object (the caller is
-    /// `ET`). No outline shown — only spaces, or no clip-mode glyph at
-    /// all — means no clipping, not an empty clip. The device-space
-    /// outlines go back to user space through the current CTM so the
-    /// clip is recorded the way `W n` records one; a singular CTM leaves
-    /// the clip unchanged, painting more rather than blanking the page.
-    fn apply_text_clip(&mut self, canvas: &mut Canvas<'_>) {
-        let Some(path) = self.text_clip.take().and_then(PathBuilder::finish) else {
-            return;
-        };
-        let ctm = self.gs.current.ctm;
-        let Some(user) = ctm.invert().and_then(|inv| path.transform(inv)) else {
-            self.diag.tolerated += 1;
-            return;
-        };
-        clip_under_mask::intersect(
-            &mut self.gs.current,
-            &user,
-            FillRule::Winding,
-            ctm,
-            canvas,
-            &mut self.clip_cache,
-            self.edge_aa,
-        );
-    }
-
     /// Paint one glyph per the current rendering mode (Table 106).
     ///
     /// The outline arrives in FONT units (rule R18: unhinted, y-up) and
@@ -4549,28 +4528,13 @@ impl<'a> Interpreter<'a> {
         let Some(path) = font.data.outline(program, gid, &mut self.diag) else {
             return;
         };
-        let Some(path) = path.transform(ts.glyph_to_user(tobj.tm, program.upem()).to_f32()) else {
+        let to_user = ts.glyph_to_user(tobj.tm, program.upem());
+        let Some((path, ctm)) = glyph_placement(path, to_user, &self.gs.current) else {
             self.diag.tolerated += 1;
             return;
         };
 
-        // R63: count each painted substitute glyph at its own trust
-        // level. Both bundled and supplied have exact positions (from
-        // `/Widths`); only the shapes differ, and an operator needs to
-        // tell pdfcer's guess from their own supplied face.
-        match font.source {
-            crate::font::GlyphSource::Bundled => self.diag.glyphs_substituted += 1,
-            crate::font::GlyphSource::Supplied => self.diag.glyphs_supplied += 1,
-            crate::font::GlyphSource::Embedded => {}
-        }
-        let ctm = self.gs.current.ctm;
-        if self.gs.current.text.clips()
-            && let Some(device) = path.clone().transform(ctm)
-        {
-            self.text_clip
-                .get_or_insert_with(PathBuilder::new)
-                .push_path(&device);
-        }
+        text_clip::note_placed_glyph(self, font, &path, ctm);
         if let Some(paint) = reveal {
             self.paint_revealed_glyph(&path, ctm, paint, canvas);
             return;
@@ -4685,13 +4649,19 @@ impl<'a> Interpreter<'a> {
             let mut done = false;
             if self.gs.current.text.fills()
                 && self.color.paints(false)
-                && self.paint_nonseparable(&path, mode, Some(FillRule::Winding), false, canvas)
+                && self.paint_nonseparable(
+                    (&path, ctm),
+                    mode,
+                    Some(FillRule::Winding),
+                    false,
+                    canvas,
+                )
             {
                 done = true;
             }
             if self.gs.current.text.strokes()
                 && self.color.paints(true)
-                && self.paint_nonseparable(&path, mode, None, true, canvas)
+                && self.paint_nonseparable((&path, ctm), mode, None, true, canvas)
             {
                 done = true;
             }
@@ -4705,13 +4675,13 @@ impl<'a> Interpreter<'a> {
 
         // After the `clip` borrow ends, for the same reason `paint_path`
         // defers its composites: `paint_overprint` needs `&mut self`.
-        if op_fill && !self.paint_overprint(&path, Some(FillRule::Winding), false, canvas) {
+        if op_fill && !self.paint_overprint((&path, ctm), Some(FillRule::Winding), false, canvas) {
             self.diag.overprint_refused += 1;
             let paint = self.solid_overprinted(false, canvas);
             let clip = self.gs.current.clip_ref();
             canvas.fill(&path, &paint, FillRule::Winding, ctm, clip);
         }
-        if op_stroke && !self.paint_overprint(&path, None, true, canvas) {
+        if op_stroke && !self.paint_overprint((&path, ctm), None, true, canvas) {
             self.diag.overprint_refused += 1;
             let paint = self.solid_overprinted(true, canvas);
             let clip = self.gs.current.clip_ref();
@@ -4734,7 +4704,10 @@ impl<'a> Interpreter<'a> {
                 // linear part and only its ORIGIN moves. `path_origin` is
                 // cleared here so the next path picks its own.
                 self.path_precise = self.path_ctm64.needs_precise_paths();
-                self.path_origin = None;
+                self.path_origin = self
+                    .path_precise
+                    .then(|| crate::deep_zoom::pixmap_origin(self.path_ctm64))
+                    .flatten();
             }
             Some(m) if m != self.gs.current.ctm => {
                 // Path already begun under a different CTM.
@@ -6804,7 +6777,7 @@ impl<'a> Interpreter<'a> {
     /// failure rule 4 forbids.
     fn paint_overprint(
         &mut self,
-        path: &Path,
+        (path, ctm): (&Path, Transform),
         rule: Option<FillRule>,
         stroking: bool,
         canvas: &mut Canvas<'_>,
@@ -6816,7 +6789,6 @@ impl<'a> Interpreter<'a> {
         // rasterised it for a normal paint, then intersected with the clip.
         // Using the same rasteriser is what keeps an overprinted edge
         // identical in shape to a non-overprinted one.
-        let ctm = self.gs.current.ctm;
         let Some(mut coverage) = Mask::new(canvas.width(), canvas.height()) else {
             return false;
         };
@@ -7158,7 +7130,7 @@ impl<'a> Interpreter<'a> {
     /// the same contract [`Self::paint_overprint`] has.
     fn paint_nonseparable(
         &mut self,
-        path: &Path,
+        (path, ctm): (&Path, Transform),
         mode: crate::blend_nonsep::NonSeparableBlend,
         rule: Option<FillRule>,
         stroking: bool,
@@ -7169,7 +7141,6 @@ impl<'a> Interpreter<'a> {
         } else {
             self.gs.current.fill_color
         };
-        let ctm = self.gs.current.ctm;
 
         // Coverage, rasterised exactly as a normal paint would be.
         let Some(mut coverage) = Mask::new(canvas.width(), canvas.height()) else {
@@ -7813,7 +7784,7 @@ impl<'a> Interpreter<'a> {
             if let Some(m) = matrix_entry64(doc, &stream.dict) {
                 probe = m.post_concat(probe);
             }
-            if let Some(dev) = bbox.transform(probe.to_f32()) {
+            if let Some(dev) = crate::deep_zoom::device_bounds(bbox, probe) {
                 #[allow(clippy::cast_precision_loss)]
                 let (cw, ch) = (canvas.width() as f32, canvas.height() as f32);
                 let (mut l, mut t) = (dev.left() - 1.0, dev.top() - 1.0);
@@ -7972,11 +7943,15 @@ impl<'a> Interpreter<'a> {
                     return;
                 }
 
-                let path = PathBuilder::from_rect(rect);
                 // The BBox is in FORM space, so it is clipped through
                 // the ALREADY-Matrix-concatenated CTM (step b before
-                // step c — see the fn docs).
-                let form_ctm = inner.ctm;
+                // step c — see the fn docs); in `f64` at deep zoom.
+                let Some((path, form_ctm)) =
+                    crate::deep_zoom::rect_path(rect, inner.ctm64, inner.ctm)
+                else {
+                    self.diag.forms_rendered += 1;
+                    return;
+                };
                 // NOTE the ORDER: `group_mask` above has already replaced
                 // `inner.clip` with the pre-mask clip when this form is a
                 // transparency group, so the BBox intersects the
@@ -8422,7 +8397,7 @@ impl<'a> Interpreter<'a> {
         // An image fills its unit square under the CTM (§8.9.4). Charged
         // before the decode, so a spent budget skips the decode too.
         let unit = tiny_skia::Rect::from_ltrb(0.0, 0.0, 1.0, 1.0)
-            .and_then(|r| r.transform(self.gs.current.ctm));
+            .and_then(|r| crate::deep_zoom::device_bounds(r, self.gs.current.ctm64));
         if self.coverage_spent(unit, None, (true, false), canvas) {
             return;
         }
@@ -8471,10 +8446,9 @@ impl<'a> Interpreter<'a> {
         // The CANVAS half needs no guard at all: an image off the canvas
         // paints nothing whatever the mask says.
         {
-            let probe = self.gs.current.ctm64.to_f32();
             let unit = tiny_skia::Rect::from_ltrb(0.0, 0.0, 1.0, 1.0);
             if let Some(unit) = unit
-                && let Some(dev) = unit.transform(probe)
+                && let Some(dev) = crate::deep_zoom::device_bounds(unit, self.gs.current.ctm64)
             {
                 #[allow(clippy::cast_precision_loss)]
                 let (cw, ch) = (canvas.width() as f32, canvas.height() as f32);
@@ -8880,15 +8854,17 @@ impl<'a> Interpreter<'a> {
         let Some(mut scratch) = Pixmap::new(w, h) else {
             return false;
         };
-        let ctm = self.gs.current.ctm;
+        let ctm = geom.ctm;
         {
+            let (texels, to_path) =
+                crate::deep_zoom::sampled(texels, geom.image_to_user, &geom.path, ctm, (w, h));
             let paint = tiny_skia::Paint {
                 shader: tiny_skia::Pattern::new(
-                    texels.as_ref(),
+                    texels.as_ref().as_ref(),
                     tiny_skia::SpreadMode::Pad,
                     geom.quality,
                     1.0,
-                    geom.image_to_user,
+                    to_path,
                 ),
                 blend_mode: tiny_skia::BlendMode::SourceOver,
                 anti_alias: geom.anti_alias,
@@ -8983,7 +8959,7 @@ impl<'a> Interpreter<'a> {
             self.gs.current.fill_alpha,
             blend,
             geom.anti_alias,
-            self.gs.current.ctm,
+            geom.ctm,
             self.gs.current.clip_ref(),
         );
     }
@@ -9011,8 +8987,6 @@ impl<'a> Interpreter<'a> {
         if w == 0 || h == 0 {
             return None;
         }
-        let image_to_user =
-            Transform::from_row(1.0 / w as f32, 0.0, 0.0, -1.0 / h as f32, 0.0, 1.0);
         // `IM-A1`: smoothing on the way DOWN is the operator's setting;
         // `/Interpolate true` wins in both directions (spec-governed).
         //
@@ -9042,13 +9016,18 @@ impl<'a> Interpreter<'a> {
         // An image's edge is a SAMPLING boundary, not a shape edge, and
         // antialiasing it is what bands abutting tiles.
         let anti_alias = self.edge_aa && image_edge_needs_antialiasing(self.gs.current.ctm);
-        let unit = Rect::from_ltrb(0.0, 0.0, 1.0, 1.0)?;
-        let path = PathBuilder::from_rect(unit);
+        let (path, image_to_user, ctm) = crate::deep_zoom::image_placement(
+            (w, h),
+            quality,
+            self.gs.current.ctm64,
+            self.gs.current.ctm,
+        )?;
         Some(ImageGeometry {
             path,
             image_to_user,
             quality,
             anti_alias,
+            ctm,
         })
     }
 
@@ -9183,7 +9162,7 @@ impl<'a> Interpreter<'a> {
             geom.quality,
             geom.image_to_user,
             geom.anti_alias,
-            self.gs.current.ctm,
+            geom.ctm,
             self.gs.current.clip_ref(),
             self.gs.current.fill_alpha.clamp(0.0, 1.0),
         ) else {
@@ -9559,7 +9538,7 @@ impl<'a> Interpreter<'a> {
             if fill
                 && let Some(rule) = fill_rule
                 && self.color.paints(false)
-                && !self.paint_nonseparable(&path, mode, Some(rule), false, canvas)
+                && !self.paint_nonseparable((&path, ctm), mode, Some(rule), false, canvas)
             {
                 // Could not composite — paint normally rather than paint
                 // nothing, and SAY SO. A silent fallback would leave the
@@ -9576,7 +9555,7 @@ impl<'a> Interpreter<'a> {
             }
             if stroke
                 && self.color.paints(true)
-                && !self.paint_nonseparable(&path, mode, None, true, canvas)
+                && !self.paint_nonseparable((&path, ctm), mode, None, true, canvas)
             {
                 self.diag.blend_modes_ignored += 1;
                 let paint = self.solid_authored(
@@ -9616,7 +9595,7 @@ impl<'a> Interpreter<'a> {
         // matching the order the ordinary paints above would have used.
         if overprint_fill_pending
             && let Some(rule) = fill_rule
-            && !self.paint_overprint(&path, Some(rule), false, canvas)
+            && !self.paint_overprint((&path, ctm), Some(rule), false, canvas)
         {
             // Could not composite -- paint normally rather than paint
             // nothing, and SAY SO. A silent fallback here would leave the
@@ -9624,14 +9603,12 @@ impl<'a> Interpreter<'a> {
             // claiming overprint was honoured.
             self.diag.overprint_refused += 1;
             let paint = self.solid_overprinted(false, canvas);
-            let ctm = self.gs.current.ctm;
             let clip = self.gs.current.clip_ref();
             canvas.fill(&path, &paint, rule, ctm, clip);
         }
-        if overprint_stroke_pending && !self.paint_overprint(&path, None, true, canvas) {
+        if overprint_stroke_pending && !self.paint_overprint((&path, ctm), None, true, canvas) {
             self.diag.overprint_refused += 1;
             let paint = self.solid_overprinted(true, canvas);
-            let ctm = self.gs.current.ctm;
             let clip = self.gs.current.clip_ref();
             canvas.stroke(&path, &paint, &self.stroke_params(), ctm, clip);
         }

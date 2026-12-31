@@ -41,8 +41,9 @@ use super::*;
 /// format, and it should be re-read whenever the use changes.
 pub const MAX_PIXMAP_EDGE: u32 = 16 * 1024;
 
-/// The deepest magnification at which a region render is **measured
-/// pixel-exact** on every geometry tested (`Pass 296.0`).
+/// The deepest magnification (device pixels per point; zoom % = scale × 100)
+/// at which a region render is **measured to place content within 0.5 px**
+/// of [`crate::RegionGeometry::page_to_device`].
 ///
 /// A **floor, not a ceiling**: pdfcer does not refuse above it. It is the
 /// number a caller that wants a deterministic hand-off point (stop zooming,
@@ -50,27 +51,28 @@ pub const MAX_PIXMAP_EDGE: u32 = 16 * 1024;
 ///
 /// # What the number rests on
 ///
-/// `examples/deep_zoom_pixels.rs` renders a viewport-sized region centred on
-/// an edge and checks the edge lands within one pixel of where it should.
-/// Page-wide fills, bisected:
+/// Geometry on the deep route is laid relative to the user-space preimage of
+/// pixmap pixel `(0, 0)` and mapped in `f64` (§8.3.2.3 default user space,
+/// §8.3.4 CTM), so the `f32` handed to `tiny_skia` is never larger than the
+/// raster. `tests/deep_zoom_corner_stays_put.rs` places a fill, clip,
+/// stroke, image sample boundary, glyph and annotation appearance corner
+/// 5, 50 and 500 pt from the content's own origin on a 3370 × 2384 pt sheet
+/// and measures 0.0 px error at every scale from 10^4 to 10^10;
+/// `examples/deep_zoom_pixels.rs --bisect` finds page-wide fills correct to
+/// just under 10^12 on E-size, A1 and A4.
 ///
-/// ```text
-/// E-size, edge at 3301.37 pt (non-integer, far from the origin)  33,554,982
-/// E-size, A1, A4, edge at 301 pt                                116,800,703
-/// ```
+/// # Above it, and the one exception
 ///
-/// This constant sits under the lowest row with margin. Below it, geometry
-/// that would leave `tiny_skia`'s fixed-point range is pre-clipped to the
-/// target in `f64` (`device_clip`), so page size does not matter.
-///
-/// # Above it
-///
-/// A render still returns pixels, and they drift from exact as scale grows —
-/// measured 2 px at 10^8 and 26 px at 10^9 (edge at 301 pt), with content
-/// lost by about 10^10. No panic was observed up to 10^9 on six geometries
-/// (`examples/region_panic_ceiling.rs`); if the rasteriser does panic, the
-/// caller gets [`RenderError::RasterizerLimit`], never an unwinding thread.
-pub const MAX_GUARANTEED_REGION_SCALE: f32 = 10_000_000.0;
+/// Above it a render still returns pixels; no panic is expected, and if the
+/// rasteriser does panic the caller gets [`RenderError::RasterizerLimit`],
+/// never an unwinding thread. **Shading boundaries** (`sh`, shading
+/// patterns: an `/Extend false` end, a mesh patch edge) are evaluated in
+/// `f32` shading space, so their position is off by up to half an `f32` ulp
+/// of the page coordinate times the scale (about `1.2e-4 pt × scale` px for
+/// a coordinate near 2300 pt). Measured for an axial `/Extend false` end at
+/// 2301.37 pt: 0 px at 10^4, 9 px at 10^5, 21 px at 10^6, over 100 px at
+/// 10^7. They are not covered by this bound.
+pub const MAX_GUARANTEED_REGION_SCALE: f32 = 10_000_000_000.0;
 
 /// Bytes of storage each pixel of the **subtractive compositing buffer**
 /// costs: four colorant planes plus alpha.

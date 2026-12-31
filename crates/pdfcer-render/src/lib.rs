@@ -190,6 +190,7 @@ pub mod compositor;
 pub mod convert_colours;
 mod cover_fill;
 mod coverage_warning;
+mod deep_zoom;
 mod dense_fill;
 pub(crate) mod device_clip;
 pub mod display_list;

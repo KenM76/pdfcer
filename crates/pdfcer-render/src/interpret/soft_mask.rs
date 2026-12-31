@@ -8,7 +8,7 @@ use pdfcer_function::function::PdfFunction;
 use pdfcer_model::content::ContentChunks;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
-use tiny_skia::{FillRule, Mask, PathBuilder, Pixmap};
+use tiny_skia::{FillRule, Mask, Pixmap};
 
 use super::{Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, matrix_entry64, rect_entry, run_nested};
 use crate::canvas::Canvas;
@@ -145,7 +145,7 @@ impl Interpreter<'_> {
             id,
             sm,
             inherited.then_some(resources),
-            self.gs.current.ctm,
+            self.gs.current.ctm64,
             canvas,
         );
         if let Some(built) = key.as_ref().and_then(|k| self.budget.masks.get(k)) {
@@ -253,7 +253,15 @@ impl Interpreter<'_> {
         canvas: &mut Canvas<'_>,
     ) -> Option<GraphicsState> {
         let doc = self.doc;
-        let mut inner = GraphicsState::default_with_ctm(self.gs.current.ctm);
+        // At deep zoom the group inherits the `f64` CTM (§11.6.5.2's group
+        // is painted in the current user space) and its /BBox clip is laid
+        // relative to the pixmap origin.
+        let ctm64 = self.gs.current.ctm64;
+        let mut inner = if ctm64.needs_precise_paths() {
+            GraphicsState::default_with_ctm64(ctm64)
+        } else {
+            GraphicsState::default_with_ctm(self.gs.current.ctm)
+        };
         if let Some(m) = matrix_entry64(doc, g_dict) {
             inner.set_ctm64(m.post_concat(inner.ctm64));
         }
@@ -261,8 +269,7 @@ impl Interpreter<'_> {
             if rect.width() <= 0.0 || rect.height() <= 0.0 {
                 return None;
             }
-            let path = PathBuilder::from_rect(rect);
-            let form_ctm = inner.ctm;
+            let (path, form_ctm) = crate::deep_zoom::rect_path(rect, inner.ctm64, inner.ctm)?;
             super::clip_under_mask::intersect(
                 &mut inner,
                 &path,
@@ -519,7 +526,7 @@ fn mask_key(
     id: Option<ObjId>,
     sm: &Dict,
     inherited: Option<&Dict>,
-    ctm: tiny_skia::Transform,
+    ctm: crate::gstate::Mat64,
     canvas: &Canvas<'_>,
 ) -> Option<MaskKey> {
     let entries = format!("{:?}|{:?}|{:?}", sm.get(b"S"), sm.get(b"BC"), sm.get(b"TR"));

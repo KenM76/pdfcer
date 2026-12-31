@@ -10,8 +10,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use pdfcer_model::object::ObjId;
-use tiny_skia::{Mask, Transform};
+use tiny_skia::Mask;
 
+use crate::gstate::Mat64;
 use crate::mask_source::MaskSource;
 
 /// A built mask and, on an export recording, its recorded source.
@@ -30,23 +31,23 @@ pub(crate) struct MaskKey {
     group: ObjId,
     smask: String,
     resources: usize,
-    ctm: [u32; 6],
+    ctm: [u64; 6],
     size: (u32, u32),
     records: bool,
 }
 
 impl MaskKey {
-    /// The key for one build; `ctm` is compared bit for bit, so only an
-    /// identical transform reuses a mask.
+    /// The key for one build; `ctm` is compared bit for bit in `f64`, so
+    /// only an identical transform reuses a mask, at deep zoom too.
     pub(crate) fn new(
         group: ObjId,
         smask: String,
         resources: *const (),
-        ctm: Transform,
+        ctm: Mat64,
         size: (u32, u32),
         records: bool,
     ) -> Self {
-        let Transform {
+        let Mat64 {
             sx,
             kx,
             ky,
@@ -58,7 +59,7 @@ impl MaskKey {
             group,
             smask,
             resources: resources as usize,
-            ctm: [sx, kx, ky, sy, tx, ty].map(f32::to_bits),
+            ctm: [sx, kx, ky, sy, tx, ty].map(f64::to_bits),
             size,
             records,
         }
@@ -105,7 +106,7 @@ mod tests {
             ObjId::new(n, 0),
             String::new(),
             std::ptr::null(),
-            Transform::identity(),
+            Mat64::IDENTITY,
             (4, 4),
             false,
         )
