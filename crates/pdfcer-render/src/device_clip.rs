@@ -644,7 +644,15 @@ impl FitMask for Mask {
         let (w, h) = (self.width(), self.height());
         match fit(path, ts, w, h) {
             Fit::Device(p) => {
-                self.fill_path(&p, rule, anti_alias, Transform::identity());
+                // A dense clip takes the fill's sample-counting route: the
+                // scanline sort costs the square of crossing edges per row.
+                let dense = (p.len() >= crate::dense_fill::DENSE_PATH_POINTS)
+                    .then(|| crate::dense_fill::coverage(&p, rule, anti_alias, w, h))
+                    .flatten();
+                match dense {
+                    Some(cover) => self.data_mut().copy_from_slice(cover.data()),
+                    None => self.fill_path(&p, rule, anti_alias, Transform::identity()),
+                }
                 // One pixel of margin past the rounded-out bounds covers
                 // anti-aliased coverage of a partially covered edge pixel.
                 let b = p.bounds();
