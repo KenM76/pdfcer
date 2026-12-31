@@ -575,25 +575,54 @@ fn probe_ink_screen(x: u32, y: u32, width: u32, height: u32) -> InkProbe {
 /// Composite the page group over an opaque white backdrop, in place, so
 /// every pixel leaves fully opaque.
 pub(crate) fn flatten_page_group_over_white(pixmap: &mut Pixmap) {
-    for px in pixmap.pixels_mut() {
-        let a = u32::from(px.alpha());
-        if a == 255 {
-            // Fully covered: white contributes nothing. Skipping is not
-            // just an optimisation — it guarantees byte-identical output
-            // for the overwhelmingly common opaque case.
-            continue;
-        }
-        let add = 255 - a;
-        // Saturating because the sum is bounded by 255 by construction
-        // (`stored ≤ a` for a valid premultiplied pixel), but a malformed
-        // buffer must not panic in a release render.
-        let mix = |c: u8| u8::try_from(u32::from(c) + add).unwrap_or(255);
-        *px = tiny_skia::PremultipliedColorU8::from_rgba(
-            mix(px.red()),
-            mix(px.green()),
-            mix(px.blue()),
+    // Branch-free so the loop vectorises: a fully covered pixel adds 0 and
+    // is rewritten with its own bytes. Saturating because a malformed
+    // premultiplied pixel (`stored > alpha`) must clamp, not wrap.
+    for px in pixmap.data_mut().as_chunks_mut::<4>().0 {
+        let add = 255 - px[3];
+        *px = [
+            px[0].saturating_add(add),
+            px[1].saturating_add(add),
+            px[2].saturating_add(add),
             255,
-        )
-        .unwrap_or(*px);
+        ];
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    /// The per-pixel definition the vectorised loop must reproduce.
+    fn over_white(px: [u8; 4]) -> [u8; 4] {
+        let add = 255 - u32::from(px[3]);
+        let mix = |c: u8| u8::try_from(u32::from(c) + add).unwrap_or(255);
+        [mix(px[0]), mix(px[1]), mix(px[2]), 255]
+    }
+
+    #[test]
+    fn flattening_over_white_matches_the_per_pixel_definition_for_every_alpha() {
+        // Every alpha against channel values below, at and above it (the
+        // last is not valid premultiplied data and must clamp).
+        let mut cases = Vec::new();
+        for a in 0..=255u8 {
+            for c in [0, a / 2, a, a.saturating_add(1), 255] {
+                cases.push([c, a.min(c), a / 3, a]);
+            }
+        }
+        let mut pixmap = Pixmap::new(u32::try_from(cases.len()).unwrap(), 1).unwrap();
+        for (dst, src) in pixmap
+            .data_mut()
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(&cases)
+        {
+            *dst = *src;
+        }
+        flatten_page_group_over_white(&mut pixmap);
+        let want: Vec<u8> = cases.iter().flat_map(|c| over_white(*c)).collect();
+        assert_eq!(pixmap.data(), want);
     }
 }
