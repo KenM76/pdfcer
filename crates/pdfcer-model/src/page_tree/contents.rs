@@ -5,13 +5,44 @@ use super::PageTreeError;
 use crate::graph::ObjectGraph;
 use crate::object::{ObjId, Object};
 
-/// [`walk`] from the top of a `/Contents` array with a fresh entry budget.
+/// [`walk`] from the top of a `/Contents` array with a fresh budget.
 pub(super) fn from_array<G: ObjectGraph + ?Sized>(
     doc: &G,
     items: &[Object],
 ) -> Result<(Vec<ObjId>, usize, usize), PageTreeError> {
-    let mut budget = MAX_CONTENTS_ENTRIES;
-    walk(doc, items, 0, &mut budget)
+    let mut budget = Budget::default();
+    walk(doc, items, 0, false, &mut budget)
+}
+
+/// The walk's work bound, derived from memory the parser already spent.
+///
+/// An array the walk meets for the first time is already materialized, so
+/// visiting it costs nothing new and there is no count to refuse a long
+/// flat array at. Only a REPEAT visit (an indirect nested array named a
+/// second time, and everything under it) produces output the file did not
+/// spell out, and repeats are refused once they exceed the elements first
+/// visits supplied. The flattened list is therefore at most twice the size
+/// of what the parser holds, while sharing that fans out exponentially is
+/// still stopped.
+#[derive(Default)]
+struct Budget {
+    seen: std::collections::HashSet<ObjId>,
+    materialized: usize,
+    repeated: usize,
+}
+
+impl Budget {
+    fn charge(&mut self, len: usize, repeat: bool) -> Result<(), PageTreeError> {
+        if repeat {
+            self.repeated = self.repeated.saturating_add(len);
+        } else {
+            self.materialized = self.materialized.saturating_add(len);
+        }
+        if self.repeated > self.materialized {
+            return Err(PageTreeError::ContentsTooLarge);
+        }
+        Ok(())
+    }
 }
 
 /// The deepest nesting [`from_array`] will flatten before refusing.
@@ -21,11 +52,6 @@ pub(super) fn from_array<G: ObjectGraph + ?Sized>(
 /// tight because its job is to stop unbounded recursion on hostile input, not
 /// to second-guess an unusual file (`ARCHITECTURE.md` §10).
 const MAX_CONTENTS_NESTING: usize = 8;
-
-/// The most `Contents` array elements [`from_array`] visits for one
-/// page, nested arrays included, before refusing with
-/// [`PageTreeError::ContentsTooLarge`].
-const MAX_CONTENTS_ENTRIES: usize = 100_000;
 
 /// Collect the stream ids of a `Contents` array, degrading unresolvable
 /// elements, FLATTENING nested arrays, and rejecting wrong-typed ones.
@@ -39,8 +65,8 @@ const MAX_CONTENTS_ENTRIES: usize = 100_000;
 ///
 /// # Errors
 ///
-/// [`PageTreeError::ContentsTooLarge`] past [`MAX_CONTENTS_ENTRIES`]
-/// elements in total.
+/// [`PageTreeError::ContentsTooLarge`] when repeated nested arrays would
+/// expand past the elements the file spells out (see [`Budget`]).
 ///
 /// [`PageTreeError::BadContents`] if an element is not an indirect
 /// reference at all, or resolves to something other than a stream or null
@@ -49,14 +75,13 @@ fn walk<G: ObjectGraph + ?Sized>(
     doc: &G,
     items: &[Object],
     depth: usize,
-    budget: &mut usize,
+    repeat: bool,
+    budget: &mut Budget,
 ) -> Result<(Vec<ObjId>, usize, usize), PageTreeError> {
     if depth > MAX_CONTENTS_NESTING {
         return Err(PageTreeError::BadContents);
     }
-    *budget = budget
-        .checked_sub(items.len())
-        .ok_or(PageTreeError::ContentsTooLarge)?;
+    budget.charge(items.len(), repeat)?;
     let mut ids = Vec::with_capacity(items.len());
     let mut unresolved = 0usize;
     let mut flattened = 0usize;
@@ -83,10 +108,14 @@ fn walk<G: ObjectGraph + ?Sized>(
             // Depth-guarded (`MAX_CONTENTS_NESTING`) rather than trusted:
             // this is a recursive walk over attacker-controllable structure,
             // which `ARCHITECTURE.md` §10 requires a bound on. A cycle
-            // (`38 0 obj [ 38 0 R ] endobj`) terminates by depth, not by
-            // luck.
+            // (`38 0 obj [ 38 0 R ] endobj`) terminates by depth or by the
+            // repeat budget, whichever is reached first.
             (_, Object::Array(inner)) => {
-                let (mut nested, unres, flat) = walk(doc, inner, depth + 1, budget)?;
+                let again = repeat
+                    || item
+                        .as_reference()
+                        .is_some_and(|id| !budget.seen.insert(id));
+                let (mut nested, unres, flat) = walk(doc, inner, depth + 1, again, budget)?;
                 ids.append(&mut nested);
                 unresolved += unres;
                 flattened += flat + 1;

@@ -438,11 +438,12 @@ pub enum PageTreeError {
     /// blank page.
     #[error("page /Contents is neither a stream nor an array of streams")]
     BadContents,
-    /// The page's `/Contents`, with nested arrays flattened, names more
-    /// than 100 000 entries (pdfcer guard). Nested arrays that share
-    /// elements fan out exponentially; this bounds the walk's total work,
-    /// as [`MAX_TREE_NODES`] bounds the tree's.
-    #[error("page /Contents expands past 100000 entries")]
+    /// The page's `/Contents` names one nested array so many times that
+    /// flattening it would produce more entries than the file spells out
+    /// (pdfcer guard). Shared nested arrays fan out exponentially; this
+    /// bounds the walk's total work, as [`MAX_TREE_NODES`] bounds the
+    /// tree's. A long flat array is never refused.
+    #[error("page /Contents repeats nested arrays past the entries the file contains")]
     ContentsTooLarge,
 }
 
@@ -1475,6 +1476,37 @@ mod tests {
         let refs: Vec<(u32, &str)> = objects.iter().map(|(n, b)| (*n, b.as_str())).collect();
         let doc = build_pdf(&refs);
         assert_eq!(pages(&doc).unwrap_err(), PageTreeError::ContentsTooLarge);
+    }
+
+    #[test]
+    fn a_long_flat_contents_array_is_read_whole() {
+        let contents = format!("[{}]", vec!["4 0 R"; 120_000].join(" "));
+        let page = format!("<< /Type /Page /Parent 2 0 R /Contents {contents} >>");
+        let doc = build_pdf(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (
+                2,
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 10 10] >>",
+            ),
+            (3, page.as_str()),
+            (4, "<< /Length 0 >>\nstream\n\nendstream"),
+        ]);
+        assert_eq!(pages(&doc).unwrap()[0].contents.len(), 120_000);
+    }
+
+    #[test]
+    fn a_nested_array_named_twice_is_read_twice() {
+        let doc = build_pdf(&[
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (
+                2,
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 10 10] >>",
+            ),
+            (3, "<< /Type /Page /Parent 2 0 R /Contents [5 0 R 5 0 R] >>"),
+            (4, "<< /Length 0 >>\nstream\n\nendstream"),
+            (5, "[4 0 R]"),
+        ]);
+        assert_eq!(pages(&doc).unwrap()[0].contents.len(), 2);
     }
 
     #[test]
