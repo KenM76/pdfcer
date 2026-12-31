@@ -97,6 +97,8 @@
 //! never a partially-decoded object presented as complete — the same
 //! fail-clean contract the filter and parser layers hold.
 
+use std::cell::Cell;
+
 use crate::filters::{self, FilterError};
 use crate::lexer::{Lexer, TokenKind};
 use crate::object::{Dict, Name, Object};
@@ -110,6 +112,19 @@ use crate::parser::{DuplicateKeyPolicy, DuplicateKeyRecord, ParseError, Parser};
 /// million objects in a single container is orders of magnitude beyond
 /// any real producer while bounding the pair-table allocation.
 pub const MAX_OBJSTM_OBJECTS: usize = 1_000_000;
+
+/// Maximum number of values (each array, dictionary and scalar counts one)
+/// parsed out of a single object stream, across all its members.
+///
+/// pdfcer policy (ARCHITECTURE.md §10.1); ISO 32000-2 §7.5.7 sets no limit.
+/// A decoded stream is already capped at
+/// [`MAX_DECODED_LEN`](crate::filters::MAX_DECODED_LEN), but its values
+/// take ten or more times its bytes in memory: 240 MB of `<<>>` is 63
+/// million dictionaries. Ten million matches
+/// [`MAX_XREF_ENTRIES`](crate::xref::MAX_XREF_ENTRIES). A member past the
+/// budget fails with [`ParseErrorKind::BudgetSpent`](crate::parser::ParseErrorKind::BudgetSpent),
+/// which the loader records as an unreadable object.
+pub const MAX_OBJSTM_NODES: usize = 10_000_000;
 
 /// Something went wrong reading an object stream (§7.5.7).
 ///
@@ -328,6 +343,17 @@ impl ObjectStream {
         index: usize,
         policy: DuplicateKeyPolicy,
     ) -> Result<(u32, Object, Vec<DuplicateKeyRecord>), ObjStmError> {
+        self.object_at_metered(index, policy, &Cell::new(MAX_OBJSTM_NODES))
+    }
+
+    /// [`Self::object_at_with`], spending `nodes`, a budget shared by every
+    /// member read from this stream.
+    pub(crate) fn object_at_metered(
+        &self,
+        index: usize,
+        policy: DuplicateKeyPolicy,
+        nodes: &Cell<usize>,
+    ) -> Result<(u32, Object, Vec<DuplicateKeyRecord>), ObjStmError> {
         let &(num, rel) = self.pairs.get(index).ok_or(ObjStmError::IndexOutOfRange {
             index,
             count: self.pairs.len(),
@@ -341,7 +367,9 @@ impl ObjectStream {
             return Err(ObjStmError::OffsetOutOfRange);
         }
         // No `obj`/`endobj` framing (module docs rule 3): a bare value.
-        let mut parser = Parser::at(&self.data, start).with_duplicate_key_policy(policy);
+        let mut parser = Parser::at(&self.data, start)
+            .with_duplicate_key_policy(policy)
+            .with_node_budget(nodes);
         let value = parser.parse_object()?;
         if matches!(value, Object::Reference(_)) {
             return Err(ObjStmError::SoleReference);
@@ -554,5 +582,27 @@ mod tests {
         let (num, value) = objstm.object_at(0).unwrap();
         assert_eq!(num, 4);
         assert_eq!(value, Object::String(b"hello".to_vec()));
+    }
+
+    #[test]
+    fn members_of_one_stream_share_a_value_budget() {
+        let (dict, data) = build(&[(4, "[1 2 3]"), (5, "[1 2 3]")]);
+        let objstm = ObjectStream::parse(&dict, &data).unwrap();
+        let nodes = Cell::new(6);
+        let policy = DuplicateKeyPolicy::default();
+        assert!(objstm.object_at_metered(0, policy, &nodes).is_ok());
+        let Err(ObjStmError::Parse(e)) = objstm.object_at_metered(1, policy, &nodes) else {
+            panic!("the second member spends past the budget");
+        };
+        assert_eq!(e.kind, crate::parser::ParseErrorKind::BudgetSpent);
+        assert!(objstm.object_at_metered(1, policy, &Cell::new(4)).is_ok());
+    }
+
+    #[test]
+    fn a_member_of_more_values_than_the_ceiling_is_refused() {
+        let text = format!("[{}]", "0 ".repeat(MAX_OBJSTM_NODES));
+        let (dict, data) = build(&[(4, &text)]);
+        let objstm = ObjectStream::parse(&dict, &data).unwrap();
+        assert!(matches!(objstm.object_at(0), Err(ObjStmError::Parse(_))));
     }
 }

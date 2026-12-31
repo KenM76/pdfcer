@@ -382,7 +382,7 @@ impl Document {
         anomalies: &mut Vec<LoadAnomaly>,
     ) -> Result<(), DocError> {
         let policy = options.unreadable_objects;
-        let mut cache: HashMap<u32, ObjectStream> = HashMap::new();
+        let mut cache: HashMap<u32, Metered> = HashMap::new();
         // Containers that could not be decoded, with the reason, so a bad
         // stream costs one decode per load rather than one per member.
         let mut failed: HashMap<u32, String> = HashMap::new();
@@ -425,7 +425,7 @@ impl Document {
             let objstm = match cache.entry(stream_num) {
                 Entry::Occupied(slot) => slot.into_mut(),
                 Entry::Vacant(slot) => match decode_container(buf, objects, container, num) {
-                    Ok(parsed) => slot.insert(parsed),
+                    Ok(parsed) => slot.insert(Metered::new(parsed)),
                     Err((reason, err)) => {
                         failed.insert(stream_num, reason.clone());
                         give_up_on!(num, reason, err)
@@ -545,16 +545,32 @@ pub(crate) fn parse_object_at(
     ))
 }
 
+/// A decoded object stream and the value budget its members share
+/// ([`crate::objstm::MAX_OBJSTM_NODES`]).
+pub(super) struct Metered {
+    stream: ObjectStream,
+    nodes: std::cell::Cell<usize>,
+}
+
+impl Metered {
+    pub(super) const fn new(stream: ObjectStream) -> Self {
+        let nodes = std::cell::Cell::new(crate::objstm::MAX_OBJSTM_NODES);
+        Self { stream, nodes }
+    }
+}
+
 /// Member `num` at `index` of a decoded object stream, or the anomaly
 /// reason and the strict-policy error.
 pub(super) fn member_at(
-    objstm: &ObjectStream,
+    objstm: &Metered,
     container: ObjId,
     (num, index): (u32, u32),
     duplicates: crate::parser::DuplicateKeyPolicy,
 ) -> Result<(Object, ParseRepairs), (String, DocError)> {
     let idx = usize::try_from(index).unwrap_or(usize::MAX);
-    let read = objstm.object_at_with(idx, duplicates);
+    let read = objstm
+        .stream
+        .object_at_metered(idx, duplicates, &objstm.nodes);
     let (found, value, duplicate_keys) = read.map_err(|source| {
         (
             format!("index {index} of object stream {container} could not be read: {source}"),

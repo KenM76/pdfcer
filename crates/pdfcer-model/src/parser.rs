@@ -62,6 +62,7 @@ use crate::lexer::{LexError, Lexer, Token, TokenKind};
 use crate::object::{Dict, IndirectObject, Name, ObjId, Object, Provenance, Stream};
 use crate::span::ByteSpan;
 
+mod budget;
 mod dict_keys;
 mod stream_extent;
 
@@ -143,6 +144,10 @@ pub enum ParseErrorKind {
     /// Container nesting exceeded [`MAX_NESTING_DEPTH`] (pdfcer guard).
     #[error("nesting exceeds MAX_NESTING_DEPTH ({MAX_NESTING_DEPTH})")]
     DepthExceeded,
+    /// The parse built more values than its shared budget allows (pdfcer
+    /// guard; [`crate::objstm::MAX_OBJSTM_NODES`]).
+    #[error("more values than the parse budget allows")]
+    BudgetSpent,
     /// An indirect-object header wasn't `N G obj` with valid numbers
     /// (N positive, G in 0..=65535 — §7.3.10/§7.5.4 ranges).
     #[error("malformed indirect-object header")]
@@ -425,6 +430,8 @@ pub struct Parser<'a> {
     duplicate_keys: Vec<DuplicateKeyRecord>,
     /// Shared across the parses of one recovery or load; see [`ParseMeter`].
     meter: Option<&'a ParseMeter>,
+    /// Values this parse may still build; see `budget.rs`.
+    nodes: Option<&'a std::cell::Cell<usize>>,
 }
 
 impl<'a> Parser<'a> {
@@ -442,14 +449,8 @@ impl<'a> Parser<'a> {
             duplicate_key_policy: DuplicateKeyPolicy::Refuse,
             duplicate_keys: Vec::new(),
             meter: None,
+            nodes: None,
         }
-    }
-
-    /// Share `meter` with this parse (builder form).
-    #[must_use]
-    pub(crate) const fn with_meter(mut self, meter: &'a ParseMeter) -> Self {
-        self.meter = Some(meter);
-        self
     }
 
     /// How far into the buffer this parser has read.
@@ -595,12 +596,7 @@ impl<'a> Parser<'a> {
     /// Core value parser. `depth` counts container nesting for the
     /// [`MAX_NESTING_DEPTH`] guard.
     fn parse_value(&mut self, depth: usize) -> Result<Object, ParseError> {
-        if depth > MAX_NESTING_DEPTH {
-            return Err(ParseError::new(
-                self.offset(),
-                ParseErrorKind::DepthExceeded,
-            ));
-        }
+        self.admit_value(depth)?;
         let tok = self.expect_any()?;
         match tok.kind {
             TokenKind::Integer(v) => self.maybe_reference(v, &tok),

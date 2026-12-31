@@ -384,7 +384,7 @@ your dominant open cost — put it on a worker thread (see §5.3, the
 | `Recovery(RecoverError)` | recovery was attempted and failed cleanly | not recoverable — never a partial document |
 
 Nested enums you may want to surface verbatim: `xref::XrefErrorKind`
-(`xref.rs`, 12 variants), `parser::ParseErrorKind` (`parser.rs`, 11
+(`xref.rs`, 12 variants), `parser::ParseErrorKind` (`parser.rs`, 12
 variants), `lexer::LexErrorKind` (`lexer.rs`, 9), `objstm::ObjStmError`
 (`objstm.rs`, 12), `recover::RecoverError` (`recover.rs`, 4),
 `crypto::EncryptionUnsupported` (`crypto/standard.rs`, 7). All are
@@ -706,6 +706,7 @@ All are pdfcer policy per `ARCHITECTURE.md` §10.1 unless noted.
 | `xref::MAX_W_FIELD_WIDTH` | 8 | xref-stream `/W` |
 | `xref::MAX_XREF_STREAM_ROW` | 32 | xref-stream row |
 | `objstm::MAX_OBJSTM_OBJECTS` | 1,000,000 | `/N` before allocation |
+| `objstm::MAX_OBJSTM_NODES` | 10,000,000 | values parsed from one object stream across its members; past it a member fails `ParseErrorKind::BudgetSpent` and loads as an unreadable object (`LoadAnomaly::ObjectUnreadable`) |
 | `filters::MAX_DECODED_LEN` | 256 MiB | decompression bomb, enforced **incrementally** |
 | `filters::MAX_DECODE_RATIO` | 64 | windowed decode (`StreamDecoder`, `ContentChunks`): budget is `max(MAX_DECODED_LEN, 64 × encoded length)`; past it the prefix is kept and `ReadStatus::BudgetSpent` / `ChunkTruncation::Budget` reported |
 | `page_tree::MAX_TREE_DEPTH` | 64 | page-tree nesting, `page_slots` only (`pages`/`pages_in`/`pages_tolerant` walk iteratively, no depth cap) |
