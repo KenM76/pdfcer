@@ -2,6 +2,8 @@
 //! (OpenType 1.9.1 `loca` requires ascending order) still holds every
 //! glyph description at its offset. The glyphs are found again and the
 //! repair is noted; the page draws as it does from the well-ordered font.
+//! A `head.indexToLocFormat` other than 0 or 1 is read as long (the
+//! OpenType `head` table defines only those two values), likewise noted.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -35,9 +37,15 @@ fn donor() -> (Vec<u8>, usize) {
 }
 
 /// The donor with its glyph descriptions stored last-glyph-first: same
-/// descriptions, a `loca` that descends. `loca` and `glyf` are appended
-/// as new tables and the directory repointed.
+/// descriptions, a `loca` that descends.
 fn stored_backwards(font: &[u8], glyphs: usize) -> Vec<u8> {
+    relaid(font, glyphs, true, 1)
+}
+
+/// The donor's glyph descriptions in a long `loca`, stored last-glyph-first
+/// when `backwards`, with `head.indexToLocFormat` set to `format`. `loca`
+/// and `glyf` are appended as new tables and the directory repointed.
+fn relaid(font: &[u8], glyphs: usize, backwards: bool, format: u16) -> Vec<u8> {
     let (_, head, _) = table(font, b"head");
     let long = be16(font, head + 50) != 0;
     let (loca_entry, loca, _) = table(font, b"loca");
@@ -52,7 +60,12 @@ fn stored_backwards(font: &[u8], glyphs: usize) -> Vec<u8> {
 
     let mut new_glyf = Vec::new();
     let mut offsets = vec![0u32; glyphs + 1];
-    for g in (0..glyphs).rev() {
+    let order: Vec<usize> = if backwards {
+        (0..glyphs).rev().collect()
+    } else {
+        (0..glyphs).collect()
+    };
+    for g in order {
         offsets[g] = u32::try_from(new_glyf.len()).unwrap();
         new_glyf.extend_from_slice(&font[glyf + at(g)..glyf + at(g + 1)]);
         new_glyf.resize(new_glyf.len().next_multiple_of(4), 0);
@@ -61,7 +74,7 @@ fn stored_backwards(font: &[u8], glyphs: usize) -> Vec<u8> {
     let new_loca: Vec<u8> = offsets.iter().flat_map(|o| o.to_be_bytes()).collect();
 
     let mut out = font.to_vec();
-    out[head + 50..head + 52].copy_from_slice(&1u16.to_be_bytes());
+    out[head + 50..head + 52].copy_from_slice(&format.to_be_bytes());
     for (entry, body) in [(loca_entry, new_loca), (glyf_entry, new_glyf)] {
         out.resize(out.len().next_multiple_of(4), 0);
         let (offset, len) = (out.len() as u32, body.len() as u32);
@@ -129,4 +142,16 @@ fn glyphs_stored_out_of_loca_order_draw_as_from_the_ordered_font() {
         "the same glyph descriptions, found at their offsets"
     );
     assert!(noted(&backwards), "{:?}", backwards.diagnostics.sample_ops);
+}
+
+#[test]
+fn an_invalid_loca_format_reads_the_long_offsets_it_holds() {
+    let (font, glyphs) = donor();
+    let ordered = render(page(&font, glyphs));
+    let invalid = render(page(&relaid(&font, glyphs, false, 256), glyphs));
+    assert!(
+        invalid.pixmap.data() == ordered.pixmap.data(),
+        "the long offsets are read whatever the non-zero format says"
+    );
+    assert!(noted(&invalid), "{:?}", invalid.diagnostics.sample_ops);
 }

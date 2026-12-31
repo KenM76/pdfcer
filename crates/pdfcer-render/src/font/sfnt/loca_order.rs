@@ -6,12 +6,16 @@
 //! its offset but makes those distances negative, which reads as "no
 //! outline". [`rebuild`] rewrites `glyf` in glyph order so the same
 //! descriptions are found again.
+//!
+//! The same rewrite normalizes a `head.indexToLocFormat` other than 0
+//! (short) or 1 (long): the offsets are read as long, as FreeType reads any
+//! non-zero value, and written back with format 1.
 
 use super::{self as sfnt, Directory};
 
 /// The program with `glyf` and `loca` rewritten in glyph order, or `None`
 /// when `data` is not a TrueType-outline sfnt, its `loca` is already
-/// ascending, or the rewrite would more than double `glyf` (offsets shared
+/// ascending under a valid format, or the rewrite would more than double `glyf` (offsets shared
 /// by distant glyphs; the program is then left as it is).
 ///
 /// A glyph runs from its offset to the next larger offset any glyph uses,
@@ -27,8 +31,9 @@ pub(crate) fn rebuild(data: &[u8]) -> Option<Vec<u8>> {
         dir.table(*b"loca")?,
         dir.table(*b"glyf")?,
     );
-    let offsets = offsets(loca, sfnt::read_i16(head, 50) != 0, glyf.len())?;
-    if offsets.is_sorted() {
+    let format = sfnt::read_i16(head, 50);
+    let offsets = offsets(loca, format != 0, glyf.len())?;
+    if offsets.is_sorted() && matches!(format, 0 | 1) {
         return None;
     }
     let (new_glyf, new_loca) = relay(glyf, &offsets)?;
@@ -143,6 +148,20 @@ mod tests {
             let head = Directory::parse(&fixed).unwrap().table(*b"head").unwrap();
             assert_eq!(sfnt::read_i16(head, 50), 1);
         }
+    }
+
+    #[test]
+    fn an_invalid_loca_format_is_read_long_and_rewritten_as_long() {
+        let mut data = font(true, &[0, 4, 8], &[1, 1, 1, 1, 2, 2, 2, 2]);
+        let dir = Directory::parse(&data).unwrap();
+        let at = dir.table(*b"head").unwrap().as_ptr() as usize - data.as_ptr() as usize;
+        data[at + 50] = 1;
+        data[at + 51] = 0;
+        let fixed = rebuild(&data).unwrap();
+        assert_eq!(glyph(&fixed, 0), [1; 4]);
+        assert_eq!(glyph(&fixed, 1), [2; 4]);
+        let head = Directory::parse(&fixed).unwrap().table(*b"head").unwrap();
+        assert_eq!(sfnt::read_i16(head, 50), 1);
     }
 
     #[test]

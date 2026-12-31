@@ -199,7 +199,7 @@ fn disclose_substitute(diag: &mut Diagnostics, font: &LoadedFont) {
         GlyphSource::Supplied => &mut diag.supplied_fonts,
         GlyphSource::Embedded => {
             if font.glyphs_reordered {
-                diag.note(b"Tf(embedded TrueType glyphs stored out of loca order: reordered)");
+                diag.note(b"Tf(embedded TrueType glyphs out of loca order or loca format invalid: rewritten)");
             }
             if matches!(&font.kind, FontKind::Composite(c) if c.cid_map_out_of_place) {
                 diag.note(b"Tf(CIDToGIDMap followed on a CIDFontType0 font)");

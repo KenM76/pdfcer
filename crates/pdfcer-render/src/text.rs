@@ -383,7 +383,8 @@ pub struct LoadedFont {
     /// Simple (§9.6) or composite (§9.7) machinery.
     pub kind: FontKind,
     /// The embedded TrueType program stored its glyphs out of `loca`
-    /// order and [`Self::data`] is the reordered copy (disclosed at `Tf`).
+    /// order, or named an invalid `loca` format, and [`Self::data`] is the
+    /// rewritten copy (disclosed at `Tf`).
     pub glyphs_reordered: bool,
 }
 
