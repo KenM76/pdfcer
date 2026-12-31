@@ -1234,49 +1234,7 @@ pub fn composite(
             let Some(&px) = pixmap.pixels().get(idx) else {
                 continue;
             };
-            // `tiny_skia` stores premultiplied; demultiply to get the
-            // colour Table 149 reasons about. A fully transparent pixel
-            // has no meaningful colour, so it is treated as white paper —
-            // which is what an unpainted sheet is.
-            let a = f32::from(px.alpha()) / 255.0;
-            let (br, bg, bb) = if a <= 0.0 {
-                (1.0, 1.0, 1.0)
-            } else {
-                (
-                    f32::from(px.red()) / 255.0 / a,
-                    f32::from(px.green()) / 255.0 / a,
-                    f32::from(px.blue()) / 255.0 / a,
-                )
-            };
-
-            let backdrop = pair.to_cmyk(br, bg, bb);
-            let out = apply_rules(&rules, &backdrop, &source_cmyk);
-            // No component moved: leave the pixel alone rather than pay a
-            // calibrated round trip's error on it.
-            if out == backdrop && a >= 1.0 {
-                continue;
-            }
-            let (nr, ng, nb) = pair.to_rgb(out);
-
-            // Interpolate between the backdrop and the overprint result by
-            // `t`, so partial coverage and partial alpha behave the way
-            // every other paint in the renderer does.
-            let fr = br + (nr - br) * t;
-            let fg = bg + (ng - bg) * t;
-            let fb = bb + (nb - bb) * t;
-            // The paint is opaque where it lands: overprint adds ink, it
-            // does not make the sheet more transparent. Alpha rises toward
-            // full by the same `t`.
-            let fa = a + (1.0 - a) * t;
-
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let enc = |v: f32| -> u8 { (v * fa * 255.0 + 0.5).clamp(0.0, 255.0) as u8 };
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let ea = (fa * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
-
-            if let Some(np) =
-                tiny_skia::PremultipliedColorU8::from_rgba(enc(fr), enc(fg), enc(fb), ea)
-            {
+            if let Some(np) = overprint_px(px, &rules, &source_cmyk, t, pair) {
                 if np != px {
                     changed += 1;
                 }
@@ -1287,6 +1245,63 @@ pub fn composite(
         }
     }
     changed
+}
+
+/// One overprinting paint over `px` at weight `t` (coverage times constant
+/// alpha), or `None` where it changes nothing.
+///
+/// `tiny_skia` stores premultiplied; the colour is demultiplied for Table
+/// 149, and a fully transparent pixel reads as white paper. The result
+/// follows ISO 32000-1 §11.3.3 with Table 149's selection as `B(c_b, c_s)`:
+/// over an opaque backdrop it moves toward the overprint result by `t`;
+/// over one that is not, the paint over white paper stands in for the
+/// missing backdrop and the weight is `t / α_r`, so partial coverage is
+/// applied once and not again when the pixel lands. Overprint adds ink, so
+/// alpha rises toward full by `t`.
+fn overprint_px(
+    px: tiny_skia::PremultipliedColorU8,
+    rules: &[ComponentRule; 4],
+    source: &[f32; 4],
+    t: f32,
+    pair: InkPair,
+) -> Option<tiny_skia::PremultipliedColorU8> {
+    let a = f32::from(px.alpha()) / 255.0;
+    let (br, bg, bb) = if a <= 0.0 {
+        (1.0, 1.0, 1.0)
+    } else {
+        (
+            f32::from(px.red()) / 255.0 / a,
+            f32::from(px.green()) / 255.0 / a,
+            f32::from(px.blue()) / 255.0 / a,
+        )
+    };
+    let backdrop = pair.to_cmyk(br, bg, bb);
+    let out = apply_rules(rules, &backdrop, source);
+    // No component moved: leave the pixel alone rather than pay a
+    // calibrated round trip's error on it.
+    if out == backdrop && a >= 1.0 {
+        return None;
+    }
+    let (mut nr, mut ng, mut nb) = pair.to_rgb(out);
+    let fa = a + (1.0 - a) * t;
+    let k = if a >= 1.0 {
+        t
+    } else {
+        let paper = apply_rules(rules, &pair.to_cmyk(1.0, 1.0, 1.0), source);
+        let (wr, wg, wb) = pair.to_rgb(paper);
+        nr = a.mul_add(nr - wr, wr);
+        ng = a.mul_add(ng - wg, wg);
+        nb = a.mul_add(nb - wb, wb);
+        t / fa
+    };
+    let fr = br + (nr - br) * k;
+    let fg = bg + (ng - bg) * k;
+    let fb = bb + (nb - bb) * k;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let enc = |v: f32| -> u8 { (v * fa * 255.0 + 0.5).clamp(0.0, 255.0) as u8 };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let ea = (fa * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+    tiny_skia::PremultipliedColorU8::from_rgba(enc(fr), enc(fg), enc(fb), ea)
 }
 
 /// Table 149's per-colorant result, each clamped to 0–1.
@@ -1490,37 +1505,7 @@ pub fn composite_varying(
             let Some(&px) = pixmap.pixels().get(idx) else {
                 continue;
             };
-            // The identical demultiply-and-white-paper convention
-            // `composite` uses, stated there and not repeated here.
-            let a = f32::from(px.alpha()) / 255.0;
-            let (br, bg, bb) = if a <= 0.0 {
-                (1.0, 1.0, 1.0)
-            } else {
-                (
-                    f32::from(px.red()) / 255.0 / a,
-                    f32::from(px.green()) / 255.0 / a,
-                    f32::from(px.blue()) / 255.0 / a,
-                )
-            };
-            let backdrop = pair.to_cmyk(br, bg, bb);
-            let out = apply_rules(&rules, &backdrop, &source);
-            if out == backdrop && a >= 1.0 {
-                continue;
-            }
-            let (nr, ng, nb) = pair.to_rgb(out);
-            let fr = br + (nr - br) * t;
-            let fg = bg + (ng - bg) * t;
-            let fb = bb + (nb - bb) * t;
-            let fa = a + (1.0 - a) * t;
-
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let enc = |v: f32| -> u8 { (v * fa * 255.0 + 0.5).clamp(0.0, 255.0) as u8 };
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let ea = (fa * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
-
-            if let Some(np) =
-                tiny_skia::PremultipliedColorU8::from_rgba(enc(fr), enc(fg), enc(fb), ea)
-            {
+            if let Some(np) = overprint_px(px, &rules, &source, t, pair) {
                 if np != px {
                     changed += 1;
                 }
@@ -1545,6 +1530,60 @@ mod tests {
 
     fn spot(name: &str) -> Component {
         Component::Spot(name.to_owned())
+    }
+
+    /// ISO 32000-1 §11.3.3: a half-covered overprinting paint over a
+    /// transparent pixel lands half its ink once, matching a normal paint;
+    /// over an opaque one it is the plain `t` mix.
+    #[test]
+    fn partial_coverage_overprint_over_transparency_lands_once() {
+        let rules = [
+            ComponentRule::Backdrop,
+            ComponentRule::Backdrop,
+            ComponentRule::Backdrop,
+            ComponentRule::Source,
+        ];
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let mut cov = tiny_skia::Mask::new(1, 1).unwrap();
+        cov.data_mut()[0] = 128;
+        let mut p = tiny_skia::Pixmap::new(1, 1).unwrap();
+        composite(
+            &mut p,
+            &cov,
+            rules,
+            black,
+            1.0,
+            (0, 0, 1, 1),
+            InkPair::Naive,
+        );
+        let mut v = tiny_skia::Pixmap::new(1, 1).unwrap();
+        composite_varying(&mut v, rules, 1.0, (0, 0, 1, 1), InkPair::Naive, |_, _| {
+            Some((black, 0.5))
+        });
+        for px in [p.pixels()[0], v.pixels()[0]] {
+            // Premultiplied black at half alpha: colour 0, alpha about 128.
+            assert_eq!(
+                (px.red(), px.alpha().abs_diff(128) <= 1),
+                (0, true),
+                "{px:?}"
+            );
+        }
+        let mut o = tiny_skia::Pixmap::new(1, 1).unwrap();
+        o.fill(tiny_skia::Color::WHITE);
+        composite(
+            &mut o,
+            &cov,
+            rules,
+            black,
+            1.0,
+            (0, 0, 1, 1),
+            InkPair::Naive,
+        );
+        assert!(
+            o.pixels()[0].red().abs_diff(127) <= 1,
+            "{:?}",
+            o.pixels()[0]
+        );
     }
 
     /// §8.6.6.3 — an `Indexed` space classifies as its BASE.

@@ -1852,4 +1852,36 @@ mod tests {
             b.pixel(0).s[plane]
         );
     }
+
+    /// ISO 32000-1 §11.3.3: a half-covered overprinting paint over nothing
+    /// lands half its ink once, not a quarter. Both overprint routes.
+    #[test]
+    fn partial_coverage_overprint_over_nothing_lands_its_ink_once() {
+        use pdfcer_ink::overprint::ComponentRule;
+        let rules = [
+            ComponentRule::Backdrop,
+            ComponentRule::Backdrop,
+            ComponentRule::Backdrop,
+            ComponentRule::Source,
+        ];
+        let mut half = full_mask(1, 1);
+        half.data_mut()[0] = 128;
+        let mut b = CmykBuffer::new(1, 1, CmykIntent::Calibrated, None).unwrap();
+        b.composite_overprint(
+            &half,
+            (0, 0, 1, 1),
+            rules,
+            [0.0, 0.0, 0.0, 1.0],
+            [None; crate::compositor::MAX_SPOTS],
+            1.0,
+        );
+        let mut v = CmykBuffer::new(1, 1, CmykIntent::Calibrated, None).unwrap();
+        v.composite_overprint_varying((0, 0, 1, 1), rules, 1.0, |_, _| {
+            Some(([0.0, 0.0, 0.0, 1.0], 0.5))
+        });
+        for (route, px) in [("mask", b.pixel(0)), ("varying", v.pixel(0))] {
+            let (ink, _) = px.landed();
+            assert!((ink[3] - 0.5).abs() < 0.01, "{route}: {ink:?}");
+        }
+    }
 }

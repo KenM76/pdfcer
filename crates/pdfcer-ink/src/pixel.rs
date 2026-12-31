@@ -348,11 +348,29 @@ impl PixelCmyk {
     }
 }
 
+/// One component of ISO 32000-1 §11.3.3's basic compositing formula over a
+/// backdrop that is not opaque: backdrop tint `b` of alpha `alpha_b`, the
+/// blend result `over` (`B(c_b, c_s)`) and `alone` (what the source paints
+/// where there is no backdrop, `c_s`), source alpha `t`. The result is
+/// weighted by `t / α_r` with `α_r = Union(α_b, t)`, so a partial coverage
+/// is applied once and not again when the pixel lands. At `alpha_b = 1` it
+/// is `b + t·(over − b)`; callers keep their own opaque expression.
+#[must_use]
+pub fn composite_partial(b: f32, alpha_b: f32, over: f32, alone: f32, t: f32) -> f32 {
+    let alpha_r = t.mul_add(1.0 - alpha_b, alpha_b);
+    if alpha_r <= 0.0 {
+        return b;
+    }
+    let x = alpha_b.mul_add(over - alone, alone);
+    (t / alpha_r).mul_add(x - b, b)
+}
+
 /// One overprinting paint at one pixel (§11.7.4.3): each process component
 /// takes `rules[i].apply(backdrop, source)`, each spot plane with
 /// `Some(tint)` competes with that tint and a `None` plane keeps the
 /// backdrop, and the result is mixed into the backdrop by `t` (coverage
-/// times constant alpha). Alpha accumulates as `Union(α_b, t)`.
+/// times constant alpha) per [`composite_partial`]. Alpha accumulates as
+/// `Union(α_b, t)`.
 #[must_use]
 pub fn overprint_pixel(
     before: PixelCmyk,
@@ -361,19 +379,28 @@ pub fn overprint_pixel(
     spots: [Option<f32>; MAX_SPOTS],
     t: f32,
 ) -> PixelCmyk {
-    let mut out = [0.0_f32; 4];
-    for (((o, rule), &b), &s) in out.iter_mut().zip(&rules).zip(&before.c).zip(&source) {
-        *o = rule.apply(b, s).clamp(0.0, 1.0);
-    }
+    let ab = before.a.clamp(0.0, 1.0);
+    let mix = |b: f32, over: f32, alone: f32| {
+        if ab >= 1.0 {
+            t.mul_add(over - b, b)
+        } else {
+            composite_partial(b, ab, over, alone, t)
+        }
+    };
     let mut mixed = [0.0_f32; 4];
-    for ((m, &o), &b) in mixed.iter_mut().zip(&out).zip(&before.c) {
-        *m = t.mul_add(o - b, b);
+    for (((m, rule), &b), &s) in mixed.iter_mut().zip(&rules).zip(&before.c).zip(&source) {
+        *m = mix(
+            b,
+            rule.apply(b, s).clamp(0.0, 1.0),
+            rule.apply(0.0, s).clamp(0.0, 1.0),
+        );
     }
     let mut spot_out = before.s;
     for (slot, stated) in spot_out.iter_mut().zip(spots.iter()) {
-        if let Some(tint) = *stated {
-            *slot = t.mul_add(tint - *slot, *slot);
-        }
+        *slot = match *stated {
+            Some(tint) => mix(*slot, tint, tint),
+            None => mix(*slot, *slot, 0.0),
+        };
     }
     PixelCmyk {
         c: mixed,

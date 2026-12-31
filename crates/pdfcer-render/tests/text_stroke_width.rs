@@ -366,17 +366,15 @@ fn every_route_draws_the_true_width() {
         };
         let k = union(0.0) / fill;
         let (d, p) = page(content, page_extra, extra);
-        let got = k * ink(&render(&d, &p, &opts(TextStrokeWidth::TrueWidth)));
-        let floor = k * ink(&render(&d, &p, &opts(TextStrokeWidth::OnePixelFloor)));
-        if *name == "overprint" {
-            // This route draws every partly covered pixel lighter, fills
-            // included, so only the ordering is asserted.
+        let true_width = render(&d, &p, &opts(TextStrokeWidth::TrueWidth));
+        if *name == "luminosity group" {
             assert!(
-                got > 0.0 && got * 2.0 < floor,
-                "{name}: {got} vs floor {floor}"
+                true_width.diagnostics.nonseparable_composited > 0,
+                "the group must reach the non-separable composite"
             );
-            continue;
         }
+        let got = k * ink(&true_width);
+        let floor = k * ink(&render(&d, &p, &opts(TextStrokeWidth::OnePixelFloor)));
         assert!(
             (got - ring(0.3)).abs() <= tolerance(),
             "{name}: {got} vs {}",

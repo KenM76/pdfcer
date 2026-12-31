@@ -46,6 +46,17 @@ fn cyan_overprinting_magenta_keeps_both_planes() {
     assert_near(plane(&c, 1), 1.0);
 }
 
+/// ISO 32000-1 §11.3.3: a half-weight overprinting paint over nothing lands
+/// half its ink, the same as the paint without overprint.
+#[test]
+fn a_half_weight_overprint_over_nothing_lands_half_its_ink() {
+    for overprint in [Overprint::On, Overprint::Off] {
+        let mut c = InkCanvas::new(1, 1, &[], LIMITS).unwrap();
+        paint(&mut c, &C100, 0.5, overprint);
+        assert_near(plane(&c, 0), 0.5);
+    }
+}
+
 #[test]
 fn cyan_without_overprint_knocks_out_magenta() {
     let mut c = InkCanvas::new(1, 1, &[], LIMITS).unwrap();

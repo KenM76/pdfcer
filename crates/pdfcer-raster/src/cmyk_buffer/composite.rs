@@ -499,14 +499,35 @@ impl CmykBuffer {
                     // `Backdrop` component fade toward zero as alpha fell,
                     // which is the opposite of preserving it.
                     let target = rule.apply(b, s);
-                    *o = target.mul_add(a, b * (1.0 - a));
+                    *o = if before.a >= 1.0 {
+                        target.mul_add(a, b * (1.0 - a))
+                    } else {
+                        pdfcer_ink::pixel::composite_partial(
+                            b,
+                            before.a,
+                            target,
+                            rule.apply(0.0, s),
+                            a,
+                        )
+                    };
                 }
                 // The spot planes the source named take its tint at the same
                 // weighting; the rest keep the backdrop — `out` started as
-                // `before`, so leaving a slot alone IS preserving it.
+                // `before`, so leaving a slot alone IS preserving it, and over
+                // a backdrop that is not opaque it is weighted the same way.
                 for (slot, stated) in out.s.iter_mut().zip(spots.iter()) {
-                    if let Some(tint) = *stated {
-                        *slot = a.mul_add(tint - *slot, *slot);
+                    match *stated {
+                        Some(tint) if before.a >= 1.0 => *slot = a.mul_add(tint - *slot, *slot),
+                        Some(tint) => {
+                            *slot =
+                                pdfcer_ink::pixel::composite_partial(*slot, before.a, tint, tint, a)
+                        }
+                        None if before.a < 1.0 => {
+                            *slot = pdfcer_ink::pixel::composite_partial(
+                                *slot, before.a, *slot, 0.0, a,
+                            );
+                        }
+                        None => {}
                     }
                 }
                 out.a = a.mul_add(1.0 - before.a, before.a);
