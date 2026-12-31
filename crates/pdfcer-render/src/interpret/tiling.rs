@@ -12,8 +12,12 @@ use crate::canvas::Canvas;
 use crate::device_clip::FitMask;
 use crate::display_list::PoisonReason;
 use crate::gstate::{GraphicsState, Mat64};
+use crate::limits_reached::Limit;
 use crate::page_budget::NestedHold;
 use crate::tiling::{self, CellPlan, PaintType, PlanRefusal, TilingPattern};
+
+/// The note for a pattern cell drawn coarser to fit the cell cap.
+const TILE_CELL_NOTE: &[u8] = b"ContentApproximated(tiling pattern cell drawn below device resolution to fit max_tile_cell_bytes; the whole pattern is drawn)";
 
 /// Device-space bounds `(left, top, right, bottom)`, clamped to the canvas.
 type Region = (i32, i32, i32, i32);
@@ -57,6 +61,7 @@ impl Interpreter<'_> {
             }
             Err(PlanRefusal::TooManyCopies(n)) => {
                 let why = format!("{n} /BBox copies per step exceed the ceiling");
+                self.diag.limits_reached.mark(Limit::TileCopies);
                 return self.tiling_refused(name, &why);
             }
         };
@@ -87,6 +92,10 @@ impl Interpreter<'_> {
                     self.composite_tiles(cells, &plan, &mask, region, area.stroking, canvas)
                 },
             );
+        }
+        if plan.reduced {
+            self.diag.content_approximated += 1;
+            self.diag.cut(Limit::TileCellBytes, TILE_CELL_NOTE);
         }
         let key = job.key(self, &plan);
         let cell = match key.as_ref().and_then(|k| self.budget.tiles.get(k)) {

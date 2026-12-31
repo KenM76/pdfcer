@@ -138,6 +138,7 @@ mod image_decode;
 mod image_limit_notes;
 mod image_snap;
 mod implicit_bt;
+mod limit_notes;
 mod nesting;
 mod oc;
 mod repeat;
@@ -1620,6 +1621,9 @@ pub struct Diagnostics {
     /// drawn without edge anti-aliasing, and glyphs past their charstring
     /// ceiling, drawn as `.notdef`. The reason is in [`Self::sample_ops`].
     pub content_approximated: usize,
+    /// The render limits that cut or coarsened this page outside its
+    /// shadings. [`Self::all_limits_reached`] is the whole set.
+    pub limits_reached: crate::LimitsReached,
     /// Type 3 glyph procedures executed (§9.6.5).
     ///
     /// A census, not a shortfall: this is how many glyphs pdfcer drew by
@@ -2057,10 +2061,7 @@ polarity unverifiable (decision 006 R30)",
         self.icc_profiles_without_chain += other.icc_profiles_without_chain;
         self.icc_profiles_probe_refused += other.icc_profiles_probe_refused;
         self.blend_modes_ignored += other.blend_modes_ignored;
-        self.soft_masks_ignored += other.soft_masks_ignored;
-        self.soft_masks_applied += other.soft_masks_applied;
-        self.soft_mask_transfer_ignored += other.soft_mask_transfer_ignored;
-        self.soft_masks_reset_stale += other.soft_masks_reset_stale;
+        self.merge_soft_masks(&other);
         self.tolerated += other.tolerated;
         self.merge_glyphs(&other);
         self.merge_image_limits(&other);
@@ -2698,7 +2699,7 @@ fn run_nested(
     };
     let held = match budget.enter(depth, held_bytes(&first)) {
         Ok(held) => held,
-        Err(why) => return Diagnostics::truncated(why.note()),
+        Err(why) => return Diagnostics::truncated(why),
     };
     // §8.7.2 PM3/PM5: pattern space anchors to this stream's DEFAULT
     // coordinate system, not to the CTM where the fill occurs. Captured
@@ -4367,7 +4368,7 @@ impl<'a> Interpreter<'a> {
         }
         if self.budget.paints_spent(self.depth + 1) {
             self.diag.content_truncated += 1;
-            self.diag.note(crate::page_budget::Refusal::Paints.note());
+            self.diag.refused(crate::page_budget::Refusal::Paints);
             return;
         }
 
@@ -7677,7 +7678,7 @@ impl<'a> Interpreter<'a> {
         }
         if self.budget.paints_spent(self.depth + 1) {
             self.diag.content_truncated += 1;
-            self.diag.note(crate::page_budget::Refusal::Paints.note());
+            self.diag.refused(crate::page_budget::Refusal::Paints);
             return;
         }
         if let Some(id) = id

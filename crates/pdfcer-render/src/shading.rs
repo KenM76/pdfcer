@@ -158,6 +158,8 @@ pub(crate) mod function_based;
 #[cfg(feature = "gpu")]
 pub(crate) mod gpu_terms;
 mod spot_ramp;
+mod step_cap;
+pub(crate) use step_cap::step_cap;
 pub(crate) mod target;
 
 use dict_read::{array_n, boolean, components, extend_pair, num, uint};
@@ -1068,23 +1070,13 @@ impl Shading {
                     .unwrap_or([0.0, 1.0]);
                 diag.ramps_sampled += 1;
                 let r = ColorRamp::build(f, domain, &color_space, &bridges, intent, color_diag);
-                if !r.is_complete() {
-                    diag.ramps_incomplete += 1;
-                    diag.note(
-                        "mesh shading /Function failed at one or more ramp samples; those patches paint nothing",
-                    );
-                }
+                diag.note_ramp(&r, f, domain, "mesh shading /Function failed at one or more ramp samples; those patches paint nothing");
                 Some(r)
             }
             (Geometry::Axial { domain, .. } | Geometry::Radial { domain, .. }, Some(f)) => {
                 diag.ramps_sampled += 1;
                 let r = ColorRamp::build(f, *domain, &color_space, &bridges, intent, color_diag);
-                if !r.is_complete() {
-                    diag.ramps_incomplete += 1;
-                    diag.note(
-                        "shading /Function failed at one or more ramp samples; those bands paint nothing",
-                    );
-                }
+                diag.note_ramp(&r, f, *domain, "shading /Function failed at one or more ramp samples; those bands paint nothing");
                 Some(r)
             }
             _ => None,
@@ -1470,6 +1462,8 @@ pub struct ShadingDiagnostics {
     pub mesh_unusable: usize,
     /// First few distinct human-readable reasons.
     pub notes: Vec<String>,
+    /// The render limits that cut or coarsened a shading.
+    pub limits_reached: crate::LimitsReached,
 }
 
 /// Cap on [`ShadingDiagnostics::notes`], matching the other diagnostic
@@ -1489,6 +1483,7 @@ impl ShadingDiagnostics {
         self.mesh_records += m.records;
         self.mesh_truncated += usize::from(m.truncated);
         m.notes().iter().for_each(|n| self.note(n));
+        self.limits_reached |= m.limits_reached();
     }
 
     /// Record a successfully classified geometry in the per-type census.
@@ -1523,6 +1518,7 @@ impl ShadingDiagnostics {
 
     /// Fold a nested form XObject's shading diagnostics into this one.
     pub fn merge(&mut self, other: Self) {
+        self.limits_reached |= other.limits_reached;
         self.encountered += other.encountered;
         self.via_sh += other.via_sh;
         for (slot, add) in self.by_type.iter_mut().zip(other.by_type) {

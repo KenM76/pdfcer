@@ -17,7 +17,7 @@ use crate::compositor::BlendSpace;
 use crate::display_list::Op;
 use crate::gstate::{GraphicsState, Rgb};
 use crate::mask_memo::MaskKey;
-use crate::mask_source::{MaskSource, transfer_table};
+use crate::mask_source::MaskSource;
 use crate::page_budget::{PageBudget, Refusal};
 
 /// A built soft mask, and on an export recording what it was built from.
@@ -170,7 +170,7 @@ impl Interpreter<'_> {
             self.diag.merge(nested);
         }
         composite_over_backdrop(&mut buf, backdrop);
-        let table = transfer.as_deref().map(transfer_table);
+        let table = transfer.as_deref().map(|f| self.diag.transfer_table(f));
         let mask = mask_from_buffer(&buf, luminosity, table.as_ref())?;
         let source = self.record_mask_group(&group, canvas).map(|ops| {
             Arc::new(MaskSource {
@@ -516,7 +516,7 @@ fn buffer_refused(budget: &PageBudget, diag: &mut Diagnostics, canvas: &Canvas<'
         return false;
     }
     diag.content_truncated += 1;
-    diag.note(Refusal::Coverage.note());
+    diag.refused(Refusal::Coverage);
     true
 }
 

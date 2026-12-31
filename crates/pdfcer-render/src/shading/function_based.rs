@@ -59,6 +59,10 @@ pub(crate) const FLAT: f32 = 1.0 / 255.0;
 pub(crate) const FUNCTION_COARSE_NOTE: &[u8] = b"ContentApproximated(type 1 shading sampled coarser than device pixels within MAX_FUNCTION_WORK; colours between samples interpolated)";
 
 /// The note for a type 1 paint whose function failed at a sampled node.
+/// The note for a type 1 shading whose sampling stopped at the step cap.
+pub(crate) const FUNCTION_STEP_CAP_NOTE: &[u8] =
+    b"type 1 shading /Function stopped at the max_ps_steps limit; the cells it stopped on paint nothing";
+
 pub(crate) const FUNCTION_FAILED_NOTE: &[u8] =
     b"type 1 shading /Function failed at one or more samples; those cells paint nothing";
 
@@ -68,6 +72,7 @@ pub(crate) struct FunctionWork {
     spent: Cell<u64>,
     coarse: Cell<usize>,
     failed: Cell<usize>,
+    step_capped: Cell<usize>,
     cap: u64,
 }
 
@@ -84,6 +89,7 @@ impl FunctionWork {
             spent: Cell::new(0),
             coarse: Cell::new(0),
             failed: Cell::new(0),
+            step_capped: Cell::new(0),
             cap: cap.unwrap_or(u64::MAX),
         }
     }
@@ -104,6 +110,11 @@ impl FunctionWork {
     /// Paints where the function failed at a sampled node.
     pub(crate) fn failed(&self) -> usize {
         self.failed.get()
+    }
+
+    /// Shadings whose sampling stopped at the type 4 step cap.
+    pub(crate) fn step_capped(&self) -> usize {
+        self.step_capped.get()
     }
 }
 
@@ -143,8 +154,13 @@ pub(super) fn grid_for(
     let probe = grid.whole_domain(n, color_diag);
     if let Some(k) = probe.nodes.iter().position(Option::is_none) {
         diag.ramps_incomplete += 1;
+        let at = grid.node_point(n, k);
+        if grid.sampler.function.step_cap(&at).is_some() {
+            diag.limits_reached
+                .mark(crate::limits_reached::Limit::PsSteps);
+        }
         let why = grid
-            .failure(&grid.node_point(n, k))
+            .failure(&at)
             .unwrap_or_else(|| "no colour for the result".to_owned());
         diag.note(&format!(
             "type 1 shading /Function failed at one or more samples ({why}); those cells paint nothing"
@@ -441,6 +457,8 @@ impl FunctionGrid {
             .set(work.coarse.get() + usize::from(sampled.coarse));
         work.failed
             .set(work.failed.get() + usize::from(sampled.failed));
+        work.step_capped
+            .set(work.step_capped.get() + usize::from(sampled.step_capped));
         Some(Cow::Owned(sampled.lattice))
     }
 

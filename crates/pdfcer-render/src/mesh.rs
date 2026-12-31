@@ -166,6 +166,7 @@ use pdfcer_function::mesh_shading::MeshPatchPadding;
 
 use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::gstate::Rgb;
+use crate::limits_reached::Limit;
 use crate::page_budget::MeshMeter;
 use crate::shading::ColorRamp;
 pub(crate) use bits::CoordShift;
@@ -615,6 +616,30 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// The record cap this parse reached, and its value.
+    fn cap_reached(&self) -> Option<(Limit, usize)> {
+        let (limit, n) = match self.data {
+            MeshData::Triangles(_) if self.shading_type == 4 => {
+                (Limit::MeshTriangles, self.limits.mesh_triangles())
+            }
+            MeshData::Patches(_) => (Limit::MeshRecords, self.limits.mesh_records()),
+            MeshData::Triangles(_) => return None,
+        };
+        (self.records >= n).then_some((limit, n))
+    }
+
+    /// The render limits that cut or coarsened this parse.
+    pub(crate) fn limits_reached(&self) -> crate::LimitsReached {
+        let mut out = crate::LimitsReached::default();
+        if let Some((limit, _)) = self.cap_reached() {
+            out.mark(limit);
+        }
+        if self.decimated.is_some() {
+            out.mark(Limit::MeshRecords);
+        }
+        out
+    }
+
     /// The shading notes that disclose what this parse discarded, inferred
     /// or coarsened.
     pub(crate) fn notes(&self) -> Vec<String> {
@@ -625,16 +650,8 @@ impl Mesh {
         if let Some(rows) = self.rows_inferred {
             out.push(format!("type 5 mesh row count is not in the dictionary and was inferred from the stream length: {rows} row(s)"));
         }
-        let cap = match self.data {
-            MeshData::Triangles(_) if self.shading_type == 4 => {
-                Some(("max_mesh_triangles", self.limits.mesh_triangles()))
-            }
-            MeshData::Patches(_) => Some(("max_mesh_records", self.limits.mesh_records())),
-            MeshData::Triangles(_) => None,
-        };
-        if let Some((name, n)) = cap
-            && self.records >= n
-        {
+        if let Some((limit, n)) = self.cap_reached() {
+            let name = limit.name();
             out.push(format!(
                 "mesh shading reached the {name} limit of {n}; any records after it were not drawn"
             ));

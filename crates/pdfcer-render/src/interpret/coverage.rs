@@ -11,12 +11,15 @@ use tiny_skia::{FillRule, Path, PathSegment, Rect, Transform};
 
 use super::Interpreter;
 use crate::canvas::Canvas;
+use crate::limits_reached::Limit;
 use crate::mesh::reduced::MESH_REDUCED_NOTE;
 use crate::mesh::walk::MESH_COARSE_NOTE;
 use crate::page_budget::{
     BLENDED_PAINT_WEIGHT, Fidelity, HARD_COVERAGE_NOTE, MeshMeter, REDUCED_COVERAGE_NOTE, Refusal,
 };
-use crate::shading::function_based::{FUNCTION_COARSE_NOTE, FUNCTION_FAILED_NOTE};
+use crate::shading::function_based::{
+    FUNCTION_COARSE_NOTE, FUNCTION_FAILED_NOTE, FUNCTION_STEP_CAP_NOTE,
+};
 
 impl<'a> Interpreter<'a> {
     /// Charge a paint whose device-space bounds are `bounds` (`None`: the
@@ -41,12 +44,12 @@ impl<'a> Interpreter<'a> {
             Some(Fidelity::Reduced) => {
                 self.edge_aa = false;
                 self.diag.content_approximated += 1;
-                self.diag.note(REDUCED_COVERAGE_NOTE);
+                self.diag.cut(Limit::Coverage, REDUCED_COVERAGE_NOTE);
                 false
             }
             None => {
                 self.diag.content_truncated += 1;
-                self.diag.note(HARD_COVERAGE_NOTE);
+                self.diag.cut(Limit::Coverage, HARD_COVERAGE_NOTE);
                 true
             }
         }
@@ -118,7 +121,7 @@ impl<'a> Interpreter<'a> {
     }
 
     /// Meshes cut, and type 1 shadings sampled coarse or failing, so far.
-    fn cuts(&self) -> [usize; 5] {
+    fn cuts(&self) -> [usize; 6] {
         let (b, f) = (&self.budget, &self.budget.functions);
         [
             b.mesh_cuts(),
@@ -126,6 +129,7 @@ impl<'a> Interpreter<'a> {
             f.failed(),
             b.mesh_coarse(),
             b.mesh_reduced(),
+            f.step_capped(),
         ]
     }
 
@@ -133,30 +137,33 @@ impl<'a> Interpreter<'a> {
     /// each type 1 shading sampled coarser than device pixels (ISO 32000-2
     /// §8.7.4.4.1 permits the interpolation) or patch mesh subdivided
     /// coarser to fit `MAX_TRIANGLES` as approximated.
-    fn note_mesh_cuts(&mut self, before: [usize; 5]) {
-        let (now, mut d) = (self.cuts(), [0; 5]);
+    fn note_mesh_cuts(&mut self, before: [usize; 6]) {
+        let (now, mut d) = (self.cuts(), [0; 6]);
         for ((d, n), b) in d.iter_mut().zip(now).zip(before) {
             *d = n - b;
         }
-        let [cut, coarse, failed, mesh_coarse, mesh_reduced] = d;
+        let [cut, coarse, failed, mesh_coarse, mesh_reduced, step_capped] = d;
+        if step_capped > 0 {
+            self.diag.cut(Limit::PsSteps, FUNCTION_STEP_CAP_NOTE);
+        }
         if cut > 0 {
             self.diag.content_truncated += cut;
-            self.diag.note(Refusal::Coverage.note());
+            self.diag.refused(Refusal::Coverage);
         }
         if coarse > 0 {
             self.diag.content_approximated += coarse;
-            self.diag.note(FUNCTION_COARSE_NOTE);
+            self.diag.cut(Limit::FunctionWork, FUNCTION_COARSE_NOTE);
         }
         if failed > 0 {
             self.diag.note(FUNCTION_FAILED_NOTE);
         }
         if mesh_coarse > 0 {
             self.diag.content_approximated += mesh_coarse;
-            self.diag.note(MESH_COARSE_NOTE);
+            self.diag.cut(Limit::MeshTriangles, MESH_COARSE_NOTE);
         }
         if mesh_reduced > 0 {
             self.diag.content_approximated += mesh_reduced;
-            self.diag.note(MESH_REDUCED_NOTE);
+            self.diag.cut(Limit::Coverage, MESH_REDUCED_NOTE);
         }
     }
 

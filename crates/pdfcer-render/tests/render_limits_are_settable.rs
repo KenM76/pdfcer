@@ -495,3 +495,169 @@ fn off_leaves_the_depth_and_cycle_guards_on() {
         RenderLimits::off(),
     );
 }
+
+/// The limits a render reports as having shaped the page, as data.
+fn reached(r: &RenderedPage) -> Vec<&'static str> {
+    r.diagnostics.all_limits_reached().names().collect()
+}
+
+/// `tripped` names `key` alone, and the default render names nothing.
+fn assert_names(key: &str, tripped: &RenderedPage, default: &RenderedPage) {
+    assert_eq!(reached(tripped), [key], "{:?}", tripped.diagnostics);
+    assert!(reached(default).is_empty(), "{:?}", reached(default));
+}
+
+#[test]
+fn a_type_1_step_cap_stop_names_max_ps_steps() {
+    let bytes = type1_page(40);
+    let limits = RenderLimits::default().with_max_ps_steps(Some(20));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_ps_steps", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_ramp_step_cap_stop_names_max_ps_steps_in_a_note() {
+    let program = format!("{{ pop {} 0.5 }}", "1 pop ".repeat(40));
+    let function = stream("/FunctionType 4 /Domain [0 1] /Range [0 1]", &program);
+    let shading = "<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 100 0] \
+                   /Function 5 0 R >>";
+    let bytes = page(
+        &format!("<< /Shading << /Sh0 {shading} >> >>"),
+        "/Sh0 sh",
+        &[(5, function)],
+    );
+    let limits = RenderLimits::default().with_max_ps_steps(Some(20));
+    let capped = render(bytes.clone(), limits);
+    assert!(
+        noted(&capped, "stopped at the max_ps_steps limit of 20"),
+        "{:?}",
+        capped.diagnostics.shading.notes
+    );
+    assert!(noted(&capped, "failed at one or more ramp samples"));
+    let default = render(bytes, RenderLimits::default());
+    assert!(!noted(&default, "max_ps_steps"));
+    assert_names("max_ps_steps", &capped, &default);
+}
+
+#[test]
+fn a_soft_mask_transfer_step_cap_stop_names_max_ps_steps_in_a_note() {
+    let program = format!("{{ {} }}", "1 pop ".repeat(40));
+    let function = stream("/FunctionType 4 /Domain [0 1] /Range [0 1]", &program);
+    let group = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+         /Group << /S /Transparency /CS /DeviceGray >>",
+        "1 g 0 0 100 100 re f",
+    );
+    let bytes = page(
+        "<< /ExtGState << /GS0 << /SMask << /Type /Mask /S /Luminosity \
+         /G 6 0 R /TR 5 0 R >> >> >> >>",
+        "/GS0 gs 0 0 1 rg 0 0 100 100 re f",
+        &[(5, function), (6, group)],
+    );
+    let limits = RenderLimits::default().with_max_ps_steps(Some(20));
+    let capped = render(bytes.clone(), limits);
+    assert!(
+        noted(
+            &capped,
+            "gs /SMask /TR: stopped at the max_ps_steps limit of 20"
+        ),
+        "{:?}",
+        capped.diagnostics.sample_ops
+    );
+    let default = render(bytes, RenderLimits::default());
+    assert!(!noted(&default, "max_ps_steps"));
+    assert_names("max_ps_steps", &capped, &default);
+}
+
+#[test]
+fn a_starved_function_budget_names_max_function_work() {
+    let bytes = type1_running("{ dup mul exch dup mul add 2 div }");
+    let limits = RenderLimits::default().with_max_function_work(Some(1));
+    let default = render_at(bytes.clone(), RenderLimits::default(), 4.0);
+    assert_names(
+        "max_function_work",
+        &render_at(bytes, limits, 4.0),
+        &default,
+    );
+}
+
+#[test]
+fn a_spent_coverage_ceiling_names_max_coverage() {
+    let bytes = page("<< >>", "0 0 1 rg 0 0 100 100 re f", &[]);
+    let limits = RenderLimits::default().with_max_coverage(Some(0));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_coverage", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_refused_stream_names_max_page_content() {
+    let form = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100]",
+        "0 0 1 rg 0 0 100 100 re f",
+    );
+    let bytes = page("<< /XObject << /Fm0 5 0 R >> >>", "/Fm0 Do", &[(5, form)]);
+    let limits = RenderLimits::default().with_max_page_content(Some(30));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_page_content", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_refused_nested_paint_names_max_nested_paints() {
+    let inner = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100]",
+        "0 0 1 rg 0 0 100 100 re f",
+    );
+    let outer = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+         /Resources << /XObject << /Fm1 6 0 R >> >>",
+        "/Fm1 Do",
+    );
+    let bytes = page(
+        "<< /XObject << /Fm0 5 0 R >> >>",
+        "/Fm0 Do",
+        &[(5, outer), (6, inner)],
+    );
+    let limits = RenderLimits::default().with_max_nested_paints(Some(0));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_nested_paints", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_cut_triangle_mesh_names_max_mesh_triangles() {
+    let bytes = mesh_page(10);
+    let limits = RenderLimits::default().with_max_mesh_triangles(Some(1));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_mesh_triangles", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_thinned_lattice_names_max_mesh_records() {
+    let bytes = lattice_page(50);
+    let limits = RenderLimits::default().with_max_mesh_records(Some(20));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_mesh_records", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_refused_tiling_pattern_names_max_tile_copies() {
+    let bytes = tiling_page(4);
+    let limits = RenderLimits::default().with_max_tile_copies(Some(4));
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_tile_copies", &render(bytes, limits), &default);
+}
+
+#[test]
+fn a_coarser_tile_cell_names_max_tile_cell_bytes_in_a_note() {
+    let bytes = tiling_page(1);
+    let limits = RenderLimits::default().with_max_tile_cell_bytes(Some(16));
+    let tiny = render(bytes.clone(), limits);
+    assert!(
+        noted(&tiny, "to fit max_tile_cell_bytes"),
+        "{:?}",
+        tiny.diagnostics.sample_ops
+    );
+    assert_eq!(tiny.diagnostics.content_approximated, 1);
+    let default = render(bytes, RenderLimits::default());
+    assert!(!noted(&default, "max_tile_cell_bytes"));
+    assert_names("max_tile_cell_bytes", &tiny, &default);
+}

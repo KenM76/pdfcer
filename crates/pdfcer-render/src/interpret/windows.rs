@@ -72,11 +72,11 @@ pub(crate) fn held_bytes(c: &ContentStream) -> usize {
 }
 
 impl Diagnostics {
-    /// The diagnostics of a stream left out, with `note` saying why.
-    pub(crate) fn truncated(note: &[u8]) -> Self {
+    /// The diagnostics of a stream the page budget refused.
+    pub(crate) fn truncated(why: crate::page_budget::Refusal) -> Self {
         let mut diag = Self::default();
         diag.content_truncated += 1;
-        diag.note(note);
+        diag.refused(why);
         diag
     }
 
@@ -114,7 +114,10 @@ pub(crate) fn run_windows(
         };
         let _held = match budget.hold(held_bytes(&window)) {
             Ok(held) => held,
-            Err(why) => return note(interp, why.note()),
+            Err(why) => {
+                interp.diag.content_truncated += 1;
+                return interp.diag.refused(why);
+            }
         };
         if !run_window(interp, &window, canvas) {
             return;

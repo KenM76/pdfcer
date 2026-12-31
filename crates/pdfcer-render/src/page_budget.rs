@@ -112,6 +112,16 @@ impl Refusal {
             Self::Coverage => b"ContentTruncated(painted area past COVERAGE_PER_CANVAS)",
         }
     }
+
+    /// The render limit behind this refusal.
+    pub(crate) const fn limit(self) -> crate::limits_reached::Limit {
+        use crate::limits_reached::Limit;
+        match self {
+            Self::Paints => Limit::NestedPaints,
+            Self::Content => Limit::PageContent,
+            Self::Coverage => Limit::Coverage,
+        }
+    }
 }
 
 /// The note for a paint left out past the hard ceiling.

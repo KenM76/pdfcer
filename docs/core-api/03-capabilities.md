@@ -5957,15 +5957,30 @@ the file holds for every key nobody set) leaves its limit lifted. An override of
 
 | Field | Default | Counts | Note when it cuts |
 |---|---|---|---|
-| `max_ps_steps` | 1,000,000 | type 4 operators per evaluation (shading, `/TR`); tint transforms keep the default | `…-step execution cap` (the shading is not drawn) |
+| `max_ps_steps` | 1,000,000 | type 4 operators per evaluation (shading, `/TR`); tint transforms keep the default | type 1: `…-step execution cap` at load, `type 1 shading /Function stopped at the max_ps_steps limit` at paint; axial, radial and mesh ramps: `shading /Function stopped at the max_ps_steps limit of N` beside the `failed at one or more ramp samples` note; `/TR`: `gs /SMask /TR: stopped at the max_ps_steps limit of N` (the mask values it stopped on are used untransformed) |
 | `max_function_work` | 2^29 | type 1 shading function evaluations per paint | `sampled coarser … within MAX_FUNCTION_WORK` |
-| `max_mesh_records` | 1,000,000 | mesh vertices (type 5 lattice: decimated) or patches (6/7: truncated) | `past the vertex ceiling` / `mesh_truncated` |
-| `max_mesh_triangles` | 4,000,000 | type 4 triangles read; triangles a 6/7 patch mesh is subdivided into | coarser subdivision |
+| `max_mesh_records` | 1,000,000 | mesh vertices (type 5 lattice: decimated) or patches (6/7: truncated) | `past the vertex ceiling` / `reached the max_mesh_records limit of N` |
+| `max_mesh_triangles` | 4,000,000 | type 4 triangles read; triangles a 6/7 patch mesh is subdivided into | `reached the max_mesh_triangles limit of N` / `subdivided coarser to fit MAX_TRIANGLES` |
 | `max_nested_paints` | 50,000 | paints inside patterns, groups and forms per page | `nested paints past MAX_NESTED_PAINTS` |
 | `max_page_content` | 512 MiB | decoded content bytes held at once per page | `decoded content held past MAX_PAGE_CONTENT` |
 | `max_coverage` | 256 | page areas painted in total (floor 64 MP x the ratio) | `painted area past COVERAGE_PER_CANVAS` |
-| `max_tile_cell_bytes` | 16 MiB | one tiling cell's raster (4 bytes a pixel); nested patterns hold theirs against `decode_limits.memory_budget` (`tiling patterns nested past the memory budget`) | the cell is rastered coarser |
+| `max_tile_cell_bytes` | 16 MiB | one tiling cell's raster (4 bytes a pixel); nested patterns hold theirs against `decode_limits.memory_budget` (`tiling patterns nested past the memory budget`) | `tiling pattern cell drawn below device resolution to fit max_tile_cell_bytes` (counted in `content_approximated`); none when the pattern is drawn as direct full-resolution copies instead |
 | `max_tile_copies` | 4,096 | `/BBox` copies per tiling step | `copies per step exceed the ceiling` (pattern not drawn) |
+
+**Which limits shaped a page, as data.** Every cut or coarsening above also
+marks its limit in a `LimitsReached` set, so a shell names the limit without
+matching note wording (a note can be dropped when its list is full; the mark is
+not). `Diagnostics::all_limits_reached() -> LimitsReached` is the page's whole
+set: the union of the public fields `Diagnostics::limits_reached` (content,
+coverage, nested paints, tiling, `/TR`, type 1 paint) and
+`ShadingDiagnostics::limits_reached` (meshes, ramps, the type 1 load probe).
+`LimitsReached` is `Copy`, `Eq`, `Hash`, `Default` (empty) and `|`-able:
+`is_empty()`, `contains(name) -> bool`, `names() -> impl Iterator<Item =
+&'static str>` in `RenderLimits::NAMES` order, `insert(name) -> bool` (`false`
+for a name that is not a limit). The names are the `RenderLimits::NAMES`
+entries, which are the settings keys. A type 1 shading's paint-time mark is
+decided from the first sample that failed. Both structs gained a public field:
+build them with `..Default::default()`.
 
 The off switch does **not** lift the guards against native-stack exhaustion
 and cycles (form/pattern nesting, bounded by the stack below, `q` depth, colour-space, function, type 4

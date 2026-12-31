@@ -19,6 +19,8 @@ pub(super) struct Sampled {
     pub lattice: Lattice,
     pub coarse: bool,
     pub failed: bool,
+    /// Whether the first failed node stopped at the type 4 step cap.
+    pub step_capped: bool,
 }
 
 /// Nodes of a lattice being refined, and what has been evaluated.
@@ -35,11 +37,7 @@ struct Nodes<'a> {
 impl Nodes<'_> {
     fn eval(&mut self, i: usize, j: usize) {
         let sampler = self.sampler;
-        let [cx, cy] = self.area.cells;
-        #[allow(clippy::cast_precision_loss)]
-        let at = |lo: f64, hi: f64, n: usize, c: usize| lo + (hi - lo) * n as f64 / c as f64;
-        let u = at(self.area.lo[0], self.area.hi[0], i, cx);
-        let v = at(self.area.lo[1], self.area.hi[1], j, cy);
+        let [u, v] = self.point(i, j);
         let Some(slot) = self.slots.get_mut(j * self.cols + i) else {
             return;
         };
@@ -48,6 +46,26 @@ impl Nodes<'_> {
         }
         *slot = (true, sampler.at((u, v), &mut self.diag));
         self.evals += 1;
+    }
+
+    /// Domain point of node `(i, j)`.
+    fn point(&self, i: usize, j: usize) -> [f64; 2] {
+        let [cx, cy] = self.area.cells;
+        #[allow(clippy::cast_precision_loss)]
+        let at = |lo: f64, hi: f64, n: usize, c: usize| lo + (hi - lo) * n as f64 / c as f64;
+        [
+            at(self.area.lo[0], self.area.hi[0], i, cx),
+            at(self.area.lo[1], self.area.hi[1], j, cy),
+        ]
+    }
+
+    /// Whether the first node that failed stopped at the type 4 step cap.
+    fn step_capped(&self) -> bool {
+        let first = self.slots.iter().position(|&(set, v)| set && v.is_none());
+        first.is_some_and(|k| {
+            let at = self.point(k % self.cols, k / self.cols);
+            self.sampler.function.step_cap(&at).is_some()
+        })
     }
 
     fn get(&self, i: usize, j: usize) -> Option<[f32; 3]> {
@@ -116,6 +134,7 @@ pub(super) fn sample(sampler: &Sampler, area: Area, work: &FunctionWork) -> Samp
     work.charge(nodes.evals.saturating_mul(cost));
     let stopped = refine(&mut nodes, step, cost, work);
     let failed = nodes.slots.iter().any(|&(set, v)| set && v.is_none());
+    let step_capped = failed && nodes.step_capped();
     fill(&mut nodes, step);
     let ([u0, v0], [u1, v1], [cx, cy]) = (area.lo, area.hi, area.cells);
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
@@ -133,6 +152,7 @@ pub(super) fn sample(sampler: &Sampler, area: Area, work: &FunctionWork) -> Samp
         lattice,
         coarse: capped || stopped,
         failed,
+        step_capped,
     }
 }
 

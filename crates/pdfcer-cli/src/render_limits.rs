@@ -132,37 +132,11 @@ fn shown(cap: Option<u64>) -> String {
     cap.map_or_else(|| "unlimited".to_owned(), |n| n.to_string())
 }
 
-/// What each limit's note says when it cut a page short.
-const NEEDLES: [(&str, &str); 10] = [
-    ("-step execution cap", "max_ps_steps"),
-    ("MAX_FUNCTION_WORK", "max_function_work"),
-    ("past the vertex ceiling", "max_mesh_records"),
-    ("max_mesh_records limit", "max_mesh_records"),
-    ("MAX_TRIANGLES", "max_mesh_triangles"),
-    ("max_mesh_triangles limit", "max_mesh_triangles"),
-    ("MAX_NESTED_PAINTS", "max_nested_paints"),
-    ("MAX_PAGE_CONTENT", "max_page_content"),
-    ("COVERAGE_PER_CANVAS", "max_coverage"),
-    ("copies per step exceed the ceiling", "max_tile_copies"),
-];
-
 /// One note per render limit that cut this page short or drew part of it
 /// coarser, naming its value and how to raise it.
 pub(crate) fn report(d: &pdfcer_render::Diagnostics) {
     let limits = RESOLVED.get().copied().unwrap_or_default();
-    let notes: Vec<&str> = d
-        .sample_ops
-        .iter()
-        .chain(&d.shading.notes)
-        .map(String::as_str)
-        .collect();
-    let mut named: Vec<&str> = Vec::new();
-    for (needle, key) in NEEDLES {
-        if !named.contains(&key) && notes.iter().any(|n| n.contains(needle)) {
-            named.push(key);
-        }
-    }
-    for key in named {
+    for key in d.all_limits_reached().names() {
         let flag = key.replace('_', "-");
         eprintln!(
             "pdfcer: note: the {key} limit ({}) shaped this page; raise it with --{flag} or the `{key}` setting, or lift every limit with --no-limits",
