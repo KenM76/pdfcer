@@ -143,6 +143,7 @@ use crate::object::{Dict, ObjId, Object};
 use crate::parser::{ParseError, Parser};
 use crate::span::ByteSpan;
 
+mod renumber;
 pub mod size;
 
 /// How many trailing bytes are scanned backward for the last
@@ -838,11 +839,10 @@ fn parse_section_at(
                     ));
                 }
 
-                // Entries begin after the header line's EOL. §7.5.4's
-                // fixed format starts each entry at a known offset;
-                // skip the single EOL (CR, LF, or CRLF) after the
-                // count token.
+                // Entries start after the single EOL (§7.5.4) following
+                // the count token.
                 let mut entry_pos = skip_one_eol(buf, count_tok.span.end());
+                let first_num = renumber::subsection_start(buf, first_num, entry_pos, count);
                 for k in 0..count {
                     let record = buf
                         .get(entry_pos..entry_pos + 20)
