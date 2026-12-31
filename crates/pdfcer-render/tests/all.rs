@@ -141,6 +141,7 @@ mod tac_meter;
 mod text_annotation_preview_paint;
 mod text_clipping_modes;
 mod text_matrix_precision;
+mod text_stroke_width;
 mod tiling_pattern;
 mod transparency_is_disclosed;
 mod truetype_loca_out_of_order;

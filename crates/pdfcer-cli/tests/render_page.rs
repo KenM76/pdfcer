@@ -690,6 +690,38 @@ fn exact_glyphs_turns_off_the_glyph_mask_cache_and_says_so() {
     }
 }
 
+/// `--text-stroke-width` reaches both raster verbs: a 0.3 pt mode-2 outline
+/// renders thinner by default than under `one-pixel-floor`.
+#[test]
+fn text_stroke_width_chooses_true_width_or_the_floor() {
+    let dir = TempDir::new("text-stroke-width");
+    let pdf = dir.write(
+        "bold.pdf",
+        &multipage_pdf(&["0.3 w BT /F1 14 Tf 2 Tr 10 40 Td (Bold bold) Tj ET"]),
+    );
+    let png = dir.join("bold.png");
+    let (pdf, png) = (pdf.to_str().unwrap(), png.to_str().unwrap());
+    for verb in ["render-page", "export-image"] {
+        let mut bytes = Vec::new();
+        for flag in [None, Some("true-width"), Some("one-pixel-floor")] {
+            let mut args = vec![verb, pdf, "-o", png];
+            if let Some(v) = flag {
+                args.extend(["--text-stroke-width", v]);
+            }
+            let out = run(&args);
+            assert_eq!(code(&out), 0, "{verb} {flag:?} stderr: {}", stderr(&out));
+            bytes.push(std::fs::read(png).unwrap());
+        }
+        assert_eq!(bytes[0], bytes[1], "{verb}: true-width is the default");
+        assert_ne!(
+            bytes[0], bytes[2],
+            "{verb}: the floor draws a thicker outline"
+        );
+    }
+    let bad = run(&["render-page", pdf, "-o", png, "--text-stroke-width", "thin"]);
+    assert_eq!(code(&bad), 2, "stderr: {}", stderr(&bad));
+}
+
 /// A subtractive page fixture: a `/Group /CS /DeviceCMYK` page whose
 /// content blends, which is the only kind of page the colorant buffer —
 /// and therefore the ceiling — has anything to do with.

@@ -1,5 +1,6 @@
 //! Rasterisation knobs on [`RenderOptions`](super::RenderOptions): edge
-//! antialiasing, stroke display and glyph rasterisation.
+//! antialiasing, stroke display, sub-pixel text outlines and glyph
+//! rasterisation.
 
 /// Whether the edges of filled and stroked shapes, clips and images are
 /// antialiased (`Pass 700.1`).
@@ -109,9 +110,10 @@ pub enum StrokeDisplay {
     /// # A CEILING, not a set — what happens to an already-thin stroke
     ///
     /// Nothing. A stroke whose device width is already at or below one pixel
-    /// is drawn exactly as [`Actual`](Self::Actual) would draw it — which,
-    /// because of pdfcer's §8.4.3.2/§10.6.4 floor, means one device pixel in
-    /// both modes. A page of hairlines therefore renders **byte-identically**
+    /// is drawn exactly as [`Actual`](Self::Actual) would draw it: one device
+    /// pixel for a path stroke (pdfcer's §8.4.3.2/§10.6.4 floor), and for a
+    /// stroked glyph outline whatever [`TextStrokeWidth`] says, in both
+    /// modes. A page of hairlines therefore renders **byte-identically**
     /// with this mode on and off, and `Diagnostics::strokes_hairlined` reports
     /// `0` for it. The mode can only ever remove weight, never add it.
     ///
@@ -170,6 +172,87 @@ impl std::hash::Hash for StrokeDisplay {
             device_px.to_bits().hash(state);
         }
     }
+}
+
+/// How a stroked glyph outline (text render modes 1, 2, 5 and 6, ISO
+/// 32000-2 §9.3.6) thinner than one device pixel is drawn (`Pass 995.0`).
+///
+/// Path strokes (`S`, `s`, `B`, `b` and their starred forms, including those
+/// inside Type 3 glyph procedures) always take the one-pixel floor; this
+/// knob reaches only the outline the text render mode adds to a glyph. A
+/// line width of exactly `0` is one device pixel under both values
+/// (§8.4.3.2: "the thinnest line that can be rendered at device
+/// resolution").
+///
+/// # Why there are two
+///
+/// ISO 32000-1 §10.6.4 (§10.7.4 in ISO 32000-2) paints every pixel a shape
+/// touches, which on a bilevel device is a one-pixel floor; §11.3.7.2 NOTE 1
+/// lets an antialiasing renderer express boundary coverage as fractional
+/// shape instead, and a sub-pixel stroke is all boundary. Word writes
+/// synthetic bold as a fill plus a ~0.3 pt outline in mode 2, so at small
+/// sizes a floored outline adds a whole pixel round every edge, closes the
+/// counters of dense glyphs and turns the text into a blob.
+///
+/// # Example
+///
+/// ```
+/// use pdfcer_render::{RenderOptions, TextStrokeWidth};
+///
+/// assert_eq!(RenderOptions::default().text_stroke_width, TextStrokeWidth::TrueWidth);
+/// let floor = RenderOptions::default().with_text_stroke_width(TextStrokeWidth::OnePixelFloor);
+/// assert_eq!(floor.text_stroke_width, TextStrokeWidth::OnePixelFloor);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TextStrokeWidth {
+    /// The outline is drawn at its real device width, its edge coverage
+    /// taken as shape. Under [`EdgeAntialiasing::On`] coverage comes from the
+    /// rasteriser's 4×4 sample grid, so an axis-aligned edge's width is
+    /// resolved to a quarter pixel: exact when the edges lie on that grid
+    /// and unbiased over sub-pixel placement. The bilevel rasters keep a
+    /// floor of one of THEIR pixels, so the outline cannot vanish (§10.6.4):
+    /// one output pixel under [`EdgeAntialiasing::Off`] (the same as
+    /// [`Self::OnePixelFloor`]) and one fine pixel under
+    /// [`EdgeAntialiasing::Supersampled`]. The default.
+    #[default]
+    TrueWidth,
+    /// Every outline is at least one device pixel wide, the same floor as a
+    /// path stroke.
+    OnePixelFloor,
+}
+
+impl super::RenderOptions {
+    /// Set how a sub-pixel glyph outline is drawn, returning `self` for
+    /// chaining. See [`TextStrokeWidth`].
+    #[must_use]
+    pub const fn with_text_stroke_width(mut self, mode: TextStrokeWidth) -> Self {
+        self.text_stroke_width = mode;
+        self
+    }
+}
+
+/// A stroke's width in user space before any [`StrokeDisplay`] ceiling:
+/// `declared`, raised to `one_px` (one OUTPUT pixel in user space) unless it
+/// is a glyph outline under `text`'s [`TextStrokeWidth::TrueWidth`]. `0` is
+/// always `one_px` (§8.4.3.2). `text` is `None` for a path stroke.
+pub(crate) fn floored_stroke_width(
+    declared: f32,
+    one_px: f32,
+    text: Option<(TextStrokeWidth, EdgeAntialiasing)>,
+) -> f32 {
+    if declared <= 0.0 {
+        return one_px;
+    }
+    #[allow(clippy::cast_precision_loss)] // the factor is single-digit
+    let floor = match text {
+        Some((TextStrokeWidth::TrueWidth, EdgeAntialiasing::On)) => 0.0,
+        Some((TextStrokeWidth::TrueWidth, EdgeAntialiasing::Supersampled)) => {
+            one_px / SUPERSAMPLE_FACTOR as f32
+        }
+        _ => one_px,
+    };
+    declared.max(floor)
 }
 
 /// How glyph outlines are rasterised (`Pass 966.5`).

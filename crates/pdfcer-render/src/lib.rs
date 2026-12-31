@@ -290,7 +290,7 @@ pub use display_list::{
 pub use font::{
     CidCollection, CjkFace, CjkLoader, EdgeAntialiasing, FallbackKey, FontData, FontEnvironment,
     GlyphRaster, GlyphSource, InkProbe, InkProbeSource, PageBackdrop, RenderOptions, RenderPolicy,
-    SUPERSAMPLE_FACTOR, StrokeDisplay,
+    SUPERSAMPLE_FACTOR, StrokeDisplay, TextStrokeWidth,
 };
 pub use interpret::{BlendSpaceFrom, Diagnostics};
 pub use invisible_text::InvisibleTextPaint;

@@ -49,7 +49,9 @@ coverage-weighted mix of what is really at each output pixel.
 
 Device-pixel thresholds keep meaning one OUTPUT pixel through
 `EdgeAntialiasing::pixel_factor()`: the thinnest-stroke floor
-(`stroke_params`, `k / scale`) and `SUBPIXEL_CULL_PX`. The ink probe is
+(`stroke_params`, `k / scale`) and `SUBPIXEL_CULL_PX`. The exception is a
+stroked glyph outline under `TextStrokeWidth::TrueWidth`, floored at one
+fine pixel (1/4 output pixel). The ink probe is
 asked at its block's centre sample and answered in output pixels; the pixel
 tallies in `Diagnostics` are divided by 16. A fine raster past
 `MAX_PIXMAP_EDGE` is drawn in tiles (`supersample::tile_plan`, fine edge

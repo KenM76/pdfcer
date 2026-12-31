@@ -5377,6 +5377,27 @@ A non-finite or non-positive `device_px` renders as `Actual`. Each changed
 stroke is counted: `Hairline` counts into `Diagnostics::strokes_hairlined`,
 and `Fixed` into `strokes_width_fixed`. The enum is `#[non_exhaustive]`.
 
+`text_stroke_width: TextStrokeWidth` (`with_text_stroke_width`, `const fn`,
+`#[must_use]`; carried as `RenderPolicy::text_stroke_width`) decides how a
+stroked glyph outline (render modes 1, 2, 5, 6, §9.3.6) thinner than one
+device pixel is drawn. `TrueWidth` (the default) draws it at its real
+width with edge coverage as shape (§11.3.7.2 NOTE 1): under
+`EdgeAntialiasing::On` the rasteriser resolves an edge to 1/4 px, so ink is
+exact on that grid and unbiased over placement; the bilevel rasters keep one
+of their own pixels (`Off`: one output pixel, the same as the floor;
+`Supersampled`: one fine pixel, 1/4 output pixel). `OnePixelFloor` raises
+every outline to one device pixel, the path-stroke floor; it is
+byte-identical to the renderer before the option existed. Path strokes,
+including those inside Type 3 glyph procedures, keep the floor under both;
+`0 w` is one device pixel under both (§8.4.3.2). Composes with
+`stroke_display`: `Hairline` caps, `Fixed` sets, after this choice. Every
+paint route reads it (direct, overprint, non-separable blend, pattern
+stroke, knockout and ink canvases, forms, annotation appearances, a
+recorded display list and the GPU scene, which carry the resolved width).
+The enum is `#[non_exhaustive]`, `Copy + Eq + Hash + Default`. No settings
+key. CLI: `--text-stroke-width true-width|one-pixel-floor` on `render-page`
+and `export-image`.
+
 `edge_antialiasing: EdgeAntialiasing` (`with_edge_antialiasing`) is `On`
 (the default) or `Off`. `Off` draws shape, clip and image edges hard, so
 shapes that touch leave no seam: smoothed edges give each half of a shared

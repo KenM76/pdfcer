@@ -1,7 +1,19 @@
-//! The rasteriser's speed-for-fidelity flags, shared by `render-page` and
-//! `export-image`.
+//! The rasteriser's speed-for-fidelity and thin-outline flags, shared by
+//! `render-page` and `export-image`.
 
-/// `--fast-subpixel` and `--exact-glyphs`.
+/// `--text-stroke-width`: how an outline drawn round text that is thinner
+/// than one pixel is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub(crate) enum TextStrokeWidthArg {
+    /// The outline is drawn as thin as the file says, so a faint outline
+    /// adds faint ink.
+    #[default]
+    TrueWidth,
+    /// The outline is drawn at least one pixel wide, like a thin line.
+    OnePixelFloor,
+}
+
+/// `--fast-subpixel`, `--exact-glyphs` and `--text-stroke-width`.
 #[derive(clap::Args, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RasterFlags {
     /// Skip geometry smaller than half a device pixel, trading a
@@ -47,13 +59,27 @@ pub(crate) struct RasterFlags {
     /// line counts the glyphs that were stamped (0 with this flag).
     #[arg(long)]
     pub(crate) exact_glyphs: bool,
+    /// How an outline drawn round text (as Word does for bold made from
+    /// a regular font) is shown when it is thinner than one pixel.
+    /// `true-width` draws it as thin as the file says, so small bold text
+    /// keeps its shape. `one-pixel-floor` draws it at least one pixel
+    /// wide, which makes small bold text heavier and can fill in the gaps
+    /// inside dense characters. A width of exactly 0 is one pixel either
+    /// way, and lines that are not text always keep a one-pixel minimum.
+    /// The file is not changed.
+    #[arg(long, value_enum, default_value_t)]
+    pub(crate) text_stroke_width: TextStrokeWidthArg,
 }
 
 impl RasterFlags {
-    /// Writes both choices into `options`. Field assignment, because
+    /// Writes the choices into `options`. Field assignment, because
     /// `RenderOptions` is `#[non_exhaustive]`.
     pub(crate) fn apply(self, options: &mut pdfcer_render::RenderOptions) {
         options.subpixel_culling = self.fast_subpixel;
+        options.text_stroke_width = match self.text_stroke_width {
+            TextStrokeWidthArg::TrueWidth => pdfcer_render::TextStrokeWidth::TrueWidth,
+            TextStrokeWidthArg::OnePixelFloor => pdfcer_render::TextStrokeWidth::OnePixelFloor,
+        };
         if self.exact_glyphs {
             options.glyph_raster = pdfcer_render::GlyphRaster::Exact;
         }

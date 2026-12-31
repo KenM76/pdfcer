@@ -12,7 +12,7 @@ file pdfcer-cli/src/navigation.rs | 2072
 file pdfcer-cli/src/objects.rs | 1489
 file pdfcer-cli/src/page_edit.rs | 908
 file pdfcer-cli/src/print.rs | 2353
-file pdfcer-cli/src/render_export.rs | 3403
+file pdfcer-cli/src/render_export.rs | 3392
 file pdfcer-cli/src/sign.rs | 1200
 file pdfcer-color/src/color/cmyk_table.rs | 1342
 file pdfcer-dimension/src/author.rs | 1552
@@ -49,10 +49,10 @@ file pdfcer-redact/src/vector.rs | 1109
 file pdfcer-render/src/annot.rs | 1158
 file pdfcer-render/src/color.rs | 2475
 file pdfcer-render/src/display_list.rs | 2174
-file pdfcer-render/src/font/mod.rs | 1851
+file pdfcer-render/src/font/mod.rs | 1846
 file pdfcer-render/src/gstate.rs | 817
 file pdfcer-render/src/image.rs | 3518
-file pdfcer-render/src/interpret.rs | 10255
+file pdfcer-render/src/interpret.rs | 10222
 file pdfcer-render/src/mask.rs | 1124
 file pdfcer-render/src/mesh.rs | 2222
 file pdfcer-render/src/overprint.rs | 1535
@@ -332,8 +332,8 @@ fn pdfcer-render/src/interpret.rs::paint_with_pattern_metered | 322
 fn pdfcer-render/src/interpret.rs::run_form_at_on | 98
 fn pdfcer-render/src/interpret.rs::run_nested | 117
 fn pdfcer-render/src/interpret.rs::shading_operator_metered | 549
-fn pdfcer-render/src/interpret.rs::show_string | 110
-fn pdfcer-render/src/interpret.rs::stroke_params | 127
+fn pdfcer-render/src/interpret.rs::show_string | 109
+fn pdfcer-render/src/interpret.rs::stroke_params | 103
 fn pdfcer-render/src/interpret.rs::trace_paths | 93
 fn pdfcer-render/src/mesh.rs::parse | 116
 fn pdfcer-render/src/mesh.rs::parse_patches | 138

@@ -26,7 +26,10 @@ pub use cjk::{CidCollection, CjkFace, CjkLoader};
 mod annotation_knobs;
 mod face_catalog;
 mod raster_knobs;
-pub use raster_knobs::{EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay};
+pub(crate) use raster_knobs::floored_stroke_width;
+pub use raster_knobs::{
+    EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay, TextStrokeWidth,
+};
 mod installed_faces;
 mod xfa_faces;
 pub use face_catalog::FaceCatalog;
@@ -565,6 +568,9 @@ pub struct RenderOptions {
     /// CAD drawing rather than like a renderer decision, so the operator
     /// cannot see this one; that is precisely when rule 4 bites.
     pub stroke_display: StrokeDisplay,
+    /// How a stroked glyph outline thinner than a device pixel is drawn.
+    /// Default [`TextStrokeWidth::TrueWidth`]; path strokes are unaffected.
+    pub text_stroke_width: TextStrokeWidth,
     /// Whether shape, clip and image edges are antialiased. Default
     /// [`EdgeAntialiasing::On`]; see that type for when `Off` is right.
     pub edge_antialiasing: EdgeAntialiasing,
@@ -1126,6 +1132,8 @@ pub struct RenderPolicy<'a> {
     /// See [`RenderOptions::stroke_display`]. Carried so the interpreter's
     /// `stroke_params` can cap the device width without reaching for options.
     pub stroke_display: StrokeDisplay,
+    /// See [`RenderOptions::text_stroke_width`].
+    pub text_stroke_width: TextStrokeWidth,
     /// See [`RenderOptions::edge_antialiasing`].
     pub edge_antialiasing: EdgeAntialiasing,
     /// See [`RenderOptions::glyph_raster`].
@@ -1185,13 +1193,13 @@ impl Default for RenderOptions {
             // geometry in `Pass 206.0`.
             overprint_zero_tint_scope: pdfcer_color::policy::OverprintZeroTintScope::default(),
             spot_colorant_device_model: pdfcer_color::policy::SpotColorantDeviceModel::default(),
-            // OFF. The one lossy knob in this struct, and decision 082
-            // puts that choice with the operator rather than with the
-            // default.
+            // OFF. The one lossy knob in this struct; decision 082 puts
+            // that choice with the operator, not the default.
             subpixel_culling: false,
             // Faithful widths by default; a shell opts its canvas into
             // hairline display, never an export.
             stroke_display: StrokeDisplay::Actual,
+            text_stroke_width: TextStrokeWidth::TrueWidth,
             edge_antialiasing: EdgeAntialiasing::default(),
             glyph_raster: GlyphRaster::default(),
             omit_annotations: Vec::new(),
@@ -1792,6 +1800,7 @@ impl RenderOptions {
             view_magnification: self.view_magnification,
             subpixel_culling: self.subpixel_culling,
             stroke_display: self.stroke_display,
+            text_stroke_width: self.text_stroke_width,
             edge_antialiasing: self.edge_antialiasing,
             glyph_raster: self.glyph_raster,
             print_intent: self.print_intent,
@@ -1933,6 +1942,7 @@ mod render_policy_tests {
                 // Not set by any `with_*` above, so it must still be the
                 // default — same carried-field assertion as its sibling.
                 stroke_display: crate::font::StrokeDisplay::Actual,
+                text_stroke_width: crate::font::TextStrokeWidth::TrueWidth,
                 // Not set by any `with_*` above — same carried-field assertion.
                 edge_antialiasing: crate::font::EdgeAntialiasing::On,
                 // Not set by any `with_*` above — same carried-field assertion.

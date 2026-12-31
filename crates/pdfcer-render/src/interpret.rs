@@ -2630,7 +2630,7 @@ pub fn trace_paths(
         path: PathBuilder::new(),
         subpixel_culling: policy.subpixel_culling,
         edge_aa: policy.edge_antialiasing.is_on(),
-        stroke_display: policy.stroke_display,
+        glyph_stroke: false,
         path_precise: false,
         path_ctm64: Mat64::IDENTITY,
         path_origin: None,
@@ -2752,7 +2752,7 @@ fn run_nested(
         path: PathBuilder::new(),
         subpixel_culling: policy.subpixel_culling,
         edge_aa: policy.edge_antialiasing.is_on(),
-        stroke_display: policy.stroke_display,
+        glyph_stroke: false,
         path_precise: false,
         path_ctm64: Mat64::IDENTITY,
         path_origin: None,
@@ -2922,7 +2922,7 @@ pub(crate) fn run_form_at_on(
         path: PathBuilder::new(),
         subpixel_culling: policy.subpixel_culling,
         edge_aa: policy.edge_antialiasing.is_on(),
-        stroke_display: policy.stroke_display,
+        glyph_stroke: false,
         path_precise: false,
         path_ctm64: Mat64::IDENTITY,
         path_origin: None,
@@ -3329,16 +3329,16 @@ struct Interpreter<'a> {
     /// [`RenderOptions::edge_antialiasing`]: every shape, clip, coverage
     /// and image edge this interpreter rasterises reads it.
     edge_aa: bool,
-    /// [`RenderOptions::stroke_display`], carried so `stroke_params` can
-    /// cap the device width for the CAD "line weights off" mode (Pass 254.0).
-    stroke_display: StrokeDisplay,
+    /// `true` only while a non-Type 3 glyph is painted, so `stroke_params`
+    /// applies [`RenderOptions::text_stroke_width`] to its outline.
+    glyph_stroke: bool,
 }
 
 impl<'a> Interpreter<'a> {
     /// Moves the stroke-display tally into the counter for the active mode.
     fn fold_stroke_tally(&mut self) {
         let changed = self.hairline_capped.take();
-        match self.stroke_display {
+        match self.policy.stroke_display {
             StrokeDisplay::Fixed { .. } => self.diag.strokes_width_fixed += changed,
             _ => self.diag.strokes_hairlined += changed,
         }
@@ -4157,8 +4157,7 @@ impl<'a> Interpreter<'a> {
     /// is the cheap end of the tradeoff — the expensive part of font
     /// setup (the §9.6.6 encoding ladder) already happened at `Tf`.
     fn show_string(&mut self, string: &[u8], canvas: &mut Canvas<'_>) {
-        // Cheap early outs, in the order that keeps the diagnostics
-        // meaningful.
+        // Cheap early outs, ordered so the diagnostics stay meaningful.
         let Some(font) = self.gs.current.text.font.clone() else {
             // §9.3: `Tf` has no initial value, so this is undefined
             // content, not a rendering shortfall.
@@ -4234,11 +4233,11 @@ impl<'a> Interpreter<'a> {
                     to_device: to_user.post_concat(self.gs.current.ctm64).to_f32(),
                 });
             }
+            self.glyph_stroke = true;
             self.paint_glyph(&font, program.as_ref(), gid, canvas);
+            self.glyph_stroke = false;
 
-            // §9.4.4's advance, applied whether or not anything was
-            // painted. Vertical writing paints at origin 0 (`−v`) and
-            // advances down by `w1` (§9.2.4).
+            // §9.4.4's advance, painted or not; vertical: origin `−v`, advance `w1` (§9.2.4).
             let (tx, ty) = match vertical {
                 Some(v) => (-v.shift.0, v.advance - v.shift.1),
                 None => {
@@ -9263,36 +9262,17 @@ impl<'a> Interpreter<'a> {
     /// SPACE rather than in text space", i.e. a 12 pt and a 72 pt glyph
     /// stroked at the same `w` have the same stroke thickness.
     fn stroke_params(&self) -> Stroke {
-        // A ONE-DEVICE-PIXEL FLOOR, computed through the CTM.
-        //
-        // `tiny_skia::stroke_path` is handed the CTM and applies it, so
-        // `Stroke::width` is in USER space. The old code mapped `0 w` to a
-        // fixed `0.1` user units, which is not what §8.4.3.2 asks for and
-        // is wrong in both directions: at low zoom 0.1 user units is a
-        // fraction of a pixel and anti-aliases to near-invisible, and at
-        // high zoom it becomes a visibly thick line. "The thinnest line
-        // the device can render" is a statement about DEVICE space, so it
-        // has to be converted into user space through the current scale.
-        //
-        // The same floor also rescues thin-but-nonzero widths. Measured by
-        // the benign-bucket audit: `0.1 w` lands at 0.17 device pixels and
-        // pdfcer anti-aliased it to grey 233 — about 9% contrast — across
-        // nine qpdf `form-*.pdf` files with an identical 482-pixel
-        // signature, silently. pdfium and Acrobat both draw a solid ~1 px
-        // line.
-        //
-        // §8.4.3.2 mandates the minimum only for `0 w`, so clamping a
-        // NON-ZERO sub-pixel width is a product choice rather than a
-        // requirement — the standard is silent, and rendering it literally
-        // is a defensible reading. It is not offered as a setting yet;
-        // both reference renderers clamp, so clamping is the right
-        // default, and the knob is owed rather than skipped.
+        // ONE OUTPUT PIXEL in user space, through the CTM: `tiny_skia` is
+        // handed the CTM, so `Stroke::width` is in USER space, and "the
+        // thinnest line the device can render" (§8.4.3.2) is a DEVICE-space
+        // statement. The floor also rescues thin non-zero path strokes:
+        // `0.1 w` at 0.17 px anti-aliased to ~9% contrast, where pdfium and
+        // Acrobat draw a solid pixel. Glyph outlines may opt out
+        // (`TextStrokeWidth`).
         let scale = {
             let t = self.gs.current.ctm;
-            // Geometric mean of the transform's singular values — the
-            // scale-invariant "how much does this CTM magnify area", which
-            // behaves correctly under rotation and shear where taking
-            // `sx` alone would not.
+            // Geometric mean of the singular values: correct under rotation
+            // and shear, where `sx` alone is not.
             let det = t.sx.mul_add(t.sy, -(t.kx * t.ky)).abs();
             if det.is_finite() && det > 0.0 {
                 det.sqrt()
@@ -9304,14 +9284,11 @@ impl<'a> Interpreter<'a> {
         #[allow(clippy::cast_precision_loss)] // the factor is single-digit
         let k = self.policy.edge_antialiasing.pixel_factor() as f32;
         let min_user_width = if scale > 0.0 { k / scale } else { 0.0 };
-        // §8.4.3.2: width 0 means "thinnest line the device can render", which
-        // is exactly the floor; a non-zero width takes the floor only when it
-        // would otherwise land under a pixel.
-        let floored = if self.gs.current.line_width <= 0.0 {
-            min_user_width
-        } else {
-            self.gs.current.line_width.max(min_user_width)
-        };
+        let text = self
+            .glyph_stroke
+            .then_some((self.policy.text_stroke_width, self.policy.edge_antialiasing));
+        let floored =
+            crate::font::floored_stroke_width(self.gs.current.line_width, min_user_width, text);
         // Pass 254.0 — the CAD "line weights off" CEILING. In `Hairline` mode
         // cap the DEVICE width at one pixel (`min_user_width` in user space), so
         // a fat stroke reads as 1 px and adjacent geometry stops merging.
@@ -9319,17 +9296,11 @@ impl<'a> Interpreter<'a> {
         // which is exactly the convention. FILLS never reach here, so a filled
         // region keeps its geometry (only `S`/`s`/`B`/`B*` strokes change).
         //
-        // A CEILING, NOT A SET, and the two are only distinguishable on a
-        // stroke that is ALREADY sub-pixel. `floored` is `max(declared,
-        // min_user_width)` — the §8.4.3.2 / §10.6.4 floor above — so for such a
-        // stroke `floored == min_user_width` and `min` returns it unchanged:
-        // this mode can never make a line THICKER, and an already-hairline
-        // drawing renders byte-identically with the mode on and off. That is
-        // the answer to `pdfcer-gui`'s question 2 (2026-09-05), and it is not
-        // an accident of the `min` — it is why a `min` was chosen over an
-        // assignment. Acrobat's "enhance thin lines" is the opposite operation
-        // and would be a THIRD variant here, never a change to this arm.
-        let width = match self.stroke_display {
+        // A CEILING, NOT A SET: `min` can never make a line thicker, so a stroke
+        // already at or under one pixel (the floor, or a true-width glyph
+        // outline) renders as `Actual` draws it. Acrobat's "enhance thin lines"
+        // is the opposite operation and would be a third variant here.
+        let width = match self.policy.stroke_display {
             StrokeDisplay::Hairline => floored.min(min_user_width),
             // G039 — a SET, not a cap: `device_px` device pixels in user space.
             // Compared against `floored`, what `Actual` would draw, so the
@@ -9353,7 +9324,7 @@ impl<'a> Interpreter<'a> {
         // `Interpreter::hairline_capped`.
         // `Fixed` counts a change in either direction; `Actual` never differs.
         #[allow(clippy::float_cmp)] // exact: `width` is `floored` unless a mode replaced it
-        let changed = match self.stroke_display {
+        let changed = match self.policy.stroke_display {
             StrokeDisplay::Fixed { .. } => width != floored,
             _ => width < floored,
         };
