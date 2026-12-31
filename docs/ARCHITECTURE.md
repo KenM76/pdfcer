@@ -14290,3 +14290,17 @@ Full record in `docs/decisions/245-annotation-ca-not-applied-over-an-existing-ap
 Full record in `docs/decisions/246-safety-limits-are-operator-settings.md`. **Decides (operator ruling, verbatim: "Well we should have a way to turn off safety limits, set and save the limits, and set limits off as the default in the benchmark version if that makes sense.").** Every render and load limit is settable on the command line and in the settings file (saved), with one off switch that the CLI discloses when used; limits are ON by default in the regular build. **Deviation from the literal words, disclosed to the operator, who may overrule:** the benchmark-testing build RAISES the limits to just under the benchmark's own time and memory budget instead of turning them off, because the benchmark's hundreds of hostile files and its own time limit would turn clean stops into hangs or out-of-memory failures; "off" stays one flag away. A version-pin request to the benchmark states which limits that build uses (decision 240's rule). `Pass 993.0` OPEN, after `Pass 992.0`.
 
 **Body-section effect.** None yet (nothing built). **Decision ceiling.** Fills `246`; next free decision `247`. **New standing rule.** None.
+
+*Amended 2026-12-31 (2068th filing): `Pass 993.0` SHIPPED (`f2c4a6125617bf6835814f7a2335d3fa1e5dc588` .. `4ef966e97974abf06740d9e3f458668cd2f9c55d`). Nine `RenderLimits`, `--no-limits`, `--max-*`, settings keys, `render-limits`; the benchmark build raises them. The raised-not-off deviation awaits the operator (`(cq)`). See the decision's amendment.*
+
+### 2026-12-31 (2068th filing; SHIPPED as `Pass 995.0`) — decision 247: a thin text outline draws at its true width by default
+
+Full record in `docs/decisions/247-text-outline-draws-at-true-width-by-default.md`. **Decides (engineer's ruling, option-with-default rule).** A thin text outline (fake bold) draws at the declared width (`TextStrokeWidth::TrueWidth`, default); the old one-pixel floor stays as `OnePixelFloor` (`RenderOptions::text_stroke_width`, CLI `--text-stroke-width`). Arena pages 400 to 407 and text pages 83 and 168 drew too heavy. Code: `5d02ac5e531b3ef3b25fff4ffd9b6a3325531236`, `c46c167b92888c30546c5039fbb408c0b0109dbc`.
+
+**Body-section effect.** None to a body section. **Decision ceiling.** Fills `247`; next free decision `248`. **New standing rule.** None.
+
+### 2026-12-31 (2068th filing; SHIPPED as `Pass 1003.0`) — decision 248: an image's edges snap to the pixel grid by default
+
+Full record in `docs/decisions/248-image-edges-snap-by-default.md`. **Decides (engineer's ruling, option-with-default rule).** An image's edges snap to the pixel grid (`ImageEdges::Snapped`, default); antialiased edges stay as `Antialiased` (`RenderOptions::image_edges`, `RenderPolicy::image_edges`, CLI `--image-edges`). Code: `6b5e4f8f4bfd91bb5f8376f914e7c918bdf565f7`.
+
+**Body-section effect.** None to a body section. **Decision ceiling.** Fills `248`; next free decision `249`. **New standing rule.** None.

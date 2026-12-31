@@ -37,3 +37,13 @@ and may overrule it;** he qualified the request with "if that makes sense".
 ## Amends
 
 Nothing.
+
+## Amendment 2026-12-31 (2068th filing): SHIPPED as `Pass 993.0`
+
+Commits `f2c4a6125617bf6835814f7a2335d3fa1e5dc588`, `c0189d18e997b7b069d1074b7d42b5f20c61a58f`,
+`1e3909947ffadc3068a1d2418aec6d3c0e5f176f`, `1f6c41526f54f5a3b9955f9b6b9af78f7d736476`,
+`00018d2b3f3fe1ee1affb7ea5c6df8fb197737de`. Nine render limits (`RenderLimits` on `RenderPolicy`), `--no-limits` and nine
+`--max-*` flags, settings keys, a `render-limits` subcommand, a stderr note when any limit differs from the default. The
+benchmark-testing adapter raises the limits. Measured before choosing: with limits off, 3 of 4 stress pages ran past 400 s.
+**The raised-not-off deviation stands as the engineer's default; the operator was told twice and has not replied
+(question `(cq)`).** Load-layer limits are not yet settings (`Pass 1013.0`).

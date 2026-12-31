@@ -4,6 +4,25 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2068th filing) — thirteen Passes SHIPPED (`993.0`, `995.0` to `1006.0`); decisions 247, 248 minted, 246 delivered; `Pass 1007.0` to `1025.0` opened; PDF Arena measured at 0.208.0
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked; nothing pushed at filing time; version still 0.208.0, release 0.209.0 to follow):**
+- 70 commits on branch p946, base `364fa77230f5`, grouped by subject into 13 Passes; every hash is in `ROADMAP.md` Shipped (re-checked at filing against the engineer's list: 70 of 70 prefixes found).
+- `993.0` render limits as settings (nine `RenderLimits`, `--no-limits`, nine `--max-*`, `render-limits`); `995.0` text outline true width; `996.0` deep-zoom mapping in `f64`, ceiling 1e10; `997.0` widget opacity drawn into the appearance; `998.0` to `1002.0` arena conformance, text, dash/overprint and real-file batches; `1003.0` image edges; `1004.0` nesting bounded by stack and memory; `1005.0` structure ratchet; `1006.0` flatten overprint over transparency.
+
+**Decisions made this session:**
+- **246 delivered, deviation unresolved.** The benchmark-testing build raises the limits rather than removing them. Measured: with limits off, 3 of 4 stress pages ran past 400 s. The operator was told twice and has not replied; recorded as the engineer's default pending his answer (NEW question `(cq)`).
+- **247** a thin text outline draws at its true width by default, old floor as an option. **248** an image's edges snap by default, antialiased as an option. Both engineer's rulings under the option-with-default rule; no question opened.
+
+**Findings:**
+- `Pass 1006.0` was found only by the Windows-only EMF playback test, after `1001.0` changed the overprint route the EMF export shares.
+- `Pass 999.0` contains a commit and its revert (`871b29bfc1c7`, `600f407b0d27`); one of its commit messages wrongly says "Type 1-format CFF".
+- Arena at 0.208.0 after pull request 191 merged 2026-12-30: stress 10 of 16; conformance 218 of 239; stability 272 of 277; ordinary pages 399 of 408; text 169 of 177; real files 781 of 800; surprise 1,285 of 1,292; internet pages 2,400 of 2,425; interactivity 0.65. Failing by choice: `malla_de_tinta`, `type3_modo`, `tinta_diminuta` in the adapter's edge mode; the rest are listed in the `ROADMAP.md` Next up head.
+
+**Still in flight:** nothing (engineer-stated). **Edited:** `ROADMAP.md`, `FEATURES.md` (six Implemented rows, one in Forms; Planned row for safety limits replaced by five residue rows; region row ceiling clause updated), `ARCHITECTURE.md` §12, `docs/decisions/246` (amended), `247`, `248`, this log. `docs/NEXT_SESSION.md` not edited (engineer-owned); its "arena pull request open, unmerged" sentence is stale.
+
+**For next session:** release `0.209.0`; answer `(cq)` and `(cp)`; then `992.0`, `1007.0` onwards, `979.0`, `980.0` (spec-librarian first). Next free: Pass `1026.0`, decision `249`, question `(cr)`; next filing 2069th.
+
 ## 2026-12-30 (2067th filing) — `v0.208.0` released
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked):**
