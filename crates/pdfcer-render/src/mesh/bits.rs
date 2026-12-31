@@ -19,6 +19,7 @@ pub(super) struct BitReader<'a> {
 }
 
 impl<'a> BitReader<'a> {
+    /// Starts reading at the first bit of `data`.
     pub(super) const fn new(data: &'a [u8]) -> Self {
         Self { data, pos: 0 }
     }

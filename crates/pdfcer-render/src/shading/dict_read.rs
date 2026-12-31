@@ -69,6 +69,7 @@ pub(super) fn uint(doc: &DocumentView<'_>, dict: &Dict, key: &[u8]) -> Option<u3
     Some(v.round() as u32)
 }
 
+/// Reads `key` as a boolean; absent or not a boolean reads as `false`.
 pub(super) fn boolean(doc: &DocumentView<'_>, dict: &Dict, key: &[u8]) -> bool {
     matches!(
         dict.get(key).map(|o| doc.resolve(o)),
