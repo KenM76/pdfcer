@@ -616,3 +616,75 @@ fn decode_limits_defaults() {
         4 << 30
     );
 }
+
+/// MSB-first bytes from a string of `0`/`1`, zero-padded.
+fn packed(bits: &str) -> Vec<u8> {
+    let padded = format!("{bits}{}", "0".repeat((8 - bits.len() % 8) % 8));
+    padded
+        .as_bytes()
+        .chunks(8)
+        .map(|c| c.iter().fold(0u8, |b, &d| b << 1 | (d - b'0')))
+        .collect()
+}
+
+/// Table B.1 code for `value` below 65,808 (T.88 Annex B).
+fn b1_code(value: u32) -> String {
+    match value {
+        0..=15 => format!("0{value:04b}"),
+        16..=271 => format!("10{:08b}", value - 16),
+        _ => format!("110{:016b}", value - 272),
+    }
+}
+
+/// A standard-table Huffman symbol dictionary (T.88 §7.4.2.1.1).
+fn symbol_dict(exported: u32, new: u32, data: &[u8]) -> Vec<u8> {
+    let mut d = vec![0x00, 0x01];
+    be32(&mut d, exported);
+    be32(&mut d, new);
+    d.extend_from_slice(data);
+    d
+}
+
+/// One 512 x 512 symbol, then `levels` dictionaries each taking the one
+/// before as its input twice and exporting every input (T.88 §6.5.5 step 1,
+/// §6.5.10): `2^levels` exported symbols, all the same bitmap.
+fn jbig2_doubling(levels: u8) -> Vec<u8> {
+    let mut out = Vec::new();
+    page_info(&mut out, 64, 64);
+    // Height delta 512 (B.4 upper range), width delta 512 (B.2 upper
+    // range), end of class, BMSIZE 0: the collective bitmap follows raw.
+    let head = format!(
+        "11111{:032b}111110{:032b}111111{}",
+        512 - 76,
+        512 - 75,
+        b1_code(0)
+    );
+    let mut first = packed(&head);
+    first.extend(std::iter::repeat_n(0xFFu8, 512 * 64));
+    first.extend(packed(&format!("{}{}", b1_code(0), b1_code(1))));
+    segment(&mut out, 1, 0, &[], &symbol_dict(1, 1, &first));
+    for k in 1..=levels {
+        let runs = packed(&format!("{}{}", b1_code(0), b1_code(1 << k)));
+        let refs = [k, k];
+        segment(
+            &mut out,
+            u32::from(k) + 1,
+            0,
+            &refs,
+            &symbol_dict(1 << k, 0, &runs),
+        );
+    }
+    out
+}
+
+/// A re-exported symbol is shared, not copied: 8,191 exports of one
+/// 32 KiB bitmap stay near one bitmap's size rather than 256 MiB.
+#[test]
+fn re_exported_jbig2_symbols_share_one_bitmap() {
+    let doc = empty_document();
+    let dict = coded(b"JBIG2Decode", 64, 64, 1, b"DeviceGray");
+    let raw = jbig2_doubling(12);
+    let (peak, decoded) = peak_of(|| decode_image(&doc, &dict, &raw, false));
+    decoded.expect("the chain decodes");
+    assert!(peak < 8 << 20, "peak {peak} bytes");
+}

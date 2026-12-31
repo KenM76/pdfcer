@@ -17,5 +17,8 @@ changes:
     wider than MAX_DIMENSION when its area fits MAX_SYMBOL_WORDS (new Bitmap::new_bounded_area); 0.3.0
     refused a class of more than 65,535 one-pixel symbols. Each symbol still stays under MAX_DIMENSION.
     pdfcer-only.
+  src/decode/symbol.rs + src/lib.rs: exported symbols are Rc<Bitmap>, so a re-exported input symbol
+    (T.88 6.5.10) is shared rather than copied; a chain of dictionaries each re-exporting the one before
+    twice (6.5.5 step 1) held 2^k copies of one bitmap. pdfcer-only.
 drop-when: pdfcer moves to hayro-jbig2 >= 0.5 (its API differs; 0.5 non-strict also stops reporting
   truncated streams, which pdfcer's tests pin, so the move is its own Pass)

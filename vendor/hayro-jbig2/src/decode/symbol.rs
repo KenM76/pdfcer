@@ -1,5 +1,6 @@
 //! Symbol dictionary segment parsing and decoding (7.4.2, 6.5).
 
+use alloc::rc::Rc;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -39,7 +40,7 @@ const SYMBOL_OVERHEAD_WORDS: u64 = 16;
 /// Decode a symbol dictionary segment (7.4.2, 6.5).
 pub(crate) fn decode(
     header: &SymbolDictionaryHeader<'_>,
-    input_symbols: &[&Bitmap],
+    input_symbols: &[&Rc<Bitmap>],
     referred_tables: &[HuffmanTable],
     standard_tables: &StandardHuffmanTables,
     input_contexts: Option<&RetainedContexts>,
@@ -192,7 +193,10 @@ pub(crate) struct RetainedContexts {
 /// A decoded symbol dictionary segment.
 #[derive(Debug, Clone)]
 pub(crate) struct SymbolDictionary {
-    pub(crate) exported_symbols: Vec<Bitmap>,
+    /// pdfcer patch: shared, so a re-exported input symbol (6.5.10) is not
+    /// copied; dictionaries that each re-export the one before grow by
+    /// pointers, not bitmaps.
+    pub(crate) exported_symbols: Vec<Rc<Bitmap>>,
     pub(crate) retained_contexts: Option<RetainedContexts>,
 }
 
@@ -334,7 +338,7 @@ fn decode_aggregation_bitmap(
     // Concatenate input and new symbols.
     let mut all_symbols: Vec<&Bitmap> =
         Vec::with_capacity(ctx.symbols.input.len() + ctx.symbols.new.len());
-    all_symbols.extend(ctx.symbols.input.iter().copied());
+    all_symbols.extend(ctx.symbols.input.iter().map(|s| &***s));
     for sym in &ctx.symbols.new {
         all_symbols.push(sym);
     }
@@ -421,12 +425,12 @@ fn decode_aggregation_bitmap(
 }
 
 struct Symbols<'a> {
-    input: &'a [&'a Bitmap],
+    input: &'a [&'a Rc<Bitmap>],
     new: Vec<Bitmap>,
 }
 
 impl<'a> Symbols<'a> {
-    fn new(input: &'a [&'a Bitmap], capacity: usize) -> Self {
+    fn new(input: &'a [&'a Rc<Bitmap>], capacity: usize) -> Self {
         Self {
             input,
             new: Vec::with_capacity(capacity),
@@ -439,7 +443,7 @@ impl<'a> Symbols<'a> {
 
     fn get(&self, index: usize) -> Option<&Bitmap> {
         if index < self.input.len() {
-            Some(self.input[index])
+            Some(&**self.input[index])
         } else {
             self.new.get(index - self.input.len())
         }
@@ -684,8 +688,10 @@ fn decode_height_class_collective_bitmap(ctx: &mut SymbolDecodeContext<'_>) -> R
 }
 
 /// Exported symbols (6.5.10).
-fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Bitmap>> {
+fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Rc<Bitmap>>> {
     let total_symbols = ctx.total_symbols();
+    let input = ctx.symbols.input;
+    let mut new: Vec<Option<Bitmap>> = ctx.symbols.new.drain(..).map(Some).collect();
 
     let mut read_run_length = || -> Result<u32> {
         let value = if ctx.header.flags.use_huffman {
@@ -721,12 +727,16 @@ fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Bitmap>> {
         }
 
         if should_export {
-            for symbol_idx in index..end_index {
-                let symbol = ctx
-                    .symbols
-                    .get(symbol_idx as usize)
-                    .ok_or(SymbolError::OutOfRange)?
-                    .clone();
+            // Runs ascend, so each new symbol is taken at most once.
+            for symbol_idx in index as usize..end_index as usize {
+                let symbol = match input.get(symbol_idx) {
+                    Some(shared) => Rc::clone(shared),
+                    None => new
+                        .get_mut(symbol_idx - input.len())
+                        .and_then(Option::take)
+                        .map(Rc::new)
+                        .ok_or(SymbolError::OutOfRange)?,
+                };
                 exported.push(symbol);
             }
         }

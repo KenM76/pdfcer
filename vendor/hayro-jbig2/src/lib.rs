@@ -322,7 +322,7 @@ fn decode_segments(
                 // "1) Concatenate all the input symbol dictionaries to form SDINSYMS."
                 // (6.5.5, step 1)
                 // Collect references to avoid cloning; symbols are only cloned if re-exported.
-                let input_symbols: Vec<&Bitmap> = seg
+                let input_symbols: Vec<&alloc::rc::Rc<Bitmap>> = seg
                     .header
                     .referred_to_segments
                     .iter()
@@ -364,7 +364,7 @@ fn decode_segments(
                     .referred_to_segments
                     .iter()
                     .filter_map(|&num| page_state.get_symbol_dictionary(num))
-                    .flat_map(|dict| dict.exported_symbols.iter())
+                    .flat_map(|dict| dict.exported_symbols.iter().map(|s| &**s))
                     .collect();
 
                 // Collect Huffman tables from referred table segments.
@@ -417,7 +417,7 @@ fn decode_segments(
                     .referred_to_segments
                     .iter()
                     .filter_map(|&num| page_state.get_symbol_dictionary(num))
-                    .flat_map(|dict| dict.exported_symbols.iter())
+                    .flat_map(|dict| dict.exported_symbols.iter().map(|s| &**s))
                     .collect();
 
                 // Collect Huffman tables from referred table segments.
