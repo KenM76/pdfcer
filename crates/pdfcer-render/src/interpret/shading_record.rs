@@ -49,6 +49,7 @@ impl Interpreter<'_> {
             alpha: paint.alpha,
             area,
             canvas_pixels,
+            limits: self.policy.limits,
         });
         paintable
     }

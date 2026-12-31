@@ -166,13 +166,28 @@ pub(crate) const FINE_CELL_SIDE: f32 = 8.0;
 /// Plan the cell for `pattern` painted through `to_device`
 /// (`base CTM × /Matrix`, §8.7.2). A cell under [`MIN_CELL_PIXELS`] carries
 /// a [`CellPlan::fine`] plan at [`FINE_CELL_SIDE`].
+#[cfg(test)]
 pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<CellPlan, PlanRefusal> {
-    let mut plan = plan_at(pattern, to_device)?;
+    plan_capped(pattern, to_device, &crate::RenderLimits::default())
+}
+
+/// [`plan`] under `limits`' cell-raster and copies caps rather than
+/// [`MAX_CELL_PIXELS`] and [`MAX_CELL_COPIES`].
+pub(crate) fn plan_capped(
+    pattern: &TilingPattern,
+    to_device: Transform,
+    limits: &crate::RenderLimits,
+) -> Result<CellPlan, PlanRefusal> {
+    let caps = (
+        limits.tile_cell_pixels(),
+        limits.max_tile_copies.unwrap_or(u64::MAX),
+    );
+    let mut plan = plan_at(pattern, to_device, caps)?;
     let (cw, ch) = period_px(pattern, to_device);
     if !plan.reduced && cw * ch < MIN_CELL_PIXELS {
         let m = FINE_CELL_SIDE / cw.min(ch);
         if m.is_finite() && m > 1.0 {
-            let fine = plan_at(pattern, to_device.post_scale(m, m))?;
+            let fine = plan_at(pattern, to_device.post_scale(m, m), caps)?;
             plan.fine = Some(Box::new(fine));
         }
     }
@@ -185,8 +200,12 @@ fn period_px(pattern: &TilingPattern, t: Transform) -> (f32, f32) {
     (xs * t.sx.hypot(t.ky), ys * t.kx.hypot(t.sy))
 }
 
-/// [`plan`] without the fine plan.
-fn plan_at(pattern: &TilingPattern, to_device: Transform) -> Result<CellPlan, PlanRefusal> {
+/// [`plan`] without the fine plan, under `(cell pixels, copies)` caps.
+fn plan_at(
+    pattern: &TilingPattern,
+    to_device: Transform,
+    (max_pixels, max_copies): (u64, u64),
+) -> Result<CellPlan, PlanRefusal> {
     let [x0, y0, x1, y1] = pattern.bbox;
     let (xs, ys) = pattern.step;
     // Device length of one pattern unit along each pattern axis.
@@ -208,13 +227,13 @@ fn plan_at(pattern: &TilingPattern, to_device: Transform) -> Result<CellPlan, Pl
         (f64::from(y1 - y0) / f64::from(ys)).ceil().max(1.0),
     );
     let total = copies.0 * copies.1;
-    if !total.is_finite() || total > MAX_CELL_COPIES as f64 {
+    if !total.is_finite() || total > max_copies as f64 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         return Err(PlanRefusal::TooManyCopies(total.min(u64::MAX as f64) as u64));
     }
     let area = (f64::from(cw_f.max(1.0)) * f64::from(ch_f.max(1.0)))
         .max(f64::from(bw_f) * f64::from(bh_f));
-    let fit = (MAX_CELL_PIXELS as f64 / area).sqrt();
+    let fit = (max_pixels as f64 / area).sqrt();
     let reduced = fit < 1.0;
     #[allow(clippy::cast_possible_truncation)]
     let k = fit.min(1.0) as f32;
@@ -428,14 +447,15 @@ thread_local! {
 pub(crate) struct NestGuard(u64);
 
 impl NestGuard {
-    /// `None` when `pixels` more would pass [`MAX_NESTED_CELL_PIXELS`]
-    /// with another pattern already open. The outermost pattern always
-    /// enters: its rasters are already bounded by [`MAX_CELL_PIXELS`].
-    pub(crate) fn enter(pixels: u64) -> Option<Self> {
+    /// `None` when `pixels` more would pass `cap` (by default
+    /// [`MAX_NESTED_CELL_PIXELS`]) with another pattern already open. The
+    /// outermost pattern always enters: its rasters are already bounded by
+    /// the cell-pixel cap.
+    pub(crate) fn enter(pixels: u64, cap: u64) -> Option<Self> {
         NESTING.with(|n| {
             let held = n.get();
             let total = held.saturating_add(pixels);
-            if held > 0 && total > MAX_NESTED_CELL_PIXELS {
+            if held > 0 && total > cap {
                 None
             } else {
                 n.set(total);
@@ -544,14 +564,21 @@ mod tests {
     #[test]
     fn nesting_is_bounded_by_held_pixels_and_released() {
         let big = 2 * MAX_CELL_PIXELS;
-        let guards: Vec<_> = (0..6).map(|_| NestGuard::enter(big).unwrap()).collect();
-        assert!(NestGuard::enter(big).is_none());
-        assert!(NestGuard::enter(1).is_none(), "the ceiling is spent");
+        let guards: Vec<_> = (0..6)
+            .map(|_| NestGuard::enter(big, MAX_NESTED_CELL_PIXELS).unwrap())
+            .collect();
+        assert!(NestGuard::enter(big, MAX_NESTED_CELL_PIXELS).is_none());
+        assert!(
+            NestGuard::enter(1, MAX_NESTED_CELL_PIXELS).is_none(),
+            "the ceiling is spent"
+        );
         drop(guards);
-        let small: Vec<_> = (0..64).map(|_| NestGuard::enter(2).unwrap()).collect();
+        let small: Vec<_> = (0..64)
+            .map(|_| NestGuard::enter(2, MAX_NESTED_CELL_PIXELS).unwrap())
+            .collect();
         assert_eq!(small.len(), 64, "one-pixel cells nest deep");
         drop(small);
-        assert!(NestGuard::enter(big).is_some());
+        assert!(NestGuard::enter(big, MAX_NESTED_CELL_PIXELS).is_some());
     }
 
     #[test]

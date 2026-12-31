@@ -570,7 +570,7 @@ pub enum FunctionError {
     /// Execution passed [`MAX_PS_STEPS`] (pdfcer policy — see that constant).
     #[error("type 4 program exceeded pdfcer's {limit}-step execution cap")]
     StepLimit {
-        /// [`MAX_PS_STEPS`].
+        /// The cap in force: [`MAX_PS_STEPS`] unless raised.
         limit: usize,
     },
 
@@ -879,6 +879,27 @@ impl PdfFunction {
 // ---------------------------------------------------------------------------
 
 impl PdfFunction {
+    /// This function with its type 4 step cap, and every type 4 stitched
+    /// inside it, set to `limit` steps per evaluation; `None` is unlimited.
+    /// The cap guards time only: a type 4 program has no loops, so its steps
+    /// are bounded by its length. [`MAX_PS_NESTING`] still bounds recursion.
+    #[must_use]
+    pub fn with_max_ps_steps(mut self, limit: Option<usize>) -> Self {
+        self.set_max_ps_steps(limit.unwrap_or(usize::MAX));
+        self
+    }
+
+    fn set_max_ps_steps(&mut self, limit: usize) {
+        match &mut self.kind {
+            Kind::PostScript(ps) => ps.max_steps = limit,
+            Kind::Stitching(s) => s
+                .functions
+                .iter_mut()
+                .for_each(|f| f.set_max_ps_steps(limit)),
+            Kind::Sampled(_) | Kind::Exponential(_) => {}
+        }
+    }
+
     /// Which of the four types this is.
     #[must_use]
     pub const fn function_type(&self) -> FunctionType {
@@ -1949,6 +1970,9 @@ struct PostScript {
     program: Vec<PsOp>,
     /// *n*, from `/Range` (required for type 4).
     outputs: usize,
+    /// The step cap for one evaluation; [`MAX_PS_STEPS`] unless set by
+    /// [`PdfFunction::with_max_ps_steps`].
+    max_steps: usize,
 }
 
 /// One instruction.
@@ -2200,6 +2224,7 @@ fn load_postscript(
     Ok(PostScript {
         program,
         outputs: range.len(),
+        max_steps: MAX_PS_STEPS,
     })
 }
 
@@ -2577,7 +2602,10 @@ impl PostScript {
             stack.push(PsValue::Real(x))?;
         }
 
-        let mut steps = 0usize;
+        let mut steps = Steps {
+            taken: 0,
+            limit: self.max_steps,
+        };
         exec_block(&self.program, &mut stack, &mut steps)?;
 
         if stack.len() != self.outputs {
@@ -2596,6 +2624,12 @@ impl PostScript {
     }
 }
 
+/// Steps taken by one evaluation against its cap.
+struct Steps {
+    taken: usize,
+    limit: usize,
+}
+
 /// Execute a block of operations against `stack`.
 ///
 /// `steps` is threaded through rather than held per-block so the
@@ -2606,13 +2640,11 @@ impl PostScript {
 /// # Errors
 ///
 /// As [`PostScript::eval`].
-fn exec_block(ops: &[PsOp], stack: &mut PsStack, steps: &mut usize) -> Result<(), FunctionError> {
+fn exec_block(ops: &[PsOp], stack: &mut PsStack, steps: &mut Steps) -> Result<(), FunctionError> {
     for op in ops {
-        *steps += 1;
-        if *steps > MAX_PS_STEPS {
-            return Err(FunctionError::StepLimit {
-                limit: MAX_PS_STEPS,
-            });
+        steps.taken += 1;
+        if steps.taken > steps.limit {
+            return Err(FunctionError::StepLimit { limit: steps.limit });
         }
         match op {
             PsOp::Push(v) => stack.push(*v)?,
@@ -4928,6 +4960,20 @@ mod tests {
                 limit: MAX_PS_STEPS
             }
         );
+    }
+
+    /// The operator's step setting replaces the cap: a lower one stops a short
+    /// program, `None` lets one past the default run to its result.
+    #[test]
+    fn type4_step_cap_is_settable_and_can_be_lifted() {
+        let src = format!("{{ {} }}", "1 pop ".repeat(MAX_PS_STEPS / 2 + 8));
+        let short = load_ps("{ 1 pop 1 pop }", 1, 1).unwrap();
+        assert_eq!(
+            short.with_max_ps_steps(Some(3)).eval(&[0.5]).unwrap_err(),
+            FunctionError::StepLimit { limit: 3 }
+        );
+        let long = load_ps(&src, 1, 1).unwrap().with_max_ps_steps(None);
+        close(&long.eval(&[0.5]).unwrap(), &[0.5]);
     }
 
     /// An integer literal outside the 32-bit range has no representation in

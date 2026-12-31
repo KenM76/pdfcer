@@ -4869,7 +4869,7 @@ builders**): `fonts: FontEnvironment`, `annotations: bool`
 `cmyk_jpeg_polarity`, `decode_limits`, `missing_as`, `overprint_preview`. Builders:
 `with_annotations`, `with_annotation_scope`, `with_print_intent`, `with_cmyk_intent`
 , `with_cancel`, `with_mask_resample`, `with_image_minify`, `with_image_magnify`
-, `with_cmyk_jpeg_polarity`, `with_decode_limits` and `with_image_texel_dpi` (**§7.3e**), `with_layers`,
+, `with_cmyk_jpeg_polarity`, `with_decode_limits` and `with_image_texel_dpi` (**§7.3e**), `with_render_limits` (**§7.3g**), `with_layers`,
 `with_view_magnification`, `with_missing_as`, `with_annotation_opacity`,
 `with_max_cmyk_buffer_bytes` (`Pass 132.0` — see **§7.3a**, which is the one
 knob whose value you should COMPUTE rather than pick), `with_ink_probe`
@@ -5905,6 +5905,39 @@ with or without it, the same functions exist and run on the calling thread.
   the report is the same at every value.
 - One page is not split across threads; see
   `docs/design/972-band-parallelism.md`.
+
+### 7.3g Render limits — the work caps and their off switch (decision 246)
+
+`RenderOptions::with_render_limits(RenderLimits)` (field `render_limits`,
+carried in `RenderPolicy::limits`) sets the caps that can cut a page short.
+`RenderLimits` is `#[non_exhaustive]`, `Copy`, `Eq`, `Hash`; every field is
+`Option<u64>` and `None` is unlimited. Build it with `RenderLimits::default()`
+(the regular build's values) or `RenderLimits::off()` (every cap lifted), then
+`with_<field>(Option<u64>)`, or by name: `RenderLimits::NAMES` (equal to
+`pdfcer_settings::RENDER_LIMIT_KEYS`), `get(name) -> Option<Option<u64>>`,
+`set(name, Option<u64>) -> bool`. `is_default()`, `is_off()`.
+
+| Field | Default | Counts | Note when it cuts |
+|---|---|---|---|
+| `max_ps_steps` | 1,000,000 | type 4 operators per evaluation (shading, `/TR`); tint transforms keep the default | `…-step execution cap` (the shading is not drawn) |
+| `max_function_work` | 2^29 | type 1 shading function evaluations per paint | `sampled coarser … within MAX_FUNCTION_WORK` |
+| `max_mesh_records` | 1,000,000 | mesh vertices (type 5 lattice: decimated) or patches (6/7: truncated) | `past the vertex ceiling` / `mesh_truncated` |
+| `max_mesh_triangles` | 4,000,000 | type 4 triangles read; triangles a 6/7 patch mesh is subdivided into | coarser subdivision |
+| `max_nested_paints` | 50,000 | paints inside patterns, groups and forms per page | `nested paints past MAX_NESTED_PAINTS` |
+| `max_page_content` | 512 MiB | decoded content bytes held at once per page | `decoded content held past MAX_PAGE_CONTENT` |
+| `max_coverage` | 256 | page areas painted in total (floor 64 MP x the ratio) | `painted area past COVERAGE_PER_CANVAS` |
+| `max_tile_cell_bytes` | 16 MiB | one tiling cell's raster (4 bytes a pixel; nested cells x8) | the cell is rastered coarser |
+| `max_tile_copies` | 4,096 | `/BBox` copies per tiling step | `copies per step exceed the ceiling` (pattern not drawn) |
+
+The off switch does **not** lift the guards against native-stack exhaustion
+and cycles (form/pattern nesting, `q` depth, colour-space, function, type 4
+`{ }`, `usecmap`, composite-glyph and clip depth, page tree, parser and
+reference-resolution depth, visited-object checks), fixed format bounds (the
+type 4 stack of ISO 32000-2 Annex C, the 65,535-pixel raster side) or the
+image budget (`decode_limits`, §7.3e). With every cap off a hostile page can
+run long or allocate until the allocator refuses; it cannot overflow the
+stack. `PdfFunction::with_max_ps_steps(Option<usize>)` sets the type 4 cap on a
+loaded function directly (`None` unlimited; recurses into type 3).
 
 ### 7.3 Cancellation — the off-thread contract
 

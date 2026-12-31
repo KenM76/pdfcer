@@ -212,6 +212,7 @@ mod tests {
             rows_inferred: None,
             decimated: None,
             colorants: MeshColorants::None,
+            max_triangles: crate::mesh::MAX_TRIANGLES,
         }
     }
 

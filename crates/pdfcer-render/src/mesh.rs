@@ -182,7 +182,7 @@ pub(crate) mod walk;
 ///
 /// Chosen well above anything observed: the largest mesh in this project's
 /// corpora is ~1 800 patches, and the suite's type 7 pair are 578 and 1 792.
-const MAX_RECORDS: usize = 1_000_000;
+pub(crate) const MAX_RECORDS: usize = 1_000_000;
 
 /// Ceiling on triangles emitted for one mesh at one paint.
 ///
@@ -606,6 +606,8 @@ pub struct Mesh {
     /// where that ink lives. Decided once, at parse — see
     /// [`MeshColorants`].
     pub colorants: MeshColorants,
+    /// The triangle cap a patch mesh is subdivided within.
+    pub(crate) max_triangles: usize,
 }
 
 impl Mesh {
@@ -751,6 +753,8 @@ struct Params {
     parametric: bool,
     /// How a type 6/7 patch record is padded — `MSH-A1`, the ambiguity.
     patch_padding: MeshPatchPadding,
+    /// The operator's record and triangle caps.
+    limits: crate::RenderLimits,
 }
 
 /// Everything a vertex colour converts THROUGH: the shading's space, the
@@ -944,6 +948,8 @@ pub struct ParseInput<'a> {
     pub patch_padding: MeshPatchPadding,
     /// Which fixed `DeviceCMYK` → sRGB table to use for corner colours.
     pub intent: pdfcer_color::color::CmykIntent,
+    /// The record and triangle caps ([`crate::RenderLimits`]).
+    pub limits: crate::RenderLimits,
 }
 
 /// Decode a mesh stream into geometry, or say why not.
@@ -1005,13 +1011,13 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
         ncomp,
         parametric: input.parametric,
         patch_padding: input.patch_padding,
+        limits: input.limits,
     };
 
     let mut reader = BitReader::new(input.data);
     let mut truncated = false;
     let mut rows_inferred = None;
     let mut decimated = None;
-
     // A parametric mesh's spots live in its ramp, not its vertices.
     let (kind, spot_components, _) = if input.parametric {
         (None, Vec::new(), Vec::new())
@@ -1065,6 +1071,7 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
         rows_inferred,
         decimated,
         colorants,
+        max_triangles: params.limits.mesh_triangles(),
     })
 }
 
@@ -1159,7 +1166,7 @@ fn parse_type4(
             Some((flag, xy, shade))
         };
 
-    while r.remaining() >= record_bits && tris.len() < MAX_TRIANGLES {
+    while r.remaining() >= record_bits && tris.len() < p.limits.mesh_triangles() {
         let Some((flag, xy, shade)) = read_vertex(r, diag) else {
             *truncated = true;
             break;
@@ -1295,7 +1302,7 @@ fn parse_patches(
     let mut prev: Option<Patch> = None;
 
     loop {
-        if patches.len() >= MAX_RECORDS {
+        if patches.len() >= p.limits.mesh_records() {
             *truncated = true;
             break;
         }

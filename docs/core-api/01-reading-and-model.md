@@ -3488,7 +3488,7 @@ an upper bound on one evaluation's work in type 4 operator units, both
 | CCITT/JBIG2 sink budget | `BilevelSink::budget` = min(declared geometry, memory budget) (latched, since vendor sinks are infallible) | `LimitExceeded{MemoryBudget}`, or `Corrupt` past the declared geometry |
 | JBIG2 bitmap side | `hayro-jbig2`'s `u16::MAX` | `LimitExceeded{FormatField}` |
 | Type-4 PS stack | `PS_STACK_LIMIT` = 100 — **spec floor+ceiling**, not policy | `StackOverflow{limit}` |
-| Type-4 PS steps | `MAX_PS_STEPS` = 1,000,000 | `StepLimit{limit}` |
+| Type-4 PS steps | `MAX_PS_STEPS` = 1,000,000; settable per function (`with_max_ps_steps`) and per render (`RenderLimits::max_ps_steps`, capabilities §7.3g) | `StepLimit{limit}` |
 | Type-4 brace nesting | `MAX_PS_NESTING` = 32 | `PostScriptNestingTooDeep{limit}` |
 | Type-0 input dimensions | `MAX_SAMPLED_INPUTS` = 32 (past `MAX_MULTILINEAR_AXES` = 8 active axes the blend is simplex, linear in m) | `TooManyInputs{got,limit}` |
 | Type-3 recursion (also catches `/Functions` cycles) | `MAX_FUNCTION_DEPTH` = 8 | `NestingTooDeep{limit}` |

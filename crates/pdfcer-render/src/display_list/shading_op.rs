@@ -40,6 +40,8 @@ pub struct ShadingOp {
     pub(crate) area: Option<ShadingArea>,
     /// Pixels in the recording canvas, which sets the mesh meter's ceiling.
     pub(crate) canvas_pixels: u64,
+    /// The recording render's limits, which the replay's budget keeps.
+    pub(crate) limits: crate::RenderLimits,
 }
 
 /// The path a shading pattern fills, intersected with the clip at replay.
@@ -105,7 +107,7 @@ fn paint_into<T: ShadeTarget>(op: &ShadingOp, target: &mut T, masks: &mut MaskBu
     };
     let mask = area.as_ref().or(clip.as_deref());
     let region = target_region(op, masks.origin(), row0);
-    let budget = crate::page_budget::PageBudget::default();
+    let budget = crate::page_budget::PageBudget::with_limits(op.limits);
     let meter = crate::page_budget::MeshMeter::new(&budget, op.canvas_pixels);
     let _ = op
         .shading

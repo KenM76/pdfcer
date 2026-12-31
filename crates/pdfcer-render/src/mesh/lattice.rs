@@ -1,9 +1,7 @@
 //! Type 5 — lattice-form Gouraud-shaded triangle mesh (ISO 32000-2
 //! §8.7.4.5.6, `MSH21`/`MSH22`).
 
-use super::{
-    BitReader, MAX_RECORDS, MeshRefusal, Params, Shade, ShadeContext, Triangle, triangle_of,
-};
+use super::{BitReader, MeshRefusal, Params, Shade, ShadeContext, Triangle, triangle_of};
 use crate::color::ColorDiagnostics;
 
 /// What one type 5 stream parsed to.
@@ -43,7 +41,8 @@ pub(super) fn parse_type5(
     let stride = record_bits.div_ceil(8) * 8;
     let records = r.remaining().checked_div(stride).unwrap_or(0);
     let rows = records / k;
-    let step = (records > MAX_RECORDS).then(|| step_for(rows, k));
+    let cap = p.limits.mesh_records();
+    let step = (records > cap).then(|| step_for(rows, k, cap));
     let s = step.unwrap_or(1);
     let wanted = |i: usize, n: usize| i.is_multiple_of(s) || i + 1 == n;
     let cols = (0..k).filter(|&j| wanted(j, k)).count();
@@ -51,7 +50,7 @@ pub(super) fn parse_type5(
     let mut comps = Vec::new();
     let mut verts: Vec<([f32; 2], Shade)> = Vec::new();
     let mut seen = 0;
-    while r.remaining() >= record_bits && verts.len() < MAX_RECORDS {
+    while r.remaining() >= record_bits && verts.len() < cap {
         let (i, j) = (seen / k, seen % k);
         seen += 1;
         if step.is_some() && !(wanted(i, rows) && wanted(j, k)) {
@@ -116,10 +115,10 @@ const fn kept(n: usize, s: usize) -> usize {
 }
 
 /// The smallest even step that brings an `m` × `k` lattice within
-/// `MAX_RECORDS`.
-fn step_for(m: usize, k: usize) -> usize {
+/// `cap` records.
+fn step_for(m: usize, k: usize, cap: usize) -> usize {
     let mut s = 2;
-    while kept(m, s).saturating_mul(kept(k, s)) > MAX_RECORDS {
+    while s < m.max(k) && kept(m, s).saturating_mul(kept(k, s)) > cap {
         s += 1;
     }
     s
@@ -127,13 +126,14 @@ fn step_for(m: usize, k: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use super::super::MAX_RECORDS;
     use super::*;
 
     #[test]
     fn the_step_keeps_both_ends_and_fits_the_ceiling() {
         assert_eq!(kept(3000, 3), 1001);
         assert_eq!(kept(10, 3), 4);
-        let s = step_for(3000, 3000);
+        let s = step_for(3000, 3000, MAX_RECORDS);
         assert!(kept(3000, s) * kept(3000, s) <= MAX_RECORDS);
         assert!(kept(3000, s - 1) * kept(3000, s - 1) > MAX_RECORDS || s == 2);
     }

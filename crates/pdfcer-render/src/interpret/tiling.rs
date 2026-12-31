@@ -49,7 +49,7 @@ impl Interpreter<'_> {
         // §8.7.2: pattern space → the parent stream's default space
         // (`/Matrix`) → device (`base_ctm`), whatever the CTM is now.
         let to_device = self.base_ctm64.to_f32().pre_concat(pattern.matrix);
-        let plan = match tiling::plan(&pattern, to_device) {
+        let plan = match tiling::plan_capped(&pattern, to_device, &self.policy.limits) {
             Ok(p) => p,
             Err(PlanRefusal::Degenerate) => {
                 return self.tiling_refused(name, "non-invertible pattern matrix");
@@ -287,7 +287,7 @@ impl TileJob<'_> {
     /// that into one period cell (§8.7.3.1, PM5), at the fine plan's
     /// resolution and then box-filtered when the plan has one.
     fn cell(&self, it: &mut Interpreter<'_>, plan: &CellPlan) -> Option<Pixmap> {
-        let Some(_nest) = NestGuard::enter(plan.pixels()) else {
+        let Some(_nest) = NestGuard::enter(plan.pixels(), nest_cap(it)) else {
             it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
             return None;
         };
@@ -321,7 +321,7 @@ impl TileJob<'_> {
     ) -> Option<(Pixmap, CellPlan)> {
         #[allow(clippy::cast_sign_loss)]
         let (w, h) = ((region.2 - region.0) as u32, (region.3 - region.1) as u32);
-        let Some(_nest) = NestGuard::enter(2 * u64::from(w) * u64::from(h)) else {
+        let Some(_nest) = NestGuard::enter(2 * u64::from(w) * u64::from(h), nest_cap(it)) else {
             it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
             return None;
         };
@@ -431,6 +431,13 @@ impl TileJob<'_> {
         it.diag.merge(nested);
         true
     }
+}
+
+/// The nested cell-raster cap: twelve cells' worth, as
+/// [`tiling::MAX_NESTED_CELL_PIXELS`] is of the default cell cap.
+fn nest_cap(it: &Interpreter<'_>) -> u64 {
+    let per_cell = tiling::MAX_NESTED_CELL_PIXELS / tiling::MAX_CELL_PIXELS;
+    it.policy.limits.tile_cell_pixels().saturating_mul(per_cell)
 }
 
 /// The `/BBox` clip of one directly drawn copy: its coverage on a `size`

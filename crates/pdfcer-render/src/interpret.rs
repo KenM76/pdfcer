@@ -2514,7 +2514,7 @@ pub(crate) fn run_on<'c, 'a>(
         0,
         Vec::new(),
         cancel,
-        &crate::page_budget::PageBudget::default(),
+        &crate::page_budget::PageBudget::with_limits(policy.limits),
         policy,
         // A page's own content stream has nothing above it to inherit
         // hiddenness from; `/OC` sections inside it start the stack.
@@ -2602,7 +2602,7 @@ pub fn trace_paths(
     // Captured BEFORE the stack is built, because the first `cm` in the
     // stream would otherwise be indistinguishable from the page transform.
     let base_ctm64 = initial.ctm64;
-    let budget = crate::page_budget::PageBudget::default();
+    let budget = crate::page_budget::PageBudget::with_limits(policy.limits);
     let mut interp = Interpreter {
         policy,
         base_ctm64,
@@ -2891,7 +2891,7 @@ pub(crate) fn run_form_at_on(
     // coordinate system, not to the CTM where the fill occurs. Captured
     // before the stack is built — after the first `cm` it is unrecoverable.
     let base_ctm64 = initial.ctm64;
-    let budget = crate::page_budget::PageBudget::default();
+    let budget = crate::page_budget::PageBudget::with_limits(policy.limits);
     let mut interp = Interpreter {
         policy,
         base_ctm64,

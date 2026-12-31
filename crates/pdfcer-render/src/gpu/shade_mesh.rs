@@ -63,7 +63,7 @@ pub(crate) fn eval(
         return Some(Ok(None));
     }
     let (l, t, r, b) = rect;
-    let budget = PageBudget::default();
+    let budget = PageBudget::with_limits(op.limits);
     let meter = MeshMeter::new(&budget, op.canvas_pixels);
     let mut tris = Vec::new();
     let mut unsupported = false;

@@ -777,6 +777,9 @@ pub struct RenderOptions {
     /// [`DecodeLimits::downstream_bytes_per_pixel`] is ignored here: the
     /// renderer sets it per image from what it allocates after the decode.
     pub decode_limits: DecodeLimits,
+    /// The safety limits that can cut a page short (decision 246).
+    /// **Default [`crate::RenderLimits::default`].**
+    pub render_limits: crate::RenderLimits,
     /// Hold each decoded image at no more than this many texels per inch
     /// of the rendered page, or `None` for full resolution (decision 227).
     ///
@@ -1103,6 +1106,8 @@ pub struct RenderPolicy<'a> {
     pub cmyk_jpeg_polarity: CmykJpegPolarity,
     /// See [`RenderOptions::decode_limits`].
     pub decode_limits: DecodeLimits,
+    /// See [`RenderOptions::render_limits`].
+    pub limits: crate::RenderLimits,
     /// See [`RenderOptions::image_texel_dpi`].
     pub image_texel_dpi: Option<f32>,
     /// Device pixels per inch of the page this policy draws, set only by
@@ -1229,6 +1234,7 @@ impl Default for RenderOptions {
             image_magnify: MagnifyFilter::default(),
             cmyk_jpeg_polarity: CmykJpegPolarity::default(),
             decode_limits: DecodeLimits::default(),
+            render_limits: crate::RenderLimits::default(),
             image_texel_dpi: None,
             missing_as: MissingAppearanceState::default(),
             // See the field docs: None means "render the document as the
@@ -1240,7 +1246,6 @@ impl Default for RenderOptions {
             // Nobody asked, so nothing is sampled. A probe is a question
             // the operator puts, never a cost every render pays.
             ink_probe: None,
-            // Paper; transparency is asked for (see the field docs).
             backdrop: PageBackdrop::default(),
             invisible_text: None,
             widgets_without_ap: crate::WidgetsWithoutAp::Draw,
@@ -1793,6 +1798,7 @@ impl RenderOptions {
             image_magnify: self.image_magnify,
             cmyk_jpeg_polarity: self.cmyk_jpeg_polarity,
             decode_limits: self.decode_limits,
+            limits: self.render_limits,
             image_texel_dpi: self.image_texel_dpi,
             device_dpi: None,
             missing_as: self.missing_as,
@@ -1898,7 +1904,8 @@ mod render_policy_tests {
             .with_free_text_c(crate::FreeTextC::Border)
             .with_annotation_opacity(crate::AnnotationOpacity::OverAppearanceStream)
             .with_preserve_calibrated_cmyk(true)
-            .with_image_texel_dpi(Some(150.0));
+            .with_image_texel_dpi(Some(150.0))
+            .with_render_limits(crate::RenderLimits::off().with_max_ps_steps(Some(7)));
         assert_eq!(
             options.policy(),
             RenderPolicy {
@@ -1929,6 +1936,7 @@ mod render_policy_tests {
                 // NOT the default, on both figures.
                 decode_limits: DecodeLimits::new(12_345).with_max_pixels(Some(678)),
                 image_texel_dpi: Some(150.0),
+                limits: crate::RenderLimits::off().with_max_ps_steps(Some(7)),
                 // Only `policy_for_page` knows the device.
                 device_dpi: None,
                 missing_as: pdfcer_annot::options::MissingAppearanceState::FirstEntry,

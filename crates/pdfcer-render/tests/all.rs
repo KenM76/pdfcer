@@ -110,6 +110,7 @@ mod reflow_kerned_word_pixels;
 mod reflowed_output_renders;
 mod region_matches_full_page;
 mod render_honours_user_unit;
+mod render_limits_are_settable;
 mod rendering_intent;
 mod repeated_group_form_is_drawn_from_one_rendering;
 mod repeated_paints;

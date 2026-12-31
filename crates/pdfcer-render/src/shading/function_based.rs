@@ -63,16 +63,33 @@ pub(crate) const FUNCTION_FAILED_NOTE: &[u8] =
     b"type 1 shading /Function failed at one or more samples; those cells paint nothing";
 
 /// A page's type 1 function work, shared by every paint.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct FunctionWork {
     spent: Cell<u64>,
     coarse: Cell<usize>,
     failed: Cell<usize>,
+    cap: u64,
+}
+
+impl Default for FunctionWork {
+    fn default() -> Self {
+        Self::capped(Some(MAX_FUNCTION_WORK))
+    }
 }
 
 impl FunctionWork {
+    /// A budget of `cap` work units; `None` is unlimited.
+    pub(crate) fn capped(cap: Option<u64>) -> Self {
+        Self {
+            spent: Cell::new(0),
+            coarse: Cell::new(0),
+            failed: Cell::new(0),
+            cap: cap.unwrap_or(u64::MAX),
+        }
+    }
+
     fn left(&self) -> u64 {
-        MAX_FUNCTION_WORK.saturating_sub(self.spent.get())
+        self.cap.saturating_sub(self.spent.get())
     }
 
     fn charge(&self, units: u64) {

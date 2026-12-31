@@ -3,7 +3,7 @@
 //! the two cannot disagree on which triangles paint or where the page's
 //! mesh budget stops them.
 
-use super::{MAX_TRIANGLES, Mesh, MeshData, Patch, Shade, map, subdivision_for};
+use super::{Mesh, MeshData, Patch, Shade, map, subdivision_for};
 use crate::page_budget::{MESH_TRIANGLE_COST, MeshMeter};
 
 /// The render note for a patch mesh [`subdivisions`] coarsened.
@@ -115,7 +115,7 @@ pub(crate) fn walk(
             }
         }
         MeshData::Patches(patches) => {
-            let (plan, coarse) = subdivisions(patches, to_device);
+            let (plan, coarse) = subdivisions(patches, to_device, mesh.max_triangles);
             if coarse {
                 meter.coarsened();
             }
@@ -133,7 +133,7 @@ pub(crate) fn walk(
     }
 }
 
-/// Cells `[u, v]` per patch, chosen to fit [`MAX_TRIANGLES`] so the whole
+/// Cells `[u, v]` per patch, chosen to fit `cap` triangles so the whole
 /// mesh is drawn (ISO 32000-2 §8.7.4.5.6; the density is the renderer's,
 /// MSH-A3). First choice: one cell per 4 device pixels of the control
 /// hull's larger side in both directions, which follows a curved short
@@ -146,7 +146,9 @@ pub(crate) fn walk(
 pub(crate) fn subdivisions(
     patches: &[Patch],
     to_device: tiny_skia::Transform,
+    cap: usize,
 ) -> (Vec<[u32; 2]>, bool) {
+    let cap = u64::try_from(cap).unwrap_or(u64::MAX);
     let triangles = |plan: &[[u32; 2]]| -> u64 {
         plan.iter()
             .map(|&[u, v]| 2 * u64::from(u) * u64::from(v))
@@ -161,17 +163,17 @@ pub(crate) fn subdivisions(
         .map(|&(_, hull)| [subdivision_for(hull); 2])
         .collect();
     let mut total = triangles(&plan);
-    if total > MAX_TRIANGLES as u64 {
+    if total > cap {
         plan = lengths
             .iter()
             .map(|&(l, _)| l.map(subdivision_for))
             .collect();
         total = triangles(&plan);
     }
-    let coarse = total > MAX_TRIANGLES as u64;
-    while total > MAX_TRIANGLES as u64 {
+    let coarse = total > cap;
+    while total > cap {
         #[allow(clippy::cast_precision_loss)] // a ratio of counts
-        let f = (MAX_TRIANGLES as f64 / total as f64).sqrt();
+        let f = (cap as f64 / total as f64).sqrt();
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let shrink = |n: u32| ((f64::from(n) * f).floor() as u32).max(1);
         plan.iter_mut().for_each(|c| *c = c.map(shrink));
@@ -264,6 +266,7 @@ fn cells_of(
 
 #[cfg(test)]
 mod tests {
+    use super::super::MAX_TRIANGLES;
     use super::*;
     use crate::gstate::Rgb;
 
@@ -287,9 +290,10 @@ mod tests {
     #[test]
     fn slivers_past_the_ceiling_are_cut_along_their_length_only() {
         let id = tiny_skia::Transform::identity();
-        let one = subdivisions(&[square(0.0, 0.0, 0.5, 300.0)], id);
+        let one = subdivisions(&[square(0.0, 0.0, 0.5, 300.0)], id, MAX_TRIANGLES);
         assert_eq!(one, (vec![[64, 64]], false), "affordable: the hull density");
-        let (plan, coarse) = subdivisions(&vec![square(0.0, 0.0, 0.5, 300.0); 600], id);
+        let (plan, coarse) =
+            subdivisions(&vec![square(0.0, 0.0, 0.5, 300.0); 600], id, MAX_TRIANGLES);
         assert!(plan.iter().all(|&c| c == [1, 64]));
         assert!(!coarse, "the same density is not an approximation");
     }
@@ -297,7 +301,8 @@ mod tests {
     #[test]
     fn a_mesh_past_the_ceiling_is_coarsened_whole() {
         let patches = vec![square(0.0, 0.0, 300.0, 300.0); 1000];
-        let (plan, coarse) = subdivisions(&patches, tiny_skia::Transform::identity());
+        let (plan, coarse) =
+            subdivisions(&patches, tiny_skia::Transform::identity(), MAX_TRIANGLES);
         assert!(coarse);
         assert_eq!(plan.len(), 1000, "every patch is kept");
         let total: u64 = plan

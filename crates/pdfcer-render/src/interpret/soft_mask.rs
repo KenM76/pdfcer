@@ -206,7 +206,7 @@ impl Interpreter<'_> {
             self.diag
                 .note(b"gs /SMask /TR: not a one-in one-out function; mask used untransformed");
         }
-        f.map(Arc::new)
+        f.map(|f| Arc::new(f.with_max_ps_steps(self.policy.limits.ps_steps())))
     }
 
     /// The group's own `/Resources`, else the resources the `gs` ran

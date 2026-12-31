@@ -329,6 +329,8 @@ pub use pdfcer_model::{PdfError, PdfVersion};
 mod entry;
 mod error;
 mod limits;
+mod render_limits;
+pub use render_limits::RenderLimits;
 mod page_paint;
 mod region;
 pub use entry::*;

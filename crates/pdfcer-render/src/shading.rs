@@ -1028,7 +1028,7 @@ impl Shading {
             diag.ramps_managed += 1;
         }
 
-        let function = load_function(doc, dict, diag);
+        let function = load_function(doc, dict, policy.limits.ps_steps(), diag);
         if let Some(f) = &function {
             let want = color_space.components();
             if f.outputs() != want {
@@ -1125,6 +1125,7 @@ impl Shading {
                         parametric: function.is_some(),
                         patch_padding,
                         intent,
+                        limits: policy.limits,
                     };
                     crate::mesh::parse(&input, color_diag)
                 }
@@ -1333,6 +1334,7 @@ fn thin_stops(raw: &[(f32, [u8; 3])]) -> Option<Vec<(f32, [u8; 3])>> {
 fn load_function(
     doc: &DocumentView<'_>,
     dict: &Dict,
+    steps: Option<usize>,
     diag: &mut ShadingDiagnostics,
 ) -> Option<ShadingFunction> {
     let entry = dict.get(b"Function")?;
@@ -1344,7 +1346,7 @@ fn load_function(
         let mut fs = Vec::with_capacity(items.len());
         for item in items {
             match PdfFunction::load(doc, doc.resolve(item)) {
-                Ok(f) => fs.push(Arc::new(f)),
+                Ok(f) => fs.push(Arc::new(f.with_max_ps_steps(steps))),
                 Err(_) => {
                     diag.function_unloadable += 1;
                     diag.note("a shading /Function array member did not load");
@@ -1366,7 +1368,9 @@ fn load_function(
                 diag.note("shading /Function declares an implausible output count");
                 return None;
             }
-            Some(ShadingFunction::Single(Arc::new(f)))
+            Some(ShadingFunction::Single(Arc::new(
+                f.with_max_ps_steps(steps),
+            )))
         }
         Err(_) => {
             diag.function_unloadable += 1;

@@ -79,10 +79,14 @@ pub(crate) enum Fidelity {
     Reduced,
 }
 
-fn coverage_limit(canvas_pixels: u64) -> u64 {
-    canvas_pixels
-        .saturating_mul(COVERAGE_PER_CANVAS)
-        .max(MIN_COVERAGE)
+/// The coverage ceiling for a canvas at `per_canvas` coverage, the floor
+/// scaled with it; `None` is unlimited.
+fn coverage_limit(canvas_pixels: u64, per_canvas: Option<u64>) -> u64 {
+    let Some(c) = per_canvas else {
+        return u64::MAX;
+    };
+    let floor = (MIN_COVERAGE / COVERAGE_PER_CANVAS).saturating_mul(c);
+    canvas_pixels.saturating_mul(c).max(floor)
 }
 
 /// Why [`PageBudget::enter`] refused a stream.
@@ -135,6 +139,7 @@ pub(crate) struct PageBudget {
     pub(crate) forms: crate::form_memo::FormMemo,
     /// Type 1 shading function work spent so far, shared the same way.
     pub(crate) functions: crate::shading::function_based::FunctionWork,
+    limits: crate::RenderLimits,
 }
 
 /// Charges one mesh paint's triangles and patches against a
@@ -165,7 +170,9 @@ impl<'a> MeshMeter<'a> {
 
     /// The weighted coverage left under the ceiling.
     pub(crate) fn left(&self) -> u64 {
-        coverage_limit(self.canvas_pixels).saturating_sub(self.budget.coverage.get())
+        self.budget
+            .coverage_limit(self.canvas_pixels)
+            .saturating_sub(self.budget.coverage.get())
     }
 
     /// A meter for a paint onto a canvas of `canvas_pixels`.
@@ -191,11 +198,27 @@ impl<'a> MeshMeter<'a> {
 }
 
 impl PageBudget {
+    /// A budget under `limits` rather than the default ceilings.
+    pub(crate) fn with_limits(limits: crate::RenderLimits) -> Self {
+        Self {
+            functions: crate::shading::function_based::FunctionWork::capped(
+                limits.max_function_work,
+            ),
+            limits,
+            ..Self::default()
+        }
+    }
+
+    fn coverage_limit(&self, canvas_pixels: u64) -> u64 {
+        coverage_limit(canvas_pixels, self.limits.max_coverage)
+    }
+
     /// Whether a stream at `depth` would be refused for paints alone. The
     /// callers ask before decoding, so a spent budget skips the inflate
     /// and the parse as well as the run.
     pub(crate) fn paints_spent(&self, depth: usize) -> bool {
-        depth >= 2 && self.nested_paints.get() >= MAX_NESTED_PAINTS
+        let cap = self.limits.max_nested_paints.unwrap_or(u64::MAX);
+        depth >= 2 && self.nested_paints.get() as u64 >= cap
     }
 
     /// Nested content streams run so far.
@@ -233,7 +256,7 @@ impl PageBudget {
     /// [`Refusal::Content`], charging nothing.
     pub(crate) fn hold(&self, bytes: usize) -> Result<Held<'_>, Refusal> {
         let held = self.held.get().saturating_add(bytes);
-        if held > MAX_PAGE_CONTENT {
+        if held as u64 > self.limits.max_page_content.unwrap_or(u64::MAX) {
             return Err(Refusal::Content);
         }
         self.held.set(held);
@@ -248,13 +271,13 @@ impl PageBudget {
     /// render's coverage ceiling is spent; every later paint is refused
     /// too, so the rest of the page is left out rather than holes.
     pub(crate) fn cover(&self, pixels: u64, canvas_pixels: u64) -> bool {
-        self.charge_within(pixels, coverage_limit(canvas_pixels))
+        self.charge_within(pixels, self.coverage_limit(canvas_pixels))
     }
 
     /// [`Self::cover`] for a paint with a reduced-fidelity drawing: `None`
     /// once [`REDUCED_COVERAGE_FACTOR`] times the ceiling is spent.
     pub(crate) fn cover_tiered(&self, pixels: u64, canvas_pixels: u64) -> Option<Fidelity> {
-        let limit = coverage_limit(canvas_pixels);
+        let limit = self.coverage_limit(canvas_pixels);
         if self.charge_within(pixels, limit) {
             return Some(Fidelity::Full);
         }
