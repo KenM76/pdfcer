@@ -313,74 +313,99 @@ fn eval_ve_operand<G: ObjectGraph + ?Sized>(
 /// visible (never hide by guessing).
 #[must_use]
 pub fn oc_is_hidden<G: ObjectGraph + ?Sized>(graph: &G, oc: ObjId, off: &BTreeSet<ObjId>) -> bool {
-    let Some(d) = graph.resolved(oc).as_dict() else {
-        return false;
-    };
-    let is_ocmd = graph
-        .resolve(d.get(b"Type").unwrap_or(&Object::Null))
-        .as_name()
-        .is_some_and(|n| n.as_bytes() == b"OCMD");
-    if is_ocmd {
-        // §8.11.2.2: `/VE` is a full boolean expression and OVERRIDES
-        // `/OCGs` + `/P` where a reader supports it. Tried first for
-        // that reason, and `None` — "not an expression pdfcer can
-        // evaluate" — falls through to the `/P` path below, which NOTE 2
-        // tells authors to supply for exactly this reader.
-        if let Some(visible) = eval_ve(
-            graph,
-            d.get(b"VE").unwrap_or(&Object::Null),
-            off,
-            0,
-            &mut Vec::new(),
-        ) {
-            return !visible;
-        }
-        let members = oc_refs(graph, d.get(b"OCGs"));
-        if members.is_empty() {
-            // Table 99: with no `/OCGs` there is nothing to test, and
-            // §8.11.3.3 makes visibility the default. `/VE` could still
-            // decide it, but pdfcer does not evaluate visibility
-            // expressions (see the fn docs), and refusing to guess shows
-            // the content rather than hiding it.
-            return false;
-        }
-        // Table 99 `/P` — the visibility POLICY, default `AnyOn`.
-        //
-        // This was not read at all until 2026-08-10, so every
-        // membership dictionary was evaluated as `AnyOn`. The divergence
-        // is not a rounding error: under `/P /AllOff` with every member
-        // group OFF the standard says the content is VISIBLE, and pdfcer
-        // hid it — the exact inverse of the answer, on the policy whose
-        // whole purpose is "show this when the layers are off".
-        //
-        // Note that each arm is written as the VISIBILITY test from the
-        // table and then negated once, rather than as four hand-derived
-        // hidden-tests. Deriving them by hand is how `AnyOff` and
-        // `AllOff` get swapped: the negation of "any member is off" is
-        // "every member is on", which is not any of the other three
-        // policies and is easy to write as one by mistake.
-        let on = |g: &ObjId| !off.contains(g);
-        let visible = match graph
-            .resolve(d.get(b"P").unwrap_or(&Object::Null))
-            .as_name()
-            .map(|n| n.as_bytes().to_vec())
-            .as_deref()
-        {
-            Some(b"AllOn") => members.iter().all(on),
-            Some(b"AnyOff") => members.iter().any(|g| !on(g)),
-            Some(b"AllOff") => members.iter().all(|g| !on(g)),
-            // `AnyOn` explicitly, and every other value: Table 99 names
-            // four policies and gives `AnyOn` as the default, so an
-            // unrecognised name falls back to the default rather than
-            // inventing a fifth behaviour.
-            _ => members.iter().any(on),
-        };
-        !visible
-    } else {
+    match graph.resolved(oc).as_dict() {
+        Some(d) if is_ocmd(graph, d) => ocmd_is_hidden(graph, d, off),
         // Treat the reference itself as the OCG (Type /OCG or an untyped
         // group-shaped dict — the authored-layer case, §8.11 NOTE 3).
-        off.contains(&oc)
+        Some(_) => off.contains(&oc),
+        None => false,
     }
+}
+
+/// [`oc_is_hidden`] for an `/OC` value as written: a reference, or a
+/// membership dictionary written in place.
+///
+/// §8.11.3.2 requires an optional content group to be indirect, but not a
+/// membership dictionary: one written directly as a `/Properties` value or
+/// an `/OC` entry is evaluated like a referenced one. Any other direct
+/// value is visible.
+#[must_use]
+pub fn oc_object_is_hidden<G: ObjectGraph + ?Sized>(
+    graph: &G,
+    oc: &Object,
+    off: &BTreeSet<ObjId>,
+) -> bool {
+    match oc {
+        Object::Reference(id) => oc_is_hidden(graph, *id, off),
+        Object::Dict(d) if is_ocmd(graph, d) => ocmd_is_hidden(graph, d, off),
+        _ => false,
+    }
+}
+
+fn is_ocmd<G: ObjectGraph + ?Sized>(graph: &G, d: &Dict) -> bool {
+    graph
+        .resolve(d.get(b"Type").unwrap_or(&Object::Null))
+        .as_name()
+        .is_some_and(|n| n.as_bytes() == b"OCMD")
+}
+
+/// Whether the membership dictionary `d` hides its content (§8.11.2.2).
+fn ocmd_is_hidden<G: ObjectGraph + ?Sized>(graph: &G, d: &Dict, off: &BTreeSet<ObjId>) -> bool {
+    // §8.11.2.2: `/VE` is a full boolean expression and OVERRIDES
+    // `/OCGs` + `/P` where a reader supports it. Tried first for
+    // that reason, and `None` — "not an expression pdfcer can
+    // evaluate" — falls through to the `/P` path below, which NOTE 2
+    // tells authors to supply for exactly this reader.
+    if let Some(visible) = eval_ve(
+        graph,
+        d.get(b"VE").unwrap_or(&Object::Null),
+        off,
+        0,
+        &mut Vec::new(),
+    ) {
+        return !visible;
+    }
+    let members = oc_refs(graph, d.get(b"OCGs"));
+    if members.is_empty() {
+        // Table 99: with no `/OCGs` there is nothing to test, and
+        // §8.11.3.3 makes visibility the default. `/VE` could still
+        // decide it, but pdfcer does not evaluate visibility
+        // expressions (see the fn docs), and refusing to guess shows
+        // the content rather than hiding it.
+        return false;
+    }
+    // Table 99 `/P` — the visibility POLICY, default `AnyOn`.
+    //
+    // This was not read at all until 2026-08-10, so every
+    // membership dictionary was evaluated as `AnyOn`. The divergence
+    // is not a rounding error: under `/P /AllOff` with every member
+    // group OFF the standard says the content is VISIBLE, and pdfcer
+    // hid it — the exact inverse of the answer, on the policy whose
+    // whole purpose is "show this when the layers are off".
+    //
+    // Note that each arm is written as the VISIBILITY test from the
+    // table and then negated once, rather than as four hand-derived
+    // hidden-tests. Deriving them by hand is how `AnyOff` and
+    // `AllOff` get swapped: the negation of "any member is off" is
+    // "every member is on", which is not any of the other three
+    // policies and is easy to write as one by mistake.
+    let on = |g: &ObjId| !off.contains(g);
+    let visible = match graph
+        .resolve(d.get(b"P").unwrap_or(&Object::Null))
+        .as_name()
+        .map(|n| n.as_bytes().to_vec())
+        .as_deref()
+    {
+        Some(b"AllOn") => members.iter().all(on),
+        Some(b"AnyOff") => members.iter().any(|g| !on(g)),
+        Some(b"AllOff") => members.iter().all(|g| !on(g)),
+        // `AnyOn` explicitly, and every other value: Table 99 names
+        // four policies and gives `AnyOn` as the default, so an
+        // unrecognised name falls back to the default rather than
+        // inventing a fifth behaviour.
+        _ => members.iter().any(on),
+    };
+    !visible
 }
 
 /// What a viewer's `/AS` usage application left unapplied, and why.

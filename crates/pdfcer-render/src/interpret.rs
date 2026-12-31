@@ -134,6 +134,7 @@ mod image_blend;
 mod image_decode;
 mod image_limit_notes;
 mod implicit_bt;
+mod oc;
 mod repeat;
 mod shading_record;
 mod soft_mask;
@@ -2955,7 +2956,7 @@ pub(crate) fn run_form_at_on(
         cancel,
         budget: &budget,
     };
-    interp.do_form(id, stream, canvas, false);
+    oc::run_top_form(&mut interp, id, stream, canvas);
     // Fold the ICC cache's tallies in before handing the diagnostics back.
     // See `IccBridgeCache`'s field docs for why they are counted there and
     // moved here rather than incremented in place.
@@ -5377,14 +5378,14 @@ impl<'a> Interpreter<'a> {
     /// `/OC` can hide. `/Span`, `/Artifact`, `/P` and the rest are
     /// structure and tagging — later work, and irrelevant to painting.
     ///
-    /// # The property list must be an INDIRECT resource
+    /// # The property list must be a named resource
     ///
     /// §8.11.3.2: the operand "shall be a named resource in the
-    /// `/Properties` subdictionary" precisely because OCGs and OCMDs are
-    /// indirect objects, and visibility is keyed on object identity. An
-    /// inline dictionary therefore has no identity to key on, so it
-    /// cannot be resolved against the OFF set and the section is treated
-    /// as VISIBLE and counted as tolerated.
+    /// `/Properties` subdictionary", because the group it reaches is an
+    /// indirect object and visibility is keyed on its identity. The named
+    /// entry may still be a membership dictionary written in place. An
+    /// inline dictionary operand, or a name with no entry, is treated as
+    /// VISIBLE and counted as tolerated.
     ///
     /// Showing content pdfcer could not classify is the right way to be
     /// wrong here: a hidden-by-mistake region is content silently
@@ -5410,24 +5411,11 @@ impl<'a> Interpreter<'a> {
             self.diag.note(b"BDC(/OC without a /Properties name)");
             return;
         };
-        let doc = self.doc;
-        let id = self
-            .resources
-            .get(b"Properties")
-            .map(|o| doc.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|props| props.get(&key))
-            .and_then(|entry| entry.as_reference());
-        let Some(id) = id else {
+        let Some(hidden) = oc::property_hidden(self, &key) else {
             self.mc_stack.push(false);
             self.diag.tolerated += 1;
-            self.diag
-                .note(b"BDC(/OC name not an indirect /Properties entry)");
+            self.diag.note(b"BDC(/OC name not a /Properties entry)");
             return;
-        };
-        let hidden = {
-            let off = self.oc_off_set().clone();
-            pdfcer_annot::annot::oc_is_hidden(doc, id, &off)
         };
         self.mc_stack.push(hidden);
         if hidden {
@@ -7727,13 +7715,7 @@ impl<'a> Interpreter<'a> {
         // XObject's OWN `/OC` only. The "current visibility at the place
         // the `Do` occurs" half is enforced inside `draw_image` and
         // `do_form`, at the blit, where inline images are also covered.
-        let oc_hidden_here = match stream.dict.get(b"OC").and_then(|o| o.as_reference()) {
-            Some(oc) => {
-                let off = self.oc_off_set().clone();
-                pdfcer_annot::annot::oc_is_hidden(doc, oc, &off)
-            }
-            None => false,
-        };
+        let oc_hidden_here = oc::own_hidden(self, &stream.dict);
         if oc_hidden_here {
             self.diag.oc_sections_hidden += 1;
         }

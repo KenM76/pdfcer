@@ -396,6 +396,8 @@ mod tests {
     use super::*;
     use pdfcer_model::object::ObjId;
 
+    mod conformance;
+
     /// Assemble a classic (§7.5.4 cross-reference *table*) PDF from
     /// numbered object bodies and return its first page.
     ///
