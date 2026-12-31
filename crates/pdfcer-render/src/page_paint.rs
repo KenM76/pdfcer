@@ -407,7 +407,7 @@ pub(crate) fn rasterize_at(
     if width == 0 || height == 0 || width > MAX_PIXMAP_EDGE || height > MAX_PIXMAP_EDGE {
         return Err(RenderError::BadRasterSize { width, height });
     }
-    let Some(mut pixmap) = Pixmap::new(width, height) else {
+    let Some(mut pixmap) = crate::page_pool::take(width, height) else {
         return Err(RenderError::BadRasterSize { width, height });
     };
     // The one scope decision that is not about annotations at all:

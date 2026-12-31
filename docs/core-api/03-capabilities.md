@@ -4845,6 +4845,16 @@ pdfcer_render::render_page_with_view(
 **PREMULTIPLIED**, row-major, top row first. `tiny_skia` is re-exported at
 `lib.rs` so a shell need not depend on it directly.
 
+**Reusing the image memory:** `recycle_page_image(pixmap: Pixmap)`
+(`page_pool.rs`). A viewer that has uploaded or copied a page's pixels hands
+the `pixmap` back, and the next `render_page*` call **on the same thread**
+paints into that memory instead of a new allocation. Optional and
+output-neutral: the storage is zeroed before reuse, so pixels are identical
+with or without it. It removes the cost of faulting in a fresh page-sized
+buffer on every page turn (about a fifth of a plain text page's render). A
+thread keeps one image, the largest handed back (up to 256 MiB), until the
+thread ends; a render larger than the spare allocates as before.
+
 **Geometry:** `page_device_geometry(page, scale) -> (u32, u32, Transform)`
 `lib.rs`. Composition (`lib.rs`): translate the resolved **CropBox**
 to the origin → flip y and scale → apply `/Rotate` **clockwise** (the

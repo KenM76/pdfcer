@@ -334,6 +334,8 @@ mod limits;
 mod render_limits;
 pub use render_limits::RenderLimits;
 mod page_paint;
+mod page_pool;
+pub use page_pool::recycle_page_image;
 mod region;
 pub use entry::*;
 pub use error::*;

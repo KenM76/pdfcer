@@ -73,10 +73,13 @@ impl RasterEncode {
                 detail: "not a raster format".into(),
             }),
         };
+        let (width, height) = (rendered.pixmap.width(), rendered.pixmap.height());
+        // The next page of the run paints into this image's memory.
+        pdfcer_render::recycle_page_image(rendered.pixmap);
         Ok(RasterPage {
             bytes,
-            width: rendered.pixmap.width(),
-            height: rendered.pixmap.height(),
+            width,
+            height,
             diagnostics: rendered.diagnostics,
             max_error_token,
         })

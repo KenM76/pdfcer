@@ -196,12 +196,16 @@ fn render_one(
     };
     disclose(n, &rendered.diagnostics);
     let (pw, ph) = (rendered.pixmap.width(), rendered.pixmap.height());
-    if let Err(e) = write_ppm(
+    let written = write_ppm(
         &format!("{prefix}_p{n}.ppm"),
         pw,
         ph,
         rendered.pixmap.data(),
-    ) {
+    );
+    // The next page paints into this image's memory rather than new,
+    // unfaulted memory.
+    pdfcer_render::recycle_page_image(rendered.pixmap);
+    if let Err(e) = written {
         return page_error(n, &format!("cannot write PPM: {e}"));
     }
     event(&format!(

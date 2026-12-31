@@ -3,6 +3,7 @@
 //! the gate fails when a test file is missing from this list.
 
 mod a_path_of_many_crossing_edges_is_filled_in_time;
+mod a_recycled_page_image_changes_no_pixel;
 mod a_tiling_pattern_knocks_out_by_shape;
 mod abutting_image_tiles_have_no_seam;
 mod ambiguity_settings_reach_the_pixels;
