@@ -110,7 +110,7 @@ fn wants_group(
     for op in body {
         match op.operator_name(&window.buf) {
             Some(b"gs") => sets_state = true,
-            Some(b"Tr") if !op.operands.iter().all(|t| is_fill_stroke_mode(t)) => return false,
+            Some(b"Tr") if !op.operands.iter().all(is_fill_stroke_mode) => return false,
             _ => {}
         }
     }
