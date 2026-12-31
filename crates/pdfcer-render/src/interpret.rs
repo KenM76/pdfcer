@@ -4241,9 +4241,7 @@ impl<'a> Interpreter<'a> {
                     to_device: to_user.post_concat(self.gs.current.ctm64).to_f32(),
                 });
             }
-            self.glyph_stroke = true;
-            self.paint_glyph(&font, program.as_ref(), gid, canvas);
-            self.glyph_stroke = false;
+            dash_coverage::paint_glyph(self, &font, program.as_ref(), gid, canvas);
 
             // §9.4.4's advance, painted or not; vertical: origin `−v`, advance `w1` (§9.2.4).
             let (tx, ty) = match vertical {

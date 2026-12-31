@@ -17,6 +17,12 @@ use crate::canvas::{BrushSpec, Canvas, ClipRef, LayerPaint};
 /// differ from painting them in turn. The caller has already excluded
 /// overprint, non-separable blending and pattern fills. `false` means
 /// nothing was painted and the caller paints as usual.
+///
+/// An averaged dash ([`super::dash_coverage`]) is an element of shape `f`
+/// (its ink coverage) and opacity `q` (the stroke alpha), which §11.4.6
+/// keeps apart: the stroke knocks out `f` of the fill, not all of it at
+/// `f·q`. It is painted as an isolated child of alpha `f` composited at
+/// `q`, since a child group's alpha is its shape inside a knockout group.
 pub(super) fn knockout_pair(
     it: &Interpreter<'_>,
     canvas: &mut Canvas<'_>,
@@ -41,10 +47,29 @@ pub(super) fn knockout_pair(
         blend: BlendMode::SourceOver,
         nonseparable: None,
     };
+    let shape = super::dash_coverage::averaged_shape(it).map(|(coverage, alpha)| {
+        let layer = LayerPaint {
+            opacity: alpha,
+            blend: gs.blend_mode,
+            nonseparable: None,
+        };
+        (
+            layer,
+            it.solid_authored(true, coverage, BlendMode::SourceOver),
+        )
+    });
     canvas
         .group(composite, false, true, None, None, |c| {
             c.fill(path, fill, rule, ctm, clip);
-            c.stroke(path, &brush, &stroke, ctm, clip);
+            match &shape {
+                None => c.stroke(path, &brush, &stroke, ctm, clip),
+                Some((layer, coverage)) => {
+                    let _ = c.group(*layer, true, false, None, None, |inner| {
+                        inner.stroke(path, coverage, &stroke, ctm, clip);
+                        ((), false)
+                    });
+                }
+            }
             ((), false)
         })
         .is_some()

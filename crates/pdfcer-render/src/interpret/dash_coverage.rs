@@ -7,14 +7,39 @@
 //! stroke is painted solid at its stroke alpha times that fraction.
 //! The approximation is noted in the page's sample operators.
 
+use std::cell::Cell;
+
 use tiny_skia::{FillRule, PathStroker, Transform};
 
 use super::Interpreter;
 use crate::canvas::Canvas;
+use crate::font::program::FontProgram;
 use crate::gstate::{GraphicsState, LineCap};
+use crate::text::LoadedFont;
 
 /// Device-space dash period below which a pattern is painted by coverage.
 const MIN_DASH_PERIOD_PX: f32 = 0.5;
+
+thread_local! {
+    /// The averaged dash being painted: its interpreter, ink coverage and
+    /// the stroke alpha it replaced. Keyed by interpreter so a form or
+    /// pattern run inside the paint does not inherit it.
+    static SHAPE: Cell<Option<(usize, f32, f32)>> = const { Cell::new(None) };
+}
+
+fn owner(it: &Interpreter<'_>) -> usize {
+    std::ptr::from_ref(it) as usize
+}
+
+/// While `it` paints an averaged dash: its coverage and the stroke alpha
+/// it replaced, which §11.7.4.4's knockout pair takes as the stroke's
+/// shape and opacity.
+pub(super) fn averaged_shape(it: &Interpreter<'_>) -> Option<(f32, f32)> {
+    SHAPE
+        .get()
+        .filter(|(o, _, _)| *o == owner(it))
+        .map(|(_, coverage, alpha)| (coverage, alpha))
+}
 
 /// [`Interpreter::paint`], with an unresolvable dash pattern swapped for
 /// its coverage for that one paint.
@@ -26,6 +51,21 @@ pub(super) fn paint_averaging_dash(
     fill_rule: Option<FillRule>,
 ) {
     let ctm = it.path_ctm.unwrap_or(it.gs.current.ctm);
+    with_averaged_dash(it, stroke, ctm, |it| {
+        it.paint(canvas, fill, stroke, fill_rule)
+    });
+}
+
+/// Run `paint` with the current dash swapped for its coverage when
+/// `stroke` is set and the dash is unresolvable under `ctm`. Shared by
+/// path painting and stroked text (§9.3.6: text strokes take the graphics
+/// state's dash like a path).
+pub(super) fn with_averaged_dash(
+    it: &mut Interpreter<'_>,
+    stroke: bool,
+    ctm: Transform,
+    paint: impl FnOnce(&mut Interpreter<'_>),
+) {
     let saved = if stroke {
         average(&mut it.gs.current, ctm)
     } else {
@@ -35,20 +75,44 @@ pub(super) fn paint_averaging_dash(
         it.diag
             .note(b"d (dash period under half a device pixel - stroked at its ink coverage)");
     }
-    it.paint(canvas, fill, stroke, fill_rule);
-    if let Some((dash, alpha)) = saved {
+    let outer = SHAPE.get();
+    if let Some((_, alpha, coverage)) = &saved {
+        SHAPE.set(Some((owner(it), *coverage, *alpha)));
+    }
+    paint(it);
+    SHAPE.set(outer);
+    if let Some((dash, alpha, _)) = saved {
         it.gs.current.dash = dash;
         it.gs.current.stroke_alpha = alpha;
     }
 }
 
+/// One glyph through [`Interpreter::paint_glyph`], its stroke averaged
+/// like a path's when the dash is unresolvable (§9.3.6: stroked text uses
+/// the graphics state's dash).
+pub(super) fn paint_glyph(
+    it: &mut Interpreter<'_>,
+    font: &LoadedFont,
+    program: Option<&FontProgram<'_>>,
+    gid: u32,
+    canvas: &mut Canvas<'_>,
+) {
+    let (strokes, ctm) = (it.gs.current.text.strokes(), it.gs.current.ctm);
+    it.glyph_stroke = true;
+    with_averaged_dash(it, strokes, ctm, |it| {
+        it.paint_glyph(font, program, gid, canvas);
+    });
+    it.glyph_stroke = false;
+}
+
 /// Replace `gs`'s dash with its coverage when its device period is under
-/// [`MIN_DASH_PERIOD_PX`]; the replaced dash and stroke alpha, to restore.
-fn average(gs: &mut GraphicsState, ctm: Transform) -> Option<((Vec<f32>, f32), f32)> {
+/// [`MIN_DASH_PERIOD_PX`]; the replaced dash and stroke alpha, to restore,
+/// and the coverage.
+fn average(gs: &mut GraphicsState, ctm: Transform) -> Option<((Vec<f32>, f32), f32, f32)> {
     let coverage = coverage(&gs.dash.0, gs.line_cap, gs.line_width, ctm)?;
     let alpha = gs.stroke_alpha;
     gs.stroke_alpha = alpha * coverage;
-    Some((std::mem::take(&mut gs.dash), alpha))
+    Some((std::mem::take(&mut gs.dash), alpha, coverage))
 }
 
 /// The ink fraction of `dashes` when its device period is under

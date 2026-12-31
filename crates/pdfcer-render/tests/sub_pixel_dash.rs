@@ -14,6 +14,12 @@ use pdfcer_render::{RenderOptions, RenderedPage, render_page_with};
 use crate::rgb_into_a_cmyk_group::build;
 
 fn page(content: &str) -> RenderedPage {
+    page_with(content, "")
+}
+
+fn page_with(content: &str, resources: &str) -> RenderedPage {
+    let page =
+        format!("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << {resources} >> >>");
     let contents = format!(
         "<< /Length {} >>\nstream\n{content}endstream",
         content.len()
@@ -24,7 +30,7 @@ fn page(content: &str) -> RenderedPage {
             2,
             "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 80] >>",
         ),
-        (3, "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>"),
+        (3, &page),
         (4, &contents),
     ];
     let doc = Document::from_bytes(build(&objects)).unwrap();
@@ -69,4 +75,36 @@ fn a_resolvable_dash_is_still_dashed() {
     );
     assert_eq!(r.pixmap.pixel(5, 40).unwrap().red(), 0);
     assert_eq!(r.pixmap.pixel(15, 40).unwrap().red(), 255);
+}
+
+/// §11.7.4.4: `B` paints fill and stroke as one knockout group, and an
+/// averaged dash is an element of shape 1/2 and opacity `/CA`, so half the
+/// fill shows through untouched.
+#[test]
+fn an_averaged_dash_over_its_own_fill_knocks_out_by_its_coverage() {
+    let r = page_with(
+        "/A gs 1 0 0 rg 0 0 1 RG 200 w [0.001 0.001] 0 d 10 10 80 60 re B\n",
+        "/ExtGState << /A << /CA .5 >> >>",
+    );
+    // Half red, half (half blue over white): about (191, 64, 128).
+    let px = r.pixmap.pixel(50, 40).unwrap();
+    let near = |v: u8, want: i32| (i32::from(v) - want).abs() <= 6;
+    assert!(
+        near(px.red(), 191) && near(px.green(), 64) && near(px.blue(), 128),
+        "{px:?}"
+    );
+}
+
+/// §9.3.6: stroked text takes the graphics state's dash like a path, so an
+/// unresolvable one is averaged rather than dashed into nothing.
+#[test]
+fn stroked_text_with_a_sub_pixel_dash_paints_its_coverage() {
+    let r = page_with(
+        "0 G 1 Tr 30 w [0.001 0.001] 0 d BT /F1 80 Tf 20 10 Td (I) Tj ET\n",
+        "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> >>",
+    );
+    let averaged = |n: &String| n.contains("stroked at its ink coverage");
+    assert!(r.diagnostics.sample_ops.iter().any(averaged));
+    let darkest = r.pixmap.pixels().iter().map(|p| p.red()).min().unwrap();
+    assert!((110..=145).contains(&darkest), "{darkest}");
 }
