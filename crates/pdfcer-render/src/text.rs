@@ -1120,7 +1120,7 @@ fn encoding_table(
 /// is the only sensible recovery. `MacExpertEncoding` is legal and its
 /// table is not yet in the corpus; `None` sends those fonts to the
 /// program's built-in encoding.
-fn predefined_encoding(name: &[u8]) -> Option<BaseEncoding> {
+pub(crate) fn predefined_encoding(name: &[u8]) -> Option<BaseEncoding> {
     match name {
         b"WinAnsiEncoding" => Some(BaseEncoding::WinAnsi),
         b"MacRomanEncoding" => Some(BaseEncoding::MacRoman),

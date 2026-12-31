@@ -344,13 +344,12 @@ fn load_widths(doc: &DocumentView<'_>, dict: &Dict) -> [f32; CODES] {
 
 /// Code → glyph name, from `/Encoding` (§9.6.6.3).
 ///
-/// **Differences-only, with no base encoding**, and that is the whole
-/// point of this function existing separately from
-/// [`crate::text`]'s general encoding ladder. §9.6.6.3 makes a Type 3
-/// font's mapping "entirely defined by its `Encoding` entry"; there is
-/// no built-in encoding in a font that has no program, and
-/// `StandardEncoding`'s names are meaningless against arbitrary
-/// `CharProcs` keys.
+/// **No implicit base encoding**, and that is the whole point of this
+/// function existing separately from [`crate::text`]'s general encoding
+/// ladder. §9.6.6.3 makes a Type 3 font's mapping "entirely defined by its
+/// `Encoding` entry"; there is no built-in encoding in a font that has no
+/// program. An EXPLICIT `/BaseEncoding` is part of that entry, so its
+/// names seed the table before `/Differences` applies (Table 114).
 ///
 /// Table 112 types `/Encoding` as "**name** or dictionary" while its
 /// own description and §9.6.6.3 both require a dictionary with a
@@ -368,6 +367,12 @@ fn load_encoding(doc: &DocumentView<'_>, dict: &Dict) -> Vec<Option<Name>> {
     let Some(enc) = enc.as_dict() else {
         return table;
     };
+    let base = enc.get(b"BaseEncoding").map(|o| doc.resolve(o));
+    if let Some(base) = base.and_then(Object::as_name).and_then(|n| crate::text::predefined_encoding(n.as_bytes())) {
+        for (code, slot) in (0..=u8::MAX).zip(table.iter_mut()) {
+            *slot = crate::font::coredata::encoding_glyph_name(base, code).map(|g| Name::from(g.as_bytes()));
+        }
+    }
     let Some(diffs) = enc
         .get(b"Differences")
         .map(|o| doc.resolve(o))
