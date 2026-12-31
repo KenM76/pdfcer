@@ -1186,8 +1186,7 @@ fn record_impl(
             canvas.refuse(PoisonReason::ColorantBuffer);
         }
         let mut diagnostics = if scope.paints_page_content() {
-            let mut content = ContentChunks::from_page(doc, page)?.keep_damaged_prefix();
-            content.prime()?;
+            let content = ContentChunks::from_page(doc, page)?.keep_damaged_prefix();
             let initial = crate::gstate::GraphicsState::default_with_ctm(page_ctm);
             let mut diagnostics = crate::interpret::run_on(
                 doc,

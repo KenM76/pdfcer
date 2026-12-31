@@ -11,7 +11,7 @@ mod text_knockout;
 
 use std::borrow::Cow;
 
-use pdfcer_model::content::{ChunkTruncation, ContentChunks, ContentStream};
+use pdfcer_model::content::{ChunkTruncation, ContentChunks, ContentError, ContentStream};
 
 use super::{Diagnostics, Interpreter};
 use crate::cancel::RenderCancel;
@@ -47,14 +47,15 @@ type Split<'c, 'a> = (Cow<'c, ContentStream>, Option<ContentChunks<'a>>);
 
 impl<'c, 'a> Content<'c, 'a> {
     /// Split off the first window. A caller that must report a damaged
-    /// stream itself primes its [`ContentChunks`] first, so an error here
-    /// is only a note.
-    pub(crate) fn first_window(self) -> Result<Split<'c, 'a>, &'static [u8]> {
+    /// stream itself primes its [`ContentChunks`] first; otherwise content
+    /// damaged before its first operator draws nothing, as other readers
+    /// draw it, and the diagnostics returned say so.
+    pub(crate) fn first_window(self) -> Result<Split<'c, 'a>, Diagnostics> {
         match self {
             Self::Parsed(c) => Ok((Cow::Borrowed(c), None)),
             Self::Chunks(mut chunks) => match chunks.next_chunk() {
                 Ok(first) => Ok((Cow::Owned(first.unwrap_or_default()), Some(chunks))),
-                Err(_) => Err(DAMAGED),
+                Err(e) => Err(Diagnostics::undrawable(&e)),
             },
         }
     }
@@ -74,6 +75,15 @@ impl Diagnostics {
         let mut diag = Self::default();
         diag.content_truncated += 1;
         diag.note(note);
+        diag
+    }
+
+    /// The diagnostics of content with no operator before damage `e`, such
+    /// as a stream that is not valid Flate data from its first byte
+    /// (§7.4.4, §7.8.2).
+    pub(crate) fn undrawable(e: &ContentError) -> Self {
+        let mut diag = Self::truncated(format!("ContentDamaged(nothing drawn: {e})").as_bytes());
+        diag.tolerated += 1;
         diag
     }
 }

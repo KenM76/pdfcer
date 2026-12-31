@@ -168,3 +168,18 @@ fn a_bare_tj_array_with_a_matrix_draws() {
     let p = render(pdf(("", c), None));
     assert!(ink(&p) > 0, "{:?}", p.diagnostics.sample_ops);
 }
+
+#[test]
+fn a_page_undecodable_from_its_first_byte_draws_blank_and_says_so() {
+    // §7.4.4.1: the bytes are not a zlib stream at all (an encrypted
+    // stream whose key cannot be derived reads this way). Other readers
+    // draw an empty page; an error would show nothing either.
+    let p = render(pdf((FLATE, b"\xb1Y\xfd_\xe5\x01\x10\x85 not zlib"), None));
+    assert_eq!(ink(&p), 0);
+    assert!(
+        noted(&p, "ContentDamaged(nothing drawn"),
+        "{:?}",
+        p.diagnostics.sample_ops
+    );
+    assert!(p.diagnostics.tolerated > 0);
+}

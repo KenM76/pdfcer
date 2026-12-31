@@ -2721,7 +2721,7 @@ fn run_nested(
 ) -> Diagnostics {
     let (first, rest) = match content.first_window() {
         Ok(split) => split,
-        Err(why) => return Diagnostics::truncated(why),
+        Err(diag) => return diag,
     };
     let held = match budget.enter(depth, held_bytes(&first)) {
         Ok(held) => held,
