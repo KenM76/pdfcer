@@ -3,6 +3,7 @@
 //! the gate fails when a test file is missing from this list.
 
 mod a_path_of_many_crossing_edges_is_filled_in_time;
+mod a_tiling_pattern_knocks_out_by_shape;
 mod abutting_image_tiles_have_no_seam;
 mod ambiguity_settings_reach_the_pixels;
 mod annot_author_paint;
@@ -65,6 +66,7 @@ mod hairline_minimum;
 mod huge_content_streams_draw;
 mod icc_rgb;
 mod image_decode_cancel;
+mod image_edges_snap_to_the_grid;
 mod image_nonseparable_blend;
 mod image_smask_overrides_gs_smask;
 mod image_stamp_transparency;

@@ -748,6 +748,23 @@ fn decode_field(raw: u64, bits: u32, range: [f32; 2]) -> f32 {
 ///
 /// Built once per shading and validated on the way in, so that no later
 /// code has to ask whether a width is legal.
+/// `/Decode`'s `x` and `y` ranges read in `f64`, and the shading-space point
+/// a deep-zoom paint stores every coordinate relative to (MSH11). Narrowing a
+/// page coordinate to `f32` before the subtraction would place it to only
+/// `ulp(x)`, thousands of pixels at deep zoom.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct CoordShift {
+    pub(crate) ranges: [[f64; 2]; 2],
+    pub(crate) origin: [f64; 2],
+}
+
+/// [`decode_field`] in `f64`, minus `origin`, narrowed last.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn decode_shifted(raw: u64, bits: u32, [lo, hi]: [f64; 2], origin: f64) -> f32 {
+    let frac = raw as f64 / ((1u64 << bits) - 1) as f64;
+    (frac.mul_add(hi - lo, lo) - origin) as f32
+}
+
 #[derive(Debug, Clone)]
 struct Params {
     /// `BitsPerCoordinate` — `MSH4`.
@@ -770,6 +787,9 @@ struct Params {
     patch_padding: MeshPatchPadding,
     /// The operator's record and triangle caps.
     limits: crate::RenderLimits,
+    /// Set for a deep-zoom paint: coordinates decoded in `f64` and stored
+    /// relative to its origin.
+    shift: Option<CoordShift>,
 }
 
 /// Everything a vertex colour converts THROUGH: the shading's space, the
@@ -794,8 +814,15 @@ struct ShadeContext<'a> {
 impl Params {
     /// Read a coordinate pair and decode it.
     fn read_point(&self, r: &mut BitReader<'_>) -> Option<[f32; 2]> {
-        let x = decode_field(r.read(self.bpco)?, self.bpco, *self.decode.first()?);
-        let y = decode_field(r.read(self.bpco)?, self.bpco, *self.decode.get(1)?);
+        let (rx, ry) = (r.read(self.bpco)?, r.read(self.bpco)?);
+        if let Some(CoordShift { ranges, origin }) = self.shift {
+            return Some([
+                decode_shifted(rx, self.bpco, ranges[0], origin[0]),
+                decode_shifted(ry, self.bpco, ranges[1], origin[1]),
+            ]);
+        }
+        let x = decode_field(rx, self.bpco, *self.decode.first()?);
+        let y = decode_field(ry, self.bpco, *self.decode.get(1)?);
         Some([x, y])
     }
 
@@ -974,61 +1001,20 @@ pub struct ParseInput<'a> {
 /// [`MeshRefusal`] — every variant is a disclosure the caller must count
 /// and name. There is no silent failure path.
 pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh, MeshRefusal> {
-    // MSH-A4: a property of the dictionary, so refused before any parse.
-    if matches!(input.space, ColorSpace::Indexed { .. }) {
-        return Err(MeshRefusal::IndexedColorSpace);
-    }
+    parse_shifted(input, None, diag)
+}
 
-    let bpco = input
-        .bits_per_coordinate
-        .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16 | 24 | 32))
-        .ok_or(MeshRefusal::BadBitsPerCoordinate)?;
-    let bpcp = input
-        .bits_per_component
-        .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16))
-        .ok_or(MeshRefusal::BadBitsPerComponent)?;
-    // MSH7: type 5 has no flag field and Table 83 does not list the key, so
-    // a type 5 file that carries one anyway has it ignored, not validated.
-    let bpf = if input.shading_type == 5 {
-        0
-    } else {
-        input
-            .bits_per_flag
-            .filter(|b| matches!(b, 2 | 4 | 8))
-            .ok_or(MeshRefusal::BadBitsPerFlag)?
-    };
-
-    // MSH14 clause 1: with /Function each record carries ONE colour field.
-    let ncomp = if input.parametric {
-        1
-    } else {
-        input.space.components()
-    };
-    // MSH10: `[xmin xmax ymin ymax c1,min c1,max … cn,min cn,max]`, and
-    // MSH14 clause 2 shrinks it to six numbers when /Function is present.
-    let raw_decode = input.decode.ok_or(MeshRefusal::BadDecode)?;
-    if ncomp == 0 || raw_decode.len() < 4 + 2 * ncomp {
-        return Err(MeshRefusal::BadDecode);
-    }
-    let decode: Vec<[f32; 2]> = raw_decode
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .take(2 + ncomp)
-        .copied()
-        .collect();
-
+/// [`parse`], with every vertex and control point stored relative to
+/// `shift`'s origin when one is given (a deep-zoom paint).
+pub(crate) fn parse_shifted(
+    input: &ParseInput<'_>,
+    shift: Option<CoordShift>,
+    diag: &mut ColorDiagnostics,
+) -> Result<Mesh, MeshRefusal> {
     let params = Params {
-        bpco,
-        bpcp,
-        bpf,
-        decode,
-        ncomp,
-        parametric: input.parametric,
-        patch_padding: input.patch_padding,
-        limits: input.limits,
+        shift,
+        ..params_for(input)?
     };
-
     let mut reader = BitReader::new(input.data);
     let mut truncated = false;
     let mut rows_inferred = None;
@@ -1087,6 +1073,66 @@ pub fn parse(input: &ParseInput<'_>, diag: &mut ColorDiagnostics) -> Result<Mesh
         decimated,
         colorants,
         limits: params.limits,
+    })
+}
+
+/// The record layout `input` declares (Table 83, Table 84), or the refusal
+/// it earns. MSH-A4: an `/Indexed` space is a property of the dictionary,
+/// so it is refused before any parse.
+fn params_for(input: &ParseInput<'_>) -> Result<Params, MeshRefusal> {
+    if matches!(input.space, ColorSpace::Indexed { .. }) {
+        return Err(MeshRefusal::IndexedColorSpace);
+    }
+
+    let bpco = input
+        .bits_per_coordinate
+        .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16 | 24 | 32))
+        .ok_or(MeshRefusal::BadBitsPerCoordinate)?;
+    let bpcp = input
+        .bits_per_component
+        .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16))
+        .ok_or(MeshRefusal::BadBitsPerComponent)?;
+    // MSH7: type 5 has no flag field and Table 83 does not list the key, so
+    // a type 5 file that carries one anyway has it ignored, not validated.
+    let bpf = if input.shading_type == 5 {
+        0
+    } else {
+        input
+            .bits_per_flag
+            .filter(|b| matches!(b, 2 | 4 | 8))
+            .ok_or(MeshRefusal::BadBitsPerFlag)?
+    };
+
+    // MSH14 clause 1: with /Function each record carries ONE colour field.
+    let ncomp = if input.parametric {
+        1
+    } else {
+        input.space.components()
+    };
+    // MSH10: `[xmin xmax ymin ymax c1,min c1,max … cn,min cn,max]`, and
+    // MSH14 clause 2 shrinks it to six numbers when /Function is present.
+    let raw_decode = input.decode.ok_or(MeshRefusal::BadDecode)?;
+    if ncomp == 0 || raw_decode.len() < 4 + 2 * ncomp {
+        return Err(MeshRefusal::BadDecode);
+    }
+    let decode: Vec<[f32; 2]> = raw_decode
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .take(2 + ncomp)
+        .copied()
+        .collect();
+
+    Ok(Params {
+        bpco,
+        bpcp,
+        bpf,
+        decode,
+        ncomp,
+        parametric: input.parametric,
+        patch_padding: input.patch_padding,
+        limits: input.limits,
+        shift: None,
     })
 }
 

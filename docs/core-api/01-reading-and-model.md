@@ -247,10 +247,12 @@ quantised to hundreds of pixels at deep zoom and is for handing straight to
 `tiny_skia` only. Paths, clips, strokes, glyphs, images, form `/BBox` clips,
 soft masks and annotation appearances land within 0.5 px of
 `page_to_device` up to `MAX_GUARANTEED_REGION_SCALE`. Shading colour
-boundaries (`sh`, shading patterns) are the exception: they are evaluated in
-`f32` shading space and can sit about `1.2e-4 pt × scale` px off for content
-near 2300 pt (measured: 0 px at scale 10^4, 9 px at 10^5, 21 px at 10^6,
-over 100 px at 10^7).
+boundaries (`sh`, shading patterns) are the exception: they are laid
+relative to the raster in `f64` but evaluated in `f32`, so they can sit about
+`d × 6e-8 × scale` px off, where `d` is the shading's own extent in points
+(an axis length, a type 1 `/Domain` mapped size, a mesh triangle): 0 px
+wherever `d × scale ≤ 10^6`, and for `d = 500 pt` 1 px at 10^5 and 6 to 18 px
+at 10^6. Where the shading sits on the page no longer matters.
 
 ### 2.2 Page rotation is NOT applied to geometry
 

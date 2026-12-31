@@ -45,7 +45,7 @@ fn paint_with_pattern(
     if canvas.caching() {
         return false;
     }
-    let Some(geom) = it.image_geometry(texels.width(), texels.height(), interpolate) else {
+    let Some(geom) = it.image_geometry(texels.width(), texels.height(), interpolate, true) else {
         return true;
     };
     let (w, h) = (canvas.width(), canvas.height());

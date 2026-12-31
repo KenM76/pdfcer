@@ -159,10 +159,19 @@ fn error_px_in(file: Vec<u8>, corner: (f64, f64), scale: f32, probe: Probe) -> (
 }
 
 fn check(what: &str, case: impl Fn(f64, f32) -> (f64, f64)) {
+    check_up_to(what, f64::INFINITY, case);
+}
+
+/// [`check`] over the cases whose content extent `d` (pt) times scale is at
+/// most `max_extent_px`.
+fn check_up_to(what: &str, max_extent_px: f64, case: impl Fn(f64, f32) -> (f64, f64)) {
     let mut worst = 0.0_f64;
     let mut report = String::new();
     for d in DISTANCES {
-        for s in SCALES {
+        for s in SCALES
+            .into_iter()
+            .filter(|&s| d * f64::from(s) <= max_extent_px)
+        {
             let (dx, dy) = case(d, s);
             report.push_str(&format!("{what} d={d} scale={s}: ({dx:.4}, {dy:.4})\n"));
             // NaN = no ink on the probe line: the edge left the region.
@@ -318,4 +327,135 @@ fn the_region_mapping_inverts_exactly_at_every_zoom() {
             );
         }
     }
+}
+
+/// A shading is evaluated in `f32` relative to the point under pixel
+/// `(0, 0)`, so its own boundaries sit to `f32` precision of the shading's
+/// extent: about `d × 2^-24 × scale` px. Measured where that is well under
+/// half a pixel; without the rebase these cases are 3 to 33 px off.
+const SHADING_EXTENT_PX: f64 = 1.0e6;
+
+/// A black constant function of one input, for axial and radial shadings.
+const BLACK_1IN: &str = "/Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [0] /N 1 >>";
+
+/// Paint `shading` with `sh` under a clip that ends at the corner's `y`,
+/// so the corner's `x` edge is the shading's own.
+fn sh_case(shading: &str, s: f32) -> (f64, f64) {
+    let (pw, _) = PAGE;
+    let c = format!("0 0 {pw} {} re W n /S sh", C.1);
+    let res = format!("/Shading << /S {shading} >>");
+    error_px(c.as_bytes(), &res, C, s, Probe::Corner(Quadrant::LeftBelow))
+}
+
+#[test]
+fn an_axial_shading_edge_stays_under_its_mapping() {
+    // Extend [true false]: ink stops exactly at the axis end, the corner's x.
+    let (cx, cy) = C;
+    check_up_to("axial", SHADING_EXTENT_PX, |d, s| {
+        let sh = format!(
+            "<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [{} {cy} {cx} {cy}] \
+             {BLACK_1IN} /Extend [true false] >>",
+            cx - d
+        );
+        sh_case(&sh, s)
+    });
+}
+
+#[test]
+fn an_axial_pattern_edge_stays_under_its_mapping() {
+    // Pattern space is half page space (§8.7.3.1), so `/Matrix` is on the route.
+    let (cx, cy) = C;
+    let (pw, _) = PAGE;
+    check_up_to("axial pattern", SHADING_EXTENT_PX, |d, s| {
+        let res = format!(
+            "/Pattern << /P << /PatternType 2 /Matrix [2 0 0 2 0 0] /Shading << \
+             /ShadingType 2 /ColorSpace /DeviceGray /Coords [{} {} {} {}] {BLACK_1IN} \
+             /Extend [true false] >> >> >>",
+            (cx - d) / 2.0,
+            cy / 2.0,
+            cx / 2.0,
+            cy / 2.0
+        );
+        let c = format!("/Pattern cs /P scn 0 0 {pw} {cy} re f");
+        error_px(c.as_bytes(), &res, C, s, Probe::Corner(Quadrant::LeftBelow))
+    });
+}
+
+#[test]
+fn a_radial_shading_edge_stays_under_its_mapping() {
+    // A disc of radius d whose rightmost point is the corner; within the
+    // 40-pixel probe offset the circle departs from vertical by < 0.02 px.
+    let (cx, cy) = C;
+    check_up_to("radial", SHADING_EXTENT_PX, |d, s| {
+        let sh = format!(
+            "<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [{0} {cy} 0 {0} {cy} {d}] \
+             {BLACK_1IN} >>",
+            cx - d
+        );
+        sh_case(&sh, s)
+    });
+}
+
+#[test]
+fn a_function_based_shading_corner_stays_under_its_mapping() {
+    // Domain [0 1 0 1] mapped onto the d-square whose top-right is the corner.
+    let (cx, cy) = C;
+    check_up_to("function-based", SHADING_EXTENT_PX, |d, s| {
+        let f = b"{ pop pop 0 }";
+        let obj = format!(
+            "<< /ShadingType 1 /ColorSpace /DeviceGray /Domain [0 1 0 1] \
+             /Matrix [{d} 0 0 {d} {} {}] /Function 5 0 R >>",
+            cx - d,
+            cy - d
+        );
+        let mut func = format!(
+            "<< /FunctionType 4 /Domain [0 1 0 1] /Range [0 1] /Length {} >>\nstream\n",
+            f.len()
+        )
+        .into_bytes();
+        func.extend_from_slice(f);
+        func.extend_from_slice(b"\nendstream");
+        let res = format!("/Shading << /S {obj} >>");
+        let file = pdf_with(b"/S sh", &res, "", vec![func]);
+        error_px_in(file, C, s, Probe::Corner(Quadrant::LeftBelow))
+    });
+}
+
+#[test]
+fn a_mesh_shading_corner_stays_under_its_mapping() {
+    check_up_to("mesh", SHADING_EXTENT_PX, mesh_case);
+}
+
+#[test]
+fn a_mesh_triangle_wider_than_i32_pixels_still_renders() {
+    // 500 pt at 10^7 is 5e9 device pixels: the triangle's span saturates
+    // rather than overflowing, and the corner is still found.
+    let (x, y) = mesh_case(500.0, 1.0e7);
+    assert!(x.is_finite() && y.is_finite());
+}
+
+/// Two black triangles tiling the d-square whose top-right is the corner,
+/// 32-bit coordinates decoded across exactly that square (§8.7.4.5.5).
+fn mesh_case(d: f64, s: f32) -> (f64, f64) {
+    let (cx, cy) = C;
+    let mut data = Vec::new();
+    for (x, y) in [(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)] {
+        data.push(0_u8);
+        data.extend_from_slice(&(u32::MAX * x).to_be_bytes());
+        data.extend_from_slice(&(u32::MAX * y).to_be_bytes());
+        data.push(0);
+    }
+    let mut mesh = format!(
+        "<< /ShadingType 4 /ColorSpace /DeviceGray /BitsPerCoordinate 32 \
+         /BitsPerComponent 8 /BitsPerFlag 8 /Decode [{} {cx} {} {cy} 0 1] \
+         /Length {} >>\nstream\n",
+        cx - d,
+        cy - d,
+        data.len()
+    )
+    .into_bytes();
+    mesh.extend_from_slice(&data);
+    mesh.extend_from_slice(b"\nendstream");
+    let file = pdf_with(b"/S sh", "/Shading << /S 5 0 R >>", "", vec![mesh]);
+    error_px_in(file, C, s, Probe::Corner(Quadrant::LeftBelow))
 }

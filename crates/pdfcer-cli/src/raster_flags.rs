@@ -13,7 +13,20 @@ pub(crate) enum TextStrokeWidthArg {
     OnePixelFloor,
 }
 
-/// `--fast-subpixel`, `--exact-glyphs` and `--text-stroke-width`.
+/// `--image-edges`: whether the edges of a straight, unrotated image
+/// land on whole pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub(crate) enum ImageEdgesArg {
+    /// Each edge moves to the nearest pixel boundary, and an image thinner
+    /// than a pixel fills one pixel.
+    #[default]
+    Snapped,
+    /// Each edge is shaded by how much of the pixel the image covers.
+    Antialiased,
+}
+
+/// `--fast-subpixel`, `--exact-glyphs`, `--text-stroke-width` and
+/// `--image-edges`.
 #[derive(clap::Args, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RasterFlags {
     /// Skip geometry smaller than half a device pixel, trading a
@@ -69,6 +82,18 @@ pub(crate) struct RasterFlags {
     /// The file is not changed.
     #[arg(long, value_enum, default_value_t)]
     pub(crate) text_stroke_width: TextStrokeWidthArg,
+    /// How the edges of an image that is not rotated or skewed are drawn,
+    /// for colour images and for one-colour stencil images alike.
+    /// `snapped` moves each edge to the nearest pixel boundary, so images
+    /// placed edge to edge leave no faint seams, and an image thinner than
+    /// a pixel still fills one pixel. `antialiased` shades each edge pixel
+    /// by how much of it the image covers, so a stack of very thin images
+    /// can look washed out. Rotated and skewed images are antialiased
+    /// either way, and vector exports keep the exact position. The choice
+    /// shows most under `--edge-antialiasing on`; the other modes already
+    /// sample image edges hard. The file is not changed.
+    #[arg(long, value_enum, default_value_t)]
+    pub(crate) image_edges: ImageEdgesArg,
 }
 
 impl RasterFlags {
@@ -79,6 +104,10 @@ impl RasterFlags {
         options.text_stroke_width = match self.text_stroke_width {
             TextStrokeWidthArg::TrueWidth => pdfcer_render::TextStrokeWidth::TrueWidth,
             TextStrokeWidthArg::OnePixelFloor => pdfcer_render::TextStrokeWidth::OnePixelFloor,
+        };
+        options.image_edges = match self.image_edges {
+            ImageEdgesArg::Snapped => pdfcer_render::ImageEdges::Snapped,
+            ImageEdgesArg::Antialiased => pdfcer_render::ImageEdges::Antialiased,
         };
         if self.exact_glyphs {
             options.glyph_raster = pdfcer_render::GlyphRaster::Exact;

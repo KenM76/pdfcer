@@ -45,7 +45,7 @@ pub(crate) struct RenderFlags<'a> {
     /// The font environment `build_font_environment` produced from
     /// `--font-dir`. Moved in: it becomes `RenderOptions::fonts`.
     pub(crate) font_env: pdfcer_render::FontEnvironment,
-    /// `--fast-subpixel`, `--exact-glyphs` and `--text-stroke-width`.
+    /// The rasteriser flags ([`crate::raster_flags::RasterFlags`]).
     pub(crate) raster: crate::raster_flags::RasterFlags,
     /// `--probe-ink X,Y`.
     pub(crate) probe_ink: Option<&'a str>,
@@ -1524,7 +1524,7 @@ pub(crate) struct ExportImageArgs<'a> {
     pub(crate) overprint_zero_tint_scope: Option<&'a str>,
     pub(crate) spot_colorant_device_model: Option<&'a str>,
     pub(crate) annotations: bool,
-    /// `--fast-subpixel`, `--exact-glyphs` and `--text-stroke-width`.
+    /// The rasteriser flags ([`crate::raster_flags::RasterFlags`]).
     pub(crate) raster: crate::raster_flags::RasterFlags,
     pub(crate) max_cmyk_buffer_bytes: Option<&'a str>,
     /// `--max-image-memory` and `--max-image-pixels`.

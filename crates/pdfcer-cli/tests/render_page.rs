@@ -722,6 +722,38 @@ fn text_stroke_width_chooses_true_width_or_the_floor() {
     assert_eq!(code(&bad), 2, "stderr: {}", stderr(&bad));
 }
 
+/// `--image-edges` reaches both raster verbs: a 0.3 pt tall inline image
+/// fills a whole pixel row by default and a faint one under `antialiased`.
+/// Under `--edge-antialiasing on`, because the CLI's default for these verbs
+/// (`Supersampled`) samples image edges bilevel and so snaps either way.
+#[test]
+fn image_edges_chooses_snapped_or_antialiased() {
+    let dir = TempDir::new("image-edges");
+    let pdf = dir.write(
+        "thin.pdf",
+        &multipage_pdf(&["q 100 0 0 0.3 0 40.35 cm BI /W 1 /H 1 /CS /RGB /BPC 8 \
+             /F /AHx ID 334dcc> EI Q"]),
+    );
+    let png = dir.join("thin.png");
+    let (pdf, png) = (pdf.to_str().unwrap(), png.to_str().unwrap());
+    for verb in ["render-page", "export-image"] {
+        let mut bytes = Vec::new();
+        for flag in [None, Some("snapped"), Some("antialiased")] {
+            let mut args = vec![verb, pdf, "-o", png, "--edge-antialiasing", "on"];
+            if let Some(v) = flag {
+                args.extend(["--image-edges", v]);
+            }
+            let out = run(&args);
+            assert_eq!(code(&out), 0, "{verb} {flag:?} stderr: {}", stderr(&out));
+            bytes.push(std::fs::read(png).unwrap());
+        }
+        assert_eq!(bytes[0], bytes[1], "{verb}: snapped is the default");
+        assert_ne!(bytes[0], bytes[2], "{verb}: antialiased shades the row");
+    }
+    let bad = run(&["render-page", pdf, "-o", png, "--image-edges", "blurry"]);
+    assert_eq!(code(&bad), 2, "stderr: {}", stderr(&bad));
+}
+
 /// A subtractive page fixture: a `/Group /CS /DeviceCMYK` page whose
 /// content blends, which is the only kind of page the colorant buffer —
 /// and therefore the ceiling — has anything to do with.

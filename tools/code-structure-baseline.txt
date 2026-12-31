@@ -335,7 +335,6 @@ fn pdfcer-render/src/interpret.rs::shading_operator_metered | 549
 fn pdfcer-render/src/interpret.rs::show_string | 109
 fn pdfcer-render/src/interpret.rs::stroke_params | 103
 fn pdfcer-render/src/interpret.rs::trace_paths | 93
-fn pdfcer-render/src/mesh.rs::parse | 116
 fn pdfcer-render/src/mesh.rs::parse_patches | 138
 fn pdfcer-render/src/mesh.rs::parse_type4 | 81
 fn pdfcer-render/src/overprint.rs::classify | 125

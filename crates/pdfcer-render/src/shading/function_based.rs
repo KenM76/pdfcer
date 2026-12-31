@@ -253,6 +253,18 @@ impl FunctionGrid {
         })
     }
 
+    /// This grid under `matrix` (domain → target, inverted in `f64`), with
+    /// the sampler and any lattice already sampled shared: the lattice is
+    /// over the domain, which a change of target space leaves alone.
+    pub(super) fn with_matrix(&self, matrix: crate::gstate::Mat64) -> Option<Self> {
+        Some(Self {
+            domain: self.domain,
+            from_target: matrix.invert()?.to_f32(),
+            sampler: self.sampler.clone(),
+            base: self.base.clone(),
+        })
+    }
+
     /// An `n` x `n` lattice over the whole domain.
     fn failure(&self, inputs: &[f64]) -> Option<String> {
         self.sampler.failure(inputs)

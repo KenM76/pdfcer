@@ -126,6 +126,7 @@ mod clip_under_mask;
 mod coverage;
 mod dash_coverage;
 mod dash_window;
+mod deep_shading;
 mod degenerate;
 mod device_colour;
 mod empty_path;
@@ -135,6 +136,7 @@ mod form_replay;
 mod image_blend;
 mod image_decode;
 mod image_limit_notes;
+mod image_snap;
 mod implicit_bt;
 mod oc;
 mod repeat;
@@ -4872,7 +4874,9 @@ impl<'a> Interpreter<'a> {
         // Clamped rather than refused: §11.6.4.4 gives the range but a
         // malformed file is not a reason to abandon the page, and a
         // value outside 0..1 has an obvious intended reading at each end.
-        if let Some(v) = ext.get(b"ca").and_then(Object::as_number) {
+        let opacity =
+            !self.policy.shape_only || matches!(ext.get(b"AIS"), Some(Object::Boolean(true)));
+        if opacity && let Some(v) = ext.get(b"ca").and_then(Object::as_number) {
             self.gs.current.fill_alpha = (v as f32).clamp(0.0, 1.0);
         }
         // §9.3.8 text knockout.
@@ -4967,7 +4971,7 @@ impl<'a> Interpreter<'a> {
         }
         // §11.6.5's soft mask. `/None` is the RESET (Table 58), and it is
         // a real state change now that a mask can actually be in force.
-        if let Some(sm) = ext.get(b"SMask").map(|o| self.doc.resolve(o)) {
+        if opacity && let Some(sm) = ext.get(b"SMask").map(|o| self.doc.resolve(o)) {
             let is_none = matches!(sm, Object::Name(n) if n.as_bytes() == b"None")
                 || matches!(sm, Object::Null);
             if is_none {
@@ -5114,7 +5118,7 @@ impl<'a> Interpreter<'a> {
                     .note(b"gs /SMask: not a dictionary; marks painted unmasked");
             }
         }
-        if let Some(v) = ext.get(b"CA").and_then(Object::as_number) {
+        if opacity && let Some(v) = ext.get(b"CA").and_then(Object::as_number) {
             self.gs.current.stroke_alpha = (v as f32).clamp(0.0, 1.0);
         }
         // §8.6.7 OVERPRINT. Table 58's own rule, which is the easy thing to
@@ -5474,16 +5478,7 @@ impl<'a> Interpreter<'a> {
         // that `sh` "be applied only to bounded or geometrically defined
         // shadings" is exactly this case — an unbounded shading with no
         // clip legitimately fills the page.
-        #[allow(clippy::cast_possible_truncation)]
-        let region = match self.gs.current.clip_bbox {
-            Some((l, t, r, b)) => (
-                l.floor() as i32,
-                t.floor() as i32,
-                r.ceil() as i32,
-                b.ceil() as i32,
-            ),
-            None => (0, 0, canvas.width() as i32, canvas.height() as i32),
-        };
+        let region = deep_shading::sh_region(self, canvas);
 
         let alpha = self.gs.current.fill_alpha;
         // A shading is evaluated PER DESTINATION PIXEL, so it needs the
@@ -5541,6 +5536,8 @@ impl<'a> Interpreter<'a> {
             }
             return;
         }
+        let (shading, to_target) =
+            deep_shading::deep_shading(self, shading, entry, self.gs.current.ctm64, to_target);
         let clip = self.gs.current.clip.as_deref();
         canvas.refuse(PoisonReason::Shading);
         // BRIDGED, NOT NATIVE, AND THE REASON IS UPSTREAM OF THIS CALL.
@@ -7361,9 +7358,7 @@ impl<'a> Interpreter<'a> {
             self.diag.color.patterns_unpainted += 1;
             return false;
         };
-        if shading.is_paintable() {
-            self.diag.shading.paintable += 1;
-        }
+        self.diag.shading.paintable += usize::from(shading.is_paintable());
         if self.oc_hidden() || crate::profile::skip_paint() {
             // Consistent with every other paint: hidden content is
             // resolved and counted, just not drawn. Not a shortfall, so
@@ -7444,6 +7439,8 @@ impl<'a> Interpreter<'a> {
             return painted;
         }
         canvas.refuse(PoisonReason::Shading);
+        let (shading, to_target) =
+            deep_shading::deep_pattern_shading(self, shading, (shading_entry, dict), to_target);
         let op = if stroking {
             self.gs.current.overprint_stroke
         } else {
@@ -8842,7 +8839,8 @@ impl<'a> Interpreter<'a> {
         if canvas.cmyk_mut().is_none() {
             return false;
         }
-        let Some(geom) = self.image_geometry(texels.width(), texels.height(), interpolate) else {
+        let Some(geom) = self.image_geometry(texels.width(), texels.height(), interpolate, true)
+        else {
             // A degenerate placement paints nothing on every route; report
             // it handled so the caller does not paint it a second way.
             return true;
@@ -8928,7 +8926,8 @@ impl<'a> Interpreter<'a> {
         interpolate: bool,
         canvas: &mut Canvas<'_>,
     ) {
-        let Some(geom) = self.image_geometry(texels.width(), texels.height(), interpolate) else {
+        let (w, h, snap) = (texels.width(), texels.height(), !canvas.exporting());
+        let Some(geom) = self.image_geometry(w, h, interpolate, snap) else {
             return;
         };
         // §11.3.5 applies to an IMAGE exactly as it does to a path
@@ -8980,7 +8979,17 @@ impl<'a> Interpreter<'a> {
     /// Returns [`None`] for a zero-extent image or a degenerate unit
     /// rectangle. Both paint nothing, which is the correct outcome and not
     /// a failure.
-    fn image_geometry(&self, w: u32, h: u32, interpolate: bool) -> Option<ImageGeometry> {
+    ///
+    /// The unit square is rounded to the pixel grid when `snap` and
+    /// [`crate::ImageEdges::Snapped`] both say so. A vector export passes
+    /// `false`: its geometry outlives this raster.
+    fn image_geometry(
+        &self,
+        w: u32,
+        h: u32,
+        interpolate: bool,
+        snap: bool,
+    ) -> Option<ImageGeometry> {
         if w == 0 || h == 0 {
             return None;
         }
@@ -9019,11 +9028,13 @@ impl<'a> Interpreter<'a> {
             self.gs.current.ctm64,
             self.gs.current.ctm,
         )?;
+        let snap = snap && matches!(self.policy.image_edges, crate::ImageEdges::Snapped);
+        let snapped = snap.then(|| image_snap::snapped(&path, ctm)).flatten();
         Some(ImageGeometry {
-            path,
+            anti_alias: anti_alias && snapped.is_none(),
+            path: snapped.unwrap_or(path),
             image_to_user,
             quality,
-            anti_alias,
             ctm,
         })
     }
@@ -9145,9 +9156,8 @@ impl<'a> Interpreter<'a> {
             );
             return false;
         }
-        let Some(geom) =
-            self.image_geometry(op.tints.cmy.width(), op.tints.cmy.height(), interpolate)
-        else {
+        let (w, h) = (op.tints.cmy.width(), op.tints.cmy.height());
+        let Some(geom) = self.image_geometry(w, h, interpolate, true) else {
             return false;
         };
         let Some(changed) = canvas.fill_image_overprint(

@@ -152,6 +152,7 @@ use pdfcer_model::view::DocumentView;
 use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::gstate::Rgb;
 
+pub(crate) mod deep;
 pub(crate) mod function_based;
 #[cfg(feature = "gpu")]
 pub(crate) mod gpu_terms;

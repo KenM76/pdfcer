@@ -55,6 +55,7 @@ mod group;
 mod group_space;
 mod image;
 mod knockout;
+mod knockout_shape;
 mod mask_record;
 pub use brush::{Brush, BrushSpec, LayerPaint, SpotInk};
 pub(crate) use group_space::InkSetup;

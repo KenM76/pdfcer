@@ -66,12 +66,12 @@ pub const MAX_PIXMAP_EDGE: u32 = 16 * 1024;
 /// Above it a render still returns pixels; no panic is expected, and if the
 /// rasteriser does panic the caller gets [`RenderError::RasterizerLimit`],
 /// never an unwinding thread. **Shading boundaries** (`sh`, shading
-/// patterns: an `/Extend false` end, a mesh patch edge) are evaluated in
-/// `f32` shading space, so their position is off by up to half an `f32` ulp
-/// of the page coordinate times the scale (about `1.2e-4 pt × scale` px for
-/// a coordinate near 2300 pt). Measured for an axial `/Extend false` end at
-/// 2301.37 pt: 0 px at 10^4, 9 px at 10^5, 21 px at 10^6, over 100 px at
-/// 10^7. They are not covered by this bound.
+/// patterns: an `/Extend false` end, a type 1 `/Domain` edge, a mesh patch
+/// edge) are re-laid relative to the same origin in `f64` but evaluated in
+/// `f32`, so their position is off by up to an `f32` ulp of the shading's
+/// own extent `d` times the scale (about `d × 6e-8 × scale` px). Measured
+/// 0 px wherever `d × scale ≤ 10^6`; for `d = 500 pt`, 1 px at 10^5 and
+/// 6 to 18 px at 10^6. They are not covered by this bound.
 pub const MAX_GUARANTEED_REGION_SCALE: f32 = 10_000_000_000.0;
 
 /// Bytes of storage each pixel of the **subtractive compositing buffer**

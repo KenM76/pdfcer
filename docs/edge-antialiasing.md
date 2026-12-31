@@ -18,7 +18,9 @@ reads `policy.edge_antialiasing.is_on()` into `Interpreter::edge_aa`
 (`interpret.rs`) and passes it to every `fill_path`/`stroke_path`
 (`brush.anti_alias`), every `intersect_clip` (`device_clip.rs`), every
 coverage-mask `fill_path_fit`, the tiling mask (`interpret/tiling.rs`), and
-images through `image_edge_needs_antialiasing`.
+images through `image_edge_needs_antialiasing`. An axis-aligned image's edges are first rounded to the pixel grid under
+`ImageEdges::Snapped` (the default; `interpret/image_snap.rs`), so only
+rotated or skewed images, or `ImageEdges::Antialiased`, reach that test.
 
 Shapes are composited one after another, so two shapes meeting mid-pixel
 each give that pixel half coverage, and `½ over ½` lets a quarter of the

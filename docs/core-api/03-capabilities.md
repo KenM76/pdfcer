@@ -5398,6 +5398,23 @@ The enum is `#[non_exhaustive]`, `Copy + Eq + Hash + Default`. No settings
 key. CLI: `--text-stroke-width true-width|one-pixel-floor` on `render-page`
 and `export-image`.
 
+`image_edges: ImageEdges` (`with_image_edges`, `const fn`, `#[must_use]`;
+carried as `RenderPolicy::image_edges`) decides where an axis-aligned
+image's or stencil mask's edges land (§8.9.4: the image fills the unit
+square mapped by the CTM). `Snapped` (the default, and what every surveyed
+reader does) rounds each edge to the nearest device-pixel boundary and keeps
+at least one pixel, so images that abut at sub-pixel positions tile solid
+instead of washing out to half coverage at each seam. `Antialiased` keeps
+the unit square's exact edges with partial coverage; it is byte-identical to
+the renderer before the option existed. A rotated or skewed image is
+antialiased under both. Under `EdgeAntialiasing::Off` and `Supersampled`
+image edges are already sampled hard, so there `Snapped` changes only an
+image covering no pixel centre: it keeps one pixel instead of vanishing.
+Vector export (SVG/PDF recorders) never snaps. The enum is
+`#[non_exhaustive]`, `Copy + Eq + Hash + Default`. No settings key.
+CLI: `--image-edges snapped|antialiased` on `render-page` and
+`export-image`.
+
 `edge_antialiasing: EdgeAntialiasing` (`with_edge_antialiasing`) is `On`
 (the default) or `Off`. `Off` draws shape, clip and image edges hard, so
 shapes that touch leave no seam: smoothed edges give each half of a shared

@@ -71,6 +71,7 @@ impl Interpreter<'_> {
             pattern: &pattern,
             stroking: area.stroking,
             name,
+            shape_only: false,
         };
         let to_device64 = Mat64::from_f32(pattern.matrix).post_concat(self.base_ctm64);
         if plan.reduced
@@ -78,7 +79,11 @@ impl Interpreter<'_> {
         {
             return job.direct(self, to_device64, &offsets, region).is_some_and(
                 |(raster, plan)| {
-                    self.composite_tiles(&raster, &plan, &mask, region, area.stroking, canvas)
+                    let shape = job.shape(self, canvas, |j, it| {
+                        j.direct(it, to_device64, &offsets, region).map(|d| d.0)
+                    });
+                    let cells = (&raster, shape.as_ref());
+                    self.composite_tiles(cells, &plan, &mask, region, area.stroking, canvas)
                 },
             );
         }
@@ -95,7 +100,9 @@ impl Interpreter<'_> {
                 cell
             }
         };
-        self.composite_tiles(&cell, &plan, &mask, region, area.stroking, canvas)
+        let shape = job.shape(self, canvas, |j, it| j.cell(it, &plan));
+        let cells = (&cell, shape.as_ref());
+        self.composite_tiles(cells, &plan, &mask, region, area.stroking, canvas)
     }
 
     fn tiling_refused(&mut self, name: &[u8], why: &str) -> bool {
@@ -107,9 +114,13 @@ impl Interpreter<'_> {
         false
     }
 
+    /// Composite the tiled `cell` over `region`. Inside a knockout group
+    /// the cell's opacity-free twin `shape` makes the pattern knock out by
+    /// shape (§11.4.6) at the opacity the cell carries (§11.6.7); without
+    /// one the cell layers over the group, a counted approximation.
     fn composite_tiles(
         &mut self,
-        cell: &Pixmap,
+        (cell, shape): (&Pixmap, Option<&Pixmap>),
         plan: &CellPlan,
         mask: &Mask,
         region: Region,
@@ -125,7 +136,10 @@ impl Interpreter<'_> {
         };
         let blend = self.gs.current.blend_mode;
         canvas.refuse(PoisonReason::TilingPattern);
-        let painted = if let Some(buf) = canvas.cmyk_mut() {
+        let (w, h) = (canvas.width(), canvas.height());
+        let painted = if let (Some(shape), Some(k)) = (shape, canvas.knockout_mut()) {
+            knockout_tiles(k, (cell, shape), plan, mask, (region, w, h), alpha, blend)
+        } else if let Some(buf) = canvas.cmyk_mut() {
             let (w, h) = (buf.width(), buf.height());
             match Pixmap::new(w, h) {
                 Some(mut scratch) => {
@@ -243,18 +257,21 @@ pub(super) fn paint_background(
 /// One tiling-pattern paint's fixed inputs: the pattern, its object
 /// number (cycle guard and memo key), its resource name (notes) and which
 /// colour half it paints.
+#[derive(Clone, Copy)]
 struct TileJob<'j> {
     id: Option<ObjId>,
     stream: &'j Stream,
     pattern: &'j TilingPattern,
     stroking: bool,
     name: &'j [u8],
+    /// Run with [`crate::RenderPolicy::shape_only`]; never memoised.
+    shape_only: bool,
 }
 
 impl TileJob<'_> {
     /// What the folded cell depends on, for the page's memo.
     fn key(&self, it: &Interpreter<'_>, plan: &CellPlan) -> Option<crate::tile_memo::TileKey> {
-        let id = self.id?;
+        let id = self.id.filter(|_| !self.shape_only)?;
         let own = self
             .stream
             .dict
@@ -281,6 +298,24 @@ impl TileJob<'_> {
             colour,
             subtractive,
         ))
+    }
+
+    /// The shape twin of a cell `draw` renders, when `canvas` is a
+    /// knockout group: the same content drawn by `draw` shape-only.
+    fn shape(
+        &self,
+        it: &mut Interpreter<'_>,
+        canvas: &mut Canvas<'_>,
+        draw: impl FnOnce(&Self, &mut Interpreter<'_>) -> Option<Pixmap>,
+    ) -> Option<Pixmap> {
+        canvas.knockout_mut()?;
+        draw(
+            &Self {
+                shape_only: true,
+                ..*self
+            },
+            it,
+        )
     }
 
     /// Run the pattern's content stream into its `/BBox` raster and fold
@@ -423,7 +458,10 @@ impl TileJob<'_> {
             active,
             it.cancel,
             it.budget,
-            it.policy,
+            crate::RenderPolicy {
+                shape_only: self.shape_only || it.policy.shape_only,
+                ..it.policy
+            },
             false,
             it.blend_space,
             colour_source,
@@ -438,6 +476,31 @@ impl TileJob<'_> {
 fn nest_cap(it: &Interpreter<'_>) -> u64 {
     let per_cell = tiling::MAX_NESTED_CELL_PIXELS / tiling::MAX_CELL_PIXELS;
     it.policy.limits.tile_cell_pixels().saturating_mul(per_cell)
+}
+
+/// Tile `cell` and its `shape` twin over `region` of a `w × h` knockout
+/// group and composite them as one element at opacity `alpha`.
+fn knockout_tiles(
+    k: &mut crate::canvas::KnockoutTarget,
+    (cell, shape): (&Pixmap, &Pixmap),
+    plan: &CellPlan,
+    mask: &Mask,
+    (region, w, h): (Region, u32, u32),
+    alpha: f32,
+    blend: tiny_skia::BlendMode,
+) -> bool {
+    let (Some(mut colour), Some(mut cover)) = (Pixmap::new(w, h), Pixmap::new(w, h)) else {
+        return false;
+    };
+    let over = tiny_skia::BlendMode::SourceOver;
+    let ok = tiling::paint_tiled(&mut colour, cell, plan, mask, region, 1.0, over)
+        && tiling::paint_tiled(&mut cover, shape, plan, mask, region, 1.0, over);
+    if ok {
+        let blend = crate::compositor::blend_from_tiny_skia(blend)
+            .unwrap_or(crate::compositor::Blend::Normal);
+        k.element_with_shape(clamp_region(region, w, h), (&colour, &cover), alpha, blend);
+    }
+    ok
 }
 
 /// The `/BBox` clip of one directly drawn copy: its coverage on a `size`
