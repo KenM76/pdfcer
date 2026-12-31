@@ -134,6 +134,7 @@ mod image_blend;
 mod image_decode;
 mod image_limit_notes;
 mod implicit_bt;
+mod device_colour;
 mod oc;
 mod repeat;
 mod shading_record;
@@ -3595,53 +3596,9 @@ impl<'a> Interpreter<'a> {
             // … AND set the gray level". The `set_device` call is what
             // makes a following `sc` read its operands in the space the
             // document just chose rather than one three operators
-            // upstream. (§8.6.5.6's `DefaultGray`/`DefaultRGB`/
-            // `DefaultCMYK` redirection is not implemented; see
-            // `crate::color`'s module docs.)
-            b"g" => {
-                if let &[v] = nums.as_slice() {
-                    self.gs.current.fill_color = Rgb::from_gray(v);
-                    self.color
-                        .set_device(crate::color::DeviceSpace::Gray, &[v], false);
-                }
-            }
-            b"G" => {
-                if let &[v] = nums.as_slice() {
-                    self.gs.current.stroke_color = Rgb::from_gray(v);
-                    self.color
-                        .set_device(crate::color::DeviceSpace::Gray, &[v], true);
-                }
-            }
-            b"rg" => {
-                if let &[r, g, b] = nums.as_slice() {
-                    self.gs.current.fill_color = Rgb::from_rgb(r, g, b);
-                    self.color
-                        .set_device(crate::color::DeviceSpace::Rgb, &[r, g, b], false);
-                }
-            }
-            b"RG" => {
-                if let &[r, g, b] = nums.as_slice() {
-                    self.gs.current.stroke_color = Rgb::from_rgb(r, g, b);
-                    self.color
-                        .set_device(crate::color::DeviceSpace::Rgb, &[r, g, b], true);
-                }
-            }
-            b"k" => {
-                if let &[c, m, y, kk] = nums.as_slice() {
-                    self.gs.current.fill_color =
-                        Rgb::from_cmyk(self.policy.cmyk_intent, c, m, y, kk);
-                    self.color
-                        .set_device(crate::color::DeviceSpace::Cmyk, &[c, m, y, kk], false);
-                }
-            }
-            b"K" => {
-                if let &[c, m, y, kk] = nums.as_slice() {
-                    self.gs.current.stroke_color =
-                        Rgb::from_cmyk(self.policy.cmyk_intent, c, m, y, kk);
-                    self.color
-                        .set_device(crate::color::DeviceSpace::Cmyk, &[c, m, y, kk], true);
-                }
-            }
+            // upstream. A §8.6.5.6 default colour space in the current
+            // resources replaces the device space (`device_colour`).
+            b"g" | b"G" | b"rg" | b"RG" | b"k" | b"K" => device_colour::operator(self, name, &nums),
 
             // ---- colour spaces and non-device colour (Table 74, §8.6) ----
             //
@@ -6367,7 +6324,7 @@ impl<'a> Interpreter<'a> {
         // ISO 32000-2 §10.4.2.2: DeviceGray to DeviceCMYK is C = M = Y = 0,
         // K = 1 - gray. Taken here rather than bridging the sRGB, which would
         // separate a grey to rich black (X009). DeviceGray is never managed
-        // by the output intent here (`/DefaultGray` is not implemented).
+        // by the output intent here (a `/DefaultGray` remap is not DeviceGray).
         if matches!(space, crate::color::ColorSpace::DeviceGray) {
             let g = comps.first().copied().unwrap_or(0.0).clamp(0.0, 1.0);
             return Some([0.0, 0.0, 0.0, 1.0 - g]);

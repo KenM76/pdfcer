@@ -1,6 +1,7 @@
-//! Structure and optional-content conformance: indirect filter entries,
-//! membership dictionaries written in place, and an appearance on an OFF
-//! layer. Each page fills red first; the passing render is the colour named.
+//! Structure, optional-content and colour conformance: indirect filter
+//! entries, membership dictionaries written in place, an appearance on an
+//! OFF layer, and default colour spaces. Each page fills red first; the
+//! passing render is the colour named.
 
 use super::{build_pdf, pixel, stream_object};
 use crate::render_page;
@@ -152,4 +153,53 @@ fn an_appearance_stream_on_an_off_layer_is_not_painted() {
         (7, b"<< /Type /OCG /Name (Off) >>".to_vec()),
     ];
     assert_eq!(centre(&objects), RED);
+}
+
+/// A PostScript calculator function of `inputs` components that returns
+/// blue, for a default colour space whose alternate is `DeviceRGB`.
+fn to_blue(id: u32, inputs: usize) -> (u32, Vec<u8>) {
+    let body = format!("{{ {}0 0 1 }}", "pop ".repeat(inputs));
+    let dict = format!(
+        "/FunctionType 4 /Domain [{}] /Range [0 1 0 1 0 1]",
+        "0 1 ".repeat(inputs)
+    );
+    (id, stream_object(&dict, body.as_bytes()))
+}
+
+const DEFAULTS: &str = "/ColorSpace << /DefaultGray [/Separation /X /DeviceRGB 5 0 R] \
+     /DefaultRGB [/DeviceN [/X /Y /Z] /DeviceRGB 6 0 R] \
+     /DefaultCMYK [/DeviceN [/X /Y /Z /W] /DeviceRGB 7 0 R] >>";
+
+fn strips(resources: &str, content: &[u8]) -> Vec<(u8, u8, u8)> {
+    let objects = [
+        catalog(""),
+        pages(),
+        page(resources, ""),
+        (4, stream_object("", content)),
+        to_blue(5, 1),
+        to_blue(6, 3),
+        to_blue(7, 4),
+    ];
+    let (doc, page) = build_pdf(&objects);
+    let pm = render_page(&doc, &page, 1.0).unwrap().pixmap;
+    [15, 50, 85].iter().map(|&y| pixel(&pm, 50, y)).collect()
+}
+
+#[test]
+fn device_colour_operators_paint_in_the_default_colour_spaces() {
+    let content = b"0 g 0 0 100 33 re f 0 0 0 rg 0 33 100 34 re f 0 0 0 1 k 0 67 100 33 re f";
+    assert_eq!(strips(DEFAULTS, content), [BLUE; 3]);
+}
+
+#[test]
+fn a_device_space_named_by_cs_is_remapped_too() {
+    let content = b"/DeviceRGB cs 0 0 0 sc 0 0 100 100 re f";
+    assert_eq!(strips(DEFAULTS, content), [BLUE; 3]);
+}
+
+#[test]
+fn a_default_with_the_wrong_component_count_is_ignored() {
+    let wrong = "/ColorSpace << /DefaultRGB [/Separation /X /DeviceRGB 5 0 R] >>";
+    let content = b"1 0 0 rg 0 0 100 100 re f";
+    assert_eq!(strips(wrong, content), [RED; 3]);
 }

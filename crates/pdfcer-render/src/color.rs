@@ -89,11 +89,11 @@
 //!
 //! ## Scope: what is NOT here
 //!
-//! - **`DefaultGray`/`DefaultRGB`/`DefaultCMYK`** (§8.6.5.6): a resource
-//!   `/ColorSpace` entry under those names redirects `g`/`rg`/`k` to a
-//!   CIE-based substitute. Not implemented; device operators go straight to
-//!   the device space. A documented near-parity deviation, per
-//!   `iso32000__s__8.6.md`.
+//! - **`DefaultGray`/`DefaultRGB`/`DefaultCMYK`** (§8.6.5.6) are applied
+//!   where a device space is named or set by `g`/`rg`/`k` (`default_space`),
+//!   but not to image XObjects, inline images, or the graphics state's
+//!   initial `DeviceGray` before any colour operator; those keep the device
+//!   space. A documented near-parity deviation, per `iso32000__s__8.6.md`.
 //! - **Overprint** (§8.6.7): §8.6.7 says "If overprinting is not
 //!   supported, the value of the overprint parameter **shall be ignored**",
 //!   so ignoring it on an additive display is *conformant*, not a
@@ -133,6 +133,8 @@ use pdfcer_model::view::DocumentView;
 
 use crate::gstate::Rgb;
 
+mod named;
+use named::resolve_named;
 mod nchannel;
 
 /// Maximum nesting accepted while resolving a colour-space object.
@@ -1494,47 +1496,6 @@ impl ColorState {
         }
         self.cache.insert(name.to_vec(), resolved.clone());
         resolved
-    }
-}
-
-/// Resolve a colour space given as a **name** (the `cs`/`CS` operand form,
-/// and the form a nested `base`/`alternateSpace` may take).
-///
-/// §8.6: "If the colour space is one that can be specified by a name and no
-/// additional parameters … the name may be specified directly. Otherwise,
-/// it shall be a name defined in the `ColorSpace` subdictionary of the
-/// current resource dictionary."
-///
-/// The inline-image abbreviations (`/G`, `/RGB`, `/CMYK`, `/I` — Table 93)
-/// are deliberately **not** accepted: §8.9.7 scopes them to inline images.
-/// A content stream using one lands in the resource-lookup path and, if the
-/// resource is absent, is counted as unresolved rather than silently
-/// guessed at.
-fn resolve_named(
-    doc: &DocumentView<'_>,
-    name: &[u8],
-    resources: &Dict,
-    depth: usize,
-    diag: &mut ColorDiagnostics,
-) -> Option<Arc<ColorSpace>> {
-    if depth > MAX_COLOR_SPACE_DEPTH {
-        diag.note("colour space nested past the depth guard");
-        return None;
-    }
-    match name {
-        b"DeviceGray" => Some(Arc::new(ColorSpace::DeviceGray)),
-        b"DeviceRGB" => Some(Arc::new(ColorSpace::DeviceRgb)),
-        b"DeviceCMYK" => Some(Arc::new(ColorSpace::DeviceCmyk)),
-        b"Pattern" => Some(Arc::new(ColorSpace::Pattern { underlying: None })),
-        other => {
-            let entry = resources
-                .get(b"ColorSpace")
-                .map(|o| doc.resolve(o))
-                .and_then(Object::as_dict)
-                .and_then(|cs| cs.get(other))
-                .map(|o| doc.resolve(o))?;
-            resolve_object(doc, entry, resources, depth + 1, diag)
-        }
     }
 }
 
