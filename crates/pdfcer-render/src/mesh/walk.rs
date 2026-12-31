@@ -73,11 +73,13 @@ pub(crate) fn setup(
         y0.min(y1).min(y2).floor() as i32,
         y0.max(y1).max(y2).ceil() as i32,
     );
+    // Saturating: a triangle reaching past `i32` device pixels at deep zoom
+    // has its bounds saturated by the casts above.
     let span = (
-        (min_x - ox).max(0),
-        (max_x - ox + 1).min(w),
-        (min_y - oy).max(0),
-        (max_y - oy + 1).min(h),
+        min_x.saturating_sub(ox).max(0),
+        max_x.saturating_sub(ox).saturating_add(1).min(w),
+        min_y.saturating_sub(oy).max(0),
+        max_y.saturating_sub(oy).saturating_add(1).min(h),
     );
     if span.0 >= span.1 || span.2 >= span.3 {
         return skip(meter);
