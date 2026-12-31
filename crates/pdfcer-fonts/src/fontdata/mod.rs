@@ -166,6 +166,7 @@
 //! from the RAG width table, so `std14_width(Std14::Symbol, "apple")` is
 //! `None` and it has no Unicode entry (AGL maps it to PUA U+F8FF).
 
+mod agl;
 pub(crate) mod glyph_names;
 mod tables;
 
@@ -652,10 +653,8 @@ pub fn glyph_name_to_unicode(glyph_name: &str) -> Option<char> {
     // representable as one char (n > 1 is a code-point *sequence*, e.g.
     // uni20AC0308 → U+20AC U+0308 — documented deviation: None). Each
     // group must lie outside the surrogate range: uniD801DC0C is invalid
-    // by rule, never decoded as a UTF-16 pair. A failed "uni..." candidate
-    // still falls through to the "u" form below — it can never actually
-    // match there ('n' is not a hex digit), but the `or_else` keeps the
-    // rule ordering honest rather than encoding that reasoning.
+    // by rule, never decoded as a UTF-16 pair. The rest of the list is
+    // asked last: none of its names has a uni/u form.
     base.strip_prefix("uni")
         .filter(|hex| hex.len() == 4)
         .and_then(|hex| hex_scalar(hex, 0xFFFF))
@@ -666,6 +665,7 @@ pub fn glyph_name_to_unicode(glyph_name: &str) -> Option<char> {
                 .filter(|hex| (4..=6).contains(&hex.len()))
                 .and_then(|hex| hex_scalar(hex, 0x0010_FFFF))
         })
+        .or_else(|| agl::rest(base))
     // Step 5 (either chain yielding None): no mapping — the glyph
     // contributes no text.
 }
@@ -950,6 +950,33 @@ mod tests {
         (Std14::Symbol, "Symbol"),
         (Std14::ZapfDingbats, "ZapfDingbats"),
     ];
+
+    // ----- the rest of the Adobe Glyph List -----
+
+    #[test]
+    fn names_outside_the_subset_resolve_through_the_full_list() {
+        for (name, ch) in [
+            ("afii10017", '\u{0410}'),
+            ("afii10066", '\u{0431}'),
+            ("afii57636", '\u{20AA}'),
+            ("alefhebrew", '\u{05D0}'),
+            ("zukatakana", '\u{30BA}'),
+            ("afii10017.sc", '\u{0410}'),
+        ] {
+            assert_eq!(glyph_name_to_unicode(name), Some(ch), "{name}");
+        }
+        assert_eq!(glyph_name_to_unicode("afii99999"), None);
+        assert_eq!(
+            glyph_name_to_unicode_string("afii10017_afii10018").as_deref(),
+            Some("\u{0410}\u{0411}")
+        );
+    }
+
+    #[test]
+    fn the_subset_still_wins_where_it_holds_the_name() {
+        assert_eq!(glyph_name_to_unicode("A"), Some('A'));
+        assert_eq!(glyph_name_to_unicode("a1"), Some('\u{2701}'));
+    }
 
     // ----- std14_by_base_font -----
 

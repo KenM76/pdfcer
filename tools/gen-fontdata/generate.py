@@ -91,6 +91,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 RAG = Path(r"D:/Dev/Rag-Specialized/PDF_Spec")
 OUT = REPO / "crates" / "pdfcer-fonts" / "src" / "fontdata" / "tables.rs"
+AGL_REST = OUT.with_name("agl_rest.txt")
+GLYPHLIST = RAG / "_sources" / "agl" / "glyphlist.txt"
 
 DASH = "\u2014"  # em dash: the RAG's "unencoded / absent" marker
 NAME_RE = re.compile(r"^`([^`]+)`$")
@@ -722,12 +724,33 @@ def emit(data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def emit_agl_rest(subset: dict[str, int]) -> str:
+    """The Adobe Glyph List entries GLYPH_TO_UNICODE does not hold, as
+    `name;HHHH` lines sorted by name, after the list's own BSD-3-Clause
+    notice. Multi-code-point entries are left out: the char-level lookup
+    cannot return them."""
+    notice, rows = [], {}
+    for line in GLYPHLIST.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            if not rows and "Format:" not in line:
+                notice.append(line)
+            continue
+        name, _, cps = line.partition(";")
+        if " " not in cps and name not in subset and name not in rows:
+            rows[name] = cps
+    if len(rows) < 3000:
+        fail(f"glyphlist.txt: only {len(rows)} single-code-point rows outside the subset")
+    body = [f"{n};{cp}" for n, cp in sorted(rows.items())]
+    return "\n".join(notice + body) + "\n"
+
+
 def main() -> None:
     if not RAG.is_dir():
         fail(f"RAG not found at {RAG}")
     data = build()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(emit(data), encoding="utf-8", newline="\n")
+    AGL_REST.write_text(emit_agl_rest(data["glyph_to_unicode"]), encoding="utf-8", newline="\n")
 
     def assigned(enc):
         return sum(1 for e in enc if e is not None)
