@@ -4347,17 +4347,15 @@ impl<'a> Interpreter<'a> {
         code: u32,
         canvas: &mut Canvas<'_>,
     ) {
-        // Table 106 modes 3 and 7 paint nothing. Checked before the
-        // stream is fetched and decoded, because an invisible glyph that
-        // costs a filter chain is an invisible glyph that costs a filter
-        // chain — and §9.3.6 mode 3 is the OCR text layer, which is
-        // every glyph on a scanned page.
+        // §9.3.6: "only a value of 3 for text rendering mode shall have any
+        // effect on text displayed in a Type 3 font", so mode 7 paints as 0
+        // and adds nothing to the clip. Checked before the stream is
+        // fetched and decoded: mode 3 is the OCR text layer, every glyph on
+        // a scanned page.
         // An invisible glyph is run only when the caller asked to see it
         // ([`crate::InvisibleTextPaint`]); a visible one is skipped when
         // the caller asked to see nothing else.
-        let ts_fills = self.gs.current.text.fills();
-        let ts_strokes = self.gs.current.text.strokes();
-        let reveal = if ts_fills || ts_strokes {
+        let reveal = if self.gs.current.text.render_mode != 3 {
             if self.only_invisible_text() {
                 return;
             }
