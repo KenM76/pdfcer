@@ -20,7 +20,10 @@ pdfcer-fonts-cjk = { git = "https://github.com/KenM76/pdfcer-fonts-cjk", rev = "
 [features]
 # Bundles the four CJK faces so text in non-embedded CJK fonts draws the same
 # on every machine (decision 240). Never part of the regular pdfcer download.
-benchmark-testing = ["dep:pdfcer-fonts-cjk"]
+benchmark-testing = ["dep:pdfcer-fonts-cjk", "raised-limits"]
+# The render work limits raised to fit the benchmark's per-page time budget
+# (decision 246); part of `benchmark-testing`, buildable alone.
+raised-limits = []
 
 [profile.release]
 opt-level = 3

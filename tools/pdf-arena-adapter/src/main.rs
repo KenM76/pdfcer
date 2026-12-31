@@ -31,6 +31,10 @@
 //! CJK and hands it to the renderer for text in non-embedded Chinese,
 //! Japanese and Korean fonts, and says so once on stderr. Without it such
 //! text falls back to the bundled Latin faces; either way it is disclosed.
+//! The same feature raises the render work limits (decision 246) to values
+//! measured to finish a page within about 57 s at side 1008 on the
+//! calibration machine, and names them once on stderr. Memory budgets,
+//! depth and cycle guards keep their defaults.
 
 use std::io::{BufWriter, Write};
 use std::process::ExitCode;
@@ -153,6 +157,14 @@ fn render_options() -> RenderOptions {
             opts.fonts
                 .insert_cjk(c, CjkFace::new(label, FontData::from_static(bytes)));
         }
+    }
+    #[cfg(feature = "raised-limits")]
+    {
+        opts = opts.with_render_limits(raised_limits());
+        eprintln!(
+            "pdfcer: note: benchmark-testing build: {}",
+            raised_note(&raised_limits())
+        );
     }
     opts
 }
@@ -359,4 +371,30 @@ fn json_str(s: &str) -> String {
     }
     o.push('"');
     o
+}
+
+/// The stderr note naming every limit the raised-limits build changed.
+#[cfg(feature = "raised-limits")]
+fn raised_note(limits: &pdfcer_render::RenderLimits) -> String {
+    let default = pdfcer_render::RenderLimits::default();
+    let changed: Vec<String> = pdfcer_render::RenderLimits::NAMES
+        .iter()
+        .filter(|n| limits.get(n) != default.get(n))
+        .map(|n| match limits.get(n).flatten() {
+            Some(v) => format!("{n} {v}"),
+            None => format!("{n} unlimited"),
+        })
+        .collect();
+    format!("render work limits raised: {}", changed.join(", "))
+}
+
+/// The render work limits of a `benchmark-testing` build.
+#[cfg(feature = "raised-limits")]
+fn raised_limits() -> pdfcer_render::RenderLimits {
+    pdfcer_render::RenderLimits::default()
+        .with_max_ps_steps(Some(16_000_000))
+        .with_max_function_work(Some(1 << 32))
+        .with_max_mesh_records(Some(3_000_000))
+        .with_max_mesh_triangles(Some(24_000_000))
+        .with_max_coverage(Some(2048))
 }
