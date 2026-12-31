@@ -5384,8 +5384,8 @@ impl<'a> Interpreter<'a> {
     /// `/Properties` subdictionary", because the group it reaches is an
     /// indirect object and visibility is keyed on its identity. The named
     /// entry may still be a membership dictionary written in place. An
-    /// inline dictionary operand, or a name with no entry, is treated as
-    /// VISIBLE and counted as tolerated.
+    /// inline dictionary operand, a name with no entry, or a group written
+    /// in place is treated as VISIBLE and counted as tolerated.
     ///
     /// Showing content pdfcer could not classify is the right way to be
     /// wrong here: a hidden-by-mistake region is content silently
@@ -5414,7 +5414,7 @@ impl<'a> Interpreter<'a> {
         let Some(hidden) = oc::property_hidden(self, &key) else {
             self.mc_stack.push(false);
             self.diag.tolerated += 1;
-            self.diag.note(b"BDC(/OC name not a /Properties entry)");
+            self.diag.note(b"BDC(/OC name not a classifiable /Properties entry)");
             return;
         };
         self.mc_stack.push(hidden);
