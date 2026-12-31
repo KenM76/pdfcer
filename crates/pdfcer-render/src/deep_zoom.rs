@@ -289,12 +289,15 @@ fn resample(
     for (k, px) in out.pixels_mut().iter_mut().enumerate() {
         let (col, row) = (k as u32 % ow, k as u32 / ow);
         let (u, v) = inv.map(f64::from(x0 + col) + 0.5, f64::from(y0 + row) + 0.5);
-        *px = src[(index(v, th) * tw + index(u, tw)) as usize];
+        if let Some(&texel) = src.get((index(v, th) * tw + index(u, tw)) as usize) {
+            *px = texel;
+        }
     }
     Some((out, to_path))
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)] // test assertions
 mod tests {
     use super::*;
 
