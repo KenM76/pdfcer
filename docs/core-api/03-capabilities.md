@@ -5943,11 +5943,11 @@ carried in `RenderPolicy::limits`) sets the caps that can cut a page short.
 | `max_nested_paints` | 50,000 | paints inside patterns, groups and forms per page | `nested paints past MAX_NESTED_PAINTS` |
 | `max_page_content` | 512 MiB | decoded content bytes held at once per page | `decoded content held past MAX_PAGE_CONTENT` |
 | `max_coverage` | 256 | page areas painted in total (floor 64 MP x the ratio) | `painted area past COVERAGE_PER_CANVAS` |
-| `max_tile_cell_bytes` | 16 MiB | one tiling cell's raster (4 bytes a pixel; nested cells x8) | the cell is rastered coarser |
+| `max_tile_cell_bytes` | 16 MiB | one tiling cell's raster (4 bytes a pixel); nested patterns hold theirs against `decode_limits.memory_budget` (`tiling patterns nested past the memory budget`) | the cell is rastered coarser |
 | `max_tile_copies` | 4,096 | `/BBox` copies per tiling step | `copies per step exceed the ceiling` (pattern not drawn) |
 
 The off switch does **not** lift the guards against native-stack exhaustion
-and cycles (form/pattern nesting, `q` depth, colour-space, function, type 4
+and cycles (form/pattern nesting, bounded by the stack below, `q` depth, colour-space, function, type 4
 `{ }`, `usecmap`, composite-glyph and clip depth, page tree, parser and
 reference-resolution depth, visited-object checks), fixed format bounds (the
 type 4 stack of ISO 32000-2 Annex C, the 65,535-pixel raster side) or the
@@ -5955,6 +5955,26 @@ image budget (`decode_limits`, §7.3e). With every cap off a hostile page can
 run long or allocate until the allocator refuses; it cannot overflow the
 stack. `PdfFunction::with_max_ps_steps(Option<usize>)` sets the type 4 cap on a
 loaded function directly (`None` unlimited; recurses into type 3).
+
+**Content nesting is bounded by the thread's stack, not a count.** Forms,
+Type 3 glyph procedures, soft-mask groups and tiling patterns nest as deep as
+the rendering thread's stack holds (ISO 32000-2 Annex C sets no limit), less a
+512 KiB reserve for leaf work; a level past that, or one re-entering a stream
+already running (a cycle), is refused and counted in `xobject_depth_overflows`
+with the note `... nested past the thread's stack)`. A form whose `/BBox` clip
+builds a mask holds one canvas-sized mask (a byte a pixel) while it runs, against
+`decode_limits.memory_budget` for all levels together; past it the note reads
+`Do(form /BBox clip nested past the memory budget)`.
+
+| Item | Contract |
+|---|---|
+| `declare_thread_stack(bytes: usize)` | Tell the renderer the calling thread's stack size. Declaring more than the thread has can overflow on a deeply nested file; less only refuses sooner. The `pdfcer` CLI (64 MiB, 1 MiB on the main-thread fallback), the parallel page workers (`WORKER_STACK_BYTES`) and the arena adapter declare theirs. A GUI rendering on a 2 MiB `std::thread::spawn` thread needs nothing; one rendering on a bigger stack should declare it, or nesting stops at what 2 MiB holds (about 100 levels in release). |
+| `thread_stack() -> usize` | What this thread declared, else `ASSUMED_THREAD_STACK`. |
+| `ASSUMED_THREAD_STACK` | 2 MiB (Rust's spawned-thread default); 1 MiB on `wasm32`. A render on a smaller undeclared stack (the 1 MiB Windows main thread) must declare it. |
+
+`interpret::MAX_XOBJECT_DEPTH` is removed. Measured cost of a level: about
+15 KB of stack in release and 30 KB in debug; a 64 MiB thread holds about 4,600
+nested forms.
 
 ### 7.3 Cancellation — the off-thread contract
 

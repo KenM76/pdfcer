@@ -275,6 +275,7 @@ mod pool {
 
         fn work_loop(&self, work: &(dyn Fn(usize) -> R + Sync)) {
             ON_WORKER.with(|flag| flag.set(true));
+            crate::declare_thread_stack(WORKER_STACK_BYTES);
             while let Some(index) = self.claim() {
                 WITHHELD.with(|flag| flag.set(false));
                 let outcome =

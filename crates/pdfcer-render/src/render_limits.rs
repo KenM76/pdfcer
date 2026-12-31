@@ -16,7 +16,8 @@ use crate::RenderOptions;
 /// Only the caps here are lifted. Guards against native-stack exhaustion
 /// and cycles stay on whatever the setting, because without them a hostile
 /// file crashes the process instead of rendering slowly: form XObject and
-/// pattern nesting, `q` nesting, colour-space, function, type 4 `{ }`,
+/// pattern nesting (bounded by the thread's stack,
+/// [`crate::declare_thread_stack`]), `q` nesting, colour-space, function, type 4 `{ }`,
 /// `usecmap`, composite-glyph and clip-path depth, the page-tree depth,
 /// the parser's nesting depth, indirect-reference resolution depth, and
 /// every visited-object cycle check. Fixed format bounds (the type 4 operand
@@ -63,9 +64,10 @@ pub struct RenderLimits {
     /// Default 256.
     pub max_coverage: Option<u64>,
     /// Bytes of one tiling-pattern cell raster (RGBA, four per pixel).
-    /// Memory; past it the cell is drawn at lower resolution, and patterns
-    /// nested inside another may hold twelve times it together. Default
-    /// 16 MiB.
+    /// Memory; past it the cell is drawn at lower resolution. Patterns
+    /// nested inside one another hold their rasters against
+    /// [`crate::RenderOptions::decode_limits`]' memory budget instead.
+    /// Default 16 MiB.
     pub max_tile_cell_bytes: Option<u64>,
     /// `/BBox` copies that may overlap one tiling-pattern step. Time; past
     /// it the pattern is not painted. Default 4096.

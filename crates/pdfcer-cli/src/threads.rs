@@ -7,7 +7,27 @@
 //! the job runs again on the verb's thread in its turn, where a serial run
 //! prints it.
 
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Run `run` on a 64 MB thread: clap's debug-build argument checks overflow
+/// the ~1 MB Windows main-thread stack for a command tree this size. If the
+/// thread cannot be spawned, run on the main thread instead. Either way the
+/// renderer is told the stack it has, which bounds content nesting.
+pub(crate) fn on_big_stack(run: fn() -> ExitCode) -> ExitCode {
+    const STACK: usize = 64 * 1024 * 1024;
+    let on = move |stack| {
+        pdfcer_render::declare_thread_stack(stack);
+        run()
+    };
+    match std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || on(STACK))
+    {
+        Ok(handle) => handle.join().unwrap_or(ExitCode::FAILURE),
+        Err(_) => on(1024 * 1024),
+    }
+}
 
 /// The `--threads` value; 0 is every available core.
 static REQUESTED: AtomicUsize = AtomicUsize::new(0);

@@ -7,12 +7,13 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{ObjId, Object, Stream};
 use tiny_skia::{FillRule, Mask, Path, Pixmap, Transform};
 
-use super::{Interpreter, MAX_XOBJECT_DEPTH, clamp_region, run_nested};
+use super::{Interpreter, clamp_region, run_nested};
 use crate::canvas::Canvas;
 use crate::device_clip::FitMask;
 use crate::display_list::PoisonReason;
 use crate::gstate::{GraphicsState, Mat64};
-use crate::tiling::{self, CellPlan, NestGuard, PaintType, PlanRefusal, TilingPattern};
+use crate::page_budget::NestedHold;
+use crate::tiling::{self, CellPlan, PaintType, PlanRefusal, TilingPattern};
 
 /// Device-space bounds `(left, top, right, bottom)`, clamped to the canvas.
 type Region = (i32, i32, i32, i32);
@@ -322,10 +323,7 @@ impl TileJob<'_> {
     /// that into one period cell (§8.7.3.1, PM5), at the fine plan's
     /// resolution and then box-filtered when the plan has one.
     fn cell(&self, it: &mut Interpreter<'_>, plan: &CellPlan) -> Option<Pixmap> {
-        let Some(_nest) = NestGuard::enter(plan.pixels(), nest_cap(it)) else {
-            it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
-            return None;
-        };
+        let _nest = hold_nested_rasters(it, self.name, plan.pixels())?;
         let draw = plan.fine.as_deref().unwrap_or(plan);
         let Some(mut raster) = Pixmap::new(draw.bbox_px.0, draw.bbox_px.1) else {
             it.tiling_refused(self.name, "cell raster could not be allocated");
@@ -356,10 +354,7 @@ impl TileJob<'_> {
     ) -> Option<(Pixmap, CellPlan)> {
         #[allow(clippy::cast_sign_loss)]
         let (w, h) = ((region.2 - region.0) as u32, (region.3 - region.1) as u32);
-        let Some(_nest) = NestGuard::enter(2 * u64::from(w) * u64::from(h), nest_cap(it)) else {
-            it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
-            return None;
-        };
+        let _nest = hold_nested_rasters(it, self.name, 2 * u64::from(w) * u64::from(h))?;
         let Some(mut raster) = Pixmap::new(w, h) else {
             it.tiling_refused(self.name, "cell raster could not be allocated");
             return None;
@@ -404,9 +399,9 @@ impl TileJob<'_> {
         clip: Option<(Mask, (f32, f32, f32, f32))>,
         raster: &mut Pixmap,
     ) -> bool {
-        if it.depth >= MAX_XOBJECT_DEPTH {
+        if !it.budget.nesting_room() {
             it.diag.xobject_depth_overflows += 1;
-            return it.tiling_refused(self.name, "nested past MAX_XOBJECT_DEPTH");
+            return it.tiling_refused(self.name, "nested past the thread's stack");
         }
         if self.id.is_some_and(|id| it.active.contains(&id)) {
             return it.tiling_refused(self.name, "the pattern paints itself");
@@ -471,11 +466,23 @@ impl TileJob<'_> {
     }
 }
 
-/// The nested cell-raster cap: twelve cells' worth, as
-/// [`tiling::MAX_NESTED_CELL_PIXELS`] is of the default cell cap.
-fn nest_cap(it: &Interpreter<'_>) -> u64 {
-    let per_cell = tiling::MAX_NESTED_CELL_PIXELS / tiling::MAX_CELL_PIXELS;
-    it.policy.limits.tile_cell_pixels().saturating_mul(per_cell)
+/// Hold `pixels` of RGBA rasters (four bytes each) for a pattern's cell
+/// while its content runs, against the render's memory budget
+/// ([`crate::RenderOptions::decode_limits`]) shared by every nested stream
+/// open at once: a chain of nested patterns is bounded by the memory it
+/// pins, not by a count. `None`, refused and noted, when there is no room.
+fn hold_nested_rasters<'a>(
+    it: &mut Interpreter<'a>,
+    name: &[u8],
+    pixels: u64,
+) -> Option<NestedHold<'a>> {
+    let budget = it.budget;
+    let memory = it.policy.decode_limits.memory_budget;
+    let hold = budget.hold_nested(pixels.saturating_mul(4), memory);
+    if hold.is_none() {
+        it.tiling_refused(name, "tiling patterns nested past the memory budget");
+    }
+    hold
 }
 
 /// Tile `cell` and its `shape` twin over `region` of a `w × h` knockout

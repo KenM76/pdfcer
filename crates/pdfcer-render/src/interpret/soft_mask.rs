@@ -10,7 +10,7 @@ use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use tiny_skia::{FillRule, Mask, Pixmap};
 
-use super::{Diagnostics, Interpreter, MAX_XOBJECT_DEPTH, matrix_entry64, rect_entry, run_nested};
+use super::{Diagnostics, Interpreter, matrix_entry64, rect_entry, run_nested};
 use crate::canvas::Canvas;
 use crate::color::ColorSpace;
 use crate::compositor::BlendSpace;
@@ -126,7 +126,7 @@ impl Interpreter<'_> {
             _ => return None,
         };
         let id = sm.get(b"G")?.as_reference();
-        if recursion_refused(self.depth, &self.active, &mut self.diag, id) {
+        if recursion_refused(self.budget.nesting_room(), &self.active, &mut self.diag, id) {
             return None;
         }
         let transfer = self.mask_transfer(sm);
@@ -487,16 +487,16 @@ fn mask_from_buffer(buf: &Pixmap, luminosity: bool, table: Option<&[u8; 256]>) -
 }
 
 /// Whether the mask group `id` is refused for nesting: past
-/// [`MAX_XOBJECT_DEPTH`], or already running (a mask whose group sets that
+/// the thread's stack (`room` false), or already running (a mask whose group sets that
 /// same mask), counted as a form overflow is.
 fn recursion_refused(
-    depth: usize,
+    room: bool,
     active: &[ObjId],
     diag: &mut Diagnostics,
     id: Option<ObjId>,
 ) -> bool {
-    let note: &[u8] = if depth >= MAX_XOBJECT_DEPTH {
-        b"gs /SMask (mask group nesting past MAX_XOBJECT_DEPTH)"
+    let note: &[u8] = if !room {
+        b"gs /SMask (mask group nesting past the thread's stack)"
     } else if id.is_some_and(|id| active.contains(&id)) {
         b"gs /SMask (mask group sets its own mask - cycle)"
     } else {

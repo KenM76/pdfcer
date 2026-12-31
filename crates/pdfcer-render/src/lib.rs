@@ -234,6 +234,7 @@ pub mod profile;
 mod separation_preview;
 pub mod shading;
 mod simple_widths;
+mod stack_room;
 mod supersample;
 pub mod svg;
 mod svg_text;
@@ -301,6 +302,7 @@ pub use page_overprint::{PageOverprint, page_overprint};
 pub use pdfcer_separations::{MAX_SOFT_PROOF_PROFILE_BYTES, SoftProof, SoftProofError};
 pub use separation_preview::{PROCESS_INKS, SeparationPreview};
 pub use shading::{ColorRamp, Geometry, PaintRoute, Shading, ShadingDiagnostics, ShadingFunction};
+pub use stack_room::{ASSUMED_THREAD_STACK, declare_thread_stack, thread_stack};
 pub use tac::{TacMeter, TacRaster, total_area_coverage};
 pub use visual_compare::{
     INSERTED_PAGE_NOTE, PageMatch, PagePair, VisualCompareError, VisualCompareOptions,
@@ -2124,7 +2126,7 @@ mod tests {
     /// Build a chain of `depth` DISTINCT form XObjects, each invoking
     /// the next under the name `/X1`, with only the innermost one
     /// painting. Distinct objects mean the cycle guard never fires, so
-    /// the only thing that can stop the chain is the depth bound.
+    /// the only thing that can stop the chain is the stack-room guard.
     fn nested_form_chain(depth: usize) -> (Document, Page) {
         let mut extra: Vec<(u32, Vec<u8>)> = Vec::new();
         for i in 0..depth {
@@ -2179,21 +2181,112 @@ mod tests {
     }
 
     #[test]
-    fn deep_form_nesting_is_stopped_by_the_depth_guard() {
-        // Past the bound the chain is refused rather than followed —
-        // bounded memory, bounded time, and a counted diagnostic. A
-        // chain of DISTINCT forms, so only MAX_XOBJECT_DEPTH can stop
-        // it (the cycle set never fires).
-        let (doc, page) = nested_form_chain(interpret::MAX_XOBJECT_DEPTH + 3);
+    fn a_300_deep_form_chain_renders_on_a_declared_stack() {
+        // Annex C sets no nesting limit, so a finite chain of distinct
+        // forms renders as deep as the declared stack holds.
+        let out = std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(|| {
+                crate::declare_thread_stack(64 << 20);
+                let (doc, page) = nested_form_chain(300);
+                render_page(&doc, &page, 1.0).unwrap()
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(out.diagnostics.xobject_depth_overflows, 0);
+        assert_eq!(out.diagnostics.forms_rendered, 300);
+        assert!(ink_bbox(&out.pixmap).is_some());
+    }
+
+    /// `depth` distinct objects of `kind`: forms whose `/BBox` shrinks a
+    /// little each level, or full-cell tiling patterns, each painting the
+    /// next and the innermost a blue square.
+    fn shrinking_chain(depth: usize, patterns: bool) -> (Document, Page) {
+        let paint = |next: u32| {
+            if patterns {
+                let res = format!("/Resources << /Pattern << /P {next} 0 R >> >>");
+                (res, b"/Pattern cs /P scn 0 0 100 100 re f".to_vec())
+            } else {
+                let res = format!("/Resources << /XObject << /X1 {next} 0 R >> >>");
+                (res, b"/X1 Do".to_vec())
+            }
+        };
+        let mut extra: Vec<(u32, Vec<u8>)> = Vec::new();
+        for i in 0..depth {
+            let num = 5 + i as u32;
+            let (res, body) = if i + 1 == depth {
+                (
+                    "/Resources << >>".to_string(),
+                    b"0 0 1 rg 0 0 100 100 re f".to_vec(),
+                )
+            } else {
+                paint(num + 1)
+            };
+            let dict = if patterns {
+                format!(
+                    "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 \
+                     /BBox [0 0 100 100] /XStep 100 /YStep 100 {res}"
+                )
+            } else {
+                let e = 0.25 * (i + 1) as f32;
+                form_dict(&format!(
+                    "/BBox [{e} {e} {} {}] {res}",
+                    100.0 - e,
+                    100.0 - e
+                ))
+            };
+            extra.push((num, stream_object(&dict, &body)));
+        }
+        let (res, body) = paint(5);
+        doc_with_extra_objects(std::str::from_utf8(&body).unwrap(), &res, &extra)
+    }
+
+    fn render_with_memory(doc: &Document, page: &Page, memory: Option<u64>) -> RenderedPage {
+        let mut options = RenderOptions::default();
+        if let Some(m) = memory {
+            options.decode_limits = pdfcer_image_codec::peak::DecodeLimits::new(m);
+        }
+        render_page_with(doc, page, 1.0, &options).unwrap()
+    }
+
+    #[test]
+    fn nested_box_clips_are_bounded_by_the_memory_budget() {
+        // Each shrinking `/BBox` pins a 100 x 100 mask while its form runs.
+        let (doc, page) = shrinking_chain(20, false);
+        let out = render_with_memory(&doc, &page, None);
+        assert_eq!(out.diagnostics.xobject_depth_overflows, 0);
+        assert_eq!(pixel(&out.pixmap, 50, 50), (0, 0, 255));
+        let out = render_with_memory(&doc, &page, Some(5 * 100 * 100));
+        assert_eq!(out.diagnostics.xobject_depth_overflows, 1);
+        assert!(out.diagnostics.forms_rendered < 20);
+        assert_eq!(pixel(&out.pixmap, 50, 50), (255, 255, 255));
+    }
+
+    #[test]
+    fn a_25_deep_tiling_chain_renders_and_is_bounded_by_memory() {
+        // A finite chain of distinct patterns is not malformed; what each
+        // level costs is the rasters it holds.
+        let (doc, page) = shrinking_chain(25, true);
+        let out = render_with_memory(&doc, &page, None);
+        assert_eq!(out.diagnostics.color.patterns_unpainted, 0);
+        assert_eq!(pixel(&out.pixmap, 50, 50), (0, 0, 255));
+        let out = render_with_memory(&doc, &page, Some(1 << 20));
+        assert!(out.diagnostics.color.patterns_unpainted > 0);
+        assert_ne!(pixel(&out.pixmap, 50, 50), (0, 0, 255));
+    }
+
+    #[test]
+    fn form_nesting_past_the_thread_stack_is_refused_not_overflowed() {
+        // Distinct forms, so the cycle guard never fires: only the
+        // stack-room guard can stop the chain, and the test terminating
+        // on the default test thread is the assertion that matters.
+        let (doc, page) = nested_form_chain(20_000);
         let out = render_page(&doc, &page, 1.0).unwrap();
         assert_eq!(out.diagnostics.xobject_depth_overflows, 1);
-        assert_eq!(
-            out.diagnostics.forms_rendered,
-            interpret::MAX_XOBJECT_DEPTH,
-            "exactly MAX_XOBJECT_DEPTH forms should have run"
-        );
-        // The only form that paints sits past the guard, so the page is
-        // blank — and, crucially, the test terminated.
+        assert!(out.diagnostics.forms_rendered > 32);
+        assert!(out.diagnostics.forms_rendered < 20_000);
+        // The only form that paints sits past the guard.
         assert_eq!(ink_bbox(&out.pixmap), None);
     }
 

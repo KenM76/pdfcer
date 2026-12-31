@@ -119,12 +119,14 @@ pub(crate) const HARD_COVERAGE_NOTE: &[u8] =
 pub(crate) const REDUCED_COVERAGE_NOTE: &[u8] =
     b"ContentApproximated(painted area past COVERAGE_PER_CANVAS, drawn without anti-aliasing)";
 
-/// One render's running totals. Created once at each root entry point and
-/// borrowed by every nested interpreter.
+/// One render's running totals. Created once, as a local of each root entry
+/// point's frame (see [`Self::nesting_room`]), and borrowed by every nested
+/// interpreter.
 #[derive(Debug, Default)]
 pub(crate) struct PageBudget {
     nested_paints: Cell<usize>,
     held: Cell<usize>,
+    nested: Cell<u64>,
     coverage: Cell<u64>,
     mesh_cuts: Cell<usize>,
     mesh_coarse: Cell<usize>,
@@ -207,6 +209,29 @@ impl PageBudget {
             limits,
             ..Self::default()
         }
+    }
+
+    /// Whether the stack has room for another nested content stream. The
+    /// budget lives in the render's root frame, so its address is where the
+    /// render's stack began ([`crate::stack_room`]).
+    pub(crate) fn nesting_room(&self) -> bool {
+        let root = std::ptr::from_ref(self).addr();
+        crate::stack_room::has_room(crate::stack_room::stack_address().abs_diff(root))
+    }
+
+    /// Hold `bytes` of rasters a nested content stream pins while it runs,
+    /// against `memory` (the render's [`crate::RenderOptions::decode_limits`]
+    /// budget) for every nested stream open at once. `None`, holding
+    /// nothing, when they would pass it.
+    pub(crate) fn hold_nested(&self, bytes: u64, memory: u64) -> Option<NestedHold<'_>> {
+        let total = self.nested.get().saturating_add(bytes);
+        (total <= memory).then(|| {
+            self.nested.set(total);
+            NestedHold {
+                budget: self,
+                bytes,
+            }
+        })
     }
 
     fn coverage_limit(&self, canvas_pixels: u64) -> u64 {
@@ -330,9 +355,36 @@ impl Drop for Held<'_> {
     }
 }
 
+/// Raster bytes held for one nested content stream by
+/// [`PageBudget::hold_nested`]; released on drop.
+#[derive(Debug)]
+pub(crate) struct NestedHold<'a> {
+    budget: &'a PageBudget,
+    bytes: u64,
+}
+
+impl Drop for NestedHold<'_> {
+    fn drop(&mut self) {
+        let nested = &self.budget.nested;
+        nested.set(nested.get().saturating_sub(self.bytes));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_holds_are_bounded_by_memory_and_released_on_drop() {
+        let budget = PageBudget::default();
+        let first = budget.hold_nested(60, 100);
+        assert!(first.is_some());
+        assert!(budget.hold_nested(41, 100).is_none());
+        let second = budget.hold_nested(40, 100);
+        assert!(second.is_some());
+        drop((first, second));
+        assert!(budget.hold_nested(100, 100).is_some());
+    }
 
     #[test]
     fn shallow_paints_are_free_and_deep_ones_are_capped() {

@@ -15,8 +15,6 @@
 //! cell pixels distorts spacing by under one device pixel, which Table 75
 //! permits for types 1 and 3 and, as spacing variation, for type 2.
 
-use std::cell::Cell;
-
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Object};
 use pdfcer_model::view::DocumentView;
@@ -32,14 +30,6 @@ pub(crate) const MAX_CELL_PIXELS: u64 = 1 << 22;
 /// times larger than `XStep × YStep` (or a tiny step under a normal box)
 /// exceeds it and the pattern is refused rather than folded.
 pub(crate) const MAX_CELL_COPIES: u64 = 4096;
-
-/// Ceiling on the cell-raster pixels held by all open tiling patterns
-/// nested inside tiling patterns: six levels of two [`MAX_CELL_PIXELS`]
-/// rasters. Each level holds its rasters while its content runs, so this
-/// bounds memory where the shared XObject depth limit alone would not;
-/// small cells (below a device pixel, every level is one pixel) nest as
-/// deep as that depth limit.
-pub(crate) const MAX_NESTED_CELL_PIXELS: u64 = 12 * MAX_CELL_PIXELS;
 
 /// Table 75 `PaintType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -438,39 +428,6 @@ pub(crate) fn paint_tiled(
     true
 }
 
-thread_local! {
-    static NESTING: Cell<u64> = const { Cell::new(0) };
-}
-
-/// One level of tiling-pattern nesting on this thread, holding its cell
-/// pixels against [`MAX_NESTED_CELL_PIXELS`]; released on drop.
-pub(crate) struct NestGuard(u64);
-
-impl NestGuard {
-    /// `None` when `pixels` more would pass `cap` (by default
-    /// [`MAX_NESTED_CELL_PIXELS`]) with another pattern already open. The
-    /// outermost pattern always enters: its rasters are already bounded by
-    /// the cell-pixel cap.
-    pub(crate) fn enter(pixels: u64, cap: u64) -> Option<Self> {
-        NESTING.with(|n| {
-            let held = n.get();
-            let total = held.saturating_add(pixels);
-            if held > 0 && total > cap {
-                None
-            } else {
-                n.set(total);
-                Some(Self(pixels))
-            }
-        })
-    }
-}
-
-impl Drop for NestGuard {
-    fn drop(&mut self) {
-        NESTING.with(|n| n.set(n.get().saturating_sub(self.0)));
-    }
-}
-
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -559,26 +516,6 @@ mod tests {
             255,
             "the spilled pixel wraps to x = 0"
         );
-    }
-
-    #[test]
-    fn nesting_is_bounded_by_held_pixels_and_released() {
-        let big = 2 * MAX_CELL_PIXELS;
-        let guards: Vec<_> = (0..6)
-            .map(|_| NestGuard::enter(big, MAX_NESTED_CELL_PIXELS).unwrap())
-            .collect();
-        assert!(NestGuard::enter(big, MAX_NESTED_CELL_PIXELS).is_none());
-        assert!(
-            NestGuard::enter(1, MAX_NESTED_CELL_PIXELS).is_none(),
-            "the ceiling is spent"
-        );
-        drop(guards);
-        let small: Vec<_> = (0..64)
-            .map(|_| NestGuard::enter(2, MAX_NESTED_CELL_PIXELS).unwrap())
-            .collect();
-        assert_eq!(small.len(), 64, "one-pixel cells nest deep");
-        drop(small);
-        assert!(NestGuard::enter(big, MAX_NESTED_CELL_PIXELS).is_some());
     }
 
     #[test]

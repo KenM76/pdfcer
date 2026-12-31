@@ -785,16 +785,8 @@ mod exit;
 mod help_text;
 use help_text::*;
 
-/// Run the CLI on a 64 MB worker thread: clap's debug-build argument checks
-/// overflow the ~1 MB Windows main-thread stack for a command tree this size.
-/// If the thread cannot be spawned, run on the main thread instead.
+/// Run the CLI on a 64 MB worker thread ([`threads::on_big_stack`]).
 fn main() -> ExitCode {
     closed_stdout::install();
-    match std::thread::Builder::new()
-        .stack_size(64 * 1024 * 1024)
-        .spawn(run)
-    {
-        Ok(handle) => handle.join().unwrap_or(ExitCode::FAILURE),
-        Err(_) => run(),
-    }
+    threads::on_big_stack(run)
 }

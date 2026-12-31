@@ -58,7 +58,7 @@
 //! `/Resources`, restore state"* — i.e. this module calling itself.
 //! Three guards make that safe (ARCHITECTURE.md §10.1):
 //!
-//! 1. **[`MAX_XOBJECT_DEPTH`]** bounds nesting.
+//! 1. **The thread's stack** bounds nesting ([`crate::declare_thread_stack`]).
 //! 2. **A cycle set keyed on the XObject's object number**, not its
 //!    resource name — the same stream can be reached under different
 //!    names, so name-keyed tracking would miss `/A Do` → `/B Do` → the
@@ -138,6 +138,7 @@ mod image_decode;
 mod image_limit_notes;
 mod image_snap;
 mod implicit_bt;
+mod nesting;
 mod oc;
 mod repeat;
 mod shading_record;
@@ -178,35 +179,6 @@ use crate::image::{ImageError, ImageNotes, ImageOrigin};
 use crate::text::{LoadedFont, TextObject};
 use dash_coverage::paint_averaging_dash;
 use pdfcer_image_codec::sampling::{MagnifyFilter, MinifyFilter};
-
-/// Maximum nesting of `Do`-invoked form XObjects (pdfcer policy,
-/// ARCHITECTURE.md §10.1).
-///
-/// **There is no spec limit to inherit here.** Annex C (itself
-/// informative) lists no form-XObject nesting bound at all, and PDF/A
-/// §6.1.12 positively requires a reader *not* to impose Annex C's
-/// implementation limits — so this number is pure pdfcer policy and has
-/// to be justified on its own.
-///
-/// It is set from corpus measurement rather than intuition. Ordinary
-/// documents nest two or three deep (a page invokes a template, which
-/// invokes a logo, whose annotation appearance stream invokes a shared
-/// field appearance), which is what makes a small value *look* safe.
-/// But veraPDF's PDF/A-1b §6.1.12 implementation-limits suite contains
-/// `6-1-12-t08-pass-*.pdf`, a **conformant** file with a deliberate
-/// chain of **32** nested form XObjects — a reader that refuses it is
-/// wrong, in exactly the way the 8 KiB `MAX_TOKEN_LEN` guard was wrong
-/// against `6-1-12-t02-pass-k.pdf`. 64 is 2× the deepest conformant
-/// structure in the corpus.
-///
-/// This bound is a backstop, not the real defence: the attack it would
-/// have to stop is unbounded *recursion*, and that is caught by
-/// [`Interpreter::active`]'s cycle set at any depth. What this value
-/// actually bounds is the linear memory a legitimate-but-absurd chain
-/// can pin — one cloned [`GraphicsState`] (including its page-sized
-/// clip mask) per live level — and 64 keeps that comfortably below the
-/// 256 levels [`crate::gstate::MAX_Q_DEPTH`] already permits per level.
-pub const MAX_XOBJECT_DEPTH: usize = 64;
 
 /// The width, in device pixels, below which
 /// `RenderOptions::subpixel_culling` considers a form invisible.
@@ -1628,9 +1600,10 @@ pub struct Diagnostics {
     /// stroke the file already declared at the fixed width is not counted.
     /// `0` in every other mode.
     pub strokes_width_fixed: usize,
-    /// `Do` invocations refused because they would have exceeded
-    /// [`MAX_XOBJECT_DEPTH`] **or** re-entered a form already on the
-    /// stack (a cycle). Their content is missing from the raster.
+    /// Nested content streams (forms, Type 3 glyphs, soft masks, tiling
+    /// patterns) refused because the thread's stack had no room for them
+    /// ([`crate::declare_thread_stack`]) **or** because they re-entered one
+    /// already running (a cycle). Their content is missing from the raster.
     pub xobject_depth_overflows: usize,
     /// Nested content streams left out because the render's
     /// [`crate::page_budget::MAX_NESTED_PAINTS`] was spent, or because
@@ -2821,7 +2794,7 @@ fn run_nested(
 ///   page's `/F1`). `resources_fallback` is used *only* for the §7.8.3
 ///   case-3 legacy fallback when the appearance has no `/Resources` of
 ///   its own; pass the page's resources.
-/// - **the object-number cycle guard and [`MAX_XOBJECT_DEPTH`]**: a
+/// - **the object-number cycle guard and the stack-room guard**: a
 ///   self-referential or pathologically deep `/AP` is bounded exactly as
 ///   a page form is.
 /// - **the per-interpreter font cache** and the fresh-state / discard
@@ -3316,7 +3289,7 @@ struct Interpreter<'a> {
     /// the resource dictionary they came from (module docs).
     font_cache: font_select::FontCache,
     /// How many form XObjects deep this interpreter is (0 = the page's
-    /// own content stream). Bounded by [`MAX_XOBJECT_DEPTH`].
+    /// own content stream). Bounded by the thread's stack.
     depth: usize,
     /// Object numbers of the form XObjects currently executing, this
     /// one's callers included. Keyed on identity rather than resource
@@ -4386,10 +4359,10 @@ impl<'a> Interpreter<'a> {
         // each other (a glyph may `Do` a form; a form may show a Type 3
         // string), so two independent budgets would each stay under
         // their own limit while the real stack did not.
-        if self.depth >= MAX_XOBJECT_DEPTH {
+        if !self.budget.nesting_room() {
             self.diag.xobject_depth_overflows += 1;
             self.diag
-                .note(b"Type3(glyph procedure nested past MAX_XOBJECT_DEPTH)");
+                .note(b"Type3(glyph procedure nested past the thread's stack)");
             return;
         }
         if self.budget.paints_spent(self.depth + 1) {
@@ -7697,9 +7670,9 @@ impl<'a> Interpreter<'a> {
         oc_off: bool,
     ) {
         // --- recursion guards (module docs, ARCHITECTURE.md §10.1) ---
-        if self.depth >= MAX_XOBJECT_DEPTH {
+        if !self.budget.nesting_room() {
             self.diag.xobject_depth_overflows += 1;
-            self.diag.note(b"Do(form nesting past MAX_XOBJECT_DEPTH)");
+            self.diag.note(b"Do(form nesting past the thread's stack)");
             return;
         }
         if self.budget.paints_spent(self.depth + 1) {
@@ -7946,13 +7919,9 @@ impl<'a> Interpreter<'a> {
                     self.diag.forms_rendered += 1;
                     return;
                 };
-                // NOTE the ORDER: `group_mask` above has already replaced
-                // `inner.clip` with the pre-mask clip when this form is a
-                // transparency group, so the BBox intersects the
-                // MASK-FREE clip. Doing it the other way round would
-                // leave the mask inside the group's clip and the BBox
-                // outside it — the BBox is geometry and belongs with the
-                // geometric clip.
+                // `group_mask` above already replaced `inner.clip` with the
+                // pre-mask clip, so the BBox (geometry) intersects the
+                // MASK-FREE clip and the mask stays outside it.
 
                 clip_under_mask::intersect(
                     &mut inner,
@@ -7971,6 +7940,11 @@ impl<'a> Interpreter<'a> {
                 self.diag.note(b"Do(form without /BBox)");
             }
         }
+        let Ok(_box_mask) =
+            nesting::hold_box_mask(self, unboxed.as_ref(), inner.clip.as_ref(), canvas)
+        else {
+            return;
+        };
 
         // --- (d) paint, with the form's OWN resources ---
         // §7.8.3 case 2. A form that omits them is case 3 — obsolete

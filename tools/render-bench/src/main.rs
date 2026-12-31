@@ -37,9 +37,12 @@ fn main() {
     let args: Vec<String> = args.into_iter().filter(|a| a != "--sample").collect();
     let worker = std::thread::Builder::new()
         .stack_size(256 << 20)
-        .spawn(move || match args.split_first() {
-            Some((flag, rest)) if flag == "--replay" => replay::run(rest),
-            _ => run(&args, sample),
+        .spawn(move || {
+            pdfcer_render::declare_thread_stack(256 << 20);
+            match args.split_first() {
+                Some((flag, rest)) if flag == "--replay" => replay::run(rest),
+                _ => run(&args, sample),
+            }
         })
         .expect("spawn");
     worker.join().expect("render thread panicked");

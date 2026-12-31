@@ -492,20 +492,18 @@ fn a_glyph_procedure_falls_back_to_the_pages_resources() {
 /// reader that refused Type 3 outright, or that bailed at the first
 /// nesting, also terminates.
 ///
-/// 64 is [`pdfcer_render::interpret::MAX_XOBJECT_DEPTH`], shared with
-/// form XObjects on purpose: the two nest through each other (a glyph
-/// may `Do` a form; a form may show a Type 3 string), so two independent
-/// budgets would each stay under their own limit while the real stack
-/// did not.
+/// The bound is the thread's stack ([`pdfcer_render::declare_thread_stack`]),
+/// shared with form XObjects on purpose: the two nest through each other (a
+/// glyph may `Do` a form; a form may show a Type 3 string), so two
+/// independent budgets would each stay under their own limit while the real
+/// stack did not.
 #[test]
 fn a_self_recursive_glyph_is_bounded_and_still_draws() {
     let p = render("self_recursive.pdf");
-    assert_eq!(
-        p.diagnostics.type3_glyph_procs_run,
-        pdfcer_render::interpret::MAX_XOBJECT_DEPTH,
-        "one shown character must expand to exactly the depth limit's worth of \
-         procedures - fewer means it stopped early, more means the guard is \
-         not the one form XObjects use"
+    assert!(
+        p.diagnostics.type3_glyph_procs_run > 1,
+        "one shown character must expand through nested procedures before \
+         the stack guard stops it"
     );
     assert!(
         p.diagnostics.xobject_depth_overflows > 0,

@@ -50,7 +50,10 @@ fn main() -> ExitCode {
     // Windows (1 MB) is far smaller than the renderer's guards assume.
     let worker = std::thread::Builder::new()
         .stack_size(256 << 20)
-        .spawn(run)
+        .spawn(|| {
+            pdfcer_render::declare_thread_stack(256 << 20);
+            run()
+        })
         .expect("spawn render thread");
     worker.join().unwrap_or(ExitCode::from(3))
 }

@@ -337,7 +337,21 @@ fn nesting_stops_where_the_members_would_stop_being_editable() {
         matches!(err, EditError::Group(GroupError::TooDeep { limit }) if limit == depth),
         "{err:?} at depth {depth}"
     );
-    assert_same(&before, &pixels(&s), "nested to the limit");
+    // Each nesting level takes stack; a debug build's frames need more
+    // than the default 2 MiB test thread for 64 levels (see
+    // `pdfcer_render::declare_thread_stack`).
+    let after = std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(16 << 20)
+            .spawn_scoped(scope, || {
+                pdfcer_render::declare_thread_stack(16 << 20);
+                pixels(&s)
+            })
+            .expect("spawns")
+            .join()
+            .expect("renders")
+    });
+    assert_same(&before, &after, "nested to the limit");
 }
 
 #[test]
