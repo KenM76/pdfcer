@@ -435,3 +435,63 @@ fn the_tile_cell_cap_is_the_operators() {
         "a 2x2 cell is coarser"
     );
 }
+
+/// The off switch leaves the depth and cycle guards on: a form that draws
+/// itself, a chain of forms deeper than the native stack allows, a type 4
+/// program nested past its limit and an unbounded `q` run all render
+/// under `RenderLimits::off()` without overflowing the stack.
+#[test]
+fn off_leaves_the_depth_and_cycle_guards_on() {
+    let looped = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+         /Resources << /XObject << /Fm0 5 0 R >> >>",
+        "0 0 1 rg 0 0 10 10 re f /Fm0 Do",
+    );
+    let r = render(
+        page("<< /XObject << /Fm0 5 0 R >> >>", "/Fm0 Do", &[(5, looped)]),
+        RenderLimits::off(),
+    );
+    assert!(inked(&r) > 0, "the first paint is drawn");
+
+    let depth = 5000;
+    let mut chain: Vec<(u32, String)> = (0..depth)
+        .map(|i| {
+            let n = 5 + i;
+            (
+                n,
+                stream(
+                    &format!(
+                        "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+                         /Resources << /XObject << /Fm {} 0 R >> >>",
+                        n + 1
+                    ),
+                    "/Fm Do",
+                ),
+            )
+        })
+        .collect();
+    chain.push((
+        5 + depth,
+        stream("/Type /XObject /Subtype /Form /BBox [0 0 100 100]", ""),
+    ));
+    let _ = render(
+        page("<< /XObject << /Fm 5 0 R >> >>", "/Fm Do", &chain),
+        RenderLimits::off(),
+    );
+
+    let nested = format!(
+        "{{ pop pop {}0.5{} }}",
+        "true { ".repeat(200),
+        " } if".repeat(200)
+    );
+    let _ = render(type1_running(&nested), RenderLimits::off());
+
+    let _ = render(
+        page(
+            "<< >>",
+            &format!("{}0 0 1 rg 0 0 9 9 re f", "q ".repeat(100_000)),
+            &[],
+        ),
+        RenderLimits::off(),
+    );
+}
