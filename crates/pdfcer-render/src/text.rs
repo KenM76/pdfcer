@@ -903,7 +903,6 @@ fn load_composite(
         embedded_cid_to_gid(doc, descendant, &program, map)
     } else {
         crate::cid_substitute::cid_to_gid(doc, font_dict, &cmap, &program, collection)
-            .or_else(|| supplied_identity(doc, descendant, source, substitute.is_some()))
             .ok_or(UnsupportedFont::CompositeNotEmbedded)?
     };
 
@@ -933,25 +932,6 @@ fn load_composite(
             cid_map_out_of_place,
         })),
     })
-}
-
-/// CIDs as glyph indices for a `CIDFontType2` the file does not embed
-/// when the shell supplied a face under its name and nothing else maps
-/// it: the CIDs index the producer's program (§9.7.4.2, `/CIDToGIDMap`
-/// absent or `/Identity`), and the supplied face stands in for it.
-fn supplied_identity(
-    doc: &DocumentView<'_>,
-    descendant: &Dict,
-    source: GlyphSource,
-    collection_face: bool,
-) -> Option<CidToGid> {
-    let type2 = name_of(doc, descendant, b"Subtype").as_deref() == Some("CIDFontType2");
-    let identity = match descendant.get(b"CIDToGIDMap").map(|o| doc.resolve(o)) {
-        None => true,
-        Some(o) => o.as_name().is_some_and(|n| n.as_bytes() == b"Identity"),
-    };
-    (source == GlyphSource::Supplied && !collection_face && type2 && identity)
-        .then_some(CidToGid::Identity)
 }
 
 /// How an embedded CIDFont's CIDs select glyphs (§9.7.4.2): `map` (an

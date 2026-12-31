@@ -19,7 +19,6 @@ mod cid_cmap_vertical;
 mod cid_map_on_type0;
 mod cid_subset_augment;
 mod cid_subset_extend;
-mod cid_supplied_identity;
 mod cidfont_nocmap_render;
 mod clip_survives_smask_reset;
 mod cmyk_intent;
