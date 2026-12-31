@@ -284,20 +284,27 @@ impl TileJob<'_> {
     }
 
     /// Run the pattern's content stream into its `/BBox` raster and fold
-    /// that into one period cell (§8.7.3.1, PM5).
+    /// that into one period cell (§8.7.3.1, PM5), at the fine plan's
+    /// resolution and then box-filtered when the plan has one.
     fn cell(&self, it: &mut Interpreter<'_>, plan: &CellPlan) -> Option<Pixmap> {
         let Some(_nest) = NestGuard::enter(plan.pixels()) else {
             it.tiling_refused(self.name, "tiling patterns nested past the ceiling");
             return None;
         };
-        let Some(mut raster) = Pixmap::new(plan.bbox_px.0, plan.bbox_px.1) else {
+        let draw = plan.fine.as_deref().unwrap_or(plan);
+        let Some(mut raster) = Pixmap::new(draw.bbox_px.0, draw.bbox_px.1) else {
             it.tiling_refused(self.name, "cell raster could not be allocated");
             return None;
         };
-        let ctm = Mat64::from_f32(plan.bbox_ctm);
-        self.run(it, ctm, None, &mut raster)
-            .then(|| tiling::fold_cell(&raster, plan))
-            .flatten()
+        let ctm = Mat64::from_f32(draw.bbox_ctm);
+        let folded = self
+            .run(it, ctm, None, &mut raster)
+            .then(|| tiling::fold_cell(&raster, draw))
+            .flatten()?;
+        if plan.fine.is_none() {
+            return Some(folded);
+        }
+        tiling::downsample(&folded, plan.cell.0, plan.cell.1)
     }
 
     /// Draw the `/BBox` copies at `offsets` straight into a raster over
@@ -345,6 +352,7 @@ impl TileJob<'_> {
             bbox_ctm: Transform::identity(),
             shader,
             reduced: false,
+            fine: None,
         };
         Some((raster, plan))
     }

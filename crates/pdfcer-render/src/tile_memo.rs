@@ -41,7 +41,8 @@ impl TileKey {
         colour: Option<Rgb>,
         subtractive: bool,
     ) -> Self {
-        let t = plan.bbox_ctm;
+        // The content runs at the fine plan's transform when there is one.
+        let t = plan.fine.as_deref().map_or(plan.bbox_ctm, |f| f.bbox_ctm);
         Self {
             pattern,
             resources: resources as usize,

@@ -328,3 +328,22 @@ fn a_pattern_zoomed_1e20_times_paints_its_visible_tile() {
     assert_eq!(at(&r, 150, 100), (0, 0, 255), "right of it");
     assert_eq!(r.diagnostics.color.patterns_unpainted, 0);
 }
+
+/// §8.4.3.2 floors a hairline at one device pixel, but a cell smaller than
+/// that floor must not become solid ink: the cell is drawn finer and
+/// averaged down, so a 0.01 pt line in a 1 pt cell stays a faint tint.
+#[test]
+fn a_hairline_in_a_sub_pixel_cell_is_a_faint_tint() {
+    let dict = "/PaintType 1 /TilingType 1 /BBox [0 0 1 1] /XStep 1 /YStep 1 /Resources << >>";
+    let cell = "0 0 0 RG 0.01 w 0 0.5 m 1 0.5 l S";
+    let r = render(page(dict, cell, FILL_PAGE));
+    let mut sum = 0u32;
+    for y in 50..150 {
+        for x in 50..150 {
+            sum += u32::from(at(&r, x, y).0);
+        }
+    }
+    let mean = sum / 10_000;
+    assert!((200..=245).contains(&mean), "mean grey {mean}");
+    assert_eq!(r.diagnostics.color.tiling_patterns_painted, 1);
+}

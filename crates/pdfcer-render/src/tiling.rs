@@ -138,19 +138,55 @@ pub(crate) struct CellPlan {
     pub shader: Transform,
     /// Whether the resolution was reduced to fit [`MAX_CELL_PIXELS`].
     pub reduced: bool,
+    /// For a cell under [`MIN_CELL_PIXELS`]: the plan the content is drawn
+    /// and folded at before [`downsample`] brings it to `cell`.
+    pub fine: Option<Box<CellPlan>>,
 }
 
 impl CellPlan {
-    /// Pixels of the two rasters the cell is built in.
+    /// Pixels of the rasters the cell is built in, the fine plan's included.
     pub(crate) fn pixels(&self) -> u64 {
         u64::from(self.cell.0) * u64::from(self.cell.1)
             + u64::from(self.bbox_px.0) * u64::from(self.bbox_px.1)
+            + self.fine.as_ref().map_or(0, |f| f.pixels())
     }
 }
 
+/// A period cell covering fewer device pixels than this is drawn at
+/// [`FINE_CELL_SIDE`] pixels on its shorter side and box-filtered down.
+/// Drawn at device size, its content is point-sampled into one or two
+/// pixels, and a stroke widened to the thinnest-line floor (§8.4.3.2) fills
+/// the whole period, so a sub-pixel texture paints as its stroke colour.
+pub(crate) const MIN_CELL_PIXELS: f32 = 16.0;
+
+/// Shorter side, in raster pixels, a cell under [`MIN_CELL_PIXELS`] is
+/// drawn at.
+pub(crate) const FINE_CELL_SIDE: f32 = 8.0;
+
 /// Plan the cell for `pattern` painted through `to_device`
-/// (`base CTM × /Matrix`, §8.7.2).
+/// (`base CTM × /Matrix`, §8.7.2). A cell under [`MIN_CELL_PIXELS`] carries
+/// a [`CellPlan::fine`] plan at [`FINE_CELL_SIDE`].
 pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<CellPlan, PlanRefusal> {
+    let mut plan = plan_at(pattern, to_device)?;
+    let (cw, ch) = period_px(pattern, to_device);
+    if !plan.reduced && cw * ch < MIN_CELL_PIXELS {
+        let m = FINE_CELL_SIDE / cw.min(ch);
+        if m.is_finite() && m > 1.0 {
+            let fine = plan_at(pattern, to_device.post_scale(m, m))?;
+            plan.fine = Some(Box::new(fine));
+        }
+    }
+    Ok(plan)
+}
+
+/// One period's device size along each pattern axis, in fractional pixels.
+fn period_px(pattern: &TilingPattern, t: Transform) -> (f32, f32) {
+    let (xs, ys) = pattern.step;
+    (xs * t.sx.hypot(t.ky), ys * t.kx.hypot(t.sy))
+}
+
+/// [`plan`] without the fine plan.
+fn plan_at(pattern: &TilingPattern, to_device: Transform) -> Result<CellPlan, PlanRefusal> {
     let [x0, y0, x1, y1] = pattern.bbox;
     let (xs, ys) = pattern.step;
     // Device length of one pattern unit along each pattern axis.
@@ -198,7 +234,37 @@ pub(crate) fn plan(pattern: &TilingPattern, to_device: Transform) -> Result<Cell
         bbox_ctm: Transform::from_row(rx, 0.0, 0.0, ry, -x0 * rx, -y0 * ry),
         shader: Transform::from_row(1.0 / rx, 0.0, 0.0, 1.0 / ry, x0, y0).post_concat(to_device),
         reduced,
+        fine: None,
     })
+}
+
+/// Box-filter `src` down to `w × h`: each destination pixel is the mean of
+/// the premultiplied source pixels whose centres fall in it.
+pub(crate) fn downsample(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
+    let mut out = Pixmap::new(w, h)?;
+    let (sw, sh) = (src.width() as usize, src.height() as usize);
+    let (w, h) = (w as usize, h as usize);
+    let mut sums = vec![[0u32; 5]; w * h];
+    for (i, p) in src.pixels().iter().enumerate() {
+        let (x, y) = (i % sw, i / sw);
+        let cell = &mut sums[(y * h / sh) * w + x * w / sw];
+        for (acc, v) in cell
+            .iter_mut()
+            .zip([p.red(), p.green(), p.blue(), p.alpha()])
+        {
+            *acc += u32::from(v);
+        }
+        cell[4] += 1;
+    }
+    for (d, s) in out.pixels_mut().iter_mut().zip(&sums) {
+        let n = s[4].max(1);
+        #[allow(clippy::cast_possible_truncation)] // a mean of u8 values
+        let avg = |v: u32| ((v + n / 2) / n) as u8;
+        let a = avg(s[3]);
+        let c = |v: u32| avg(v).min(a);
+        *d = tiny_skia::PremultipliedColorU8::from_rgba(c(s[0]), c(s[1]), c(s[2]), a)?;
+    }
+    Some(out)
 }
 
 /// Most `/BBox` copies [`tiles_over`] lists for one paint.
@@ -484,5 +550,34 @@ mod tests {
         assert_eq!(small.len(), 64, "one-pixel cells nest deep");
         drop(small);
         assert!(NestGuard::enter(big).is_some());
+    }
+
+    #[test]
+    fn a_cell_under_the_minimum_is_planned_finer() {
+        let p = plan(
+            &pat([0.0, 0.0, 1.0, 1.0], (1.0, 1.0)),
+            Transform::from_scale(2.0, 2.0),
+        )
+        .unwrap();
+        assert_eq!(p.cell, (2, 2));
+        let fine = p.fine.as_deref().expect("a 4 px cell is drawn finer");
+        assert_eq!(fine.cell, (8, 8));
+        assert!(fine.fine.is_none());
+        let big = plan(
+            &pat([0.0, 0.0, 5.0, 5.0], (10.0, 20.0)),
+            Transform::identity(),
+        )
+        .unwrap();
+        assert!(big.fine.is_none());
+    }
+
+    #[test]
+    fn downsample_averages_each_block() {
+        let mut src = Pixmap::new(2, 2).unwrap();
+        src.fill(tiny_skia::Color::WHITE);
+        src.pixels_mut()[0] = tiny_skia::PremultipliedColorU8::from_rgba(0, 0, 0, 255).unwrap();
+        let out = downsample(&src, 1, 1).unwrap();
+        let p = out.pixels()[0];
+        assert_eq!((p.red(), p.alpha()), (191, 255));
     }
 }
