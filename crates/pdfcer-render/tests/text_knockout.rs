@@ -31,7 +31,10 @@ fn build(objects: &[&str]) -> Vec<u8> {
 }
 
 fn stream(content: &str) -> String {
-    format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len())
+    format!(
+        "<< /Length {} >>\nstream\n{content}\nendstream",
+        content.len()
+    )
 }
 
 /// Red channel at the overlap (x 35) and at a single glyph (x 25), on a
@@ -65,7 +68,10 @@ const TWO_GLYPHS: &str = "/G1 gs 0 g BT /F1 1000 Tf 10 10 Td (AA) Tj ET";
 fn overlapping_translucent_glyphs_knock_out_by_default() {
     let (overlap, single) = overlap_and_single(TWO_GLYPHS, "<< /ca 0.5 >>", "<< >>");
     assert!((120..=135).contains(&single), "single glyph {single}");
-    assert_eq!(overlap, single, "the later glyph must replace the earlier one");
+    assert_eq!(
+        overlap, single,
+        "the later glyph must replace the earlier one"
+    );
 }
 
 #[test]

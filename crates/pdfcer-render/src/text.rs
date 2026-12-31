@@ -1303,7 +1303,6 @@ fn resolve_gids(
     let builtin_first =
         flags & FLAG_SYMBOLIC != 0 && embedded && matches!(program, FontProgram::Sfnt(_));
 
-    let num_glyphs = program.num_glyphs();
     let mut out = [None; 256];
     for (code, slot) in out.iter_mut().enumerate() {
         let code8 = u8::try_from(code).unwrap_or(0);
@@ -1331,10 +1330,10 @@ fn resolve_gids(
             })
             .or_else(|| program.glyph_for_builtin_code(code8))
             // §9.6.6.4's closing "MAY supply a mapping" (see the method).
-            .or_else(|| builtin_first.then(|| program.glyph_for_code_in_unicode_cmap(code8)).flatten())
+            .or_else(|| builtin_first.then(|| program.glyph_for_code_in_unicode_cmap(code8))?)
             // GID 0 IS `.notdef` — treat "resolved to notdef" the same
             // as "did not resolve" so the diagnostic is honest.
-            .filter(|&g| g != 0 && g < num_glyphs);
+            .filter(|&g| g != 0 && g < program.num_glyphs());
         *slot = gid;
     }
     out

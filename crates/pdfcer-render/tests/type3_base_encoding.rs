@@ -29,7 +29,10 @@ fn build(objects: &[&str]) -> Vec<u8> {
 }
 
 fn stream(content: &str) -> String {
-    format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len())
+    format!(
+        "<< /Length {} >>\nstream\n{content}\nendstream",
+        content.len()
+    )
 }
 
 /// Dark pixels on a 50 x 50 page showing code 65 (`A` in WinAnsi) with a
@@ -51,7 +54,11 @@ fn ink(encoding: &str) -> usize {
     let doc = Document::from_bytes(bytes).expect("fixture parses");
     let p = page_tree::pages(&doc).expect("page tree").remove(0);
     let r = render_page_with(&doc, &p, 1.0, &RenderOptions::default()).expect("render");
-    r.pixmap.pixels().iter().filter(|px| px.demultiply().red() < 128).count()
+    r.pixmap
+        .pixels()
+        .iter()
+        .filter(|px| px.demultiply().red() < 128)
+        .count()
 }
 
 #[test]

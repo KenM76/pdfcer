@@ -30,7 +30,10 @@ pub(super) fn opens_text(op: &Operation<'_>, window: &ContentStream) -> bool {
 
 /// The operations after a `BT`, up to and including its `ET` (or the end of
 /// the window).
-pub(super) fn body<'w>(ops: &mut impl Iterator<Item = Operation<'w>>, window: &'w ContentStream) -> Vec<Operation<'w>> {
+pub(super) fn body<'w>(
+    ops: &mut impl Iterator<Item = Operation<'w>>,
+    window: &'w ContentStream,
+) -> Vec<Operation<'w>> {
     let mut out = Vec::new();
     for op in ops.by_ref() {
         let end = op.operator_name(&window.buf) == Some(b"ET");

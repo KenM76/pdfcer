@@ -28,7 +28,10 @@ fn build(objects: &[&str]) -> Vec<u8> {
 }
 
 fn stream(content: &str) -> String {
-    format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len())
+    format!(
+        "<< /Length {} >>\nstream\n{content}\nendstream",
+        content.len()
+    )
 }
 
 /// Dark pixels on a 100 x 100 page showing CID 1 (the face's `A`) at
@@ -53,13 +56,22 @@ fn ink(options: &RenderOptions, cid_to_gid: &str) -> usize {
     let doc = Document::from_bytes(bytes).expect("fixture parses");
     let p = page_tree::pages(&doc).expect("page tree").remove(0);
     let r = render_page_with(&doc, &p, 1.0, options).expect("render");
-    r.pixmap.pixels().iter().filter(|px| px.demultiply().red() < 128).count()
+    r.pixmap
+        .pixels()
+        .iter()
+        .filter(|px| px.demultiply().red() < 128)
+        .count()
 }
 
 fn supplied() -> RenderOptions {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/synthetic/text/augment/face.ttf");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/synthetic/text/augment/face.ttf"
+    );
     let mut options = RenderOptions::default();
-    options.fonts.insert_named("Synth", FontData::new(std::fs::read(path).expect("face")));
+    options
+        .fonts
+        .insert_named("Synth", FontData::new(std::fs::read(path).expect("face")));
     options
 }
 

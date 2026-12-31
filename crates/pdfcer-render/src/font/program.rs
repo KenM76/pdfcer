@@ -443,7 +443,9 @@ impl<'a> FontProgram<'a> {
     #[must_use]
     pub fn glyph_for_code_in_unicode_cmap(&self, code: u8) -> Option<u32> {
         let Self::Sfnt(font) = self else { return None };
-        if cmap_subtable(font, CMAP_MS_SYMBOL).is_some() || cmap_subtable(font, CMAP_MAC_ROMAN).is_some() {
+        if cmap_subtable(font, CMAP_MS_SYMBOL).is_some()
+            || cmap_subtable(font, CMAP_MAC_ROMAN).is_some()
+        {
             return None;
         }
         let sub = cmap_subtable(font, CMAP_MS_UNICODE)?;

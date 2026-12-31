@@ -368,9 +368,13 @@ fn load_encoding(doc: &DocumentView<'_>, dict: &Dict) -> Vec<Option<Name>> {
         return table;
     };
     let base = enc.get(b"BaseEncoding").map(|o| doc.resolve(o));
-    if let Some(base) = base.and_then(Object::as_name).and_then(|n| crate::text::predefined_encoding(n.as_bytes())) {
+    if let Some(base) = base
+        .and_then(Object::as_name)
+        .and_then(|n| crate::text::predefined_encoding(n.as_bytes()))
+    {
         for (code, slot) in (0..=u8::MAX).zip(table.iter_mut()) {
-            *slot = crate::font::coredata::encoding_glyph_name(base, code).map(|g| Name::from(g.as_bytes()));
+            *slot = crate::font::coredata::encoding_glyph_name(base, code)
+                .map(|g| Name::from(g.as_bytes()));
         }
     }
     let Some(diffs) = enc
