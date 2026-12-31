@@ -32,6 +32,7 @@ fn snap_span(lo: f32, hi: f32) -> (f32, f32) {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)] // Tests fail loudly by design.
 mod tests {
     use super::*;
 
@@ -42,7 +43,7 @@ mod tests {
 
     #[test]
     fn edges_round_to_the_nearest_pixel_boundary() {
-        let r = device_rect(Transform::from_row(10.4, 0.0, 0.0, -3.0, 2.3, 50.6)).unwrap();
+        let r = device_rect(Transform::from_row(10.4, 0.0, 0.0, -3.0, 2.3, 50.6)).expect("upright");
         let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
         assert!(near(r.left(), 2.0) && near(r.right(), 13.0), "{r:?}");
         assert!(near(r.top(), 48.0) && near(r.bottom(), 51.0), "{r:?}");
@@ -50,7 +51,7 @@ mod tests {
 
     #[test]
     fn a_sub_pixel_axis_covers_the_pixel_its_centre_is_in() {
-        let r = device_rect(Transform::from_row(20.0, 0.0, 0.0, 0.05, 0.0, 7.3)).unwrap();
+        let r = device_rect(Transform::from_row(20.0, 0.0, 0.0, 0.05, 0.0, 7.3)).expect("upright");
         assert!(
             (r.top() - 7.0).abs() < 1e-3 && (r.bottom() - 8.0).abs() < 1e-3,
             "{r:?}"
@@ -64,7 +65,8 @@ mod tests {
 
     #[test]
     fn a_quarter_turn_snaps_too() {
-        let r = device_rect(Transform::from_row(0.0, 2.6, 4.2, 0.0, 1.0, 1.0)).unwrap();
+        let r =
+            device_rect(Transform::from_row(0.0, 2.6, 4.2, 0.0, 1.0, 1.0)).expect("quarter turn");
         let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
         assert!(near(r.left(), 1.0) && near(r.right(), 5.0), "{r:?}");
         assert!(near(r.top(), 1.0) && near(r.bottom(), 4.0), "{r:?}");
