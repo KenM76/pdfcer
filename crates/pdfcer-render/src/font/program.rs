@@ -267,11 +267,12 @@ impl<'a> FontProgram<'a> {
         }
     }
 
-    /// Whether the bare-CFF program is CID-keyed (drives the
-    /// CIDFontType0 CID→GID mapping, §9.7.4.2).
+    /// Whether the program's CFF is CID-keyed, bare or as the `CFF ` table
+    /// of an OpenType font (drives the CIDFontType0 CID→GID mapping,
+    /// §9.7.4.2; §9.9 Table 126 `/OpenType`).
     #[must_use]
     pub fn is_cid_cff(&self) -> bool {
-        matches!(self, Self::Cff(cff) if cff.is_cid())
+        self.cid_keyed_cff().is_some()
     }
 
     /// For a CID-keyed CFF: map a CID to a glyph id via the charset
@@ -279,18 +280,28 @@ impl<'a> FontProgram<'a> {
     /// not CID-keyed.
     #[must_use]
     pub fn cff_cid_to_gid(&self, cid: u16) -> u32 {
-        if let Self::Cff(cff) = self
-            && cff.is_cid()
-        {
-            let gid = match cff.charset() {
-                Some(charset) => charset_glyph(&charset, ps::string::Sid::new(cid)),
-                // read-fonts reads a missing `charset` as ISOAdobe, so None is
-                // a charset that cannot be read: fall back to glyph i as CID i.
-                None => Some(u32::from(cid)),
-            };
-            return gid.filter(|&g| g < cff.num_glyphs()).unwrap_or(0);
-        }
-        u32::from(cid)
+        let Some(cff) = self.cid_keyed_cff() else {
+            return u32::from(cid);
+        };
+        let gid = match cff.charset() {
+            Some(charset) => charset_glyph(&charset, ps::string::Sid::new(cid)),
+            // read-fonts reads a missing `charset` as ISOAdobe, so None is
+            // a charset that cannot be read: fall back to glyph i as CID i.
+            None => Some(u32::from(cid)),
+        };
+        gid.filter(|&g| g < cff.num_glyphs()).unwrap_or(0)
+    }
+
+    fn cid_keyed_cff(&self) -> Option<ps::cff::CffFontRef<'a>> {
+        let cff = match self {
+            Self::Cff(cff) => cff.clone(),
+            Self::Sfnt(font) => {
+                let table = font.table_data(skrifa::Tag::new(b"CFF "))?;
+                ps::cff::CffFontRef::new_cff(table.as_bytes(), 0, None).ok()?
+            }
+            Self::Type1(_) => return None,
+        };
+        cff.is_cid().then_some(cff)
     }
 
     /// Number of glyphs in the program — the bound every GID coming

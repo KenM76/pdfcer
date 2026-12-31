@@ -66,3 +66,11 @@ fn assert_low_only(name: &str) {
 fn an_afii_glyph_name_reaches_a_truetype_through_its_unicode_cmap() {
     assert_low_only("afii-names.pdf");
 }
+
+/// A CIDFontType0 whose `/FontFile3 /OpenType` holds a CID-keyed `CFF `
+/// table maps CIDs through that table's charset (ISO 32000-1 §9.7.4.2),
+/// exactly as a bare `/CIDFontType0C` does; CID 300 is glyph 1 here.
+#[test]
+fn an_opentype_wrapped_cid_cff_maps_cids_through_its_charset() {
+    assert_low_only("otf-cid-charset.pdf");
+}
