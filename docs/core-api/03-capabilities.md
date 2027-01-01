@@ -5439,8 +5439,8 @@ pixels, one interpretation per tile, counted in `Diagnostics::supersample_tiles`
 (0 = one pass). Only an output raster past `MAX_PIXMAP_EDGE` is refused. `pixel_factor()` returns 1 or 4. It is a raster setting
 only; no export writes it. Detail: `docs/edge-antialiasing.md`.
 
-`glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Fast` (the default),
-`Area` or `Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
+`glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Area` (the default),
+`Fast` or `Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
 linear transform, edge mode and quarter-pixel position, and stamps that
 coverage mask for every repeat: a glyph can sit up to 1/8 px from where
 `Exact` puts it and edge pixels can differ by a few levels; widths, layout

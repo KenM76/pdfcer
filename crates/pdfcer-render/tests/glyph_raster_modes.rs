@@ -102,9 +102,9 @@ fn falls_back(content: &str, group: &str, scale: f32) {
 }
 
 #[test]
-fn the_default_is_fast() {
-    assert_eq!(RenderOptions::default().glyph_raster, GlyphRaster::Fast);
-    assert_eq!(GlyphRaster::default(), GlyphRaster::Fast);
+fn the_default_is_area() {
+    assert_eq!(RenderOptions::default().glyph_raster, GlyphRaster::Area);
+    assert_eq!(GlyphRaster::default(), GlyphRaster::Area);
 }
 
 #[test]

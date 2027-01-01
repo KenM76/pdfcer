@@ -286,7 +286,7 @@ pub(crate) fn floored_stroke_width(
 /// ```
 /// use pdfcer_render::{GlyphRaster, RenderOptions};
 ///
-/// assert_eq!(RenderOptions::default().glyph_raster, GlyphRaster::Fast);
+/// assert_eq!(RenderOptions::default().glyph_raster, GlyphRaster::Area);
 /// let exact = RenderOptions::default().with_glyph_raster(GlyphRaster::Exact);
 /// assert_eq!(exact.glyph_raster, GlyphRaster::Exact);
 /// ```
@@ -294,9 +294,9 @@ pub(crate) fn floored_stroke_width(
 #[non_exhaustive]
 pub enum GlyphRaster {
     /// Composite each repeat of a glyph from a cached coverage mask, at a
-    /// quarter-pixel position. The default: text pages render markedly
-    /// faster, at a sub-pixel cost on edge pixels.
-    #[default]
+    /// quarter-pixel position, each mask drawn by `tiny-skia`'s fill: text
+    /// pages render markedly faster than [`Self::Exact`], at a sub-pixel
+    /// cost on edge pixels.
     Fast,
     /// Fill every glyph's outline where it falls. Byte-identical to the
     /// renderer without a mask cache; for pixel comparisons and reference
@@ -309,5 +309,7 @@ pub enum GlyphRaster {
     /// from `Fast` (about 10 of 255 levels on average) and nothing else
     /// does. Hard-edged text ([`EdgeAntialiasing::Off`] and
     /// [`EdgeAntialiasing::Supersampled`]) uses the same masks as `Fast`.
+    /// The default: a new mask costs about a third of `Fast`'s.
+    #[default]
     Area,
 }

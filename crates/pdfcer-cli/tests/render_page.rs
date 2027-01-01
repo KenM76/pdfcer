@@ -733,8 +733,8 @@ fn glyph_raster_chooses_the_mask_rasteriser() {
         assert_eq!(code(&default), 0);
         assert_eq!(
             std::fs::read(png).unwrap(),
-            seen[0].0,
-            "{verb}: fast is the default"
+            seen[1].0,
+            "{verb}: area is the default"
         );
     }
     let both = run(&[

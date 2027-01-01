@@ -29,10 +29,10 @@ pub(crate) enum ImageEdgesArg {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
 pub(crate) enum GlyphRasterArg {
     /// Each distinct character is drawn once and then stamped.
-    #[default]
     Fast,
     /// Stamped as under fast, each character drawn by pdfcer's own
     /// exact-area rasteriser.
+    #[default]
     Area,
     /// Every character is filled from its outline at its exact position.
     Exact,
@@ -89,7 +89,7 @@ pub(crate) struct RasterFlags {
     pub(crate) exact_glyphs: bool,
     /// How the shapes of characters are turned into pixels.
     ///
-    /// `fast` (the default) and `area` both draw each distinct character
+    /// `area` (the default) and `fast` both draw each distinct character
     /// once per size, angle and quarter-pixel position and then stamp it;
     /// they differ only in what draws that one copy. `fast` uses the
     /// general shape filler. `area` uses pdfcer's own rasteriser, which

@@ -580,7 +580,7 @@ pub struct RenderOptions {
     /// Whether shape, clip and image edges are antialiased. Default
     /// [`EdgeAntialiasing::On`]; see that type for when `Off` is right.
     pub edge_antialiasing: EdgeAntialiasing,
-    /// How glyph outlines are rasterised. Default [`GlyphRaster::Fast`];
+    /// How glyph outlines are rasterised. Default [`GlyphRaster::Area`];
     /// [`GlyphRaster::Exact`] for reference and pixel-comparison renders.
     /// Disclosed by `Diagnostics::glyphs_from_mask_cache`.
     pub glyph_raster: GlyphRaster,
@@ -1880,7 +1880,7 @@ mod render_policy_tests {
                 // Not set by any `with_*` above — same carried-field assertion.
                 edge_antialiasing: crate::font::EdgeAntialiasing::On,
                 // Not set by any `with_*` above — same carried-field assertion.
-                glyph_raster: crate::font::GlyphRaster::Fast,
+                glyph_raster: crate::font::GlyphRaster::Area,
                 // NOT the default (`false`).
                 preserve_calibrated_cmyk: true,
                 omit_annotations: &[],
