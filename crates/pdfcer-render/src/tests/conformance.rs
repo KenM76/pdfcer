@@ -512,6 +512,26 @@ fn a_fill_inside_a_sub_pixel_bbox_keeps_its_coverage() {
     );
 }
 
+/// A stroke's ink reaches past its path's bounds, so a border stroked on a
+/// form's `/BBox` edge keeps the box clip (§8.10.1).
+#[test]
+fn a_border_stroked_on_the_bbox_edge_stays_inside_it() {
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 40 40]";
+    let (doc, page) = build_pdf(&[
+        catalog(""),
+        pages(),
+        page("/XObject << /F 5 0 R >>", ""),
+        (
+            4,
+            stream_object("", b"1 1 1 rg 0 0 100 100 re f q 1 0 0 1 30 30 cm /F Do Q"),
+        ),
+        (5, stream_object(form, b"0 0 0 RG 10 w 0 0 40 40 re S")),
+    ]);
+    let pm = render_page(&doc, &page, 1.0).unwrap().pixmap;
+    assert_eq!(pixel(&pm, 27, 50), (255, 255, 255), "outside the BBox");
+    assert_eq!(pixel(&pm, 32, 50), (0, 0, 0), "inside the BBox");
+}
+
 /// §10.6.4: abutting sub-pixel squares tile solid instead of 1 − (1 − 1/n)ⁿ.
 fn tiny_squares(mode: SubPixelFill) -> u8 {
     let mut c = b"1 1 1 rg 0 0 20 20 re f 0 0 0 rg\n".to_vec();

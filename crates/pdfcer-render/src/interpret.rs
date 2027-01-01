@@ -4532,7 +4532,8 @@ impl<'a> Interpreter<'a> {
             );
         // BORROWED, never cloned — see `paint_path`'s note. A glyph is
         // one more paint under the same page-sized mask.
-        let clip = clip_rect::clip_within(&self.gs.current, path.bounds(), ctm);
+        let fill_bounds = (!self.gs.current.text.strokes()).then(|| path.bounds());
+        let clip = clip_rect::clip_within(&self.gs.current, fill_bounds, ctm);
         crate::profile::note_paint(
             clip.mask.is_some(),
             paint_is_cullable(path.bounds(), ctm, self.gs.current.clip_bbox),
@@ -9374,7 +9375,8 @@ impl<'a> Interpreter<'a> {
         // Paint under the CURRENT clip (the deferred-W rule: the new
         // clip must NOT affect this paint). BORROWED, never cloned: the
         // mask is page-sized, and it is not mutated until `intersect_clip`.
-        let clip = clip_rect::clip_within(&self.gs.current, path.bounds(), ctm);
+        let bounds = (!stroke).then(|| path.bounds());
+        let clip = clip_rect::clip_within(&self.gs.current, bounds, ctm);
         crate::profile::note_paint(
             clip.mask.is_some(),
             paint_is_cullable(path.bounds(), ctm, self.gs.current.clip_bbox),

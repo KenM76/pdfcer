@@ -101,12 +101,17 @@ fn same(a: Option<&Arc<Mask>>, b: Option<&Arc<Mask>>) -> bool {
     }
 }
 
-/// The clip a paint with user-space bounds `bounds` under `ctm` needs: the
-/// one below a rectangular clip it lies inside ([`RectClip`]), else the one
-/// in force.
-pub(crate) fn clip_within(state: &GraphicsState, bounds: Rect, ctm: Transform) -> ClipRef<'_> {
+/// The clip a paint of user-space `bounds` under `ctm` needs: the one below
+/// a rectangular clip it lies inside ([`RectClip`]), else the one in force.
+/// `bounds` must hold all the ink, so a stroke (whose width and joins reach
+/// past its path's bounds) passes `None` and keeps the clip in force.
+pub(crate) fn clip_within(
+    state: &GraphicsState,
+    bounds: Option<Rect>,
+    ctm: Transform,
+) -> ClipRef<'_> {
     let clip = state.clip_ref();
-    let (Some(rc), Some(b)) = (&state.rect_clip, bounds.transform(ctm)) else {
+    let (Some(rc), Some(b)) = (&state.rect_clip, bounds.and_then(|b| b.transform(ctm))) else {
         return clip;
     };
     let (l, t, r, bt) = rc.rect;
