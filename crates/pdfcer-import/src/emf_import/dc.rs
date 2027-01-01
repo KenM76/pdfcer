@@ -212,6 +212,9 @@ pub(super) type Brush = Option<Rgb>;
 pub(super) struct Font {
     /// lfHeight: negative = em height, positive = cell height.
     pub(super) height: f64,
+    /// lfWidth: the average character width asked for, logical units; 0 =
+    /// the face's own proportions.
+    pub(super) width: f64,
     /// lfEscapement, tenths of a degree counter-clockwise.
     pub(super) escapement: f64,
     pub(super) weight: i32,
@@ -226,6 +229,7 @@ impl Default for Font {
     fn default() -> Self {
         Self {
             height: -12.0,
+            width: 0.0,
             escapement: 0.0,
             weight: 400,
             italic: false,

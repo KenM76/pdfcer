@@ -19,7 +19,7 @@ use pdfcer_model::writer::content::emit_number;
 use super::dc::{Affine, ClipOp, Dc, Rgb, device_to_form};
 use super::objects::Objects;
 use super::reader::{Header, Rec};
-use super::{EmfImportError, EmfImportNotes, ImportedEmf, MAX_CONTENT_BYTES};
+use super::{EmfImportError, EmfImportNotes, ImportedEmf};
 
 /// An open BEGINPATH bracket.
 #[derive(Debug, Default)]
@@ -45,13 +45,19 @@ pub(super) struct Player {
     /// Last fill / stroke state emitted in this `q` level.
     fill_state: Option<Vec<u8>>,
     stroke_state: Option<Vec<u8>>,
+    /// The text state is at its defaults in the current top `q` level.
+    text_state: bool,
     pub(super) images: Vec<(String, ImportedImage)>,
+    /// Stream bytes of `images`, masks included.
+    held: usize,
+    /// Most bytes `out` plus `held` may reach.
+    limit: usize,
     pub(super) fonts: Vec<(String, Std14)>,
 }
 
 impl Player {
     /// A player for `header`, refused when the frame has no size.
-    pub(super) fn new(header: &Header) -> Result<Self, EmfImportError> {
+    pub(super) fn new(header: &Header, limit: usize) -> Result<Self, EmfImportError> {
         let frame = frame_hmm(header).ok_or(EmfImportError::EmptyFrame)?;
         let k = 72.0 / 2540.0;
         let size_pt = ((frame[2] - frame[0]) * k, (frame[3] - frame[1]) * k);
@@ -70,7 +76,10 @@ impl Player {
             clip_dirty: false,
             fill_state: None,
             stroke_state: None,
+            text_state: false,
             images: Vec::new(),
+            held: 0,
+            limit,
             fonts: Vec::new(),
         })
     }
@@ -109,12 +118,33 @@ impl Player {
         if !handled {
             self.notes.skip(&name(rec.kind));
         }
-        if self.out.len() > MAX_CONTENT_BYTES {
-            return Err(EmfImportError::TooComplex {
-                limit: MAX_CONTENT_BYTES,
-            });
+        self.within_budget(0)
+    }
+
+    /// Refuse when the content, the pictures held and `more` bytes about to
+    /// be held pass the limit.
+    pub(super) fn within_budget(&self, more: usize) -> Result<(), EmfImportError> {
+        let total = self
+            .out
+            .len()
+            .saturating_add(self.held)
+            .saturating_add(more);
+        if total > self.limit {
+            return Err(EmfImportError::TooComplex { limit: self.limit });
         }
         Ok(())
+    }
+
+    /// Keep `img` as the next image resource and return its name, or refuse
+    /// it when its bytes would pass the limit.
+    pub(super) fn hold(&mut self, img: ImportedImage) -> Result<String, EmfImportError> {
+        let mask = img.soft_mask.as_ref().map_or(0, |m| m.data.len());
+        let bytes = img.data.len().saturating_add(mask);
+        self.within_budget(bytes)?;
+        self.held = self.held.saturating_add(bytes);
+        let res = format!("Im{}", self.images.len() + 1);
+        self.images.push((res.clone(), img));
+        Ok(res)
     }
 
     /// DC state records; `false` when `rec` is not one.
@@ -249,12 +279,24 @@ impl Player {
         self.stroke_state = None;
     }
 
+    /// Set the text state parameters a form inherits and neither `BT` nor
+    /// `Tf` resets (ISO 32000-1 §9.3.1, §8.10.1) to their Table 105 initial
+    /// values, once per top `q` level. Call it at that level, never inside
+    /// a nested `q`, whose `Q` would take the values away again.
+    pub(super) fn reset_text_state(&mut self) {
+        if !self.text_state {
+            self.out.extend_from_slice(b"0 Tc 0 Tw 100 Tz 0 Tr 0 Ts\n");
+            self.text_state = true;
+        }
+    }
+
     /// Replay the clip when it widened since the last paint.
     pub(super) fn sync_clip(&mut self) {
         if !self.clip_dirty {
             return;
         }
         self.pop_state();
+        self.text_state = false;
         self.out.extend_from_slice(b"q\n");
         for op in &self.dc.clip {
             emit_clip(&mut self.out, op);
@@ -340,6 +382,45 @@ fn miter(rec: &Rec<'_>) -> f64 {
 pub(super) fn num(out: &mut Vec<u8>, v: f64) {
     let r = (v * 10_000.0).round() / 10_000.0;
     emit_number(out, r);
+    out.push(b' ');
+}
+
+/// The six operands of a `Tm` or `cm`. Each axis (a b, then c d) keeps at
+/// least four significant digits of its longer component, so rounding
+/// cannot make a tiny matrix singular; an axis 0.1 or longer is written as
+/// [`num`] writes it, and rounding noise beside a real component is still
+/// 0. The translation is a position in points: four decimals.
+pub(super) fn matrix(out: &mut Vec<u8>, m: [f64; 6]) {
+    for axis in [[m[0], m[1]], [m[2], m[3]]] {
+        let places = axis_places(axis);
+        for v in axis {
+            fixed(out, v, places);
+        }
+    }
+    num(out, m[4]);
+    num(out, m[5]);
+}
+
+/// Decimals for the components of one matrix axis: 4, or more when the
+/// axis is shorter than 0.1. Capped where a reader's real reaches 0
+/// (ISO 32000-1 Annex C Table C.1: about 1.175e-38).
+fn axis_places([x, y]: [f64; 2]) -> usize {
+    let len = x.abs().max(y.abs());
+    if len.is_finite() && len > 0.0 && len < 0.1 {
+        (3.0 - len.log10().floor()).clamp(4.0, 38.0) as usize
+    } else {
+        4
+    }
+}
+
+/// `v` to `places` decimals without an exponent, then a space.
+fn fixed(out: &mut Vec<u8>, v: f64, places: usize) {
+    if places <= 4 || !v.is_finite() {
+        return num(out, v);
+    }
+    let s = format!("{v:.places$}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    out.extend_from_slice(if s == "-0" { b"0" } else { s.as_bytes() });
     out.push(b' ');
 }
 

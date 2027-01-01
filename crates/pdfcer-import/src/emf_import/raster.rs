@@ -15,7 +15,7 @@ use crate::image_import::{self, ImageFormat, ImportedImage};
 
 use super::EmfImportError;
 use super::dc::Affine;
-use super::draw::{Player, name, num};
+use super::draw::{Player, matrix, name};
 use super::reader::Rec;
 use super::shapes::rect;
 
@@ -66,7 +66,7 @@ impl Player {
             return Ok(true);
         }
         match decode(rec, &b)? {
-            Some(img) => self.place(&b, img, &label),
+            Some(img) => self.place(&b, img, &label)?,
             None => self.notes.skip(&format!("{label} (bitmap not decodable)")),
         }
         Ok(true)
@@ -95,7 +95,7 @@ impl Player {
         self.out.extend_from_slice(b"f\n");
     }
 
-    fn place(&mut self, b: &Blit, img: ImportedImage, label: &str) {
+    fn place(&mut self, b: &Blit, img: ImportedImage, label: &str) -> Result<(), EmfImportError> {
         let (w, h) = (f64::from(img.width), f64::from(img.height));
         let [xd, yd, cxd, cyd] = b.dest;
         let [xs, ys, mut cxs, mut cys] = b.src;
@@ -121,20 +121,18 @@ impl Player {
             self.notes
                 .approximate(&format!("{label} constant alpha (drawn opaque)"));
         }
-        let res = format!("Im{}", self.images.len() + 1);
-        self.images.push((res.clone(), img));
+        let res = self.hold(img)?;
         self.sync_clip();
         let mut s = b"q\n".to_vec();
         if partial {
             s.extend_from_slice(&self.ops(&rect([xd, yd, xd + cxd, yd + cyd])));
             s.extend_from_slice(b"W n\n");
         }
-        for v in [m.a, m.b, m.c, m.d, m.e, m.f] {
-            num(&mut s, v);
-        }
+        matrix(&mut s, [m.a, m.b, m.c, m.d, m.e, m.f]);
         s.extend_from_slice(format!("cm\n/{res} Do\n").as_bytes());
         self.out.extend_from_slice(&s);
         self.pop_state();
+        Ok(())
     }
 }
 

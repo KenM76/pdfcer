@@ -32,6 +32,9 @@ mod objects;
 mod raster;
 mod reader;
 mod shapes;
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests;
 mod text;
 
 /// Largest EMF accepted, bytes.
@@ -44,7 +47,8 @@ pub const MAX_POINTS: usize = 8_000_000;
 pub const MAX_BITMAP_PIXELS: usize = 64 * 1024 * 1024;
 /// Deepest EMR_SAVEDC nesting accepted.
 pub const MAX_SAVE_DEPTH: usize = 1024;
-/// Largest content stream the import may produce, bytes (uncompressed).
+/// Most bytes the import may produce: the content stream (uncompressed)
+/// plus the stream data of every picture it holds, soft masks included.
 pub const MAX_CONTENT_BYTES: usize = 128 * 1024 * 1024;
 
 /// Why an EMF could not be imported. Each variant names the refusal.
@@ -100,7 +104,8 @@ pub enum EmfImportError {
         /// The ceiling.
         limit: usize,
     },
-    /// The generated content would exceed [`MAX_CONTENT_BYTES`].
+    /// The generated content and the pictures held with it would exceed
+    /// [`MAX_CONTENT_BYTES`].
     #[error("this EMF would produce more than {limit} bytes of PDF content")]
     TooComplex {
         /// The ceiling.
@@ -267,8 +272,13 @@ impl ImportedEmf {
 /// # }
 /// ```
 pub fn import(data: &[u8]) -> Result<ImportedEmf, EmfImportError> {
+    import_within(data, MAX_CONTENT_BYTES)
+}
+
+/// [`import`] with `limit` in place of [`MAX_CONTENT_BYTES`].
+fn import_within(data: &[u8], limit: usize) -> Result<ImportedEmf, EmfImportError> {
     let scan = reader::scan(data)?;
-    let mut player = draw::Player::new(&scan.header)?;
+    let mut player = draw::Player::new(&scan.header, limit)?;
     if scan.emf_plus_dual {
         player.notes.emf_plus_ignored = true;
     }

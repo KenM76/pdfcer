@@ -5,6 +5,12 @@
 //! family and pitch, disclosed per face. With a `Dx` array each glyph lands
 //! where GDI put it (a `TJ` adjustment absorbs the width difference);
 //! without one the standard-14 widths are used and that is disclosed.
+//! A LogFont Width scales the baseline axis only, against the substitute's
+//! average width, and is disclosed too.
+//!
+//! Text state is graphics state and a form inherits it (ISO 32000-1 §9.3.1,
+//! §8.10.1), so the five parameters `BT` and `Tf` leave alone are set to
+//! their Table 105 initial values before the first run of each `q` level.
 
 // Moved from pdfcer-core unchanged (decision 230); its arithmetic predates
 // the lint and is baselined debt in tools/panic-allows-baseline.txt.
@@ -16,7 +22,7 @@ use pdfcer_fonts::fontdata::{
 use pdfcer_fonts::vartext::encode_winansi;
 
 use super::dc::Font;
-use super::draw::{Player, num};
+use super::draw::{Player, matrix, num};
 use super::reader::Rec;
 use super::shapes::{P, rect};
 
@@ -76,6 +82,7 @@ impl Player {
         }
         let clipped = run.options & ETO_CLIPPED != 0 && run.rectangle.is_some();
         self.sync_clip();
+        self.reset_text_state();
         if clipped {
             let ops = self.ops(&rect(run.rectangle.unwrap_or_default()));
             self.out.extend_from_slice(b"q\n");
@@ -93,6 +100,7 @@ impl Player {
         let font = self.dc.font.clone();
         let face = self.substitute(&font);
         let em = self.em_size(&font);
+        let hem = em * self.width_scale(&font, face, em);
         let text = String::from_utf16_lossy(&run.units);
         let (codes, miss) = encode_winansi(&text);
         self.notes.characters_replaced += miss;
@@ -104,7 +112,7 @@ impl Player {
         let widths: Vec<f64> = codes.iter().map(|&c| glyph_width(face, c)).collect();
         let advance: f64 = match &dx {
             Some(d) => d.iter().sum(),
-            None => widths.iter().map(|w| w * em / 1000.0).sum(),
+            None => widths.iter().map(|w| w * hem / 1000.0).sum(),
         };
         let (r, u) = self.text_axes(&font);
         let origin = self.text_origin(run, em, advance, (r, u));
@@ -113,11 +121,10 @@ impl Player {
         let mut s = b"BT\n/".to_vec();
         s.extend_from_slice(resource.as_bytes());
         s.extend_from_slice(b" 1 Tf\n");
-        for v in [r.0 * em, r.1 * em, u.0 * em, u.1 * em, origin.0, origin.1] {
-            num(&mut s, v);
-        }
+        let (x, y) = ((r.0 * hem, r.1 * hem), (u.0 * em, u.1 * em));
+        matrix(&mut s, [x.0, x.1, y.0, y.1, origin.0, origin.1]);
         s.extend_from_slice(b"Tm\n");
-        show(&mut s, &codes, &widths, dx.as_deref(), em);
+        show(&mut s, &codes, &widths, dx.as_deref(), hem);
         s.extend_from_slice(b"ET\n");
         self.out.extend_from_slice(&s);
         if self.dc.text_align & 1 != 0 {
@@ -185,6 +192,28 @@ impl Player {
         }
     }
 
+    /// The horizontal scale LogFont Width asks for ([MS-WMF] §2.2.1.2: the
+    /// average character width, 0 for the face's own proportions): Width
+    /// over the average width `face` has at `em`. 1 when Width is 0 or not
+    /// usable. The face is a stand-in, so a nonzero Width is disclosed.
+    fn width_scale(&mut self, font: &Font, face: Std14, em: f64) -> f64 {
+        if font.width == 0.0 {
+            return 1.0;
+        }
+        let scale = font.width.abs() / (average_width(face) * em);
+        if !(scale.is_finite() && scale > 0.0) {
+            return 1.0;
+        }
+        self.notes
+            .approximate("font width (scaled against the substitute face's average width)");
+        // An average width stated in whole units is the face's own.
+        if (scale - 1.0).abs() < 1e-9 {
+            1.0
+        } else {
+            scale.clamp(0.01, 100.0)
+        }
+    }
+
     /// The standard-14 face for `font`, recorded in the notes.
     fn substitute(&mut self, font: &Font) -> Std14 {
         let base = base_face(font);
@@ -232,6 +261,23 @@ fn base_face(font: &Font) -> Std14 {
     }
 }
 
+/// The average character width, in em, of the Windows face `face` stands in
+/// for (Arial, Times New Roman, Courier New). An approximation: measured
+/// figures for those faces, not a property of the standard-14 metrics and
+/// not of the face the EMF names.
+fn average_width(face: Std14) -> f64 {
+    match face {
+        Std14::Courier | Std14::CourierBold | Std14::CourierOblique | Std14::CourierBoldOblique => {
+            0.6
+        }
+        Std14::TimesRoman | Std14::TimesItalic => 0.401,
+        Std14::TimesBold => 0.427,
+        Std14::TimesBoldItalic => 0.412,
+        Std14::HelveticaBold | Std14::HelveticaBoldOblique => 0.479,
+        _ => 0.441,
+    }
+}
+
 fn glyph_width(face: Std14, code: u8) -> f64 {
     encoding_glyph_name(BaseEncoding::WinAnsi, code)
         .and_then(|g| std14_width(face, g))
@@ -257,7 +303,8 @@ fn per_char_dx(run: &Run, text: &str, pdy: bool) -> Option<Vec<f64>> {
     Some(out)
 }
 
-/// `Tj`, or `TJ` with one adjustment per glyph that moves it by `dx`.
+/// `Tj`, or `TJ` with one adjustment per glyph that moves it by `dx`; `em`
+/// is the em along the baseline.
 fn show(s: &mut Vec<u8>, codes: &[u8], widths: &[f64], dx: Option<&[f64]>, em: f64) {
     let Some(dx) = dx.filter(|_| em > 0.0) else {
         pdfcer_model::writer::content::emit_literal_string(s, codes);

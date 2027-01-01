@@ -181,7 +181,9 @@ fn create_brush(rec: &Rec<'_>, notes: &mut EmfImportNotes) -> Option<Brush> {
     })
 }
 
-/// EMR_EXTCREATEFONTINDIRECTW (§2.3.7.8): LogFont @12 (§2.2.13).
+/// EMR_EXTCREATEFONTINDIRECTW (§2.3.7.8): LogFont @12 (§2.2.13) — Height
+/// @12, Width @16, Escapement @20, Weight @28, Italic @32, PitchAndFamily
+/// @39, Facename @40.
 fn create_font(rec: &Rec<'_>) -> Option<Font> {
     let face: Vec<u16> = (0..32)
         .map_while(|i| rec.u16(40 + i * 2))
@@ -189,6 +191,7 @@ fn create_font(rec: &Rec<'_>) -> Option<Font> {
         .collect();
     Some(Font {
         height: f64::from(rec.i32(12)?),
+        width: f64::from(rec.i32(16)?),
         escapement: f64::from(rec.i32(20)?),
         weight: rec.i32(28)?,
         italic: rec.u8(32)? != 0,
