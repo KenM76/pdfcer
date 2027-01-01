@@ -403,7 +403,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
-use pdfcer_model::optional_content::{oc_refs, optional_content_default_off};
+use pdfcer_model::optional_content::{is_ocmd, oc_refs, optional_content_default_off};
 use pdfcer_model::page_annots::for_each_annot_dict;
 use pdfcer_model::page_tree::pages_in;
 
@@ -1571,7 +1571,7 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
     // the more specific of the two routes.
     for page in &pages {
         for_each_annot_dict(graph, page.id, |_, dict| {
-            if let Some(oc) = dict.get(b"OC").and_then(Object::as_reference) {
+            if let Some(oc) = dict.get(b"OC") {
                 expand_oc(graph, oc, LayerSource::Annotation, found, seen);
             }
         });
@@ -1602,9 +1602,7 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
             .and_then(Object::as_dict)
         {
             for (_, value) in &props.0 {
-                if let Some(id) = value.as_reference() {
-                    expand_oc(graph, id, LayerSource::MarkedContent, found, seen);
-                }
+                expand_oc(graph, value, LayerSource::MarkedContent, found, seen);
             }
         }
 
@@ -1630,7 +1628,7 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
                 let Some(xobject) = graph.resolved(id).as_dict() else {
                     continue;
                 };
-                if let Some(oc) = xobject.get(b"OC").and_then(Object::as_reference) {
+                if let Some(oc) = xobject.get(b"OC") {
                     expand_oc(graph, oc, LayerSource::XObject, found, seen);
                 }
                 if let Some(nested) = xobject
@@ -1653,25 +1651,25 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
 /// OCG by both, so the panel lists precisely the objects the renderer
 /// resolves against. Only `/Type /OCMD` takes the membership branch.
 ///
+/// `oc` is the entry as written. A reference names a group or a membership
+/// dictionary; a membership dictionary may also be written in place, and is
+/// expanded the same way. A group written in place has no identity and is
+/// not listed.
+///
 /// Table 99's `/OCGs` may be a single dictionary **or** an array, and both
 /// forms are handled inline below. `/VE` is not traversed — see the
 /// module's "Not covered here".
 fn expand_oc<G: ObjectGraph + ?Sized>(
     graph: &G,
-    oc: ObjId,
+    oc: &Object,
     source: LayerSource,
     found: &mut Vec<(ObjId, LayerSource)>,
     seen: &mut BTreeSet<ObjId>,
 ) {
-    let Some(dict) = graph.resolved(oc).as_dict() else {
+    let Some(dict) = graph.resolve(oc).as_dict() else {
         return;
     };
-    let is_ocmd = dict
-        .get(b"Type")
-        .map(|o| graph.resolve(o))
-        .and_then(Object::as_name)
-        .is_some_and(|n| n.0 == b"OCMD");
-    if is_ocmd {
+    if is_ocmd(graph, dict) {
         for id in oc_refs(graph, dict.get(b"OCGs")) {
             note(id, source, found, seen);
         }
@@ -1692,8 +1690,8 @@ fn expand_oc<G: ObjectGraph + ?Sized>(
         ve_groups(graph, dict.get(b"VE"), 0, &mut Vec::new(), &mut |id| {
             note(id, source, found, seen);
         });
-    } else {
-        note(oc, source, found, seen);
+    } else if let Some(id) = oc.as_reference() {
+        note(id, source, found, seen);
     }
 }
 
@@ -1749,11 +1747,7 @@ fn ve_groups<G: ObjectGraph + ?Sized>(
         // the file names is lost).
         Object::Dict(d) => {
             if let Some(id) = obj.as_reference() {
-                let is_ocmd = graph
-                    .resolve(d.get(b"Type").unwrap_or(&Object::Null))
-                    .as_name()
-                    .is_some_and(|n| n.0 == b"OCMD");
-                if is_ocmd {
+                if is_ocmd(graph, d) {
                     for inner in oc_refs(graph, d.get(b"OCGs")) {
                         note(inner);
                     }
@@ -2374,14 +2368,14 @@ mod tests {
         );
         expand_oc(
             &graph,
-            id(10),
+            &Object::Reference(id(10)),
             LayerSource::Annotation,
             &mut found,
             &mut seen,
         );
         expand_oc(
             &graph,
-            id(6),
+            &Object::Reference(id(6)),
             LayerSource::Annotation,
             &mut found,
             &mut seen,

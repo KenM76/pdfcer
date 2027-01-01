@@ -291,12 +291,7 @@ fn eval_ve_operand<G: ObjectGraph + ?Sized>(
     if graph
         .resolved(id)
         .as_dict()
-        .and_then(|d| {
-            graph
-                .resolve(d.get(b"Type").unwrap_or(&Object::Null))
-                .as_name()
-        })
-        .is_some_and(|n| n.as_bytes() == b"OCMD")
+        .is_some_and(|d| is_ocmd(graph, d))
     {
         return None;
     }
@@ -342,7 +337,13 @@ pub fn oc_object_is_hidden<G: ObjectGraph + ?Sized>(
     }
 }
 
-fn is_ocmd<G: ObjectGraph + ?Sized>(graph: &G, d: &Dict) -> bool {
+/// Whether `d` is an optional content membership dictionary: its `/Type`
+/// is `/OCMD` (ISO 32000-2 §8.11.2.2, Table 99), read through any reference
+/// chain, since every dictionary value may be indirect (§7.3.10). Every
+/// reader and edit verb that tells a membership dictionary from a group
+/// asks this, so they cannot disagree about one.
+#[must_use]
+pub fn is_ocmd<G: ObjectGraph + ?Sized>(graph: &G, d: &Dict) -> bool {
     graph
         .resolve(d.get(b"Type").unwrap_or(&Object::Null))
         .as_name()

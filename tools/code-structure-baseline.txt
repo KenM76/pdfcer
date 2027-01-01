@@ -34,7 +34,7 @@ file pdfcer-function/src/function.rs | 3292
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1743
 file pdfcer-import/src/image_import/tiff.rs | 1435
-file pdfcer-layers/src/layers.rs | 1882
+file pdfcer-layers/src/layers.rs | 1876
 file pdfcer-model/src/crypto/standard.rs | 1376
 file pdfcer-model/src/page_tree.rs | 1045
 file pdfcer-model/src/parser.rs | 1004
@@ -259,10 +259,9 @@ fn pdfcer-import/src/image_import/tiff.rs::read | 184
 fn pdfcer-import/src/image_import/xobject.rs::xobject_dict | 88
 fn pdfcer-layers/src/layers.rs::build_layer | 86
 fn pdfcer-layers/src/layers.rs::read_layers_with | 225
-fn pdfcer-layers/src/layers.rs::sweep_pages | 88
+fn pdfcer-layers/src/layers.rs::sweep_pages | 86
 fn pdfcer-layers/src/verbs/layer_oc.rs::rewrite_oc_sections | 144
-fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_delete | 187
-fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_merge | 107
+fn pdfcer-layers/src/verbs/layer_plan.rs::plan_layer_delete | 178
 fn pdfcer-model/src/content/inline_image.rs::parse_inline_image | 92
 fn pdfcer-model/src/crypto/r6.rs::hash_2b | 82
 fn pdfcer-model/src/crypto/standard.rs::parse | 195

@@ -14,7 +14,7 @@ use pdfcer_session::apply::SessionHost;
 use pdfcer_session::save::save_dirty_set;
 use pdfcer_session::session::SessionCore;
 
-struct Host(SessionCore);
+pub(super) struct Host(pub(super) SessionCore);
 
 impl SessionHost for Host {
     fn core(&self) -> &SessionCore {
@@ -25,7 +25,7 @@ impl SessionHost for Host {
     }
 }
 
-const LAYER: ObjId = ObjId::new(4, 0);
+pub(super) const LAYER: ObjId = ObjId::new(4, 0);
 
 /// A file whose catalog (1) carries `/OCProperties {ocp}`, with a page tree
 /// (2), a page (3), the layer `A` (4, `/Usage {usage}` when given) and
@@ -35,7 +35,7 @@ fn pdf(ocp: &str, usage: Option<&str>, objs: &[String]) -> Vec<u8> {
 }
 
 /// [`pdf`] with `extra` added to the page dictionary.
-fn pdf_page(extra: &str, ocp: &str, usage: Option<&str>, objs: &[String]) -> Vec<u8> {
+pub(super) fn pdf_page(extra: &str, ocp: &str, usage: Option<&str>, objs: &[String]) -> Vec<u8> {
     let layer = match usage {
         Some(u) => format!("<< /Type /OCG /Name (A) /Usage {u} >>"),
         None => "<< /Type /OCG /Name (A) >>".to_string(),
@@ -69,14 +69,14 @@ fn pdf_page(extra: &str, ocp: &str, usage: Option<&str>, objs: &[String]) -> Vec
     out
 }
 
-fn host(bytes: &[u8]) -> Host {
+pub(super) fn host(bytes: &[u8]) -> Host {
     Host(SessionCore::new(
         Document::from_bytes(bytes.to_vec()).unwrap(),
     ))
 }
 
 /// What an incremental save of the session writes.
-fn saved(host: &Host) -> Vec<u8> {
+pub(super) fn saved(host: &Host) -> Vec<u8> {
     let dirty = save_dirty_set(&host.0, EditedStreamCompression::default());
     save_incremental(&host.0.base, &dirty, &SaveOptions::identity())
         .unwrap()

@@ -340,11 +340,15 @@ pub fn merge_layers<H: SessionHost + ?Sized>(
     let load = |id: ObjId| core.value(id).cloned();
     let to = Object::Reference(target);
     let mut staged = Staged::new();
-    for owner in &plan.owners {
+    let none = BTreeSet::new();
+    let owners = plan.owners.iter().chain(plan.inline_props.keys());
+    for owner in owners.collect::<BTreeSet<_>>() {
         let mut slot = Object::Reference(*owner);
         let bindings = &mut outcome.bindings;
+        let inline = plan.inline_props.get(owner).unwrap_or(&none);
         layer_node(&load, &mut staged, &mut slot, |staged, o| {
-            *bindings = bindings.saturating_add(rebind_properties(&load, staged, o, &set, &to));
+            let rebound = rebind_properties(&load, staged, o, &set, &to, inline);
+            *bindings = bindings.saturating_add(rebound);
         });
     }
     for id in plan.annots.iter().chain(&plan.xobjects) {
@@ -360,16 +364,25 @@ pub fn merge_layers<H: SessionHost + ?Sized>(
     for id in &plan.memberships {
         let mut slot = Object::Reference(*id);
         layer_node(&load, &mut staged, &mut slot, |staged, o| {
+            retarget_membership(&load, staged, o, &set, &to);
+        });
+    }
+    for id in &plan.inline_oc {
+        let mut slot = Object::Reference(*id);
+        layer_node(&load, &mut staged, &mut slot, |staged, o| {
             let Some(o) = dict_mut(o) else { return };
-            for key in [b"OCGs".as_slice(), b"VE"] {
-                if let Some(mut v) = o.get(key).cloned() {
-                    retarget_group_refs(&load, staged, &mut v, &set, &to, 0);
-                    o.insert(Name::from(key), v);
-                }
+            if let Some(mut oc) = o.get(b"OC").cloned() {
+                retarget_membership(&load, staged, &mut oc, &set, &to);
+                o.insert(Name::from(b"OC"), oc);
             }
         });
     }
-    outcome.memberships = plan.memberships.len();
+    let inline: usize = plan.inline_props.values().map(BTreeSet::len).sum();
+    outcome.memberships = plan
+        .memberships
+        .len()
+        .saturating_add(plan.inline_oc.len())
+        .saturating_add(inline);
     forget_layer_in_catalog(&load, &mut staged, catalog_id, &set);
     outcome.changed = commit_staged(host, CommandKind::MergeLayers { target }, staged);
     Ok(outcome)
@@ -396,14 +409,34 @@ fn merge_disclosure(core: &SessionCore, target: ObjId, set: &BTreeSet<ObjId>) ->
     )
 }
 
+/// Retarget a membership dictionary's `/OCGs` and `/VE` from the merged
+/// groups to `to` (§8.11.2.2), writing through reference chains.
+fn retarget_membership(
+    load: Load<'_>,
+    staged: &mut Staged,
+    ocmd: &mut Object,
+    set: &BTreeSet<ObjId>,
+    to: &Object,
+) {
+    let Some(o) = dict_mut(ocmd) else { return };
+    for key in [b"OCGs".as_slice(), b"VE"] {
+        if let Some(mut v) = o.get(key).cloned() {
+            retarget_group_refs(load, staged, &mut v, set, to, 0);
+            o.insert(Name::from(key), v);
+        }
+    }
+}
+
 /// Rebind every `/Resources /Properties` entry naming a merged group to
-/// `to`; how many were rebound.
+/// `to`, and retarget inside the membership dictionaries written in place
+/// under the names in `inline`; how many entries were rebound.
 fn rebind_properties(
     load: Load<'_>,
     staged: &mut Staged,
     owner: &mut Object,
     set: &BTreeSet<ObjId>,
     to: &Object,
+    inline: &BTreeSet<Vec<u8>>,
 ) -> usize {
     let mut bindings: usize = 0;
     let Some(o) = dict_mut(owner) else { return 0 };
@@ -415,12 +448,14 @@ fn rebind_properties(
         let Some(mut props) = r.get(b"Properties").cloned() else {
             return;
         };
-        layer_node(load, staged, &mut props, |_, p| {
+        layer_node(load, staged, &mut props, |staged, p| {
             let Some(p) = dict_mut(p) else { return };
-            for (_, v) in &mut p.0 {
+            for (name, v) in &mut p.0 {
                 if v.as_reference().is_some_and(|r| set.contains(&r)) {
                     *v = to.clone();
                     bindings = bindings.saturating_add(1);
+                } else if inline.contains(name.as_bytes()) {
+                    retarget_membership(load, staged, v, set, to);
                 }
             }
         });

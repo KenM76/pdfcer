@@ -9,7 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::optional_content::is_ocmd;
 use pdfcer_model::page_tree;
+use pdfcer_model::view::DocumentView;
 use pdfcer_session::session::SessionCore;
 
 use super::LayerEditError;
@@ -29,6 +31,12 @@ pub(crate) struct LayerMergePlan {
     pub xobjects: Vec<ObjId>,
     /// Membership dictionaries naming a merged group.
     pub memberships: Vec<ObjId>,
+    /// Annotations and XObjects whose `/OC` is a membership dictionary
+    /// written in place that names a merged group.
+    pub inline_oc: Vec<ObjId>,
+    /// Per resource owner, the `/Properties` names bound to a membership
+    /// dictionary written in place that names a merged group.
+    pub inline_props: BTreeMap<ObjId, BTreeSet<Vec<u8>>>,
 }
 
 /// The reading half of `LayersMut::delete_layer`.
@@ -51,63 +59,20 @@ pub(crate) struct LayerDeletePlan {
 /// and XObjects whose `/OC` is one, and membership dictionaries naming
 /// one.
 pub(crate) fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Plan<LayerMergePlan> {
-    let pages = page_tree::pages_in(&core.view())?;
-    let mut plan = LayerMergePlan::default();
-    let mut owners: BTreeSet<ObjId> = BTreeSet::new();
-    let mut memberships: BTreeSet<ObjId> = BTreeSet::new();
-    let mut visited: BTreeSet<ObjId> = BTreeSet::new();
-    let mut queue: Vec<(Dict, Option<ObjId>)> = Vec::new();
-    let names_merged = |oc: ObjId| {
-        matches!(core.value(oc), Some(Object::Dict(d))
-            if d.get(b"Type").and_then(Object::as_name).map(Name::as_bytes) == Some(b"OCMD")
-                && set.iter().any(|&m| mentions_ref(core, &Object::Dict(d.clone()), m, 0)))
+    let view = core.view();
+    let pages = page_tree::pages_in(&view)?;
+    let mut scan = MergeScan {
+        core,
+        view: &view,
+        set,
+        plan: LayerMergePlan::default(),
+        owners: BTreeSet::new(),
+        memberships: BTreeSet::new(),
+        visited: BTreeSet::new(),
     };
-    let classify =
-        |oc: ObjId, holder: ObjId, list: &mut Vec<ObjId>, memberships: &mut BTreeSet<ObjId>| {
-            if set.contains(&oc) {
-                list.push(holder);
-            } else if names_merged(oc) {
-                memberships.insert(oc);
-            }
-        };
-
+    let mut queue: Vec<(Dict, Option<ObjId>)> = Vec::new();
     for page in &pages {
-        let annots = core
-            .value(page.id)
-            .and_then(Object::as_dict)
-            .and_then(|d| core.deref(d.get(b"Annots")))
-            .and_then(|a| a.as_array().map(<[Object]>::to_vec))
-            .unwrap_or_default();
-        for annot in annots.iter().filter_map(Object::as_reference) {
-            let Some(Object::Dict(a)) = core.value(annot) else {
-                continue;
-            };
-            if let Some(oc) = a.get(b"OC").and_then(Object::as_reference) {
-                classify(oc, annot, &mut plan.annots, &mut memberships);
-            }
-            let Some(ap) = core.deref_dict(a.get(b"AP")) else {
-                continue;
-            };
-            for (_, v) in &ap.0 {
-                let ids: Vec<ObjId> = match v {
-                    Object::Reference(id) => vec![*id],
-                    Object::Dict(states) => states
-                        .0
-                        .iter()
-                        .filter_map(|(_, v)| v.as_reference())
-                        .collect(),
-                    _ => Vec::new(),
-                };
-                for id in ids {
-                    if visited.insert(id)
-                        && let Some(Object::Stream(s)) = core.value(id)
-                        && let Some(res) = core.deref_dict(s.dict.get(b"Resources"))
-                    {
-                        queue.push((res, Some(id)));
-                    }
-                }
-            }
-        }
+        scan.annotations(page.id, &mut queue);
         queue.push(((*page.resources).clone(), resources_owner(core, page.id)));
     }
 
@@ -121,31 +86,21 @@ pub(crate) fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Pla
             });
         }
         if let Some(props) = core.deref_dict(resources.get(b"Properties")) {
-            let mut binds = false;
-            for id in props.0.iter().filter_map(|(_, v)| v.as_reference()) {
-                if set.contains(&id) {
-                    binds = true;
-                } else if names_merged(id) {
-                    memberships.insert(id);
-                }
-            }
-            if binds && let Some(owner) = owner {
-                owners.insert(owner);
-            }
+            scan.properties(&props, owner);
         }
         for key in [b"XObject".as_slice(), b"Pattern"] {
             let Some(entries) = core.deref_dict(resources.get(key)) else {
                 continue;
             };
             for id in entries.0.iter().filter_map(|(_, v)| v.as_reference()) {
-                if !visited.insert(id) {
+                if !scan.visited.insert(id) {
                     continue;
                 }
                 let Some(Object::Stream(s)) = core.value(id) else {
                     continue;
                 };
-                if let Some(oc) = s.dict.get(b"OC").and_then(Object::as_reference) {
-                    classify(oc, id, &mut plan.xobjects, &mut memberships);
+                if let Some(oc) = s.dict.get(b"OC") {
+                    scan.oc_entry(oc, id, OcHolder::XObject);
                 }
                 if let Some(res) = core.deref_dict(s.dict.get(b"Resources")) {
                     queue.push((res, Some(id)));
@@ -153,9 +108,162 @@ pub(crate) fn plan_layer_merge(core: &SessionCore, set: &BTreeSet<ObjId>) -> Pla
             }
         }
     }
-    plan.owners = owners.into_iter().collect();
-    plan.memberships = memberships.into_iter().collect();
+    let mut plan = scan.plan;
+    plan.owners = scan.owners.into_iter().collect();
+    plan.memberships = scan.memberships.into_iter().collect();
     Ok(plan)
+}
+
+/// What an `/OC` entry or a `/Properties` value names, read through its
+/// reference chain (ISO 32000-2 §7.3.10).
+enum OcTarget<'a> {
+    /// A reference to anything but a membership dictionary.
+    Group(ObjId),
+    /// A membership dictionary (§8.11.2.2), with its reference unless it is
+    /// written in place: §8.11.3.2 requires only a group to be indirect.
+    Membership(&'a Dict, Option<ObjId>),
+    /// A group written in place, or no dictionary at all.
+    Other,
+}
+
+fn oc_target<'a, G: ObjectGraph + ?Sized>(graph: &'a G, value: &'a Object) -> OcTarget<'a> {
+    match graph.resolve(value) {
+        Object::Dict(d) if is_ocmd(graph, d) => OcTarget::Membership(d, value.as_reference()),
+        _ => value
+            .as_reference()
+            .map_or(OcTarget::Other, OcTarget::Group),
+    }
+}
+
+/// Which list of a [`LayerMergePlan`] an `/OC` entry's holder joins.
+#[derive(Clone, Copy)]
+enum OcHolder {
+    Annotation,
+    XObject,
+}
+
+/// The state of [`plan_layer_merge`]'s walk.
+struct MergeScan<'a> {
+    core: &'a SessionCore,
+    view: &'a DocumentView<'a>,
+    set: &'a BTreeSet<ObjId>,
+    plan: LayerMergePlan,
+    owners: BTreeSet<ObjId>,
+    memberships: BTreeSet<ObjId>,
+    visited: BTreeSet<ObjId>,
+}
+
+/// What a merge does with one `/OC` entry or `/Properties` value.
+enum MergeHit {
+    /// It is a merged group: retarget the entry.
+    Group,
+    /// It is a membership dictionary written in place that names one:
+    /// retarget inside it.
+    Inline,
+    /// Nothing, or a referenced membership dictionary (now noted).
+    None,
+}
+
+impl MergeScan<'_> {
+    fn hit(&mut self, value: &Object) -> MergeHit {
+        match oc_target(self.view, value) {
+            OcTarget::Group(id) if self.set.contains(&id) => MergeHit::Group,
+            OcTarget::Membership(d, id) => {
+                let named = Object::Dict(d.clone());
+                if !self
+                    .set
+                    .iter()
+                    .any(|&m| mentions_ref(self.core, &named, m, 0))
+                {
+                    return MergeHit::None;
+                }
+                match id {
+                    Some(id) if !self.set.contains(&id) => {
+                        self.memberships.insert(id);
+                        MergeHit::None
+                    }
+                    Some(_) => MergeHit::Group,
+                    None => MergeHit::Inline,
+                }
+            }
+            _ => MergeHit::None,
+        }
+    }
+
+    fn oc_entry(&mut self, oc: &Object, holder: ObjId, kind: OcHolder) {
+        match (self.hit(oc), kind) {
+            (MergeHit::Group, OcHolder::Annotation) => self.plan.annots.push(holder),
+            (MergeHit::Group, OcHolder::XObject) => self.plan.xobjects.push(holder),
+            (MergeHit::Inline, _) => self.plan.inline_oc.push(holder),
+            (MergeHit::None, _) => {}
+        }
+    }
+
+    fn properties(&mut self, props: &Dict, owner: Option<ObjId>) {
+        let mut binds = false;
+        for (name, value) in &props.0 {
+            match self.hit(value) {
+                MergeHit::Group => binds = true,
+                MergeHit::Inline => {
+                    if let Some(owner) = owner {
+                        let names = self.plan.inline_props.entry(owner).or_default();
+                        names.insert(name.as_bytes().to_vec());
+                    }
+                }
+                MergeHit::None => {}
+            }
+        }
+        if binds && let Some(owner) = owner {
+            self.owners.insert(owner);
+        }
+    }
+
+    /// Note the page's annotations' `/OC` entries and queue their
+    /// appearance streams' resources.
+    fn annotations(&mut self, page: ObjId, queue: &mut Vec<(Dict, Option<ObjId>)>) {
+        let core = self.core;
+        let annots = core
+            .value(page)
+            .and_then(Object::as_dict)
+            .and_then(|d| core.deref(d.get(b"Annots")))
+            .and_then(|a| a.as_array().map(<[Object]>::to_vec))
+            .unwrap_or_default();
+        for annot in annots.iter().filter_map(Object::as_reference) {
+            let Some(Object::Dict(a)) = core.value(annot) else {
+                continue;
+            };
+            if let Some(oc) = a.get(b"OC") {
+                self.oc_entry(oc, annot, OcHolder::Annotation);
+            }
+            let Some(ap) = core.deref_dict(a.get(b"AP")) else {
+                continue;
+            };
+            for id in appearance_ids(&ap) {
+                if self.visited.insert(id)
+                    && let Some(Object::Stream(s)) = core.value(id)
+                    && let Some(res) = core.deref_dict(s.dict.get(b"Resources"))
+                {
+                    queue.push((res, Some(id)));
+                }
+            }
+        }
+    }
+}
+
+/// The appearance streams an `/AP` dictionary references, directly or
+/// through a state subdictionary (§12.5.5).
+fn appearance_ids(ap: &Dict) -> Vec<ObjId> {
+    ap.0.iter()
+        .flat_map(|(_, v)| match v {
+            Object::Reference(id) => vec![*id],
+            Object::Dict(states) => states
+                .0
+                .iter()
+                .filter_map(|(_, v)| v.as_reference())
+                .collect(),
+            _ => Vec::new(),
+        })
+        .collect()
 }
 
 /// Everything `LayersMut::delete_layer` must touch outside the
@@ -169,17 +277,17 @@ pub(crate) fn plan_layer_delete(
     let view = core.view();
     let pages = page_tree::pages_in(&view)?;
     let me = Object::Reference(layer);
-    let check_oc = |oc: ObjId| -> Result<(), LayerEditError> {
-        if oc == layer {
-            return Ok(());
+    // `holder` stands for a membership dictionary written in place.
+    let check_oc = |oc: &Object, holder: ObjId| -> Result<(), LayerEditError> {
+        match oc_target(&view, oc) {
+            OcTarget::Membership(d, id)
+                if id != Some(layer) && mentions_ref(core, &Object::Dict(d.clone()), layer, 0) =>
+            {
+                let ocmd = id.unwrap_or(holder);
+                Err(LayerEditError::LayerInMembership { layer, ocmd })
+            }
+            _ => Ok(()),
         }
-        if let Some(Object::Dict(d)) = core.value(oc)
-            && d.get(b"Type").and_then(Object::as_name).map(Name::as_bytes) == Some(b"OCMD")
-            && mentions_ref(core, &Object::Dict(d.clone()), layer, 0)
-        {
-            return Err(LayerEditError::LayerInMembership { layer, ocmd: oc });
-        }
-        Ok(())
     };
     let mut plan = LayerDeletePlan::default();
     let mut owners: BTreeSet<ObjId> = BTreeSet::new();
@@ -200,8 +308,10 @@ pub(crate) fn plan_layer_delete(
             let Some(Object::Dict(a)) = core.value(annot) else {
                 continue;
             };
+            if let Some(value) = a.get(b"OC") {
+                check_oc(value, annot)?;
+            }
             if let Some(oc) = a.get(b"OC").and_then(Object::as_reference) {
-                check_oc(oc)?;
                 if oc == layer && !remove {
                     plan.annots.push(annot);
                 } else if oc == layer {
@@ -215,19 +325,7 @@ pub(crate) fn plan_layer_delete(
                 }
             }
             if let Some(ap) = core.deref_dict(a.get(b"AP")) {
-                for (_, v) in &ap.0 {
-                    match v {
-                        Object::Reference(id) => appearances.push(*id),
-                        Object::Dict(states) => appearances.extend(
-                            states
-                                .0
-                                .iter()
-                                .map(|(_, v)| v)
-                                .filter_map(Object::as_reference),
-                        ),
-                        _ => {}
-                    }
-                }
+                appearances.extend(appearance_ids(&ap));
             }
         }
         queue.push((
@@ -258,8 +356,9 @@ pub(crate) fn plan_layer_delete(
             for (name, value) in &props.0 {
                 if *value == me {
                     names.props.insert(name.as_bytes().to_vec());
-                } else if let Some(id) = value.as_reference() {
-                    check_oc(id)?;
+                } else {
+                    let holder = owner.or(contents.first().copied());
+                    check_oc(value, holder.unwrap_or(ObjId::new(0, 0)))?;
                 }
             }
         }
@@ -316,9 +415,9 @@ pub(crate) fn plan_layer_delete(
                 let Some(Object::Stream(s)) = core.value(id) else {
                     continue;
                 };
-                if let Some(oc) = s.dict.get(b"OC").and_then(Object::as_reference) {
-                    check_oc(oc)?;
-                    if oc == layer {
+                if let Some(oc) = s.dict.get(b"OC") {
+                    check_oc(oc, id)?;
+                    if oc.as_reference() == Some(layer) {
                         plan.xobject_oc.push(id);
                     }
                 }
