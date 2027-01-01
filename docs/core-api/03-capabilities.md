@@ -5440,6 +5440,15 @@ pixels, one interpretation per tile, counted in `Diagnostics::supersample_tiles`
 (0 = one pass). Only an output raster past `MAX_PIXMAP_EDGE` is refused. `pixel_factor()` returns 1 or 4. It is a raster setting
 only; no export writes it. Detail: `docs/edge-antialiasing.md`.
 
+`sub_pixel_fill: SubPixelFill` (`with_sub_pixel_fill`) is `Touched` (the
+default) or `Coverage`. ISO 32000-1 §10.6.4 paints "any pixel whose square
+region intersects the shape, no matter how small"; under `Touched` a fill
+(not a stroke, glyph, image or export) whose device bounds are under one
+output pixel both ways paints the whole pixels those bounds touch, so many
+abutting tiny shapes tile solid and a lone dot stays visible. `Coverage`
+paints its anti-aliased coverage like any larger fill (abutting dots then
+leave about 63% ink). Clips and soft masks still apply to the pixel.
+
 `glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Area` (the default),
 `Fast` or `Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
 linear transform, edge mode and quarter-pixel position, and stamps that

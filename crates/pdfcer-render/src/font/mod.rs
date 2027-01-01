@@ -32,7 +32,7 @@ pub use ink_probe::{InkProbe, InkProbeSource};
 mod raster_knobs;
 pub(crate) use raster_knobs::floored_stroke_width;
 pub use raster_knobs::{
-    EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay, TextStrokeWidth,
+    EdgeAntialiasing, GlyphRaster, SUPERSAMPLE_FACTOR, StrokeDisplay, SubPixelFill, TextStrokeWidth,
 };
 mod installed_faces;
 mod xfa_faces;
@@ -584,6 +584,8 @@ pub struct RenderOptions {
     /// [`GlyphRaster::Exact`] for reference and pixel-comparison renders.
     /// Disclosed by `Diagnostics::glyphs_from_mask_cache`.
     pub glyph_raster: GlyphRaster,
+    /// How a fill under a pixel is drawn. Default [`SubPixelFill::Touched`].
+    pub sub_pixel_fill: SubPixelFill,
     /// Annotations to leave out of this render, by object identity.
     /// **Default empty.**
     ///
@@ -1066,6 +1068,8 @@ pub struct RenderPolicy<'a> {
     pub edge_antialiasing: EdgeAntialiasing,
     /// See [`RenderOptions::glyph_raster`].
     pub glyph_raster: GlyphRaster,
+    /// See [`RenderOptions::sub_pixel_fill`].
+    pub sub_pixel_fill: SubPixelFill,
     /// See [`RenderOptions::print_intent`]. Read by the annotation walk.
     pub print_intent: bool,
     /// See [`RenderOptions::omit_annotations`]. Read by the annotation walk.
@@ -1129,6 +1133,7 @@ impl Default for RenderOptions {
             image_edges: ImageEdges::Snapped,
             edge_antialiasing: EdgeAntialiasing::default(),
             glyph_raster: GlyphRaster::default(),
+            sub_pixel_fill: SubPixelFill::default(),
             omit_annotations: Vec::new(),
             // Every class painted — the pre-existing "annotations on"
             // behaviour, spelled as a scope. See `AnnotationScope`'s type
@@ -1352,6 +1357,13 @@ impl RenderOptions {
     #[must_use]
     pub fn with_glyph_raster(mut self, mode: GlyphRaster) -> Self {
         self.glyph_raster = mode;
+        self
+    }
+
+    /// Set [`Self::sub_pixel_fill`].
+    #[must_use]
+    pub fn with_sub_pixel_fill(mut self, mode: SubPixelFill) -> Self {
+        self.sub_pixel_fill = mode;
         self
     }
 
@@ -1733,6 +1745,7 @@ impl RenderOptions {
             image_edges: self.image_edges,
             edge_antialiasing: self.edge_antialiasing,
             glyph_raster: self.glyph_raster,
+            sub_pixel_fill: self.sub_pixel_fill,
             print_intent: self.print_intent,
             omit_annotations: self.omit_annotations.as_slice(),
             invisible_text: self.invisible_text,
@@ -1881,6 +1894,7 @@ mod render_policy_tests {
                 edge_antialiasing: crate::font::EdgeAntialiasing::On,
                 // Not set by any `with_*` above — same carried-field assertion.
                 glyph_raster: crate::font::GlyphRaster::Area,
+                sub_pixel_fill: crate::font::SubPixelFill::Touched,
                 // NOT the default (`false`).
                 preserve_calibrated_cmyk: true,
                 omit_annotations: &[],

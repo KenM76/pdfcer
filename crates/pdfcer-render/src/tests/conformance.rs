@@ -4,7 +4,7 @@
 //! passing render is the colour named.
 
 use super::{build_pdf, pixel, stream_object};
-use crate::render_page;
+use crate::{RenderOptions, SubPixelFill, render_page, render_page_with};
 
 const RED: (u8, u8, u8) = (255, 0, 0);
 const BLUE: (u8, u8, u8) = (0, 0, 255);
@@ -502,10 +502,48 @@ fn a_fill_inside_a_sub_pixel_bbox_keeps_its_coverage() {
         ),
         (5, stream_object(form, b"0 0 0 rg 0 0 100 100 re f")),
     ]);
-    let pm = render_page(&doc, &page, 1.0).unwrap().pixmap;
+    // Coverage: under `Touched` the fill is a whole pixel, which hides the clip.
+    let opts = RenderOptions::default().with_sub_pixel_fill(SubPixelFill::Coverage);
+    let pm = render_page_with(&doc, &page, 1.0, &opts).unwrap().pixmap;
     let (r, _, _) = pixel(&pm, 50, 49);
     assert!(
         (180..=200).contains(&r),
         "a quarter of the pixel inked, got {r}"
+    );
+}
+
+/// §10.6.4: abutting sub-pixel squares tile solid instead of 1 − (1 − 1/n)ⁿ.
+fn tiny_squares(mode: SubPixelFill) -> u8 {
+    let mut c = b"1 1 1 rg 0 0 20 20 re f 0 0 0 rg\n".to_vec();
+    for i in 0..10 {
+        for j in 0..10 {
+            c.extend(
+                format!(
+                    "{} {} .1 .1 re f\n",
+                    5.0 + f64::from(i) * 0.1,
+                    5.0 + f64::from(j) * 0.1
+                )
+                .as_bytes(),
+            );
+        }
+    }
+    let (doc, page) = build_pdf(&[
+        catalog(""),
+        pages(),
+        page("", "/MediaBox [0 0 20 20]"),
+        (4, stream_object("", &c)),
+    ]);
+    let opts = RenderOptions::default().with_sub_pixel_fill(mode);
+    let pm = render_page_with(&doc, &page, 1.0, &opts).unwrap().pixmap;
+    pixel(&pm, 5, 14).0
+}
+
+#[test]
+fn sub_pixel_fills_paint_the_pixels_they_touch() {
+    assert_eq!(tiny_squares(SubPixelFill::Touched), 0);
+    let faded = tiny_squares(SubPixelFill::Coverage);
+    assert!(
+        faded > 60,
+        "coverage compositing leaves the pixel grey, got {faded}"
     );
 }

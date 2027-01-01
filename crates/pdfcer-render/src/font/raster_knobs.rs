@@ -11,12 +11,13 @@
 /// shapes one after another. Where two shapes ABUT — a knockout tile beside
 /// its neighbour, a trapped object beside its hole — each covers half of the
 /// shared pixels, and `½ over ½` leaves a quarter of the backdrop showing: a
-/// faint seam the page does not contain. ISO 32000-1 §10.6.5 leaves smoothing
-/// to the device, and at print resolution the stair-step it hides is far
+/// faint seam the page does not contain. ISO 32000-1 §10.6.1 (a note) leaves
+/// the algorithm to the device, and at print resolution the stair-step it hides is far
 /// below what the eye resolves, while the seam is not.
 ///
-/// `Off` paints each pixel whose centre the shape covers (§10.6.4's scan
-/// conversion rule), so abutting shapes tile exactly. It is a raster choice
+/// `Off` paints each pixel whose centre the shape covers (§10.6.4 states that
+/// rule for images; fills get [`SubPixelFill`]), so abutting shapes tile
+/// exactly. It is a raster choice
 /// only: no export writes it into a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
@@ -32,6 +33,26 @@ pub enum EdgeAntialiasing {
     /// backdrop leaks between them, while every edge still gets
     /// `factor²` coverage levels. Costs `factor²` the pixels and time.
     Supersampled,
+}
+
+/// How a filled path smaller than an output pixel in both directions is
+/// drawn.
+///
+/// ISO 32000-1 §10.6.4 (2.0 §10.7.4): a shape "shall be scan-converted by
+/// painting any pixel whose square region intersects the shape, no matter
+/// how small the intersection is", so "no shape ever disappears". Coverage
+/// antialiasing composites each shape alone, so many abutting dots a pixel
+/// apart in ink leave 1 − (1 − 1/n)ⁿ ≈ 63% of it, and a lone dot nearly
+/// vanishes; only informative notes (§10.6.1, §11.3.7.2) permit that.
+/// Strokes, glyphs, images and vector exports are unaffected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum SubPixelFill {
+    /// Paint every output pixel the path's bounds touch, fully. The default.
+    #[default]
+    Touched,
+    /// Paint the path's coverage, as a larger fill is.
+    Coverage,
 }
 
 /// The per-axis oversampling of [`EdgeAntialiasing::Supersampled`].

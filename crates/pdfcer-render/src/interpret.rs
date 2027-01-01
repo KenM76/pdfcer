@@ -148,6 +148,7 @@ mod stamped_glyph;
 mod stencil_paint;
 mod text_clip;
 mod tiling;
+mod tiny_fill;
 mod traced;
 mod windows;
 
@@ -9360,6 +9361,8 @@ impl<'a> Interpreter<'a> {
 
         let keep = fill || pending_clip.is_some();
         let (path, stroke) = dash_window::strokable(self, path, (stroke, keep), ctm, canvas);
+        let only_fill = fill && !stroke && pending_clip.is_none() && !canvas.exporting();
+        let (path, ctm) = tiny_fill::touched(tiny_fill::mode(&self.policy), path, ctm, only_fill);
         let paints = (fill_rule.filter(|_| fill), stroke);
         let repeat = repeat::begin(self, &path, ctm, paints, pending_clip.is_some(), canvas);
         // Charged before `clip` borrows the state; hidden content is not charged.
@@ -9700,15 +9703,8 @@ fn intersect_clip(
         }
         return;
     }
-    // MEASUREMENT ABLATION — always false without the `profile` feature,
-    // where this folds away entirely.
-    //
-    // Returning here leaves `state.clip` at `None`, which is exactly the
-    // confound that produced the day's worst number: it suppresses not
-    // only mask construction but clip SAMPLING in every later paint and
-    // the `Arc` clone in every `q`. `Ablation::confounds` names all
-    // three so a delta measured this way cannot be read as the cost of
-    // construction alone (R164).
+    // MEASUREMENT ABLATION (`profile` only). It also suppresses clip
+    // sampling and the `q` clone; `Ablation::confounds` says so (R164).
     if crate::profile::skip_clip_build() {
         return;
     }
