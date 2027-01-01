@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2076th filing) — `Pass 1039.0` SHIPPED, unreleased: layer edits refuse a stream or an over-long reference chain (`X204`)
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). One code commit on branch p946, `7d99a00d0d49b6f363e49eef96625f70f7add6a8`, local at filing, to be pushed with this filing; lands in `0.210.0` (unreleased; `v0.209.0` is the published release).**
+- **Pass 1039.0:** `LayerEditError::LayerDataNotEditable { entry, reason }` (mirrored on `EditError`). `add_layer`, `set_layer_properties`, `delete_layer`, `merge_layers`, `flatten_layers` and the folder verbs refuse a stream-valued `/OCProperties`, `/D`, `/Configs`, `/Usage`, usage category or `/AS` entry instead of replacing it or reporting success having written nothing; nothing staged, bytes unchanged. Chain following in `/Order`, `/ON`, `/OFF`, `/Locked`, `/OCGs` now matches the reader, and the limit is `MAX_RESOLVE_DEPTH` (31), refusing beyond it (tested 31/32/33). CLI prints the refusal, exit 9; no new flag. Breaking for an exhaustive match on `LayerEditError`. Spec: ISO 32000-1 §8.11.2.1 Table 98, §8.11.4 Tables 100 to 103, §7.3.10. Reply written to the request channel (`reply_X204_..._SHIPPED.md`).
+- **Checks (engineer, `7d99a00d0d49`):** `cargo test --no-fail-fast --all-features -p pdfcer-layers -p pdfcer-edit-error -p pdfcer-core -p pdfcer-cli` rc 0, 5,989 passed, 0 failed; CLI `--no-default-features` tests, workspace clippy (all-features and CLI no-default), rustdoc broken-links, rustfmt all rc 0; 43 CI gate scripts pass except `check-fmt-excluded.py` (worktree only). 11 new tests; four never shown failing under sabotage. **NOT run:** other workspace crates' tests on this commit (full workspace at the parent: 12,769 passed), cargo-fuzz, `tools/run-gates.sh`, a `pdfcer-gui` build, wasm32 check, `cargo tree`.
+
+**Decisions made this session:** none minted (next free decision `251`). Two reversible choices: a circular chain is still treated as absent and replaced (matches the reader test `a_cyclic_chain_reads_as_absent`; `X204` asked for refusal); only entries an edit writes are checked, so rename and unrelated edits still work on such files.
+
+**Findings:** edits followed 32 references and the reader 31; two-hop `/OCProperties` or `/D` was wrongly refused by folder verbs while a stream `/D` was wrongly replaced. `pdfcer-edit-error/src/lib.rs` is baselined; neighbouring doc comments were shortened so it did not grow.
+
+**Still in flight:** nothing mid-Pass. **Opened:** `Pass 1040.0` (folder verbs single-hop on a reference-to-reference `/Order`; `resolved(id)` 32 vs `resolve` 31; cyclic chain policy). The 2075th filing is pushed (`origin/main` was `604d00353b5924c0a21266d94c588c70edf69247`, engineer-reported) and its CI run was in progress when last read, not yet read as green. Ceilings: next Pass `1041.0`, decision `251`, question `(cr)`, GUI note `X205`.
+- Edited: `ROADMAP.md` (Shipped entry, new head, `1040.0` bullet, in-flight block removed, 2075th head marked superseded and pushed), `FEATURES.md` (row "Edit a layer's own properties", `xc: doc.layer` kept), this log. `NEXT_SESSION.md` not edited (engineer-owned).
+
+**For next session:** push this filing and read CI for both it and the 2075th; measure the arena on this build; release `0.210.0`. Next filing 2077th.
+
 ## 2027-01-01 (2075th filing) — `Pass 1037.0` SHIPPED, unreleased: the 12 remaining arena conformance failures; decision 250
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). Nine commits on branch p946, base `origin/main` `25a9d76ee47bf5441efbdde44f373c3ef3b5ef5d` (the 2074th filing, pushed, CI success); local at filing, to be pushed with this filing; all land in `0.210.0`:**
