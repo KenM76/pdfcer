@@ -13,6 +13,7 @@ use pdfcer_model::page_tree;
 use pdfcer_session::session::SessionCore;
 
 use super::LayerEditError;
+use super::layer_chain::resolved;
 use super::layer_oc::{OcNames, OcRewrite, rewrite_oc_sections};
 
 type Plan<T> = Result<T, LayerEditError>;
@@ -363,18 +364,24 @@ fn resources_owner(core: &SessionCore, page: ObjId) -> Option<ObjId> {
 }
 
 /// Whether `obj` contains a reference to `target`, looking through
-/// directly nested and indirect arrays (a `/VE` expression or `/OCGs`,
-/// §8.11.2.2) but not through dictionaries it only references.
+/// nested arrays and arrays reached through a reference chain (a `/VE`
+/// expression or `/OCGs`, §8.11.2.2) but not through dictionaries it only
+/// references.
 fn mentions_ref(core: &SessionCore, obj: &Object, target: ObjId, depth: usize) -> bool {
     if depth > 32 {
         return false;
     }
     match obj {
         Object::Reference(r) if *r == target => true,
-        Object::Reference(r) => match core.value(*r) {
-            Some(a @ Object::Array(_)) => mentions_ref(core, a, target, depth.saturating_add(1)),
-            _ => false,
-        },
+        Object::Reference(_) => {
+            let load = |id: ObjId| core.value(id).cloned();
+            match resolved(&load, &BTreeMap::new(), obj) {
+                Some(a @ Object::Array(_)) => {
+                    mentions_ref(core, &a, target, depth.saturating_add(1))
+                }
+                _ => false,
+            }
+        }
         Object::Array(a) => a
             .iter()
             .any(|o| mentions_ref(core, o, target, depth.saturating_add(1))),

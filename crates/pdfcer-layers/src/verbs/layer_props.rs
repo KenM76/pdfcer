@@ -16,6 +16,9 @@ use pdfcer_session::signature_status::census;
 use super::layer_chain::{Values, edit_entry, set_membership, value_node};
 use super::layer_oc::edit_default_config;
 use super::layer_order::layer_node;
+use super::layer_writable::{
+    CatalogWrites, D_AS, D_LOCKED, D_OFF, D_ON, D_ORDER, check_catalog, check_usage,
+};
 use super::{LayerEditError, check_encryption};
 use crate::layer_edit::{LayerEdit, LayerEditOutcome};
 
@@ -111,10 +114,56 @@ pub fn set_layer_properties<H: SessionHost + ?Sized>(
         return Err(LayerEditError::EmptyLayerName);
     }
     let catalog_id = require_layer(core, layer)?;
+    check_layer_edit(core, catalog_id, Some(layer), edit, false)?;
     let mut staged = Staged::new();
     stage_layer_edit(core, catalog_id, layer, edit, &mut staged);
     let changed = commit_staged(host, CommandKind::SetLayerProperties { layer }, staged);
     Ok(LayerEditOutcome { changed })
+}
+
+/// Refuse before staging when an entry `edit` writes cannot be written
+/// ([`super::layer_writable`]): `/Usage` and its categories for a print or
+/// export change to `layer`, the default configuration for any state change,
+/// and `/OCGs` and `/D /Order` too when `adding`.
+fn check_layer_edit(
+    core: &SessionCore,
+    catalog_id: ObjId,
+    layer: Option<ObjId>,
+    edit: &LayerEdit,
+    adding: bool,
+) -> Result<(), LayerEditError> {
+    let mut d = Vec::new();
+    if adding {
+        d.push(D_ORDER);
+    }
+    if edit.visible_by_default.is_some() {
+        d.extend([D_ON, D_OFF]);
+    }
+    if edit.locked.is_some() {
+        d.push(D_LOCKED);
+    }
+    let mut categories = Vec::new();
+    if edit.print.is_some() {
+        categories.push((&b"Print"[..], "/Usage /Print"));
+    }
+    if edit.export.is_some() {
+        categories.push((&b"Export"[..], "/Usage /Export"));
+    }
+    if !categories.is_empty() {
+        d.push(D_AS);
+    }
+    if adding || !d.is_empty() {
+        let writes = CatalogWrites {
+            ocgs: adding,
+            d: &d,
+            configs: false,
+        };
+        check_catalog(core, catalog_id, writes)?;
+    }
+    if let Some(Object::Dict(group)) = layer.and_then(|l| core.value(l)) {
+        check_usage(core, group, &categories)?;
+    }
+    Ok(())
 }
 
 /// Stage `edit` for `layer`: the group's own entries and the default
@@ -282,8 +331,14 @@ pub fn add_layer<H: SessionHost + ?Sized>(
     if name.is_empty() {
         return Err(LayerEditError::EmptyLayerName);
     }
+    let mut rest = edit.clone();
+    rest.name = None;
+    if rest.visible_by_default.is_none() {
+        rest.visible_by_default = Some(true);
+    }
+    let catalog_id = root_catalog(host.core())?;
+    check_layer_edit(host.core(), catalog_id, None, &rest, true)?;
     let core = host.core_mut();
-    let catalog_id = root_catalog(core)?;
     let layer = ObjId::new(
         core.alloc_number()
             .ok_or(LayerEditError::ObjectNumbersExhausted)?,
@@ -298,12 +353,6 @@ pub fn add_layer<H: SessionHost + ?Sized>(
     );
     staged.insert(layer, Object::Dict(group));
     register_layer(core, catalog_id, layer, &mut staged);
-
-    let mut rest = edit.clone();
-    rest.name = None;
-    if rest.visible_by_default.is_none() {
-        rest.visible_by_default = Some(true);
-    }
     stage_layer_edit(core, catalog_id, layer, &rest, &mut staged);
     commit_staged(host, CommandKind::AddLayer { layer }, staged);
     Ok(layer)

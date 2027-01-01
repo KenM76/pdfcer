@@ -4,9 +4,11 @@
 //! a reference to a reference to the value. An edit writes at the object the
 //! chain ends at and leaves the links as they are. A chain that ends at null,
 //! a missing object (ISO 32000-1 §7.3.10: a reference to a missing object is
-//! null), a cycle or more than [`MAX_HOPS`] links is absent: an edit that
-//! needs a value replaces the slot with a direct one and never writes
-//! through.
+//! null) or a cycle is absent: an edit that needs a value replaces the slot
+//! with a direct one and never writes through. A chain of [`MAX_HOPS`] or
+//! more references is too long: the reader does not follow it, but a value
+//! may be at its end, so the verbs refuse to write there
+//! ([`super::layer_writable`]).
 //!
 //! A value reached by more than one reference in the document is shared
 //! (one array that is both `/ON` and `/Locked`, one `/Usage` dictionary two
@@ -20,8 +22,11 @@ use std::collections::BTreeMap;
 use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_session::session::SessionCore;
 
-/// Most references followed from one slot before the chain counts as absent.
-pub(crate) const MAX_HOPS: usize = 32;
+/// A chain of this many references or more is too long. The same bound as
+/// `ObjectGraph::resolve`, which follows at most `MAX_RESOLVE_DEPTH - 1`
+/// references and is how the layer reader reaches every entry these verbs
+/// write, so an edit reaches exactly the values a read shows.
+pub(crate) const MAX_HOPS: usize = pdfcer_model::document::MAX_RESOLVE_DEPTH;
 
 type Staged = BTreeMap<ObjId, Object>;
 
@@ -31,8 +36,10 @@ pub(crate) enum Chain {
     Direct,
     /// Every object id on the reference chain; the last holds the value.
     Indirect(Vec<ObjId>),
-    /// Null, dangling, cyclic or longer than [`MAX_HOPS`].
+    /// Null, dangling or cyclic.
     Absent,
+    /// [`MAX_HOPS`] references or more.
+    TooLong,
 }
 
 /// Follow `slot`'s reference chain, reading `staged` before the document.
@@ -46,8 +53,11 @@ pub(crate) fn chain(
     };
     let mut ids: Vec<ObjId> = Vec::new();
     loop {
-        if ids.len() >= MAX_HOPS || ids.contains(&id) {
+        if ids.contains(&id) {
             return Chain::Absent;
+        }
+        if ids.len().saturating_add(1) >= MAX_HOPS {
+            return Chain::TooLong;
         }
         ids.push(id);
         let next = match staged.get(&id) {
@@ -87,7 +97,7 @@ pub(crate) fn resolved(
         Chain::Indirect(ids) => ids
             .last()
             .and_then(|id| staged.get(id).cloned().or_else(|| load(*id))),
-        Chain::Absent => None,
+        Chain::Absent | Chain::TooLong => None,
     }
 }
 

@@ -16,6 +16,7 @@ use super::layer_oc::{forget_group_in_config, retarget_group_refs};
 use super::layer_order::{dict_mut, layer_node};
 use super::layer_plan::{LayerDeletePlan, plan_layer_delete, plan_layer_merge};
 use super::layer_props::{commit_staged, require_layer};
+use super::layer_writable::{CatalogWrites, D_ALL, check_catalog};
 use super::{LayerEditError, check_encryption};
 use crate::layer_edit::{
     HiddenLayerPolicy, LayerContentPolicy, LayerDeleteOutcome, LayerFlattenOutcome,
@@ -38,6 +39,7 @@ pub fn delete_layer<H: SessionHost + ?Sized>(
 ) -> Result<LayerDeleteOutcome, LayerEditError> {
     let remove = matches!(policy, LayerContentPolicy::RemoveContent);
     let catalog_id = require_layer(host.core(), layer)?;
+    check_catalog(host.core(), catalog_id, FORGET_WRITES)?;
     let plan = plan_layer_delete(host.core(), layer, remove)?;
     let mut outcome = LayerDeleteOutcome {
         annotations: plan.annots.len().saturating_add(plan.removed_annots.len()),
@@ -62,6 +64,14 @@ pub fn delete_layer<H: SessionHost + ?Sized>(
     outcome.changed = commit_staged(host, CommandKind::DeleteLayer { layer }, staged);
     Ok(outcome)
 }
+
+/// What forgetting a group in the catalog writes: `/OCGs` and every
+/// configuration array.
+const FORGET_WRITES: CatalogWrites<'static> = CatalogWrites {
+    ocgs: true,
+    d: &D_ALL,
+    configs: true,
+};
 
 /// Point each rewritten content stream at its new bytes, unfiltered.
 fn stage_rewritten_streams(
@@ -309,6 +319,7 @@ pub fn merge_layers<H: SessionHost + ?Sized>(
 ) -> Result<LayerMergeOutcome, LayerEditError> {
     let core = host.core();
     let catalog_id = require_layer(core, target)?;
+    check_catalog(core, catalog_id, FORGET_WRITES)?;
     let mut set: BTreeSet<ObjId> = BTreeSet::new();
     for &layer in merged {
         require_layer(core, layer)?;

@@ -50,6 +50,9 @@ impl From<L> for EditError {
             L::NotALayerFolder { path } => Self::NotALayerFolder { path },
             L::LayerOrderInexpressible => Self::LayerOrderInexpressible,
             L::LayerOrderNotEditable { reason } => Self::LayerOrderNotEditable { reason },
+            L::LayerDataNotEditable { entry, reason } => {
+                Self::LayerDataNotEditable { entry, reason }
+            }
             L::HiddenLayersNeedPolicy { layers } => Self::HiddenLayersNeedPolicy { layers },
         }
     }

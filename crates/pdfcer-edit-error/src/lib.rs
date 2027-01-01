@@ -1751,30 +1751,24 @@ pub enum EditError {
         /// The object that was passed.
         id: ObjId,
     },
-    /// A layer or layer-panel folder was given an empty name. `/Name` is
-    /// Required (Table 98), and an empty name or folder label leaves the layer
-    /// panel with a blank row.
+    /// A layer or layer-panel folder was given an empty name; `/Name` is Required
+    /// (Table 98), and an empty one leaves the layer panel with a blank row.
     #[error("a layer or folder name cannot be empty")]
     EmptyLayerName,
-    /// A layer-panel arrangement verb named a position with no entry. A
-    /// position is a path of child indices into `crate::layers::Layers::order`.
+    /// A layer-panel verb named a position (child indices into `Layers::order`) with no entry.
     #[error("the layer panel has no entry at {}", dotted_path(.path))]
     LayerOrderPathNotFound {
         /// The position that was passed.
         path: Vec<usize>,
     },
-    /// A folder verb named a layer or an unlabelled grouping rather than a
-    /// folder or label.
+    /// A folder verb named a layer or an unlabelled grouping rather than a folder.
     #[error("the layer-panel entry at {} is not a folder", dotted_path(.path))]
     NotALayerFolder {
         /// The position that was passed.
         path: Vec<usize>,
     },
-    /// The requested arrangement cannot be written as `/Order` (Table 101)
-    /// without changing how other entries group: for example a folder as a
-    /// layer's first sublayer, which reads back as the layer's sibling, or an
-    /// entry placed so that a neighbouring sublayer array attaches to it.
-    /// Nothing is written.
+    /// The arrangement cannot be written as `/Order` (Table 101) without regrouping
+    /// other entries, such as a folder as a layer's first sublayer. Nothing is written.
     #[error("the layer panel cannot hold that arrangement; it would regroup other entries")]
     LayerOrderInexpressible,
     /// The document's `/D /Order` cannot be edited safely.
@@ -1783,9 +1777,17 @@ pub enum EditError {
         /// Why, in words.
         reason: &'static str,
     },
-    /// A layer delete was refused because an optional content membership
-    /// dictionary (§8.11.2.2) names the layer: removing it would silently
-    /// change what that dictionary shows or hides.
+    /// A layer edit would write over a stream or a reference chain too long to
+    /// follow (§7.3.10, §8.11.4), losing the layer data there. Nothing is written.
+    #[error("the layer data at {entry} cannot be edited without losing what it holds: {reason}")]
+    LayerDataNotEditable {
+        /// The key path, such as `/OCProperties /D`.
+        entry: &'static str,
+        /// Why, in words.
+        reason: &'static str,
+    },
+    /// A layer delete was refused: a membership dictionary (§8.11.2.2) names the
+    /// layer, and removing it would change what that dictionary shows or hides.
     #[error("layer {layer} is named by the membership dictionary {ocmd}; it cannot be deleted")]
     LayerInMembership {
         /// The layer that was to be deleted.
@@ -1793,9 +1795,8 @@ pub enum EditError {
         /// The membership dictionary naming it.
         ocmd: ObjId,
     },
-    /// Flattening was refused because a layer is hidden when the document
-    /// opens and `HiddenLayerPolicy::Refuse` was given: removing what it
-    /// draws is destructive, and showing it changes the page.
+    /// Flattening met a layer hidden on open under `HiddenLayerPolicy::Refuse`:
+    /// removing what it draws is destructive, and showing it changes the page.
     #[error(
         "{} layer(s) are hidden when the document opens; flattening must be told to remove or show what they draw",
         layers.len()
@@ -1817,8 +1818,7 @@ pub enum EditError {
     /// layer, so nothing was written.
     #[error("content stream {stream} cannot be rewritten: {reason}")]
     LayerContentNotRewritable {
-        /// The stream (a page content stream or a form, pattern or
-        /// appearance XObject).
+        /// The page content stream or form, pattern or appearance XObject.
         stream: ObjId,
         /// Why, in words.
         reason: &'static str,

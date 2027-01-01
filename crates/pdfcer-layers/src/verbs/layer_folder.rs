@@ -16,6 +16,7 @@ use super::layer_order::{
     order_insert_point, order_node, prune_empty_order, strip_order,
 };
 use super::layer_props::{commit_staged, layer_guard, root_catalog};
+use super::layer_writable::{CatalogWrites, D_ORDER, check_catalog, dict_slot};
 use super::{LayerEditError, check_encryption};
 use crate::layer_edit::LayerOrderOutcome;
 use crate::layers::{LayerScan, MAX_ORDER_NODES, OrderNode, read_layers_with};
@@ -39,17 +40,16 @@ fn path_not_found(path: &[usize]) -> LayerEditError {
 fn load_order(core: &SessionCore) -> Result<(ObjId, RawOrder), LayerEditError> {
     layer_guard(core)?;
     let catalog_id = root_catalog(core)?;
-    let ocp = core
-        .value(catalog_id)
-        .and_then(Object::as_dict)
-        .and_then(|c| core.deref_dict(c.get(b"OCProperties")))
-        .ok_or(LayerEditError::NotADictionary {
-            id: catalog_id,
-            key: "OCProperties",
-        })?;
-    let order = core
-        .deref_dict(ocp.get(b"D"))
-        .and_then(|d| d.get(b"Order").cloned());
+    let writes = CatalogWrites {
+        d: &[D_ORDER],
+        ..CatalogWrites::default()
+    };
+    let ocp = check_catalog(core, catalog_id, writes)?.ok_or(LayerEditError::NotADictionary {
+        id: catalog_id,
+        key: "OCProperties",
+    })?;
+    let order =
+        dict_slot(core, ocp.get(b"D"), "/OCProperties /D")?.and_then(|d| d.get(b"Order").cloned());
     let root = match order {
         None => RawOrder::Array {
             id: None,

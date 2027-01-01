@@ -826,3 +826,55 @@ fn list_layers_reports_usage_and_intent() {
     }
     std::fs::remove_file(out).ok();
 }
+
+/// A synthetic file whose default configuration `/D` is a stream.
+fn stream_config_pdf() -> PathBuf {
+    let bodies = [
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [4 0 R] /D 5 0 R >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>",
+        "<< /Type /OCG /Name (A) >>",
+        "<< /Order [4 0 R] /OFF [4 0 R] /Length 2 >>\nstream\nxx\nendstream",
+    ];
+    let mut pdf = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in bodies.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref_at = pdf.len();
+    pdf.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    for off in offsets {
+        pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
+    );
+    let path = temp_path("stream_src");
+    std::fs::write(&path, pdf).unwrap();
+    path
+}
+
+/// A default configuration held in a stream is refused with the entry named,
+/// and nothing is written; a rename of the same layer still works.
+#[test]
+fn a_stream_configuration_is_refused_by_name() {
+    let src = stream_config_pdf();
+    let (o, out) = edit(&src, &["--layer", "A", "--visible", "on"], "stream");
+    assert_eq!(o.status.code(), Some(EDIT_REFUSED));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        err.contains("the layer data at /OCProperties /D cannot be edited"),
+        "{err}"
+    );
+    assert!(!out.exists());
+    let (o, out) = edit(&src, &["--layer", "A", "--rename", "B"], "stream_rename");
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    std::fs::remove_file(out).ok();
+    std::fs::remove_file(src).ok();
+}

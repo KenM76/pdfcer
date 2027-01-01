@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use pdfcer_model::content::ContentStream;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
 
-use super::layer_chain::{Values, edit_entry, set_membership, value_node};
+use super::layer_chain::{Values, edit_entry, resolved, set_membership, value_node};
 use super::layer_order::layer_node;
 use crate::layer_edit::LayerEdit;
 
 /// Replace every reference to a group in `set` by `to` inside a membership
 /// dictionary's `/OCGs` or `/VE` value (§8.11.2.2 Table 99), following
-/// indirect arrays but not referenced dictionaries.
+/// reference chains to arrays but not to dictionaries.
 pub(crate) fn retarget_group_refs(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
@@ -26,11 +26,8 @@ pub(crate) fn retarget_group_refs(
     }
     match slot {
         Object::Reference(r) if set.contains(r) => *slot = to.clone(),
-        Object::Reference(r) => {
-            if matches!(
-                staged.get(r).cloned().or_else(|| load(*r)),
-                Some(Object::Array(_))
-            ) {
+        Object::Reference(_) => {
+            if matches!(resolved(load, staged, slot), Some(Object::Array(_))) {
                 layer_node(load, staged, slot, |staged, a| {
                     retarget_group_refs(load, staged, a, set, to, depth.saturating_add(1));
                 });
@@ -128,7 +125,7 @@ pub(crate) fn forget_group_in_config(
 }
 
 /// Remove `me` from an `/Order` array and every array nested in it
-/// (§8.11.4.3). Only references to arrays are followed.
+/// (§8.11.4.3). Only reference chains that end at an array are followed.
 pub(crate) fn forget_in_order(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
@@ -139,11 +136,8 @@ pub(crate) fn forget_in_order(
     if depth > 32 {
         return;
     }
-    if let Object::Reference(r) = slot
-        && !matches!(
-            staged.get(r).cloned().or_else(|| load(*r)),
-            Some(Object::Array(_))
-        )
+    if matches!(slot, Object::Reference(_))
+        && !matches!(resolved(load, staged, slot), Some(Object::Array(_)))
     {
         return;
     }

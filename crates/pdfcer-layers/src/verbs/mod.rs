@@ -11,6 +11,7 @@ mod layer_oc;
 pub mod layer_order;
 mod layer_plan;
 pub mod layer_props;
+mod layer_writable;
 mod layers_handle;
 
 pub use layers_handle::{LayersHost, LayersMut, LayersView};
@@ -77,6 +78,17 @@ pub enum LayerEditError {
     /// The document's `/D /Order` cannot be edited safely.
     #[error("this document's layer-panel arrangement cannot be edited: {reason}")]
     LayerOrderNotEditable {
+        /// Why, in words.
+        reason: &'static str,
+    },
+    /// An entry the edit must write holds layer data it cannot write over:
+    /// a stream where a dictionary belongs, whose dictionary the reader
+    /// takes the data from, or a reference chain too long to follow, whose
+    /// end may hold a value (ISO 32000-1 §7.3.10, §8.11.4).
+    #[error("the layer data at {entry} cannot be edited without losing what it holds: {reason}")]
+    LayerDataNotEditable {
+        /// The entry, as a key path such as `/OCProperties /D`.
+        entry: &'static str,
         /// Why, in words.
         reason: &'static str,
     },

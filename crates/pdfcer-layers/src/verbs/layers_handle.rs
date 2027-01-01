@@ -113,6 +113,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::LayerNotFound`] — `layer` is not in `/OCProperties
     ///   /OCGs`, or is not a dictionary.
     /// - [`LayerEditError::EmptyLayerName`] — `edit` renames to an empty string.
@@ -158,6 +160,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::EmptyLayerName`] — `name` is empty.
     /// - [`LayerEditError::DocumentEncrypted`] and the certification guard.
     ///
@@ -198,6 +202,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::LayerNotFound`] — `layer` is not in `/OCProperties
     ///   /OCGs`.
     /// - [`LayerEditError::LayerInMembership`] — an optional content membership
@@ -253,6 +259,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::HiddenLayersNeedPolicy`] — a layer is hidden and
     ///   `hidden` is [`HiddenLayerPolicy::Refuse`].
     /// - Any refusal of [`Self::delete_layer`] for one of the layers, for
@@ -299,6 +307,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::LayerNotFound`] — `target` or a merged layer is not in
     ///   `/OCProperties /OCGs`.
     /// - [`LayerEditError::LayerContentNotRewritable`] — more than 10000 resource
@@ -340,6 +350,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::EmptyLayerName`] — `label` is empty.
     /// - [`LayerEditError::LayerOrderPathNotFound`] — no entry at `parent`, or
     ///   `index` is past its last child.
@@ -376,6 +388,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::EmptyLayerName`] — `label` is empty.
     /// - [`LayerEditError::LayerOrderPathNotFound`] — no entry at `at`.
     /// - [`LayerEditError::NotALayerFolder`] — the entry is a layer or an
@@ -408,6 +422,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::LayerOrderPathNotFound`] — no entry at `at`.
     /// - [`LayerEditError::NotALayerFolder`] — the entry is a layer or an
     ///   unlabelled grouping.
@@ -440,6 +456,8 @@ impl<H: LayersHost> LayersMut<'_, H> {
     ///
     /// # Errors
     ///
+    /// - [`LayerEditError::LayerDataNotEditable`] — an entry the edit writes
+    ///   is a stream or a reference chain too long to follow; nothing is staged.
     /// - [`LayerEditError::LayerOrderPathNotFound`] — no entry at `from` or
     ///   `parent`, or `index` is past the last child.
     /// - [`LayerEditError::LayerOrderInexpressible`] — `/Order` cannot hold the

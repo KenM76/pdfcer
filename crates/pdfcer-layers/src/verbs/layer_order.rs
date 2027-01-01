@@ -249,11 +249,13 @@ pub(crate) fn order_insert_point(
 }
 
 /// Edit a value that may be an indirect reference. A direct value is edited
-/// in place. A reference chain is followed up to 32 links and the object it
-/// ends at is edited in `staged`; the links are left as they are. A chain ending at
-/// null, a missing object (ISO 32000-1 §7.3.10), a cycle or past the limit
-/// is absent: `f` gets a null, and `slot` is replaced by what `f` leaves
-/// there only if that is not null, so nothing is written through it.
+/// in place. A reference chain shorter than `MAX_HOPS` is followed and the
+/// object it ends at is edited in `staged`; the links are left as they are.
+/// A chain ending at null, a missing object (ISO 32000-1 §7.3.10), a cycle
+/// or past the limit is absent: `f` gets a null, and `slot` is replaced by
+/// what `f` leaves there only if that is not null, so nothing is written
+/// through it. The verbs refuse a too-long chain at an entry they write
+/// before staging ([`super::layer_writable`]).
 pub fn layer_node<T>(
     load: &dyn Fn(ObjId) -> Option<Object>,
     staged: &mut BTreeMap<ObjId, Object>,
@@ -275,7 +277,7 @@ pub fn layer_node<T>(
             staged.insert(r, obj);
             out
         }
-        Chain::Absent => {
+        Chain::Absent | Chain::TooLong => {
             let mut obj = Object::Null;
             let out = f(staged, &mut obj);
             if !matches!(obj, Object::Null) {
