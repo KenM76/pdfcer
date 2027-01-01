@@ -14316,3 +14316,9 @@ Full record in `docs/decisions/249-exact-area-glyph-rasteriser-is-the-default.md
 Full record in `docs/decisions/250-sub-pixel-fills-paint-touched-pixels-and-windowed-content-has-no-decode-ratio.md`. **Decides (engineer's ruling, option-with-default rule; the operator was not asked and may reverse).** (a) A fill smaller than a pixel paints every pixel it touches (`SubPixelFill::Touched`, default; ISO 32000-1 §10.6.4); area coverage stays as `Coverage` (`RenderOptions::with_sub_pixel_fill`, `RenderPolicy::sub_pixel_fill`); fills thin in one direction only are not covered. (b) The content decode-ratio budget is off by default for windowed content; `ContentChunks::with_decode_floor` restores it. Six behaviours shipped without an option are listed in the decision file. Code: `7751d736add7e50dfec15adf484c912fe15a296a`, `8ec1e12e782d3cad603210a2c7bb80c11f5bbdff`.
 
 **Body-section effect.** None to a body section. **Decision ceiling.** Fills `250`; next free decision `251`. **New standing rule.** None.
+
+### 2027-01-01 (2079th filing) — decision 251: the PDF Arena version-pin pull request after a result-affecting release is standing-authorized
+
+Full record in `docs/decisions/251-arena-version-pin-pull-requests-are-standing-authorized.md`. **Decides (operator ruling, verbatim: "Always ask the arena to re-measure the latest version of we have touched something that might affect results.").** The pin pull request needs no per-release go-ahead; anything else posted to the arena's repository (wording, comments, issues) still needs an explicit, current one. First use: pull request 235, pin `f84f849f1f65d1b97c5ee82114057b698f287c38` (`v0.210.0`), sent 2027-01-01, open.
+
+**Body-section effect.** None to a body section. **Decision ceiling.** Fills `251`; next free decision `252`. **New standing rule.** None (a decision, not an `R` rule).

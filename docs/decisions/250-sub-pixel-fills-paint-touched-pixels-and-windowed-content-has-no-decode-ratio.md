@@ -34,3 +34,5 @@ Date: 2027-01-01 (2075th filing). Pass `1037.0` (SHIPPED; commits `47a2f8d007bfe
 ## Amends
 
 Nothing superseded. Related: decision 227 (`227-image-decode-bounds.md`) concerns image decode bounds and is untouched.
+
+*Amendment, 2027-01-01 (2079th filing): the "No CLI flag for `SubPixelFill`" consequence above is closed by `Pass 1042.0` (`af4375550adcd263624d7f9749e47bd7d01386db`): `--sub-pixel-fill touched|coverage` and the saved key `sub_pixel_fill` now exist.*
