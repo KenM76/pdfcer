@@ -161,3 +161,50 @@ fn bad_alignment_keyword_is_refused_before_any_work() {
     assert_eq!(out.status.code(), Some(9));
     assert!(stderr(&out).contains("expected left|right|center|justified"));
 }
+
+#[test]
+fn keep_lines_changes_the_spacing_only_and_says_so() {
+    // Page 2 is the right-aligned paragraph.
+    let (out, out_path) = run_reflow(&["--page", "2", "--leading", "20", "--keep-lines"], "keep");
+    assert!(out.status.success(), "exit 0: {}", stderr(&out));
+    let s = stdout(&out);
+    assert!(s.contains("line_breaks=keep align=kept"), "{s}");
+    assert!(
+        s.contains("only the baselines moved, to 20.00pt apart"),
+        "{s}"
+    );
+    assert!(s.contains("no alignment was detected or applied"), "{s}");
+    let _ = std::fs::remove_file(&out_path);
+
+    let (out, out_path) = run_reflow(&["--page", "2", "--leading", "20"], "refill");
+    assert!(out.status.success(), "exit 0: {}", stderr(&out));
+    assert!(stdout(&out).contains("line_breaks=refill align=right"));
+    let _ = std::fs::remove_file(&out_path);
+}
+
+#[test]
+fn keep_lines_with_a_width_or_an_alignment_is_refused_by_name() {
+    for (flag, value, named) in [
+        ("--width", "200", "a wrap width"),
+        ("--align", "right", "an alignment"),
+    ] {
+        let (out, out_path) = run_reflow(&["--page", "2", "--keep-lines", flag, value], "keepbad");
+        assert_eq!(out.status.code(), Some(9), "EDIT_REFUSED");
+        assert!(stderr(&out).contains(named), "{}", stderr(&out));
+        assert!(!out_path.exists(), "no output on refusal");
+    }
+}
+
+#[test]
+fn an_unusable_leading_is_refused_by_name() {
+    for bad in ["0", "-4", "nan", "inf"] {
+        let (out, out_path) = run_reflow(&["--page", "1", &format!("--leading={bad}")], "badlead");
+        assert_eq!(out.status.code(), Some(9), "leading {bad}: EDIT_REFUSED");
+        let e = stderr(&out);
+        assert!(
+            e.contains("is not a positive, finite"),
+            "leading {bad}: {e}"
+        );
+        assert!(!out_path.exists(), "no output on refusal");
+    }
+}

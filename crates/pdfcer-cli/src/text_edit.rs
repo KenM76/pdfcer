@@ -401,7 +401,7 @@ pub(crate) fn cmd_add_text(args: &AddTextArgs<'_>) -> u8 {
         Err(code) => return code,
     };
     let origin = match placement {
-        AddTextPlacement::Point { origin } => origin,
+        AddTextPlacement::Point { origin, .. } => origin,
         AddTextPlacement::Boxed { .. } => (0.0, 0.0),
     };
     let mut req = AddTextRequest::new(args.page - 1, origin, args.text.to_owned())
@@ -415,16 +415,19 @@ pub(crate) fn cmd_add_text(args: &AddTextArgs<'_>) -> u8 {
             Err(code) => return code,
         };
     }
-    if let AddTextPlacement::Boxed {
-        rect: (x, y, w, h),
-        align,
-    } = placement
-    {
-        req = req
-            .with_box(x, y, w, h)
-            .with_alignment(align)
-            .with_leading(args.leading);
-    }
+    // Point text takes neither: the engine says so rather than this shell
+    // dropping the flags unheard.
+    let align = match placement {
+        AddTextPlacement::Point { align, .. } => align,
+        AddTextPlacement::Boxed {
+            rect: (x, y, w, h),
+            align,
+        } => {
+            req = req.with_box(x, y, w, h);
+            align
+        }
+    };
+    req = req.with_alignment(align).with_leading(args.leading);
     if let Some(engine) = args.ocr_layer {
         req = req.with_ocr_layer(engine);
     }
@@ -461,6 +464,7 @@ fn read_add_text_input(path: &Path) -> Result<pdfcer_model::document::Document, 
 enum AddTextPlacement {
     Point {
         origin: (f64, f64),
+        align: pdfcer_core::text_edit::BlockAlignment,
     },
     Boxed {
         rect: (f64, f64, f64, f64),
@@ -482,14 +486,16 @@ fn add_text_placement(args: &AddTextArgs<'_>) -> Result<AddTextPlacement, u8> {
             );
             Err(exit::EDIT_REFUSED)
         }
-        (Some(at), None) => parse_at_pair(at)
-            .map(|origin| AddTextPlacement::Point { origin })
-            .ok_or_else(|| {
+        (Some(at), None) => {
+            let origin = parse_at_pair(at).ok_or_else(|| {
                 eprintln!(
                     "pdfcer: --at expects two comma-separated numbers \"x,y\" (points), got {at:?}"
                 );
                 exit::EDIT_REFUSED
-            }),
+            })?;
+            let align = parse_block_align(args.align)?;
+            Ok(AddTextPlacement::Point { origin, align })
+        }
         (None, Some(bx)) => {
             let rect = parse_box_quad(bx).ok_or_else(|| {
                 eprintln!(
@@ -605,7 +611,7 @@ fn print_add_text_report(
         args.output.display()
     );
     match placement {
-        AddTextPlacement::Point { origin } => println!(
+        AddTextPlacement::Point { origin, .. } => println!(
             "  mode=point page={} at={},{} text={:?}",
             args.page, origin.0, origin.1, args.text
         ),
@@ -702,6 +708,7 @@ fn add_text_exit(err: &pdfcer_core::text_edit::AddTextError) -> u8 {
         | AddTextError::EmptyText
         | AddTextError::InvalidRenderMode { .. }
         | AddTextError::InvalidSize(_)
+        | AddTextError::InvalidLeading(_)
         | AddTextError::InvalidBox(..)
         | AddTextError::NoWordsToWrap
         | AddTextError::Encrypted

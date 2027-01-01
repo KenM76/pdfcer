@@ -1093,6 +1093,42 @@ is the CLI's sentence. Switch on the variant, never on the text. Variants:
   trailing space glyph is not re-shown — the gap is made by positioning —
   and that is disclosed (`reflow: list item — the marker ...`). An indent
   that leaves no positive width is `ReflowError::BadWidth`.
+- **Line spacing alone: `ReflowRequest::with_line_breaks(LineBreaks::Keep)`**
+  (G364). `LineBreaks` (`#[non_exhaustive]`; `Copy`, `Eq`, `Default`,
+  `as_str()` → `"refill"` / `"keep"`) is the field
+  `ReflowRequest::line_breaks`; `Refill`, the default, is the re-wrap
+  described above. Under `Keep` each source line keeps its words and every
+  word its x; only the baselines move, to `leading` apart (or to the
+  block's median source gap when none is given, which is disclosed). No
+  alignment is detected or applied: `ReflowPreview::alignment.source` is
+  `AlignmentSource::NotApplied` and its `alignment` a placeholder, as is
+  `ReflowApplyReport::alignment`. Both `ReflowPreview::line_breaks` and
+  `ReflowApplyReport::line_breaks` say which mode ran. Per-line `Tw`/`Tc`
+  is kept, not read as justification; a word gap the source made by
+  positioning is re-made by a `TJ` displacement, counted in the report's
+  disclosures. A list item's marker stays a word of its line. A space
+  glyph may sit on the other side of such a displacement than it did; it
+  draws nothing. `Keep` with `alignment` set is
+  `ReflowError::KeepWithAlignment` and with `wrap_width` set
+  `ReflowError::KeepWithWrapWidth`: both ask for a refill. CLI: `reflow
+  --keep-lines` and `inspect --reflow-preview --keep-lines`; the report
+  line prints `line_breaks=keep align=kept`.
+- **A leading that cannot be used is refused, never replaced.** A
+  requested leading that is not positive and finite is
+  `ReflowError::BadLeading(f64)` from the preview and from `reflow_block`
+  (as `ReflowApplyError::Preview`), in both modes. Fresh text follows the
+  same rule: `AddTextError::InvalidLeading(f64)` from `add_text` and
+  `preview_wrap` (`RefusalKind::Other`), at a point as well as in a box,
+  and `PlaceTextError::InvalidLeading(f64)` from `place_text`. `None`
+  still means the measured or derived leading, disclosed.
+- **Point-anchored `add_text` is one line and says what it did not apply.**
+  A line break in point text is refused by name, so there is no second
+  line for a leading to space. A `leading`, or an `alignment` other than
+  `Left`, on a request with no box is named in
+  `AddTextReport::disclosures` as not applied (`add-text: the requested
+  leading ... was NOT applied`); the run starts at the anchor. CLI:
+  `add-text --at` passes `--leading` / `--align` through so the same lines
+  print.
 
 - **Vertical writing is refused** with `VerticalWriting` on `edit_text`, its
   preview, `edit_capability`, `run_repertoire` (an empty answer with

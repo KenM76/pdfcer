@@ -98,8 +98,10 @@ use super::model::{
     glyph_text, hanging,
 };
 use super::reflow_fit::{CellOverflow, cell_overflow, cell_wrap_width, page_overflow};
+pub use super::reflow_request::{LineBreaks, ReflowRequest};
 use super::reflow_spacing::JustifySpacing;
 
+mod keep;
 mod list;
 
 /// Ascent as a fraction of the effective size, matching the block model's
@@ -238,6 +240,10 @@ pub enum AlignmentSource {
     AmbiguousDefault,
     /// The operator overrode the detected value (§3.4).
     Overridden,
+    /// The line breaks were kept ([`LineBreaks::Keep`]): no alignment was
+    /// detected or applied, and [`DetectedAlignment::alignment`] is a
+    /// placeholder.
+    NotApplied,
 }
 
 /// The outcome of alignment auto-detect (§3.6), with the raggedness
@@ -443,6 +449,8 @@ impl ReflowDiagnostics {
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ReflowPreview {
+    /// Whether the source line breaks were re-filled or kept.
+    pub line_breaks: LineBreaks,
     /// The alignment used, and how it was determined.
     pub alignment: DetectedAlignment,
     /// The wrap width used, points: the override, else a table cell's inner
@@ -482,99 +490,6 @@ impl ReflowPreview {
     }
 }
 
-/// Operator-adjustable inputs to a preview (decision 015 §3.4): each
-/// `None` field takes its default (block box width / auto-detected
-/// alignment / measured leading). `page_cropbox` enables the overflow
-/// disclosure (§3.5) — supply the page's cropbox to have overflow computed.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-#[non_exhaustive]
-pub struct ReflowRequest {
-    /// Wrap width override; default = the block box width.
-    pub wrap_width: Option<f64>,
-    /// Alignment override; default = auto-detected (§3.6).
-    pub alignment: Option<BlockAlignment>,
-    /// Leading override; default = the block's measured baseline gap.
-    pub leading: Option<f64>,
-    /// The page cropbox, for overflow disclosure (§3.5). `None` = no
-    /// overflow check.
-    pub page_cropbox: Option<Rect>,
-}
-
-impl ReflowRequest {
-    /// A request that takes every default (block box width, auto-detected
-    /// alignment, measured leading, no overflow check).
-    ///
-    /// The struct is `#[non_exhaustive]`, so callers outside `pdfcer-core`
-    /// build one through these chainable setters rather than a struct
-    /// literal — which keeps adding a future input a non-breaking change.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use pdfcer_text_edit::{BlockAlignment, ReflowRequest};
-    ///
-    /// let req = ReflowRequest::new()
-    ///     .with_wrap_width(180.0)
-    ///     .with_alignment(BlockAlignment::Justified);
-    /// assert_eq!(req.wrap_width, Some(180.0));
-    /// assert_eq!(req.alignment, Some(BlockAlignment::Justified));
-    /// ```
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Override the wrap width (points).
-    #[must_use]
-    pub const fn with_wrap_width(mut self, width: f64) -> Self {
-        self.wrap_width = Some(width);
-        self
-    }
-
-    /// Override the alignment (else it is auto-detected).
-    #[must_use]
-    pub const fn with_alignment(mut self, alignment: BlockAlignment) -> Self {
-        self.alignment = Some(alignment);
-        self
-    }
-
-    /// Override the leading (points).
-    #[must_use]
-    pub const fn with_leading(mut self, leading: f64) -> Self {
-        self.leading = Some(leading);
-        self
-    }
-
-    /// Supply the page cropbox so page-bottom overflow is disclosed (§3.5).
-    #[must_use]
-    pub const fn with_page_cropbox(mut self, cropbox: Rect) -> Self {
-        self.page_cropbox = Some(cropbox);
-        self
-    }
-
-    /// Set the wrap width from an optional value (a no-op when `None`) — the
-    /// shape a CLI/GUI with optional flags wants.
-    #[must_use]
-    pub const fn with_wrap_width_opt(mut self, width: Option<f64>) -> Self {
-        self.wrap_width = width;
-        self
-    }
-
-    /// Set the alignment from an optional override (a no-op when `None`).
-    #[must_use]
-    pub const fn with_alignment_opt(mut self, alignment: Option<BlockAlignment>) -> Self {
-        self.alignment = alignment;
-        self
-    }
-
-    /// Set the leading from an optional value (a no-op when `None`).
-    #[must_use]
-    pub const fn with_leading_opt(mut self, leading: Option<f64>) -> Self {
-        self.leading = leading;
-        self
-    }
-}
-
 /// Why a preview could not be computed. Every variant names a condition the
 /// caller can act on (C-GOOD-ERR / the crate's `thiserror` discipline).
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -590,6 +505,15 @@ pub enum ReflowError {
     /// The requested wrap width is not a usable positive number.
     #[error("wrap width {0} is not a positive, finite width")]
     BadWidth(f64),
+    /// The requested leading is not a usable positive number.
+    #[error("leading {0} is not a positive, finite distance")]
+    BadLeading(f64),
+    /// [`LineBreaks::Keep`] with an alignment: applying one moves words.
+    #[error("keeping the line breaks cannot be combined with an alignment")]
+    KeepWithAlignment,
+    /// [`LineBreaks::Keep`] with a wrap width: honouring one re-wraps.
+    #[error("keeping the line breaks cannot be combined with a wrap width")]
+    KeepWithWrapWidth,
 }
 
 /// The within-block reflow engine (decision 015 §6, slice 15.0). Borrows a
@@ -667,6 +591,9 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
     /// - [`ReflowError::BlockIndexOutOfRange`] — invalid index.
     /// - [`ReflowError::EmptyBlock`] — the block has no measurable words.
     /// - [`ReflowError::BadWidth`] — the wrap width is not positive/finite.
+    /// - [`ReflowError::BadLeading`] — the leading is not positive/finite.
+    /// - [`ReflowError::KeepWithAlignment`] / [`ReflowError::KeepWithWrapWidth`]
+    ///   — [`LineBreaks::Keep`] with an alignment or a wrap width.
     pub fn preview(
         &self,
         block_index: usize,
@@ -675,7 +602,7 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
         let block = self.block(block_index)?;
         let old_bbox = block.bbox;
         let size = self.block_size(block);
-        let spacing = JustifySpacing::detect(self.model, block);
+        let spacing = JustifySpacing::for_breaks(self.model, block, req.line_breaks);
         let (words, space_samples) =
             tokenise_block(self.model, self.model.sourced_view(), block, &spacing);
         if words.is_empty() {
@@ -684,34 +611,35 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
         let mut diagnostics = ReflowDiagnostics::new(words.len(), block.line_indices.len());
         let space_width = word_diagnostics(&words, space_samples, size, &mut diagnostics);
 
-        let cell_width = req
-            .wrap_width
-            .is_none()
-            .then(|| cell_wrap_width(block))
-            .flatten();
-        let wrap_width = req
-            .wrap_width
-            .or(cell_width)
-            .unwrap_or_else(|| old_bbox.width());
-        if !(wrap_width.is_finite() && wrap_width > 0.0) {
-            return Err(ReflowError::BadWidth(wrap_width));
-        }
-        let (leading, leading_estimated) = self.leading(block, req.leading, size);
+        let (leading, leading_estimated) = self.leading(block, req.leading, size)?;
         diagnostics.leading_pt = leading;
         diagnostics.leading_estimated = leading_estimated;
-        let alignment = self.alignment(block, req.alignment);
-
         let frame = LineFrame {
             llx: old_bbox.llx,
-            wrap_width,
+            wrap_width: old_bbox.width(),
             first_baseline: self.first_baseline(block, size),
             leading,
             space_width,
-            alignment: alignment.alignment,
+            alignment: BlockAlignment::Left,
         };
-        let hanging = list::item_hanging(self.model, block);
-        let (lines, new_bbox) = list::wrap(&words, &frame, hanging, size, &mut diagnostics)?;
-        diagnostics.disclose_layout(&alignment, wrap_width, cell_width.is_some());
+        let layout = match req.line_breaks {
+            LineBreaks::Keep => keep::layout(
+                self.model,
+                block,
+                req,
+                &words,
+                &frame,
+                size,
+                &mut diagnostics,
+            )?,
+            LineBreaks::Refill => self.refill(block, req, &words, frame, size, &mut diagnostics)?,
+        };
+        let Layout {
+            alignment,
+            wrap_width,
+            lines,
+            new_bbox,
+        } = layout;
         if let Some(note) = spacing.disclosure() {
             diagnostics.disclose(note);
         }
@@ -724,6 +652,7 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
             .cell_rect
             .and_then(|cell| cell_overflow(cell, new_bbox, &lines, descent, &mut diagnostics));
         Ok(ReflowPreview {
+            line_breaks: req.line_breaks,
             alignment,
             wrap_width,
             leading,
@@ -735,6 +664,44 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
             overflow,
             cell_overflow,
             diagnostics,
+        })
+    }
+
+    /// The re-wrap: the wrap width (the override, else a cell block's inner
+    /// width, else the block box width), the alignment, and the greedy
+    /// re-break placed by it.
+    fn refill(
+        &self,
+        block: &Block,
+        req: &ReflowRequest,
+        words: &[WordTok],
+        frame: LineFrame,
+        size: f64,
+        diagnostics: &mut ReflowDiagnostics,
+    ) -> Result<Layout, ReflowError> {
+        let cell_width = req
+            .wrap_width
+            .is_none()
+            .then(|| cell_wrap_width(block))
+            .flatten();
+        let wrap_width = req.wrap_width.or(cell_width).unwrap_or(frame.wrap_width);
+        if !(wrap_width.is_finite() && wrap_width > 0.0) {
+            return Err(ReflowError::BadWidth(wrap_width));
+        }
+        let alignment = self.alignment(block, req.alignment);
+        let frame = LineFrame {
+            wrap_width,
+            alignment: alignment.alignment,
+            ..frame
+        };
+        let hanging = list::item_hanging(self.model, block);
+        let (lines, new_bbox) = list::wrap(words, &frame, hanging, size, diagnostics)?;
+        diagnostics.disclose_layout(&alignment, wrap_width, cell_width.is_some());
+        Ok(Layout {
+            alignment,
+            wrap_width,
+            lines,
+            new_bbox,
         })
     }
 
@@ -764,15 +731,22 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
             .max(1.0)
     }
 
-    /// The leading: the override, else the block's median baseline gap,
-    /// else an estimated 1.2·size when a single line offers no gap.
-    fn leading(&self, block: &Block, requested: Option<f64>, size: f64) -> (f64, bool) {
+    /// The leading and whether it is an estimate: the override, else the
+    /// block's median baseline gap, else an estimated 1.2·size when a single
+    /// line offers no gap. An unusable override is an error, never a fallback.
+    fn leading(
+        &self,
+        block: &Block,
+        requested: Option<f64>,
+        size: f64,
+    ) -> Result<(f64, bool), ReflowError> {
         match requested {
-            Some(l) if l.is_finite() && l > 0.0 => (l, false),
-            _ => match median(self.baseline_gaps(block)) {
+            Some(l) if l.is_finite() && l > 0.0 => Ok((l, false)),
+            Some(l) => Err(ReflowError::BadLeading(l)),
+            None => Ok(match median(self.baseline_gaps(block)) {
                 Some(g) if g > 0.0 => (g, false),
                 _ => (FALLBACK_LEADING_FRAC * size, true),
-            },
+            }),
         }
     }
 
@@ -897,8 +871,17 @@ impl<'m, 'a> ReflowEngine<'m, 'a> {
     }
 }
 
+/// A preview's laid-out lines and the choices that placed them.
+struct Layout {
+    alignment: DetectedAlignment,
+    wrap_width: f64,
+    lines: Vec<ReflowLine>,
+    new_bbox: Rect,
+}
+
 /// Where re-wrapped lines go: the block's left edge and wrap width, the
 /// top baseline and leading, and the alignment that places each line.
+#[derive(Clone, Copy)]
 struct LineFrame {
     llx: f64,
     wrap_width: f64,
@@ -1154,6 +1137,11 @@ fn alignment_disclosure(a: &DetectedAlignment) -> String {
              mid-ragged={:.1}pt tol={:.1}pt) — defaulted to left, overridable (decision 015 §3.6)",
             a.left_ragged_pt, a.right_ragged_pt, a.mid_ragged_pt, a.tolerance_pt,
         ),
+        AlignmentSource::NotApplied => {
+            "reflow: line breaks kept: no alignment was detected and none applied; every \
+             source line keeps its words and every word its x position"
+                .to_string()
+        }
         AlignmentSource::Overridden => format!(
             "reflow: alignment set to {} by operator override (decision 015 §3.4)",
             a.alignment.as_str()

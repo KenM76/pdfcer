@@ -128,15 +128,17 @@ use pdfcer_text::text_extract::{
 };
 use pdfcer_text::text_state::{AmbientRestoreError, AmbientTextState, TextStateParam};
 
-use super::edit::{EditError, EditGlyphSource, splice, trust_disclosure, write_incremental};
+use super::edit::{EditError, EditGlyphSource, splice, write_incremental};
 use super::encoding::Refusal;
 use super::model::{Block, EditableTextModel, GlyphRef};
 use super::reflow::{
-    BlockAlignment, PageOverflow, ReflowEngine, ReflowPreview, ReflowRequest, tokenise_block,
+    BlockAlignment, LineBreaks, PageOverflow, ReflowEngine, ReflowPreview, ReflowRequest,
+    tokenise_block,
 };
+use super::reflow_disclose::{apply_disclosures, carried_disclosures};
 use super::reflow_fit::CellOverflow;
 use super::reflow_spacing::JustifySpacing;
-use super::reflow_style::{BlockFonts, EmitCtx, Emitted, emit_block, resolve_fonts};
+use super::reflow_style::{EmitCtx, emit_block, resolve_fonts};
 use super::reflow_walk::{BlockRegion, SEPARATED_DISCLOSURE, locate_block_region};
 
 /// Axis-alignment / near-zero tolerance for matrix entries and scales,
@@ -164,7 +166,10 @@ pub struct ReflowApplyReport {
     pub lines_before: usize,
     /// Line count after the re-wrap.
     pub lines_after: usize,
-    /// The alignment used (auto-detected or overridden).
+    /// Whether the source line breaks were re-filled or kept.
+    pub line_breaks: LineBreaks,
+    /// The alignment used (auto-detected or overridden). A placeholder when
+    /// the line breaks were kept: none was detected or applied.
     pub alignment: BlockAlignment,
     /// How many full lines received justified slack (0 unless justified).
     pub justified_lines: usize,
@@ -573,7 +578,7 @@ pub(crate) fn plan_reflow(
     let mut prov = block_provenance(model, block)?;
     let mut region = locate_block_region(stream, &prov.op_spans)?;
     prov.anchor_on(&region);
-    let spacing = JustifySpacing::detect(model, block);
+    let spacing = JustifySpacing::for_breaks(model, block, preview.line_breaks);
     spacing.apply_to(&mut region);
     let (words, _) = tokenise_block(model, model.sourced_view(), block, &spacing);
     let fonts = resolve_fonts(doc, &page.resources, model, &region, &words)?;
@@ -601,6 +606,7 @@ pub(crate) fn plan_reflow(
         block_index,
         lines_before: preview.lines_before,
         lines_after: preview.lines_after,
+        line_breaks: preview.line_breaks,
         alignment: preview.alignment.alignment,
         justified_lines: emitted.justified_lines,
         base_font: first_font.map(|f| f.base_font.clone()).unwrap_or_default(),
@@ -621,133 +627,6 @@ pub(crate) fn plan_reflow(
         new_content,
         report,
     })
-}
-
-/// The disclosures of what the apply stage itself did.
-fn apply_disclosures(
-    block_index: usize,
-    preview: &ReflowPreview,
-    fonts: &BlockFonts,
-    emitted: &Emitted,
-) -> Vec<String> {
-    let mut disclosures: Vec<String> = fonts
-        .order
-        .iter()
-        .filter_map(|n| fonts.info.get(n))
-        .map(|f| trust_disclosure(f.embedded, &f.base_font))
-        .collect();
-    disclosures.push(
-        "save: this reflow was written INCREMENTALLY (R34/R70); the prior text survives in the \
-         document's revision history by design. To truly remove text, use redaction (Pass 8) — a \
-         distinct, security operation."
-            .to_owned(),
-    );
-    disclosures.push(format!(
-        "reflow: block {block_index} re-wrapped from {} to {} line(s) (alignment {}); only the \
-         block's own content-stream object was re-emitted — everything else is byte-verbatim \
-         (R32/R46, minimal-diff)",
-        preview.lines_before,
-        preview.lines_after,
-        preview.alignment.alignment.as_str(),
-    ));
-    disclosures.push(
-        "reflow: the new line breaks, per-line origins and block box are DERIVED layout the file \
-         never stated (ISO 32000-1 §14.8 S1-S9) — this was an explicit, reviewable re-wrap \
-         (decision 015 §3.3/R75), not a silent re-layout"
-            .to_owned(),
-    );
-    disclosures.push(
-        "reflow: every glyph kept its own code, font, size, text state and colour, and the \
-         source's positioning inside each word (TJ kerning, §9.4.3) was kept; no new pair \
-         kerning was applied"
-            .to_owned(),
-    );
-    if emitted.synthetic_spaces > 0 {
-        disclosures.push(format!(
-            "reflow: {} word gap(s) were written with a code-32 space the block never showed, \
-             at an assumed width of {:.2}pt",
-            emitted.synthetic_spaces, preview.diagnostics.space_width_pt,
-        ));
-    }
-    if emitted.positioned_gaps > 0 {
-        disclosures.push(format!(
-            "reflow: {} word gap(s) were written as a TJ displacement of {:.2}pt (§9.4.3), not \
-             a glyph: the font has no space glyph to show",
-            emitted.positioned_gaps, preview.diagnostics.space_width_pt,
-        ));
-    }
-    if emitted.leak_closed {
-        disclosures.push(
-            "reflow: the re-emitted text object leaves text state, colour or font different \
-             from what followed the block, so an explicit restore was appended inside the text \
-             object (R88 restore-by-value — q/Q are not permitted inside BT … ET, §8.2 Table \
-             51). Content following the block is therefore unaffected."
-                .to_owned(),
-        );
-    }
-    if emitted.justified_lines > 0 {
-        disclosures.push(format!(
-            "reflow: {} full line(s) were JUSTIFIED — inter-word slack distributed as per-gap TJ \
-             numbers (§9.4.3); the last line of the paragraph is left un-stretched (decision 015 \
-             §3.1)",
-            emitted.justified_lines,
-        ));
-    }
-    disclosures
-}
-
-/// The preview's still-true disclosures, and the overflow, tagging and
-/// multi-stream notes.
-fn carried_disclosures(
-    disclosures: &mut Vec<String>,
-    preview: &ReflowPreview,
-    mcid: Option<i64>,
-    extra_emptied: u64,
-) {
-    // Preview notes about the READ-ONLY stage would be false here.
-    for note in &preview.diagnostics.disclosures {
-        let preview_only = note.contains("READ-ONLY")
-            || note.contains("nothing is written")
-            || note.contains("not applied");
-        if !preview_only && !disclosures.contains(note) {
-            disclosures.push(note.clone());
-        }
-    }
-    if let Some(ov) = preview.overflow {
-        if ov.past_bottom_pt > 0.0 {
-            disclosures.push(format!(
-                "reflow: the re-wrap grows the block {:.1}pt past the page bottom (cropbox); {} \
-                 line(s) fall outside the visible page — the content was EMITTED at its true \
-                 off-page position, NOT clipped or dropped (decision 015 §3.5, R76)",
-                ov.past_bottom_pt, ov.lines_outside,
-            ));
-        }
-        if ov.past_right_pt > 0.0 {
-            disclosures.push(format!(
-                "reflow: the wrap width put the block {:.1}pt past the page RIGHT edge (cropbox), \
-                 so the re-wrapped text runs off the page — EMITTED at its true off-page \
-                 position, NOT clipped. The width was measured from the block's own box, which \
-                 an earlier edit may have widened past the margin; re-run with an explicit width \
-                 to wrap to the original margin (R148, R76)",
-                ov.past_right_pt,
-            ));
-        }
-    }
-    if let Some(mcid) = mcid {
-        disclosures.push(format!(
-            "tagged PDF: the block is inside a marked-content sequence (/MCID {mcid}); its \
-             BDC/EMC+MCID wrapper was PRESERVED (structure references stay valid), but the \
-             structure tree's /ActualText and reading order were NOT updated and are now STALE \
-             (a stale /ActualText wins on extraction, §14.9.4). pdfcer discloses this rather than \
-             silently corrupting the accessibility tree (R72)."
-        ));
-    }
-    if extra_emptied > 0 {
-        disclosures.push(format!(
-            "multi-stream page: {extra_emptied} additional /Contents stream(s) were collapsed \
-             into the first and emptied so the reflow's byte offsets stay coherent."
-        ));
-    }
 }
 
 // ===================================================================
@@ -1609,5 +1488,181 @@ mod tests {
         let msg = err.to_string();
         assert!(msg.contains("character spacing"), "{msg}");
         assert!(msg.contains("refuses"), "{msg}");
+    }
+
+    // -- kept line breaks: only the baselines move ---------------------
+
+    /// Every glyph as `(baseline y, x, code)`, top line first and left to
+    /// right, with positions rounded to a hundredth of a point.
+    fn placed_glyphs(bytes: &[u8]) -> Vec<(i64, i64, u32)> {
+        let page = reextract(bytes);
+        let mut out: Vec<(i64, i64, u32)> = page
+            .runs
+            .iter()
+            .flat_map(|r| &r.glyphs)
+            .map(|g| {
+                (
+                    (f64::from(g.y) * 100.0).round() as i64,
+                    (f64::from(g.x) * 100.0).round() as i64,
+                    g.code,
+                )
+            })
+            .collect();
+        out.sort_by_key(|&(y, x, _)| (-y, x));
+        out
+    }
+
+    /// The glyphs of [`placed_glyphs`] grouped by line: `(y, [(x, code)])`.
+    fn placed_lines(bytes: &[u8]) -> Vec<(i64, Vec<(i64, u32)>)> {
+        let mut lines: Vec<(i64, Vec<(i64, u32)>)> = Vec::new();
+        for (y, x, code) in placed_glyphs(bytes) {
+            match lines.last_mut() {
+                Some((ly, row)) if *ly == y => row.push((x, code)),
+                _ => lines.push((y, vec![(x, code)])),
+            }
+        }
+        lines
+    }
+
+    /// Three right-aligned lines whose lengths differ by 3 pt, inside the
+    /// alignment tolerance: the paragraph a refill reads as left-aligned.
+    const RIGHT_ALIGNED: &str = "BT /F1 10 Tf 204 740 Td (alpha beta gamma) Tj ET\n\
+         BT /F1 10 Tf 207 728 Td (delta epsi kappa) Tj ET\n\
+         BT /F1 10 Tf 204 716 Td (omega sigma zeta) Tj ET\n";
+
+    /// Assert `out` holds the lines of `src` with every glyph at its source
+    /// x and the baselines `gap` (hundredths of a point) apart.
+    fn assert_only_baselines_moved(src: &[u8], out: &[u8], gap: i64) {
+        let before = placed_lines(src);
+        let after = placed_lines(out);
+        assert_eq!(before.len(), 3, "the fixture is three lines");
+        assert_eq!(after.len(), before.len(), "no line was added or merged");
+        // A space draws nothing, and one that followed a `TJ` displacement
+        // in the source precedes it in the output: the words are the contract.
+        let inked = |row: &[(i64, u32)]| -> Vec<(i64, u32)> {
+            row.iter().copied().filter(|g| g.1 != 32).collect()
+        };
+        for (i, (b, a)) in before.iter().zip(&after).enumerate() {
+            assert_eq!(inked(&a.1), inked(&b.1), "line {i}: same glyphs, same x");
+            assert_eq!(a.1.len(), b.1.len(), "line {i}: same spaces");
+        }
+        assert_eq!(after[0].0, before[0].0, "the first baseline stays");
+        assert_eq!(after[0].0 - after[1].0, gap, "first gap");
+        assert_eq!(after[1].0 - after[2].0, gap, "second gap");
+    }
+
+    #[test]
+    fn keep_moves_only_the_baselines_of_a_right_aligned_paragraph() {
+        let src = build_pdf(RIGHT_ALIGNED, &[courier()], &[]);
+        let req = ReflowRequest::new()
+            .with_leading(18.0)
+            .with_line_breaks(LineBreaks::Keep);
+        let out = apply_reflow(&load(&src), 0, 0, &req).unwrap();
+
+        assert_eq!(out.bytes.get(..src.len()), Some(src.as_slice()));
+        // Read back from the saved bytes, not from the plan.
+        assert_only_baselines_moved(&src, &out.bytes, 1800);
+        assert_eq!(out.report.line_breaks, LineBreaks::Keep);
+        assert_eq!((out.report.lines_before, out.report.lines_after), (3, 3));
+        assert_eq!(out.report.justified_lines, 0);
+        let said = out.report.disclosures.join("\n");
+        assert!(said.contains("only the baselines moved"), "{said}");
+        assert!(said.contains("no alignment was detected"), "{said}");
+    }
+
+    /// The refill this mode exists beside: same request without `Keep`
+    /// reads the paragraph as left-aligned and moves the second line.
+    #[test]
+    fn refill_is_the_default_and_still_realigns_an_ambiguous_paragraph() {
+        let src = build_pdf(RIGHT_ALIGNED, &[courier()], &[]);
+        let doc = load(&src);
+        let req = ReflowRequest::new().with_leading(18.0);
+        assert_eq!(req.line_breaks, LineBreaks::Refill);
+        let out = apply_reflow(&doc, 0, 0, &req).unwrap();
+        assert_eq!(out.report.line_breaks, LineBreaks::Refill);
+        let explicit = apply_reflow(&doc, 0, 0, &req.with_line_breaks(LineBreaks::Refill)).unwrap();
+        assert_eq!(out.bytes, explicit.bytes);
+
+        let after = placed_lines(&out.bytes);
+        let starts: Vec<i64> = after
+            .iter()
+            .filter_map(|l| l.1.first())
+            .map(|g| g.0)
+            .collect();
+        assert_eq!(starts, [20400, 20400, 20400], "refilled flush left");
+        let said = out.report.disclosures.join("\n");
+        assert!(said.contains("re-wrapped"), "{said}");
+        assert!(!said.contains("only the baselines moved"), "{said}");
+    }
+
+    #[test]
+    fn keep_holds_word_spaced_and_kerned_glyphs_at_their_x() {
+        let src = build_pdf(
+            "BT /F1 10 Tf 204 740 Td [(alpha) -250 ( beta) 120 ( gamma)] TJ ET\n\
+             BT /F1 10 Tf 2.5 Tw 207 728 Td (delta epsi kappa) Tj ET\n\
+             BT /F1 10 Tf 0 Tw 0.4 Tc 204 716 Td (omega sigma zeta) Tj ET\n",
+            &[courier()],
+            &[],
+        );
+        let req = ReflowRequest::new()
+            .with_leading(15.0)
+            .with_line_breaks(LineBreaks::Keep);
+        let out = apply_reflow(&load(&src), 0, 0, &req).unwrap();
+        assert_only_baselines_moved(&src, &out.bytes, 1500);
+    }
+
+    #[test]
+    fn keep_without_a_leading_uses_the_measured_gap_and_says_so() {
+        let src = build_pdf(RIGHT_ALIGNED, &[courier()], &[]);
+        let req = ReflowRequest::new().with_line_breaks(LineBreaks::Keep);
+        let out = apply_reflow(&load(&src), 0, 0, &req).unwrap();
+        assert_only_baselines_moved(&src, &out.bytes, 1200);
+        let said = out.report.disclosures.join("\n");
+        assert!(said.contains("median source baseline gap"), "{said}");
+    }
+
+    #[test]
+    fn an_unusable_leading_is_refused_in_both_modes() {
+        let src = build_pdf(RIGHT_ALIGNED, &[courier()], &[]);
+        let doc = load(&src);
+        for breaks in [LineBreaks::Refill, LineBreaks::Keep] {
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0.0, -3.0] {
+                let req = ReflowRequest::new()
+                    .with_leading(bad)
+                    .with_line_breaks(breaks);
+                let err = apply_reflow(&doc, 0, 0, &req).unwrap_err();
+                assert!(
+                    matches!(
+                        err,
+                        ReflowApplyError::Preview(crate::reflow::ReflowError::BadLeading(_))
+                    ),
+                    "{breaks:?} leading {bad}: {err}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn keep_refuses_an_alignment_or_a_width() {
+        use crate::reflow::ReflowError;
+        let src = build_pdf(RIGHT_ALIGNED, &[courier()], &[]);
+        let doc = load(&src);
+        let keep = ReflowRequest::new().with_line_breaks(LineBreaks::Keep);
+        let err = apply_reflow(&doc, 0, 0, &keep.with_alignment(BlockAlignment::Right));
+        assert!(
+            matches!(
+                err,
+                Err(ReflowApplyError::Preview(ReflowError::KeepWithAlignment))
+            ),
+            "{err:?}"
+        );
+        let err = apply_reflow(&doc, 0, 0, &keep.with_wrap_width(96.0));
+        assert!(
+            matches!(
+                err,
+                Err(ReflowApplyError::Preview(ReflowError::KeepWithWrapWidth))
+            ),
+            "{err:?}"
+        );
     }
 }

@@ -575,3 +575,40 @@ fn ocr_layer_marks_the_run_and_writes_it_invisible() {
     assert!(bytes.contains("/Engine (tess)"));
     assert!(bytes.contains("0 Tr") && !bytes.contains("3 Tr"));
 }
+
+#[test]
+fn point_text_reports_a_leading_and_alignment_it_did_not_apply() {
+    let out_path = temp_path("pointlead");
+    let base = [
+        fixture("plain.pdf").to_str().unwrap().to_owned(),
+        "--at".to_owned(),
+        "100,650".to_owned(),
+        "--text".to_owned(),
+        "hi".to_owned(),
+        "-o".to_owned(),
+        out_path.to_str().unwrap().to_owned(),
+    ];
+    let with = |extra: &[&str]| -> Output {
+        let args: Vec<&str> = base
+            .iter()
+            .map(String::as_str)
+            .chain(extra.iter().copied())
+            .collect();
+        run_add(&args)
+    };
+    let out = with(&["--leading", "20", "--align", "right"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let s = stdout(&out);
+    assert!(s.contains("leading 20.00pt was NOT applied"), "{s}");
+    assert!(s.contains("alignment right was NOT applied"), "{s}");
+    let _ = std::fs::remove_file(&out_path);
+
+    let out = with(&["--leading=-2"]);
+    assert_eq!(out.status.code(), Some(EDIT_REFUSED));
+    assert!(
+        stderr(&out).contains("is not a positive, finite"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!out_path.exists(), "a refused add writes nothing");
+}

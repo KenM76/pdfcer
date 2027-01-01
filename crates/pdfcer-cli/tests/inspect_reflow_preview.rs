@@ -185,3 +185,21 @@ fn a_page_out_of_range_is_refused() {
         "an out-of-range page must not exit 0"
     );
 }
+
+#[test]
+fn keep_lines_previews_the_source_lines_with_no_alignment_applied() {
+    let out = run(&["--pages", "2", "--leading", "20", "--keep-lines"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let s = stdout(&out);
+    assert!(s.contains("line_breaks=keep"), "{s}");
+    assert!(s.contains("align_source=not_applied"), "{s}");
+    assert!(
+        stderr(&out).contains("line breaks kept"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(summary("2").contains("line_breaks=refill"));
+
+    let out = run(&["--pages", "2", "--keep-lines", "--width", "200"]);
+    assert_eq!(out.status.code(), Some(9));
+}

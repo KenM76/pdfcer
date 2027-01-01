@@ -178,10 +178,6 @@ const ASCENT_FRAC: f64 = 0.75;
 /// last line on a page is `baseline − 0.25·size`, and that is the number
 /// [`lines_per_page`] tests against the bottom margin.
 const DESCENT_FRAC: f64 = 0.25;
-/// Default leading (baseline-to-baseline) as a multiple of size when the
-/// template does not specify one — the same 1.2 `addtext` derives, disclosed
-/// once here rather than once per page.
-const DEFAULT_LEADING_FRAC: f64 = 1.2;
 /// Fallback inter-word space width as a fraction of size, used only when the
 /// face reports a zero advance for its space glyph. Mirrors
 /// `addtext::FALLBACK_SPACE_FRAC` so the pagination measure and the emission
@@ -393,14 +389,6 @@ impl PageTemplate {
             self.media_box.ury - self.margin_top,
         )
     }
-
-    /// The leading actually used, and whether it was derived rather than given.
-    fn resolved_leading(&self) -> (f64, bool) {
-        match self.leading {
-            Some(l) if l.is_finite() && l > 0.0 => (l, false),
-            _ => (DEFAULT_LEADING_FRAC * self.size, true),
-        }
-    }
 }
 
 /// What an import created, and everything it had to decide on the way
@@ -508,6 +496,9 @@ pub enum PlaceTextError {
     /// The font size is not a positive, finite number of points.
     #[error("font size {0} is not a positive, finite number of points")]
     InvalidSize(f64),
+    /// [`PageTemplate::leading`] is not a positive, finite distance.
+    #[error("leading {0} is not a positive, finite distance")]
+    InvalidLeading(f64),
     /// The margins leave no usable column on the sheet.
     #[error(
         "the margins leave a {width:.1} x {height:.1} pt text column on a {sheet_w:.1} x \
@@ -843,7 +834,7 @@ pub fn plan(text: &str, template: &PageTemplate) -> Result<PlacePlan, PlaceTextE
             sheet_h: template.media_box.height(),
         });
     }
-    let (leading, leading_derived) = template.resolved_leading();
+    let (leading, leading_derived) = template.resolved_leading()?;
     let per_page = lines_per_page(&column, template.size, leading);
     if per_page == 0 {
         return Err(PlaceTextError::PageTooShort {

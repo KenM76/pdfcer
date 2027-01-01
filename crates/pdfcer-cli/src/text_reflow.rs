@@ -2,6 +2,68 @@
 
 use super::*;
 
+/// Arguments of `reflow`.
+#[derive(Debug, Clone, clap::Args)]
+pub(crate) struct ReflowArgs {
+    /// Input PDF.
+    input: PathBuf,
+    /// 1-based page number holding the block to reflow.
+    #[arg(long, default_value_t = 1)]
+    page: usize,
+    /// 0-based index of the recognized block (paragraph) to reflow.
+    #[arg(long, default_value_t = 0)]
+    block: usize,
+    /// Wrap width in points (default: a table cell's inner width for a
+    /// cell block, else the block's detected box width).
+    #[arg(long)]
+    width: Option<f64>,
+    /// Alignment override: `left`, `right`, `center`, or `justified`
+    /// (default: auto-detected from glyph x-positions and preserved).
+    #[arg(long)]
+    align: Option<String>,
+    /// Leading (baseline-to-baseline) in points (default: the block's
+    /// measured baseline gap). A value that is not positive and finite is
+    /// refused.
+    #[arg(long)]
+    leading: Option<f64>,
+    /// Keep every line's words and x positions and move only the baselines.
+    /// Refused with `--width` or `--align`.
+    #[arg(long)]
+    keep_lines: bool,
+    /// Output path.
+    #[arg(short, long)]
+    output: PathBuf,
+}
+
+/// The engine's line-break mode for the `--keep-lines` flag.
+pub(crate) fn line_breaks(keep_lines: bool) -> pdfcer_core::text_edit::LineBreaks {
+    use pdfcer_core::text_edit::LineBreaks;
+    if keep_lines {
+        LineBreaks::Keep
+    } else {
+        LineBreaks::Refill
+    }
+}
+
+/// Parse an `--align` override, printing the refusal and returning its exit
+/// code on a value that names no alignment.
+pub(crate) fn parse_align(
+    input: &Path,
+    align: Option<&str>,
+) -> Result<Option<pdfcer_core::text_edit::BlockAlignment>, u8> {
+    let Some(s) = align else { return Ok(None) };
+    match pdfcer_core::text_edit::BlockAlignment::parse(s) {
+        Some(a) => Ok(Some(a)),
+        None => {
+            eprintln!(
+                "pdfcer: {}: --align {s}: expected left|right|center|justified",
+                input.display()
+            );
+            Err(exit::EDIT_REFUSED)
+        }
+    }
+}
+
 /// `reflow`: Pass 15.1 within-block reflow surgery.
 ///
 /// Recognises the block model on `--page` (with first-line-indent splitting
@@ -14,33 +76,13 @@ use super::*;
 /// ([`exit::EDIT_REFUSED`]), never a crash. All disclosures (derived-layout,
 /// justify, page-overflow-emitted-not-clipped, tagged-stale, incremental/
 /// prior-text) are surfaced verbatim.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn cmd_reflow(
-    input: &Path,
-    page: usize,
-    block: usize,
-    width: Option<f64>,
-    align: Option<&str>,
-    leading: Option<f64>,
-    output: &Path,
-) -> u8 {
-    use pdfcer_core::text_edit::{BlockAlignment, ReflowRequest, apply_reflow};
+pub(crate) fn cmd_reflow(args: &ReflowArgs) -> u8 {
+    use pdfcer_core::text_edit::{ReflowRequest, apply_reflow};
 
-    // Parse the alignment override up front so a typo fails cleanly before any
-    // document work (the R27 fail-clean posture; identical to the preview
-    // path's parse).
-    let align_override = match align {
-        None => None,
-        Some(s) => match BlockAlignment::parse(s) {
-            Some(a) => Some(a),
-            None => {
-                eprintln!(
-                    "pdfcer: {}: --align {s}: expected left|right|center|justified",
-                    input.display()
-                );
-                return exit::EDIT_REFUSED;
-            }
-        },
+    let (input, output, page, block) = (&*args.input, &*args.output, args.page, args.block);
+    let align_override = match parse_align(input, args.align.as_deref()) {
+        Ok(a) => a,
+        Err(code) => return code,
     };
 
     if page == 0 {
@@ -64,9 +106,10 @@ pub(crate) fn cmd_reflow(
     };
 
     let req = ReflowRequest::new()
-        .with_wrap_width_opt(width)
+        .with_wrap_width_opt(args.width)
         .with_alignment_opt(align_override)
-        .with_leading_opt(leading);
+        .with_leading_opt(args.leading)
+        .with_line_breaks(line_breaks(args.keep_lines));
 
     let outcome = match apply_reflow(&doc, page - 1, block, &req) {
         Ok(o) => o,
@@ -126,6 +169,15 @@ fn reflow_error_exit(err: &pdfcer_core::text_edit::ReflowApplyError) -> u8 {
     }
 }
 
+/// The alignment keyword, or `kept` when line breaks were kept and no
+/// alignment was detected or applied.
+fn alignment_label(report: &pdfcer_core::text_edit::ReflowApplyReport) -> &'static str {
+    match report.line_breaks {
+        pdfcer_core::text_edit::LineBreaks::Keep => "kept",
+        _ => report.alignment.as_str(),
+    }
+}
+
 fn print_reflow_report(
     input: &Path,
     output: &Path,
@@ -135,9 +187,10 @@ fn print_reflow_report(
 ) {
     println!("reflow {} -> {}", input.display(), output.display());
     println!(
-        "  page={page} block={block} align={} lines_before={} lines_after={} \
+        "  page={page} block={block} line_breaks={} align={} lines_before={} lines_after={} \
 justified_lines={} height_delta={:.1}",
-        report.alignment.as_str(),
+        report.line_breaks.as_str(),
+        alignment_label(report),
         report.lines_before,
         report.lines_after,
         report.justified_lines,

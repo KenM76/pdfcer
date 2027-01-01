@@ -19,7 +19,7 @@ use pdfcer_text::text_state::TextStateParam;
 
 use super::edit::{emit_tm, resolve_font_dict, writes_vertically};
 use super::model::{EditableTextModel, GlyphRef};
-use super::reflow::{BlockAlignment, ReflowLine, ReflowPreview, WordTok};
+use super::reflow::{BlockAlignment, LineBreaks, ReflowLine, ReflowPreview, WordTok};
 use super::reflow_apply::{BlockProvenance, ReflowApplyError, origin_to_tm, restore_ops};
 use super::reflow_spacing::JustifySpacing;
 use super::reflow_walk::{BlockRegion, Paint, SpanStyle};
@@ -156,6 +156,18 @@ pub(super) struct Emitted {
     pub(super) synthetic_spaces: usize,
     /// Word gaps written as a `TJ` displacement: no space glyph to show.
     pub(super) positioned_gaps: usize,
+    /// Word gaps displaced so the next word keeps its source x.
+    pub(super) pinned_gaps: usize,
+}
+
+/// A word gap in a line's items.
+struct Gap {
+    /// The item carrying the gap's displacement.
+    item: usize,
+    /// The word the gap follows, counted within the line.
+    word: usize,
+    /// The line's emitted width up to the end of the gap, points.
+    end: f64,
 }
 
 /// One glyph to show, and the displacement (points, along the line) to add
@@ -206,6 +218,7 @@ pub(super) fn emit_block(
         leak_closed: false,
         synthetic_spaces: 0,
         positioned_gaps: 0,
+        pinned_gaps: 0,
     };
     let justified = preview.alignment.alignment.is_justified();
     for line in &preview.lines {
@@ -217,11 +230,14 @@ pub(super) fn emit_block(
         if let Some(s) = slack {
             out.justified_lines += 1;
             let per_gap = s / gaps.len() as f64;
-            for &g in &gaps {
-                if let Some(it) = items.get_mut(g) {
+            for g in &gaps {
+                if let Some(it) = items.get_mut(g.item) {
                     it.after += per_gap;
                 }
             }
+        }
+        if preview.line_breaks == LineBreaks::Keep {
+            out.pinned_gaps += pin_words(ctx.model, &line_words, &gaps, &mut items);
         }
         let shift = match preview.alignment.alignment {
             BlockAlignment::Right => line.natural_width - actual,
@@ -248,7 +264,7 @@ fn line_items<'r>(
     ctx: &EmitCtx<'r, '_>,
     line_words: &[&WordTok],
     out: &mut Emitted,
-) -> Result<(Vec<Item<'r>>, Vec<usize>, f64), ReflowApplyError> {
+) -> Result<(Vec<Item<'r>>, Vec<Gap>, f64), ReflowApplyError> {
     let mut items = Vec::new();
     let mut gaps = Vec::new();
     let mut width = 0.0;
@@ -273,18 +289,61 @@ fn line_items<'r>(
         };
         if let Some((gap, advance)) = gap_item(ctx, w, last_style, out)? {
             width += advance;
-            gaps.push(items.len());
+            gaps.push(Gap {
+                item: items.len(),
+                word: wi,
+                end: width,
+            });
             items.push(gap);
         } else if let Some(last) = items.last_mut() {
             // No space glyph to show: the gap is a displacement after the
             // word's last glyph, which justification widens the same way.
             last.after += ctx.synthetic_space;
             width += ctx.synthetic_space;
-            gaps.push(items.len() - 1);
+            gaps.push(Gap {
+                item: items.len() - 1,
+                word: wi,
+                end: width,
+            });
             out.positioned_gaps += 1;
         }
     }
     Ok((items, gaps, width))
+}
+
+/// Displace each word gap so the word after it starts at its source
+/// position along the line, whatever the gap's own advance; returns how many
+/// gaps needed it.
+fn pin_words(
+    model: &EditableTextModel<'_>,
+    line_words: &[&WordTok],
+    gaps: &[Gap],
+    items: &mut [Item<'_>],
+) -> usize {
+    let start = |w: Option<&&WordTok>| {
+        w.and_then(|w| w.glyphs.first())
+            .and_then(|&g| model.glyph(g))
+    };
+    let Some(origin) = start(line_words.first()) else {
+        return 0;
+    };
+    let (ux, uy) = (f64::from(origin.direction.0), f64::from(origin.direction.1));
+    let (mut applied, mut pinned) = (0.0, 0);
+    for gap in gaps {
+        let (Some(next), Some(item)) =
+            (start(line_words.get(gap.word + 1)), items.get_mut(gap.item))
+        else {
+            continue;
+        };
+        let target = f64::from(next.x - origin.x) * ux + f64::from(next.y - origin.y) * uy;
+        let delta = target - gap.end - applied;
+        if delta.abs() > KERN_EPS {
+            item.after += delta;
+            applied += delta;
+            pinned += 1;
+        }
+    }
+    pinned
 }
 
 fn bytes_per_code(ctx: &EmitCtx<'_, '_>, style: &SpanStyle) -> usize {

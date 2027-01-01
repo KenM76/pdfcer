@@ -133,6 +133,7 @@ impl RefusalClass for AddTextError {
             // Invalid parameters, an unbuilt combination, exhaustion, parse /
             // save failures.
             AddTextError::EmbeddedBoxedUnsupported
+            | AddTextError::InvalidLeading(_)
             | AddTextError::LayerNeedsSession
             | AddTextError::HandSignatureNeedsSession
             | AddTextError::OcrLayerNeedsSession

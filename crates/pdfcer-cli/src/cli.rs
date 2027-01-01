@@ -585,6 +585,10 @@ pub(crate) enum Command {
         /// Default = the block's measured baseline gap.
         #[arg(long)]
         leading: Option<f64>,
+        /// With `--reflow-preview`: keep every line's words and x positions
+        /// and move only the baselines. Refused with `--width` or `--align`.
+        #[arg(long)]
+        keep_lines: bool,
 
         /// List the form XObjects each page paints, with the object number
         /// `edit-text --target form:N` takes, the nesting depth, where its
@@ -11324,31 +11328,11 @@ pub(crate) enum Command {
     /// object with other content is REFUSED by name (a clean, named non-zero
     /// exit — never a crash). A tagged block's BDC/EMC+MCID wrapper is preserved and its
     /// stale /ActualText disclosed.
-    Reflow {
-        /// Input PDF.
-        input: PathBuf,
-        /// 1-based page number holding the block to reflow.
-        #[arg(long, default_value_t = 1)]
-        page: usize,
-        /// 0-based index of the recognized block (paragraph) to reflow.
-        #[arg(long, default_value_t = 0)]
-        block: usize,
-        /// Wrap width in points (default: a table cell's inner width for a
-        /// cell block, else the block's detected box width).
-        #[arg(long)]
-        width: Option<f64>,
-        /// Alignment override: `left`, `right`, `center`, or `justified`
-        /// (default: auto-detected from glyph x-positions and preserved).
-        #[arg(long)]
-        align: Option<String>,
-        /// Leading (baseline-to-baseline) in points (default: the block's
-        /// measured baseline gap).
-        #[arg(long)]
-        leading: Option<f64>,
-        /// Output path.
-        #[arg(short, long)]
-        output: PathBuf,
-    },
+    ///
+    /// `--keep-lines` changes the line spacing ONLY: every line keeps its
+    /// words and every word its x position, no alignment is detected and
+    /// nothing is re-wrapped. It is refused with `--width` or `--align`.
+    Reflow(crate::text_reflow::ReflowArgs),
 
     /// Replace a recognized paragraph's whole text and re-wrap it.
     ///

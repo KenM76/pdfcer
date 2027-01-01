@@ -195,12 +195,6 @@ const ASCENT_FRAC: f64 = 0.75;
 /// reflow `DESCENT_FRAC`): the boxed run's bottom is `last_baseline −
 /// 0.25·size`, used for the box/page overflow tests (R76).
 const DESCENT_FRAC: f64 = 0.25;
-/// Default leading (baseline-to-baseline) as a multiple of size when the
-/// operator does not specify one. A fresh box has no existing baselines to
-/// measure (unlike a reflow of existing text), so 16.1 defaults to the SAME
-/// 1.2·size fallback the reflow engine uses when a single-line block offers no
-/// gap — disclosed as a derived default (rule 4).
-const DEFAULT_LEADING_FRAC: f64 = 1.2;
 /// Fallback inter-word space width (points, as a fraction of size) when the
 /// chosen face reports a zero advance for its space code — a defensive floor
 /// so wrapping never divides a run into zero-width gaps. Disclosed if used.
@@ -343,11 +337,11 @@ pub struct AddTextRequest {
     /// [`BlockAlignment::Left`]. Unlike the 15.0 reflow of *existing* text —
     /// which auto-detects alignment from glyph x-positions — a fresh box has
     /// no glyphs to detect, so alignment here is an EXPLICIT operator input
-    /// (decision 016 §6/16.1). Ignored in point-text mode.
+    /// (decision 016 §6/16.1). Not applied in point-text mode, and disclosed.
     pub alignment: BlockAlignment,
     /// An optional leading (baseline-to-baseline, points) for the boxed
-    /// variant. `None` ⇒ the derived default `1.2·size` (disclosed). Ignored
-    /// in point-text mode.
+    /// variant. `None` ⇒ the derived default `1.2·size` (disclosed). Not
+    /// applied in point-text mode (disclosed); unusable ⇒ [`AddTextError::InvalidLeading`].
     pub leading: Option<f64>,
     /// Text rendering mode `Tr` (§9.3.6 Table 106), `0..=7`; default `0`
     /// (fill). `3` writes an invisible run — how a word the OCR missed is
@@ -649,6 +643,9 @@ pub enum AddTextError {
     /// [`AddTextRequest::fill_alpha`] outside 0.0..=1.0, or not a number.
     #[error("invalid opacity {0}: it must be between 0 and 1")]
     InvalidOpacity(f64),
+    /// [`AddTextRequest::leading`] is not a positive, finite distance.
+    #[error("leading {0} is not a positive, finite distance")]
+    InvalidLeading(f64),
     /// A text rendering mode outside `0..=7` (§9.3.6 Table 106).
     #[error(
         "text rendering mode {mode} does not exist: §9.3.6 Table 106 defines modes 0 to 7 \
@@ -1020,15 +1017,7 @@ pub fn plan_add_text(
     page: &Page,
     graph: &pdfcer_model::view::DocumentView<'_>,
 ) -> Result<AddTextPrep, AddTextError> {
-    if req.text.is_empty() {
-        return Err(AddTextError::EmptyText);
-    }
-    if !req.size.is_finite() || req.size <= 0.0 {
-        return Err(AddTextError::InvalidSize(req.size));
-    }
-    if let Some(a) = req.fill_alpha.filter(|a| !(0.0..=1.0).contains(a)) {
-        return Err(AddTextError::InvalidOpacity(a));
-    }
+    super::fresh_text::check_add_request(req)?;
 
     let page_dict = graph
         .resolved(page.id)
@@ -1109,7 +1098,7 @@ pub fn plan_add_text(
             // says this run is an embedded subset, with the same numbers.
             // Saying it twice made the CLI print two paragraphs that
             // differed only in wording, which reads as two separate facts.
-            (bytes, ExtraReport::point(Vec::new()))
+            (bytes, ExtraReport::point(req, Vec::new()))
         }
         None => {
             let encoded = inv
@@ -1123,7 +1112,7 @@ pub fn plan_add_text(
                 req.origin,
                 &encoded.codes,
             );
-            (bytes, ExtraReport::point(encoded.disclosures))
+            (bytes, ExtraReport::point(req, encoded.disclosures))
         }
         Some(bx) => {
             let layout = layout_boxed(
@@ -1628,7 +1617,8 @@ struct ExtraReport {
 
 impl ExtraReport {
     /// Point-text mode (16.0): only the encode disclosures, no wrap/overflow.
-    fn point(disclosures: Vec<String>) -> Self {
+    fn point(req: &AddTextRequest, mut disclosures: Vec<String>) -> Self {
+        disclosures.extend(super::fresh_text::point_unapplied(req));
         Self {
             disclosures,
             wrapped_lines: None,
@@ -1726,10 +1716,8 @@ fn layout_boxed(
     }
 
     // Leading: operator override or the derived 1.2·size default.
-    let (leading, leading_estimated) = match leading_opt {
-        Some(l) if l.is_finite() && l > 0.0 => (l, false),
-        _ => (DEFAULT_LEADING_FRAC * size, true),
-    };
+    let (leading, leading_estimated) = super::fresh_text::resolve_leading(leading_opt, size)
+        .map_err(AddTextError::InvalidLeading)?;
 
     let wrap_width = w;
     let block_llx = bx.llx;

@@ -93,6 +93,7 @@ pub mod format;
 #[doc(hidden)] // workspace-internal: pdfcer-core's batch format verb, not API
 pub mod format_plan;
 pub mod forms;
+mod fresh_text;
 pub(crate) mod glyph_find;
 pub mod literal_find;
 pub mod merge;
@@ -107,7 +108,9 @@ pub use pdfcer_fonts::program_glyphs;
 pub mod recognised_block;
 pub mod reflow;
 pub mod reflow_apply;
+mod reflow_disclose;
 pub mod reflow_fit;
+mod reflow_request;
 pub(crate) mod reflow_spacing;
 pub(crate) mod reflow_style;
 pub(crate) mod reflow_walk;
@@ -193,8 +196,8 @@ pub use recognised_block::{
     WordFit,
 };
 pub use reflow::{
-    AlignmentSource, BlockAlignment, DetectedAlignment, PageOverflow, ReflowDiagnostics,
-    ReflowEngine, ReflowError, ReflowLine, ReflowPreview, ReflowRequest,
+    AlignmentSource, BlockAlignment, DetectedAlignment, LineBreaks, PageOverflow,
+    ReflowDiagnostics, ReflowEngine, ReflowError, ReflowLine, ReflowPreview, ReflowRequest,
     reflow_recognition_options,
 };
 pub use reflow_apply::{

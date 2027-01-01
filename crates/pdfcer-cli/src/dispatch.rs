@@ -46,6 +46,7 @@ pub(crate) fn run() -> ExitCode {
             width,
             align,
             leading,
+            keep_lines,
             forms,
             ink,
             overprint,
@@ -64,6 +65,7 @@ pub(crate) fn run() -> ExitCode {
                     width,
                     align.as_deref(),
                     leading,
+                    keep_lines,
                     json,
                 )
             } else if text_blocks {
@@ -3240,23 +3242,7 @@ pub(crate) fn run() -> ExitCode {
             font_dirs: &font_dirs,
             target: &target,
         }),
-        Command::Reflow {
-            input,
-            page,
-            block,
-            width,
-            align,
-            leading,
-            output,
-        } => cmd_reflow(
-            &input,
-            page,
-            block,
-            width,
-            align.as_deref(),
-            leading,
-            &output,
-        ),
+        Command::Reflow(a) => cmd_reflow(&a),
         Command::EditBlockText {
             input,
             page,

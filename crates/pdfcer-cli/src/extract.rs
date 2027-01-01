@@ -1462,27 +1462,15 @@ pub(crate) fn cmd_inspect_reflow_preview(
     width: Option<f64>,
     align: Option<&str>,
     leading: Option<f64>,
+    keep_lines: bool,
     json: bool,
 ) -> u8 {
-    use pdfcer_core::text_edit::{
-        BlockAlignment, EditableTextModel, ReflowEngine, ReflowError, ReflowRequest,
-    };
+    use pdfcer_core::text_edit::{EditableTextModel, ReflowEngine, ReflowRequest};
     use pdfcer_text::text_extract::{self, ExtractOptions};
 
-    // Parse the alignment override up front, so a typo fails cleanly before
-    // any document work (the R27 fail-clean posture).
-    let align_override = match align {
-        None => None,
-        Some(s) => match BlockAlignment::parse(s) {
-            Some(a) => Some(a),
-            None => {
-                eprintln!(
-                    "pdfcer: {}: --align {s}: expected left|right|center|justified",
-                    input.display()
-                );
-                return exit::EDIT_REFUSED;
-            }
-        },
+    let align_override = match crate::text_reflow::parse_align(input, align) {
+        Ok(a) => a,
+        Err(code) => return code,
     };
 
     let doc = match open_document(input) {
@@ -1548,31 +1536,27 @@ pub(crate) fn cmd_inspect_reflow_preview(
         .with_wrap_width_opt(width)
         .with_alignment_opt(align_override)
         .with_leading_opt(leading)
+        .with_line_breaks(crate::text_reflow::line_breaks(keep_lines))
         .with_page_cropbox(page.crop_box);
     let preview = match engine.preview(block_index, &req) {
         Ok(preview) => preview,
         Err(err) => {
             eprintln!("pdfcer: {}: reflow: {err}", input.display());
-            // Every reflow error is an operator error (bad selector / width /
-            // an empty block) — refused, not a corrupt-file runtime error.
-            // The `_` arm keeps this exhaustive as `ReflowError` grows
-            // (it is `#[non_exhaustive]`).
-            return match err {
-                ReflowError::BlockIndexOutOfRange(..)
-                | ReflowError::EmptyBlock(_)
-                | ReflowError::BadWidth(_) => exit::EDIT_REFUSED,
-                _ => exit::EDIT_REFUSED,
-            };
+            // Every reflow error is an operator error (a bad selector, width,
+            // leading or combination, or an empty block): refused, not a
+            // corrupt-file runtime error.
+            return exit::EDIT_REFUSED;
         }
     };
 
     let summary = format!(
-        "reflow-preview {}: page={} block={} align={} align_source={} width={:.1} leading={:.1} \
+        "reflow-preview {}: page={} block={} line_breaks={} align={} align_source={} width={:.1} leading={:.1} \
 lines_before={} lines_after={} words={} overflowing_words={} \
 new_bbox=[{:.1},{:.1},{:.1},{:.1}] height_delta={:.1} overflow={} cell_overflow={}",
         input.display(),
         page_index + 1,
         block_index,
+        preview.line_breaks.as_str(),
         preview.alignment.alignment.as_str(),
         alignment_source_str(preview.alignment.source),
         preview.wrap_width,
@@ -1623,6 +1607,7 @@ pub(crate) fn alignment_source_str(
         AlignmentSource::SingleLineDefault => "single_line_default",
         AlignmentSource::AmbiguousDefault => "ambiguous_default",
         AlignmentSource::Overridden => "overridden",
+        AlignmentSource::NotApplied => "not_applied",
         _ => "unknown",
     }
 }

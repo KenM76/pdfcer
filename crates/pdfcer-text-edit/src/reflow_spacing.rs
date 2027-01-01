@@ -11,6 +11,7 @@
 use pdfcer_text::text_state::TextStateParam;
 
 use super::model::{Block, EditableTextModel, GlyphRef};
+use super::reflow_request::LineBreaks;
 use super::reflow_walk::BlockRegion;
 
 /// Below this, two spacing values are the same.
@@ -68,6 +69,19 @@ impl JustifySpacing {
             tc: (tc.1 - tc.0 > SPACING_EPS).then_some(tc_base),
             tw_range: tw,
             tc_range: tc,
+        }
+    }
+
+    /// The spacing a reflow strips: none when the line breaks are kept (each
+    /// line's `Tw`/`Tc` still fits the line it was written for).
+    pub(crate) fn for_breaks(
+        model: &EditableTextModel<'_>,
+        block: &Block,
+        line_breaks: LineBreaks,
+    ) -> Self {
+        match line_breaks {
+            LineBreaks::Keep => Self::default(),
+            LineBreaks::Refill => Self::detect(model, block),
         }
     }
 
