@@ -4,6 +4,24 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2083rd filing) — version bump `0.212.0`; release `v0.212.0` in progress
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Version bump** `0754c0a117880b4008ffa7a7a8c445f015beda6e` "chore: bump version to 0.212.0" on top of `948dc45fdd8a3a1430156029be06029edbe43f37` (the 2082nd filing), branch p946. Changes only `Cargo.toml` (61 replacements), `Cargo.lock`, `fuzz/Cargo.lock`, `tools/pdf-arena-adapter/Cargo.lock`; 0 lock lines other than pdfcer crate versions. Neither commit pushed at filing; both pushed together with this filing.
+- **Release `v0.212.0` IN PROGRESS**, carrying `Pass 1044.0` only (`b16296733c27f1eaa253d95f36b90643e8f7fb7a`). To do: package, fresh-folder smoke, tag after CI is green, GitHub release (8 assets, OCR add-ons reused from `v0.211.0`), OneDrive `pdfcer1`, `verify-release.py`.
+- **Arena:** engineer's judgment under decision 251: no pin request needed (text-editing change; no default rendering, parsing or speed change).
+- **GUI note `X208`** written by the engineer (`D:\Dev\FeatureRequests\pdfcer-gui\note_X208_reflow_keep_lines_breaking_shapes.md`); no longer owed. Corrects the 2082nd entry's "write GUI note `X208`" and its next-free `X208`.
+- **Checks:** no tests were run on the bump commit itself; the suites ran on the `Pass 1044.0` commit (12,829 passed, 0 failed).
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** none new.
+
+**Still in flight:** release `v0.212.0` (above). Open: `1040.0`, `1043.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; questions `(cp)`, `(cq)`. Ceilings: next Pass `1045.0`, decision `252`, question `(cr)`, GUI note `X209`.
+- Edited: `ROADMAP.md` (new 2083rd head, 2082nd head marked superseded and its `X208` corrected, `1044.0` Shipped entry now "lands in `v0.212.0`", `X208` no longer owed), this log. `FEATURES.md` and `NEXT_SESSION.md` not edited.
+
+**For next session:** push, read CI, finish the release. Next filing 2084th.
+
 ## 2027-01-01 (2082nd filing) — `Pass 1044.0` SHIPPED, unreleased: a line-spacing-only reflow keeps alignment and line breaks (`G364`)
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
