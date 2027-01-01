@@ -199,6 +199,17 @@ struct OpenRun {
     ury: f32,
 }
 
+impl OpenRun {
+    /// Grow the run's bounds to include `cell`.
+    #[allow(clippy::cast_possible_truncation)]
+    fn cover(&mut self, cell: pdfcer_model::page_tree::Rect) {
+        self.llx = self.llx.min(cell.llx as f32);
+        self.urx = self.urx.max(cell.urx as f32);
+        self.lly = self.lly.min(cell.lly as f32);
+        self.ury = self.ury.max(cell.ury as f32);
+    }
+}
+
 struct Builder<'a> {
     runs: Vec<TextRun>,
     open: Option<OpenRun>,
@@ -281,6 +292,7 @@ impl Builder<'_> {
             y: g.y,
             advance: g.advance,
             size: g.size,
+            precise: g.precise,
             direction: g.direction,
             invisible: g.invisible,
             width_guessed: g.width_guessed,
@@ -297,11 +309,7 @@ impl Builder<'_> {
         // x ∈ 91..103 — a box overlapping its glyph by about a third and
         // hung off the wrong corner, which is what made a click on the
         // middle of a rotated letter land outside every line box.
-        let cell = super::glyph_cell(g.x, g.y, g.advance, g.size, g.direction);
-        run.llx = run.llx.min(cell.llx as f32);
-        run.urx = run.urx.max(cell.urx as f32);
-        run.lly = run.lly.min(cell.lly as f32);
-        run.ury = run.ury.max(cell.ury as f32);
+        run.cover(super::glyph_cell(g.x, g.y, g.advance, g.size, g.direction));
 
         self.cursor = Some(Cursor {
             end_x: g.x + g.advance * g.direction.0,
@@ -590,6 +598,7 @@ mod tests {
             y,
             advance,
             size: 10.0,
+            precise: crate::text_extract::PreciseGlyph::default(),
             direction: (1.0, 0.0),
             invisible: false,
             width_guessed: false,
@@ -697,6 +706,7 @@ mod tests {
             y: 50.0,
             advance: 0.0,
             size: 10.0,
+            precise: crate::text_extract::PreciseGlyph::default(),
             direction: (1.0, 0.0),
             invisible: false,
             width_guessed: false,
@@ -724,6 +734,7 @@ mod tests {
             y: 100.0,
             advance: 6.0,
             size: 10.0,
+            precise: crate::text_extract::PreciseGlyph::default(),
             direction: (1.0, 0.0),
             invisible: false,
             width_guessed: false,

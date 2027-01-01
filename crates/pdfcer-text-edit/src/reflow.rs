@@ -1275,6 +1275,7 @@ mod tests {
                 y,
                 advance: 6.0,
                 size: 10.0,
+                precise: pdfcer_text::text_extract::PreciseGlyph::from_f32(cur_x, y, 6.0, 10.0),
                 direction: (1.0, 0.0),
                 invisible: false,
                 width_guessed: false,

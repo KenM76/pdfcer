@@ -132,8 +132,10 @@ pub mod cmap;
 pub mod font;
 mod hex_name;
 mod layout;
+mod matrix;
 mod ocr_layer;
 pub(crate) mod page;
+mod precise;
 mod word_gap;
 
 use std::fmt;
@@ -148,6 +150,7 @@ use pdfcer_model::view::DocumentView;
 
 pub use font::{Code, ExtractFont, FontNote, LadderRung, Rung3Gap};
 pub use ocr_layer::{OCR_LAYER_PRODUCER, OCR_LAYER_TAG, OcrLayerFilter};
+pub use precise::PreciseGlyph;
 
 /// Where a run of extracted characters came from.
 ///
@@ -446,6 +449,10 @@ pub struct GlyphProvenance {
     /// The CTM in effect when this glyph was shown, `[a b c d e f]`
     /// (§8.3.4).
     pub ctm: [f32; 6],
+    /// [`Self::text_matrix`] composed in `f64` from the unnarrowed operands.
+    pub text_matrix64: [f64; 6],
+    /// [`Self::ctm`] composed in `f64` from the unnarrowed operands.
+    pub ctm64: [f64; 6],
     /// The ambient §9.3 text state in force at this glyph — `Tc`, `Tw`,
     /// `Tz`, `TL`, `Ts`, `Tr` — **with each parameter's restore
     /// provenance** (Pass 19.0).
@@ -596,6 +603,9 @@ pub struct ExtractedGlyph {
     /// a, b, c and d fields of the current text matrix" rather than from
     /// `Tfs` alone.
     pub size: f32,
+    /// [`Self::x`], [`Self::y`], [`Self::advance`] and [`Self::size`] in
+    /// `f64`, for a caret or selection drawn at deep zoom.
+    pub precise: PreciseGlyph,
     /// **Unit vector of the writing direction in default user space** —
     /// the normalised x basis of §9.4.4's text rendering matrix
     /// (`Pass 139.0`).
@@ -750,44 +760,6 @@ pub fn glyph_cell(x: f32, y: f32, advance: f32, size: f32, direction: (f32, f32)
         f64::from(urx),
         f64::from(ury),
     )
-}
-
-impl ExtractedGlyph {
-    /// The unit vector one quarter-turn counter-clockwise from
-    /// [`Self::direction`] — "up" from the baseline, in the glyph's own
-    /// frame.
-    ///
-    /// `(0.0, 1.0)` for ordinary horizontal text. This is what a caller
-    /// drawing a caret, an I-beam or a `/QuadPoints` array needs
-    /// alongside the direction, and publishing it removes the one place
-    /// a consumer can get the handedness backwards.
-    #[must_use]
-    pub const fn up(&self) -> (f32, f32) {
-        (-self.direction.1, self.direction.0)
-    }
-
-    /// The origin of the **next** glyph on this baseline —
-    /// `origin + advance × direction`.
-    ///
-    /// Use this rather than `x + advance`, which is only correct when
-    /// the run happens to be horizontal. See [`Self::advance`] for the
-    /// one case where this is not exact (a negative §9.4.4 displacement,
-    /// whose sign is not published).
-    #[must_use]
-    pub fn advance_end(&self) -> (f32, f32) {
-        (
-            self.x + self.advance * self.direction.0,
-            self.y + self.advance * self.direction.1,
-        )
-    }
-
-    /// The axis-aligned default-user-space bounds of this glyph's
-    /// approximate cell — see [`glyph_cell`] for the approximation and
-    /// for why it is one function rather than four expressions.
-    #[must_use]
-    pub fn cell(&self) -> Rect {
-        glyph_cell(self.x, self.y, self.advance, self.size, self.direction)
-    }
 }
 
 /// One contiguous run of extracted text sharing an origin and a

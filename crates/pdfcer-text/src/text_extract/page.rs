@@ -76,6 +76,7 @@ use pdfcer_model::span::ByteSpan;
 use pdfcer_model::view::DocumentView;
 
 use super::font::{ExtractFont, FontNote, LadderRung, Rung3Gap};
+use super::matrix::Matrix;
 use super::ocr_layer::opens_ocr_layer;
 use super::{
     ArtifactKind, ArtifactSubtype, ContentStreamRef, ExtractOptions, FontWeight, GlyphProvenance,
@@ -84,6 +85,10 @@ use super::{
 
 /// One thing the walk produced, before derived whitespace is inserted.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "nearly every item is a glyph; boxing it costs an allocation per glyph"
+)]
 pub(super) enum Item {
     /// One shown glyph and the characters it decoded to.
     Glyph(GlyphItem),
@@ -110,6 +115,8 @@ pub(super) struct GlyphItem {
     pub advance: f32,
     /// Effective font size in default user space.
     pub size: f32,
+    /// The four values above in `f64`.
+    pub precise: super::PreciseGlyph,
     /// Unit vector of the writing direction in default user space (the
     /// normalised x basis of the text rendering matrix). `(1.0, 0.0)`
     /// for ordinary horizontal text and for a degenerate matrix.
@@ -152,107 +159,6 @@ pub(super) struct ReplacementItem {
     /// run can carry — §14.9.4 N4 makes per-character correspondence
     /// impossible.
     pub bbox: Option<Rect>,
-}
-
-/// A 2-D affine transform in PDF's row-vector convention:
-/// `[a b 0 / c d 0 / e f 1]` (§8.3.3).
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Matrix {
-    a: f32,
-    b: f32,
-    c: f32,
-    d: f32,
-    e: f32,
-    f: f32,
-}
-
-impl Matrix {
-    /// The identity transform.
-    const IDENTITY: Self = Self {
-        a: 1.0,
-        b: 0.0,
-        c: 0.0,
-        d: 1.0,
-        e: 0.0,
-        f: 0.0,
-    };
-
-    /// `self × other`, in PDF's order — `self` applies first.
-    fn mul(self, other: Self) -> Self {
-        Self {
-            a: self.a * other.a + self.b * other.c,
-            b: self.a * other.b + self.b * other.d,
-            c: self.c * other.a + self.d * other.c,
-            d: self.c * other.b + self.d * other.d,
-            e: self.e * other.a + self.f * other.c + other.e,
-            f: self.e * other.b + self.f * other.d + other.f,
-        }
-    }
-
-    /// A pure translation.
-    const fn translate(tx: f32, ty: f32) -> Self {
-        Self {
-            a: 1.0,
-            b: 0.0,
-            c: 0.0,
-            d: 1.0,
-            e: tx,
-            f: ty,
-        }
-    }
-
-    /// The magnitude of the transformed unit x vector — how much one
-    /// unit of horizontal text space measures in user space.
-    fn x_scale(self) -> f32 {
-        self.a.hypot(self.b)
-    }
-
-    /// The magnitude of the transformed unit y vector.
-    fn y_scale(self) -> f32 {
-        self.c.hypot(self.d)
-    }
-
-    /// The **direction** of the transformed unit x vector, as a unit
-    /// vector — the half of the x basis that [`Self::x_scale`] throws
-    /// away.
-    ///
-    /// # Why this exists (`Pass 139.0`)
-    ///
-    /// [`Self::x_scale`] and [`Self::y_scale`] reduce the two basis
-    /// vectors of the text rendering matrix (§9.4.4) to their
-    /// **magnitudes**, and every consumer downstream then has no choice
-    /// but to assume the direction was `(1, 0)`. That assumption is true
-    /// of virtually every word-processor page and **false of every CAD
-    /// title block**, which stamps its source path with
-    /// `Tm = [0 1 -1 0 e f]` — ordinary horizontal-mode text placed by a
-    /// rotated matrix, not §9.7.4.3 vertical writing mode.
-    ///
-    /// Publishing the direction beside the magnitude is what lets
-    /// [`super::layout`] measure its gap thresholds along the line's own
-    /// axis instead of the page's. See
-    /// [`ExtractedGlyph::direction`](super::ExtractedGlyph::direction).
-    ///
-    /// # The degenerate case
-    ///
-    /// A zero-length x basis (`Tf 0`, or a singular CTM) has no
-    /// direction. `(1.0, 0.0)` is returned so that every ratio
-    /// comparison downstream stays finite and reduces to the historical
-    /// page-axis behaviour, rather than propagating a `NaN` into a
-    /// caller's hit test.
-    fn x_unit(self) -> (f32, f32) {
-        let len = self.a.hypot(self.b);
-        if len.is_finite() && len > 1e-9 {
-            (self.a / len, self.b / len)
-        } else {
-            (1.0, 0.0)
-        }
-    }
-
-    /// This matrix as PDF's 6-element `[a b c d e f]` row-vector array
-    /// (§8.3.3) — the form [`GlyphProvenance`] carries for the surgery.
-    const fn to_array(self) -> [f32; 6] {
-        [self.a, self.b, self.c, self.d, self.e, self.f]
-    }
 }
 
 /// §9.3's text state parameters, plus the current font.
@@ -562,9 +468,8 @@ impl Walk<'_> {
                 }
             }
             b"cm" => {
-                let v = nums(6);
-                if let [a, b, c, d, e, f] = v[..] {
-                    self.ctm = Matrix { a, b, c, d, e, f }.mul(self.ctm);
+                if let Some(m) = Matrix::from_slice(&operand_numbers_f64(op, 6)) {
+                    self.ctm = m.mul(self.ctm);
                 }
             }
 
@@ -596,12 +501,12 @@ impl Walk<'_> {
 
             // --- text positioning (§9.4.2) ---
             b"Td" => {
-                if let [tx, ty] = nums(2)[..] {
+                if let [tx, ty] = operand_numbers_f64(op, 2)[..] {
                     self.next_line(tx, ty);
                 }
             }
             b"TD" => {
-                if let [tx, ty] = nums(2)[..] {
+                if let [tx, ty64] = operand_numbers_f64(op, 2)[..] {
                     // "sets the leading parameter to -ty" (Table 108).
                     //
                     // Recorded as ObservedIndirect, NOT as Observed: `TD`
@@ -613,16 +518,15 @@ impl Walk<'_> {
                     // restores by re-spelling as `-ty TL`.
                     self.ts.ambient_mut().set_indirect(
                         TextStateParam::Leading,
-                        f64::from(-ty),
+                        f64::from(-(ty64 as f32)),
                         "TD",
                     );
-                    self.next_line(tx, ty);
+                    self.next_line(tx, ty64);
                 }
             }
             b"Tm" => {
-                let v = nums(6);
-                if let [a, b, c, d, e, f] = v[..] {
-                    self.tlm = Matrix { a, b, c, d, e, f };
+                if let Some(m) = Matrix::from_slice(&operand_numbers_f64(op, 6)) {
+                    self.tlm = m;
                     self.tm = self.tlm;
                 }
             }
@@ -746,8 +650,8 @@ impl Walk<'_> {
     /// `Td`: "move to the start of the next line, offset from the start
     /// of the current line by (tx, ty)" — `Tlm = translate × Tlm`, then
     /// `Tm = Tlm` (Table 108).
-    fn next_line(&mut self, tx: f32, ty: f32) {
-        self.tlm = Matrix::translate(tx, ty).mul(self.tlm);
+    fn next_line(&mut self, tx: impl Into<f64>, ty: impl Into<f64>) {
+        self.tlm = Matrix::translate(tx.into(), ty.into()).mul(self.tlm);
         self.tm = self.tlm;
     }
 
@@ -1013,8 +917,10 @@ impl Walk<'_> {
                         // the current horizontal coordinate", scaled by
                         // the font size and Tz. Applied NOW, so the next
                         // glyph is placed at the shifted origin.
-                        let tx = -(v as f32) / 1000.0 * self.ts.size * self.ts.h_scale();
-                        self.tm = Matrix::translate(tx, 0.0).mul(self.tm);
+                        let (size, th) = (self.ts.size, self.ts.h_scale());
+                        let tx = -(v as f32) / 1000.0 * size * th;
+                        let tx64 = -v / 1000.0 * f64::from(size) * f64::from(th);
+                        self.tm = Matrix::translate_x(tx, tx64).mul(self.tm);
                     }
                 }
             }
@@ -1057,14 +963,7 @@ impl Walk<'_> {
         }
 
         // §9.4.4: Trm = [Tfs·Th 0 0 Tfs 0 Ts] × Tm × CTM.
-        let params = Matrix {
-            a: self.ts.size * self.ts.h_scale(),
-            b: 0.0,
-            c: 0.0,
-            d: self.ts.size,
-            e: 0.0,
-            f: self.ts.rise(),
-        };
+        let params = Matrix::text_params(self.ts.size, self.ts.h_scale(), self.ts.rise());
         let tm_ctm = self.tm.mul(self.ctm);
         let trm = params.mul(tm_ctm);
 
@@ -1083,13 +982,14 @@ impl Walk<'_> {
         // The ONE copy of §9.4.4's displacement (`font::advance_tx`), not a
         // local restatement of it — see that function's "why it is a
         // function at all".
-        let tx = super::font::advance_tx(
+        let tx64 = super::font::advance_tx(
             f64::from(w0),
             f64::from(self.ts.size),
             f64::from(self.ts.char_spacing()),
             f64::from(tw),
             f64::from(self.ts.h_scale()),
-        ) as f32;
+        );
+        let tx = tx64 as f32;
 
         let invisible = matches!(self.ts.render_mode(), 3 | 7);
         let weight = if matches!(self.ts.render_mode(), 2 | 6) && font.weight().value < 700 {
@@ -1133,7 +1033,7 @@ impl Walk<'_> {
         let text_matrix_at_show = self.tm;
 
         // Advance first, so a suppressed glyph still moves the matrix.
-        self.tm = Matrix::translate(tx, 0.0).mul(self.tm);
+        self.tm = Matrix::translate(tx64, 0.0).mul(self.tm);
 
         // Inside an /ActualText sequence the glyphs are REPLACED, not
         // shown: accumulate their extent for the replacement run's bbox
@@ -1165,6 +1065,8 @@ impl Walk<'_> {
                 line_width: self.ts.line_width,
                 text_matrix: text_matrix_at_show.to_array(),
                 ctm: self.ctm.to_array(),
+                text_matrix64: text_matrix_at_show.to_array64(),
+                ctm64: self.ctm.to_array64(),
                 // Pass 19.0: the ambient §9.3 state used to be tracked
                 // here and then DROPPED at exactly this line, which is why
                 // pdfcer could not restore an ambient rise it never
@@ -1193,6 +1095,7 @@ impl Walk<'_> {
             y,
             advance,
             size,
+            precise: trm.placement(tm_ctm, tx64),
             direction,
             invisible,
             width_guessed,
@@ -1765,15 +1668,11 @@ fn artifact_subtype_of(doc: &DocumentView<'_>, props: Option<&Dict>) -> Option<A
 /// A form XObject's `/Matrix` (Table 95; default identity).
 fn matrix_of(doc: &DocumentView<'_>, dict: &Dict) -> Option<Matrix> {
     let items = doc.resolve(dict.get(b"Matrix")?).as_array()?;
-    let v: Vec<f32> = items
+    let v: Vec<f64> = items
         .iter()
         .filter_map(|o| doc.resolve(o).as_number())
-        .map(|n| n as f32)
         .collect();
-    match v[..] {
-        [a, b, c, d, e, f] => Some(Matrix { a, b, c, d, e, f }),
-        _ => None,
-    }
+    Matrix::from_slice(&v)
 }
 
 #[cfg(test)]
@@ -1785,37 +1684,6 @@ fn matrix_of(doc: &DocumentView<'_>, dict: &Dict) -> Option<Matrix> {
 )]
 mod tests {
     use super::*;
-
-    #[test]
-    fn matrix_multiplication_follows_pdf_row_vector_convention() {
-        // Translate then scale: the translation is scaled too.
-        let t = Matrix::translate(10.0, 0.0);
-        let s = Matrix {
-            a: 2.0,
-            b: 0.0,
-            c: 0.0,
-            d: 2.0,
-            e: 0.0,
-            f: 0.0,
-        };
-        let m = t.mul(s);
-        assert!((m.e - 20.0).abs() < 1e-6);
-        assert!((m.a - 2.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn scales_measure_transformed_unit_vectors() {
-        let m = Matrix {
-            a: 3.0,
-            b: 4.0,
-            c: 0.0,
-            d: 5.0,
-            e: 0.0,
-            f: 0.0,
-        };
-        assert!((m.x_scale() - 5.0).abs() < 1e-6);
-        assert!((m.y_scale() - 5.0).abs() < 1e-6);
-    }
 
     // -- Pass 19.0: ambient text state published on provenance ----------
 

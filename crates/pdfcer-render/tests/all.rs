@@ -108,6 +108,7 @@ mod patch_mesh_subdivision;
 mod plates_and_coverage_golden;
 mod preserve_calibrated_cmyk;
 mod preview_equals_saved;
+mod preview_precision_at_deep_zoom;
 mod print_ready_copy;
 mod redaction_leaves_no_ink;
 mod reduced_decodes_are_counted;

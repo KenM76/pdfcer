@@ -2855,6 +2855,7 @@ let diag = paint_text_annotation_preview(
 | `clips()` | whether `layout_box` hides any text |
 | `rect_grown_downward()` | `authored.rect` with its bottom lowered until `layout_box` is `needed_height()` tall; top, width and a callout's insets kept |
 | `paint_text_annotation_preview` | paints `authored` at its rectangle over whatever the pixmap holds; `page_to_device` is the page render's, so rotation and scale are carried. Returns the interpreter's `Diagnostics` |
+| `paint_text_annotation_preview64` | the same with `page_to_device: Mat64`, for deep zoom: holds 0.1 px at 20,000 px per point where the `f32` form steps by half a pixel (`01-reading-and-model.md` §2.1a) |
 
 **Overflow is clipped, never grown.** The baker clips to the box and does not
 shrink the font. A shell that wants a growing box re-bakes with

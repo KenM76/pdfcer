@@ -27,6 +27,7 @@ pub(crate) fn glyph_run(chars: &[(&str, f32, f32, f32, f32)]) -> TextRun {
             y,
             advance: adv,
             size,
+            precise: pdfcer_text::text_extract::PreciseGlyph::from_f32(x, y, adv, size),
             direction: (1.0, 0.0),
             invisible: false,
             width_guessed: false,

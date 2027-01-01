@@ -254,6 +254,24 @@ relative to the raster in `f64` but evaluated in `f32`, so they can sit about
 wherever `d × scale ≤ 10^6`, and for `d = 500 pt` 1 px at 10^5 and 6 to 18 px
 at 10^6. Where the shading sits on the page no longer matters.
 
+**Overlays a shell draws itself (request G361).** An `f32` page coordinate
+near 2,384 pt steps by 0.000244 pt, half a pixel at 2,000 px per point, and
+an `f32` translation of a few million pixels steps by half a pixel too. Each
+verb below has a precise form that holds 0.1 px at 2,000 and 20,000 px per
+point at the far edge of a 2,384 pt page; the `f32` forms are unchanged.
+
+| To draw | Precise form | Notes |
+|---|---|---|
+| A ce dimension drag preview | `edit_preview::paint_dimension_preview64(&view, &preview, &RenderOptions, page_to_device: Mat64, &mut Pixmap) -> Diagnostics` | pass `RegionGeometry::ctm64`, or your own six coefficients through `Mat64::from_row`. Same pixels as `render_page_region` paints for the committed `/AP` |
+| A text box preview | `edit_preview::paint_text_annotation_preview64(&view, &authored, &RenderOptions, page_to_device: Mat64, &mut Pixmap) -> Diagnostics` | as above; the shift to `authored.rect` is composed in `f64` |
+| Typing preview outlines | `edit_preview::preview_outlines_at_origin(&view, &preview, &env) -> PreviewOutlines` | `space == OutlineSpace::GlyphOrigin`: path `i` is page space minus the glyph's origin, so small and exact in `f32`. Place it at `(preview.glyphs[i].matrix[4], matrix[5])`, which is `f64`. `preview_outlines` returns `OutlineSpace::Page` |
+| A caret or selection from extraction | `ExtractedGlyph::precise: PreciseGlyph { x, y, advance, size: f64 }`, `ExtractedGlyph::advance_end64() -> (f64, f64)` | composed in `f64` from the operands as written (`cm`, `Tm`, `Td`, `TJ`, form `/Matrix`). `Tfs`, `Tc`, `Tw`, `Tz`, `Ts` and font widths enter as the `f32` the walk and the renderer both hold, so a glyph late in a show string can sit a few 1e-7 of its advance per earlier glyph from the render |
+| The same from provenance | `GlyphProvenance::{text_matrix64, ctm64}: [f64; 6]` | `text_matrix` and `ctm` without the narrowing |
+
+`ExtractedGlyph` is not `#[non_exhaustive]`, so a struct literal of it must
+now name `precise` (`PreciseGlyph::from_f32(x, y, advance, size)` for a
+synthesised glyph, or `PreciseGlyph::new`).
+
 ### 2.2 Page rotation is NOT applied to geometry
 
 `Page::rotate` (`page_tree.rs`) is a display instruction — 0/90/180/270
@@ -1305,7 +1323,7 @@ run.
 `DerivedLineBreak`. Only `Glyphs` runs have glyphs.
 `ExtractedGlyph`: `code`, `rung`, `text_start`, `text_len`,
 `x`, `y`, `advance`, `size`, **`direction: (f32, f32)`**, `invisible`,
-`weight`, `provenance`; methods `up()`, `advance_end()`, `cell()`.
+`weight`, `precise`, `provenance`; methods `up()`, `advance_end()`, `advance_end64()`, `cell()`.
 `FontWeight { value: u16, source: WeightSource }`; `is_bold()` is
 `value >= 600`; `FontWeight::UNKNOWN` is 400/`Default`. The source is
 chosen in this order:
@@ -1318,7 +1336,7 @@ chosen in this order:
    lighter than 700 reads as 700.
 
 `/ForceBold` and `/StemV` are ignored, per Table 332.
-`GlyphProvenance`: `operator_span`, `text_matrix`, `ctm`,
+`GlyphProvenance`: `operator_span`, `text_matrix`, `ctm`, `text_matrix64`, `ctm64`,
 `tf_size`, `line_width`, `composite`, … — `None` for every glyph unless
 `capture_provenance` was set.
 
@@ -1465,11 +1483,13 @@ Coordinate summary for this section:
 | Value | Space | Units | Type |
 |---|---|---|---|
 | `ExtractedGlyph::{x,y,advance,size}` | default user space (y-UP) | points | `f32` |
+| `ExtractedGlyph::precise.{x,y,advance,size}` | the same four, for deep zoom (§2.1a) | points | `f64` |
 | `ExtractedGlyph::direction` | default user space, **unit vector** | — | `(f32, f32)` |
 | `TextRun::bbox` | default user space | points | `Option<Rect>` (`f64`) |
 | `GlyphProvenance::tf_size` | **text space** — the raw `Tf` operand | unscaled | `f32` |
 | `GlyphProvenance::drawn_size()` / `em_scale()` | default user space — `tf_size × em_scale`, `em_scale` = length of text space's vertical unit through `Tm` then the CTM | points / ratio | `f32` |
 | `GlyphProvenance::{text_matrix, ctm}` | §8.3.3 row-vector `[a b c d e f]` | — | `[f32; 6]` |
+| `GlyphProvenance::{text_matrix64, ctm64}` | the same two, unnarrowed (§2.1a) | — | `[f64; 6]` |
 | `GlyphProvenance::operator_span` | decoded-content byte offsets | bytes | `ByteSpan` |
 | `GlyphProvenance::line_width` | **user space**, the `w` operand (§8.4.3.2) | unscaled by the CTM | `f32` |
 

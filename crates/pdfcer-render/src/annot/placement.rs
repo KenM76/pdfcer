@@ -5,7 +5,20 @@ use pdfcer_annot::annot::Annotation;
 use pdfcer_model::page_tree::Rect;
 use tiny_skia::{Point, Transform};
 
+use super::MIN_BOX_EXTENT;
 use crate::gstate::{GraphicsState, Mat64};
+
+/// An appearance's `/BBox` after its `/Matrix` (§12.5.5 step a), as
+/// `[minx, miny, maxx, maxy]`.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AppearanceBox {
+    /// What ordinary placement fits to `/Rect`.
+    narrow: [f32; 4],
+    /// The same box without the `f32` rounding of its corners, for deep
+    /// zoom: a corner near 2,384 pt rounds by up to 0.00012 pt, which
+    /// stretches the fit by two pixels at 20,000 px per point.
+    precise: [f64; 4],
+}
 
 /// The initial graphics state an appearance stream runs under: §12.5.5's
 /// `A` (the `/BBox` fit) applied to the page CTM, with the `NoRotate` /
@@ -14,7 +27,7 @@ use crate::gstate::{GraphicsState, Mat64};
 /// appearance lands where its `/Rect` maps.
 pub(super) fn placed_state(
     base: Mat64,
-    tbox: [f32; 4],
+    tbox: AppearanceBox,
     rect: Rect,
     annot: &Annotation,
     magnification: Option<f32>,
@@ -37,7 +50,7 @@ pub(super) fn placed_state(
         let (lx, ly) = lin.map(rect.llx, rect.ury);
         Mat64::from_row(lin.sx, lin.ky, lin.kx, lin.sy, ax - lx, ay - ly)
     };
-    let [tminx, tminy, tmaxx, tmaxy] = tbox.map(f64::from);
+    let [tminx, tminy, tmaxx, tmaxy] = tbox.precise;
     let (sx, sy) = (
         rect.width() / (tmaxx - tminx),
         rect.height() / (tmaxy - tminy),
@@ -123,11 +136,71 @@ fn fixed_placement_ctm(
 /// `tx = Rect.llx − sx·tbox.minx`, `ty = Rect.lly − sy·tbox.miny`.
 /// `tbox`'s extents are guaranteed positive by
 /// [`transformed_appearance_box`], so the divisions are safe here.
-pub(super) fn fit_matrix(tbox: [f32; 4], rect: Rect) -> Transform {
-    let [tminx, tminy, tmaxx, tmaxy] = tbox;
+pub(super) fn fit_matrix(tbox: AppearanceBox, rect: Rect) -> Transform {
+    let [tminx, tminy, tmaxx, tmaxy] = tbox.narrow;
     let sx = (rect.width() as f32) / (tmaxx - tminx);
     let sy = (rect.height() as f32) / (tmaxy - tminy);
     let tx = rect.llx as f32 - sx * tminx;
     let ty = rect.lly as f32 - sy * tminy;
     Transform::from_row(sx, 0.0, 0.0, sy, tx, ty)
+}
+
+/// §12.5.5 step a: transform the corners of `bbox` (normalised
+/// `[minx, miny, maxx, maxy]`) by `matrix` and return the smallest upright
+/// rectangle enclosing the resulting quadrilateral as
+/// `[minx, miny, maxx, maxy]`.
+///
+/// Returns `None` when that box is degenerate (either extent
+/// ≤ [`MIN_BOX_EXTENT`]) — the step-b fit matrix is then singular
+/// (division by zero on the collapsed axis), and §12.5.5 specifies no
+/// handling, so the caller paints nothing and names it rather than
+/// fabricating a placement (risk X2 / §12.5.5 RAG negative result).
+pub(super) fn transformed_appearance_box(
+    bbox: [f64; 4],
+    matrix: Transform,
+) -> Option<AppearanceBox> {
+    let [minx, miny, maxx, maxy] = bbox;
+    let mut corners = [
+        Point::from_xy(minx as f32, miny as f32),
+        Point::from_xy(maxx as f32, miny as f32),
+        Point::from_xy(maxx as f32, maxy as f32),
+        Point::from_xy(minx as f32, maxy as f32),
+    ];
+    matrix.map_points(&mut corners);
+
+    let (mut tminx, mut tminy) = (f32::INFINITY, f32::INFINITY);
+    let (mut tmaxx, mut tmaxy) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+    for p in corners {
+        tminx = tminx.min(p.x);
+        tminy = tminy.min(p.y);
+        tmaxx = tmaxx.max(p.x);
+        tmaxy = tmaxy.max(p.y);
+    }
+    // NaN/inf guard (a hostile /Matrix could produce them) and degeneracy.
+    if !(tminx.is_finite() && tminy.is_finite() && tmaxx.is_finite() && tmaxy.is_finite()) {
+        return None;
+    }
+    if (tmaxx - tminx) <= MIN_BOX_EXTENT || (tmaxy - tminy) <= MIN_BOX_EXTENT {
+        return None;
+    }
+    Some(AppearanceBox {
+        narrow: [tminx, tminy, tmaxx, tmaxy],
+        precise: precise_box(bbox, matrix),
+    })
+}
+
+/// The box of [`transformed_appearance_box`] from the corners as written.
+fn precise_box([minx, miny, maxx, maxy]: [f64; 4], matrix: Transform) -> [f64; 4] {
+    let m = Mat64::from_f32(matrix);
+    let corners =
+        [(minx, miny), (maxx, miny), (maxx, maxy), (minx, maxy)].map(|(x, y)| m.map(x, y));
+    let fold = |pick: fn(&(f64, f64)) -> f64, join: fn(f64, f64) -> f64, start: f64| {
+        corners.iter().map(pick).fold(start, join)
+    };
+    [
+        fold(|p| p.0, f64::min, f64::INFINITY),
+        fold(|p| p.1, f64::min, f64::INFINITY),
+        fold(|p| p.0, f64::max, f64::NEG_INFINITY),
+        fold(|p| p.1, f64::max, f64::NEG_INFINITY),
+    ]
 }

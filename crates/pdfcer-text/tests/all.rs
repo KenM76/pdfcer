@@ -3,6 +3,7 @@
 //! the gate fails when a test file is missing from this list.
 
 mod unit_extgstate_font;
+mod unit_precise_glyph;
 mod unit_running_heading;
 mod unit_structure_bounds;
 mod unit_structure_tree;

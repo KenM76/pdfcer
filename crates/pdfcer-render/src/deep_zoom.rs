@@ -130,7 +130,7 @@ pub(crate) fn glyph_placement(
 
 /// `path` with every point mapped through `m` in `f64`.
 #[allow(clippy::cast_possible_truncation)]
-fn map_path(path: &Path, m: Mat64) -> Option<Path> {
+pub(crate) fn map_path(path: &Path, m: Mat64) -> Option<Path> {
     use tiny_skia::PathSegment as S;
     let p = |pt: tiny_skia::Point| {
         let (x, y) = m.map(f64::from(pt.x), f64::from(pt.y));

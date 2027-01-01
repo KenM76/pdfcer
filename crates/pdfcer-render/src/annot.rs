@@ -70,7 +70,7 @@ use crate::canvas::Canvas;
 use crate::font::{FontEnvironment, RenderPolicy};
 use crate::gstate::Mat64;
 use crate::interpret::{self, Diagnostics};
-use placement::{fit_matrix, placed_state};
+use placement::{fit_matrix, placed_state, transformed_appearance_box};
 
 mod markup;
 mod placement;
@@ -990,44 +990,6 @@ pub fn appearance_placement(doc: &DocumentView<'_>, annot: &Annotation) -> Optio
         (f64::from(corners[2].x), f64::from(corners[2].y)),
         (f64::from(corners[3].x), f64::from(corners[3].y)),
     ])
-}
-
-/// §12.5.5 step a: transform the corners of `bbox` (normalised
-/// `[minx, miny, maxx, maxy]`) by `matrix` and return the smallest upright
-/// rectangle enclosing the resulting quadrilateral as
-/// `[minx, miny, maxx, maxy]`.
-///
-/// Returns `None` when that box is degenerate (either extent
-/// ≤ [`MIN_BOX_EXTENT`]) — the step-b fit matrix is then singular
-/// (division by zero on the collapsed axis), and §12.5.5 specifies no
-/// handling, so the caller paints nothing and names it rather than
-/// fabricating a placement (risk X2 / §12.5.5 RAG negative result).
-fn transformed_appearance_box(bbox: [f64; 4], matrix: Transform) -> Option<[f32; 4]> {
-    let [minx, miny, maxx, maxy] = bbox;
-    let mut corners = [
-        Point::from_xy(minx as f32, miny as f32),
-        Point::from_xy(maxx as f32, miny as f32),
-        Point::from_xy(maxx as f32, maxy as f32),
-        Point::from_xy(minx as f32, maxy as f32),
-    ];
-    matrix.map_points(&mut corners);
-
-    let (mut tminx, mut tminy) = (f32::INFINITY, f32::INFINITY);
-    let (mut tmaxx, mut tmaxy) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
-    for p in corners {
-        tminx = tminx.min(p.x);
-        tminy = tminy.min(p.y);
-        tmaxx = tmaxx.max(p.x);
-        tmaxy = tmaxy.max(p.y);
-    }
-    // NaN/inf guard (a hostile /Matrix could produce them) and degeneracy.
-    if !(tminx.is_finite() && tminy.is_finite() && tmaxx.is_finite() && tmaxy.is_finite()) {
-        return None;
-    }
-    if (tmaxx - tminx) <= MIN_BOX_EXTENT || (tmaxy - tminy) <= MIN_BOX_EXTENT {
-        return None;
-    }
-    Some([tminx, tminy, tmaxx, tmaxy])
 }
 
 /// Read a `/Matrix` array (Table 95) as a [`Transform`], defaulting to the

@@ -2,6 +2,11 @@
 //! turned into page-space glyph paths through the same font loading the
 //! page renderer uses, so a shell can draw typed text in the run's own font
 //! before the edit is committed.
+//!
+//! Each verb has an `f32` form and a precise one. A page coordinate near
+//! 2,384 pt has an `f32` step of 0.000244 pt, which is half a device pixel
+//! at 2,000 px per point: past that zoom use [`preview_outlines_at_origin`],
+//! [`paint_dimension_preview64`] and [`paint_text_annotation_preview64`].
 
 use pdfcer_model::view::DocumentView;
 use pdfcer_text::edit_preview::TextEditPreview;
@@ -9,6 +14,7 @@ use tiny_skia::{Path, Transform};
 
 use crate::font::program::FontProgram;
 use crate::font::{FontEnvironment, GlyphSource};
+use crate::gstate::Mat64;
 use crate::text::{self, UnsupportedFont};
 
 /// Why a preview carries no outlines.
@@ -25,15 +31,30 @@ pub enum OutlineSkip {
     ProgramUnreadable,
 }
 
-/// Page-space outlines for each glyph of a [`TextEditPreview`].
+/// The coordinate space of the paths in a [`PreviewOutlines`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum OutlineSpace {
+    /// PDF page user space: each path is already at its place on the page.
+    /// What [`preview_outlines`] returns.
+    #[default]
+    Page,
+    /// Page user space with the glyph's own origin subtracted: path `i` is
+    /// placed by adding `(matrix[4], matrix[5])` of `preview.glyphs[i]`.
+    /// What [`preview_outlines_at_origin`] returns.
+    GlyphOrigin,
+}
+
+/// Outlines for each glyph of a [`TextEditPreview`].
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct PreviewOutlines {
     /// One entry per `preview.glyphs`, same order. `None` for a glyph with
     /// no outline (a space) or a GID the font cannot resolve. Coordinates
-    /// are PDF page user space, like the page renderer's before its
-    /// page-to-device transform.
+    /// are in [`Self::space`].
     pub glyphs: Vec<Option<Path>>,
+    /// Which space the coordinates of [`Self::glyphs`] are in.
+    pub space: OutlineSpace,
     /// Whose shapes these are (decision 012): the document's own program,
     /// a bundled substitute or an operator-supplied face. A substitute is
     /// a disclosure the shell owes the operator, off-canvas (rule 4).
@@ -63,8 +84,39 @@ pub fn preview_outlines(
     preview: &TextEditPreview,
     env: &FontEnvironment,
 ) -> PreviewOutlines {
+    outlines_in(doc, preview, env, OutlineSpace::Page)
+}
+
+/// [`preview_outlines`] with each path relative to its glyph's own origin
+/// ([`OutlineSpace::GlyphOrigin`]), for drawing at deep zoom.
+///
+/// Path `i` is the font program's outline through the linear part of
+/// `preview.glyphs[i].matrix`, computed in `f64`; its origin on the page is
+/// `(matrix[4], matrix[5])`, which the caller maps to the device in `f64`
+/// and applies as the fill transform's translation. A coordinate is then at
+/// most the glyph's own size, so its `f32` rounding is about `3e-8` of that
+/// size instead of `3e-8` of the page.
+///
+/// `source`, `skipped` and the fallback face are as for
+/// [`preview_outlines`].
+#[must_use]
+pub fn preview_outlines_at_origin(
+    doc: &DocumentView<'_>,
+    preview: &TextEditPreview,
+    env: &FontEnvironment,
+) -> PreviewOutlines {
+    outlines_in(doc, preview, env, OutlineSpace::GlyphOrigin)
+}
+
+fn outlines_in(
+    doc: &DocumentView<'_>,
+    preview: &TextEditPreview,
+    env: &FontEnvironment,
+    space: OutlineSpace,
+) -> PreviewOutlines {
     let none = |skip| PreviewOutlines {
         glyphs: vec![None; preview.glyphs.len()],
+        space,
         source: None,
         skipped: Some(skip),
     };
@@ -93,11 +145,12 @@ pub fn preview_outlines(
         .iter()
         .map(|g| {
             let face = if g.fallback { fallback.as_ref()? } else { &own };
-            face.outline(g.code, g.matrix)
+            face.outline(g.code, g.matrix, space)
         })
         .collect();
     PreviewOutlines {
         glyphs,
+        space,
         source,
         skipped: None,
     }
@@ -142,10 +195,20 @@ impl<'a> Face<'a> {
         })
     }
 
-    fn outline(&self, code: u32, matrix: [f64; 6]) -> Option<Path> {
+    fn outline(&self, code: u32, matrix: [f64; 6], space: OutlineSpace) -> Option<Path> {
         let gid = self.loaded.gid(code, Some(&self.program))?;
         let path = self.program.outline(gid).ok()??;
-        path.transform(to_transform(matrix).pre_scale(1.0 / self.upem, 1.0 / self.upem))
+        match space {
+            OutlineSpace::Page => {
+                path.transform(to_transform(matrix).pre_scale(1.0 / self.upem, 1.0 / self.upem))
+            }
+            OutlineSpace::GlyphOrigin => {
+                let [a, b, c, d, _, _] = matrix;
+                let k = 1.0 / f64::from(self.upem);
+                let linear = Mat64::from_row(a * k, b * k, c * k, d * k, 0.0, 0.0);
+                crate::deep_zoom::map_path(&path, linear)
+            }
+        }
     }
 }
 
@@ -182,6 +245,29 @@ pub fn paint_dimension_preview(
     preview: &pdfcer_dimension::DimensionPreview,
     options: &crate::RenderOptions,
     page_to_device: Transform,
+    pixmap: &mut tiny_skia::Pixmap,
+) -> crate::Diagnostics {
+    let to_device = Mat64::from_f32(page_to_device);
+    paint_dimension_preview64(doc, preview, options, to_device, pixmap)
+}
+
+/// [`paint_dimension_preview`] with the page-to-device transform in `f64`,
+/// for a ce dimension drag at deep zoom.
+///
+/// Pass the transform the page patch under it was rendered with:
+/// [`RegionGeometry::ctm64`](crate::RegionGeometry::ctm64) of
+/// [`region_base_geometry`](crate::region_base_geometry), or the same six
+/// coefficients through [`Mat64::from_row`]. The interpreter starts from it
+/// unnarrowed, as [`render_page_region`](crate::render_page_region) does
+/// for the committed `/AP`, so the two paint the same pixels at any zoom
+/// the region render holds. An `f32` transform rounds a translation of a
+/// few million pixels to a step of half a pixel.
+#[must_use]
+pub fn paint_dimension_preview64(
+    doc: &DocumentView<'_>,
+    preview: &pdfcer_dimension::DimensionPreview,
+    options: &crate::RenderOptions,
+    page_to_device: Mat64,
     pixmap: &mut tiny_skia::Pixmap,
 ) -> crate::Diagnostics {
     let ap = &preview.appearance;
@@ -230,7 +316,39 @@ pub fn paint_text_annotation_preview(
         (&authored.ap_dict, &authored.ap_content),
         "text annotation preview",
         options,
-        placed,
+        Mat64::from_f32(placed),
+        pixmap,
+    )
+}
+
+/// [`paint_text_annotation_preview`] with the page-to-device transform in
+/// `f64`, for a text annotation typed or moved at deep zoom.
+///
+/// `page_to_device` is as for [`paint_dimension_preview64`]. The shift to
+/// `authored.rect` is composed in `f64` too.
+#[must_use]
+pub fn paint_text_annotation_preview64(
+    doc: &DocumentView<'_>,
+    authored: &pdfcer_forms::annot_author::AuthoredTextAnnot,
+    options: &crate::RenderOptions,
+    page_to_device: Mat64,
+    pixmap: &mut tiny_skia::Pixmap,
+) -> crate::Diagnostics {
+    let (bx, by) = bbox_origin(&authored.ap_dict);
+    let shift = Mat64::from_row(
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        authored.rect.llx - bx,
+        authored.rect.lly - by,
+    );
+    paint_appearance(
+        doc,
+        (&authored.ap_dict, &authored.ap_content),
+        "text annotation preview",
+        options,
+        shift.post_concat(page_to_device),
         pixmap,
     )
 }
@@ -265,7 +383,7 @@ fn paint_appearance(
     (ap_dict, ap_content): (&pdfcer_model::object::Dict, &[u8]),
     what: &str,
     options: &crate::RenderOptions,
-    transform: Transform,
+    transform: Mat64,
     pixmap: &mut tiny_skia::Pixmap,
 ) -> crate::Diagnostics {
     let Ok(content) = pdfcer_model::content::ContentStream::parse(ap_content.to_vec()) else {
@@ -284,7 +402,7 @@ fn paint_appearance(
         &content,
         &resources,
         &options.fonts,
-        crate::gstate::GraphicsState::default_with_ctm(transform),
+        crate::gstate::GraphicsState::default_with_ctm64(transform),
         pixmap,
         None,
         options.policy(),
