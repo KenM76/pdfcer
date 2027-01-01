@@ -13,6 +13,7 @@
 //! `EI` cut by the window edge looks complete.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 use super::{ContentError, ContentStream, Syntax, tokenize_with};
 use crate::filters::{ReadStatus, StreamDecoder, with_direct_filter_entries};
@@ -72,6 +73,14 @@ pub struct ContentChunks<'a> {
     floor: Option<usize>,
     syntax: Option<Syntax>,
     damage: Option<ContentError>,
+    /// Whether every byte the current source has decoded so far is
+    /// whitespace.
+    blank: bool,
+    /// The sources read to their end as whitespace only, by their encoded
+    /// bytes' address and length, each to the first such source.
+    blank_sources: HashMap<(usize, usize), usize>,
+    #[cfg(test)]
+    opened: usize,
 }
 
 impl<'a> ContentChunks<'a> {
@@ -139,6 +148,10 @@ impl<'a> ContentChunks<'a> {
             floor: None,
             syntax: None,
             damage: None,
+            blank: true,
+            blank_sources: HashMap::new(),
+            #[cfg(test)]
+            opened: 0,
         }
     }
 
@@ -343,7 +356,7 @@ impl<'a> ContentChunks<'a> {
                     break;
                 };
                 at += eol;
-            } else if !matches!(b, 0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ') {
+            } else if !is_white(b) {
                 break;
             }
             at += 1;
@@ -361,6 +374,8 @@ impl<'a> ContentChunks<'a> {
             let Some(dec) = self.cur.as_mut() else { break };
             let before = self.buf.len();
             let status = dec.read(&mut self.buf);
+            let white = all_white(self.buf.get(before..).unwrap_or(&[]));
+            self.blank &= white;
             if self.buf.len() > before && !self.started {
                 self.started = true;
                 // ContentStream::from_page's separator, only where there
@@ -374,24 +389,62 @@ impl<'a> ContentChunks<'a> {
                     self.truncation = Some(ChunkTruncation::Budget);
                     self.ended = true;
                 }
-                Ok(ReadStatus::End) => self.cur = None,
+                Ok(ReadStatus::End) => {
+                    self.cur = None;
+                    if self.blank {
+                        let key = source_key(self.sources.get(self.next - 1));
+                        self.blank_sources.entry(key).or_insert(self.next - 1);
+                    }
+                }
                 Ok(_) => {}
                 Err(e) => {
                     self.pending = Some(e.into());
                     self.ended = true;
                 }
             }
+            // Only at a token boundary: whitespace inside a string is data.
+            if before == 0 {
+                if white {
+                    self.buf.clear();
+                } else {
+                    self.drop_blank_prefix();
+                }
+            }
         }
+    }
+
+    /// Whether source `i` is a repeat of a source already read to its end
+    /// as whitespace only: the same encoded bytes under an equal
+    /// dictionary decode to the same whitespace again, which separates
+    /// tokens exactly as the `\n` between sources does (§7.7.3.3, Table 30:
+    /// sources divide only between lexical tokens), so it is
+    /// skipped instead of decoded again.
+    fn is_blank_repeat(&self, i: usize) -> bool {
+        let Some(source) = self.sources.get(i) else {
+            return false;
+        };
+        self.blank_sources
+            .get(&source_key(Some(source)))
+            .and_then(|&first| self.sources.get(first))
+            .is_some_and(|(dict, _)| *dict == source.0)
     }
 
     /// Start the next source; `false` (and ended) when there is none.
     fn open_next(&mut self) -> bool {
+        while self.is_blank_repeat(self.next) {
+            self.next += 1;
+        }
         let Some((dict, raw)) = self.sources.get(self.next) else {
             self.ended = true;
             return false;
         };
         self.next += 1;
         self.started = false;
+        self.blank = true;
+        #[cfg(test)]
+        {
+            self.opened += 1;
+        }
         match StreamDecoder::with_floor(dict, raw, self.floor.unwrap_or(usize::MAX)) {
             Ok(dec) => {
                 self.cur = Some(dec);
@@ -404,6 +457,23 @@ impl<'a> ContentChunks<'a> {
             }
         }
     }
+}
+
+/// A white-space character (ISO 32000-1 §7.2.2, Table 1).
+fn is_white(b: u8) -> bool {
+    matches!(b, 0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ')
+}
+
+/// Whether every byte of `bytes` is white space, without a per-byte branch
+/// (a decoded bomb passes gigabytes through here).
+fn all_white(bytes: &[u8]) -> bool {
+    bytes.iter().fold(true, |all, &b| all & is_white(b))
+}
+
+/// A source's identity for [`ContentChunks::is_blank_repeat`]: the address
+/// and length of its encoded bytes.
+fn source_key(source: Option<&(Cow<'_, Dict>, &[u8])>) -> (usize, usize) {
+    source.map_or((0, 0), |(_, raw)| (raw.as_ptr() as usize, raw.len()))
 }
 
 fn stream_of<'a>(
@@ -591,6 +661,53 @@ mod tests {
             let windows = drain(ContentChunks::new(sources));
             assert_eq!(ops_of(&windows), expected, "part {part}");
         }
+    }
+
+    /// A source already read to its end as white space is not decoded
+    /// again where the same bytes under an equal dictionary repeat, and the
+    /// operations are those of the whole concatenation.
+    #[test]
+    fn a_repeated_blank_stream_is_decoded_once() {
+        let flate = flate_dict();
+        let blank = flate::encode(&[b' '; 1 << 16]);
+        let plain = Dict::new();
+        let mut other = Dict::new();
+        other.insert(Name::from(b"Foo".as_slice()), Object::Integer(1));
+        let spaces = [b'\0'; 64];
+        let mut sources: Vec<(&Dict, &[u8])> = vec![(&flate, &blank); 50];
+        sources.extend([(&plain, b"0 0".as_slice()), (&flate, &blank)]);
+        sources.extend([
+            (&plain, &spaces[..]),
+            (&other, &spaces[..]),
+            (&plain, &spaces[..]),
+        ]);
+        sources.push((&plain, b"m 1 1 l S"));
+        let expected = ops_of(&[ContentStream::parse(b"0 0 m 1 1 l S".to_vec()).unwrap()]);
+        let mut c = ContentChunks::new(sources);
+        let mut windows = Vec::new();
+        while let Some(w) = c.next_chunk().unwrap() {
+            windows.push(w);
+        }
+        assert_eq!(ops_of(&windows), expected);
+        // The blank Flate stream once, `0 0`, the NUL run under each of the
+        // two dictionaries once, and the last stream.
+        assert_eq!(c.opened, 5);
+    }
+
+    /// White space inside a string is data, so a run of it longer than one
+    /// decoder read is kept, not dropped as a blank run.
+    #[test]
+    fn a_blank_run_inside_a_string_is_kept() {
+        let mut plain = b"BT (a".to_vec();
+        plain.extend_from_slice(&[b' '; 200 << 10]);
+        plain.extend_from_slice(b"b) Tj ET");
+        let expected = ops_of(&[ContentStream::parse(plain.clone()).unwrap()]);
+        let enc = flate::encode(&plain);
+        let dict = flate_dict();
+        assert_eq!(
+            ops_of(&drain(ContentChunks::from_stream(&dict, &enc))),
+            expected
+        );
     }
 
     /// A run of comments longer than a window is read through at the
