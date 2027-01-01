@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2082nd filing) — `Pass 1044.0` SHIPPED, unreleased: a line-spacing-only reflow keeps alignment and line breaks (`G364`)
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Pass 1044.0** (`b16296733c27f1eaa253d95f36b90643e8f7fb7a`, cherry-pick of worker `612c10face39a163a34a30f0272f12718ae7aece`, branch p1044) on top of `019a144173fc7523fc1421819ae2749d68d85402` (the 2081st filing; pushed, CI success). Not pushed at filing; pushed together with this filing. Will land in `v0.212.0`.
+- **What:** `LineBreaks { Refill, Keep }`, `reflow --keep-lines`, `inspect --reflow-preview --keep-lines`; unusable leading (NaN, non-finite, at most 0) refused in reflow, add-text, place-text (`BadLeading`, `InvalidLeading`); point-anchored added text reports leading and alignment as NOT applied; CLI no longer drops `--leading`/`--align` with `--at` silently. Request premise wrong: multi-line point-anchored text does not exist. Breaking: three structs gained a field, four enums gained variants, a fallback leading now errors. Engineer's choices (no operator question): Keep plus alignment or wrap width refused (exit 9); Keep without a leading uses the median source gap and says so; word and character spacing untouched. Known limit: a space glyph beside a positioned gap can shift under Keep.
+- **Checks (engineer, p946):** workspace all-features tests rc 0, 12,829 passed, 0 failed, 39 ignored; CLI no-default-features tests, both clippy runs, rustdoc broken-links, wasm32 check, rustfmt all rc 0; 43 CI gate lines pass except `check-fmt-excluded.py` (worktree only). Worker: 16 new tests (6 text-edit, 5 core, 5 CLI), each sabotaged once. **NOT run:** cargo-fuzz, `tools/run-gates.sh`, a `pdfcer-gui` build, a visual render comparison of Keep output, `cargo tree` (no manifest changed).
+- **CI record:** success on `b0092b4ab682cd4a61e01db38865b3494063497c` and `019a144173fc7523fc1421819ae2749d68d85402`. On `ffec9fc57608` CI first failed because the hosted Linux runner lost communication (every completed step had passed); the failed job was re-run and the run is now success.
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** none new.
+
+**Still in flight:** no release. Open: `1040.0`, `1043.0` (still OPEN), `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; questions `(cp)`, `(cq)`. Ceilings: next Pass `1045.0`, decision `252`, question `(cr)`, GUI note `X208`.
+- Edited: `ROADMAP.md` (Shipped `1044.0`, new 2082nd head, 2081st head marked superseded), `FEATURES.md` (new row "Reflow that changes only the line spacing", `xc: content.text`), this log, `D:\Dev\FeatureRequests\pdfce_FeatureRequests\INDEX.md` (`G364` row set to SHIPPED). `NEXT_SESSION.md` not edited.
+
+**For next session:** push, read CI; reproduce the `1043.0` items; write GUI note `X208` for the breaking shape changes. Next filing 2083rd.
+
 ## 2027-01-01 (2081st filing) — `v0.211.0` PUBLISHED
 
 **Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
