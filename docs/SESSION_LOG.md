@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2086th filing) — `Pass 1045.0` SHIPPED, unreleased; arena PR 235 merged, 0.210.0 measured
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Commit** on p946 over `9e8a0265349222e78773485e1c2bf4a10e9cd3fc` (2085th; pushed; CI success): `1008bab2c00395190b1b199fc1b071343c5a7d76` (cherry-pick of worker `f4a6f2dae163fcc87ac5edceaf8ba55ee9d9232b`; 8 files, +439/-150). Local at filing, pushed with this filing.
+- **`Pass 1045.0`:** the filed premise was half right (the `pdfcer-layers` reader already resolved an OCMD's `/Type`); the defect was the delete/merge planner, and an OCMD written in place at `/OC` or as a `/Properties` value was skipped everywhere. Fixed with one shared `pdfcer_model::optional_content::is_ocmd`; delete refuses with `LayerInMembership` (in-place: the holder's id); merge retargets `/OCGs` and `/VE` in place. Detail in the `ROADMAP.md` Shipped entry.
+- **Checks on `1008bab2c003`:** suite 12,850 passed, 0 failed, 39 ignored; CLI no-default-features, both clippy, rustdoc, rustfmt rc 0; 43 CI gate lines pass except `check-fmt-excluded.py` (worktree-only). **NOT run:** wasm32, cargo-fuzz, `run-gates.sh`, `cargo tree`, a GUI build. 5 new tests all fail pre-fix; two sabotages restored.
+- **Arena:** PR 235 MERGED 2027-01-01T21:51Z (wording commit included). 0.210.0 measured by the arena: stress 12 of 16 (was 10), 45 of 45 versions, conformance 469/489 (was 452), stability 311/318 (was 313: regression of two), text 408/408-line and 176/177, 787/800, internet 2,418/2,425 (21 fixed, one lost: `7719873`), 1,307/1,318, fuzz 150/150. N/A stress files: "malla", "oráculo", "firmamento", "Enigma". Operator: "You are now ranked in the 30s!"
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** spec RAG `iso32000__s__8.11.md` section DA.19: neither edition requires an OCMD to be an indirect object. Flagged, not checked in code: PDF 2.0 registration rule for marked content, Table 97 `/P` narrowing, one older RAG status row assuming an indirect `/Properties` value.
+
+**Still in flight:** no release. New open `Pass 1047.0` (worker p1047) and `Pass 1048.0` (worker p1048). `1046.0` OPEN, not measured. Open: `1040.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; `(cp)`, `(cq)`. Ceilings: next Pass `1049.0`, decision `252`, question `(cr)`, GUI note `X211` (`X210` written by the engineer).
+- Edited: `ROADMAP.md` (1045.0 to Shipped, OPEN bullet replaced by 1047.0 and 1048.0, new 2086th head), `FEATURES.md` (rows "Create and delete a layer", "Merge layers into a target": one sentence each plus an xc tag), this log. `NEXT_SESSION.md` not edited.
+
+**For next session:** push; reproduce `1047.0` and `1048.0`. Next filing 2087th.
+
 ## 2027-01-01 (2085th filing) — `Pass 1043.0` SHIPPED, unreleased: four renderer defects from the arena's 0.209.0 notes
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
