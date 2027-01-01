@@ -4,6 +4,27 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2081st filing) — `v0.211.0` PUBLISHED
+
+**Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Tag** `v0.211.0` on `b0092b4ab682cd4a61e01db38865b3494063497c` (the 2080th filing, containing bump `17170391851809eb993b8cba2b5e3e6bab618f90`). CI success at that commit (engineer read it before tagging); CI on the 2079th commit `ffec9fc57608` was still in progress when last read.
+- **Carries** `Pass 1042.0` only. Shipped entry marked released in `v0.211.0`.
+- **Package** (`tools/package-portable.py` at the bump commit): `pdfcer 0.211.0`, revision `v0.210.0-6-g171703918`. **Fresh-folder smoke** (new folder): `--version`, `inspect`, `raster-choices` (four keys, all `default`), `render-page` twice (default and `--glyph-raster exact`; the PNGs differ, as expected), each printing the font-substitution note. **No** print, OCR or GUI check.
+- **GitHub release:** 8 assets at local sizes; zip 37,662,957 bytes; OCR add-on zips reused from `v0.210.0`; a `.sha256` each.
+- **OneDrive:** `pdfcer2` = 0.211.0, `pdfcer1` = 0.210.0; next release writes `pdfcer1`.
+- **`verify-release.py v0.211.0`:** all ok except "working tree clean" (uncommitted agent-memory files, as on every release).
+- **Arena:** NO new pin request for 0.211.0. Engineer's judgment under decision 251: no rendering, speed, parsing, limit or font change at default settings (adds saved settings and a flag), so results cannot differ. PR 235 (pin to `v0.210.0` plus the approved description wording) still open, unmerged, no maintainer reply.
+- **NOT run:** `tools/run-gates.sh`, cargo-fuzz; suites ran on the `Pass 1042.0` tree (12,812 passed, 0 failed), not re-run on the bump.
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** none new.
+
+**Still in flight:** no release. Open: `1040.0`, `1043.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; questions `(cp)`, `(cq)`. Ceilings: next Pass `1044.0`, decision `252`, question `(cr)`, GUI note `X208`.
+- Edited: `ROADMAP.md` (new 2081st head, 2080th head marked superseded, new `v0.211.0` release entry, `v0.210.0` marked superseded as latest, `1042.0` entry marked released), this log. `FEATURES.md` and `NEXT_SESSION.md` not edited.
+
+**For next session:** reproduce the `1043.0` items; watch PR 235. Next filing 2082nd.
+
 ## 2027-01-01 (2080th filing) — version bump `0.211.0`; release `v0.211.0` in progress
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
