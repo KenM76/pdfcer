@@ -121,7 +121,7 @@
 
 use crate::device_clip::{FitMask, FitPaint};
 
-mod clip_rect;
+pub(crate) mod clip_rect;
 mod clip_under_mask;
 mod coverage;
 mod dash_coverage;
@@ -4531,7 +4531,7 @@ impl<'a> Interpreter<'a> {
             );
         // BORROWED, never cloned — see `paint_path`'s note. A glyph is
         // one more paint under the same page-sized mask.
-        let clip = self.gs.current.clip_ref();
+        let clip = clip_rect::clip_within(&self.gs.current, path.bounds(), ctm);
         crate::profile::note_paint(
             clip.mask.is_some(),
             paint_is_cullable(path.bounds(), ctm, self.gs.current.clip_bbox),
@@ -9371,7 +9371,7 @@ impl<'a> Interpreter<'a> {
         // Paint under the CURRENT clip (the deferred-W rule: the new
         // clip must NOT affect this paint). BORROWED, never cloned: the
         // mask is page-sized, and it is not mutated until `intersect_clip`.
-        let clip = self.gs.current.clip_ref();
+        let clip = clip_rect::clip_within(&self.gs.current, path.bounds(), ctm);
         crate::profile::note_paint(
             clip.mask.is_some(),
             paint_is_cullable(path.bounds(), ctm, self.gs.current.clip_bbox),

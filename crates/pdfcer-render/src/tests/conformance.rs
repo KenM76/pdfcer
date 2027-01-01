@@ -482,3 +482,30 @@ fn a_lab_mesh_interpolates_in_lab() {
     let spread = r.max(g).max(b) - r.min(g).min(b);
     assert!(spread <= 3, "{:?}", (r, g, b));
 }
+
+/// §8.5.4, §8.10.1: a fill inside a form's `/BBox` is not clipped by it. A
+/// half-point form filling its whole box covers a quarter of a pixel; its
+/// anti-aliased box clip must not multiply that quarter by itself.
+#[test]
+fn a_fill_inside_a_sub_pixel_bbox_keeps_its_coverage() {
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 100 100]";
+    let (doc, page) = build_pdf(&[
+        catalog(""),
+        pages(),
+        page("/XObject << /F 5 0 R >>", ""),
+        (
+            4,
+            stream_object(
+                "",
+                b"1 1 1 rg 0 0 100 100 re f q .005 0 0 .005 50 50 cm /F Do Q",
+            ),
+        ),
+        (5, stream_object(form, b"0 0 0 rg 0 0 100 100 re f")),
+    ]);
+    let pm = render_page(&doc, &page, 1.0).unwrap().pixmap;
+    let (r, _, _) = pixel(&pm, 50, 49);
+    assert!(
+        (180..=200).contains(&r),
+        "a quarter of the pixel inked, got {r}"
+    );
+}

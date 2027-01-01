@@ -5,7 +5,13 @@
 //! mask only to multiply it into a clip it already contains is pure cost,
 //! and that cost scales with canvas area, once per form.
 
-use tiny_skia::{Path, PathSegment, Point, Transform};
+use std::sync::Arc;
+
+use tiny_skia::{Mask, Path, PathSegment, Point, Rect, Transform};
+
+use crate::canvas::ClipRef;
+use crate::display_list::ClipId;
+use crate::gstate::GraphicsState;
 
 /// Device-space slack when matching a vertex to a rectangle corner.
 const TOL: f32 = 1e-3;
@@ -46,6 +52,76 @@ pub(super) fn rect_clip_is_identity(
     device_rect(path, ctm).is_some_and(|(l, t, r, b)| {
         l <= need.0 + TOL && t <= need.1 + TOL && r >= need.2 - TOL && b >= need.3 - TOL
     })
+}
+
+/// A clip made by a device-space rectangle, with the clip it was made over.
+///
+/// A paint lying inside the rectangle is unchanged by it (§8.5.4: the clip
+/// is an intersection), so it paints under the clip below instead. An
+/// anti-aliased rectangle narrower than a pixel otherwise multiplies its own
+/// coverage into the paint's, and many abutting forms, each clipped to its
+/// `/BBox` (§8.10.1), lose most of their ink.
+#[derive(Debug, Clone)]
+pub(crate) struct RectClip {
+    rect: (f32, f32, f32, f32),
+    under: (
+        Option<Arc<Mask>>,
+        Option<ClipId>,
+        Option<(f32, f32, f32, f32)>,
+    ),
+    /// The clip the rectangle made; any other clip in force voids this.
+    over: (Option<Arc<Mask>>, Option<ClipId>),
+}
+
+impl RectClip {
+    /// The clip in force before `path` (filled under `ctm`) is intersected,
+    /// when `path` is a device rectangle.
+    pub(super) fn under(state: &GraphicsState, path: &Path, ctm: Transform) -> Option<Self> {
+        let rect = device_rect(path, ctm)?;
+        let under = (state.clip.clone(), state.clip_id, state.clip_bbox);
+        Some(Self {
+            rect,
+            under,
+            over: (None, None),
+        })
+    }
+
+    /// `self`, bound to the clip the intersection left in `state`.
+    pub(super) fn over(self, state: &GraphicsState) -> Self {
+        Self {
+            over: (state.clip.clone(), state.clip_id),
+            ..self
+        }
+    }
+}
+
+fn same(a: Option<&Arc<Mask>>, b: Option<&Arc<Mask>>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+/// The clip a paint with user-space bounds `bounds` under `ctm` needs: the
+/// one below a rectangular clip it lies inside ([`RectClip`]), else the one
+/// in force.
+pub(crate) fn clip_within(state: &GraphicsState, bounds: Rect, ctm: Transform) -> ClipRef<'_> {
+    let clip = state.clip_ref();
+    let (Some(rc), Some(b)) = (&state.rect_clip, bounds.transform(ctm)) else {
+        return clip;
+    };
+    let (l, t, r, bt) = rc.rect;
+    let inside =
+        b.left() >= l - TOL && b.top() >= t - TOL && b.right() <= r + TOL && b.bottom() <= bt + TOL;
+    if !inside || !same(rc.over.0.as_ref(), state.clip.as_ref()) || rc.over.1 != state.clip_id {
+        return clip;
+    }
+    ClipRef {
+        mask: rc.under.0.as_ref(),
+        id: rc.under.1,
+        bbox: rc.under.2.filter(|_| state.soft_mask.is_none()),
+    }
 }
 
 /// The device bounds of `path` when it is one closed loop through the four

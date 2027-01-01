@@ -574,17 +574,15 @@ pub struct GraphicsState {
     ///
     /// # Why this lives HERE, beside the mask, and not in the recorder
     ///
-    /// For exactly the reason [`Self::clip_bbox`] does: **`Q` reinstates a
-    /// LARGER clip.** A recorder tracking the current clip on its own stack
-    /// would have to mirror `q`/`Q`, and a second stack that must stay in
-    /// step with the first is a second stack that will not. Kept in the
-    /// graphics state, it is saved and restored by the same `q`/`Q` that
-    /// saves and restores everything else, for free and by construction.
+    /// As for [`Self::clip_bbox`]: **`Q` reinstates a LARGER clip**, and a
+    /// recorder stack mirroring `q`/`Q` is a second stack that drifts.
     ///
     /// The two are written **as a pair** ([`Self::clip_ref`] reads them as
     /// one), and the failure mode of letting them diverge is a recorded
     /// paint that ignores its clip — visible only on replay.
     pub clip_id: Option<crate::display_list::ClipId>,
+    /// The last clip when it was a device rectangle, with the clip under it.
+    pub(crate) rect_clip: Option<crate::interpret::clip_rect::RectClip>,
     /// The §11.3.5.3 **non-separable** blend mode in force, if any.
     ///
     /// Carried BESIDE [`Self::blend_mode`] rather than inside it, because the
@@ -662,6 +660,7 @@ impl GraphicsState {
             clips_since_smask: 0,
             clip_bbox: None,
             clip_id: None,
+            rect_clip: None,
             nonseparable: None,
             text: crate::text::TextState::default(),
         }

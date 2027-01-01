@@ -33,5 +33,7 @@ pub(super) fn intersect(
         state.clip_bbox = masked_bbox;
         state.clip_before_smask = Some(mask_free);
     }
+    let under = super::clip_rect::RectClip::under(state, path, ctm);
     intersect_clip(state, path, rule, ctm, canvas, cache, anti_alias);
+    state.rect_clip = under.map(|u| u.over(state));
 }
