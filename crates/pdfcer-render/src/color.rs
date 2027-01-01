@@ -90,10 +90,10 @@
 //! ## Scope: what is NOT here
 //!
 //! - **`DefaultGray`/`DefaultRGB`/`DefaultCMYK`** (§8.6.5.6) are applied
-//!   where a device space is named or set by `g`/`rg`/`k` (`default_space`),
-//!   but not to image XObjects, inline images, or the graphics state's
-//!   initial `DeviceGray` before any colour operator; those keep the device
-//!   space. A documented near-parity deviation, per `iso32000__s__8.6.md`.
+//!   where a device space is named or set by `g`/`rg`/`k`, to Indexed bases
+//!   and Separation/DeviceN alternates, and to images (`image::default_space`),
+//!   but not to the graphics state's initial `DeviceGray` before any colour
+//!   operator, which keeps the device space.
 //! - **Overprint** (§8.6.7): §8.6.7 says "If overprinting is not
 //!   supported, the value of the overprint parameter **shall be ignored**",
 //!   so ignoring it on an additive display is *conformant*, not a
@@ -1957,16 +1957,14 @@ fn tint_through(
     alternate.to_rgb(&comps, intent, diag)
 }
 
-/// Resolve the `alternateSpace` of a `Separation`/`DeviceN`.
+/// Resolve the `alternateSpace` of a `Separation`/`DeviceN`, falling back
+/// to `DeviceGray` when absent or unresolvable (the shortfall is already
+/// disclosed by [`ColorDiagnostics::tint_transform_not_applied`]).
 ///
-/// Falls back to `DeviceGray` when absent or unresolvable, and that is the
-/// one place in this module where a fallback to grey is right rather than
-/// dishonest: the alternate is only ever consulted through
-/// [`ColorSpace::neutral_from_tint`] today, which renders a *neutral* in
-/// whatever space it is given, so grey changes nothing an operator could
-/// observe. The fact that the tint transform did not run is already
-/// disclosed by [`ColorDiagnostics::tint_transform_not_applied`]; a second
-/// counter here would report the same shortfall twice.
+/// A device-space alternate resolves through the page's `/Default*` entry
+/// (§8.6.5.6), which may itself be a `DeviceN` or `Separation` space; only
+/// an alternate the file names directly is held to §8.6.6.4/.5's "may not
+/// be another special colour space".
 fn alternate_space(
     doc: &DocumentView<'_>,
     obj: Option<&Object>,
@@ -1974,18 +1972,20 @@ fn alternate_space(
     depth: usize,
     diag: &mut ColorDiagnostics,
 ) -> Arc<ColorSpace> {
-    obj.map(|o| doc.resolve(o))
-        .and_then(|o| resolve_object(doc, o, resources, depth + 1, diag))
+    let obj = obj.map(|o| doc.resolve(o));
+    let device = obj
+        .and_then(Object::as_name)
+        .is_some_and(|n| matches!(n.as_bytes(), b"DeviceGray" | b"DeviceRGB" | b"DeviceCMYK"));
+    obj.and_then(|o| resolve_object(doc, o, resources, depth + 1, diag))
         .filter(|space| {
-            // "may not be another special colour space (Pattern, Indexed,
-            // Separation, or DeviceN)" — §8.6.6.4/.5.
-            !matches!(
-                **space,
-                ColorSpace::Pattern { .. }
-                    | ColorSpace::Indexed { .. }
-                    | ColorSpace::Separation { .. }
-                    | ColorSpace::DeviceN { .. }
-            )
+            device
+                || !matches!(
+                    **space,
+                    ColorSpace::Pattern { .. }
+                        | ColorSpace::Indexed { .. }
+                        | ColorSpace::Separation { .. }
+                        | ColorSpace::DeviceN { .. }
+                )
         })
         .unwrap_or_else(|| Arc::new(ColorSpace::DeviceGray))
 }

@@ -153,6 +153,7 @@ use crate::font::RenderPolicy;
 use crate::gstate::Rgb;
 use crate::mask::{self, AlphaPlane};
 
+mod default_space;
 mod fast_texels;
 mod fine_mask;
 pub(crate) mod over_budget;
@@ -1352,7 +1353,7 @@ fn decode_sampled(
         // `/ColorSpace` here is the inverted-inversion bug, and it would
         // produce wrong colour on exactly the files a producer took the
         // trouble to tag.
-        Some(obj) => resolve_space(doc, obj, resources, 0, intent, icc)?,
+        Some(obj) => default_space::resolve_image_space(doc, obj, resources, 0, intent, icc)?,
         // `/ColorSpace` absent. Required for every other image (Table
         // 89: "Required for images, except those that use the JPXDecode
         // filter"), so this is malformed unless the codestream can
@@ -3258,10 +3259,8 @@ fn resolve_indexed(
     intent: CmykIntent,
     icc: IccContext<'_>,
 ) -> Result<Space, ImageError> {
-    // The palette is built ONCE, at construction, so its conversions are
-    // bounded by `hival + 1` and want no cache. The diagnostics are
-    // scratch for the same reason: a shortfall in a 256-entry palette is
-    // reported by the entry count, not by a counter.
+    // Built once, so no cache; a palette shortfall is reported by the
+    // entry count, so the diagnostics are scratch.
     let mut palette_diag = ColorDiagnostics::default();
     let base_obj =
         items
@@ -3270,7 +3269,8 @@ fn resolve_indexed(
             .ok_or(ImageError::UnsupportedColorSpace(
                 "/Indexed without a base space".into(),
             ))?;
-    let base = resolve_space(doc, base_obj, resources, depth + 1, intent, icc)?;
+    let base =
+        default_space::resolve_image_space(doc, base_obj, resources, depth + 1, intent, icc)?;
     if matches!(base, Space::Indexed { .. }) {
         // §8.6.6.3: the base "shall not be … another Indexed space".
         return Err(ImageError::UnsupportedColorSpace(

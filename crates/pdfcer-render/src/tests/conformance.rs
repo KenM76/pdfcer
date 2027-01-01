@@ -204,6 +204,62 @@ fn a_default_with_the_wrong_component_count_is_ignored() {
     assert_eq!(strips(wrong, content), [RED; 3]);
 }
 
+/// §8.6.5.6: a Separation whose alternate is a device space paints
+/// through that space's default.
+#[test]
+fn a_separation_alternate_is_remapped_too() {
+    let spot = "/T [/Separation /S /DeviceRGB << /FunctionType 2 /Domain [0 1] \
+                /C0 [1 0 0] /C1 [1 0 0] /N 1 >>]";
+    let resources = DEFAULTS.replace(" >>", &format!(" {spot} >>"));
+    let content = b"/T cs 1 scn 0 0 100 100 re f";
+    assert_eq!(strips(&resources, content), [BLUE; 3]);
+}
+
+/// §8.6.5.6: an image XObject, an inline image and an `/Indexed` base in a
+/// device space are remapped through the default as painted colour is.
+#[test]
+fn images_in_a_device_space_use_the_default() {
+    let cases: [(&str, &[u8]); 3] = [
+        ("/XObject << /I 8 0 R >>", b"100 0 0 100 0 0 cm /I Do"),
+        (
+            "",
+            b"100 0 0 100 0 0 cm BI /W 1 /H 1 /CS /RGB /BPC 8 ID \xff\x00\x00\nEI",
+        ),
+        ("/XObject << /J 9 0 R >>", b"100 0 0 100 0 0 cm /J Do"),
+    ];
+    let image = "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8";
+    let mut wrong = Vec::new();
+    for (i, (xobjects, content)) in cases.iter().enumerate() {
+        let resources = format!("{DEFAULTS} {xobjects}");
+        let objects = [
+            catalog(""),
+            pages(),
+            page(&resources, ""),
+            (4, stream_object("", content)),
+            to_blue(5, 1),
+            to_blue(6, 3),
+            to_blue(7, 4),
+            (
+                8,
+                stream_object(&format!("{image} /ColorSpace /DeviceRGB"), b"\xff\x00\x00"),
+            ),
+            (
+                9,
+                stream_object(
+                    &format!("{image} /ColorSpace [/Indexed /DeviceRGB 0 <ff0000>]"),
+                    b"\x00",
+                ),
+            ),
+        ];
+        let (doc, page) = build_pdf(&objects);
+        let pm = render_page(&doc, &page, 1.0).unwrap().pixmap;
+        if pixel(&pm, 50, 50) != BLUE {
+            wrong.push(i);
+        }
+    }
+    assert!(wrong.is_empty(), "cases {wrong:?}");
+}
+
 /// A 250 x 2 image drawn 100 x 100: shrunk across, 50:1 tall. Its two rows
 /// stay point-sampled (§8.9.5.3, no `/Interpolate`) even though the shrunk
 /// axis is smoothed.
