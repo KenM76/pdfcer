@@ -4,6 +4,24 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2084th filing) — `v0.212.0` PUBLISHED
+
+**Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Tag** `v0.212.0` on `86a6c69999c37b99db4f7f7029b4aefb013571e1`; pushed; `origin/main` at that commit; CI success. Commits over `019a144173fc…`: Pass 1044.0 `b16296733c27…`, 2082nd filing `948dc45fdd8a…`, bump `0754c0a117880b4008ffa7a7a8c445f015beda6e`, 2083rd filing `01ecc7d36b83…`, docs fix `78acb5642ceb2ea3f4c0a9fa6e462b452f540165`, chore `86a6c69999c37b99db4f7f7029b4aefb013571e1` (deletes `untagged-kind content.text` from `tools/cross-cutting-baseline.txt`; filed under `Pass 1044.0`). `Pass 1044.0` marked RELEASED.
+- **Package** `D:\builds\pdfcer-20270101-1330-0754c0a` (bump commit; revision `v0.211.0-4-g0754c0a11`), 79,415,454 bytes, `pdfcer.exe` 63,468,032. **Smoke** (`D:\builds\smoke212`): `--version` 0.212.0, `inspect` "PDF 1.7", `render-page` 15,311-byte PNG with substitution note, `raster-choices` four keys, `reflow --help` shows `--keep-lines`. No print, OCR or GUI check.
+- **GitHub:** `gh-release.py` PASS, 8 assets, main zip 38,574,357 bytes, OCR add-ons reused from `v0.211.0`. **OneDrive:** `pdfcer1` = 0.212.0, `pdfcer2` = 0.211.0; next release writes `pdfcer2`. **`verify-release.py`:** all ok except "working tree clean" (agent-memory files).
+- **Arena:** no pin request (decision 251 judgment); PR 235 unchanged, not re-read.
+- **Pre-push:** 43 CI gate lines passed locally except `check-fmt-excluded.py` (worktree-only); `check-cross-cutting.py` failed twice first, fixed by the docs fix and the chore. **NOT run:** a suite on the bump or later commits (suites ran on `b16296733c27`, 12,829 passed), `run-gates.sh`, cargo-fuzz.
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** a `FEATURES.md` row's `xc:` tag goes inside the row's last cell; a tag on the following line is not seen by the cross-cutting gate. The first tag of a kind also requires deleting its `untagged-kind` line from `tools/cross-cutting-baseline.txt`.
+
+**Still in flight:** no release. Open: `1040.0`, `1043.0` (still OPEN), `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; questions `(cp)`, `(cq)`. Ceilings: next Pass `1045.0`, decision `252`, question `(cr)`, GUI note `X209`.
+- Edited: `ROADMAP.md` (new 2084th head, 2083rd head marked superseded, new `v0.212.0` release entry, `v0.211.0` marked superseded as latest, `1044.0` marked released with its two follow-up commits), this log. `FEATURES.md` and `NEXT_SESSION.md` not edited.
+
+**For next session:** reproduce the `1043.0` items; watch PR 235. Next filing 2085th.
+
 ## 2027-01-01 (2083rd filing) — version bump `0.212.0`; release `v0.212.0` in progress
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
