@@ -14310,3 +14310,9 @@ Full record in `docs/decisions/248-image-edges-snap-by-default.md`. **Decides (e
 Full record in `docs/decisions/249-exact-area-glyph-rasteriser-is-the-default.md`. **Decides (operator ruling, "Do both. It is great to have options. We'll default to the fastest.").** `GlyphRaster::Area` (pdfcer's own coverage rasteriser, crate `pdfcer-coverage`) is the default; `Fast` and `Exact` stay selectable (CLI `--glyph-raster fast|area|exact`). Under `EdgeAntialiasing::On` text edge pixels differ from `Fast` by about 10 of 255 levels; how many arena pages change is not measured. Code: `3a0cda06f90a3ec894024dd914113c94d8bd695e`. Supersedes decision 238's default (`Fast`); 238 stays as the record.
 
 **Body-section effect.** None to a body section. **Decision ceiling.** Fills `249`; next free decision `250`. **New standing rule.** None.
+
+### 2027-01-01 (2075th filing; SHIPPED as `Pass 1037.0`) — decision 250: a fill smaller than a pixel paints the pixels it touches; windowed content has no decode-ratio budget by default
+
+Full record in `docs/decisions/250-sub-pixel-fills-paint-touched-pixels-and-windowed-content-has-no-decode-ratio.md`. **Decides (engineer's ruling, option-with-default rule; the operator was not asked and may reverse).** (a) A fill smaller than a pixel paints every pixel it touches (`SubPixelFill::Touched`, default; ISO 32000-1 §10.6.4); area coverage stays as `Coverage` (`RenderOptions::with_sub_pixel_fill`, `RenderPolicy::sub_pixel_fill`); fills thin in one direction only are not covered. (b) The content decode-ratio budget is off by default for windowed content; `ContentChunks::with_decode_floor` restores it. Six behaviours shipped without an option are listed in the decision file. Code: `7751d736add7e50dfec15adf484c912fe15a296a`, `8ec1e12e782d3cad603210a2c7bb80c11f5bbdff`.
+
+**Body-section effect.** None to a body section. **Decision ceiling.** Fills `250`; next free decision `251`. **New standing rule.** None.
