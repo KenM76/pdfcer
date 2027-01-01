@@ -12,6 +12,7 @@ pub(super) fn parse_inline_image(
     buf: &[u8],
     bi: &Token,
     lexer: &mut Lexer<'_>,
+    partial: bool,
 ) -> Result<(ContentToken, usize), ContentError> {
     // --- key/value pairs until ID (bare pairs, not a dictionary) ---
     let mut params = Dict::new();
@@ -50,11 +51,7 @@ pub(super) fn parse_inline_image(
         }
     }
 
-    // --- data start: ID + ONE whitespace character (§8.9.7's byte
-    // rule; for AHx/A85 the spec relaxes this, but a single skipped
-    // whitespace is still correct there since those filters ignore
-    // whitespace anyway) ---
-    //
+    // --- data start: ID + ONE whitespace character (§8.9.7) ---
     // "ONE whitespace CHARACTER" is not the same as "one whitespace
     // BYTE", and the difference is load-bearing. §7.2.2: "CR (0Dh) and
     // LF (0Ah) are both EOL markers. CR immediately followed by LF =
@@ -77,7 +74,7 @@ pub(super) fn parse_inline_image(
     };
 
     // --- data end: the strategy ladder (module docs) ---
-    let data_end = locate_inline_data_end(buf, data_start, &params)
+    let data_end = locate_inline_data_end(buf, data_start, &params, partial)
         .ok_or(ContentError::UnterminatedInlineImage(bi.span.start))?;
 
     // --- EI ---
@@ -101,8 +98,10 @@ pub(super) fn parse_inline_image(
     ))
 }
 
-/// Find the end of inline image data per the strategy ladder.
-fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usize> {
+/// Find the end of inline image data per the strategy ladder. With
+/// `partial`, filtered data that runs off the end of `buf` is `None` (more
+/// content is coming), never a reason to scan for an `EI` inside it.
+fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict, partial: bool) -> Option<usize> {
     let filters = inline_filters(params);
 
     // Case 0: the PDF 2.0 `/L` (`/Length`) key, taken only when `EI` follows.
@@ -130,16 +129,16 @@ fn locate_inline_data_end(buf: &[u8], start: usize, params: &Dict) -> Option<usi
                 let eod = region.windows(2).position(|w| w == b"~>")?;
                 return Some(start + eod + 2);
             }
-            b"RunLengthDecode" => {
-                if let Some(end) = run_length_end(buf, start).filter(|&e| ei_follows(buf, e)) {
-                    return Some(end);
-                }
-            }
-            b"FlateDecode" => {
-                if let Some(end) = flate_end(buf, start).filter(|&e| ei_follows(buf, e)) {
-                    return Some(end);
-                }
-            }
+            b"RunLengthDecode" => match run_length_end(buf, start) {
+                Ending::At(end) if ei_follows(buf, end) => return Some(end),
+                Ending::Short if partial => return None,
+                _ => {}
+            },
+            b"FlateDecode" => match flate_end(buf, start) {
+                Ending::At(end) if ei_follows(buf, end) => return Some(end),
+                Ending::Short if partial => return None,
+                _ => {}
+            },
             _ => {}
         }
     }
@@ -198,25 +197,37 @@ fn reads_as_content(after: &[u8]) -> bool {
 /// The end of `FlateDecode` data: just past the zlib stream, found by
 /// inflating it to its end and discarding the output (§8.9.7: without
 /// `/L`, a reader finds the end of filtered data by decoding it; issue
-/// #543). `None` when the data is not one complete zlib stream or would
-/// inflate past [`crate::filters::MAX_DECODED_LEN`]; the scan decides then.
-fn flate_end(buf: &[u8], start: usize) -> Option<usize> {
+/// #543). [`Ending::Short`] when the zlib stream is cut off by the end of
+/// `buf`; [`Ending::Invalid`] when it is not one, or would inflate past
+/// [`crate::filters::MAX_DECODED_LEN`]; the scan decides then.
+fn flate_end(buf: &[u8], start: usize) -> Ending {
     use flate2::{Decompress, FlushDecompress, Status};
-    let data = buf.get(start..)?;
+    let data = buf.get(start..).unwrap_or_default();
     let mut z = Decompress::new(true);
     let mut sink = vec![0u8; 64 * 1024];
     loop {
-        let consumed = usize::try_from(z.total_in()).ok()?;
+        let consumed = usize::try_from(z.total_in()).unwrap_or(usize::MAX);
+        let Some(rest) = data.get(consumed..) else {
+            return Ending::Invalid;
+        };
         let before = (z.total_in(), z.total_out());
-        let status = z
-            .decompress(data.get(consumed..)?, &mut sink, FlushDecompress::None)
-            .ok()?;
-        if status == Status::StreamEnd {
-            return start.checked_add(usize::try_from(z.total_in()).ok()?);
+        match z.decompress(rest, &mut sink, FlushDecompress::None) {
+            Ok(Status::StreamEnd) => {
+                return Ending::At(start + consumed + (z.total_in() - before.0) as usize);
+            }
+            Ok(_) => {}
+            Err(_) => return Ending::Invalid,
         }
-        let stalled = (z.total_in(), z.total_out()) == before;
-        if stalled || z.total_out() > crate::filters::MAX_DECODED_LEN as u64 {
-            return None;
+        if z.total_out() > crate::filters::MAX_DECODED_LEN as u64 {
+            return Ending::Invalid;
+        }
+        if (z.total_in(), z.total_out()) == before {
+            let used = usize::try_from(z.total_in()).unwrap_or(usize::MAX);
+            return if used >= data.len() {
+                Ending::Short
+            } else {
+                Ending::Invalid
+            };
         }
     }
 }
@@ -260,17 +271,29 @@ fn declared_data_end(
 /// precedes one byte repeated, 128 is EOD). Walking the encoding finds the
 /// end without scanning for `EI` inside the data, the decode-to-find-the-end
 /// route the committee names for files without `/L` (§8.9.7, issue #543).
-/// `None` if the data ends before an EOD.
-fn run_length_end(buf: &[u8], start: usize) -> Option<usize> {
+/// [`Ending::Short`] if the data ends before an EOD.
+fn run_length_end(buf: &[u8], start: usize) -> Ending {
     let mut at = start;
     loop {
-        let length = *buf.get(at)?;
+        let Some(&length) = buf.get(at) else {
+            return Ending::Short;
+        };
         at = match length {
-            128 => return Some(at + 1),
-            0..=127 => at.checked_add(usize::from(length) + 2)?,
-            129..=255 => at.checked_add(2)?,
+            128 => return Ending::At(at + 1),
+            0..=127 => at.saturating_add(usize::from(length) + 2),
+            129..=255 => at.saturating_add(2),
         };
     }
+}
+
+/// Where a self-delimiting encoding ends.
+enum Ending {
+    /// Just past its end-of-data.
+    At(usize),
+    /// The bytes ran out first.
+    Short,
+    /// Not that encoding, or past the decode ceiling.
+    Invalid,
 }
 
 /// Whether `EI` follows `at` after optional white-space (§8.9.7 NOTE 2),

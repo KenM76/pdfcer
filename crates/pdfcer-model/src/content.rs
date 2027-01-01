@@ -254,6 +254,9 @@ pub(crate) struct Syntax {
     lenient: bool,
     /// Keywords skipped that way.
     skipped: usize,
+    /// More content may follow the buffer: an inline image whose filtered
+    /// data runs off its end is unterminated, not a candidate for the scan.
+    pub(crate) partial: bool,
 }
 
 impl Syntax {
@@ -262,6 +265,7 @@ impl Syntax {
         Self {
             lenient: true,
             skipped: 0,
+            partial: false,
         }
     }
 
@@ -298,7 +302,8 @@ fn tokenize_with(
         match tok.kind {
             TokenKind::Keyword => {
                 if tok.lexeme(buf) == Some(b"BI") {
-                    let (token, resume_at) = parse_inline_image(buf, &tok, &mut lexer)?;
+                    let (token, resume_at) =
+                        parse_inline_image(buf, &tok, &mut lexer, syntax.partial)?;
                     tokens.push(token);
                     lexer = Lexer::at(buf, resume_at);
                 } else {

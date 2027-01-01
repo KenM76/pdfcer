@@ -170,9 +170,14 @@ impl<'a> ContentChunks<'a> {
     }
 
     /// Tokenize `buf` under this reader's syntax.
-    fn tokenize(&mut self, tokens: &mut Vec<super::ContentToken>) -> Result<(), ContentError> {
+    fn tokenize(
+        &mut self,
+        tokens: &mut Vec<super::ContentToken>,
+        partial: bool,
+    ) -> Result<(), ContentError> {
         let mut strict = Syntax::default();
         let syntax = self.syntax.as_mut().unwrap_or(&mut strict);
+        syntax.partial = partial;
         tokenize_with(&self.buf, tokens, 0, syntax)
     }
 
@@ -231,7 +236,7 @@ impl<'a> ContentChunks<'a> {
             let complete =
                 self.ended && (self.pending.is_none() || lenient) && self.truncation.is_none();
             let mut tokens = Vec::new();
-            let parsed = self.tokenize(&mut tokens);
+            let parsed = self.tokenize(&mut tokens, !complete);
             if complete {
                 return self.last_window(tokens, parsed);
             }
@@ -455,6 +460,28 @@ mod tests {
             Object::Name(Name::from(b"FlateDecode".as_slice())),
         );
         d
+    }
+
+    /// §8.9.7: a Flate inline image ends where its zlib stream does, so a
+    /// window that cuts the stream waits for the rest rather than ending
+    /// the image at an ` EI ` its stored (uncompressed) data spells.
+    #[test]
+    fn a_window_cutting_flate_inline_data_waits_for_its_end() {
+        use std::io::Write;
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::none());
+        z.write_all(&b" EI Q ".repeat(50_000)).unwrap();
+        let data = z.finish().unwrap();
+        let mut plain = b"q BI /W 500 /H 600 /CS /G /BPC 8 /F /Fl ID ".to_vec();
+        plain.extend_from_slice(&data);
+        plain.extend_from_slice(b"\nEI Q 0 g\n");
+        let whole = ContentStream::parse(plain.clone()).unwrap();
+        let expected = ops_of(std::slice::from_ref(&whole));
+        assert_eq!(expected.len(), 4);
+        let enc = flate::encode(&plain);
+        let dict = flate_dict();
+        let mut c = ContentChunks::from_stream(&dict, &enc);
+        c.window = 64;
+        assert_eq!(ops_of(&drain(c)), expected);
     }
 
     #[test]
