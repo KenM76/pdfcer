@@ -228,3 +228,138 @@ fn a_wide_short_image_keeps_its_rows_hard_edged() {
     assert_eq!(pixel(&pm, 50, 46), (0, 0, 0));
     assert_eq!(pixel(&pm, 50, 54), (255, 255, 255));
 }
+
+const WHITE: (u8, u8, u8) = (255, 255, 255);
+
+/// A page that invokes form 5 after `setup`, with pattern 6 painting red
+/// over the left half of each 100-pt cell.
+fn form_under(setup: &[u8], form_dict: &str, form_body: &[u8]) -> tiny_skia::Pixmap {
+    let mut content = setup.to_vec();
+    content.extend_from_slice(b" /F Do");
+    let form = format!("/Type /XObject /Subtype /Form /BBox [0 0 100 100] {form_dict}");
+    let pattern = "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 50 100] \
+                   /XStep 100 /YStep 100 /Resources << >>";
+    let objects = [
+        catalog(""),
+        pages(),
+        page("/XObject << /F 5 0 R >> /Pattern << /P 6 0 R >>", ""),
+        (4, stream_object("", &content)),
+        (5, stream_object(&form, form_body)),
+        (6, stream_object(pattern, b"1 0 0 rg 0 0 50 100 re f")),
+    ];
+    let (doc, page) = build_pdf(&objects);
+    render_page(&doc, &page, 1.0).unwrap().pixmap
+}
+
+/// §8.10.1: the form starts in the caller's colour space, so three `sc`
+/// operands are an RGB colour and not a refused gray one.
+#[test]
+fn a_form_fills_in_the_colour_space_it_inherits() {
+    let pm = form_under(
+        b"/DeviceRGB cs",
+        "/Resources << >>",
+        b"1 0 0 sc 0 0 100 100 re f",
+    );
+    assert_eq!(pixel(&pm, 50, 50), RED);
+}
+
+/// §8.10.1: a form invoked under a pattern colour fills with that pattern,
+/// found in the caller's resources although the form's own lack it.
+#[test]
+fn a_form_fills_with_the_pattern_it_inherits() {
+    let pm = form_under(
+        b"/Pattern cs /P scn",
+        "/Resources << /ProcSet [/PDF] >>",
+        b"0 0 100 100 re f",
+    );
+    assert_eq!(pixel(&pm, 25, 50), RED);
+    assert_eq!(pixel(&pm, 75, 50), WHITE);
+}
+
+/// §8.7.3.1: an inherited pattern stays anchored to the page that named
+/// it, not to the form's `/Matrix`.
+#[test]
+fn an_inherited_pattern_keeps_the_callers_anchor() {
+    let pm = form_under(
+        b"/Pattern cs /P scn",
+        "/Matrix [1 0 0 1 25 0] /Resources << /ProcSet [/PDF] >>",
+        b"0 0 100 100 re f",
+    );
+    assert_eq!(pixel(&pm, 10, 50), WHITE);
+    assert_eq!(pixel(&pm, 35, 50), RED);
+    assert_eq!(pixel(&pm, 60, 50), WHITE);
+}
+
+/// The form memo keys on the inherited colour space: a group form drawn
+/// hundreds of times (through form 6, as the memo counts nested streams)
+/// under gray, where its RGB `sc` is refused, is redrawn and not replayed
+/// once the caller selects RGB.
+#[test]
+fn the_form_memo_keys_on_the_inherited_colour_space() {
+    let mut content = b"/DeviceGray cs ".to_vec();
+    for _ in 0..300 {
+        content.extend_from_slice(b"q 100 0 0 100 0 0 cm /W Do Q\n");
+    }
+    content.extend_from_slice(b"/DeviceRGB cs q 100 0 0 100 0 0 cm /W Do Q");
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources << >> \
+                /Group << /S /Transparency /I true >>";
+    let wrapper = "/Type /XObject /Subtype /Form /BBox [0 0 1 1] \
+                   /Resources << /XObject << /F 5 0 R >> >>";
+    let objects = [
+        catalog(""),
+        pages(),
+        page("/XObject << /W 6 0 R >>", ""),
+        (4, stream_object("", &content)),
+        (5, stream_object(form, b"1 0 0 sc 0 0 1 1 re f")),
+        (6, stream_object(wrapper, b"/F Do")),
+    ];
+    assert_eq!(centre(&objects), RED);
+}
+
+/// A page whose group blends in DeviceCMYK, with a 30% black background
+/// and then `paint` under `/BM /Multiply` over its left half.
+fn multiply_on_cmyk(paint: &[u8]) -> tiny_skia::Pixmap {
+    let mut content = b"0 0 0 .3 k 0 0 100 100 re f /M gs ".to_vec();
+    content.extend_from_slice(paint);
+    let pattern = "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] \
+                   /XStep 10 /YStep 10 /Resources << >>";
+    let shading = "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] \
+                   /Function << /FunctionType 2 /Domain [0 1] /C0 [1 1 1] /C1 [1 1 1] /N 1 >> >>";
+    let resources = format!(
+        "/ExtGState << /M << /BM /Multiply >> >> /Pattern << /P 5 0 R /S2 6 0 R >> \
+         /Shading << /S {shading} >>"
+    );
+    let objects = [
+        catalog(""),
+        pages(),
+        page(&resources, "/Group << /S /Transparency /CS /DeviceCMYK >>"),
+        (4, stream_object("", &content)),
+        (5, stream_object(pattern, b"0 0 0 0 k 0 0 10 10 re f")),
+        (
+            6,
+            format!("<< /PatternType 2 /Shading {shading} >>").into_bytes(),
+        ),
+    ];
+    let (doc, page) = build_pdf(&objects);
+    render_page(&doc, &page, 1.0).unwrap().pixmap
+}
+
+/// §11.3.5: white multiplies to no change, on the routes that bridge an
+/// sRGB paint into a subtractive group buffer too.
+#[test]
+fn white_under_multiply_leaves_a_cmyk_group_unchanged() {
+    let changed: Vec<usize> = [
+        &b"/Pattern cs /P scn 0 0 50 100 re f"[..],
+        b"q 0 0 50 100 re W n /S sh Q",
+        b"/Pattern cs /S2 scn 0 0 50 100 re f",
+    ]
+    .iter()
+    .enumerate()
+    .filter(|(_, paint)| {
+        let pm = multiply_on_cmyk(paint);
+        pixel(&pm, 25, 50) != pixel(&pm, 75, 50)
+    })
+    .map(|(i, _)| i)
+    .collect();
+    assert_eq!(changed, Vec::<usize>::new());
+}

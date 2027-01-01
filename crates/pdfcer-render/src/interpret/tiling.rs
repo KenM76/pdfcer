@@ -164,7 +164,7 @@ impl Interpreter<'_> {
                     );
                     if ok {
                         let r = clamp_region(region, w, h);
-                        buf.composite_srgb(&scratch, r, 1.0, crate::compositor::Blend::Normal);
+                        buf.composite_srgb(&scratch, r, 1.0, element_blend(&self.gs.current));
                     }
                     ok
                 }
@@ -469,6 +469,7 @@ impl TileJob<'_> {
             false,
             it.blend_space,
             colour_source,
+            crate::color::ColorState::new(),
         );
         it.diag.merge(nested);
         true
@@ -517,6 +518,19 @@ fn knockout_tiles(
         k.element_with_shape(clamp_region(region, w, h), (&colour, &cover), alpha, blend);
     }
     ok
+}
+
+/// The current `/BM` of `g` as the compositor's blend, for a paint bridged
+/// into a subtractive group buffer (§11.3.5: the blend mode applies to
+/// every painted element, whatever the route).
+pub(super) fn element_blend(g: &crate::gstate::GraphicsState) -> crate::compositor::Blend {
+    g.nonseparable.map_or_else(
+        || {
+            crate::compositor::blend_from_tiny_skia(g.blend_mode)
+                .unwrap_or(crate::compositor::Blend::Normal)
+        },
+        crate::compositor::Blend::NonSeparable,
+    )
 }
 
 /// The `/BBox` clip of one directly drawn copy: its coverage on a `size`

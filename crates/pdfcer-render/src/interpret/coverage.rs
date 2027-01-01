@@ -103,7 +103,12 @@ impl<'a> Interpreter<'a> {
     ) -> bool {
         let meter = self.mesh_meter(canvas);
         let before = self.cuts();
+        // §8.7.3.1: an inherited pattern anchors to the stream that named it.
+        let own = self.base_ctm64;
+        let home = self.color.pattern_home(stroking).map_or(own, |h| h.base);
+        self.base_ctm64 = home;
         let painted = self.paint_with_pattern_metered((path, rule, ctm, stroking), canvas, meter);
+        self.base_ctm64 = own;
         self.note_mesh_cuts(before);
         painted
     }

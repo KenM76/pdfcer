@@ -133,6 +133,8 @@ use pdfcer_model::view::DocumentView;
 
 use crate::gstate::Rgb;
 
+mod inherit;
+pub(crate) use inherit::ColorKey;
 mod named;
 use named::resolve_named;
 mod nchannel;
@@ -1110,19 +1112,12 @@ struct Half {
     /// The `/Pattern` resource name the last `scn`/`SCN` named, if any
     /// (§8.6.6.2, Table 74).
     ///
-    /// Kept as the NAME rather than a resolved pattern for two reasons.
-    /// The resource dictionary a name resolves against belongs to the
-    /// content stream being interpreted, and a form XObject's `scn` names
-    /// the FORM's `/Pattern` sub-dictionary — resolving eagerly here would
-    /// bind the name against whichever resources happened to be current
-    /// when the colour was set. And a pattern that is set and never used
-    /// costs nothing this way, which matters because setting a pattern
-    /// colour is cheap and common while resolving one is neither.
-    ///
-    /// It lives in `Half` so `q`/`Q` save and restore it with the rest of
-    /// the colour state, which is what §8.4.2 requires of the colour and
-    /// therefore of the pattern that stands in for it.
+    /// Kept as the NAME, resolved lazily against the resources of the
+    /// stream that named it (`home` carries those into a nested form).
     pattern: Option<std::sync::Arc<[u8]>>,
+    /// Where an INHERITED `pattern` resolves and anchors; see
+    /// [`inherit::PatternHome`]. `None` for a pattern this stream named.
+    home: Option<Arc<inherit::PatternHome>>,
     /// The operands of the last colour-setting operator, in the current
     /// space's own component order — NOT converted to sRGB.
     ///
@@ -1155,6 +1150,7 @@ impl Default for Half {
             space: Some(Arc::new(ColorSpace::DeviceGray)),
             paints: true,
             pattern: None,
+            home: None,
             // Table 52: the initial colour is black, which in DeviceGray is
             // the single component 0.0 — not an empty operand list.
             components: vec![0.0],
@@ -1305,6 +1301,7 @@ impl ColorState {
         // NON-painting space (`Separation /None`) would paint the old
         // gradient where the standard requires nothing at all.
         half.pattern = None;
+        half.home = None;
     }
 
     /// `cs` / `CS` — select a colour space by name and install its initial
@@ -1370,6 +1367,7 @@ impl ColorState {
         half.space = Some(Arc::clone(&space));
         half.paints = paints;
         half.pattern = None;
+        half.home = None;
         space.to_rgb(&initial, intent, diag)
     }
 
@@ -1414,6 +1412,7 @@ impl ColorState {
             // pattern is painted by the pattern route instead.
             half.paints = false;
             half.pattern = Some(std::sync::Arc::from(name));
+            half.home = None;
             return underlying.and_then(|u| u.to_rgb(comps, intent, diag));
         }
 
@@ -1471,6 +1470,7 @@ impl ColorState {
         half.space = None;
         half.paints = true;
         half.pattern = None;
+        half.home = None;
     }
 
     /// Resolve a `cs`/`CS` name to a space, memoized per resource name.

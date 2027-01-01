@@ -2499,6 +2499,7 @@ pub(crate) fn run_on<'c, 'a>(
         blend_space,
         // A page's own content stream is never a glyph procedure.
         None,
+        crate::color::ColorState::new(),
     )
 }
 
@@ -2674,15 +2675,9 @@ fn run_nested(
     cancel: Option<&RenderCancel>,
     budget: &crate::page_budget::PageBudget,
     policy: RenderPolicy<'_>,
-    // `true` if the `Do` that invoked this form sits inside a hidden
-    // `/OC` section, or the form's own `/OC` is off.
-    //
-    // Hiddenness is INHERITED and cannot be revoked from inside: a
-    // visible `/OC` section nested within a hidden one stays hidden
-    // (§8.11.3.1 — hidden content shall not be drawn, full stop). The
-    // stream is still WALKED rather than skipped, so its fonts, images
-    // and structural oddities are still counted; a form that vanishes
-    // from the diagnostics is a form nobody can tell was there.
+    // `true` if the invoking `Do` sits in a hidden `/OC` section or the
+    // form's own `/OC` is off. Inherited and irrevocable from inside
+    // (§8.11.3.1); the stream is still walked, so its contents are counted.
     hidden: bool,
     // §11.3.4's blending colour space for THIS stream — see
     // `Interpreter::blend_space`. Passed rather than derived because it is
@@ -2693,6 +2688,8 @@ fn run_nested(
     // `Interpreter::type3_glyph`. A form XObject passes `None` — a `d0`
     // inside one is not permitted and must not perturb anything.
     type3_glyph: Option<crate::type3::GlyphColorSource>,
+    // The colour state the stream starts from (§8.10.1 for a form).
+    color: crate::color::ColorState,
 ) -> Diagnostics {
     let (first, rest) = match content.first_window() {
         Ok(split) => split,
@@ -2757,7 +2754,7 @@ fn run_nested(
         clip_cache: crate::clip_cache::ClipCache::new(),
         repeat: repeat::Repeat::default(),
         font_cache: HashMap::new(),
-        color: crate::color::ColorState::new(),
+        color,
         depth,
         active,
         trace: None,
@@ -4462,6 +4459,7 @@ impl<'a> Interpreter<'a> {
             // before the stream runs, which is why this is a starting
             // value rather than a decision.
             Some(crate::type3::GlyphColorSource::ShapeOnly),
+            crate::color::ColorState::new(),
         );
         self.diag.merge(nested);
     }
@@ -5864,12 +5862,8 @@ impl<'a> Interpreter<'a> {
                 if op {
                     self.diag.overprint_shadings_unsupported += 1;
                 }
-                buf.composite_srgb(
-                    &scratch,
-                    clamp_region(region, w, h),
-                    1.0,
-                    crate::compositor::Blend::Normal,
-                );
+                let blend = tiling::element_blend(&self.gs.current);
+                buf.composite_srgb(&scratch, clamp_region(region, w, h), 1.0, blend);
                 self.diag.shading.painted += 1;
             }
             return;
@@ -7251,7 +7245,11 @@ impl<'a> Interpreter<'a> {
         };
         let doc = self.doc;
         let resources = self.resources;
-        let entry = doc.resource_entry(resources, ResourceCategory::Pattern, &name);
+        let home = self.color.pattern_home(stroking);
+        let entry = match &home {
+            Some(h) => Some(&h.entry),
+            None => doc.resource_entry(resources, ResourceCategory::Pattern, &name),
+        };
         let Some(entry) = entry else {
             // §8.6.6.2: an unresolvable pattern name has no defined
             // recovery. Counted as unpainted, not as a paint.
@@ -7423,14 +7421,8 @@ impl<'a> Interpreter<'a> {
         };
         if let Some(buf) = canvas.cmyk_mut() {
             let (w, h) = (buf.width(), buf.height());
-            // THE NATIVE INK ROUTE FOR A SHADING PATTERN (`Pass 239.0`).
-            // A pattern fill bridged through sRGB for pdfcer's whole life --
-            // `sh` gained its native routes in `Pass 122.6` and `137.0` and
-            // this site, which shares the painter, never did. The print-
-            // conformance suite's "shading" cells are pattern fills, and the
-            // spot one stayed an X after every other cell on its patch went
-            // clean. Same painter, same rules, same planes as `sh`; the mask
-            // (path × clip) is the clip.
+            // The native ink route for a shading pattern: the same painter,
+            // rules and planes as `sh`, with the mask (path × clip) as clip.
             let simulate = matches!(
                 self.policy.spot_colorant_device_model,
                 pdfcer_color::policy::SpotColorantDeviceModel::SimulateSeparations
@@ -7504,12 +7496,8 @@ impl<'a> Interpreter<'a> {
                 if op {
                     self.diag.overprint_shadings_unsupported += 1;
                 }
-                buf.composite_srgb(
-                    &scratch,
-                    clamp_region(region, w, h),
-                    1.0,
-                    crate::compositor::Blend::Normal,
-                );
+                let blend = tiling::element_blend(&self.gs.current);
+                buf.composite_srgb(&scratch, clamp_region(region, w, h), 1.0, blend);
                 self.diag.shading.painted += 1;
                 true
             } else {
@@ -7969,6 +7957,12 @@ impl<'a> Interpreter<'a> {
                 self.inherited_resources()
             }
         };
+        let caller = self.resources;
+        let lookup = |n: &[u8]| {
+            doc.resource_entry(caller, ResourceCategory::Pattern, n)
+                .cloned()
+        };
+        let form_color = self.color.for_form(lookup, self.base_ctm64);
 
         // §11.4.7 / Table 147: a `/Group` with `/S /Transparency` makes this
         // form a COMPOSITING SCOPE, not merely a reusable content stream.
@@ -8165,6 +8159,7 @@ impl<'a> Interpreter<'a> {
                     resources: form_resources,
                     state: &group_state,
                     active: &nested_active,
+                    color: &form_color,
                     space: group_space,
                     eligible: group_flag(b"I")
                         && !is_knockout
@@ -8216,20 +8211,11 @@ impl<'a> Interpreter<'a> {
                         policy,
                         hidden_here,
                         group_space,
-                        // A form XObject, not a glyph procedure.
                         None,
+                        form_color.clone(),
                     );
-                    // "Did anything inside this group need to read what was
-                    // underneath it?" — §11.4.4 NOTE 2's condition, answered
-                    // from the run rather than guessed from the dictionary.
-                    //
-                    // Deliberately CONSERVATIVE in the safe direction: a
-                    // nested *isolated* child's own interior blends also land
-                    // in these counters, so the outer group can be re-run when
-                    // it did not strictly need to be. Over-triggering costs a
-                    // second walk; under-triggering silently renders a blend
-                    // against nothing, which is the failure this whole path
-                    // exists to end.
+                    // §11.4.4 NOTE 2: did the group read its backdrop?
+                    // Conservative: nested isolated blends count too.
                     let backdrop_dependent = nested.blend_modes_applied > 0
                         || nested.nonseparable_composited > 0
                         || nested.overprint_composited > 0
@@ -8287,8 +8273,8 @@ impl<'a> Interpreter<'a> {
                     policy,
                     hidden_here,
                     group_space,
-                    // A form XObject, not a glyph procedure.
                     None,
+                    form_color,
                 );
                 self.diag.merge(nested);
                 if needs_buffer {

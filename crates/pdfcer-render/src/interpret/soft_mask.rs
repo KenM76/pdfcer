@@ -310,6 +310,7 @@ impl Interpreter<'_> {
             false,
             g.space,
             None,
+            crate::color::ColorState::new(),
         )
     }
 

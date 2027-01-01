@@ -34,6 +34,7 @@ pub(crate) struct FormKey {
     intent: pdfcer_color::color::RenderingIntent,
     overprint_mode: i64,
     bucket: i64,
+    color: Option<crate::color::ColorKey>,
 }
 
 impl FormKey {
@@ -57,7 +58,14 @@ impl FormKey {
             intent: state.rendering_intent,
             overprint_mode: state.overprint_mode,
             bucket,
+            color: None,
         })
+    }
+
+    /// The key with the inherited colour state folded in.
+    pub(crate) fn with_color(mut self, color: crate::color::ColorKey) -> Self {
+        self.color = Some(color);
+        self
     }
 }
 

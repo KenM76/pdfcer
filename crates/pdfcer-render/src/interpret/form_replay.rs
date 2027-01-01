@@ -55,6 +55,8 @@ pub(super) struct FormUse<'x> {
     pub(super) state: &'x GraphicsState,
     /// The forms being run, this one included.
     pub(super) active: &'x [ObjId],
+    /// The colour state the contents start from.
+    pub(super) color: &'x crate::color::ColorState,
     pub(super) space: BlendSpace,
     /// Isolated, not knockout, visible, in an additive blending space.
     pub(super) eligible: bool,
@@ -115,7 +117,7 @@ pub(super) fn plan(
         return None;
     }
     let resources = std::ptr::from_ref(form.resources).cast();
-    let key = FormKey::new(form.id?, resources, form.state)?;
+    let key = FormKey::new(form.id?, resources, form.state)?.with_color(form.color.memo_key()?);
     let canvas_bytes = (canvas.width() as usize).saturating_mul(canvas.height() as usize * 4);
     let ceiling = canvas_bytes.saturating_mul(MEMO_CANVASES).min(MEMO_BYTES);
     let cell = match interp.budget.forms.get(&key) {
@@ -192,6 +194,7 @@ fn render(interp: &mut Interpreter<'_>, form: &FormUse<'_>, room: usize) -> Opti
         false,
         form.space,
         None,
+        form.color.clone(),
     );
     interp.diag.merge(nested);
     Some(FormCell {
