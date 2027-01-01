@@ -11,6 +11,7 @@ use crate::graph::ObjectGraph;
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::page_tree::{self, Page};
 use crate::view::DocumentView;
+use pdfcer_model::optional_content::{group_id, oc_value_groups};
 
 /// Form XObjects nested deeper than this are counted as using the group.
 const MAX_FORM_DEPTH: usize = 12;
@@ -242,16 +243,11 @@ fn xobjects_use(
     false
 }
 
-/// Whether `oc` is `group` or a membership dictionary listing it.
+/// Whether `oc` is `group` or a membership dictionary naming it in `/OCGs`
+/// or `/VE` (§8.11.2.2), compared through any reference chain (§7.3.10).
 fn names_group(view: &DocumentView<'_>, oc: &Object, group: ObjId) -> bool {
-    if oc.as_reference() == Some(group) {
-        return true;
-    }
-    let Some(ocgs) = view.resolve(oc).as_dict().and_then(|d| d.get(b"OCGs")) else {
-        return false;
-    };
-    match view.resolve(ocgs) {
-        Object::Array(a) => a.iter().any(|o| o.as_reference() == Some(group)),
-        _ => ocgs.as_reference() == Some(group),
-    }
+    let group = group_id(view, group);
+    oc_value_groups(view, oc)
+        .into_iter()
+        .any(|g| group_id(view, g) == group)
 }

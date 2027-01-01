@@ -13,7 +13,7 @@ use super::decompose::{
 use super::geometry::{Bounds, Point};
 use super::snap_annot::{OutlineKind, SnapGeometry};
 use super::snap_source::SnapSource;
-use pdfcer_annot::annot::{Annotation, oc_is_hidden, page_annotations};
+use pdfcer_annot::annot::{Annotation, page_annotations};
 use pdfcer_forms::annot_author::{Quad, read_numbers};
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::ObjId;
@@ -86,9 +86,7 @@ pub fn is_hidden<G: ObjectGraph + ?Sized>(
     a: &Annotation,
     hidden_layers: &BTreeSet<ObjId>,
 ) -> bool {
-    a.flags.suppressed_on_screen()
-        || a.oc
-            .is_some_and(|oc| oc_is_hidden(graph, oc, hidden_layers))
+    a.flags.suppressed_on_screen() || a.oc_hidden(graph, hidden_layers)
 }
 
 fn other_annotation<G: ObjectGraph + ?Sized>(graph: &G, id: ObjId, a: &Annotation) -> SnapGeometry {

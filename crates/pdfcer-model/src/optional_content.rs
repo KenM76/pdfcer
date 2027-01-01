@@ -8,6 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph::ObjectGraph;
 use crate::object::{Dict, ObjId, Object};
 
+mod members;
+use members::group_off;
+pub use members::{group_id, oc_value_groups};
+
 /// The set of optional-content groups that are **OFF by default** per the
 /// catalog `/OCProperties /D` configuration (ISO 32000-1 §8.11.4.3, Table
 /// 101). Pass 12.M2 render-visibility input: an annotation whose `/OC`
@@ -40,15 +44,20 @@ pub fn optional_content_default_off<G: ObjectGraph + ?Sized>(graph: &G) -> BTree
         .resolve(d.get(b"BaseState").unwrap_or(&Object::Null))
         .as_name()
         .is_some_and(|n| n.as_bytes() == b"OFF");
+    // Each group goes in as listed and as its chain's end ([`group_id`]), so
+    // a test by either id finds it.
+    let both = |g: ObjId| [g, group_id(graph, g)];
     if base_off {
         // All OCGs start OFF; /ON re-enables.
-        off.extend(oc_refs(graph, ocp.get(b"OCGs")));
-        for on in oc_refs(graph, d.get(b"ON")) {
-            off.remove(&on);
-        }
+        off.extend(oc_refs(graph, ocp.get(b"OCGs")).into_iter().flat_map(both));
+        let on: BTreeSet<ObjId> = oc_refs(graph, d.get(b"ON"))
+            .into_iter()
+            .map(|g| group_id(graph, g))
+            .collect();
+        off.retain(|g| !on.contains(&group_id(graph, *g)));
     } else {
         // Default BaseState ON; /OFF disables specific groups.
-        off.extend(oc_refs(graph, d.get(b"OFF")));
+        off.extend(oc_refs(graph, d.get(b"OFF")).into_iter().flat_map(both));
     }
 
     // §8.11.2.3 INTENT — which groups participate in visibility at all.
@@ -295,7 +304,7 @@ fn eval_ve_operand<G: ObjectGraph + ?Sized>(
     {
         return None;
     }
-    Some(!off.contains(&id))
+    Some(!group_off(graph, off, id))
 }
 
 /// Whether an annotation's `/OC` reference resolves to a hidden state, given
@@ -312,7 +321,7 @@ pub fn oc_is_hidden<G: ObjectGraph + ?Sized>(graph: &G, oc: ObjId, off: &BTreeSe
         Some(d) if is_ocmd(graph, d) => ocmd_is_hidden(graph, d, off),
         // Treat the reference itself as the OCG (Type /OCG or an untyped
         // group-shaped dict — the authored-layer case, §8.11 NOTE 3).
-        Some(_) => off.contains(&oc),
+        Some(_) => group_off(graph, off, oc),
         None => false,
     }
 }
@@ -390,7 +399,7 @@ fn ocmd_is_hidden<G: ObjectGraph + ?Sized>(graph: &G, d: &Dict, off: &BTreeSet<O
     // `AllOff` get swapped: the negation of "any member is off" is
     // "every member is on", which is not any of the other three
     // policies and is easy to write as one by mistake.
-    let on = |g: &ObjId| !off.contains(g);
+    let on = |g: &ObjId| !group_off(graph, off, *g);
     let visible = match graph
         .resolve(d.get(b"P").unwrap_or(&Object::Null))
         .as_name()

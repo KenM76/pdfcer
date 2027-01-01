@@ -78,10 +78,8 @@ pub(super) fn model_annotation<G: ObjectGraph + ?Sized>(
         .get(b"InkList")
         .and_then(|o| crate::style::ink_strokes(graph.resolve(o), graph));
 
-    // §8.11.3.3 annotation /OC entry — an OCG or OCMD indirect reference. Only
-    // the reference is modelled here; the render path resolves its default
-    // visibility against /OCProperties /D (Pass 12.M2).
-    let oc = dict.get(b"OC").and_then(Object::as_reference);
+    // §8.11.3.3 /OC: a reference, or a membership dictionary in place.
+    let (oc, oc_in_place) = oc_entry(graph, dict.get(b"OC"));
 
     // §7.9.2 text strings: `/Contents` and `/T` are text strings and may be
     // UTF-16BE with a BOM, so they go through the same decoder every other
@@ -216,6 +214,7 @@ pub(super) fn model_annotation<G: ObjectGraph + ?Sized>(
         appearance_matrix,
         is_popup,
         oc,
+        oc_in_place,
         border_dash: crate::style::read_border_dash(graph, dict),
         contents,
         title,
@@ -380,5 +379,17 @@ pub(super) fn read_rect<G: ObjectGraph + ?Sized>(graph: &G, obj: &Object) -> Opt
     match nums.as_slice() {
         &[x1, y1, x2, y2] => Some(Rect::from_corners(x1, y1, x2, y2)),
         _ => None,
+    }
+}
+
+/// An `/OC` value split as [`Annotation::oc`] and [`Annotation::oc_in_place`].
+fn oc_entry<G: ObjectGraph + ?Sized>(
+    graph: &G,
+    oc: Option<&Object>,
+) -> (Option<ObjId>, Option<Dict>) {
+    match oc {
+        Some(Object::Reference(id)) => (Some(*id), None),
+        Some(Object::Dict(d)) if is_ocmd(graph, d) => (None, Some(d.clone())),
+        _ => (None, None),
     }
 }

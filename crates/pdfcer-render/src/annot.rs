@@ -602,9 +602,7 @@ pub(crate) fn survey_page_annotations(
         // §8.11.3.3: annotation visibility = (flags permit) AND (OC state
         // visible). An /OC pointing at an OFF group hides the annotation,
         // counted alongside the flag-hidden ones (Pass 12.M2).
-        if let Some(oc) = annot.oc
-            && pdfcer_annot::annot::oc_is_hidden(doc, oc, &oc_off)
-        {
+        if annot.oc_hidden(doc, &oc_off) {
             diag.annotations_hidden += 1;
             continue;
         }

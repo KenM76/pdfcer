@@ -2563,6 +2563,11 @@ with Outer off is hidden although `oc()` is the shown Inner.
 `FormLeaf::oc_chain()` / `FormLeaf::is_hidden_under()` are **page-relative**:
 the sections around each enclosing form's `Do` and each form's own `/OC` come
 first. Unresolvable `/OC` names are absent (the renderer draws them).
+A membership dictionary written **in place** (as the `/Properties` value or
+an XObject's `/OC` value, ISO 32000-1 §8.11.3.3) has no id, so it goes in the
+parallel field `oc_in_place: Vec<Dict>` instead; `is_hidden_under` checks both.
+An implementer's `XObjectResolver` supplies them through the default-`None`
+methods `oc_in_place(key)` and `xobject_oc_in_place(name)`.
 `ImageObject` is no longer `Copy` (it holds the chain); clone it.
 
 An `/OC` value as written (a reference, or a membership dictionary written in place, §8.11.3.2) is evaluated by `optional_content::oc_object_is_hidden(&graph, &Object, &off) -> bool`; any other direct value is visible.
@@ -5462,8 +5467,16 @@ tree, for a nested layers panel). `LayerDiagnostics` with
 The visibility algebra lives in `annot`:
 `optional_content_default_off(&graph)` — `annot.rs` — is the
 **print/export-correct** OFF set. `oc_is_hidden(&graph, ocg, &off_set)` —
-`annot.rs`. `apply_view_usage(&graph, …)` — `annot.rs` — refines
+`annot.rs`. `oc_object_is_hidden(&graph, &oc_value, &off_set)` takes the
+`/OC` value as written (a reference or an in-place membership dictionary);
+`is_ocmd(&graph, &dict)`. `apply_view_usage(&graph, …)` — `annot.rs` — refines
 that for **on-screen View only**. `MAX_VE_DEPTH` — `annot.rs`.
+`pdfcer_model::optional_content::group_id(&graph, id)` follows a reference
+chain to the group it names; `oc_value_groups(&graph, &oc_value)` lists every
+group an `/OC` value names (`/OCGs` and `/VE`, referenced or in place).
+Annotations: `Annotation::oc` is the referenced `/OC`, `oc_in_place` the
+in-place membership dictionary; `annot.oc_hidden(&graph, &off)` covers both
+and is what a shell should call.
 
 ### 12.4 Annotations
 

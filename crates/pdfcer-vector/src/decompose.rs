@@ -408,6 +408,11 @@ pub struct PathObject {
     /// form's `Do`. Unresolvable `/OC` names are absent, as the renderer
     /// treats them as visible. See [`VectorObject::is_hidden_under`].
     pub oc_chain: Vec<ObjId>,
+    /// The membership dictionaries written in place (§7.3.10) among the
+    /// `/OC` entries in force, outermost first. They have no id, so they are
+    /// absent from [`Self::oc_chain`]; [`VectorObject::is_hidden_under`]
+    /// reads both.
+    pub oc_in_place: Vec<Dict>,
 }
 
 impl PathObject {
@@ -526,6 +531,11 @@ pub struct ImageObject {
     /// form's `Do`. Unresolvable `/OC` names are absent, as the renderer
     /// treats them as visible. See [`VectorObject::is_hidden_under`].
     pub oc_chain: Vec<ObjId>,
+    /// The membership dictionaries written in place (§7.3.10) among the
+    /// `/OC` entries in force, outermost first. They have no id, so they are
+    /// absent from [`Self::oc_chain`]; [`VectorObject::is_hidden_under`]
+    /// reads both.
+    pub oc_in_place: Vec<Dict>,
 }
 
 /// The font in effect at a text object's first show operator.
@@ -830,6 +840,11 @@ pub struct TextObject {
     /// form's `Do`. Unresolvable `/OC` names are absent, as the renderer
     /// treats them as visible. See [`VectorObject::is_hidden_under`].
     pub oc_chain: Vec<ObjId>,
+    /// The membership dictionaries written in place (§7.3.10) among the
+    /// `/OC` entries in force, outermost first. They have no id, so they are
+    /// absent from [`Self::oc_chain`]; [`VectorObject::is_hidden_under`]
+    /// reads both.
+    pub oc_in_place: Vec<Dict>,
     /// The colour and text state in force at the object's `BT`: what its
     /// bytes rely on without setting. A copy re-establishes it ahead of
     /// the bytes.
@@ -1207,9 +1222,16 @@ impl VectorObject {
         graph: &G,
         off: &std::collections::BTreeSet<ObjId>,
     ) -> bool {
-        self.oc_chain()
-            .iter()
-            .any(|&oc| pdfcer_model::optional_content::oc_is_hidden(graph, oc, off))
+        use pdfcer_model::optional_content::{oc_is_hidden, oc_object_is_hidden};
+        let (chain, in_place) = match self {
+            VectorObject::Path(p) => (&p.oc_chain, &p.oc_in_place),
+            VectorObject::Text(t) => (&t.oc_chain, &t.oc_in_place),
+            VectorObject::Image(i) => (&i.oc_chain, &i.oc_in_place),
+        };
+        chain.iter().any(|&oc| oc_is_hidden(graph, oc, off))
+            || in_place
+                .iter()
+                .any(|d| oc_object_is_hidden(graph, &Object::Dict(d.clone()), off))
     }
 }
 
@@ -1658,6 +1680,20 @@ pub trait XObjectResolver {
     fn xobject_oc(&self, _name: &[u8]) -> Option<ObjId> {
         None
     }
+
+    /// The `/Properties` entry for `key` when it is a membership dictionary
+    /// written in place rather than referenced (§8.11.3.2; §7.3.10: "any
+    /// object value may be a direct or an indirect reference"). Such an
+    /// entry has no id for [`Self::oc_group`]. Defaults to `None`.
+    fn oc_in_place(&self, _properties_key: &[u8]) -> Option<Dict> {
+        None
+    }
+
+    /// The XObject's `/OC` when it is a membership dictionary written in
+    /// place (§8.11.3.3). Defaults to `None`.
+    fn xobject_oc_in_place(&self, _name: &[u8]) -> Option<Dict> {
+        None
+    }
 }
 
 /// A resolver that classifies nothing — for content with no XObjects, and
@@ -1693,80 +1729,6 @@ pub struct DocumentXObjects<'a> {
     pub view: &'a DocumentView<'a>,
     /// The resource dictionary the `Do` name is looked up in.
     pub resources: &'a Dict,
-}
-
-impl XObjectResolver for DocumentXObjects<'_> {
-    fn oc_group(&self, key: &[u8]) -> Option<ObjId> {
-        self.resources
-            .get(b"Properties")
-            .map(|o| self.view.resolve(o))
-            .and_then(Object::as_dict)
-            .and_then(|props| props.get(key))
-            .and_then(Object::as_reference)
-    }
-
-    fn xobject_oc(&self, name: &[u8]) -> Option<ObjId> {
-        let xobjects = self
-            .resources
-            .get(b"XObject")
-            .map(|o| self.view.resolve(o))
-            .and_then(Object::as_dict)?;
-        let entry = xobjects.get(name)?;
-        let Object::Stream(stream) = self.view.resolve(entry) else {
-            return None;
-        };
-        stream.dict.get(b"OC").and_then(Object::as_reference)
-    }
-
-    fn classify(&self, name: &[u8]) -> Option<XObjectShape> {
-        let entry = self
-            .resources
-            .get(b"XObject")
-            .map(|o| self.view.resolve(o))
-            .and_then(Object::as_dict)?
-            .get(name)?;
-        // Captured BEFORE the resolve, because resolving is exactly what
-        // discards it: one line later `entry` has become the stream it names.
-        let object = entry.as_reference();
-        let Object::Stream(stream) = self.view.resolve(entry) else {
-            return None;
-        };
-        let subtype = stream
-            .dict
-            .get(b"Subtype")
-            .map(|o| self.view.resolve(o))
-            .and_then(Object::as_name)
-            .map(|n| n.as_bytes());
-        match subtype {
-            Some(b"Image") => Some(XObjectShape::Image {
-                pixel_size: dict_pixel_size(self.view, &stream.dict),
-                object,
-            }),
-            Some(b"Form") => Some(XObjectShape::Form {
-                bbox: dict_rect(self.view, &stream.dict, b"BBox").unwrap_or(Bounds::EMPTY),
-                matrix: dict_matrix(self.view, &stream.dict).unwrap_or(Matrix::IDENTITY),
-                object,
-            }),
-            // Structural inference for a malformed missing /Subtype, matching
-            // the renderer's Width+Height ⇒ image, BBox ⇒ form heuristic.
-            _ => {
-                if stream.dict.contains_key(b"Width") && stream.dict.contains_key(b"Height") {
-                    Some(XObjectShape::Image {
-                        pixel_size: dict_pixel_size(self.view, &stream.dict),
-                        object,
-                    })
-                } else if stream.dict.contains_key(b"BBox") {
-                    Some(XObjectShape::Form {
-                        bbox: dict_rect(self.view, &stream.dict, b"BBox").unwrap_or(Bounds::EMPTY),
-                        matrix: dict_matrix(self.view, &stream.dict).unwrap_or(Matrix::IDENTITY),
-                        object,
-                    })
-                } else {
-                    None
-                }
-            }
-        }
-    }
 }
 
 /// Read a four-number rectangle entry, normalized per §7.9.5, as a
@@ -2079,6 +2041,9 @@ impl DocumentFonts<'_> {
 }
 
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
+mod oc_mark;
+use oc_mark::OcMark;
+mod resolver;
 pub mod resume;
 #[doc(hidden)] // workspace-internal: called by pdfcer-core, not API
 pub use resume::WalkCheckpoint;
@@ -2184,7 +2149,7 @@ pub fn collect_form_leaves_from(
         // `img.oc_chain` is already page-relative (by induction), so every
         // depth ends up carrying the full chain the renderer nests through.
         for child in &mut nested.0 {
-            prefix_oc_chain(child, &img.oc_chain);
+            prefix_oc_chain(child, img);
         }
         let nested = PageObjects {
             objects: nested.0,
@@ -2200,13 +2165,14 @@ pub fn collect_form_leaves_from(
     }
 }
 
-fn prefix_oc_chain(object: &mut VectorObject, prefix: &[ObjId]) {
-    let chain = match object {
-        VectorObject::Path(p) => &mut p.oc_chain,
-        VectorObject::Text(t) => &mut t.oc_chain,
-        VectorObject::Image(i) => &mut i.oc_chain,
+fn prefix_oc_chain(object: &mut VectorObject, outer: &ImageObject) {
+    let (chain, in_place) = match object {
+        VectorObject::Path(p) => (&mut p.oc_chain, &mut p.oc_in_place),
+        VectorObject::Text(t) => (&mut t.oc_chain, &mut t.oc_in_place),
+        VectorObject::Image(i) => (&mut i.oc_chain, &mut i.oc_in_place),
     };
-    chain.splice(0..0, prefix.iter().copied());
+    chain.splice(0..0, outer.oc_chain.iter().copied());
+    in_place.splice(0..0, outer.oc_in_place.iter().cloned());
 }
 
 /// Whether form `id` is a transparency group (`/Group` with `/S
@@ -2751,9 +2717,8 @@ struct Decomposer<'a> {
     diag: DecomposeDiagnostics,
     total_nodes: usize,
     /// The active `BDC`/`BMC` marked-content stack; each entry is the `/OC`
-    /// group in force for that section (`None` for non-`/OC`/unresolved). The
-    /// innermost `Some` is the current layer.
-    oc_stack: Vec<Option<ObjId>>,
+    /// in force for that section. The innermost group is the current layer.
+    oc_stack: Vec<OcMark>,
     /// Preview characters this decomposition may still retain
     /// ([`MAX_TEXT_PREVIEW_PAGE_CHARS`]).
     preview_budget: usize,
@@ -2852,6 +2817,7 @@ impl<'a> Decomposer<'a> {
                 // It has no object of its own to name.
                 None,
                 self.current_oc(),
+                None,
                 first,
                 op_index,
             );
@@ -2991,20 +2957,16 @@ impl<'a> Decomposer<'a> {
                 let names = operand_names(operands);
                 if names.first().is_some_and(|n| n == b"OC") {
                     self.diag.oc_sections += 1;
-                    // §8.11.3.2: `/OC /Pn` resolve `/Pn` via `/Properties`
-                    // to the group id. Membership only; visibility untouched.
-                    let group = names.get(1).and_then(|k| self.xobjects.oc_group(k));
-                    if group.is_none() {
-                        self.diag.oc_unresolved += 1;
-                    }
-                    self.oc_stack.push(group);
+                    let mark = OcMark::resolve(self.xobjects, names.get(1));
+                    self.diag.oc_unresolved += usize::from(matches!(mark, OcMark::Plain));
+                    self.oc_stack.push(mark);
                 } else {
-                    // A non-`/OC` BDC still opens a section; push `None` so the
-                    // matching `EMC` stays paired.
-                    self.oc_stack.push(None);
+                    // A non-`/OC` BDC still opens a section, so the matching
+                    // `EMC` stays paired.
+                    self.oc_stack.push(OcMark::Plain);
                 }
             }
-            b"BMC" => self.oc_stack.push(None),
+            b"BMC" => self.oc_stack.push(OcMark::Plain),
             b"EMC" => {
                 self.oc_stack.pop();
             }
@@ -3542,6 +3504,7 @@ impl<'a> Decomposer<'a> {
         let obj = PathObject {
             oc,
             oc_chain: self.current_oc_chain(None),
+            oc_in_place: self.current_oc_in_place(None),
             subpaths: pa.subpaths,
             ctm,
             style,
@@ -4006,6 +3969,7 @@ impl<'a> Decomposer<'a> {
         self.objects.push(VectorObject::Text(TextObject {
             oc,
             oc_chain: self.current_oc_chain(None),
+            oc_in_place: self.current_oc_in_place(None),
             page_bbox,
             runs,
             approximate: true,
@@ -4028,20 +3992,30 @@ impl<'a> Decomposer<'a> {
     /// on. Scans the marked-content stack top-down for the first resolved
     /// group (non-`/OC`/unresolved sections are `None` and skipped).
     fn current_oc(&self) -> Option<ObjId> {
-        self.oc_stack.iter().rev().find_map(|e| *e)
+        self.oc_stack.iter().rev().find_map(OcMark::group)
     }
 
     /// Every resolved open section's group, outermost first, then `own`
     /// (an XObject's `/OC`, or the innermost section again) unless it
     /// already ends the chain.
     fn current_oc_chain(&self, own: Option<ObjId>) -> Vec<ObjId> {
-        let mut chain: Vec<ObjId> = self.oc_stack.iter().flatten().copied().collect();
+        let mut chain: Vec<ObjId> = self.oc_stack.iter().filter_map(OcMark::group).collect();
         if let Some(own) = own
             && chain.last() != Some(&own)
         {
             chain.push(own);
         }
         chain
+    }
+
+    /// Every open section's in-place membership dictionary, outermost
+    /// first, then `own` (an XObject's in-place `/OC`).
+    fn current_oc_in_place(&self, own: Option<Dict>) -> Vec<Dict> {
+        let open = self.oc_stack.iter().filter_map(|m| match m {
+            OcMark::InPlace(d) => Some(d.clone()),
+            _ => None,
+        });
+        open.chain(own).collect()
     }
 
     fn do_xobject(&mut self, operands: &[ContentToken], first: usize, op_index: usize) {
@@ -4055,6 +4029,7 @@ impl<'a> Decomposer<'a> {
             .xobjects
             .xobject_oc(&name)
             .or_else(|| self.current_oc());
+        let own_in_place = self.xobjects.xobject_oc_in_place(&name);
         match self.xobjects.classify(&name) {
             Some(XObjectShape::Image { pixel_size, object }) => {
                 self.emit_image(
@@ -4064,6 +4039,7 @@ impl<'a> Decomposer<'a> {
                     pixel_size,
                     object,
                     oc,
+                    own_in_place,
                     first,
                     op_index,
                 );
@@ -4083,6 +4059,7 @@ impl<'a> Decomposer<'a> {
                     None,
                     object,
                     oc,
+                    own_in_place,
                     first,
                     op_index,
                 );
@@ -4104,6 +4081,7 @@ impl<'a> Decomposer<'a> {
         pixel_size: Option<(u32, u32)>,
         xobject: Option<ObjId>,
         oc: Option<ObjId>,
+        own_in_place: Option<Dict>,
         first: usize,
         op_index: usize,
     ) {
@@ -4124,6 +4102,7 @@ impl<'a> Decomposer<'a> {
             xobject,
             oc,
             oc_chain,
+            oc_in_place: self.current_oc_in_place(own_in_place),
             ctm,
             page_bbox,
             source,

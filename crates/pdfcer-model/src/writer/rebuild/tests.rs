@@ -218,3 +218,34 @@ fn rebuilding_the_output_again_changes_nothing() {
     assert_eq!(report.structural_dropped.len(), report.object_streams + 1);
     assert_eq!(again, bytes, "a rebuild is a fixpoint");
 }
+
+/// **Catches:** a page test that reads `/Type` without resolving it, so the
+/// content streams of two pages whose `/Type` is `7 0 R` merge and an edit
+/// to one page changes the other.
+#[test]
+fn an_indirect_page_type_keeps_content_streams_apart() {
+    let page =
+        |c: u32| format!("<< /Type 7 0 R /Parent 2 0 R /MediaBox [0 0 10 10] /Contents {c} 0 R >>");
+    let content = stream("", "0 0 1 1 re f");
+    let bodies: Vec<String> = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".into(),
+        page(5),
+        page(6),
+        content.clone(),
+        content,
+        "/Page".into(),
+    ];
+    let refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
+    let doc = Document::from_bytes(pdf(&refs)).expect("parses");
+    let (bytes, report) =
+        rebuild(&doc, &RebuildOptions::all(), &SaveOptions::default()).expect("rebuild");
+    assert!(
+        report.merged.iter().all(|(a, _)| a.num != 6),
+        "{:?}",
+        report.merged
+    );
+    let out = Document::from_bytes(bytes).expect("reloads");
+    let pages = page_dicts(&out);
+    assert_ne!(pages[0].get(b"Contents"), pages[1].get(b"Contents"));
+}

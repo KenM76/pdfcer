@@ -269,11 +269,6 @@
 //!   [`pdfcer_model::optional_content::oc_is_hidden`]'s job. This module only *expands* an
 //!   OCMD to find which OCGs exist behind it; the policy is irrelevant to
 //!   the question "what layers does this document have?".
-//! - **`/VE` traversal for discovery.** A group named only inside a `/VE`
-//!   array and nowhere else is not found. `/VE`'s own NOTE 2 tells writers
-//!   to supply `/OCGs` alongside it for compatibility, so the case needs a
-//!   file that is malformed *and* ignored that note; it is a real gap, and
-//!   a bounded `/VE` walk is the fix if a corpus ever shows it happening.
 //! - **Two further OCG reference sites**, both real and both unscanned:
 //!   an **alternate image dictionary's own `/OC`** (§8.9.5.4, Table 91)
 //!   and the **`SetOCGState` action's `/State` array** (§12.6.4.12, Table
@@ -403,7 +398,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pdfcer_fonts::textstring::decode_text_string;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
-use pdfcer_model::optional_content::{is_ocmd, oc_refs, optional_content_default_off};
+use pdfcer_model::optional_content::{oc_refs, oc_value_groups, optional_content_default_off};
 use pdfcer_model::page_annots::for_each_annot_dict;
 use pdfcer_model::page_tree::pages_in;
 
@@ -1656,9 +1651,8 @@ fn sweep_pages<G: ObjectGraph + ?Sized>(
 /// expanded the same way. A group written in place has no identity and is
 /// not listed.
 ///
-/// Table 99's `/OCGs` may be a single dictionary **or** an array, and both
-/// forms are handled inline below. `/VE` is not traversed — see the
-/// module's "Not covered here".
+/// The walk is [`oc_value_groups`], shared with the OCR layer's in-use test
+/// so the two cannot disagree about which groups an entry names.
 fn expand_oc<G: ObjectGraph + ?Sized>(
     graph: &G,
     oc: &Object,
@@ -1666,101 +1660,10 @@ fn expand_oc<G: ObjectGraph + ?Sized>(
     found: &mut Vec<(ObjId, LayerSource)>,
     seen: &mut BTreeSet<ObjId>,
 ) {
-    let Some(dict) = graph.resolve(oc).as_dict() else {
-        return;
-    };
-    if is_ocmd(graph, dict) {
-        for id in oc_refs(graph, dict.get(b"OCGs")) {
-            note(id, source, found, seen);
-        }
-        // `/VE` IS A DISCOVERY SITE TOO, AND IT WAS BEING MISSED.
-        //
-        // A visibility expression names groups that nothing else in the
-        // document need mention. The renderer evaluates them correctly
-        // (`optional_content::eval_ve`), so their content genuinely appears and
-        // disappears — while the panel, walking only `/OCGs`, had no row
-        // for them. Content that changes with a layer nobody can see or
-        // toggle is the worst shape this panel can take: the operator
-        // watches the page change and has nothing to attribute it to.
-        //
-        // Found by a spec sweep after `/VE` evaluation shipped, not by
-        // the evaluation work itself — which had no reason to look at
-        // the enumerator, and is exactly why the two halves of a feature
-        // want checking against each other.
-        ve_groups(graph, dict.get(b"VE"), 0, &mut Vec::new(), &mut |id| {
-            note(id, source, found, seen);
-        });
-    } else if let Some(id) = oc.as_reference() {
+    // `/VE` is a discovery site too: a visibility expression may name groups
+    // nothing else mentions, and the renderer evaluates them.
+    for id in oc_value_groups(graph, oc) {
         note(id, source, found, seen);
-    }
-}
-
-/// Walk a `/VE` visibility expression for the OCGs it names
-/// (§8.11.2.2), for DISCOVERY only.
-///
-/// # Discovery, not evaluation — and the difference matters here
-///
-/// `pdfcer_model::optional_content::eval_ve` decides what an expression MEANS; this only
-/// asks which groups appear in it, so that every group a document
-/// mentions can be listed. It is therefore deliberately more permissive:
-/// an expression this refuses to evaluate — an unknown operator, a `Not`
-/// with two operands — still names real groups, and those groups still
-/// belong in the panel. Refusing to list them because the expression is
-/// malformed would hide the very groups an operator most needs to see.
-///
-/// The operand rule (`DA-N17`: an OCMD is not a legal operand) is
-/// likewise NOT enforced here. A nested OCMD is a malformation, and
-/// walking into its `/OCGs` finds groups that exist; the panel's job is
-/// to be complete about what the file mentions.
-///
-/// Shares [`MAX_ORDER_DEPTH`] and a cycle guard with the evaluator for
-/// the same reason it has them: the grammar permits arbitrary indirect
-/// nesting, so a self-referential array is legal syntax describing an
-/// infinite tree.
-fn ve_groups<G: ObjectGraph + ?Sized>(
-    graph: &G,
-    obj: Option<&Object>,
-    depth: usize,
-    visited: &mut Vec<ObjId>,
-    note: &mut impl FnMut(ObjId),
-) {
-    let Some(obj) = obj else {
-        return;
-    };
-    if depth > MAX_ORDER_DEPTH {
-        return;
-    }
-    if let Some(id) = obj.as_reference() {
-        if visited.contains(&id) {
-            return;
-        }
-        visited.push(id);
-    }
-    match graph.resolve(obj) {
-        Object::Array(items) => {
-            for item in items {
-                ve_groups(graph, Some(item), depth.saturating_add(1), visited, note);
-            }
-        }
-        // A non-array operand that resolves to a dictionary is a group
-        // (or a malformed OCMD, whose own members are walked so nothing
-        // the file names is lost).
-        Object::Dict(d) => {
-            if let Some(id) = obj.as_reference() {
-                if is_ocmd(graph, d) {
-                    for inner in oc_refs(graph, d.get(b"OCGs")) {
-                        note(inner);
-                    }
-                } else {
-                    note(id);
-                }
-            }
-        }
-        // The operator name, or anything else the grammar allows.
-        _ => {}
-    }
-    if obj.as_reference().is_some() {
-        visited.pop();
     }
 }
 

@@ -20,7 +20,7 @@ use super::geometry::{Bounds, Point};
 use super::snap::{self, SnapCandidate, SnapConfig, SnapKind};
 use super::snap_coincide;
 use super::snap_source::{CeDimensionTarget, SnapSource};
-use pdfcer_annot::annot::{Annotation, oc_is_hidden, page_annotations};
+use pdfcer_annot::annot::{Annotation, page_annotations};
 use pdfcer_dimension::{AnchorRole, ArcCondition, DimensionEnd, DimensionId};
 use pdfcer_forms::annot_author::{
     inset_by_rect_differences, read_border_effect, read_border_width, read_numbers,
@@ -303,7 +303,7 @@ impl SnapGeometry {
 /// not), `/Ink` and `/FreeText` (its box and its callout line). Left out:
 /// every other subtype (so widgets and popups), an annotation that is hidden
 /// or not shown on screen (`/F` Hidden or NoView, §12.5.3), one whose `/OC`
-/// is hidden under `hidden_layers` (the set [`oc_is_hidden`] takes), one named
+/// is hidden under `hidden_layers` (the set [`Annotation::oc_hidden`] takes), one named
 /// in `exclude`, and one written directly in `/Annots` (it has no object
 /// number to report).
 ///
@@ -325,8 +325,7 @@ pub fn markup_snap_geometry<G: ObjectGraph + ?Sized>(
             if a.is_popup
                 || a.flags.suppressed_on_screen()
                 || exclude.contains(&id)
-                || a.oc
-                    .is_some_and(|oc| oc_is_hidden(graph, oc, hidden_layers))
+                || a.oc_hidden(graph, hidden_layers)
             {
                 return None;
             }

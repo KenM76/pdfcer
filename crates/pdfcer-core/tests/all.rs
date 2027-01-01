@@ -208,6 +208,7 @@ mod object_identity_across_edits;
 mod object_paint_in_form;
 mod object_renders_for_an_operator;
 mod object_stroke_style;
+mod oc_in_place_readers;
 mod ocr_editable;
 mod ocr_layer;
 mod ocr_layer_added_text;

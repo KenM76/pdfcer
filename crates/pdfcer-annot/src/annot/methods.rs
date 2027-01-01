@@ -1,8 +1,23 @@
 //! Derived queries on a read [`Annotation`](super::Annotation).
 
 use super::*;
+use std::collections::BTreeSet;
 
 impl Annotation {
+    /// Whether the annotation's `/OC` hides it with the groups in `off`
+    /// switched off (§8.11.3.3: "visible ... only if ... the group or
+    /// membership dictionary indicates it shall be visible"). Reads
+    /// [`Self::oc`] and [`Self::oc_in_place`]; `false` with neither. The
+    /// §12.5.3 flags are separate.
+    #[must_use]
+    pub fn oc_hidden<G: ObjectGraph + ?Sized>(&self, graph: &G, off: &BTreeSet<ObjId>) -> bool {
+        match (self.oc, &self.oc_in_place) {
+            (Some(oc), _) => oc_is_hidden(graph, oc, off),
+            (None, Some(d)) => oc_object_is_hidden(graph, &Object::Dict(d.clone()), off),
+            (None, None) => false,
+        }
+    }
+
     /// The annotation's **rotation in degrees anticlockwise**, decomposed
     /// from [`Self::appearance_matrix`] (`Pass 155.2`).
     ///

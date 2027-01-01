@@ -45,7 +45,9 @@ pub struct BurnTally {
 pub struct AnnotBurn {
     ap: ObjId,
     cm: [f64; 6],
-    oc: Option<ObjId>,
+    /// The annotation's `/OC` as written: a reference, or a membership
+    /// dictionary in place (§8.11.3.3), carried onto the wrapper unchanged.
+    oc: Option<Object>,
     has_resources: bool,
     rect: [f64; 4],
 }
@@ -165,7 +167,10 @@ pub fn annot_burn_of(core: &SessionCore, a: &Annotation, ap: ObjId, cm: [f64; 6]
     AnnotBurn {
         ap,
         cm,
-        oc: a.oc,
+        oc: a
+            .oc
+            .map(Object::Reference)
+            .or_else(|| a.oc_in_place.clone().map(Object::Dict)),
         has_resources: core
             .resolved(ap)
             .as_dict()
@@ -195,7 +200,7 @@ fn burn_form_dict(bbox: [f64; 4], resources: Dict) -> Dict {
 fn annot_burn_wrapper(
     core: &mut SessionCore,
     burn: &AnnotBurn,
-    oc: ObjId,
+    oc: Object,
     page_resources: &Dict,
     objects: &mut Vec<ObjectWrite>,
     tally: &mut BurnTally,
@@ -221,7 +226,7 @@ fn annot_burn_wrapper(
     cb.concat_matrix(cm[0], cm[1], cm[2], cm[3], cm[4], cm[5]);
     cb.invoke_xobject(&inner);
     let mut wdict = burn_form_dict(burn.rect, res);
-    wdict.insert(Name::from(b"OC"), Object::Reference(oc));
+    wdict.insert(Name::from(b"OC"), oc);
     tally.layered = tally.layered.saturating_add(1);
     new_stream(core, wdict, &cb.into_bytes(), objects)
 }
@@ -245,7 +250,7 @@ pub fn burn_overlay(
     let mut xobjects: XObjectNames = Vec::new();
     let mut taken: BTreeSet<Vec<u8>> = BTreeSet::new();
     for burn in burns {
-        let (target, placement) = match burn.oc {
+        let (target, placement) = match burn.oc.clone() {
             None => (burn.ap, Some(burn.cm)),
             Some(oc) => {
                 let target = annot_burn_wrapper(core, &burn, oc, &page_resources, objects, tally)?;

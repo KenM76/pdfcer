@@ -457,6 +457,11 @@ pub struct Annotation {
     /// honouring — decision 011 §2.4; full content-stream BDC/EMC `/OC` stays
     /// deferred). `None` when the annotation is on no layer.
     pub oc: Option<ObjId>,
+    /// The `/OC` entry when it is a membership dictionary written in place
+    /// rather than referenced (§8.11.3.3 allows either; §7.3.10), else
+    /// `None`. Such an entry has no object number, so [`Self::oc`] is `None`
+    /// beside it. Ask [`Self::oc_hidden`] for visibility, which reads both.
+    pub oc_in_place: Option<Dict>,
     /// `/BS` — the dash pattern of a **dashed** border (§12.5.4, Table 166).
     /// `None` for a solid, beveled, inset or underlined border, for no `/BS`,
     /// and for a `/D` array §8.4.3.6 does not admit.
@@ -647,8 +652,8 @@ pub struct Annotation {
 /// Optional-content evaluation lives in `pdfcer_model::optional_content`;
 /// re-exported so existing `annot::` paths keep working.
 pub use pdfcer_model::optional_content::{
-    MAX_VE_DEPTH, UsageNotes, apply_print_usage, apply_view_usage, oc_is_hidden, oc_refs,
-    optional_content_default_off,
+    MAX_VE_DEPTH, UsageNotes, apply_print_usage, apply_view_usage, is_ocmd, oc_is_hidden,
+    oc_object_is_hidden, oc_refs, optional_content_default_off,
 };
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::RebuildReport;
-use crate::document::Document;
+use crate::document::{Document, MAX_RESOLVE_DEPTH};
 use crate::object::{Dict, Name, ObjId, Object};
 use crate::writer::IdentityEncoder;
 use crate::writer::serialize;
@@ -48,6 +48,19 @@ fn type_of(dict: &Dict) -> Option<&[u8]> {
     dict.get(b"Type")
         .and_then(Object::as_name)
         .map(Name::as_bytes)
+}
+
+/// `dict`'s `/Type`, following a reference chain through `live` (§7.3.10:
+/// "any object value may be a direct or an indirect reference"), so a page
+/// whose `/Type` is indirect keeps its identity. Bounded by
+/// [`MAX_RESOLVE_DEPTH`].
+fn live_type<'a>(live: &'a BTreeMap<ObjId, &'a Object>, dict: &'a Dict) -> Option<&'a [u8]> {
+    let mut value = dict.get(b"Type")?;
+    for _ in 0..MAX_RESOLVE_DEPTH {
+        let Object::Reference(r) = value else { break };
+        value = live.get(r)?;
+    }
+    value.as_name().map(Name::as_bytes)
 }
 
 /// Call `f` for every reference inside `value`, without following them.
@@ -180,10 +193,10 @@ fn eligible_ids(live: &BTreeMap<ObjId, &Object>) -> Vec<ObjId> {
     let mut page_contents = BTreeSet::new();
     for (&id, value) in live {
         let Object::Dict(d) = value else { continue };
-        if has_identity(d) {
+        if has_identity(live, d) {
             identity.insert(id);
         }
-        if type_of(d) == Some(b"Page")
+        if live_type(live, d) == Some(b"Page")
             && let Some(contents) = d.get(b"Contents")
         {
             for_each_reference(contents, |r| {
@@ -195,7 +208,7 @@ fn eligible_ids(live: &BTreeMap<ObjId, &Object>) -> Vec<ObjId> {
         .filter(|(id, value)| match value {
             Object::Stream(_) => !page_contents.contains(id),
             Object::Dict(d) => matches!(
-                type_of(d),
+                live_type(live, d),
                 Some(b"Font" | b"FontDescriptor" | b"ExtGState" | b"Encoding")
             ),
             Object::Array(items) => !items.is_empty() && !names_identity(value, &identity),
@@ -206,9 +219,9 @@ fn eligible_ids(live: &BTreeMap<ObjId, &Object>) -> Vec<ObjId> {
         .collect()
 }
 
-fn has_identity(d: &Dict) -> bool {
+fn has_identity(live: &BTreeMap<ObjId, &Object>, d: &Dict) -> bool {
     let typed = matches!(
-        type_of(d),
+        live_type(live, d),
         Some(b"Page" | b"Pages" | b"Catalog" | b"Annot" | b"OCG" | b"OCMD" | b"StructElem")
     );
     // An annotation's /Type is optional (Table 166); /Rect plus /Subtype

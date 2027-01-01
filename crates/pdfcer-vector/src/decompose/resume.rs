@@ -6,13 +6,13 @@
 //! A [`WalkCheckpoint`] holds that state; resuming from it and walking the
 //! rest yields the same [`PageObjects`] as walking the whole page.
 
+use super::OcMark;
 use super::{
     DecomposeDiagnostics, Decomposer, FontResolver, FormLeaf, GState, PageObjects, VectorObject,
     XObjectResolver, collect_form_leaves_from,
 };
 use pdfcer_geom::geometry::Matrix;
 use pdfcer_model::content::ContentStream;
-use pdfcer_model::object::ObjId;
 use pdfcer_model::view::DocumentView;
 
 /// The walk's state immediately before token [`Self::token`].
@@ -30,7 +30,7 @@ pub struct WalkCheckpoint {
     pub objects: usize,
     stack: Vec<GState>,
     gs: GState,
-    oc_stack: Vec<Option<ObjId>>,
+    oc_stack: Vec<OcMark>,
     diag: DecomposeDiagnostics,
     total_nodes: usize,
     preview_budget: usize,

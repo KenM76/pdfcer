@@ -34,7 +34,7 @@ file pdfcer-function/src/function.rs | 3292
 file pdfcer-image-codec/src/jpx.rs | 1014
 file pdfcer-import/src/image_import/mod.rs | 1743
 file pdfcer-import/src/image_import/tiff.rs | 1435
-file pdfcer-layers/src/layers.rs | 1876
+file pdfcer-layers/src/layers.rs | 1779
 file pdfcer-model/src/crypto/standard.rs | 1376
 file pdfcer-model/src/page_tree.rs | 1045
 file pdfcer-model/src/parser.rs | 1004
@@ -46,7 +46,7 @@ file pdfcer-print/src/devmode.rs | 974
 file pdfcer-redact/src/image.rs | 1451
 file pdfcer-redact/src/lib.rs | 4278
 file pdfcer-redact/src/vector.rs | 1109
-file pdfcer-render/src/annot.rs | 1158
+file pdfcer-render/src/annot.rs | 1030
 file pdfcer-render/src/color.rs | 2475
 file pdfcer-render/src/display_list.rs | 2174
 file pdfcer-render/src/font/mod.rs | 1846
@@ -85,11 +85,11 @@ file pdfcer-text/src/text_extract/mod.rs | 2216
 file pdfcer-text/src/text_extract/page.rs | 1778
 file pdfcer-text/src/text_state.rs | 839
 file pdfcer-vector/src/clip.rs | 1820
-file pdfcer-vector/src/decompose.rs | 4325
+file pdfcer-vector/src/decompose.rs | 4304
 file pdfcer-vector/src/edit.rs | 5083
 file pdfcer-vector/src/snap.rs | 942
 fn pdfcer-3d-annot/src/sound.rs::from_wav | 154
-fn pdfcer-annot/src/annot/model.rs::model_annotation | 232
+fn pdfcer-annot/src/annot/model.rs::model_annotation | 225
 fn pdfcer-annot/src/verbs/flags.rs::set_annotation_open | 96
 fn pdfcer-annot/src/verbs/reorder.rs::reindex_goto_e_targets | 117
 fn pdfcer-annot/src/verbs/reorder.rs::reorder_annotations | 303
@@ -296,9 +296,9 @@ fn pdfcer-redact/src/lib.rs::redact_string | 81
 fn pdfcer-redact/src/lib.rs::rewrite_page_dict | 96
 fn pdfcer-redact/src/vector.rs::cut_path | 113
 fn pdfcer-redact/src/vector.rs::cut_stroke | 83
-fn pdfcer-render/src/annot.rs::paint_appearance | 131
-fn pdfcer-render/src/annot.rs::paint_named_icon | 110
-fn pdfcer-render/src/annot.rs::survey_page_annotations | 113
+fn pdfcer-render/src/annot.rs::paint_appearance | 124
+fn pdfcer-render/src/annot.rs::paint_named_icon | 105
+fn pdfcer-render/src/annot.rs::survey_page_annotations | 111
 fn pdfcer-render/src/cmyk_paint.rs::paint_brush_coverage_into_cmyk | 104
 fn pdfcer-render/src/color.rs::resolve_icc_based | 84
 fn pdfcer-render/src/color.rs::to_rgb | 84
@@ -401,7 +401,7 @@ fn pdfcer-vector/src/clip.rs::from_bytes | 93
 fn pdfcer-vector/src/clip.rs::plan_paste | 85
 fn pdfcer-vector/src/clip.rs::to_bytes | 87
 fn pdfcer-vector/src/clip.rs::to_pdf | 256
-fn pdfcer-vector/src/decompose.rs::operation | 512
+fn pdfcer-vector/src/decompose.rs::operation | 509
 fn pdfcer-vector/src/edit.rs::plan_delete_node | 111
 fn pdfcer-vector/src/edit.rs::plan_delete_subpath | 84
 fn pdfcer-vector/src/edit.rs::plan_move_handle | 115

@@ -158,3 +158,31 @@ fn reader_lists_groups_behind_every_membership_form() {
     assert!(ids.contains(&ObjId::new(9, 0)), "{ids:?}");
     assert!(!ids.contains(&ObjId::new(7, 0)), "{ids:?}");
 }
+
+/// **Catches:** a discovery walk that reads a membership's `/OCGs` but not
+/// its `/VE`, so a group named only in a visibility expression, including
+/// one inside a nested referenced membership, is missing from the panel.
+#[test]
+fn reader_lists_groups_named_only_in_a_visibility_expression() {
+    let annot = "<< /Type /Annot /Subtype /Square /Rect [0 0 10 10] \
+                 /OC << /Type /OCMD /VE [/And [/Not 6 0 R] 7 0 R] >> >>";
+    let bytes = pdf_page(
+        "/Annots [5 0 R]",
+        "<< /OCGs [4 0 R] /D << /Order [4 0 R] >> >>",
+        None,
+        &[
+            annot.into(),
+            OCG_B.into(),
+            "<< /Type /OCMD /OCGs 8 0 R >>".into(),
+            "<< /Type /OCG /Name (C) >>".into(),
+        ],
+    );
+    let ids: Vec<ObjId> = read_layers(&host(&bytes).0)
+        .layers
+        .iter()
+        .map(|l| l.id)
+        .collect();
+    assert!(ids.contains(&B), "{ids:?}");
+    assert!(ids.contains(&ObjId::new(8, 0)), "{ids:?}");
+    assert!(!ids.contains(&ObjId::new(7, 0)), "{ids:?}");
+}
