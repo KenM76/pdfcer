@@ -4,6 +4,22 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2077th filing) — `Pass 1041.0` SHIPPED, unreleased: a layer visibility edit follows an applied view state (`X205`); version bump `0.210.0`; release in progress
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). Two commits on branch p946, parent on main `169b90d58c97c6656cfc8eb6457d7723586748e7` (the 2076th filing); unpushed at filing, to be pushed with this filing.**
+- **Pass 1041.0** (`939087d5573c3f2779ad0f162b5d8c9b28c2a6f2`): `LayerEdit::visible_by_default` wrote only `/D /ON` or `/OFF`, so a layer listed by a `/D /AS` View application kept its `/Usage /View /ViewState` and the edit reported `changed` while the file reopened unchanged. New `LayerViewStatePolicy { Follow (default), Keep }`, `LayerEdit::view_state`, `LayerEditOutcome::view_differs`; CLI `--view-state follow|keep` on `layer-edit` and `layer-add`. Breaking for an out-of-crate struct literal of `LayerEdit` or `LayerEditOutcome` (none in the workspace). Spec: ISO 32000-1 §8.11.4.4 Tables 102, 103, §8.11.4.5. Replies: `reply_X205_..._SHIPPED.md` (`pdfce_FeatureRequests\open\`), `note_X207_layer_edit_and_outcome_gain_a_field.md` (`pdfcer-gui\`).
+- **Version bump** `d9a0b5121570fbf29aee5c026004f4a029b87c6d` to `0.210.0` (Cargo.toml, Cargo.lock, fuzz/Cargo.lock, tools/pdf-arena-adapter/Cargo.lock).
+- **Checks (engineer, merged tree at `939087d5573c`):** workspace all-features tests rc 0, 12,793 passed, 0 failed, 39 ignored; CLI no-default-features tests, both clippy runs, rustdoc broken-links, wasm32 check of `pdfcer-render`, rustfmt all rc 0; `cargo tree`: no GUI crate; 43 CI gates pass except `check-fmt-excluded.py` (worktree only). 13 new tests; ten sabotages each failed the named tests. **NOT run:** cargo-fuzz, `tools/run-gates.sh`, a `pdfcer-gui` build, a round-trip byte diff beyond the tests' assertions.
+
+**Decisions made this session:** none minted (next free decision `251`). Engineer's call, reversible: both behaviours shipped with Follow as the default. Request claims that did not hold: no cap on usage applications in our reader; Print and Export already write the applied state. `/D` is still written when the view state agrees but `/D` does not.
+
+**Findings:** residue (ce dimension layer toggle writes `/D` only, not reachable today; `add_layer` new layer has no `/Usage`; Print-event application containing View and View-event application with Print-only category unhandled; `lists()` accepts only an array `/OCGs`; no staged-versus-base test for `/AS` ordering) added to the `Pass 1040.0` bullet in `ROADMAP.md`, not a new Pass.
+
+**Still in flight:** **release `v0.210.0`**: after this filing is pushed and CI is green: package, fresh-folder smoke test, tag, GitHub release, `verify-release.py`, OneDrive `pdfcer1` (`pdfcer2` keeps 0.209.0). Carries `Pass 992.0`, `1026.0` (partly), `1028.0`, `1032.0`, `1034.0`, `1035.0`, `1036.0`, `1037.0`, `1038.0`, `1039.0`, `1041.0`. Requests `X202`, `G361`, `X204`, `X205` all answered; none unanswered in `open/`. Ceilings: next Pass `1042.0`, decision `251`, question `(cr)`.
+- Edited: `ROADMAP.md` (Shipped entry, new head, `1040.0` residue, 2076th head marked superseded), `FEATURES.md` (one sentence on the "Edit a layer's own properties" row), this log. `NEXT_SESSION.md` not edited (engineer-owned).
+
+**For next session:** push, read CI, release `0.210.0`. Next filing 2078th.
+
 ## 2027-01-01 (2076th filing) — `Pass 1039.0` SHIPPED, unreleased: layer edits refuse a stream or an over-long reference chain (`X204`)
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). One code commit on branch p946, `7d99a00d0d49b6f363e49eef96625f70f7add6a8`, local at filing, to be pushed with this filing; lands in `0.210.0` (unreleased; `v0.209.0` is the published release).**
