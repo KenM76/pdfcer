@@ -32,8 +32,8 @@ const MARGIN: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ChunkTruncation {
-    /// A stream decoded past its budget
-    /// ([`crate::filters::MAX_DECODE_RATIO`] times its encoded size).
+    /// A stream decoded past the budget [`ContentChunks::with_decode_floor`]
+    /// set.
     Budget,
     /// No complete operator within the largest window.
     Overlong,
@@ -69,7 +69,7 @@ pub struct ContentChunks<'a> {
     truncation: Option<ChunkTruncation>,
     primed: Option<ContentStream>,
     emitted: usize,
-    floor: usize,
+    floor: Option<usize>,
     syntax: Option<Syntax>,
     damage: Option<ContentError>,
 }
@@ -136,10 +136,20 @@ impl<'a> ContentChunks<'a> {
             truncation: None,
             primed: None,
             emitted: 0,
-            floor: crate::filters::MAX_DECODED_LEN,
+            floor: None,
             syntax: None,
             damage: None,
         }
+    }
+
+    /// Stop decoding a stream past `max(floor, MAX_DECODE_RATIO × its
+    /// encoded size)` bytes, reported as [`ChunkTruncation::Budget`]. Off by
+    /// default: a window holds memory, not the whole stream, so a stream
+    /// that expands far (600 MB of comments) is read to its end.
+    #[must_use]
+    pub fn with_decode_floor(mut self, floor: usize) -> Self {
+        self.floor = Some(floor);
+        self
     }
 
     /// Read damaged content up to the damage instead of failing.
@@ -246,6 +256,8 @@ impl<'a> ContentChunks<'a> {
             }
             if self.ended {
                 self.buf.clear();
+            } else if self.drop_blank_prefix() {
+                window = self.window;
             } else if window >= MAX_WINDOW {
                 self.ended = true;
                 self.buf.clear();
@@ -316,6 +328,30 @@ impl<'a> ContentChunks<'a> {
         Some(ContentStream { buf, tokens })
     }
 
+    /// Drop the whitespace and whole comments (§7.2.3, §7.2.4) that start
+    /// the buffer, so a run of them longer than a window is read through
+    /// instead of growing the window; `false` when there are none.
+    fn drop_blank_prefix(&mut self) -> bool {
+        let mut at = 0;
+        while let Some(&b) = self.buf.get(at) {
+            if b == b'%' {
+                let Some(eol) = self
+                    .buf
+                    .get(at..)
+                    .and_then(|rest| rest.iter().position(|&c| c == b'\n' || c == b'\r'))
+                else {
+                    break;
+                };
+                at += eol;
+            } else if !matches!(b, 0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ') {
+                break;
+            }
+            at += 1;
+        }
+        self.buf.drain(..at);
+        at > 0
+    }
+
     /// Decode until `buf` holds `window` bytes or the content ends.
     fn fill(&mut self, window: usize) {
         while self.buf.len() < window && !self.ended {
@@ -356,7 +392,7 @@ impl<'a> ContentChunks<'a> {
         };
         self.next += 1;
         self.started = false;
-        match StreamDecoder::with_floor(dict, raw, self.floor) {
+        match StreamDecoder::with_floor(dict, raw, self.floor.unwrap_or(usize::MAX)) {
             Ok(dec) => {
                 self.cur = Some(dec);
                 true
@@ -557,6 +593,47 @@ mod tests {
         }
     }
 
+    /// A run of comments longer than a window is read through at the
+    /// window's size, not gathered into one ever-larger window.
+    #[test]
+    fn a_comment_run_keeps_windows_small() {
+        let mut plain = b"1 g\r\n".to_vec();
+        plain.extend_from_slice(&b"% a comment line\n".repeat(1000));
+        plain.extend_from_slice(b"%\r 0 0 m 1 1 l S\n");
+        let expected = ops_of(&[ContentStream::parse(plain.clone()).unwrap()]);
+        let dict = Dict::new();
+        let mut c = ContentChunks::from_stream(&dict, &plain);
+        c.window = 64;
+        let windows = drain(c);
+        assert_eq!(ops_of(&windows), expected);
+        let largest = windows.iter().map(|w| w.buf.len()).max();
+        assert!(largest < Some(256), "{largest:?}");
+    }
+
+    /// Without [`ContentChunks::with_decode_floor`] nothing caps how far a
+    /// stream expands: comments compressing about 1000x are read to the end.
+    #[test]
+    fn expansion_alone_does_not_truncate() {
+        let mut line = vec![b' '; 128];
+        line[0] = b'%';
+        line[127] = b'\n';
+        let mut plain = b"0 0 m\n".to_vec();
+        plain.extend_from_slice(&line.repeat(64 << 10));
+        plain.extend_from_slice(b"1 1 l S\n");
+        let enc = flate::encode(&plain);
+        assert!(
+            plain.len() > 64 * enc.len(),
+            "the fixture must expand past 64x"
+        );
+        let dict = flate_dict();
+        let mut c = ContentChunks::from_stream(&dict, &enc);
+        let mut ops = 0usize;
+        while let Some(w) = c.next_chunk().unwrap() {
+            ops += w.operations().count();
+        }
+        assert_eq!((ops, c.truncation()), (3, None));
+    }
+
     #[test]
     fn a_bomb_draws_its_prefix_and_reports_truncation() {
         let line = b"0 0 m 1 1 l S\n";
@@ -566,8 +643,7 @@ mod tests {
         let budget = floor.max(enc.len() * crate::filters::MAX_DECODE_RATIO);
         assert!(budget < plain.len(), "the fixture must be a bomb");
         let dict = flate_dict();
-        let mut c = ContentChunks::from_stream(&dict, &enc);
-        c.floor = floor;
+        let mut c = ContentChunks::from_stream(&dict, &enc).with_decode_floor(floor);
         let mut ops = 0usize;
         while let Some(w) = c.next_chunk().unwrap() {
             ops += w.operations().count();

@@ -109,7 +109,7 @@ builds `--no-default-features`, so both configurations compile.
 | Get a page's MediaBox / CropBox / rotation | `Page::media_box`, `::crop_box`, `::rotate` — `page_tree.rs` | §6 |
 | Build a read view to pass to render/vector/content | `Document::view() -> DocumentView<'_>` — `document.rs` | §5.2 |
 | Decode + tokenize a page's content streams | `ContentStream::from_page(&DocumentView, &Page)` — `content.rs` | §7 |
-| Read a page, form or any content stream a window at a time (no size ceiling; what the renderer uses) | `ContentChunks::from_page` / `::from_form` / `::from_stream` (`::from_graph` when `/Filter` or `/DecodeParms` may be indirect, §7.3.10), then `next_chunk()` until `None`; `truncation()` says why it stopped early; `.keep_damaged_prefix()` reads damaged content up to the damage (§3.6b) — `content/chunked.rs` | §7 |
+| Read a page, form or any content stream a window at a time (no size ceiling; what the renderer uses) | `ContentChunks::from_page` / `::from_form` / `::from_stream` (`::from_graph` when `/Filter` or `/DecodeParms` may be indirect, §7.3.10), then `next_chunk()` until `None`; `truncation()` says why it stopped early; `.keep_damaged_prefix()` reads damaged content up to the damage (§3.6b); `.with_decode_floor(floor)` opts into the `MAX_DECODE_RATIO` budget (off by default: content is read to its end whatever its expansion, a run of whitespace and comments at the window's size) — `content/chunked.rs` | §7 |
 | Walk content-stream operators semantically | `ContentStream::operations()` — `content.rs`; name via `Operation::operator_name(buf)` — `content.rs` | §7 |
 | Extract all text from one page | `text_extract::extract_page(&Document, &Page, idx, &ExtractOptions)` — `text_extract/mod.rs` | §8 |
 | Extract all text from the whole document | `text_extract::extract_document(&Document, &ExtractOptions)` — `mod.rs` | §8 |
@@ -732,7 +732,7 @@ All are pdfcer policy per `ARCHITECTURE.md` §10.1 unless noted.
 | `objstm::MAX_OBJSTM_OBJECTS` | 1,000,000 | `/N` before allocation |
 | `objstm::MAX_OBJSTM_NODES` | 10,000,000 | values parsed from one object stream across its members; past it a member fails `ParseErrorKind::BudgetSpent` and loads as an unreadable object (`LoadAnomaly::ObjectUnreadable`) |
 | `filters::MAX_DECODED_LEN` | 256 MiB | decompression bomb, enforced **incrementally** |
-| `filters::MAX_DECODE_RATIO` | 64 | windowed decode (`StreamDecoder`, `ContentChunks`): budget is `max(MAX_DECODED_LEN, 64 × encoded length)`; past it the prefix is kept and `ReadStatus::BudgetSpent` / `ChunkTruncation::Budget` reported |
+| `filters::MAX_DECODE_RATIO` | 64 | windowed decode (`StreamDecoder`; `ContentChunks` only after `.with_decode_floor(floor)`, off by default): budget is `max(floor, 64 × encoded length)`; past it the prefix is kept and `ReadStatus::BudgetSpent` / `ChunkTruncation::Budget` reported |
 | `page_tree::MAX_TREE_DEPTH` | 64 | page-tree nesting, `page_slots` only (`pages`/`pages_in`/`pages_tolerant` walk iteratively, no depth cap) |
 | `page_tree::MAX_TREE_NODES` | 4,000,000 | page-tree objects one walk visits |
 | `page_tree::MAX_PAGES` | 1,000,000 | page count |

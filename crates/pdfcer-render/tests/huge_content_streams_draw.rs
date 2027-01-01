@@ -1,7 +1,8 @@
 //! A content stream too large to hold whole is drawn a window at a time
 //! (`Pass 703.0`, `X067` F152; ARCHITECTURE.md §10.1). The interpreter's
-//! state carries across windows, and a decompression bomb draws what it
-//! decoded within `MAX_DECODE_RATIO` times its encoded size.
+//! state carries across windows, and content that expands far past its
+//! encoded size (a decompression bomb, 600 MB of comments) is read to its
+//! end, one window of memory at a time.
 
 use pdfcer_model::document::Document;
 use pdfcer_model::filters::flate;
@@ -81,8 +82,8 @@ fn state_set_in_one_window_paints_in_a_later_one() {
 }
 
 #[test]
-#[ignore = "decodes 256 MiB; run with --ignored"]
-fn a_bomb_draws_its_prefix_and_says_so() {
+#[ignore = "decodes 300 MiB; run with --ignored"]
+fn a_bomb_draws_to_its_end() {
     let c = content(
         "1 0 0 rg 0 0 100 100 re f\n",
         "0 0 1 1 re n\n",
@@ -91,16 +92,8 @@ fn a_bomb_draws_its_prefix_and_says_so() {
     );
     let p = render(pdf(&c));
     assert_eq!(rgb_at(&p, 50, 50), (255, 0, 0));
-    assert_eq!(rgb_at(&p, 250, 250), (255, 255, 255));
-    assert_eq!(p.diagnostics.content_truncated, 1);
-    assert!(
-        p.diagnostics
-            .sample_ops
-            .iter()
-            .any(|n| n.contains("past 64x its encoded size")),
-        "{:?}",
-        p.diagnostics.sample_ops
-    );
+    assert_eq!(rgb_at(&p, 250, 250), (0, 0, 255));
+    assert_eq!(p.diagnostics.content_truncated, 0);
 }
 
 #[test]

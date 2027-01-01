@@ -88,8 +88,7 @@ impl<'a> StreamDecoder<'a> {
         Self::with_floor(dict, raw, MAX_DECODED_LEN)
     }
 
-    /// [`Self::new`] with a smaller budget floor, so a test can reach the
-    /// budget without decoding a quarter of a gigabyte.
+    /// [`Self::new`] with another budget floor (`usize::MAX`: no budget).
     pub(crate) fn with_floor(
         dict: &Dict,
         raw: &'a [u8],
