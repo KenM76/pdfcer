@@ -11,6 +11,7 @@ mod layer_oc;
 pub mod layer_order;
 mod layer_plan;
 pub mod layer_props;
+mod layer_view_state;
 mod layer_writable;
 mod layers_handle;
 

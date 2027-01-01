@@ -91,7 +91,7 @@ impl<H: LayersHost> LayersMut<'_, H> {
     /// | Field | Written to |
     /// |---|---|
     /// | `name` | the group's `/Name` (§8.11.2.1 Table 98) |
-    /// | `visible_by_default` | `/OCProperties /D` `/ON` or `/OFF` (Table 101) |
+    /// | `visible_by_default` | `/OCProperties /D` `/ON` or `/OFF` (Table 101), and an applied `/Usage /View /ViewState` (Table 102) |
     /// | `locked` | `/D /Locked` (Table 101, PDF 1.6) — a UI lock only |
     /// | `print`, `export` | the group's `/Usage /Print /PrintState` or `/Export /ExportState` (Table 102), and a `/D /AS` entry for that event (Table 103) |
     /// | `intent` | the group's `/Intent` (Table 98) |
@@ -99,6 +99,16 @@ impl<H: LayersHost> LayersMut<'_, H> {
     /// Visibility is written against `/D /BaseState`: with the default `ON`
     /// base a hidden layer is added to `/OFF` and a shown one is only removed
     /// from it; with an `OFF` base the same happens through `/ON`.
+    ///
+    /// A viewer applies the group's `/Usage /View /ViewState` over `/D` when a
+    /// `/D /AS` entry with `/Event /View` and `View` in `/Category` lists it
+    /// (§8.11.4.4, §8.11.4.5). Under the default
+    /// [`crate::layer_edit::LayerViewStatePolicy::Follow`] such a view state
+    /// is set to the requested visibility, judged after this edit's own `/AS`
+    /// changes; one no entry applies, or an absent one, is left alone and
+    /// none is created. Under `Keep` only `/D` is written. Either way
+    /// [`LayerEditOutcome::view_differs`] reports a viewer that would still
+    /// open the layer the other way.
     ///
     /// A usage state takes effect only for groups listed in a `/D /AS` entry
     /// of the same event (§8.11.4.4), so [`crate::LayerOutputState::Always`] and

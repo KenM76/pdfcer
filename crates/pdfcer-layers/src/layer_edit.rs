@@ -13,6 +13,9 @@ pub struct LayerEdit {
     pub name: Option<String>,
     /// Whether the layer is shown when the document opens.
     pub visible_by_default: Option<bool>,
+    /// What a visibility edit does with a `/Usage /View /ViewState` a viewer
+    /// applies over the `/D` state.
+    pub view_state: LayerViewStatePolicy,
     /// Whether the layer panel refuses to toggle it (`/D /Locked`).
     pub locked: Option<bool>,
     /// Whether the layer prints.
@@ -71,6 +74,33 @@ impl LayerEdit {
         self.intent = Some(intent);
         self
     }
+
+    /// Set what a visibility edit does with an applied view state.
+    #[must_use]
+    pub fn view_state(mut self, policy: LayerViewStatePolicy) -> Self {
+        self.view_state = policy;
+        self
+    }
+}
+
+/// What [`LayerEdit::visible_by_default`] does with the layer's
+/// `/Usage /View /ViewState` (ISO 32000-1 §8.11.4.4 Table 102; ISO 32000-2
+/// Table 100).
+///
+/// A viewer applies that view state over the `/D` state when a usage
+/// application in `/D /AS` has `/Event /View`, lists the layer in `/OCGs`
+/// and names `View` in `/Category` (§8.11.4.4 Table 103, §8.11.4.5).
+/// Printing and aggregating applications use the `/D` state, which every
+/// policy writes. A view state no application applies is never changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LayerViewStatePolicy {
+    /// Set an applied view state to the requested visibility, so the
+    /// document opens as asked.
+    #[default]
+    Follow,
+    /// Leave the view state; [`LayerEditOutcome::view_differs`] reports when
+    /// it still overrides the requested visibility.
+    Keep,
 }
 
 pub use crate::layers::{LayerIntent, LayerOutputState};
@@ -184,6 +214,11 @@ pub struct LayerMergeOutcome {
 pub struct LayerEditOutcome {
     /// Whether anything was written. `false` records no undo entry.
     pub changed: bool,
+    /// Whether a viewer opening the saved file at 100% zoom still shows the
+    /// layer opposite to the requested `visible_by_default`: an applied view
+    /// state kept by [`LayerViewStatePolicy::Keep`], an applied zoom range,
+    /// or the `/D /Intent`. `false` when no visibility was requested.
+    pub view_differs: bool,
 }
 
 /// What a layer-panel arrangement edit did.

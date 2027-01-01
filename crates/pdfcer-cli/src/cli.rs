@@ -13383,21 +13383,8 @@ pub(crate) enum Command {
         /// The new layer's name.
         #[arg(long)]
         name: String,
-        /// Whether the layer is shown when the document opens (default on).
-        #[arg(long, value_enum)]
-        visible: Option<OnOffArg>,
-        /// Whether the layer panel locks the layer's visibility.
-        #[arg(long, value_enum)]
-        locked: Option<OnOffArg>,
-        /// When the layer prints.
-        #[arg(long, value_enum)]
-        print: Option<LayerOutputArg>,
-        /// When the layer is kept on export.
-        #[arg(long, value_enum)]
-        export: Option<LayerOutputArg>,
-        /// Whether the layer is for viewing, for design tools, or both.
-        #[arg(long, value_enum)]
-        intent: Option<LayerIntentArg>,
+        #[command(flatten)]
+        props: crate::layers_cmd::LayerEditArgs,
         /// Output path.
         #[arg(short, long)]
         output: PathBuf,
@@ -14120,6 +14107,8 @@ pub(crate) enum Command {
     /// `list-layers` prints, or by its `id=` when two layers share a name.
     /// Prints one `layer-edit` line with `changed=true|false`; nothing to
     /// change still writes the output file and reports `changed=false`.
+    /// `view_differs=true` means a viewer at 100% zoom still opens the layer
+    /// opposite to `--visible`, and a note on stderr says so.
     ///
     /// Exit 9 when the layer does not exist, the name matches more than one
     /// layer, or the new name is empty.
@@ -14135,21 +14124,8 @@ pub(crate) enum Command {
         /// A new name.
         #[arg(long)]
         rename: Option<String>,
-        /// Whether the layer is shown when the document opens.
-        #[arg(long, value_enum)]
-        visible: Option<OnOffArg>,
-        /// Whether the layer panel locks the layer's visibility.
-        #[arg(long, value_enum)]
-        locked: Option<OnOffArg>,
-        /// When the layer prints.
-        #[arg(long, value_enum)]
-        print: Option<LayerOutputArg>,
-        /// When the layer is kept on export.
-        #[arg(long, value_enum)]
-        export: Option<LayerOutputArg>,
-        /// Whether the layer is for viewing, for design tools, or both.
-        #[arg(long, value_enum)]
-        intent: Option<LayerIntentArg>,
+        #[command(flatten)]
+        props: crate::layers_cmd::LayerEditArgs,
         /// Output path.
         #[arg(short, long)]
         output: PathBuf,

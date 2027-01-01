@@ -23,14 +23,42 @@ pub(crate) struct LayerPick {
     pub(crate) id: Option<u32>,
 }
 
-/// `layer-edit`'s property options.
+/// The property options `layer-edit` and `layer-add` share.
+#[derive(Debug, Clone, clap::Args)]
 pub(crate) struct LayerEditArgs {
+    /// `layer-edit --rename`; not an option of its own here.
+    #[arg(skip)]
     pub(crate) rename: Option<String>,
+    /// Whether the layer is shown when the document opens (layer-add: default on).
+    #[arg(long, value_enum)]
     pub(crate) visible: Option<OnOffArg>,
+    /// Whether the layer panel locks the layer's visibility.
+    #[arg(long, value_enum)]
     pub(crate) locked: Option<OnOffArg>,
+    /// When the layer prints.
+    #[arg(long, value_enum)]
     pub(crate) print: Option<LayerOutputArg>,
+    /// When the layer is kept on export.
+    #[arg(long, value_enum)]
     pub(crate) export: Option<LayerOutputArg>,
+    /// Whether the layer is for viewing, for design tools, or both.
+    #[arg(long, value_enum)]
     pub(crate) intent: Option<LayerIntentArg>,
+    /// What --visible does when the layer carries its own view setting that a
+    /// viewer uses instead of the document's default state. follow changes
+    /// that setting too, so the file opens as asked; keep leaves it, and the
+    /// layer may still open the other way.
+    #[arg(long, value_enum, default_value_t = ViewStateArg::Follow)]
+    pub(crate) view_state: ViewStateArg,
+}
+
+/// `--view-state`: what `--visible` does with a layer's own view setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum ViewStateArg {
+    /// Change the layer's view setting too, so the file opens as asked.
+    Follow,
+    /// Leave the view setting; only the document's default state changes.
+    Keep,
 }
 
 /// `layer-edit` — edit one layer's properties.
@@ -68,14 +96,24 @@ pub(crate) fn cmd_layer_edit(
         Ok(outcome) => outcome,
         Err(code) => return code,
     };
+    if edited.view_differs {
+        eprintln!(
+            "pdfcer: {}: a viewer still opens layer {} the other way at 100% zoom \
+             (its view setting, zoom range or the document's intent decides)",
+            input.display(),
+            layer.num
+        );
+    }
     let r = &outcome.report;
     println!(
-        "layer-edit {} id={} mode={} -> {}; changed={} objects={} appended={} out_bytes={}",
+        "layer-edit {} id={} mode={} -> {}; changed={} view_differs={} objects={} appended={} \
+         out_bytes={}",
         input.display(),
         layer.num,
         mode.name(),
         output.display(),
         edited.changed,
+        edited.view_differs,
         r.objects_written,
         r.bytes_appended,
         r.bytes_written,
@@ -475,7 +513,7 @@ pub(crate) fn cmd_layer_add(
 
 /// The core `LayerEdit` for the shared layer options.
 fn layer_edit(args: &LayerEditArgs) -> pdfcer_attach::layer_edit::LayerEdit {
-    use pdfcer_attach::layer_edit::LayerEdit;
+    use pdfcer_attach::layer_edit::{LayerEdit, LayerViewStatePolicy};
     use pdfcer_attach::layers::{LayerIntent, LayerOutputState};
 
     let output_state = |a: LayerOutputArg| match a {
@@ -499,6 +537,10 @@ fn layer_edit(args: &LayerEditArgs) -> pdfcer_attach::layer_edit::LayerEdit {
     if let Some(v) = args.export {
         edit = edit.export(output_state(v));
     }
+    edit = edit.view_state(match args.view_state {
+        ViewStateArg::Follow => LayerViewStatePolicy::Follow,
+        ViewStateArg::Keep => LayerViewStatePolicy::Keep,
+    });
     if let Some(v) = args.intent {
         edit = edit.intent(match v {
             LayerIntentArg::View => LayerIntent::View,

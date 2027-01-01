@@ -16,6 +16,7 @@ use pdfcer_session::signature_status::census;
 use super::layer_chain::{Values, edit_entry, set_membership, value_node};
 use super::layer_oc::edit_default_config;
 use super::layer_order::layer_node;
+use super::layer_view_state::{stage_view_state, view_differs};
 use super::layer_writable::{
     CatalogWrites, D_AS, D_LOCKED, D_OFF, D_ON, D_ORDER, check_catalog, check_usage,
 };
@@ -117,8 +118,12 @@ pub fn set_layer_properties<H: SessionHost + ?Sized>(
     check_layer_edit(core, catalog_id, Some(layer), edit, false)?;
     let mut staged = Staged::new();
     stage_layer_edit(core, catalog_id, layer, edit, &mut staged);
+    stage_view_state(core, layer, edit, &mut staged)?;
     let changed = commit_staged(host, CommandKind::SetLayerProperties { layer }, staged);
-    Ok(LayerEditOutcome { changed })
+    Ok(LayerEditOutcome {
+        changed,
+        view_differs: view_differs(host.core(), layer, edit),
+    })
 }
 
 /// Refuse before staging when an entry `edit` writes cannot be written
@@ -259,7 +264,7 @@ fn edit_group_entries(v: &Values<'_>, staged: &mut Staged, g: &mut Dict, edit: &
 /// Set (`Some`) or clear (`None`) one `/Usage` category's state entry
 /// (Table 102). Clearing removes only the state key; a sub-dictionary or
 /// `/Usage` this edit leaves empty is removed with it.
-fn edit_usage(
+pub(crate) fn edit_usage(
     v: &Values<'_>,
     staged: &mut Staged,
     g: &mut Dict,

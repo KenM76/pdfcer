@@ -878,3 +878,61 @@ fn a_stream_configuration_is_refused_by_name() {
     std::fs::remove_file(out).ok();
     std::fs::remove_file(src).ok();
 }
+
+/// A layer `A` (4) hidden by an applied `/Usage /View /ViewState /OFF` and
+/// by `/D /OFF`.
+fn view_state_pdf() -> PathBuf {
+    let bodies = [
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [4 0 R] /D << /OFF [4 0 R] \
+         /AS [<< /Event /View /OCGs [4 0 R] /Category [/View] >>] >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>",
+        "<< /Type /OCG /Name (A) /Usage << /View << /ViewState /OFF >> >> >>",
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in bodies.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref_at = out.len();
+    out.extend_from_slice(b"xref\n0 5\n0000000000 65535 f \n");
+    for off in offsets {
+        out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!("trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
+    );
+    let path = temp_path("view_state_src");
+    std::fs::write(&path, out).unwrap();
+    path
+}
+
+/// `--visible on` also turns an applied view state on by default; with
+/// `--view-state keep` it does not, and the line and a note say the layer
+/// still opens hidden.
+#[test]
+fn visible_follows_an_applied_view_state_unless_kept() {
+    let src = view_state_pdf();
+    let (out, path) = edit(&src, &["--id", "4", "--visible", "on"], "view_follow");
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("changed=true view_differs=false"),
+        "{stdout}"
+    );
+    let saved = std::fs::read(&path).unwrap();
+    assert!(String::from_utf8_lossy(&saved).contains("/ViewState /ON"));
+
+    let args = ["--id", "4", "--visible", "on", "--view-state", "keep"];
+    let (out, path) = edit(&src, &args, "view_keep");
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("changed=true view_differs=true"),
+        "{stdout}"
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("the other way"));
+    let saved = std::fs::read(&path).unwrap();
+    assert!(!String::from_utf8_lossy(&saved).contains("/ViewState /ON"));
+}
