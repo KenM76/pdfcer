@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2085th filing) — `Pass 1043.0` SHIPPED, unreleased: four renderer defects from the arena's 0.209.0 notes
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Commits** on p946 over `2b289b21e6670b530f79cff9db8de75453d18bac` (2084th; pushed; CI success): code `3b1ebfda86c64f24109f70591cf961b6ebc23a07` (cherry-pick of worker `3e07cecd07fd4d6dca8700cfd3e4f6a4234333bd`; 21 files, +725/-97), doc comment `f09ea67cdf3dd8cd47b3c7dd0fb5864d4cbe15a3` (text knockout cites ISO 32000-1 §9.3.8). Local at filing, pushed with this filing.
+- **All four reproduced with synthetic files and fixed:** indirect ExtGState values (`/ca /CA /LW /LC /LJ /ML /D /BM /OP /op /OPM /RI`); `/TK` in render modes 4-7 and Type 3 (all but mode 3); OCMD written in place in `/OC` with an indirect `/Type`; nested copies (120,000 copies lost 300 to a fixed 50,000-stream cap; now a work budget `max_nested_work`, default 2^30). Detail in the `ROADMAP.md` Shipped entry.
+- **Checks on `3b1ebfda86c6`:** suite 12,845 passed, 0 failed, 39 ignored; CLI no-default-features, both clippy, rustdoc, wasm32 check, rustfmt all rc 0; 43 CI gate lines pass except `check-fmt-excluded.py` (worktree-only). On `f09ea67cdf3d`: only `cargo check -p pdfcer-render`, rustfmt, `check-code-structure`. **NOT run:** cargo-fuzz, `run-gates.sh`, `cargo tree`, a GUI build, an arena re-measure.
+- **Timing (debug build):** 120k-copy file in full 58 s (483 µs per copy); self-doubling Type 3 glyph cut at the budget in 38 s. "About 25 s at the default" is an estimate, not measured.
+
+**Decisions made this session:** none (next free decision `252`). Decision 246 item 5 consequence recorded: the adapter raises `max_nested_work` to 2^31; the next arena pin request must state this sixth raised limit.
+
+**Findings:** spec RAG `iso32000__s__9.3.8.md` (added by `pdfcer-spec-librarian`) records AMB-TK1 (when `TK` is latched) and AMB-TK2 (`TK` with overprint); not built as settings. The render nesting guard is measured stack room (`stack_room.rs`, 512 KiB reserve) plus the memory budget, not a count.
+
+**Still in flight:** no release. New open `Pass 1045.0` (`pdfcer-layers` OCG/OCMD indirect values) and `Pass 1046.0` (count nested-stream refusals in arena files; operator question: is the limit artificial, does it affect pdf-arena scores; NOT measured). Open: `1040.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; `(cp)`, `(cq)`. Ceilings: next Pass `1047.0`, decision `252`, question `(cr)`, GUI note `X210` (`X209` written by the engineer).
+- Edited: `ROADMAP.md` (1043.0 to Shipped, OPEN bullet removed, 1045.0 and 1046.0 filed, new 2085th head), `FEATURES.md` (two render-limit rows: nine to ten, `max_nested_work`), this log. `NEXT_SESSION.md` not edited.
+
+**For next session:** push; measure `1046.0`; reproduce `1045.0`. Next filing 2086th.
+
 ## 2027-01-01 (2084th filing) — `v0.212.0` PUBLISHED
 
 **Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
