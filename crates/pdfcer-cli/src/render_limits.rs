@@ -39,7 +39,7 @@ pub(crate) struct RenderLimitFlags {
     #[arg(long, global = true, value_name = "N", value_parser = count)]
     pub(crate) max_mesh_triangles: Option<LimitSetting>,
     /// Forms, patterns and glyph procedures drawn inside one another on a
-    /// page before the rest is left out.
+    /// page before the rest is left out, counted (default: no count).
     #[arg(long, global = true, value_name = "N", value_parser = count)]
     pub(crate) max_nested_paints: Option<LimitSetting>,
     /// Decoded content a page may hold at once, as a size such as 2gib.
@@ -57,10 +57,15 @@ pub(crate) struct RenderLimitFlags {
     /// out.
     #[arg(long, global = true, value_name = "N", value_parser = count)]
     pub(crate) max_tile_copies: Option<LimitSetting>,
+    /// Work forms, patterns and glyph procedures drawn inside one another
+    /// may spend on a page before the rest is left out: a unit per byte of
+    /// their content plus 4096 per stream.
+    #[arg(long, global = true, value_name = "N", value_parser = count)]
+    pub(crate) max_nested_work: Option<LimitSetting>,
 }
 
 impl RenderLimitFlags {
-    fn by_key(&self) -> [Option<LimitSetting>; 9] {
+    fn by_key(&self) -> [Option<LimitSetting>; 10] {
         [
             self.max_ps_steps,
             self.max_function_work,
@@ -71,6 +76,7 @@ impl RenderLimitFlags {
             self.max_coverage,
             self.max_tile_cell_bytes,
             self.max_tile_copies,
+            self.max_nested_work,
         ]
     }
 }

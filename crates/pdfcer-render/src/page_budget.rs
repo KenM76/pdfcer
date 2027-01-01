@@ -14,14 +14,29 @@
 
 use std::cell::Cell;
 
-/// The number of nested content streams one render may execute at depth 2
-/// or below. A depth-2 stream is one invoked from inside a form XObject, a
-/// Type 3 glyph procedure, a pattern cell or a soft mask.
+/// A count of nested content streams per render that an operator may
+/// choose for [`crate::RenderLimits::max_nested_paints`]. The default sets
+/// no count: [`MAX_NESTED_WORK`] bounds the same fan-out by the time it
+/// costs.
+pub const MAX_NESTED_PAINTS: usize = 50_000;
+
+/// The work, in [`NESTED_STREAM_WORK`] units, that content streams at
+/// depth 2 or below may spend in one render. A depth-2 stream is one invoked
+/// from inside a form XObject, a Type 3 glyph procedure, a pattern cell or a
+/// soft mask.
 ///
 /// Depths 0 and 1 are free: the page's own content, and the forms or Type 3
 /// glyphs it invokes directly. That keeps a long document set entirely in a
 /// Type 3 font inside the budget however many glyphs it shows.
-pub const MAX_NESTED_PAINTS: usize = 50_000;
+///
+/// Time: 2^30 units is about 25 s of the cheapest nested streams on the
+/// calibration machine (an optimised build, about 90 us per stream).
+pub const MAX_NESTED_WORK: u64 = 1 << 30;
+
+/// The work one nested stream costs on entry, in units of one byte of
+/// decoded content (tokens included): running a stream costs about as much
+/// as decoding 4096 bytes of it, whatever its length.
+pub const NESTED_STREAM_WORK: u64 = 4096;
 
 /// The bytes of decoded content that all streams one render is executing
 /// may hold at once: the page's content plus every form, pattern cell and
@@ -95,8 +110,10 @@ fn coverage_limit(canvas_pixels: u64, per_canvas: Option<u64>) -> u64 {
 /// Why [`PageBudget::enter`] refused a stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// [`MAX_NESTED_PAINTS`] is spent.
+    /// [`crate::RenderLimits::max_nested_paints`] is spent.
     Paints,
+    /// [`crate::RenderLimits::max_nested_work`] is spent.
+    Work,
     /// Holding this stream would pass [`MAX_PAGE_CONTENT`].
     Content,
     /// The page has painted past its coverage ceiling ([`COVERAGE_PER_CANVAS`]).
@@ -107,7 +124,8 @@ impl Refusal {
     /// The diagnostic note for this refusal.
     pub(crate) const fn note(self) -> &'static [u8] {
         match self {
-            Self::Paints => b"ContentTruncated(nested paints past MAX_NESTED_PAINTS)",
+            Self::Paints => b"ContentTruncated(nested paints past max_nested_paints)",
+            Self::Work => b"ContentTruncated(nested work past max_nested_work)",
             Self::Content => b"ContentTruncated(decoded content held past MAX_PAGE_CONTENT)",
             Self::Coverage => b"ContentTruncated(painted area past COVERAGE_PER_CANVAS)",
         }
@@ -118,6 +136,7 @@ impl Refusal {
         use crate::limits_reached::Limit;
         match self {
             Self::Paints => Limit::NestedPaints,
+            Self::Work => Limit::NestedWork,
             Self::Content => Limit::PageContent,
             Self::Coverage => Limit::Coverage,
         }
@@ -138,6 +157,7 @@ pub(crate) const REDUCED_COVERAGE_NOTE: &[u8] =
 #[derive(Debug, Default)]
 pub(crate) struct PageBudget {
     nested_paints: Cell<usize>,
+    nested_work: Cell<u64>,
     held: Cell<usize>,
     nested: Cell<u64>,
     coverage: Cell<u64>,
@@ -251,12 +271,22 @@ impl PageBudget {
         coverage_limit(canvas_pixels, self.limits.max_coverage)
     }
 
-    /// Whether a stream at `depth` would be refused for paints alone. The
-    /// callers ask before decoding, so a spent budget skips the inflate
-    /// and the parse as well as the run.
-    pub(crate) fn paints_spent(&self, depth: usize) -> bool {
-        let cap = self.limits.max_nested_paints.unwrap_or(u64::MAX);
-        depth >= 2 && self.nested_paints.get() as u64 >= cap
+    /// Why a stream at `depth` would be refused before its content is
+    /// held, if it would. The callers ask before decoding, so a spent budget
+    /// skips the inflate and the parse as well as the run.
+    pub(crate) fn nested_spent(&self, depth: usize) -> Option<Refusal> {
+        if depth < 2 {
+            return None;
+        }
+        let paints = self.limits.max_nested_paints.unwrap_or(u64::MAX);
+        let work = self.limits.max_nested_work.unwrap_or(u64::MAX);
+        if self.nested_paints.get() as u64 >= paints {
+            Some(Refusal::Paints)
+        } else if self.nested_work.get() >= work {
+            Some(Refusal::Work)
+        } else {
+            None
+        }
     }
 
     /// Nested content streams run so far.
@@ -273,21 +303,48 @@ impl PageBudget {
     /// A [`Refusal`] if the stream would pass either ceiling. Nothing is
     /// charged when it is refused.
     pub(crate) fn enter(&self, depth: usize, bytes: usize) -> Result<Held<'_>, Refusal> {
-        let paints = self.nested_paints.get();
-        if self.paints_spent(depth) {
-            return Err(Refusal::Paints);
+        if let Some(why) = self.nested_spent(depth) {
+            return Err(why);
         }
         let held = self.hold(bytes)?;
         if depth >= 2 {
-            self.nested_paints.set(paints + 1);
+            self.nested_paints.set(self.nested_paints.get() + 1);
+            self.spend(NESTED_STREAM_WORK.saturating_add(bytes as u64));
         }
         Ok(held)
+    }
+
+    /// Charge a later window of `bytes` of a stream at `depth` already
+    /// entered, as [`Self::enter`] charges its first.
+    ///
+    /// # Errors
+    ///
+    /// The [`Refusal`] that leaves the window out, charging nothing.
+    pub(crate) fn enter_window(&self, depth: usize, bytes: usize) -> Result<Held<'_>, Refusal> {
+        if depth >= 2
+            && self
+                .limits
+                .max_nested_work
+                .is_some_and(|w| self.nested_work.get() >= w)
+        {
+            return Err(Refusal::Work);
+        }
+        let held = self.hold(bytes)?;
+        if depth >= 2 {
+            self.spend(bytes as u64);
+        }
+        Ok(held)
+    }
+
+    fn spend(&self, work: u64) {
+        self.nested_work
+            .set(self.nested_work.get().saturating_add(work));
     }
 }
 
 impl PageBudget {
     /// Charge `bytes` of decoded content against [`MAX_PAGE_CONTENT`]
-    /// alone: a later window of a stream already counted by [`Self::enter`].
+    /// alone.
     ///
     /// # Errors
     ///
@@ -401,7 +458,8 @@ mod tests {
 
     #[test]
     fn shallow_paints_are_free_and_deep_ones_are_capped() {
-        let budget = PageBudget::default();
+        let limits = crate::RenderLimits::default().with_max_nested_paints(Some(50_000));
+        let budget = PageBudget::with_limits(limits);
         for _ in 0..MAX_NESTED_PAINTS + 10 {
             assert!(budget.enter(1, 0).is_ok());
         }
@@ -410,6 +468,20 @@ mod tests {
         }
         assert_eq!(budget.enter(5, 0).err(), Some(Refusal::Paints));
         assert!(budget.enter(0, 0).is_ok());
+    }
+
+    #[test]
+    fn nested_work_is_charged_per_stream_and_per_byte() {
+        let limits =
+            crate::RenderLimits::default().with_max_nested_work(Some(3 * NESTED_STREAM_WORK));
+        let budget = PageBudget::with_limits(limits);
+        assert!(budget.enter(1, 1 << 20).is_ok(), "depth 1 is free");
+        assert!(budget.enter(2, 0).is_ok());
+        assert!(budget.enter(2, NESTED_STREAM_WORK as usize).is_ok());
+        assert_eq!(budget.enter(2, 0).err(), Some(Refusal::Work));
+        assert_eq!(budget.enter_window(2, 0).err(), Some(Refusal::Work));
+        assert!(budget.enter_window(1, 0).is_ok());
+        assert_eq!(budget.nested_spent(0), None);
     }
 
     #[test]

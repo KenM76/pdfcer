@@ -5714,7 +5714,10 @@ for (key, n) in rendered.diagnostics.divergences().filter(|(_, n)| *n > 0) {
 
 **`content_truncated`** counts nested content streams left out because
 the page's work budget was spent (`pdfcer_render::page_budget`):
-`MAX_NESTED_PAINTS` (50 000) streams at XObject nesting depth 2 or deeper,
+`MAX_NESTED_WORK` (2^30 work units: one per decoded content byte plus
+`NESTED_STREAM_WORK`, 4096, per stream, about 25 s) spent by streams at
+XObject nesting depth 2 or deeper (an operator-set `max_nested_paints`
+also counts those streams; it has no default),
 and `MAX_PAGE_CONTENT` (512 MiB) of decoded content held at once by the
 streams on the stack. Depths 0 and 1 are free. It also counts each
 fill, stroke, glyph, `sh` or image skipped once the page has painted past
@@ -6028,7 +6031,7 @@ settings, `lift_all` (a run's lift-everything switch, `--no-limits`), then
 every limit is lifted and only a saved number caps one: a saved `default` (what
 the file holds for every key nobody set) leaves its limit lifted. An override of
 `LimitSetting::Default` restores that one built-in cap over `saved.off` and
-`lift_all`. Pass `false` and `&[None; 9]` to resolve the file alone.
+`lift_all`. Pass `false` and `&[None; 10]` to resolve the file alone.
 
 | Field | Default | Counts | Note when it cuts |
 |---|---|---|---|
@@ -6036,11 +6039,12 @@ the file holds for every key nobody set) leaves its limit lifted. An override of
 | `max_function_work` | 2^29 | type 1 shading function evaluations per paint | `sampled coarser … within MAX_FUNCTION_WORK` |
 | `max_mesh_records` | 1,000,000 | mesh vertices (type 5 lattice: decimated) or patches (6/7: truncated) | `past the vertex ceiling` / `reached the max_mesh_records limit of N` |
 | `max_mesh_triangles` | 4,000,000 | type 4 triangles read; triangles a 6/7 patch mesh is subdivided into | `reached the max_mesh_triangles limit of N` / `subdivided coarser to fit MAX_TRIANGLES` |
-| `max_nested_paints` | 50,000 | paints inside patterns, groups and forms per page | `nested paints past MAX_NESTED_PAINTS` |
+| `max_nested_paints` | none | content streams run inside patterns, groups and forms per page | `nested paints past max_nested_paints` |
 | `max_page_content` | 512 MiB | decoded content bytes held at once per page | `decoded content held past MAX_PAGE_CONTENT` |
 | `max_coverage` | 256 | page areas painted in total (floor 64 MP x the ratio) | `painted area past COVERAGE_PER_CANVAS` |
 | `max_tile_cell_bytes` | 16 MiB | one tiling cell's raster (4 bytes a pixel); nested patterns hold theirs against `decode_limits.memory_budget` (`tiling patterns nested past the memory budget`) | `tiling pattern cell drawn below device resolution to fit max_tile_cell_bytes` (counted in `content_approximated`); none when the pattern is drawn as direct full-resolution copies instead |
 | `max_tile_copies` | 4,096 | `/BBox` copies per tiling step | `copies per step exceed the ceiling` (pattern not drawn) |
+| `max_nested_work` | 2^30 | work of content streams inside patterns, groups and forms per page: a unit per decoded byte, 4096 per stream | `nested work past max_nested_work` |
 
 **Which limits shaped a page, as data.** Every cut or coarsening above also
 marks its limit in a `LimitsReached` set, so a shell names the limit without

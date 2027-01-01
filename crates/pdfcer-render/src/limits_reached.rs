@@ -15,6 +15,7 @@ pub(crate) enum Limit {
     Coverage,
     TileCellBytes,
     TileCopies,
+    NestedWork,
 }
 
 impl Limit {
@@ -127,6 +128,7 @@ mod tests {
             Limit::Coverage,
             Limit::TileCellBytes,
             Limit::TileCopies,
+            Limit::NestedWork,
         ];
         let want = [
             "max_ps_steps",
@@ -138,6 +140,7 @@ mod tests {
             "max_coverage",
             "max_tile_cell_bytes",
             "max_tile_copies",
+            "max_nested_work",
         ];
         let mut union = LimitsReached::default();
         for (limit, name) in all.into_iter().zip(want) {

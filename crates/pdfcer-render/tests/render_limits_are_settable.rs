@@ -82,7 +82,8 @@ fn the_limits_type_is_built_changed_and_read_from_outside() {
     assert_eq!(d.max_function_work, Some(1 << 29));
     assert_eq!(d.max_mesh_records, Some(1_000_000));
     assert_eq!(d.max_mesh_triangles, Some(4_000_000));
-    assert_eq!(d.max_nested_paints, Some(50_000));
+    assert_eq!(d.max_nested_paints, None);
+    assert_eq!(d.max_nested_work, Some(1 << 30));
     assert_eq!(d.max_page_content, Some(512 << 20));
     assert_eq!(d.max_coverage, Some(256));
     assert_eq!(d.max_tile_cell_bytes, Some(16 << 20));
@@ -660,4 +661,32 @@ fn a_coarser_tile_cell_names_max_tile_cell_bytes_in_a_note() {
     let default = render(bytes, RenderLimits::default());
     assert!(!noted(&default, "max_tile_cell_bytes"));
     assert_names("max_tile_cell_bytes", &tiny, &default);
+}
+
+#[test]
+fn a_refused_nested_stream_names_max_nested_work() {
+    let inner = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100]",
+        "0 0 1 rg 0 0 100 100 re f",
+    );
+    let outer = stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+         /Resources << /XObject << /Fm1 6 0 R >> >>",
+        "/Fm1 Do",
+    );
+    let bytes = page(
+        "<< /XObject << /Fm0 5 0 R >> >>",
+        "/Fm0 Do",
+        &[(5, outer), (6, inner)],
+    );
+    let limits = RenderLimits::default().with_max_nested_work(Some(0));
+    let none = render(bytes.clone(), limits);
+    assert!(
+        noted(&none, "nested work past"),
+        "{:?}",
+        none.diagnostics.sample_ops
+    );
+    assert_eq!(inked(&none), 0);
+    let default = render(bytes.clone(), RenderLimits::default());
+    assert_names("max_nested_work", &render(bytes, limits), &default);
 }

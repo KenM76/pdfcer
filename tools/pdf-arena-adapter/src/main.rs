@@ -404,4 +404,5 @@ fn raised_limits() -> pdfcer_render::RenderLimits {
         .with_max_mesh_records(Some(3_000_000))
         .with_max_mesh_triangles(Some(24_000_000))
         .with_max_coverage(Some(2048))
+        .with_max_nested_work(Some(1 << 31))
 }

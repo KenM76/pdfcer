@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
-use pdfcer_render::RenderedPage;
+use pdfcer_render::{RenderLimits, RenderOptions, RenderedPage};
 
 /// The acceptance bound from `X067`.
 const BOUND: Duration = Duration::from_secs(30);
@@ -116,10 +116,15 @@ fn self_doubling_type3() -> Vec<u8> {
 }
 
 fn render(bytes: Vec<u8>) -> (RenderedPage, Duration) {
+    render_with(bytes, RenderLimits::default())
+}
+
+fn render_with(bytes: Vec<u8>, limits: RenderLimits) -> (RenderedPage, Duration) {
     let doc = Document::from_bytes(bytes).expect("synthetic file parses");
     let pages = page_tree::pages(&doc).expect("page tree");
+    let opts = RenderOptions::default().with_render_limits(limits);
     let start = Instant::now();
-    let page = pdfcer_render::render_page(&doc, &pages[0], 1.0).expect("renders");
+    let page = pdfcer_render::render_page_with(&doc, &pages[0], 1.0, &opts).expect("renders");
     (page, start.elapsed())
 }
 
@@ -157,8 +162,11 @@ fn a_small_doubling_tree_renders_whole() {
 #[test]
 fn a_self_doubling_type3_glyph_is_truncated_within_the_bound() {
     // 2^64 glyph procedures without a total; the depth limit alone does
-    // not help, because every level is under it.
-    let (p, took) = render(self_doubling_type3());
+    // not help, because every level is under it. A glyph procedure runs
+    // about five times slower in a debug build, so a quarter of the default
+    // work keeps this inside BOUND there.
+    let limits = RenderLimits::default().with_max_nested_work(Some(1 << 28));
+    let (p, took) = render_with(self_doubling_type3(), limits);
     assert!(took < BOUND, "took {took:?}");
     assert!(p.diagnostics.content_truncated > 0);
     assert!(painted_blue(&p));

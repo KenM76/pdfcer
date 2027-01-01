@@ -112,7 +112,7 @@ pub(crate) fn run_windows(
             Ok(None) => break,
             Err(_) => return note(interp, DAMAGED),
         };
-        let _held = match budget.hold(held_bytes(&window)) {
+        let _held = match budget.enter_window(interp.depth, held_bytes(&window)) {
             Ok(held) => held,
             Err(why) => {
                 interp.diag.content_truncated += 1;

@@ -130,6 +130,7 @@ mod deep_shading;
 mod degenerate;
 mod device_colour;
 mod empty_path;
+mod ext_gstate_values;
 mod fill_stroke;
 mod font_select;
 mod form_replay;
@@ -1609,7 +1610,8 @@ pub struct Diagnostics {
     /// already running (a cycle). Their content is missing from the raster.
     pub xobject_depth_overflows: usize,
     /// Nested content streams left out because the render's
-    /// [`crate::page_budget::MAX_NESTED_PAINTS`] was spent, or because
+    /// `max_nested_work` (or an operator-set `max_nested_paints`) was spent,
+    /// or because
     /// holding them would have passed
     /// [`crate::page_budget::MAX_PAGE_CONTENT`], plus each fill, stroke,
     /// glyph, shading or image skipped once
@@ -4365,9 +4367,9 @@ impl<'a> Interpreter<'a> {
                 .note(b"Type3(glyph procedure nested past the thread's stack)");
             return;
         }
-        if self.budget.paints_spent(self.depth + 1) {
+        if let Some(why) = self.budget.nested_spent(self.depth + 1) {
             self.diag.content_truncated += 1;
-            self.diag.refused(crate::page_budget::Refusal::Paints);
+            self.diag.refused(why);
             return;
         }
 
@@ -4792,36 +4794,18 @@ impl<'a> Interpreter<'a> {
             ContentTokenKind::Operand(Object::Name(n)) => Some(n.as_bytes()),
             _ => None,
         });
-        // BOTH lookups resolve. Neither did until 2026-08-08, and the
-        // consequence was that `gs` was a SILENT NO-OP on essentially
-        // every real file.
-        //
-        // §7.3.10 lets any value be an indirect reference, and producers
-        // overwhelmingly write `/ExtGState << /GS0 12 0 R >>` — the named
-        // entry is a reference far more often than not. `as_dict()` on a
-        // `Reference` returns `None`, so the whole chain collapsed to the
-        // `tolerated += 1` arm below: no line width, no line cap, no dash
-        // pattern, and no diagnostic an operator would recognise as "the
-        // graphics state you asked for was ignored".
-        //
-        // Every other resource lookup in this file already resolved —
-        // `/Font` at ~1428, `/XObject` at ~1799 — which is what makes this
-        // a slip rather than a policy. Found by the benign-bucket audit
-        // (`tools/render-parity/benign_structure.py`) on
-        // `pdfium/testing/resources/multiple_graphics_states.pdf`, where
-        // pdfium and Acrobat agree with each other and pdfcer painted an
-        // opaque rectangle with a 1 px stroke instead of a 25%-alpha one
-        // with a 4-unit stroke.
+        // §7.3.10: the named entry and each value in it may be indirect.
         let ext = name
             .and_then(|n| {
                 self.doc
                     .named_resource(self.resources, ResourceCategory::ExtGState, n)
             })
             .and_then(Object::as_dict);
-        let Some(ext) = ext else {
+        let Some(ext) = ext.map(|ext| ext_gstate_values::resolved(self.doc, ext)) else {
             self.diag.tolerated += 1;
             return;
         };
+        let ext = &ext;
         if let Some(v) = ext.get(b"LW").and_then(Object::as_number) {
             self.gs.current.line_width = (v as f32).max(0.0);
         }
@@ -7667,9 +7651,9 @@ impl<'a> Interpreter<'a> {
             self.diag.note(b"Do(form nesting past the thread's stack)");
             return;
         }
-        if self.budget.paints_spent(self.depth + 1) {
+        if let Some(why) = self.budget.nested_spent(self.depth + 1) {
             self.diag.content_truncated += 1;
-            self.diag.refused(crate::page_budget::Refusal::Paints);
+            self.diag.refused(why);
             return;
         }
         if let Some(id) = id

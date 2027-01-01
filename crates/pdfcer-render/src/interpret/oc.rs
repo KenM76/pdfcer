@@ -14,8 +14,9 @@ use crate::canvas::Canvas;
 ///
 /// The entry is an optional content group, which §8.11.3.2 requires to be
 /// indirect, or a membership dictionary, which may be written in place;
-/// both are evaluated. A group written in place has no identity to key
-/// visibility on, so it is unclassifiable.
+/// both are evaluated, and its `/Type` may be indirect (§7.3.10). A group
+/// written in place has no identity to key visibility on, so it is
+/// unclassifiable.
 pub(super) fn property_hidden(interp: &mut Interpreter<'_>, key: &[u8]) -> Option<bool> {
     let doc = interp.doc;
     let entry = interp
@@ -28,7 +29,7 @@ pub(super) fn property_hidden(interp: &mut Interpreter<'_>, key: &[u8]) -> Optio
         Object::Reference(_) => true,
         Object::Dict(d) => d
             .get(b"Type")
-            .and_then(Object::as_name)
+            .and_then(|t| doc.resolve(t).as_name())
             .is_some_and(|n| n.as_bytes() == b"OCMD"),
         _ => false,
     };

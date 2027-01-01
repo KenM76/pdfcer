@@ -88,9 +88,10 @@ fn run_ops(
     true
 }
 
-/// `/TK` is on, the text can be translucent, and nothing in the object
-/// needs the canvas the group would hide: a clipping render mode (its clip
-/// is applied at `ET`) or an export that keeps text as text.
+/// `/TK` is on, the text can be translucent, and the canvas does not keep
+/// text as text (an export, which the group would hide it from).
+/// A clipping render mode's clip (§9.3.6) is graphics state, so it reaches
+/// the page through the group.
 fn wants_group(
     interp: &Interpreter<'_>,
     body: &[Operation<'_>],
@@ -98,7 +99,7 @@ fn wants_group(
     canvas: &Canvas<'_>,
 ) -> bool {
     let gs = &interp.gs.current;
-    if !gs.text.knockout || gs.text.render_mode >= 4 || canvas.keeps_text() {
+    if !gs.text.knockout || canvas.keeps_text() {
         return false;
     }
     let translucent = gs.fill_alpha < 1.0
@@ -106,22 +107,8 @@ fn wants_group(
         || gs.soft_mask.is_some()
         || gs.blend_mode != BlendMode::SourceOver
         || gs.nonseparable.is_some();
-    let mut sets_state = false;
-    for op in body {
-        match op.operator_name(&window.buf) {
-            Some(b"gs") => sets_state = true,
-            Some(b"Tr") if !op.operands.iter().all(is_fill_stroke_mode) => return false,
-            _ => {}
-        }
-    }
-    translucent || sets_state
-}
-
-fn is_fill_stroke_mode(t: &pdfcer_model::content::ContentToken) -> bool {
-    match &t.kind {
-        pdfcer_model::content::ContentTokenKind::Operand(o) => {
-            o.as_number().is_some_and(|v| (0.0..4.0).contains(&v))
-        }
-        _ => false,
-    }
+    translucent
+        || body
+            .iter()
+            .any(|op| op.operator_name(&window.buf) == Some(b"gs"))
 }

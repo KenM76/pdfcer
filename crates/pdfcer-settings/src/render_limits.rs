@@ -12,7 +12,7 @@ use std::fmt::Write as _;
 
 /// The render-limit keys, in file order. Each is also a CLI flag with `_`
 /// spelled `-` (`max_ps_steps` is `--max-ps-steps`).
-pub const RENDER_LIMIT_KEYS: [&str; 9] = [
+pub const RENDER_LIMIT_KEYS: [&str; 10] = [
     "max_ps_steps",
     "max_function_work",
     "max_mesh_records",
@@ -22,19 +22,21 @@ pub const RENDER_LIMIT_KEYS: [&str; 9] = [
     "max_coverage",
     "max_tile_cell_bytes",
     "max_tile_copies",
+    "max_nested_work",
 ];
 
 /// What each key's number counts, written into the settings file.
-const MEANINGS: [&str; 9] = [
+const MEANINGS: [&str; 10] = [
     "operators one type 4 (PostScript) function may run per evaluation",
     "function evaluations one type 1 shading may spend before it is sampled coarser",
     "vertices or patches read from one mesh shading",
     "triangles one mesh shading is drawn with",
-    "paints one page may make inside patterns, groups and forms",
+    "content streams one page may run nested inside patterns, groups and forms",
     "bytes of decoded content one page may hold at once",
     "times the page's area one page may paint, in total",
     "bytes one tiling-pattern cell may raster to",
     "copies of a tiling cell's /BBox per step",
+    "work one page may spend inside patterns, groups and forms: a unit per content byte, 4096 per stream",
 ];
 
 /// The keys whose value is a byte size (`256mib`) rather than a count.
@@ -128,7 +130,7 @@ pub struct RenderLimitSettings {
     /// set for one key still caps that one. Depth and cycle guards are
     /// not render limits and stay on.
     pub off: bool,
-    values: [LimitSetting; 9],
+    values: [LimitSetting; 10],
 }
 
 impl RenderLimitSettings {

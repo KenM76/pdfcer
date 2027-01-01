@@ -54,8 +54,9 @@ pub struct RenderLimits {
     /// Triangles one mesh shading may be divided into. Memory; past it a
     /// patch mesh is subdivided coarser. Default 4,000,000.
     pub max_mesh_triangles: Option<u64>,
-    /// Paints nested two or more forms deep that one page may make. Time.
-    /// Default 50,000.
+    /// Content streams nested two or more forms deep that one page may
+    /// run, counted. Default unlimited: [`Self::max_nested_work`] bounds the
+    /// same streams by what they cost.
     pub max_nested_paints: Option<u64>,
     /// Decoded content-stream bytes a page may hold at once. Memory.
     /// Default 512 MiB.
@@ -73,6 +74,12 @@ pub struct RenderLimits {
     /// `/BBox` copies that may overlap one tiling-pattern step. Time; past
     /// it the pattern is not painted. Default 4096.
     pub max_tile_copies: Option<u64>,
+    /// Work that content streams nested two or more forms deep (forms,
+    /// Type 3 glyphs, pattern cells, soft masks) may spend on one page: one
+    /// unit per byte of decoded content plus
+    /// [`crate::page_budget::NESTED_STREAM_WORK`] per stream. Time; past it
+    /// the rest of the nested content is left out. Default 2^30, about 25 s.
+    pub max_nested_work: Option<u64>,
 }
 
 impl Default for RenderLimits {
@@ -82,11 +89,12 @@ impl Default for RenderLimits {
             max_function_work: Some(crate::shading::function_based::MAX_FUNCTION_WORK),
             max_mesh_records: Some(crate::mesh::MAX_RECORDS as u64),
             max_mesh_triangles: Some(crate::mesh::MAX_TRIANGLES as u64),
-            max_nested_paints: Some(crate::page_budget::MAX_NESTED_PAINTS as u64),
+            max_nested_paints: None,
             max_page_content: Some(crate::page_budget::MAX_PAGE_CONTENT as u64),
             max_coverage: Some(crate::page_budget::COVERAGE_PER_CANVAS),
             max_tile_cell_bytes: Some(crate::tiling::MAX_CELL_PIXELS * 4),
             max_tile_copies: Some(crate::tiling::MAX_CELL_COPIES),
+            max_nested_work: Some(crate::page_budget::MAX_NESTED_WORK),
         }
     }
 }
@@ -105,6 +113,7 @@ impl RenderLimits {
             max_coverage: None,
             max_tile_cell_bytes: None,
             max_tile_copies: None,
+            max_nested_work: None,
         }
     }
 
@@ -183,6 +192,13 @@ impl RenderLimits {
         self
     }
 
+    /// Set [`Self::max_nested_work`], returning `self` for chaining.
+    #[must_use]
+    pub const fn with_max_nested_work(mut self, cap: Option<u64>) -> Self {
+        self.max_nested_work = cap;
+        self
+    }
+
     /// The limits one run renders under, lowest precedence first: the
     /// defaults, `saved` (the settings file), `lift_all` (a shell's
     /// lift-every-limit switch for this run), then `overrides`, one per
@@ -201,18 +217,18 @@ impl RenderLimits {
     /// use pdfcer_settings::{LimitSetting, RenderLimitSettings};
     ///
     /// let mut saved = RenderLimitSettings::default();
-    /// assert!(RenderLimits::resolve(&saved, false, &[None; 9]).is_default());
+    /// assert!(RenderLimits::resolve(&saved, false, &[None; 10]).is_default());
     /// saved.off = true;
-    /// assert!(RenderLimits::resolve(&saved, false, &[None; 9]).is_off());
+    /// assert!(RenderLimits::resolve(&saved, false, &[None; 10]).is_off());
     /// saved.set("max_coverage", LimitSetting::At(8));
-    /// let limits = RenderLimits::resolve(&saved, false, &[None; 9]);
+    /// let limits = RenderLimits::resolve(&saved, false, &[None; 10]);
     /// assert_eq!(limits, RenderLimits::off().with_max_coverage(Some(8)));
     /// ```
     #[must_use]
     pub fn resolve(
         saved: &RenderLimitSettings,
         lift_all: bool,
-        overrides: &[Option<LimitSetting>; 9],
+        overrides: &[Option<LimitSetting>; 10],
     ) -> Self {
         let defaults = Self::default();
         let mut limits = if saved.off { Self::off() } else { defaults };
@@ -241,7 +257,7 @@ impl RenderLimits {
 
     /// The field names. They are also the settings keys and, with `_`
     /// spelled `-`, the CLI flags.
-    pub const NAMES: [&'static str; 9] = [
+    pub const NAMES: [&'static str; 10] = [
         "max_ps_steps",
         "max_function_work",
         "max_mesh_records",
@@ -251,6 +267,7 @@ impl RenderLimits {
         "max_coverage",
         "max_tile_cell_bytes",
         "max_tile_copies",
+        "max_nested_work",
     ];
 
     /// The limit named `name` (one of [`Self::NAMES`]), or `None` for a
@@ -278,6 +295,7 @@ impl RenderLimits {
             "max_coverage" => &mut self.max_coverage,
             "max_tile_cell_bytes" => &mut self.max_tile_cell_bytes,
             "max_tile_copies" => &mut self.max_tile_copies,
+            "max_nested_work" => &mut self.max_nested_work,
             _ => return None,
         })
     }
@@ -320,7 +338,7 @@ impl RenderOptions {
 mod tests {
     use super::*;
 
-    const NONE: [Option<LimitSetting>; 9] = [None; 9];
+    const NONE: [Option<LimitSetting>; 10] = [None; 10];
 
     fn saved(off: bool, set: &[(&str, LimitSetting)]) -> RenderLimitSettings {
         let mut s = RenderLimitSettings::default();
