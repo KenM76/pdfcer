@@ -90,8 +90,9 @@ fn run_ops(
 
 /// `/TK` is on, the text can be translucent, and the canvas does not keep
 /// text as text (an export, which the group would hide it from).
-/// A clipping render mode's clip (§9.3.6) is graphics state, so it reaches
-/// the page through the group.
+/// ISO 32000-1 §9.3.8 names no render mode, so the clipping modes knock
+/// out too; their clip (§9.3.6) is graphics state and reaches the page
+/// through the group.
 fn wants_group(
     interp: &Interpreter<'_>,
     body: &[Operation<'_>],
