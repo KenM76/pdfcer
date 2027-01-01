@@ -93,11 +93,16 @@ fn alpha_set_inside_the_text_object_still_knocks_out() {
 
 /// Dark pixels of a Helvetica "1" drawn by `content` with `/G1` = `g1`.
 fn helvetica_ink(content: &str, g1: &str) -> usize {
+    helvetica_ink_on(content, g1, "")
+}
+
+/// [`helvetica_ink`] on a page whose dictionary also carries `page_extra`.
+fn helvetica_ink_on(content: &str, g1: &str, page_extra: &str) -> usize {
     let bytes = build(&[
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         &format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 80 120] /Contents 4 0 R \
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 80 120] /Contents 4 0 R {page_extra} \
              /Resources << /Font << /F1 5 0 R >> /ExtGState << /G1 {g1} >> >> >>"
         ),
         &stream(content),
@@ -123,4 +128,19 @@ fn an_overprint_set_inside_the_text_object_still_paints() {
     let before = helvetica_ink("0 0 0 0.4 k /G1 gs BT /F1 100 Tf 10 20 Td (1) Tj ET", op);
     assert!(before > 500, "control drew {before} px");
     assert_eq!(inside, before, "the overprinted glyph must still land");
+}
+
+/// The same on a page composited in `DeviceCMYK`, where the overprinted
+/// glyph is written per colorant (Table 149): it is as much a part of the
+/// text object's group as any other paint.
+#[test]
+fn an_overprint_inside_the_text_object_paints_on_a_cmyk_page() {
+    let group = "/Group << /S /Transparency /CS /DeviceCMYK >>";
+    for op in ["<< /OPM 1 /op true /OP true >>", "<< /op true >>"] {
+        let ink = |content| helvetica_ink_on(content, op, group);
+        let inside = ink("0 0 0 1 k BT /G1 gs /F1 100 Tf 10 20 Td (1) Tj ET");
+        let before = ink("0 0 0 1 k /G1 gs BT /F1 100 Tf 10 20 Td (1) Tj ET");
+        assert!(before > 500, "control drew {before} px under {op}");
+        assert_eq!(inside, before, "the overprinted glyph must land under {op}");
+    }
 }

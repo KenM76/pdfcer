@@ -487,6 +487,13 @@ impl CmykBuffer {
                     continue;
                 }
                 let idx = y.saturating_mul(self.width).saturating_add(x) as usize;
+                let shape = coverage.clamp(0.0, 1.0);
+                if let Some(moved) =
+                    self.overprint_in_knockout(idx, rules, (source, spots), shape, alpha)
+                {
+                    changed = changed.saturating_add(u32::from(moved));
+                    continue;
+                }
                 let before = self.pixel(idx);
                 let mut out = before;
                 for (((o, &b), &s), rule) in
@@ -570,6 +577,12 @@ impl CmykBuffer {
                 let idx = y.saturating_mul(self.width).saturating_add(x) as usize;
                 let c = Chan::from(cov.get(idx).copied().unwrap_or(0)) / 255.0;
                 if c <= 0.0 {
+                    continue;
+                }
+                if let Some(moved) =
+                    self.overprint_in_knockout(idx, rules, (source, spots), c, alpha)
+                {
+                    changed = changed.saturating_add(u32::from(moved));
                     continue;
                 }
                 let t = c * alpha;

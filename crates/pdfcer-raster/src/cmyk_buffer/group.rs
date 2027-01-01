@@ -600,6 +600,40 @@ impl CmykBuffer {
         self
     }
 
+    /// One pixel of an overprinted paint when this buffer is a knockout
+    /// group; `None` when it is not one and the caller composites as usual.
+    ///
+    /// A knockout group's backdrop for every element is its initial one
+    /// (ISO 32000-2 §11.4.6), so `CompatibleOverprint` (§11.7.4.3, Table
+    /// 149) selects per colorant between the source and that backdrop, and
+    /// the selection is what the element paints: the knockout recurrence
+    /// then records its alpha and shape like any other element's. Writing
+    /// the pixel directly would leave the group's alpha at zero there, and
+    /// the group would composite as if the paint had never been made.
+    pub(super) fn overprint_in_knockout(
+        &mut self,
+        idx: usize,
+        rules: [pdfcer_ink::overprint::ComponentRule; 4],
+        source: ([Chan; 4], [Option<Chan>; crate::compositor::MAX_SPOTS]),
+        shape: Chan,
+        alpha: Chan,
+    ) -> Option<bool> {
+        let initial = self.knockout.as_deref()?.initial_at(idx);
+        // §11.3.3's colour term with `B` already evaluated: the blend
+        // result where there is backdrop, the source alone where not.
+        let ab = initial.a.clamp(0.0, 1.0);
+        let mix = |alone: Chan, over: Chan| ab.mul_add(over - alone, alone);
+        let mut px = initial;
+        for (((o, &b), &s), rule) in px.c.iter_mut().zip(&initial.c).zip(&source.0).zip(&rules) {
+            *o = mix(rule.apply(0.0, s), rule.apply(b, s));
+        }
+        for (slot, stated) in px.s.iter_mut().zip(&source.1) {
+            *slot = stated.map_or_else(|| mix(0.0, *slot), |tint| tint);
+        }
+        px.a = shape * alpha;
+        Some(self.composite_at_with(idx, px, shape, Blend::Normal, SpotSource::Paint))
+    }
+
     /// Composite one element at `idx`, dispatching between §11.4.4 and
     /// §11.4.8.
     ///
