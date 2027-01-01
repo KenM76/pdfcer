@@ -162,9 +162,11 @@ impl Settings {
                 Ok(parsed) => self.max_image_pixels = parsed,
                 Err(_) => notes.push(bad_value(key, value, line, "off")),
             },
-            "render_limits" => notes.extend(self.render_limits.apply(key, value, line)),
             key if RenderLimitSettings::owns(key) => {
                 notes.extend(self.render_limits.apply(key, value, line));
+            }
+            key if RasterChoiceSettings::owns(key) => {
+                notes.extend(self.raster_choices.apply(key, value, line));
             }
             // Unvalidated on purpose — see the field docs.
             "theme" => self.theme = value.to_owned(),

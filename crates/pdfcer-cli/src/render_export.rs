@@ -286,7 +286,7 @@ pub(crate) fn resolve_render_options(
         .with_missing_as(settings.missing_as)
         .with_free_text_c(settings.free_text_c);
     render_options.fonts = font_env;
-    raster.apply(&mut render_options);
+    let mut render_options = crate::raster_choices::apply(render_options, &settings, raster);
     // `--probe-ink X,Y`. A malformed pair is refused HERE, before the
     // render, because it is an operator mistake and nothing about the
     // document can fix it -- unlike a coordinate that is well-formed but

@@ -1,13 +1,17 @@
 //! The rasteriser's speed-for-fidelity and thin-outline flags, shared by
 //! `render-page` and `export-image`.
+//!
+//! The four raster choices (`--image-edges`, `--text-stroke-width`,
+//! `--sub-pixel-fill`, `--glyph-raster`) are unset unless given: the saved
+//! setting of the same name applies first (`crate::raster_choices`), then a
+//! flag overrides it for this run.
 
 /// `--text-stroke-width`: how an outline drawn round text that is thinner
 /// than one pixel is shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum TextStrokeWidthArg {
     /// The outline is drawn as thin as the file says, so a faint outline
     /// adds faint ink.
-    #[default]
     TrueWidth,
     /// The outline is drawn at least one pixel wide, like a thin line.
     OnePixelFloor,
@@ -15,31 +19,38 @@ pub(crate) enum TextStrokeWidthArg {
 
 /// `--image-edges`: whether the edges of a straight, unrotated image
 /// land on whole pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum ImageEdgesArg {
     /// Each edge moves to the nearest pixel boundary, and an image thinner
     /// than a pixel fills one pixel.
-    #[default]
     Snapped,
     /// Each edge is shaded by how much of the pixel the image covers.
     Antialiased,
 }
 
 /// `--glyph-raster`: how the shapes of characters are turned into pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum GlyphRasterArg {
     /// Each distinct character is drawn once and then stamped.
     Fast,
     /// Stamped as under fast, each character drawn by pdfcer's own
     /// exact-area rasteriser.
-    #[default]
     Area,
     /// Every character is filled from its outline at its exact position.
     Exact,
 }
 
+/// `--sub-pixel-fill`: how a filled shape smaller than one pixel is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum SubPixelFillArg {
+    /// Every pixel the shape touches is painted fully.
+    Touched,
+    /// Each pixel is shaded by how much of it the shape covers.
+    Coverage,
+}
+
 /// `--fast-subpixel`, `--glyph-raster`, `--exact-glyphs`,
-/// `--text-stroke-width` and `--image-edges`.
+/// `--text-stroke-width`, `--image-edges` and `--sub-pixel-fill`.
 #[derive(clap::Args, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RasterFlags {
     /// Skip geometry smaller than half a device pixel, trading a
@@ -89,7 +100,7 @@ pub(crate) struct RasterFlags {
     pub(crate) exact_glyphs: bool,
     /// How the shapes of characters are turned into pixels.
     ///
-    /// `area` (the default) and `fast` both draw each distinct character
+    /// `area` and `fast` both draw each distinct character
     /// once per size, angle and quarter-pixel position and then stamp it;
     /// they differ only in what draws that one copy. `fast` uses the
     /// general shape filler. `area` uses pdfcer's own rasteriser, which
@@ -102,8 +113,11 @@ pub(crate) struct RasterFlags {
     ///
     /// `glyphs_from_mask_cache` on the result line counts the stamped
     /// characters under `fast` and `area`. The file is not changed.
-    #[arg(long, value_enum, default_value_t, conflicts_with = "exact_glyphs")]
-    pub(crate) glyph_raster: GlyphRasterArg,
+    ///
+    /// When the flag is not given, the saved `glyph_raster` setting
+    /// applies (see `raster-choices`), else pdfcer's default, `area`.
+    #[arg(long, value_enum, conflicts_with = "exact_glyphs")]
+    pub(crate) glyph_raster: Option<GlyphRasterArg>,
     /// How an outline drawn round text (as Word does for bold made from
     /// a regular font) is shown when it is thinner than one pixel.
     /// `true-width` draws it as thin as the file says, so small bold text
@@ -112,8 +126,11 @@ pub(crate) struct RasterFlags {
     /// inside dense characters. A width of exactly 0 is one pixel either
     /// way, and lines that are not text always keep a one-pixel minimum.
     /// The file is not changed.
-    #[arg(long, value_enum, default_value_t)]
-    pub(crate) text_stroke_width: TextStrokeWidthArg,
+    ///
+    /// When the flag is not given, the saved `text_stroke_width` setting
+    /// applies (see `raster-choices`), else pdfcer's default, `true-width`.
+    #[arg(long, value_enum)]
+    pub(crate) text_stroke_width: Option<TextStrokeWidthArg>,
     /// How the edges of an image that is not rotated or skewed are drawn,
     /// for colour images and for one-colour stencil images alike.
     /// `snapped` moves each edge to the nearest pixel boundary, so images
@@ -124,28 +141,66 @@ pub(crate) struct RasterFlags {
     /// either way, and vector exports keep the exact position. The choice
     /// shows most under `--edge-antialiasing on`; the other modes already
     /// sample image edges hard. The file is not changed.
-    #[arg(long, value_enum, default_value_t)]
-    pub(crate) image_edges: ImageEdgesArg,
+    ///
+    /// When the flag is not given, the saved `image_edges` setting applies
+    /// (see `raster-choices`), else pdfcer's default, `snapped`.
+    #[arg(long, value_enum)]
+    pub(crate) image_edges: Option<ImageEdgesArg>,
+    /// How a filled shape smaller than one pixel in both directions is
+    /// drawn. `touched` paints every pixel the shape touches fully, so no
+    /// shape disappears however small it is. `coverage` shades each pixel
+    /// by how much of it the shape covers, as a larger shape is drawn, so
+    /// a lone dot can nearly vanish and a field of tiny dots looks
+    /// lighter. Lines, text, images and vector exports are not affected.
+    /// The file is not changed.
+    ///
+    /// When the flag is not given, the saved `sub_pixel_fill` setting
+    /// applies (see `raster-choices`), else pdfcer's default, `touched`.
+    #[arg(long, value_enum)]
+    pub(crate) sub_pixel_fill: Option<SubPixelFillArg>,
 }
 
 impl RasterFlags {
-    /// Writes the choices into `options`. Field assignment, because
-    /// `RenderOptions` is `#[non_exhaustive]`.
+    /// Writes the flags that were given into `options`, over whatever the
+    /// saved settings put there. Field assignment, because `RenderOptions`
+    /// is `#[non_exhaustive]`.
     pub(crate) fn apply(self, options: &mut pdfcer_render::RenderOptions) {
         options.subpixel_culling = self.fast_subpixel;
-        options.text_stroke_width = match self.text_stroke_width {
-            TextStrokeWidthArg::TrueWidth => pdfcer_render::TextStrokeWidth::TrueWidth,
-            TextStrokeWidthArg::OnePixelFloor => pdfcer_render::TextStrokeWidth::OnePixelFloor,
-        };
-        options.image_edges = match self.image_edges {
-            ImageEdgesArg::Snapped => pdfcer_render::ImageEdges::Snapped,
-            ImageEdgesArg::Antialiased => pdfcer_render::ImageEdges::Antialiased,
-        };
-        options.glyph_raster = match self.glyph_raster {
-            _ if self.exact_glyphs => pdfcer_render::GlyphRaster::Exact,
-            GlyphRasterArg::Fast => pdfcer_render::GlyphRaster::Fast,
-            GlyphRasterArg::Area => pdfcer_render::GlyphRaster::Area,
-            GlyphRasterArg::Exact => pdfcer_render::GlyphRaster::Exact,
-        };
+        if let Some(width) = self.text_stroke_width {
+            options.text_stroke_width = match width {
+                TextStrokeWidthArg::TrueWidth => pdfcer_render::TextStrokeWidth::TrueWidth,
+                TextStrokeWidthArg::OnePixelFloor => pdfcer_render::TextStrokeWidth::OnePixelFloor,
+            };
+        }
+        if let Some(edges) = self.image_edges {
+            options.image_edges = match edges {
+                ImageEdgesArg::Snapped => pdfcer_render::ImageEdges::Snapped,
+                ImageEdgesArg::Antialiased => pdfcer_render::ImageEdges::Antialiased,
+            };
+        }
+        if let Some(fill) = self.sub_pixel_fill {
+            options.sub_pixel_fill = match fill {
+                SubPixelFillArg::Touched => pdfcer_render::SubPixelFill::Touched,
+                SubPixelFillArg::Coverage => pdfcer_render::SubPixelFill::Coverage,
+            };
+        }
+        match self.glyph_raster {
+            _ if self.exact_glyphs => options.glyph_raster = pdfcer_render::GlyphRaster::Exact,
+            Some(GlyphRasterArg::Fast) => options.glyph_raster = pdfcer_render::GlyphRaster::Fast,
+            Some(GlyphRasterArg::Area) => options.glyph_raster = pdfcer_render::GlyphRaster::Area,
+            Some(GlyphRasterArg::Exact) => options.glyph_raster = pdfcer_render::GlyphRaster::Exact,
+            None => {}
+        }
+    }
+
+    /// Whether a flag given for this run decides the raster choice `key`.
+    pub(crate) fn overrides(self, key: &str) -> bool {
+        match key {
+            "image_edges" => self.image_edges.is_some(),
+            "text_stroke_width" => self.text_stroke_width.is_some(),
+            "sub_pixel_fill" => self.sub_pixel_fill.is_some(),
+            "glyph_raster" => self.exact_glyphs || self.glyph_raster.is_some(),
+            _ => false,
+        }
     }
 }

@@ -154,7 +154,7 @@ impl Settings {
             "max_image_pixels = {}\n",
             format_pixel_cap(self.max_image_pixels)
         );
-        self.render_limits.write(&mut out);
+        self.write_render_groups(&mut out);
 
         out.push_str(
             "# How far apart two glyphs must be, as a multiple of the font size,\n\
@@ -575,6 +575,12 @@ impl Settings {
         );
 
         out
+    }
+
+    /// The render-limit and raster-choice blocks of the file.
+    fn write_render_groups(&self, out: &mut String) {
+        self.render_limits.write(out);
+        self.raster_choices.write(out);
     }
 
     /// Write the settings to `location`, creating the directory if needed.

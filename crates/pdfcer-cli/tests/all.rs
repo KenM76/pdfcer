@@ -148,6 +148,7 @@ mod preflight_fix;
 mod print_icc;
 mod print_ready;
 mod promote_dr_fonts;
+mod raster_choices;
 mod rc4_append;
 mod recompute_cli;
 mod recovery_names_what_it_dropped;

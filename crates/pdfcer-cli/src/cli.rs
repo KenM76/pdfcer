@@ -1235,6 +1235,11 @@ pub(crate) enum Command {
     /// caps the work one page may take; each is also a --max-* flag.
     RenderLimits(crate::render_limits::RenderLimitsArgs),
 
+    /// Show the raster choices, or save one to the settings file. A raster
+    /// choice is how pdfcer turns part of a page into pixels; each is also
+    /// a flag of render-page and export-image.
+    RasterChoices(crate::raster_choices::RasterChoicesArgs),
+
     /// Set or remove document information entries (§14.3.3), keeping the
     /// XMP metadata packet in step.
     ///

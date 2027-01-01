@@ -332,6 +332,7 @@ mod entry;
 mod error;
 mod limits;
 mod limits_reached;
+mod raster_choices;
 mod render_limits;
 pub use limits_reached::LimitsReached;
 pub use render_limits::RenderLimits;

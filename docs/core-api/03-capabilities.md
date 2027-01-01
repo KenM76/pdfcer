@@ -5405,9 +5405,10 @@ including those inside Type 3 glyph procedures, keep the floor under both;
 paint route reads it (direct, overprint, non-separable blend, pattern
 stroke, knockout and ink canvases, forms, annotation appearances, a
 recorded display list and the GPU scene, which carry the resolved width).
-The enum is `#[non_exhaustive]`, `Copy + Eq + Hash + Default`. No settings
-key. CLI: `--text-stroke-width true-width|one-pixel-floor` on `render-page`
-and `export-image`.
+The enum is `#[non_exhaustive]`, `Copy + Eq + Hash + Default`. Settings
+key `text_stroke_width` (see the saved raster choices below). CLI:
+`--text-stroke-width true-width|one-pixel-floor` on `render-page` and
+`export-image`.
 
 `image_edges: ImageEdges` (`with_image_edges`, `const fn`, `#[must_use]`;
 carried as `RenderPolicy::image_edges`) decides where an axis-aligned
@@ -5422,9 +5423,9 @@ antialiased under both. Under `EdgeAntialiasing::Off` and `Supersampled`
 image edges are already sampled hard, so there `Snapped` changes only an
 image covering no pixel centre: it keeps one pixel instead of vanishing.
 Vector export (SVG/PDF recorders) never snaps. The enum is
-`#[non_exhaustive]`, `Copy + Eq + Hash + Default`. No settings key.
-CLI: `--image-edges snapped|antialiased` on `render-page` and
-`export-image`.
+`#[non_exhaustive]`, `Copy + Eq + Hash + Default`. Settings key
+`image_edges`. CLI: `--image-edges snapped|antialiased` on `render-page`
+and `export-image`.
 
 `edge_antialiasing: EdgeAntialiasing` (`with_edge_antialiasing`) is `On`
 (the default) or `Off`. `Off` draws shape, clip and image edges hard, so
@@ -5448,6 +5449,8 @@ output pixel both ways paints the whole pixels those bounds touch, so many
 abutting tiny shapes tile solid and a lone dot stays visible. `Coverage`
 paints its anti-aliased coverage like any larger fill (abutting dots then
 leave about 63% ink). Clips and soft masks still apply to the pixel.
+Settings key `sub_pixel_fill`. CLI: `--sub-pixel-fill touched|coverage` on
+`render-page` and `export-image`.
 
 `glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Area` (the default),
 `Fast` or `Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
@@ -5485,7 +5488,57 @@ out-of-range coordinate) is filled exactly, and hard-edged masks
 `--edge-antialiasing auto`) are `Fast`'s, pixel for pixel.
 CLI: `render-page` and `export-image` take `--glyph-raster fast|area|exact`
 and `--exact-glyphs` (the same as `--glyph-raster exact`; the two conflict);
-`render-page` prints `glyphs_from_mask_cache=`.
+`render-page` prints `glyphs_from_mask_cache=`. Settings key `glyph_raster`.
+
+**Saved raster choices.** `pdfcer_settings::RasterChoiceSettings` (field
+`Settings::raster_choices`; `#[non_exhaustive]`, `Copy + Eq + Hash + Default`) stores four renderer choices in the settings file, one `key = value`
+line each:
+
+| key (`RASTER_CHOICE_KEYS` order) | values | `RenderOptions` field |
+|---|---|---|
+| `image_edges` | `snapped`, `antialiased` | `image_edges` |
+| `text_stroke_width` | `true_width`, `one_pixel_floor` | `text_stroke_width` |
+| `sub_pixel_fill` | `touched`, `coverage` | `sub_pixel_fill` |
+| `glyph_raster` | `fast`, `area`, `exact` | `glyph_raster` |
+
+Every key also takes `default`, which is what an absent key means: the
+renderer's own default (`Default::default()` of the enum, never a copy kept
+in the settings crate). Values are read case-insensitively with `-` for `_`.
+`get(key) -> Option<&'static str>` (`None` = default), `set(key, value) ->
+Result<(), RasterChoiceError>`, `iter()`, `is_default()`.
+`parse_raster_choice(key, value) -> Result<Option<&'static str>,
+RasterChoiceError>` and `raster_choice_values(key) -> Option<&'static
+[&'static str]>` are the same reading by name. `RasterChoiceError`
+(`#[non_exhaustive]`): `UnknownKey { key }` and `UnknownValue { key, value,
+accepted }`, whose message names the key and every value it takes. Loading a
+file never fails: a line with an unknown value is reported as
+`SettingNote::BadValue` with its line number and the key keeps its default.
+
+`RenderOptions::with_raster_choices(&RasterChoiceSettings) -> RenderOptions`
+(`#[must_use]`) is the one place the saved tokens become the enums: a saved
+value sets its field, a key at `default` leaves the field as it was. Call it
+before applying a run's own overrides; `pdfcer` does, and a shell should
+rather than matching the tokens itself.
+
+Scope: renderer policy, so the keys reach every raster a shell draws from a
+page through a `RenderOptions` it built with `with_raster_choices`, and no
+vector export (the SVG, PDF and EMF recorders do not rasterise). In `pdfcer`:
+
+- `render-page`, `export-image`: saved value, overridden by the run's
+  `--image-edges`, `--text-stroke-width`, `--sub-pixel-fill`, `--glyph-raster`
+  (or `--exact-glyphs`).
+- `copy-page`, and `print` where it rasterises (Windows): saved value; these
+  take no per-run flag for the four choices.
+- Not reached, drawn with the renderer's defaults: the rasters `ocr`,
+  `inspect-ink` and the edit verbs' internal page probes make to measure a
+  page, `xfa-page` / XFA PNG pages, and a poster's tile labels.
+
+When a saved value other than the default is in force for a run, `pdfcer`
+prints one stderr line, `pdfcer: note: saved raster choices in force: KEY
+VALUE, ...`; a value the run's flag overrides is not listed. `pdfcer
+raster-choices` shows the four keys with their saved and effective values;
+`pdfcer raster-choices set KEY VALUE` saves one (`default` clears it) and
+refuses an unknown key or value with `RasterChoiceError`'s message.
 
 Embedded fonts are kept across pages and documents on one thread (64 fonts,
 64 MiB of program bytes), keyed on a digest of the font dictionary and every

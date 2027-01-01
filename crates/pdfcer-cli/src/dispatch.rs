@@ -4896,6 +4896,7 @@ pub(crate) fn run() -> ExitCode {
             }
         },
         Command::RenderLimits(a) => crate::render_limits::run(a),
+        Command::RasterChoices(a) => crate::raster_choices::run(a),
         Command::ScalePages(a) => cmd_scale_pages(
             &a.input,
             &a.pages,

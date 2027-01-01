@@ -130,7 +130,12 @@
 pub use pdfcer_annot::options::{MissingAppearanceState, QuadPointOrder};
 mod host_dir;
 mod image_limits;
+mod raster_choices;
 mod render_limits;
+pub use raster_choices::{
+    RASTER_CHOICE_KEYS, RasterChoiceError, RasterChoiceSettings, parse_raster_choice,
+    raster_choice_values,
+};
 pub use render_limits::{
     LimitSetting, LimitSettingError, RENDER_LIMIT_KEYS, RenderLimitSettings, format_limit_setting,
     parse_limit_setting,
@@ -476,6 +481,10 @@ pub struct Settings {
     /// The render limits and their off switch (decision 246); a shell
     /// turns them into `pdfcer_render::RenderLimits`.
     pub render_limits: RenderLimitSettings,
+    /// The rasteriser policies that change how a page looks; a shell hands
+    /// them to `pdfcer_render::RenderOptions::with_raster_choices` for every
+    /// raster it draws from a page.
+    pub raster_choices: RasterChoiceSettings,
     /// Which visual theme the GUI uses, as an opaque token.
     ///
     /// # A `String`, deliberately, and core does not validate it
@@ -654,6 +663,7 @@ impl Default for Settings {
             max_image_memory: None,
             max_image_pixels: None,
             render_limits: RenderLimitSettings::default(),
+            raster_choices: RasterChoiceSettings::default(),
             // The shell's default preset name, as a literal rather than
             // an import, for the layering reason on the field. The GUI's
             // `theme::Preset::default().key()` must agree, and
@@ -1102,6 +1112,11 @@ mod tests {
                 r.set("max_ps_steps", LimitSetting::At(7));
                 r.set("max_page_content", LimitSetting::At(1 << 30));
                 r.set("max_coverage", LimitSetting::Unlimited);
+                r
+            },
+            raster_choices: {
+                let mut r = RasterChoiceSettings::default();
+                r.set("sub_pixel_fill", "coverage").unwrap();
                 r
             },
             // A token core does NOT know, on purpose: this pins that the

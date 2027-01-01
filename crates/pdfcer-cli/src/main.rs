@@ -555,6 +555,7 @@ mod ocr_models;
 use ocr_models::*;
 /// `export-image --emf-plates`: one vector metafile per plate.
 mod export_emf_plates;
+mod raster_choices;
 mod raster_flags;
 /// Overprint and separation preview flags.
 mod render_annot_notes;

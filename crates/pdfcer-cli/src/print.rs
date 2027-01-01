@@ -1345,7 +1345,7 @@ pub(crate) fn print_render_options(
     edges: crate::print_output::EdgeAaArg,
     dpi: u32,
 ) -> pdfcer_render::RenderOptions {
-    let mut options = pdfcer_render::RenderOptions::default()
+    let mut options = crate::raster_choices::apply_saved(pdfcer_render::RenderOptions::default())
         .with_annotation_scope(comments.to_scope())
         .with_print_intent(true)
         .with_edge_antialiasing(edges.at_dpi(dpi));
