@@ -14304,3 +14304,9 @@ Full record in `docs/decisions/247-text-outline-draws-at-true-width-by-default.m
 Full record in `docs/decisions/248-image-edges-snap-by-default.md`. **Decides (engineer's ruling, option-with-default rule).** An image's edges snap to the pixel grid (`ImageEdges::Snapped`, default); antialiased edges stay as `Antialiased` (`RenderOptions::image_edges`, `RenderPolicy::image_edges`, CLI `--image-edges`). Code: `6b5e4f8f4bfd91bb5f8376f914e7c918bdf565f7`.
 
 **Body-section effect.** None to a body section. **Decision ceiling.** Fills `248`; next free decision `249`. **New standing rule.** None.
+
+### 2026-12-31 (2074th filing; SHIPPED as `Pass 1036.0`) — decision 249: the exact-area glyph rasteriser is the default
+
+Full record in `docs/decisions/249-exact-area-glyph-rasteriser-is-the-default.md`. **Decides (operator ruling, "Do both. It is great to have options. We'll default to the fastest.").** `GlyphRaster::Area` (pdfcer's own coverage rasteriser, crate `pdfcer-coverage`) is the default; `Fast` and `Exact` stay selectable (CLI `--glyph-raster fast|area|exact`). Under `EdgeAntialiasing::On` text edge pixels differ from `Fast` by about 10 of 255 levels; how many arena pages change is not measured. Code: `3a0cda06f90a3ec894024dd914113c94d8bd695e`. Supersedes decision 238's default (`Fast`); 238 stays as the record.
+
+**Body-section effect.** None to a body section. **Decision ceiling.** Fills `249`; next free decision `250`. **New standing rule.** None.

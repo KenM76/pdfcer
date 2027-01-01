@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2074th filing) — `Pass 1036.0` (own glyph rasteriser, now the default), `1038.0` (EMF import) and `1034.0` (f64 at deep zoom) SHIPPED, unreleased; decision 249
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). Five commits on the local branch, to be pushed after this filing; all land in `0.210.0`:**
+- `Pass 1036.0` (stage 1 of replacing the third-party drawing library, operator: "Yeah might as well try. It's fun!"): `fe19cc3eb145e73e83d25dcf9ee41252a0f5aa31` (new crate `pdfcer-coverage`, `GlyphRaster::Area`), `0c8feab72c73650a44ff82efed0c7fb2d29e3833` (CI job name counts its twelve checks), `3a0cda06f90a3ec894024dd914113c94d8bd695e` (`Area` becomes the default). CLI `--glyph-raster fast|area|exact`. New mask 2.9 to 3.4 times cheaper than the third-party fill; cold first text page 13.0 to 13.8 ms down to about 10.0 ms under `EdgeAntialiasing::On`. CLI default edge mode: pixels unchanged; `EdgeAntialiasing::On`: text edges differ by about 10 of 255 levels. GUI told by note `X203`.
+- `Pass 1038.0` (`X202`) `c5f6accc5149c4bde0c0ce7a88966316468dedfe`: EMF import reads LOGFONT `lfWidth`, writes its own text state, keeps tiny matrix axes, budgets held pictures. Content bytes change for every text-bearing EMF import; `TooComplex` can now fire on picture-heavy files. Deliberately not done: "a nonzero finite operand never writes as 0".
+- `Pass 1034.0` (`G361`) `bb70ac41bd8a9b1ade0ca26d8fc9197920607af7`: f64 ce dimension preview, preview outlines and extracted glyphs; all within 0.1 px at 20,000 px/pt; fixed a saved ce dimension landing 1.0 px off at that zoom. **One breaking change:** `ExtractedGlyph::precise` (no such literal in `pdfcer-gui` by grep).
+- **Merged-tree checks (commit `bb70ac41b`, all five commits):** `cargo test --no-fail-fast --all-features` over pdfcer-text, -text-edit, -core, -import, -cli, -render, -raster, -coverage: 0 failed (counts in the `1036.0` Shipped entry); CLI `--no-default-features` tests passed; clippy, CLI no-default-features clippy, rustdoc broken-links, rustfmt clean; `cargo tree`: 0 GUI crates; CI gates pass locally except `check-commits-filed.py` (this filing) and `check-fmt-excluded.py` (worktree only). **NOT run:** full workspace tests; adapter before/after render comparison after the default switch; fuzz (including `emf_import`); wasm32 check on the merged tree; `tools/run-gates.sh`; a `pdfcer-gui` build; a sabotage run of the `1034.0` placement fix; any EMF rendering comparison.
+
+**Decisions made this session:** decision 249 (`GlyphRaster::Area` is the default; `Fast` and `Exact` stay; supersedes decision 238's `Fast` default), operator ruling "Do both. It is great to have options. We'll default to the fastest." Not measured: how many arena pages change (the adapter uses library defaults); Area against any other viewer.
+
+**Still in flight:** none. Later stages of the own rasteriser (filled shapes, lines, clipping) are not built and not minted as Passes. **Open:** `1037.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; operator questions `(cp)`, `(cq)`.
+- Edited: `ROADMAP.md` (three Shipped entries, new head, two Next up bullets deleted and replaced by pointers), `FEATURES.md` (three new Implemented rows; the `1034.0` Planned row removed; the `1036.0` Planned row rewritten to the later stages; the lazy-open row's glyph-mask clause updated), `ARCHITECTURE.md` §12, `docs/decisions/249-exact-area-glyph-rasteriser-is-the-default.md`, this log. Ceilings: next Pass `1039.0`, decision `250`, question `(cr)`, GUI note `X204`.
+
+**For next session:** push and read CI; measure the arena under the new default; release `0.210.0`. Next filing 2075th.
+
 ## 2026-12-31 (2073rd filing) — `Pass 1026.0`, `1028.0`, `1035.0` SHIPPED, unreleased; `Pass 1036.0` (own rasteriser) in flight; `Pass 1037.0` opened
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). Three commits on branch p946, base `e3ccf4dfc`, all unpushed at filing; next release `0.210.0`:**
