@@ -4,6 +4,26 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2078th filing) — `v0.210.0` PUBLISHED
+
+**Filed (engineer-reported from his shell, all figures measured by him; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Tag** `v0.210.0` (annotated) on `f84f849f1f65d1b97c5ee82114057b698f287c38` (the 2077th filing commit, containing the bump `d9a0b5121570fbf29aee5c026004f4a029b87c6d`); pushed; `origin/main` at that commit. **CI** run 53121908505: success.
+- **Carries:** `Pass 992.0`, `1026.0` (partly), `1028.0`, `1032.0`, `1034.0`, `1035.0`, `1036.0`, `1037.0`, `1038.0`, `1039.0`, `1041.0`. Shipped entries left as filed.
+- **Portable** `D:\builds\pdfcer-20270101-0452-f84f849` (clean), 79,270,734 bytes over 10 files; `pdfcer.exe` 63,320,576 bytes.
+- **GitHub release** `pdfcer 0.210.0`, not a draft, 8 assets, `gh-release.py` PASS: `pdfcer-v0.210.0-windows-x64.zip` 37,644,985 bytes, sha256 `c743e4cde349b2b0a9b3d97e3f488d3234fc14baebe037a976fcdd289d60f921`; OCR add-on zips (`ocrcer`, `ocrs`, `tesseract`) reused byte-identical from `v0.209.0`; one `.sha256` per zip.
+- **Fresh-folder smoke** (`D:\builds\smoke210`): `--version` `pdfcer 0.210.0`, revision `v0.209.0-33-gf84f849f1`; `render-page` of `fixtures/synthetic/addtext/certified-locked.pdf` exit 0, 612x792 PNG, 17-glyph Helvetica substitution disclosure printed; `layer-edit --help` shows `--view-state`. **Not exercised:** an actual layer edit, OCR, signing.
+- **OneDrive:** `tools/deploy-onedrive.py` wrote `pdfcer1` (6 items, 90,617,928 bytes), `--version` 0.210.0; `pdfcer2` keeps 0.209.0. The next release writes `pdfcer2`.
+- **`verify-release.py v0.210.0`: 1 problem, "working tree clean" (agent-memory files only, never committed by rule).** All content checks ok; exit 1 on that item alone. Recorded as such, not as a clean pass.
+
+**Decisions made this session:** none (next free decision `251`).
+
+**Findings:** none new.
+
+**Still in flight:** nothing; no release in flight. **Not done:** no PDF Arena pin request for 0.210.0 (needs the operator's explicit go-ahead; not asked); cargo-fuzz and `tools/run-gates.sh` not run for this release; no `pdfcer-gui` build against it. Operator questions `(cp)`, `(cq)` unanswered. Ceilings: next Pass `1042.0`, decision `251`, question `(cr)`, GUI note `X208`.
+- Edited: `ROADMAP.md` (new Shipped release entry, new 2078th head, 2077th head marked superseded, `v0.209.0` marked superseded as latest), this log. `FEATURES.md` and `NEXT_SESSION.md` not edited.
+
+**For next session:** ask the operator about the arena pin request and `(cp)`/`(cq)`. Next filing 2079th.
+
 ## 2027-01-01 (2077th filing) — `Pass 1041.0` SHIPPED, unreleased: a layer visibility edit follows an applied view state (`X205`); version bump `0.210.0`; release in progress
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). Two commits on branch p946, parent on main `169b90d58c97c6656cfc8eb6457d7723586748e7` (the 2076th filing); unpushed at filing, to be pushed with this filing.**
