@@ -419,3 +419,66 @@ fn white_under_multiply_leaves_a_cmyk_group_unchanged() {
     .collect();
     assert_eq!(changed, Vec::<usize>::new());
 }
+
+/// A type 4 mesh over the page whose colour runs from `left` at x = 0 to
+/// `right` at x = 100, one byte per component, with `decode` as its colour
+/// ranges; the centre pixel.
+fn mesh_centre(
+    space: &str,
+    decode: &str,
+    left: &[u8],
+    right: &[u8],
+    extra: (u32, Vec<u8>),
+) -> (u8, u8, u8) {
+    let mut data = Vec::new();
+    for (x, y) in [(0, 0), (255, 0), (0, 255), (255, 0), (0, 255), (255, 255)] {
+        data.extend_from_slice(&[0, x, y]);
+        data.extend_from_slice(if x == 0 { left } else { right });
+    }
+    let dict = format!(
+        "/ShadingType 4 /ColorSpace {space} /BitsPerCoordinate 8 /BitsPerComponent 8 \
+         /BitsPerFlag 8 /Decode [0 100 0 100 {decode}]"
+    );
+    centre(&[
+        catalog(""),
+        pages(),
+        page("/Shading << /S 5 0 R >>", ""),
+        (4, stream_object("", b"1 0 0 rg 0 0 100 100 re f /S sh")),
+        (5, stream_object(&dict, &data)),
+        extra,
+    ])
+}
+
+/// §8.7.4.4.1: a `Separation` mesh interpolates its tint, then converts. The
+/// tint transform is green only between tints 0.2 and 0.8, so the centre
+/// (tint 0.5) is green; blending the converted corners (red, blue) is not.
+#[test]
+fn a_separation_mesh_interpolates_its_tint() {
+    let f = b"{ dup .2 lt { pop 1 0 0 } { .8 gt { 0 0 1 } { 0 1 0 } ifelse } ifelse }";
+    let func = stream_object("/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]", f);
+    let (r, g, b) = mesh_centre(
+        "[/Separation /T /DeviceRGB 6 0 R]",
+        "0 1",
+        &[0],
+        &[255],
+        (6, func),
+    );
+    assert!(r < 8 && g > 247 && b < 8, "{:?}", (r, g, b));
+}
+
+/// §8.7.4.4.1: a CIE-based mesh interpolates in its space. From a = +90 to
+/// a = −90 at L = 72, b = 0, the centre is a = 0: neutral grey.
+#[test]
+fn a_lab_mesh_interpolates_in_lab() {
+    let lab = "[/Lab << /WhitePoint [.9505 1 1.089] /Range [-100 100 -100 100] >>]";
+    let unused = (6, b"null".to_vec());
+    let (r, g, b) = mesh_centre(
+        lab,
+        "0 100 -90 90 0 0",
+        &[184, 255, 0],
+        &[184, 0, 0],
+        unused,
+    );
+    let spread = r.max(g).max(b) - r.min(g).min(b);
+    assert!(spread <= 3, "{:?}", (r, g, b));
+}

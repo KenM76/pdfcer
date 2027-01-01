@@ -1,7 +1,7 @@
 //! Type 5 — lattice-form Gouraud-shaded triangle mesh (ISO 32000-2
 //! §8.7.4.5.6, `MSH21`/`MSH22`).
 
-use super::{BitReader, MeshRefusal, Params, Shade, ShadeContext, Triangle, triangle_of};
+use super::{BitReader, MeshRefusal, Params, ShadeContext, Triangle, native};
 use crate::color::ColorDiagnostics;
 
 /// What one type 5 stream parsed to.
@@ -48,7 +48,7 @@ pub(super) fn parse_type5(
     let cols = (0..k).filter(|&j| wanted(j, k)).count();
 
     let mut comps = Vec::new();
-    let mut verts: Vec<([f32; 2], Shade)> = Vec::new();
+    let mut verts: Vec<native::Vertex> = Vec::new();
     let mut seen = 0;
     while r.remaining() >= record_bits && verts.len() < cap {
         let (i, j) = (seen / k, seen % k);
@@ -61,7 +61,7 @@ pub(super) fn parse_type5(
             *truncated = true;
             break;
         };
-        let Some(shade) = p.read_shade(r, cx, diag, &mut comps) else {
+        let Some(shade) = p.read_vtx(r, cx, diag, &mut comps) else {
             *truncated = true;
             break;
         };
@@ -94,8 +94,8 @@ pub(super) fn parse_type5(
             let (&[a, b], &[c, d]) = (top, bottom) else {
                 continue;
             };
-            triangles.push(triangle_of([a, b, c]));
-            triangles.push(triangle_of([b, c, d]));
+            native::push(&mut triangles, [a, b, c], p, cx, diag);
+            native::push(&mut triangles, [b, c, d], p, cx, diag);
         }
     }
     Ok(Lattice {

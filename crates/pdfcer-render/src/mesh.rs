@@ -174,6 +174,7 @@ use bits::{BitReader, decode_field, decode_shifted};
 
 mod bits;
 mod lattice;
+mod native;
 pub(crate) mod reduced;
 pub(crate) mod walk;
 
@@ -759,13 +760,6 @@ impl Params {
         diag: &mut ColorDiagnostics,
         comps: &mut Vec<f32>,
     ) -> Option<Shade> {
-        let ShadeContext {
-            space,
-            bridges,
-            intent,
-            kind,
-            spot_components,
-        } = cx;
         comps.clear();
         for i in 0..self.ncomp {
             let raw = r.read(self.bpcp)?;
@@ -774,33 +768,20 @@ impl Params {
         if self.parametric {
             return comps.first().map(|&t| Shade::Parametric(t));
         }
-        // Through the page's bridges (`Pass 243.0`), so an `ICCBased` or
-        // `Lab` corner converts as a fill in the same space does.
-        let rgb = bridges
-            .to_rgb(space, comps, intent, diag)
-            .unwrap_or(Rgb::BLACK);
-        // Both answers come out of the SAME `comps`, in the same call, for
-        // the same reason `ColorRamp::new` builds its two vectors in one
-        // loop: a `/Separation` or `/DeviceN` space converts through a
-        // `/tintTransform` that is allowed to be arbitrary PostScript, and
-        // nothing would force two separate evaluations of it to agree.
-        // The authored half comes from the same `comps` too.
-        match (bridges.to_cmyk(space, comps, diag), kind) {
-            (Some(cmyk), Some(k)) if !spot_components.is_empty() => {
-                let mut spots = [0.0; MAX_SPOTS];
-                for (slot, component) in spots.iter_mut().zip(spot_components) {
-                    *slot = comps.get(*component).copied().unwrap_or(0.0);
-                }
-                Some(Shade::Spot {
-                    rgb,
-                    cmyk,
-                    process: crate::overprint::authored_tints(k, comps).unwrap_or([0.0; 4]),
-                    spots,
-                })
-            }
-            (Some(cmyk), _) => Some(Shade::Ink { rgb, cmyk }),
-            (None, _) => Some(Shade::Rgb(rgb)),
-        }
+        Some(native::shade_of(comps, cx, diag))
+    }
+
+    /// [`Self::read_shade`] for a type 4 or 5 vertex, keeping the authored
+    /// components its triangle may interpolate in ([`native`]).
+    fn read_vtx(
+        &self,
+        r: &mut BitReader<'_>,
+        cx: ShadeContext<'_>,
+        diag: &mut ColorDiagnostics,
+        comps: &mut Vec<f32>,
+    ) -> Option<native::Vtx> {
+        let shade = self.read_shade(r, cx, diag, comps)?;
+        Some(native::Vtx::new(shade, comps, self, cx))
     }
 
     /// Bits in one type 4 or type 5 vertex record, before padding.
@@ -1128,18 +1109,19 @@ fn parse_type4(
     let mut comps = Vec::new();
     let mut tris: Vec<Triangle> = Vec::new();
     // The rolling (va, vb, vc) of MSH19.
-    let mut state: Option<[([f32; 2], Shade); 3]> = None;
+    let mut state: Option<[native::Vertex; 3]> = None;
 
-    let mut read_vertex =
-        |r: &mut BitReader<'_>, diag: &mut ColorDiagnostics| -> Option<(u8, [f32; 2], Shade)> {
-            let flag = r.read(p.bpf)? as u8 & 3;
-            let xy = p.read_point(r)?;
-            let shade = p.read_shade(r, cx, diag, &mut comps)?;
-            // MSH12: the padded unit for types 4 and 5 is exactly one vertex,
-            // and this is normative rather than inferred.
-            r.align();
-            Some((flag, xy, shade))
-        };
+    let mut read_vertex = |r: &mut BitReader<'_>,
+                           diag: &mut ColorDiagnostics|
+     -> Option<(u8, [f32; 2], native::Vtx)> {
+        let flag = r.read(p.bpf)? as u8 & 3;
+        let xy = p.read_point(r)?;
+        let shade = p.read_vtx(r, cx, diag, &mut comps)?;
+        // MSH12: the padded unit for types 4 and 5 is exactly one vertex,
+        // and this is normative rather than inferred.
+        r.align();
+        Some((flag, xy, shade))
+    };
 
     while r.remaining() >= record_bits && tris.len() < p.limits.mesh_triangles() {
         let Some((flag, xy, shade)) = read_vertex(r, diag) else {
@@ -1162,7 +1144,7 @@ fn parse_type4(
                     break;
                 };
                 let tri = [(xy, shade), (xy2, s2), (xy3, s3)];
-                tris.push(triangle_of(tri));
+                native::push(&mut tris, tri, p, cx, diag);
                 state = Some(tri);
             }
             1 | 2 => {
@@ -1178,11 +1160,10 @@ fn parse_type4(
                 } else {
                     [a, c, (xy, shade)]
                 };
-                tris.push(triangle_of(next));
+                native::push(&mut tris, next, p, cx, diag);
                 state = Some(next);
             }
-            // MSH8: type 4's legal flags are 0, 1, 2 only. A 3 means the
-            // stream is not what it claims to be; stop rather than invent.
+            // MSH8: a flag of 3 is not type 4; stop rather than invent.
             _ => {
                 *truncated = true;
                 break;
@@ -1197,14 +1178,6 @@ fn parse_type4(
         return Err(MeshRefusal::NoCompleteRecord);
     }
     Ok(tris)
-}
-
-/// Assemble a [`Triangle`] from three `(point, shade)` pairs.
-fn triangle_of(v: [([f32; 2], Shade); 3]) -> Triangle {
-    Triangle {
-        xy: [v[0].0, v[1].0, v[2].0],
-        shade: [v[0].1, v[1].1, v[2].1],
-    }
 }
 
 /// The **stream order** of a patch's boundary control points, expressed as
