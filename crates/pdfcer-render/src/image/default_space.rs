@@ -61,7 +61,9 @@ pub(crate) fn resolve_image_space(
 fn default_key(doc: &DocumentView<'_>, obj: &Object) -> Option<&'static [u8]> {
     let name = match obj {
         Object::Name(n) => n.as_bytes(),
-        Object::Array(items) if items.len() == 1 => doc.resolve(&items[0]).as_name()?.as_bytes(),
+        Object::Array(items) if items.len() == 1 => {
+            doc.resolve(items.first()?).as_name()?.as_bytes()
+        }
         _ => return None,
     };
     match name {

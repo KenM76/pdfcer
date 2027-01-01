@@ -54,6 +54,8 @@ pub(super) fn rect_clip_is_identity(
     })
 }
 
+type Ltrb = (f32, f32, f32, f32);
+
 /// A clip made by a device-space rectangle, with the clip it was made over.
 ///
 /// A paint lying inside the rectangle is unchanged by it (§8.5.4: the clip
@@ -64,11 +66,7 @@ pub(super) fn rect_clip_is_identity(
 #[derive(Debug, Clone)]
 pub(crate) struct RectClip {
     rect: (f32, f32, f32, f32),
-    under: (
-        Option<Arc<Mask>>,
-        Option<ClipId>,
-        Option<(f32, f32, f32, f32)>,
-    ),
+    under: (Option<Arc<Mask>>, Option<ClipId>, Option<Ltrb>),
     /// The clip the rectangle made; any other clip in force voids this.
     over: (Option<Arc<Mask>>, Option<ClipId>),
 }

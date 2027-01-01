@@ -614,7 +614,7 @@ mod tests {
     /// stream expands: comments compressing about 1000x are read to the end.
     #[test]
     fn expansion_alone_does_not_truncate() {
-        let mut line = vec![b' '; 128];
+        let mut line = [b' '; 128];
         line[0] = b'%';
         line[127] = b'\n';
         let mut plain = b"0 0 m\n".to_vec();
