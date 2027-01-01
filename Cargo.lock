@@ -1240,6 +1240,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-coverage"
+version = "0.209.0"
+
+[[package]]
 name = "pdfcer-deskew"
 version = "0.209.0"
 dependencies = [
@@ -1754,6 +1758,7 @@ dependencies = [
  "pdfcer-cmap-data",
  "pdfcer-color",
  "pdfcer-core",
+ "pdfcer-coverage",
  "pdfcer-dimension",
  "pdfcer-fonts",
  "pdfcer-fontsub",

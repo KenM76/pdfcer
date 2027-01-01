@@ -25,8 +25,21 @@ pub(crate) enum ImageEdgesArg {
     Antialiased,
 }
 
-/// `--fast-subpixel`, `--exact-glyphs`, `--text-stroke-width` and
-/// `--image-edges`.
+/// `--glyph-raster`: how the shapes of characters are turned into pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+pub(crate) enum GlyphRasterArg {
+    /// Each distinct character is drawn once and then stamped.
+    #[default]
+    Fast,
+    /// Stamped as under fast, each character drawn by pdfcer's own
+    /// exact-area rasteriser.
+    Area,
+    /// Every character is filled from its outline at its exact position.
+    Exact,
+}
+
+/// `--fast-subpixel`, `--glyph-raster`, `--exact-glyphs`,
+/// `--text-stroke-width` and `--image-edges`.
 #[derive(clap::Args, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RasterFlags {
     /// Skip geometry smaller than half a device pixel, trading a
@@ -70,8 +83,27 @@ pub(crate) struct RasterFlags {
     /// Use this when you compare rasters byte for byte, or measure
     /// against another renderer. `glyphs_from_mask_cache` on the result
     /// line counts the glyphs that were stamped (0 with this flag).
+    ///
+    /// The same as `--glyph-raster exact`.
     #[arg(long)]
     pub(crate) exact_glyphs: bool,
+    /// How the shapes of characters are turned into pixels.
+    ///
+    /// `fast` (the default) and `area` both draw each distinct character
+    /// once per size, angle and quarter-pixel position and then stamp it;
+    /// they differ only in what draws that one copy. `fast` uses the
+    /// general shape filler. `area` uses pdfcer's own rasteriser, which
+    /// shades each edge pixel by exactly how much of it the character
+    /// covers; edge pixels can differ from `fast` by a few levels, and
+    /// nothing else changes. The two give the same pixels wherever
+    /// characters are drawn hard-edged: under `--edge-antialiasing off`
+    /// and `seamless`, and so under `auto`. `exact` stamps nothing and fills every
+    /// character where it falls (see `--exact-glyphs`).
+    ///
+    /// `glyphs_from_mask_cache` on the result line counts the stamped
+    /// characters under `fast` and `area`. The file is not changed.
+    #[arg(long, value_enum, default_value_t, conflicts_with = "exact_glyphs")]
+    pub(crate) glyph_raster: GlyphRasterArg,
     /// How an outline drawn round text (as Word does for bold made from
     /// a regular font) is shown when it is thinner than one pixel.
     /// `true-width` draws it as thin as the file says, so small bold text
@@ -109,8 +141,11 @@ impl RasterFlags {
             ImageEdgesArg::Snapped => pdfcer_render::ImageEdges::Snapped,
             ImageEdgesArg::Antialiased => pdfcer_render::ImageEdges::Antialiased,
         };
-        if self.exact_glyphs {
-            options.glyph_raster = pdfcer_render::GlyphRaster::Exact;
-        }
+        options.glyph_raster = match self.glyph_raster {
+            _ if self.exact_glyphs => pdfcer_render::GlyphRaster::Exact,
+            GlyphRasterArg::Fast => pdfcer_render::GlyphRaster::Fast,
+            GlyphRasterArg::Area => pdfcer_render::GlyphRaster::Area,
+            GlyphRasterArg::Exact => pdfcer_render::GlyphRaster::Exact,
+        };
     }
 }

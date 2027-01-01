@@ -89,6 +89,7 @@ members = [
     "crates/pdfcer-xcut",
     "crates/pdfcer-encrypt",
     "crates/pdfcer-raster",
+    "crates/pdfcer-coverage",
     "crates/pdfcer-emf",
     "crates/pdfcer-cli",
     "crates/pdfcer-print",
@@ -235,6 +236,7 @@ pdfcer-region = { path = "crates/pdfcer-region", version = "0.209.0" }
 pdfcer-xcut = { path = "crates/pdfcer-xcut", version = "0.209.0" }
 pdfcer-encrypt = { path = "crates/pdfcer-encrypt", version = "0.209.0" }
 pdfcer-raster = { path = "crates/pdfcer-raster", version = "0.209.0" }
+pdfcer-coverage = { path = "crates/pdfcer-coverage", version = "0.209.0" }
 pdfcer-print = { path = "crates/pdfcer-print" }
 # Published with versions beside their paths (decision 217); bump with
 # [workspace.package] version like pdfcer-model above.

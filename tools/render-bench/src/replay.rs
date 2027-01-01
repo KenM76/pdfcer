@@ -17,7 +17,8 @@ pub fn run(args: &[String]) {
     let mode = match args[3].as_str() {
         "fast" => GlyphRaster::Fast,
         "exact" => GlyphRaster::Exact,
-        other => panic!("glyph mode {other:?}: fast or exact"),
+        "area" => GlyphRaster::Area,
+        other => panic!("glyph mode {other:?}: fast, area or exact"),
     };
     let direct = std::env::var_os("RENDER_BENCH_DIRECT").is_some();
     let doc = Document::from_bytes(std::fs::read(file).expect("read")).expect("parse");

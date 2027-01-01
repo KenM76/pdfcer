@@ -5439,8 +5439,8 @@ pixels, one interpretation per tile, counted in `Diagnostics::supersample_tiles`
 (0 = one pass). Only an output raster past `MAX_PIXMAP_EDGE` is refused. `pixel_factor()` returns 1 or 4. It is a raster setting
 only; no export writes it. Detail: `docs/edge-antialiasing.md`.
 
-`glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Fast` (the default) or
-`Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
+`glyph_raster: GlyphRaster` (`with_glyph_raster`) is `Fast` (the default),
+`Area` or `Exact`. `Fast` rasterises each glyph once per face, glyph id, device-space
 linear transform, edge mode and quarter-pixel position, and stamps that
 coverage mask for every repeat: a glyph can sit up to 1/8 px from where
 `Exact` puts it and edge pixels can differ by a few levels; widths, layout
@@ -5462,8 +5462,20 @@ with `Exact` where the CPU fallback must equal the card. Stamped glyphs are
 counted in `Diagnostics::glyphs_from_mask_cache` (0 under `Exact`). The mask
 cache is per thread and capped at 16 MiB; a mask depends only on its key, so
 a render never depends on what was rendered before it. The enum is
-`#[non_exhaustive]`. CLI: `render-page --exact-glyphs` and `export-image
---exact-glyphs`; `render-page` prints `glyphs_from_mask_cache=`.
+`#[non_exhaustive]`. `Area` is `Fast` with each antialiased mask rasterised
+by the dependency-free `pdfcer-coverage` crate (`Accumulator`: `begin`,
+`move_to` / `line_to` / `quad_to` / `cubic_to` / `close`, `finish`; a mask
+byte is the rounded exact area of its pixel the outline covers, nonzero
+winding, curves flattened to `DEFAULT_TOLERANCE`) instead of `tiny-skia`'s
+fill: same key plus the rasteriser, same cache, fallbacks, replay and
+`glyphs_from_mask_cache` count, edge pixels about 10 of 255 levels from
+`Fast` on average; an outline the rasteriser refuses (a non-finite or
+out-of-range coordinate) is filled exactly, and hard-edged masks
+(`EdgeAntialiasing::Off` and `Supersampled`, so the CLI's default
+`--edge-antialiasing auto`) are `Fast`'s, pixel for pixel.
+CLI: `render-page` and `export-image` take `--glyph-raster fast|area|exact`
+and `--exact-glyphs` (the same as `--glyph-raster exact`; the two conflict);
+`render-page` prints `glyphs_from_mask_cache=`.
 
 Embedded fonts are kept across pages and documents on one thread (64 fonts,
 64 MiB of program bytes), keyed on a digest of the font dictionary and every

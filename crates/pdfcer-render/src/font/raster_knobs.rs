@@ -302,4 +302,12 @@ pub enum GlyphRaster {
     /// renderer without a mask cache; for pixel comparisons and reference
     /// renders.
     Exact,
+    /// [`Self::Fast`] with each mask rasterised by pdfcer's own exact-area
+    /// rasteriser (`pdfcer-coverage`) instead of `tiny-skia`'s fill: the
+    /// same cache, positions, fallbacks and disclosure. A mask byte is the
+    /// rounded area of its pixel the outline covers, so edge pixels differ
+    /// from `Fast` (about 10 of 255 levels on average) and nothing else
+    /// does. Hard-edged text ([`EdgeAntialiasing::Off`] and
+    /// [`EdgeAntialiasing::Supersampled`]) uses the same masks as `Fast`.
+    Area,
 }

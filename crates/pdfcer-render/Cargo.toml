@@ -61,6 +61,8 @@ jxl-write = ["jxl", "dep:jixel"]
 pdfcer-ink.workspace = true
 # pdfcer-raster: the compositor algebra and the CMYK + spot buffer.
 pdfcer-raster.workspace = true
+# pdfcer-coverage: the exact-area glyph mask rasteriser (GlyphRaster::Area).
+pdfcer-coverage.workspace = true
 # In-workspace MIT crates: render names the seam and policy types at their
 # defining crate.
 pdfcer-annot.workspace = true

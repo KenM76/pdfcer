@@ -690,6 +690,65 @@ fn exact_glyphs_turns_off_the_glyph_mask_cache_and_says_so() {
     }
 }
 
+/// `--glyph-raster` reaches both raster verbs: `area` stamps as many glyphs
+/// as `fast` from different masks, `exact` stamps none, and it cannot be
+/// combined with `--exact-glyphs`.
+#[test]
+fn glyph_raster_chooses_the_mask_rasteriser() {
+    // The two stamping rasterisers share hard-edged masks, which is what
+    // the default edge mode draws.
+    const SMOOTH: (&str, &str) = ("--edge-antialiasing", "on");
+    let dir = TempDir::new("glyph-raster");
+    let pdf = dir.write(
+        "text.pdf",
+        &multipage_pdf(&["BT /F1 12 Tf 10 40 Td (Hello hello hello) Tj ET"]),
+    );
+    let png = dir.join("text.png");
+    let (pdf, png) = (pdf.to_str().unwrap(), png.to_str().unwrap());
+    for verb in ["render-page", "export-image"] {
+        let mut seen = Vec::new();
+        for mode in ["fast", "area", "exact"] {
+            let out = run(&[
+                verb,
+                pdf,
+                "-o",
+                png,
+                "--glyph-raster",
+                mode,
+                SMOOTH.0,
+                SMOOTH.1,
+            ]);
+            assert_eq!(code(&out), 0, "{verb} {mode} stderr: {}", stderr(&out));
+            let stamped =
+                (verb == "render-page").then(|| metric(&stdout(&out), "glyphs_from_mask_cache"));
+            seen.push((std::fs::read(png).unwrap(), stamped));
+        }
+        assert_ne!(seen[0].0, seen[1].0, "{verb}: area draws its own masks");
+        if verb == "render-page" {
+            assert!(seen[0].1 > Some(0));
+            assert_eq!(seen[0].1, seen[1].1);
+            assert_eq!(seen[2].1, Some(0));
+        }
+        let default = run(&[verb, pdf, "-o", png, SMOOTH.0, SMOOTH.1]);
+        assert_eq!(code(&default), 0);
+        assert_eq!(
+            std::fs::read(png).unwrap(),
+            seen[0].0,
+            "{verb}: fast is the default"
+        );
+    }
+    let both = run(&[
+        "render-page",
+        pdf,
+        "-o",
+        png,
+        "--glyph-raster",
+        "area",
+        "--exact-glyphs",
+    ]);
+    assert_ne!(code(&both), 0);
+}
+
 /// `--text-stroke-width` reaches both raster verbs: a 0.3 pt mode-2 outline
 /// renders thinner by default than under `one-pixel-floor`.
 #[test]

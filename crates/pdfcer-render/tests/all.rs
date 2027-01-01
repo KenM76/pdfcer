@@ -55,6 +55,7 @@ mod format_embed_font;
 mod format_style_donor;
 mod function_based_shading;
 mod fuzz_cmyk_page_reaches_the_buffer;
+mod glyph_raster_area;
 mod glyph_raster_modes;
 mod glyph_raster_replay;
 mod gpu_scene_matches_replay;

@@ -1,8 +1,10 @@
-//! [`GlyphRaster::Fast`](crate::GlyphRaster::Fast): each glyph is rasterised
+//! [`GlyphRaster::Fast`](crate::GlyphRaster::Fast) and
+//! [`GlyphRaster::Area`](crate::GlyphRaster::Area): each glyph is rasterised
 //! once into a coverage mask and composited from it for every repeat.
 //!
 //! A mask is a pure function of its key (face, glyph, the device matrix's
-//! linear part as `f32`, the translation's quarter-pixel phase), never of the
+//! linear part as `f32`, the translation's quarter-pixel phase, the
+//! rasteriser), never of the
 //! instance that first asked for it, so a raster does not depend on what was
 //! drawn before it or on how long the cache has lived.
 
@@ -10,6 +12,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
+use pdfcer_coverage::Accumulator;
 use tiny_skia::{BlendMode, ColorU8, FillRule, Mask, Pixmap, Transform};
 
 use crate::canvas::{Brush, BrushSpec, Canvas, ClipRef};
@@ -46,6 +49,8 @@ struct Key {
     linear: [u32; 4],
     phase: (u8, u8),
     anti_alias: bool,
+    /// Rasterised by `pdfcer-coverage` rather than `tiny-skia`.
+    area: bool,
 }
 
 struct GlyphMask {
@@ -82,6 +87,8 @@ pub struct GlyphStamp {
     gid: u32,
     /// Glyph space to page-device space at the recording's scale.
     device: Mat64,
+    /// Recorded under [`GlyphRaster::Area`].
+    area: bool,
 }
 
 impl std::fmt::Debug for GlyphStamp {
@@ -90,6 +97,7 @@ impl std::fmt::Debug for GlyphStamp {
             .field("face", &self.face.cache_identity())
             .field("gid", &self.gid)
             .field("device", &self.device)
+            .field("area", &self.area)
             .finish()
     }
 }
@@ -118,6 +126,7 @@ impl GlyphStamp {
         stamp(
             px,
             (&self.face, self.gid, device),
+            self.area,
             brush,
             clip,
             row0,
@@ -142,6 +151,7 @@ impl Glyph<'_> {
             face: self.0.clone(),
             gid: self.2,
             device: self.device(gs),
+            area: mode == GlyphRaster::Area,
         }))
     }
 
@@ -152,7 +162,8 @@ impl Glyph<'_> {
     }
 
     /// Composites the glyph, filled with `brush` under `clip`, from its
-    /// cached mask when `mode` is [`GlyphRaster::Fast`]. `false` when the
+    /// cached mask when `mode` is [`GlyphRaster::Fast`] or
+    /// [`GlyphRaster::Area`]. `false` when the
     /// paint is not one a mask reproduces (not a plain solid source-over
     /// antialiased paint into a whole pixmap, a render mode other than
     /// plain fill, a soft mask in force, an oversized glyph); the caller
@@ -178,7 +189,8 @@ impl Glyph<'_> {
         // Already drawn once and counted by the caller.
         let outline = || self.0.outline(self.1, self.2, &mut Diagnostics::default());
         let glyph = (self.0, self.2, self.device(gs));
-        let stamped = stamp(px, glyph, brush, clip.coverage(), 0, outline);
+        let area = mode == GlyphRaster::Area;
+        let stamped = stamp(px, glyph, area, brush, clip.coverage(), 0, outline);
         diag.glyphs_from_mask_cache += usize::from(stamped);
         stamped
     }
@@ -186,15 +198,19 @@ impl Glyph<'_> {
 
 /// Whether `mode` stamps a glyph shown under `gs`: plain fill, no soft mask.
 pub(crate) fn stamps(gs: &GraphicsState, mode: GlyphRaster) -> bool {
-    mode == GlyphRaster::Fast && !gs.text.strokes() && !gs.text.clips() && gs.soft_mask.is_none()
+    matches!(mode, GlyphRaster::Fast | GlyphRaster::Area)
+        && !gs.text.strokes()
+        && !gs.text.clips()
+        && gs.soft_mask.is_none()
 }
 
 /// Composites glyph `(face, gid, device)` from its cached mask into `px`,
 /// whose row 0 is device row `row0`. `outline` is the glyph-space outline,
-/// asked for only on a cache miss.
+/// asked for only on a cache miss; `area` picks the rasteriser.
 fn stamp(
     px: &mut Pixmap,
     (face, gid, device): (&FontData, u32, Mat64),
+    area: bool,
     brush: &BrushSpec,
     clip: Option<&Mask>,
     row0: i64,
@@ -208,9 +224,11 @@ fn stamp(
     {
         return false;
     }
-    let Some((key, base)) = key_of(face, gid, device, brush.anti_alias) else {
+    let Some((mut key, base)) = key_of(face, gid, device, brush.anti_alias) else {
         return false;
     };
+    // A hard-edged mask is the same from either rasteriser: one entry.
+    key.area = area && brush.anti_alias;
     let Some(mask) = lookup(key, face, outline) else {
         return false;
     };
@@ -239,6 +257,7 @@ fn key_of(face: &FontData, gid: u32, d: Mat64, anti_alias: bool) -> Option<(Key,
         linear,
         phase: (px, py),
         anti_alias,
+        area: false,
     };
     Some((key, (bx, by)))
 }
@@ -301,14 +320,65 @@ fn rasterise(key: Key, outline: &tiny_skia::Path, face: &FontData) -> Option<Gly
     if !(1..=MAX_SIDE).contains(&w) || !(1..=MAX_SIDE).contains(&h) {
         return None;
     }
-    let mut mask = Mask::new(w as u32, h as u32)?;
     let ts = ts.post_translate(-(origin.0 as f32), -(origin.1 as f32));
-    mask.fill_path(outline, FillRule::Winding, key.anti_alias, ts);
+    let data = if key.area {
+        area_mask(outline, ts, (w as usize, h as usize))?
+    } else {
+        let mut mask = Mask::new(w as u32, h as u32)?;
+        mask.fill_path(outline, FillRule::Winding, key.anti_alias, ts);
+        mask.data().into()
+    };
     Some(GlyphMask {
         origin,
         width: w as usize,
-        data: mask.data().into(),
+        data,
         _face: face.cache_guard(),
+    })
+}
+
+/// `outline` under `ts` as exact-area coverage, nonzero winding. `None`
+/// when the rasteriser refuses the outline; the glyph is then filled.
+fn area_mask(
+    outline: &tiny_skia::Path,
+    ts: Transform,
+    (w, h): (usize, usize),
+) -> Option<Box<[u8]>> {
+    use tiny_skia::PathSegment as S;
+    thread_local! {
+        static ACC: RefCell<Accumulator> = RefCell::new(Accumulator::new());
+    }
+    let at = |p: tiny_skia::Point| {
+        (
+            ts.sx * p.x + ts.kx * p.y + ts.tx,
+            ts.ky * p.x + ts.sy * p.y + ts.ty,
+        )
+    };
+    ACC.with_borrow_mut(|acc| {
+        acc.begin(w, h, pdfcer_coverage::DEFAULT_TOLERANCE).ok()?;
+        for segment in outline.segments() {
+            match segment {
+                S::MoveTo(p) => {
+                    let p = at(p);
+                    acc.move_to(p.0, p.1);
+                }
+                S::LineTo(p) => {
+                    let p = at(p);
+                    acc.line_to(p.0, p.1);
+                }
+                S::QuadTo(c, p) => {
+                    let (c, p) = (at(c), at(p));
+                    acc.quad_to(c.0, c.1, p.0, p.1);
+                }
+                S::CubicTo(c1, c2, p) => {
+                    let (c1, c2, p) = (at(c1), at(c2), at(p));
+                    acc.cubic_to(c1.0, c1.1, c2.0, c2.1, p.0, p.1);
+                }
+                S::Close => acc.close(),
+            }
+        }
+        let mut data = vec![0u8; w.checked_mul(h)?].into_boxed_slice();
+        acc.finish(&mut data).ok()?;
+        Some(data)
     })
 }
 

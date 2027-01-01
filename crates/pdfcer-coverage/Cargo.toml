@@ -1,0 +1,25 @@
+[package]
+name = "pdfcer-coverage"
+description = "pdfcer exact-area coverage rasteriser: an outline of lines, quadratic and cubic curves in device pixels becomes an 8-bit anti-aliased coverage mask through a signed-area accumulation buffer. No dependencies; builds for wasm32."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["rasterizer", "coverage", "antialiasing", "glyph", "outline"]
+categories = ["graphics", "rendering"]
+# One integration-test binary per crate (tests/all.rs); see
+# tools/check-tests-harnessed.py.
+autotests = false
+
+# No dependencies, deliberately: the rasteriser is arithmetic over numbers
+# the caller supplies, and must stay usable from any renderer crate.
+[dependencies]
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
