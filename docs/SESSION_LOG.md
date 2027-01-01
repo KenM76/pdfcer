@@ -4,6 +4,24 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2073rd filing) — `Pass 1026.0`, `1028.0`, `1035.0` SHIPPED, unreleased; `Pass 1036.0` (own rasteriser) in flight; `Pass 1037.0` opened
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub or backup state checked). Three commits on branch p946, base `e3ccf4dfc`, all unpushed at filing; next release `0.210.0`:**
+- `Pass 1026.0` `d4cda19e9d11e46400b19e8ae01477a118356500`: the white-backdrop flatten in 16-pixel blocks; in isolation 2.33 to 2.47 down to 0.75 to 0.82 ns per pixel over 3.14 M pixels. Its named goal (cold glyph-mask cost) has no byte-identical fix: a new mask is about 14 µs at 1x and 21 µs at 2x, 92 to 95 percent inside the third-party anti-aliased fill. Remainder became `Pass 1036.0`.
+- `Pass 1028.0` `ffe39011e27707a95399d34b802cedfb9baadb59`: a plain filled glyph (Fast mode) is stamped from the outline's bounds; the path is built only if the mask route declines. Measured with `1026.0` (medians of 3 interleaved rounds x 21, side 1008, load 37%): cold first page 17.7 to 15.1 ms; page turn 11.0 to 8.3; first 2x 34.5 to 27.8; repeat 2x 24.7 to 17.8; `report50` turn 10.9 to 9.0; `cff50` 10.2 to 7.7. Worker A/B: 443 PDFs, 4,658 pages, 0 differing. Merge-time A/B (base vs merged, 436 fixtures, 400 px): 0 differing. Merge-time tests `--all-features`: cli 139 + 1272, render 669 + 948 + 51 doc, 0 failed; clippy, rustdoc, rustfmt rc 0; CI gates rc 0 except `check-commits-filed.py` (this filing) and `check-fmt-excluded.py` (worktree only).
+- `Pass 1035.0` `ee9e842407f0462b4a62a52277e176169b888771`: overprinted text inside a text object on a CMYK page. **Bisected to `28ee31dae` (`Pass 999.0`); decision 247, the suspect filed in the 2072nd entry, was wrong.** Fix in `pdfcer-raster` `cmyk_buffer/group.rs`. 20 of 20 internet-set regressions restored; surprise set 18 of 31 same cause restored, 1 unknown cause, 4 not a regression, 8 files not obtained. Detail in the Shipped entry.
+
+**Wrong premises found (recorded here, not only in commits):** the hit-path overhead was about 2.6 ms per page, not 1.5; the "5.9 ms interpretation floor" included about 1.7 ms of flatten and 0.7 ms of font selection; `Pass 992.0`'s "branch-free byte loop" did not vectorise; the `1035.0` suspect was wrong.
+
+**Merged-tree sweep of all three commits together is in progress at filing; the push is gated on it.**
+
+**Opened:** `Pass 1036.0` (operator 2026-12-31: "can we replace that drawing library with our own?", then "Yeah might as well try. It's fun!"; staged, each stage switchable, stage 1 glyph masks on branch p1036, in flight); `Pass 1037.0` (remaining arena failures, 6 items). Follow-ups left open under `1027.0` to `1031.0`: batched coverage accounting, font-selection digest, flatten at 2x.
+- Edited: `ROADMAP.md` (three Shipped entries, new head, `1036.0` and `1037.0`, `1035.0`/`1026.0`/`1028.0` bullets removed), `FEATURES.md` (new Implemented row; rows 609, 996 edited; arena row rewritten to `1037.0`; new Planned row `1036.0`), this log. Decisions: none (next free 249; Pass `1038.0`; question `(cr)`).
+
+**Still open for the operator:** `(cp)`, `(cq)`, `Pass 1024.0`, the R64 guess option. **Held:** `979.0`, `980.0`.
+
+**For next session:** read the merged-tree sweep result, then push and read CI; `Pass 1036.0` stage 1 verdict. Next filing 2074th.
+
 ## 2026-12-31 (2072nd filing) — `Pass 1032.0` SHIPPED, unreleased; arena regression opened as `Pass 1035.0`
 
 **Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub or backup state checked):**
