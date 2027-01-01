@@ -4,6 +4,18 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2026-12-31 (2072nd filing) — `Pass 1032.0` SHIPPED, unreleased; arena regression opened as `Pass 1035.0`
+
+**Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub or backup state checked):**
+- `Pass 1032.0` (G362): commits `58cdd6a8d48499061c8fa0d45200da9bdafad68d` (saved `render_limits = off` honoured; `RenderLimits::resolve`) and `afe7249ee6ece704e9e3fc571161dea6bb31fecc` (`LimitsReached` on `Diagnostics`/`ShadingDiagnostics`; two silent cuts closed), branch p946, base `b7248d43496da68a1149232c403e25ec37754a8c`. Verification: 0 failed (render 667 + 948 + 51 doc, cli 139 + 1272, function 109, settings 42); clippy, rustdoc, rustfmt, audit gates rc 0 except `check-commits-filed.py` (pending this filing) and `check-fmt-excluded.py` (worktree only); full workspace tests and fuzz not run. Detail in the Shipped entry.
+- Arena re-measure of `v0.209.0` (pull request 213 merged 2026-12-31T20:29Z): ordinary pages 408/408 (was 399), monsters 11 of 16 (was 10), but internet set 2,398 of 2,425 (fixes 18, loses 20, mostly vanished text) and surprise set 1,242/1,273 (was 1,285/1,292). Suspect decision 247, unverified. Opened `Pass 1035.0` FIRST in Next up.
+- Opened: `1033.0` (residue of `1032.0`), `1034.0` (G361, three `f32` results at deep zoom; not started), `1035.0`.
+- Edited: `ROADMAP.md` (Shipped entry, new head, three Next up items), `FEATURES.md` (one Implemented row, two Planned rows), this log. Decisions: none (next free 249; Pass `1036.0`; question `(cr)`).
+
+**Still open for the operator:** `(cp)`, `(cq)`, `Pass 1024.0`, the R64 guess option. **Held:** `979.0`, `980.0`. `Pass 1026.0` in flight.
+
+**For next session:** push and read CI; reproduce `1035.0` with synthetic files. Next filing 2073rd.
+
 ## 2026-12-31 (2071st filing) — `Pass 992.0` SHIPPED, unreleased: read-only fast track became a profile plus two render speed-ups
 
 **Filed (engineer-reported from his shell; this role had no shell: no git, CI, GitHub or backup state checked):**
