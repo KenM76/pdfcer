@@ -365,12 +365,20 @@ def main() -> int:
 
     problems: list[str] = []
     for field in fields:
-        if f'"{field}"' not in apply_body:
+        # A group field takes several keys: its arm delegates to the group.
+        delegated = f"self.{field}.apply(" in apply_body
+        if f'"{field}"' not in apply_body and not delegated:
             problems.append(
                 f"`{field}` has no arm in `apply`, so it can never be set "
                 f"from the settings file"
             )
-        if field not in write_body:
+        # A block may be written by a private helper `write_to_string` calls.
+        helper_writes = any(
+            f"self.{name}(" in write_body
+            and f"self.{field}.write(" in section(module, f"fn {name}(")
+            for name in re.findall(r"fn (write_\w+)\(&self", module)
+        )
+        if field not in write_body and not helper_writes:
             problems.append(
                 f"`{field}` is not written by `write_to_string`, so saving "
                 f"settings would silently drop it"
