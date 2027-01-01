@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2080th filing) — version bump `0.211.0`; release `v0.211.0` in progress
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Version bump** `17170391851809eb993b8cba2b5e3e6bab618f90` "chore: bump version to 0.211.0" on top of `ffec9fc57608` (the 2079th filing, pushed to main), branch p946. Changes only `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock`, `tools/pdf-arena-adapter/Cargo.lock`; every changed lock line is a pdfcer crate version (0 other lines). Not pushed at filing; pushed together with this filing.
+- **Release `v0.211.0` IN PROGRESS**, carrying `Pass 1042.0` only (`af4375550adcd263624d7f9749e47bd7d01386db`, `1d1e7075bca548d4f73739914440de536bc74ebd`). To do: package, fresh-folder smoke, tag after CI is green, GitHub release (8 assets, OCR add-ons reused from `v0.210.0`), OneDrive `pdfcer2`, `verify-release.py`, then the arena pin request under decision 251.
+- **CI:** on `4d385626f2f9a11ca3eae07e83421f9825d71280` success (engineer read it after the 2079th was written); the 2079th push's CI not read at this filing.
+- **Checks:** no tests were run on the bump commit itself; the suites ran on the `Pass 1042.0` tree (12,812 passed, 0 failed).
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** none new.
+
+**Still in flight:** release `v0.211.0` (above). Open: `1040.0`, `1043.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; questions `(cp)`, `(cq)`. Ceilings: next Pass `1044.0`, decision `252`, question `(cr)`, GUI note `X208`.
+- Edited: `ROADMAP.md` (new 2080th head, 2079th head marked superseded, `1042.0` Shipped entry now "lands in `v0.211.0`"), this log. `FEATURES.md` and `NEXT_SESSION.md` not edited.
+
+**For next session:** push, read CI, finish the release. Next filing 2081st.
+
 ## 2027-01-01 (2079th filing) — `Pass 1042.0` SHIPPED, unreleased: raster choices have settings keys the CLI honours (`G363`); arena pin PR 235 sent; decision 251
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked). Two commits on branch p946, local at filing, to be pushed with this filing, after `v0.210.0`:**
