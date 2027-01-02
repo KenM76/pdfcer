@@ -2043,16 +2043,11 @@ fn write_tint(plane: &mut Pixmap, at: usize, tint: f32, alpha: u8) {
 /// rather than an obvious fault. Replicating means any channel is the right
 /// channel, so the two sides cannot disagree.
 fn write_ink(planes: &mut CmykTexels, at: usize, tint: [f32; 4], alpha: u8) {
-    let q = |v: f32| -> u8 {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        {
-            (v.clamp(0.0, 1.0) * 255.0).round() as u8
-        }
-    };
-    let c = |i: usize| tint.get(i).copied().unwrap_or(0.0);
-    let cmy = premultiplied(Rgb::from_rgb(c(0), c(1), c(2)), alpha);
-    let k = premultiplied(Rgb::from_rgb(c(3), c(3), c(3)), alpha);
-    let _ = q;
+    let [c, m, y, k] = tint;
+    let cmy = premultiplied(Rgb::from_rgb(c, m, y), alpha);
+    let k = premultiplied_level(k, alpha);
+    let k = PremultipliedColorU8::from_rgba(k, k, k, alpha)
+        .unwrap_or(PremultipliedColorU8::TRANSPARENT);
     if let Some(slot) = planes.cmy.pixels_mut().get_mut(at) {
         *slot = cmy;
     }
@@ -2189,10 +2184,14 @@ pub(crate) fn decode_pairs(dict: &Dict) -> Option<Vec<(f32, f32)>> {
 /// At `alpha == 255` the result is bit-identical to the old code, so no
 /// opaque image moved a single pixel when this changed.
 fn premultiplied(c: Rgb, alpha: u8) -> PremultipliedColorU8 {
-    let a = f32::from(alpha);
-    let q = |v: f32| pdfcer_ink::fused::round_to_u8(v.clamp(0.0, 1.0) * a);
+    let q = |v: f32| premultiplied_level(v, alpha);
     PremultipliedColorU8::from_rgba(q(c.r), q(c.g), q(c.b), alpha)
         .unwrap_or(PremultipliedColorU8::TRANSPARENT)
+}
+
+/// One channel of [`premultiplied`].
+fn premultiplied_level(v: f32, alpha: u8) -> u8 {
+    pdfcer_ink::fused::round_to_u8(v.clamp(0.0, 1.0) * f32::from(alpha))
 }
 
 // ---------------------------------------------------------------------------
@@ -3490,6 +3489,25 @@ fn resolve_indexed(
 )]
 mod tests {
     use super::*;
+
+    /// Both ink planes hold what `premultiplied` makes of their channels.
+    #[test]
+    fn an_ink_texel_is_its_channels_premultiplied() {
+        for alpha in [0, 1, 127, 254, 255] {
+            for k in [-0.5, 0.0, 0.3, 0.501, 1.0, 1.5] {
+                let plane = || Pixmap::new(1, 1).unwrap();
+                let mut planes = CmykTexels {
+                    cmy: plane(),
+                    k: plane(),
+                };
+                write_ink(&mut planes, 0, [0.2, 0.7, 1.2, k], alpha);
+                let cmy = premultiplied(Rgb::from_rgb(0.2, 0.7, 1.2), alpha);
+                assert_eq!(planes.cmy.pixels(), [cmy]);
+                let black = premultiplied(Rgb::from_rgb(k, k, k), alpha);
+                assert_eq!(planes.k.pixels(), [black], "{k} at {alpha}");
+            }
+        }
+    }
 
     /// THE REGRESSION GUARD FOR A BUG AN OPERATOR FOUND AND NO GATE DID.
     ///

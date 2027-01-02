@@ -914,13 +914,10 @@ fn process_channel(name: &[u8]) -> Option<usize> {
     // note `SEP-A1` records that explicitly. It is kept because real files
     // spell these names inconsistently, and it is ASCII-only so it cannot
     // fold two distinct non-ASCII names together.
-    match name.to_ascii_lowercase().as_slice() {
-        b"cyan" => Some(0),
-        b"magenta" => Some(1),
-        b"yellow" => Some(2),
-        b"black" => Some(3),
-        _ => None,
-    }
+    const PROCESS: [&[u8]; 4] = [b"cyan", b"magenta", b"yellow", b"black"];
+    PROCESS
+        .iter()
+        .position(|process| name.eq_ignore_ascii_case(process))
 }
 
 /// Resolve Table 149 for all four channels of a `DeviceCMYK` group.
@@ -1527,6 +1524,21 @@ pub fn composite_varying(
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn process_names_match_in_any_case_and_only_whole() {
+        for (name, channel) in [
+            (&b"Cyan"[..], Some(0)),
+            (b"MAGENTA", Some(1)),
+            (b"yellow", Some(2)),
+            (b"blacK", Some(3)),
+            (b"Black ", None),
+            (b"Cya", None),
+            (b"", None),
+        ] {
+            assert_eq!(process_channel(name), channel, "{name:?}");
+        }
+    }
 
     fn spot(name: &str) -> Component {
         Component::Spot(name.to_owned())
