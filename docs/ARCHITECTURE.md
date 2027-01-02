@@ -14322,3 +14322,9 @@ Full record in `docs/decisions/250-sub-pixel-fills-paint-touched-pixels-and-wind
 Full record in `docs/decisions/251-arena-version-pin-pull-requests-are-standing-authorized.md`. **Decides (operator ruling, verbatim: "Always ask the arena to re-measure the latest version of we have touched something that might affect results.").** The pin pull request needs no per-release go-ahead; anything else posted to the arena's repository (wording, comments, issues) still needs an explicit, current one. First use: pull request 235, pin `f84f849f1f65d1b97c5ee82114057b698f287c38` (`v0.210.0`), sent 2027-01-01, open.
 
 **Body-section effect.** None to a body section. **Decision ceiling.** Fills `251`; next free decision `252`. **New standing rule.** None (a decision, not an `R` rule).
+
+### 2027-01-01 (2088th filing; SHIPPED as `Pass 1049.0` and `Pass 1050.0`) — decision 252: an optional-content group absent from `/OCGs` is evaluated by default; mesh vertex count has no default fixed cap
+
+Full record in `docs/decisions/252-unregistered-optional-content-groups-are-evaluated-and-mesh-vertex-count-has-no-default-cap.md`. **Decides (two engineer defaults, not operator rulings; the operator was not asked and may reverse).** (a) A group not listed in `/OCProperties /OCGs` is evaluated (`UnregisteredGroup::Evaluate`); `Ignore` is the option (`--unregistered-group`, key `unregistered_group`), because PDF 1.7 and PDF 2.0 §8.11.3.2 differ. (b) `RenderLimits::default().max_mesh_records` is `None`: a mesh is bounded by a quarter of the memory budget (lattice thinned with a note, patch mesh cut with a note), in line with "no arbitrary limits on the operator". Code: `8d4e40bab90fb2752b6e827e7060cfdfd335c971`, `72375eb22790f37c2f48eadf76137c1436e42808`, `ebaa3b5a9a08b902d549068fb05a697137a3c9bb`.
+
+**Body-section effect.** None to a body section. **Decision ceiling.** Fills `252`; next free decision `253`. **New standing rule.** None.
