@@ -371,12 +371,12 @@ fn the_mesh_record_cap_is_the_operators() {
         RenderLimits::default().with_max_mesh_records(Some(20)),
     );
     assert!(
-        noted(&coarse, "past the vertex ceiling"),
+        noted(&coarse, "past the vertex or triangle ceiling"),
         "{:?}",
         coarse.diagnostics.shading
     );
     let default = render(bytes.clone(), RenderLimits::default());
-    assert!(!noted(&default, "past the vertex ceiling"));
+    assert!(!noted(&default, "past the vertex or triangle ceiling"));
     assert_ne!(coarse.pixmap.data(), default.pixmap.data());
     assert_eq!(
         render(bytes, RenderLimits::off()).pixmap.data(),

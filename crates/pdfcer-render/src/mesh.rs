@@ -396,7 +396,7 @@ impl Mesh {
             None => {}
         }
         if let Some(step) = self.decimated {
-            out.push(format!("type 5 mesh lattice is past the vertex ceiling; every {} row and column (and the last) were drawn, so the whole lattice is shown coarser", ordinal(step)));
+            out.push(format!("type 5 mesh lattice is past the vertex or triangle ceiling; every {} row and column (and the last) were drawn, so the whole lattice is shown coarser", ordinal(step)));
         }
         out
     }

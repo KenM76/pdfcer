@@ -1,4 +1,4 @@
-//! A type 5 lattice past the vertex ceiling is decimated evenly, so the
+//! A type 5 lattice past the vertex or triangle ceiling is decimated evenly, so the
 //! whole lattice is drawn coarser and the coarsening is noted, rather than
 //! painting only its first rows (ISO 32000-2 §8.7.4.5.6, `MSH21`/`MSH22`).
 
@@ -99,7 +99,7 @@ fn a_lattice_past_the_vertex_ceiling_is_drawn_whole_and_noted() {
     );
     let notes = &p.diagnostics.shading.notes;
     assert!(
-        notes.iter().any(|n| n.contains("past the vertex ceiling")),
+        notes.iter().any(|n| n.contains("past the vertex or triangle ceiling")),
         "the coarsening is disclosed: {notes:?}"
     );
     assert_eq!(p.diagnostics.shading.mesh_truncated, 0, "{notes:?}");
@@ -112,7 +112,7 @@ fn a_lattice_within_the_memory_share_draws_whole_under_the_defaults() {
     assert!(
         !notes
             .iter()
-            .any(|n| n.contains("vertex ceiling") || n.contains("memory budget")),
+            .any(|n| n.contains("triangle ceiling") || n.contains("memory budget")),
         "1 500 000 vertices fit: {notes:?}"
     );
     assert!(p.diagnostics.all_limits_reached().is_empty(), "{notes:?}");
@@ -127,7 +127,7 @@ fn a_lattice_past_its_memory_share_is_thinned_and_noted_without_a_limit() {
     let p = render_with(options);
     let notes = &p.diagnostics.shading.notes;
     assert!(
-        notes.iter().any(|n| n.contains("past the vertex ceiling")),
+        notes.iter().any(|n| n.contains("past the vertex or triangle ceiling")),
         "a quarter of 64 MiB holds fewer than 1 500 000 vertices: {notes:?}"
     );
     assert!(
