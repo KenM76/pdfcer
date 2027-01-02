@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-01 (2087th filing) — `Pass 1047.0` and `Pass 1048.0` SHIPPED, unreleased; arena 0.210.0 read against the brief
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Commits** on p946 over `e7651d9b2` (2086th; pushed): `b9b0c744161178d86263d39afe3d48cdf8e10c50` (`1047.0`; cherry-pick of worker `6cd261672140c724bd51db33b36d48ee4560ee68`), `fc8282297507e4380353c3b457f9e514f240bc5f` (`1048.0`; cherry-pick of worker `e1f6dc1b2de5e65c2da872d39941276740959320`), `27180469cf8bb26d366d6affa8b565b427220c53` (`1048.0`; cherry-pick of worker `584a375baa5f4acb265e489eb30e0f7d5b7cebc7`). Local at filing, pushed with this filing.
+- **`Pass 1047.0`:** every optional-content reader honours an OCMD written in place and reference chains to a group (shared evaluator compares by `group_id`; `Annotation::oc_hidden`; `oc_in_place` on vector objects; burn-in, OCR and layer discovery use the shared walker). A writer defect was found and fixed on discovery: the rebuild graph read an indirect `/Type` unresolved, so two pages with identical content could have had their streams merged on a full rewrite. GUI note `X211` written by the engineer.
+- **`Pass 1048.0`:** the arena's 0.210.0 stability regression (313 to 311) was three files going from survives to hang (`flate_dos_veces`, `contenidos_gigas`, `contenidos_dos_millones`) with one gained (`glifos_compartidos`). Cause: commit `8ec1e12e7` removed the default decode budget, so blank content was inflated and tokenised in full and re-decoded on every reference. Fixed by dropping all-whitespace windows as read and skipping a stream already found blank. Worker timings (optimised, one core, synthetic): 4 GiB of spaces 12.08 s to 1.68 s; 40 x 256 MiB 35.61 s to 0.10 s; 20,000 references x 8 MiB (over 300 s before) 0.01 s. The arena's 60 GB file, about 25 s, is an ESTIMATE. Also: the type 5 note "every 2th" now reads "every 2nd".
+- **Checks on `27180469cf8b` (contains all three):** suite 12,860 passed, 0 failed, 39 ignored; CLI no-default-features, both clippy, rustdoc, wasm32 check of `pdfcer-render`, rustfmt rc 0; 43 CI gate lines pass except `check-fmt-excluded.py` (worktree-only) and `check-commits-filed.py` (cured by this filing). Worker render comparison: 0 of 565 pages differ across 482 git-tracked PDFs. **NOT run:** cargo-fuzz, `run-gates.sh`, `cargo tree` (no manifest changed), a GUI build, real producer files, an arena re-measure.
+
+**Decisions made this session:** none (next free decision `252`).
+
+**Findings:** the arena brief had two wrong premises. (1) "Blurred by the grid" files ("oráculo", "firmamento", "Enigma") are not new in 0.210.0: N/A for a coarse grid since 0.204.0; cause is type 1 shadings with PostScript functions of about 410k unrolled operations (roughly 8x10^10 to 3x10^11 operations, estimate, against the adapter budget 2^32). (2) "Two stability flips" was a net figure: three lost, one gained. Also: "malla" draws every 2nd row and column because `max_mesh_records` (adapter 3,000,000) is below 9,000,000 vertices; about 550 bytes per vertex measured (1.45 GB in 28 s at 3M; 4.9 GB in 63 s at 9M); rasterising the folded mesh costs about 150 ns per pixel against about 14 ns assumed, cause not found. Internet file `7719873` cannot be reproduced without the file.
+
+**Still in flight:** no release. New open `Pass 1049.0` (worker commit on p1049, NOT merged or checked), `Pass 1050.0` (worker running), `Pass 1051.0` (not started). `1046.0` OPEN, not measured. Open: `1040.0`, `1033.0`, follow-ups `1007.0` to `1031.0`, `979.0`, `980.0`; `(cp)`, `(cq)`. Ceilings: next Pass `1052.0`, decision `252`, question `(cr)`, GUI note `X212`.
+- Edited: `ROADMAP.md` (1047.0 and 1048.0 to Shipped, their OPEN bullets replaced by pointers, 1049.0 to 1051.0 added, new 2087th head), `FEATURES.md` (rows "Tell whether a page object is hidden by ANY enclosing layer", "Optional content (layers) affects rendering", "Put an annotation (including a widget) onto a layer": one sentence plus an xc tag each; no row for 1048.0), this log. `NEXT_SESSION.md` not edited.
+
+**For next session:** push; merge and check p1049; find the outcome of p1050. Next filing 2088th.
+
 ## 2027-01-01 (2086th filing) — `Pass 1045.0` SHIPPED, unreleased; arena PR 235 merged, 0.210.0 measured
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
