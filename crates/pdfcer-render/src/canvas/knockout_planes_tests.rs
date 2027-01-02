@@ -9,8 +9,10 @@
 
 use super::*;
 use crate::canvas::knockout::marked_region;
-use crate::canvas::{Canvas, DeviceBounds};
-use tiny_skia::{BlendMode, FillRule, Paint, PathBuilder, PremultipliedColorU8, Rect, Transform};
+use crate::canvas::{Canvas, DeviceBounds, LayerPaint};
+use tiny_skia::{
+    BlendMode, FillRule, Mask, Paint, PathBuilder, PremultipliedColorU8, Rect, Transform,
+};
 
 const SIDE: u32 = 48;
 

@@ -2,6 +2,7 @@
 //! accumulator every element of one composites into.
 
 use super::knockout_planes::Region;
+use super::knockout_runs::{self, Element};
 use super::*;
 
 impl Canvas<'_> {
@@ -306,12 +307,13 @@ impl KnockoutTarget {
         paint_into(&mut self.scratch);
         let blend = crate::compositor::blend_from_tiny_skia(blend)
             .unwrap_or(crate::compositor::Blend::Normal);
-        self.accumulate((x0, y0, x1, y1), q_s, blend, |k, idx| {
-            k.scratch.pixels().get(idx).map_or(([0.0; 3], 0.0), |&p| {
-                let px = crate::compositor::Pixel::from_premultiplied(p);
-                (px.c, px.a)
-            })
-        });
+        self.touch((x0, y0, x1, y1));
+        let how = Element {
+            opacity: q_s,
+            blend,
+        };
+        let to = (&mut self.accum, &mut *self.group_alpha);
+        knockout_runs::accumulate(&self.scratch, &self.initial, to, (x0, y0, x1, y1), how);
     }
 
     /// Accumulate an already-rendered buffer as one element — the child
@@ -333,7 +335,13 @@ impl KnockoutTarget {
         let Some(region) = marked_region(buf) else {
             return;
         };
-        self.accumulate_from(region, q_s, blend, buf, None);
+        self.touch(region);
+        let how = Element {
+            opacity: q_s,
+            blend,
+        };
+        let to = (&mut self.accum, &mut *self.group_alpha);
+        knockout_runs::accumulate(buf, &self.initial, to, region, how);
     }
 
     /// The child-group case where the child is **non-isolated** and its
@@ -350,18 +358,6 @@ impl KnockoutTarget {
         let Some(region) = marked_region(iso) else {
             return;
         };
-        self.accumulate_from(region, q_s, blend, iso, Some(nis));
-    }
-
-    /// Shared body of the two buffer-sourced element paths.
-    pub(super) fn accumulate_from(
-        &mut self,
-        region: (u32, u32, u32, u32),
-        q_s: f32,
-        blend: crate::compositor::Blend,
-        shape_source: &Pixmap,
-        colour_over_backdrop: Option<&Pixmap>,
-    ) {
         use crate::compositor::{Pixel, remove_backdrop};
         self.touch(region);
         let width = self.accum.width();
@@ -369,52 +365,24 @@ impl KnockoutTarget {
         for y in y0..y1 {
             for x in x0..x1 {
                 let idx = (y * width + x) as usize;
-                let Some(&shape_px) = shape_source.pixels().get(idx) else {
+                let Some(&shape_px) = iso.pixels().get(idx) else {
                     continue;
                 };
                 let s = Pixel::from_premultiplied(shape_px);
                 if s.a <= 0.0 {
                     continue;
                 }
-                let c = match colour_over_backdrop {
-                    None => s.c,
-                    Some(nis) => {
-                        let (Some(&initial), Some(&over)) =
-                            (self.initial.pixels().get(idx), nis.pixels().get(idx))
-                        else {
-                            continue;
-                        };
-                        remove_backdrop(
-                            Pixel::from_premultiplied(over),
-                            Pixel::from_premultiplied(initial),
-                            s.a,
-                        )
-                    }
-                };
-                self.accumulate_one(idx, c, s.a, q_s, blend);
-            }
-        }
-    }
-
-    /// Per-pixel accumulation shared by every element kind.
-    pub(super) fn accumulate(
-        &mut self,
-        region: (u32, u32, u32, u32),
-        q_s: f32,
-        blend: crate::compositor::Blend,
-        read: impl Fn(&Self, usize) -> ([f32; 3], f32),
-    ) {
-        self.touch(region);
-        let width = self.accum.width();
-        let (x0, y0, x1, y1) = region;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let idx = (y * width + x) as usize;
-                let (c, f_s) = read(self, idx);
-                if f_s <= 0.0 {
+                let (Some(&initial), Some(&over)) =
+                    (self.initial.pixels().get(idx), nis.pixels().get(idx))
+                else {
                     continue;
-                }
-                self.accumulate_one(idx, c, f_s, q_s, blend);
+                };
+                let c = remove_backdrop(
+                    Pixel::from_premultiplied(over),
+                    Pixel::from_premultiplied(initial),
+                    s.a,
+                );
+                self.accumulate_one(idx, c, s.a, q_s, blend);
             }
         }
     }

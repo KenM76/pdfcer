@@ -7,10 +7,10 @@
 
 use std::cell::RefCell;
 
-use tiny_skia::{Mask, Pixmap, PremultipliedColorU8};
+use tiny_skia::{Pixmap, PremultipliedColorU8};
 
+use super::clear_region;
 use super::knockout::KnockoutTarget;
-use super::{LayerPaint, clear_region, layer_blend, mask_pixel};
 
 /// Device pixels `(x0, y0, x1, y1)`, right and bottom exclusive.
 pub(super) type Region = (u32, u32, u32, u32);
@@ -48,7 +48,7 @@ fn take_planes(w: u32, h: u32) -> Option<Planes> {
 }
 
 /// Row `y` of `region` as an index range into a `width`-wide plane.
-fn row(y: u32, x0: u32, x1: u32, width: u32) -> std::ops::Range<usize> {
+pub(super) fn row(y: u32, x0: u32, x1: u32, width: u32) -> std::ops::Range<usize> {
     let start = y as usize * width as usize;
     start + x0 as usize..start + x1.max(x0) as usize
 }
@@ -117,53 +117,6 @@ impl KnockoutTarget {
         self.touched = Some(grown);
     }
 
-    /// Composite this group's result onto its parent, by §11.4.4's element
-    /// formula. `initial` is the group's initial backdrop, or `None` when
-    /// that is `dest` itself, unpainted since group entry.
-    pub(super) fn finish(
-        &self,
-        dest: &mut Pixmap,
-        initial: Option<&Pixmap>,
-        paint: LayerPaint,
-        mask: Option<&Mask>,
-    ) {
-        use crate::compositor::{Pixel, composite_element};
-        let Some((x0, y0, x1, y1)) = self.touched else {
-            return;
-        };
-        let blend = layer_blend(paint);
-        let opacity = paint.opacity.clamp(0.0, 1.0);
-        let width = self.accum.width();
-        let dest = dest.pixels_mut();
-        for idx in (y0..y1).flat_map(|y| row(y, x0, x1, width)) {
-            let Some(dst) = dest.get_mut(idx) else {
-                continue;
-            };
-            let start = match initial {
-                Some(p) => p.pixels().get(idx).copied(),
-                None => Some(*dst),
-            };
-            let Some(mut px) = start.and_then(|s| self.result_at(idx, s)) else {
-                continue;
-            };
-            if let Some(&m) = mask.and_then(|m| m.data().get(idx)) {
-                px = mask_pixel(px, m);
-            }
-            let g = Pixel::from_premultiplied(px);
-            if g.a <= 0.0 {
-                continue;
-            }
-            let source = Pixel {
-                c: g.c,
-                a: g.a * opacity,
-            };
-            let backdrop = Pixel::from_premultiplied(*dst);
-            if let Some(px) = composite_element(backdrop, source, blend).to_premultiplied() {
-                *dst = px;
-            }
-        }
-    }
-
     /// The group's **result** as a plain pixmap: colour after §11.4.4's
     /// backdrop removal, alpha `α_gn`.
     pub(super) fn result_pixmap(&self, initial: &Pixmap) -> Option<Pixmap> {
@@ -174,37 +127,15 @@ impl KnockoutTarget {
         };
         let (from, to) = (initial.pixels(), out.pixels_mut());
         for idx in (y0..y1).flat_map(|y| row(y, x0, x1, w)) {
+            let (over, agn) = (self.accum.pixels().get(idx), self.group_alpha.get(idx));
             if let (Some(&start), Some(slot)) = (from.get(idx), to.get_mut(idx))
-                && let Some(px) = self.result_at(idx, start)
+                && let (Some(&over), Some(&agn)) = (over, agn)
+                && let Some(px) = result_of(agn, over, start, self.approximated != 0)
             {
                 *slot = px;
             }
         }
         Some(out)
-    }
-
-    /// The group's result at one pixel whose initial backdrop is `initial`,
-    /// or `None` where it marked nothing.
-    ///
-    /// Backdrop removal (§11.4.4) divides by `α_gn`, which is why
-    /// `group_alpha` is a plane of its own and not the accumulator's alpha.
-    /// For an isolated group `α_0 = 0` makes the removal the identity.
-    fn result_at(&self, idx: usize, initial: PremultipliedColorU8) -> Option<PremultipliedColorU8> {
-        use crate::compositor::{Pixel, remove_backdrop};
-        let mut agn = *self.group_alpha.get(idx)?;
-        if agn <= 0.0 && self.approximated == 0 {
-            return None;
-        }
-        let over = *self.accum.pixels().get(idx)?;
-        if agn <= 0.0 && over != initial {
-            agn = direct_write_alpha(initial.alpha(), over.alpha());
-        }
-        if agn <= 0.0 {
-            return None;
-        }
-        let initial = Pixel::from_premultiplied(initial);
-        let c = remove_backdrop(Pixel::from_premultiplied(over), initial, agn);
-        (Pixel { c, a: agn }).to_premultiplied()
     }
 
     /// Keep the planes for the thread's next knockout group.
@@ -229,6 +160,31 @@ impl KnockoutTarget {
     pub(super) fn clear_scratch(&mut self, region: Region) {
         clear_region(&mut self.scratch, region);
     }
+}
+
+/// A group's result at a pixel whose initial backdrop is `initial`, whose
+/// accumulated pixel is `over` and group alpha `agn`; `None` where the group
+/// marked nothing. `direct` is whether any paint wrote `over` directly.
+///
+/// Backdrop removal (§11.4.4) divides by `α_gn`, which is why it is a plane
+/// of its own and not the accumulator's alpha. For an isolated group
+/// `α_0 = 0` makes the removal the identity.
+pub(super) fn result_of(
+    mut agn: f32,
+    over: PremultipliedColorU8,
+    initial: PremultipliedColorU8,
+    direct: bool,
+) -> Option<PremultipliedColorU8> {
+    use crate::compositor::{Pixel, remove_backdrop};
+    if agn <= 0.0 && direct && over != initial {
+        agn = direct_write_alpha(initial.alpha(), over.alpha());
+    }
+    if agn <= 0.0 {
+        return None;
+    }
+    let initial = Pixel::from_premultiplied(initial);
+    let c = remove_backdrop(Pixel::from_premultiplied(over), initial, agn);
+    (Pixel { c, a: agn }).to_premultiplied()
 }
 
 /// The group alpha `α_g` for a pixel only a destination-reading paint

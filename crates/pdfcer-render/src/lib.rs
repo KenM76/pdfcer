@@ -230,6 +230,7 @@ mod overprint_preview;
 pub mod page_budget;
 mod page_overprint;
 pub mod parallel;
+mod pixel_runs;
 pub mod plates;
 mod print_face;
 pub mod profile;
