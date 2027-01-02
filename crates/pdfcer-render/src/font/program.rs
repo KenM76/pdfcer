@@ -48,10 +48,12 @@ use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tiny_skia::PathBuilder;
 
 mod charstring_meter;
+mod hint_reliant;
 mod outline_cache;
 
 use charstring_meter::{MeteredError, draw_cff};
 pub(crate) use charstring_meter::{outline as counted_outline, type1_subrs_bounded};
+use hint_reliant::Instructions;
 pub(crate) use outline_cache::{FontBytes, OutlineCache};
 
 /// `(platform, encoding)` of the Microsoft Unicode BMP cmap subtable —
@@ -477,7 +479,8 @@ impl<'a> FontProgram<'a> {
     }
 
     /// Extract `gid`'s outline as a tiny-skia path in FONT UNITS
-    /// (unhinted, R18; y-up as fonts define it — the interpreter's
+    /// (unhinted, R18, save for the few fonts whose strokes their own
+    /// instructions place; y-up as fonts define it — the interpreter's
     /// transform handles orientation). Returns `Ok(None)` for an
     /// empty outline (space-like glyphs — legitimate, not an error).
     ///
@@ -487,6 +490,16 @@ impl<'a> FontProgram<'a> {
     /// [`ProgramError::OverBudget`] when a CFF or Type 1 glyph's charstring
     /// work passes the per-glyph ceiling.
     pub fn outline(&self, gid: u32) -> Result<Option<tiny_skia::Path>, ProgramError> {
+        self.outline_keeping(gid, &mut Instructions::default())
+    }
+
+    /// [`Self::outline`], keeping in `instructions` what a font that relies
+    /// on them needs for its next glyph. Pass one value per program.
+    fn outline_keeping(
+        &self,
+        gid: u32,
+        instructions: &mut Instructions,
+    ) -> Result<Option<tiny_skia::Path>, ProgramError> {
         let gid = GlyphId::new(gid);
         let mut pen = SkiaPen::default();
         match self {
@@ -495,6 +508,9 @@ impl<'a> FontProgram<'a> {
                 let glyph = outlines
                     .get(gid)
                     .ok_or(ProgramError::MissingGlyph(gid.to_u32()))?;
+                if let Some(placed) = instructions.draw(&outlines, &glyph, self.upem()) {
+                    return Ok(placed.builder.finish());
+                }
                 glyph
                     .draw(
                         DrawSettings::unhinted(

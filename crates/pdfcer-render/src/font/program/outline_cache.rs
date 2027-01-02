@@ -2,7 +2,7 @@
 //! page is drawn from its charstring once.
 //!
 //! An outline depends only on the program bytes and the glyph id (it is
-//! drawn unhinted at `Size::unscaled()`), so the cache lives beside the
+//! drawn at font-unit size, never fitted to the page's raster), so the cache lives beside the
 //! bytes in [`FontData`] and is shared by every clone of it. Only successful
 //! draws are kept: a failed draw goes back through [`counted_outline`] each
 //! time, so its diagnostics are counted per occurrence as before.
@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use skrifa::raw::ps::type1::Type1Font;
 use tiny_skia::{Path, Point, Rect, Transform};
 
+use super::hint_reliant::Instructions;
 use super::{FontProgram, ProgramError, counted_outline};
 use crate::font::FontData;
 use crate::interpret::Diagnostics;
@@ -44,6 +45,7 @@ struct Outlines {
     paths: HashMap<u32, Option<Path>>,
     points: usize,
     type1: Option<Arc<Type1Font>>,
+    instructions: Instructions,
 }
 
 impl FontData {
@@ -85,7 +87,15 @@ impl FontData {
         if let Some(hit) = cache.lock().ok().and_then(|c| c.paths.get(&gid).cloned()) {
             return hit;
         }
-        let Ok(path) = program.outline(gid) else {
+        let taken = cache
+            .lock()
+            .map(|mut c| std::mem::take(&mut c.instructions));
+        let mut instructions = taken.unwrap_or_default();
+        let drawn = program.outline_keeping(gid, &mut instructions);
+        if let Ok(mut c) = cache.lock() {
+            c.instructions = instructions;
+        }
+        let Ok(path) = drawn else {
             return counted_outline(program, gid, diag);
         };
         if let Ok(mut c) = cache.lock() {
