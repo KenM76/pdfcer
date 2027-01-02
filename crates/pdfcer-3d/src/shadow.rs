@@ -11,9 +11,12 @@ pub(crate) mod lamp_choice;
 pub(crate) mod set;
 #[cfg(test)]
 mod shadow_tests;
+#[cfg(test)]
+mod span_tests;
 
 use crate::lighting::Shader;
 use crate::render::raster::{at, edge};
+use crate::render::row_span::RowSpans;
 use crate::render::work::box_tests;
 use crate::render::{Bounds, at3};
 use crate::shadow::cast::{Cast, Occluder, Surface, Texels, Veil, runs};
@@ -452,16 +455,17 @@ fn fill(
     if !(x0 <= x1 && y0 <= y1) {
         return;
     }
+    let spans = RowSpans::new(&t, area, x0 as u32, x1 as u32);
     for y in y0 as usize..=y1 as usize {
-        for x in x0 as usize..=x1 as usize {
-            let p = [x as f64 + 0.5, y as f64 + 0.5, 0.0];
+        for x in spans.columns(y as u32) {
+            let p = [f64::from(x) + 0.5, y as f64 + 0.5, 0.0];
             let w = [edge(b, c, p), edge(c, a, p), edge(a, b, p)].map(|e| e / area);
             if w.iter().any(|&k| k < 0.0) {
                 continue;
             }
             let z = (w[0] * a[2] + w[1] * b[2] + w[2] * c[2]) as f32;
             let cast = surface.map_or(Cast::Solid, |s| s.cast(w));
-            band.put((y - top) * side + x, z, cast);
+            band.put((y - top) * side + x as usize, z, cast);
         }
     }
 }

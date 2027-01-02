@@ -6,6 +6,7 @@ use crate::camera::Camera;
 use crate::lighting::bounce::BounceLight;
 use crate::lighting::gloss::{Gloss, Resolved};
 use crate::lighting::shade::{Local, add_local};
+use crate::render::row_span::RowSpans;
 use crate::render::{Projection, RenderError};
 use crate::shadow::ShadowMap;
 use crate::shadow::lamp::LampShadows;
@@ -289,8 +290,9 @@ impl Target<'_> {
         };
         let q = corners.map(|k| view.uv_weight(&k));
         let owned = owned_edges(&corners, area);
+        let spans = RowSpans::new(&[a.at, b.at, c.at], area, x0, x1);
         for y in y0..=y1 {
-            for x in x0..=x1 {
+            for x in spans.columns(y) {
                 let p = [f64::from(x) + 0.5, f64::from(y) + 0.5, 0.0];
                 let w = [
                     edge(b.at, c.at, p),
@@ -471,6 +473,10 @@ fn edge_gradient(a: [f64; 3], b: [f64; 3]) -> [f64; 2] {
 pub(crate) fn at(v: [f64; 3], i: usize) -> f64 {
     v.get(i).copied().unwrap_or(0.0)
 }
+
+#[cfg(test)]
+#[allow(clippy::indexing_slicing, clippy::unwrap_used)] // Tests fail loudly by design.
+mod span_tests;
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::unwrap_used)] // Tests fail loudly by design.

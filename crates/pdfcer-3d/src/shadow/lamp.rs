@@ -12,6 +12,7 @@
 
 use crate::lighting::shade::Local;
 use crate::render::raster::{at, edge};
+use crate::render::row_span::RowSpans;
 use crate::render::work::{box_tests, fan};
 use crate::render::{Bounds, at3};
 use crate::shadow::cast::{Cast, Occluder, Surface, Texels, Veil, runs};
@@ -330,9 +331,10 @@ fn face_polygon(size: u32, far: f64, t: [[f64; 3]; 3]) -> Vec<([f64; 3], [f64; 3
 
 /// One screen triangle of [`fill_face`]: corners `[x, y, 1/z]` and their
 /// weights over the original triangle's corners.
-type ScreenTriangle = ([[f64; 3]; 3], [[f64; 3]; 3]);
+pub(super) type ScreenTriangle = ([[f64; 3]; 3], [[f64; 3]; 3]);
 
-fn fill_triangle(
+/// Draws one screen triangle of [`fill_face`] at each texel centre inside it.
+pub(super) fn fill_triangle(
     texels: &mut Texels<'_>,
     size: u32,
     far: f64,
@@ -356,9 +358,10 @@ fn fill_triangle(
     if !(x0 <= x1 && y0 <= y1) {
         return;
     }
+    let spans = RowSpans::new(&t, area, x0 as u32, x1 as u32);
     for y in y0 as usize..=y1 as usize {
-        for x in x0 as usize..=x1 as usize {
-            let p = [x as f64 + 0.5, y as f64 + 0.5, 0.0];
+        for x in spans.columns(y as u32) {
+            let p = [f64::from(x) + 0.5, y as f64 + 0.5, 0.0];
             let w = [edge(b, c, p), edge(c, a, p), edge(a, b, p)].map(|e| e / area);
             if w.iter().any(|&k| k < 0.0) {
                 continue;
@@ -375,7 +378,7 @@ fn fill_triangle(
                     sum / inverse
                 }))
             });
-            texels.put(y * size as usize + x, z, cast);
+            texels.put(y * size as usize + x as usize, z, cast);
         }
     }
 }

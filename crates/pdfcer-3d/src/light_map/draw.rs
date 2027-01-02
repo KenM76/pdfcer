@@ -2,6 +2,7 @@
 
 use super::LuxBands;
 use crate::render::raster::{Corner, Target, View, ViewCorner, covers, edge, owned_edges};
+use crate::render::row_span::RowSpans;
 use crate::render::{Image, RenderError, checked_size};
 use crate::vec3::{dot, sub};
 use crate::{Camera, IlluminanceMap, RenderOptions};
@@ -79,9 +80,10 @@ impl Target<'_> {
         };
         let q = corners.map(|k| view.uv_weight(&k));
         let owned = owned_edges(&corners, area);
+        let spans = RowSpans::new(&[a.at, b.at, c.at], area, x0, x1);
         let z = |k: &Corner| k.at.get(2).copied().unwrap_or(0.0);
         for y in y0..=y1 {
-            for x in x0..=x1 {
+            for x in spans.columns(y) {
                 let p = [f64::from(x) + 0.5, f64::from(y) + 0.5, 0.0];
                 let w = [
                     edge(b.at, c.at, p),
@@ -111,3 +113,7 @@ impl Target<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::expect_used)] // Tests fail loudly by design.
+mod span_tests;

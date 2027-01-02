@@ -9,6 +9,8 @@
 pub(crate) mod ao;
 pub(crate) mod edges;
 pub(crate) mod error;
+#[cfg(test)]
+pub(crate) mod fill_cases;
 pub(crate) mod frame;
 pub(crate) mod lines;
 pub(crate) mod mode;
@@ -18,6 +20,7 @@ pub(crate) mod over_range;
 pub(crate) mod parallel;
 pub(crate) mod prepared;
 pub(crate) mod raster;
+pub(crate) mod row_span;
 pub(crate) mod work;
 
 use crate::TriangleMesh;
