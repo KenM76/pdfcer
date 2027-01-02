@@ -21,6 +21,7 @@ use crate::gstate::{GraphicsState, Rgb};
 use crate::mask_memo::MaskKey;
 use crate::mask_source::MaskSource;
 use crate::page_budget::{PageBudget, Refusal};
+use crate::pixel_runs::{RUN, flat};
 
 /// A built soft mask, and on an export recording what it was built from.
 pub(super) type BuiltMask = crate::mask_memo::Built;
@@ -451,12 +452,19 @@ fn composite_over_backdrop(buf: &mut Pixmap, backdrop: Option<tiny_skia::Color>)
     let Some(colour) = backdrop else { return };
     let base = colour.premultiply().to_color_u8();
     let base = [base.red(), base.green(), base.blue(), base.alpha()];
-    for px in exact_over::pixels_mut(buf) {
-        *px = match px[3] {
-            0 => base,
-            u8::MAX => *px,
-            _ => exact_over::over(base, exact_over::unit(*px)),
-        };
+    for block in exact_over::pixels_mut(buf).chunks_mut(RUN) {
+        // A mask group seldom reaches most of the page.
+        if block.iter().fold(0, |any, px| any | px[3]) == 0 {
+            block.fill(base);
+            continue;
+        }
+        for px in block {
+            *px = match px[3] {
+                0 => base,
+                u8::MAX => *px,
+                _ => exact_over::over(base, exact_over::unit(*px)),
+            };
+        }
     }
 }
 
@@ -468,29 +476,41 @@ fn mask_from_buffer(buf: &Pixmap, luminosity: bool, table: Option<&[u8; 256]>) -
     // A mask is mostly runs of one colour, so the previous pixel's answer is
     // kept; the first pixel is always computed.
     let mut last = None;
-    for (out, px) in data.iter_mut().zip(buf.pixels()) {
-        if let Some((seen, value)) = last
-            && seen == *px
+    for (at, out) in data.chunks_mut(RUN).enumerate() {
+        let span = at * RUN..at * RUN + out.len();
+        if let (Some((seen, value)), Some(px)) = (last, flat(buf, &span))
+            && seen == px
         {
-            *out = value;
+            out.fill(value);
             continue;
         }
-        let a = f32::from(px.alpha()) / 255.0;
-        let v = if !luminosity {
-            a
-        } else if a <= 0.0 {
-            0.0
-        } else {
-            let c = |v: u8| f32::from(v) / 255.0 / a;
-            0.30_f32.fused(
-                c(px.red()),
-                0.59_f32.fused(c(px.green()), 0.11 * c(px.blue())),
-            )
+        let Some(pixels) = buf.pixels().get(span) else {
+            continue;
         };
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped first.
-        let q = (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-        *out = table.map_or(q, |t| t.get(usize::from(q)).copied().unwrap_or(q));
-        last = Some((*px, *out));
+        for (out, px) in out.iter_mut().zip(pixels) {
+            if let Some((seen, value)) = last
+                && seen == *px
+            {
+                *out = value;
+                continue;
+            }
+            let a = f32::from(px.alpha()) / 255.0;
+            let v = if !luminosity {
+                a
+            } else if a <= 0.0 {
+                0.0
+            } else {
+                let c = |v: u8| f32::from(v) / 255.0 / a;
+                0.30_f32.fused(
+                    c(px.red()),
+                    0.59_f32.fused(c(px.green()), 0.11 * c(px.blue())),
+                )
+            };
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped first.
+            let q = (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            *out = table.map_or(q, |t| t.get(usize::from(q)).copied().unwrap_or(q));
+            last = Some((*px, *out));
+        }
     }
     Some(mask)
 }

@@ -6,7 +6,7 @@ use tiny_skia::{Color, PixmapPaint, Transform};
 
 /// Runs of one colour, then every alpha against a spread of colours.
 fn group_buffer() -> Pixmap {
-    let mut buf = Pixmap::new(256, 64).unwrap();
+    let mut buf = Pixmap::new(259, 63).unwrap();
     for (i, px) in exact_over::pixels_mut(&mut buf).iter_mut().enumerate() {
         let (a, y) = ((i % 256) as u8, i / 256);
         let a = if y < 8 { (i / 90 * 51) as u8 } else { a };

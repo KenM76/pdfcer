@@ -5040,8 +5040,7 @@ impl<'a> Interpreter<'a> {
                         let combined = match self.gs.current.clip.as_deref() {
                             Some(old) => {
                                 let mut m = mask;
-                                let old_data = old.data().to_vec();
-                                for (n, o) in m.data_mut().iter_mut().zip(old_data.iter()) {
+                                for (n, o) in m.data_mut().iter_mut().zip(old.data()) {
                                     *n = ((u16::from(*n) * u16::from(*o)) / 255) as u8;
                                 }
                                 m
