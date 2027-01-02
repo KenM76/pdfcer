@@ -68,6 +68,7 @@ pub(super) struct SrgbMemo {
 }
 
 impl SrgbMemo {
+    /// An empty memo for `intent`, which every later lookup converts under.
     pub(super) fn new(intent: CmykIntent) -> Self {
         // Every slot starts as a true entry (no ink), so none needs a flag.
         let none = ([0; 4], cmyk_to_srgb_with(intent, 0.0, 0.0, 0.0, 0.0));

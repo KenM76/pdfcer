@@ -354,7 +354,6 @@ impl<'a> Sampler<'a> {
         }
     }
 
-    #[allow(clippy::indexing_slicing)] // constant-length arrays, `k` below their length
     fn smooth(&self, out: &mut [Px], run: std::ops::Range<usize>, weight: Weight) {
         let [(_, top), (_, bottom)] = &self.rows;
         let columns = self.columns.get(run).unwrap_or_default();
@@ -373,8 +372,9 @@ impl<'a> Sampler<'a> {
             let (wx0, wx1) = (1.0 - t.share, t.share);
             let w = [wx0 * wy0, wx1 * wy0, wx0 * wy1, wx1 * wy1];
             let mut s = [0.0_f32; 4];
-            for (k, s) in s.iter_mut().enumerate() {
-                *s = w[3] * e[k] + (w[2] * c[k] + (w[1] * b[k] + w[0] * a[k]));
+            let corners = a.iter().zip(b).zip(c).zip(e);
+            for (s, (((a, b), c), e)) in s.iter_mut().zip(corners) {
+                *s = w[3] * e + (w[2] * c + (w[1] * b + w[0] * a));
             }
             *d = if plain {
                 over(*d, s)
