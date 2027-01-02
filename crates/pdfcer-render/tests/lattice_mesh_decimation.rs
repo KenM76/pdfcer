@@ -4,6 +4,7 @@
 
 use pdfcer_model::document::Document;
 use pdfcer_model::page_tree;
+use pdfcer_render::{RenderLimits, RenderOptions, RenderedPage};
 
 const K: u32 = 1500;
 const M: u32 = 1000;
@@ -68,13 +69,22 @@ fn pdf(mesh: &[u8]) -> Vec<u8> {
     out
 }
 
-#[test]
-fn a_lattice_past_the_vertex_ceiling_is_drawn_whole_and_noted() {
-    // 1 500 000 vertices, past the 1 000 000 ceiling: cut off, only the
-    // first two thirds of the rows would paint.
+/// The lattice rendered at scale 1 under `limits`.
+fn render(limits: RenderLimits) -> RenderedPage {
+    render_with(RenderOptions::default().with_render_limits(limits))
+}
+
+fn render_with(options: RenderOptions) -> RenderedPage {
     let doc = Document::from_bytes(pdf(&lattice())).expect("synthetic file parses");
     let pages = page_tree::pages(&doc).expect("page tree");
-    let p = pdfcer_render::render_page(&doc, &pages[0], 1.0).expect("renders");
+    pdfcer_render::render_page_with(&doc, &pages[0], 1.0, &options).expect("renders")
+}
+
+#[test]
+fn a_lattice_past_the_vertex_ceiling_is_drawn_whole_and_noted() {
+    // 1 500 000 vertices, past a 1 000 000 ceiling: cut off, only the
+    // first two thirds of the rows would paint.
+    let p = render(RenderLimits::default().with_max_mesh_records(Some(1_000_000)));
     let grey = |y: u32| p.pixmap.pixel(50, 100 - y).expect("on the page").red();
     assert!(grey(10) > 205, "the first rows paint light: {}", grey(10));
     assert!(
@@ -93,4 +103,37 @@ fn a_lattice_past_the_vertex_ceiling_is_drawn_whole_and_noted() {
         "the coarsening is disclosed: {notes:?}"
     );
     assert_eq!(p.diagnostics.shading.mesh_truncated, 0, "{notes:?}");
+}
+
+#[test]
+fn a_lattice_within_the_memory_share_draws_whole_under_the_defaults() {
+    let p = render(RenderLimits::default());
+    let notes = &p.diagnostics.shading.notes;
+    assert!(
+        !notes
+            .iter()
+            .any(|n| n.contains("vertex ceiling") || n.contains("memory budget")),
+        "1 500 000 vertices fit: {notes:?}"
+    );
+    assert!(p.diagnostics.all_limits_reached().is_empty(), "{notes:?}");
+    let grey = |y: u32| p.pixmap.pixel(50, 100 - y).expect("on the page").red();
+    assert!(grey(95) < 30, "the last rows paint: {}", grey(95));
+}
+
+#[test]
+fn a_lattice_past_its_memory_share_is_thinned_and_noted_without_a_limit() {
+    let mut options = RenderOptions::default();
+    options.decode_limits = pdfcer_image_codec::peak::DecodeLimits::new(64 << 20);
+    let p = render_with(options);
+    let notes = &p.diagnostics.shading.notes;
+    assert!(
+        notes.iter().any(|n| n.contains("past the vertex ceiling")),
+        "a quarter of 64 MiB holds fewer than 1 500 000 vertices: {notes:?}"
+    );
+    assert!(
+        p.diagnostics.all_limits_reached().is_empty(),
+        "no limit bound: {notes:?}"
+    );
+    let grey = |y: u32| p.pixmap.pixel(50, 100 - y).expect("on the page").red();
+    assert!(grey(95) < 30, "the whole lattice is drawn: {}", grey(95));
 }

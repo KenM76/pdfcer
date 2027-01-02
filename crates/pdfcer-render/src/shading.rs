@@ -1121,6 +1121,7 @@ impl Shading {
                         patch_padding,
                         intent,
                         limits: policy.limits,
+                        memory_budget: policy.decode_limits.memory_budget,
                     };
                     crate::mesh::parse(&input, color_diag)
                 }

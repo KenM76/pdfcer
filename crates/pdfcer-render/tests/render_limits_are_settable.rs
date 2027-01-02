@@ -80,7 +80,7 @@ fn the_limits_type_is_built_changed_and_read_from_outside() {
     assert!(d.is_default() && !d.is_off());
     assert_eq!(d.max_ps_steps, Some(1_000_000));
     assert_eq!(d.max_function_work, Some(1 << 29));
-    assert_eq!(d.max_mesh_records, Some(1_000_000));
+    assert_eq!(d.max_mesh_records, None);
     assert_eq!(d.max_mesh_triangles, Some(4_000_000));
     assert_eq!(d.max_nested_paints, None);
     assert_eq!(d.max_nested_work, Some(1 << 30));

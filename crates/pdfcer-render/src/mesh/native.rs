@@ -18,7 +18,7 @@
 //!
 //! [`RAMP_SAMPLES`]: crate::shading::RAMP_SAMPLES
 
-use super::{MAX_SPOTS, Params, Shade, ShadeContext, Triangle};
+use super::{MAX_SPOTS, Params, Shade, ShadeContext, TriangleList};
 use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::gstate::Rgb;
 
@@ -38,6 +38,8 @@ pub(super) struct Vtx {
     native: [f32; MAX_NATIVE],
     /// Components in `native`; 0 when the vertex-converted route applies.
     n: u8,
+    /// Its index in the [`TriangleList`] once stored.
+    pub(super) id: Option<u32>,
 }
 
 /// Whether `space` interpolates before conversion (module docs).
@@ -53,22 +55,40 @@ fn in_space(space: &ColorSpace) -> bool {
     )
 }
 
+/// Whether a mesh read under `p` in `cx`'s space splits its triangles, so
+/// its vertices carry their authored components.
+pub(super) fn splits(p: &Params, cx: ShadeContext<'_>) -> bool {
+    !p.parametric && p.ncomp <= MAX_NATIVE && in_space(cx.space)
+}
+
 impl Vtx {
     /// `shade`, read from `comps`, carrying `comps` when they interpolate
     /// in `cx`'s space.
     pub(super) fn new(shade: Shade, comps: &[f32], p: &Params, cx: ShadeContext<'_>) -> Self {
+        let keep = splits(p, cx) && comps.len() <= MAX_NATIVE;
+        Self::stored(shade, if keep { comps } else { &[] }, None)
+    }
+
+    /// `shade` carrying `comps` (at most [`MAX_NATIVE`] are kept), stored
+    /// as `id`.
+    pub(super) fn stored(shade: Shade, comps: &[f32], id: Option<u32>) -> Self {
         let mut native = [0.0; MAX_NATIVE];
-        let keep = !p.parametric && comps.len() <= MAX_NATIVE && in_space(cx.space);
-        if keep {
-            for (slot, c) in native.iter_mut().zip(comps) {
-                *slot = *c;
-            }
+        let mut n = 0u8;
+        for (slot, c) in native.iter_mut().zip(comps) {
+            *slot = *c;
+            n += 1;
         }
         Self {
             shade,
             native,
-            n: if keep { comps.len() as u8 } else { 0 },
+            n,
+            id,
         }
+    }
+
+    /// The authored components it carries.
+    pub(super) fn components(&self) -> &[f32] {
+        self.native.get(..usize::from(self.n)).unwrap_or(&[])
     }
 }
 
@@ -76,43 +96,61 @@ impl Vtx {
 pub(super) type Vertex = ([f32; 2], Vtx);
 
 /// Push the triangle `v` onto `tris`, split where its space requires
-/// (module docs), stopping at `p`'s triangle cap.
+/// (module docs), stopping at `p`'s triangle cap. A vertex not yet stored
+/// is stored; `false` when `tris` can store no more vertices.
 pub(super) fn push(
-    tris: &mut Vec<Triangle>,
+    tris: &mut TriangleList,
     v: [Vertex; 3],
     p: &Params,
     cx: ShadeContext<'_>,
     diag: &mut ColorDiagnostics,
-) {
-    split(tris, v, MAX_DEPTH, p, cx, diag);
+) -> bool {
+    split(tris, v, MAX_DEPTH, p, cx, diag)
+}
+
+/// `v`'s index in `tris`, storing it first if it is not there yet.
+pub(super) fn store(tris: &mut TriangleList, v: &mut Vertex) -> Option<u32> {
+    if v.1.id.is_none() {
+        v.1.id = tris.push_vertex(v.0, v.1.shade);
+    }
+    v.1.id
 }
 
 fn split(
-    tris: &mut Vec<Triangle>,
-    [a, b, c]: [Vertex; 3],
+    tris: &mut TriangleList,
+    [mut a, mut b, mut c]: [Vertex; 3],
     depth: u32,
     p: &Params,
     cx: ShadeContext<'_>,
     diag: &mut ColorDiagnostics,
-) {
-    let whole = Triangle {
-        xy: [a.0, b.0, c.0],
-        shade: [a.1.shade, b.1.shade, c.1.shade],
+) -> bool {
+    let whole = |tris: &mut TriangleList, a: &mut Vertex, b: &mut Vertex, c: &mut Vertex| {
+        let (Some(ia), Some(ib), Some(ic)) = (store(tris, a), store(tris, b), store(tris, c))
+        else {
+            return false;
+        };
+        tris.push_indexed([ia, ib, ic]);
+        true
     };
     if depth == 0 || a.1.n == 0 || tris.len() + 3 >= p.limits.mesh_triangles() {
-        tris.push(whole);
-        return;
+        return whole(tris, &mut a, &mut b, &mut c);
     }
-    let ab = midpoint(a, b, cx, diag);
-    let bc = midpoint(b, c, cx, diag);
-    let ca = midpoint(c, a, cx, diag);
-    if off_line(a, b, ab) || off_line(b, c, bc) || off_line(c, a, ca) {
-        for piece in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]] {
-            split(tris, piece, depth - 1, p, cx, diag);
+    let mut ab = midpoint(a, b, cx, diag);
+    let mut bc = midpoint(b, c, cx, diag);
+    let mut ca = midpoint(c, a, cx, diag);
+    if !(off_line(a, b, ab) || off_line(b, c, bc) || off_line(c, a, ca)) {
+        return whole(tris, &mut a, &mut b, &mut c);
+    }
+    // Each corner is a corner of a piece, so storing them all now shares
+    // them between the pieces without storing one that is never drawn.
+    for v in [&mut a, &mut b, &mut c, &mut ab, &mut bc, &mut ca] {
+        if store(tris, v).is_none() {
+            return false;
         }
-    } else {
-        tris.push(whole);
     }
+    [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]
+        .into_iter()
+        .all(|piece| split(tris, piece, depth - 1, p, cx, diag))
 }
 
 /// The vertex halfway from `a` to `b`, interpolated in the space and
@@ -126,7 +164,15 @@ fn midpoint(a: Vertex, b: Vertex, cx: ShadeContext<'_>, diag: &mut ColorDiagnost
     let n = a.1.n.min(b.1.n);
     let comps = native.get(..usize::from(n)).unwrap_or(&[]);
     let shade = shade_of(comps, cx, diag);
-    (xy, Vtx { shade, native, n })
+    (
+        xy,
+        Vtx {
+            shade,
+            native,
+            n,
+            id: None,
+        },
+    )
 }
 
 /// Whether `m`'s converted colour strays from the blend of `a`'s and `b`'s.

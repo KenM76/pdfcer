@@ -54,7 +54,6 @@ file pdfcer-render/src/gstate.rs | 817
 file pdfcer-render/src/image.rs | 3518
 file pdfcer-render/src/interpret.rs | 10079
 file pdfcer-render/src/mask.rs | 1124
-file pdfcer-render/src/mesh.rs | 2222
 file pdfcer-render/src/overprint.rs | 1535
 file pdfcer-render/src/profile.rs | 872
 file pdfcer-render/src/shading.rs | 2347
@@ -334,8 +333,6 @@ fn pdfcer-render/src/interpret.rs::shading_operator_metered | 538
 fn pdfcer-render/src/interpret.rs::show_string | 107
 fn pdfcer-render/src/interpret.rs::stroke_params | 99
 fn pdfcer-render/src/interpret.rs::trace_paths | 93
-fn pdfcer-render/src/mesh.rs::parse_patches | 138
-fn pdfcer-render/src/mesh.rs::parse_type4 | 81
 fn pdfcer-render/src/overprint.rs::classify | 125
 fn pdfcer-render/src/overprint.rs::compatible_overprint_cmyk | 98
 fn pdfcer-render/src/shading.rs::load | 274

@@ -85,6 +85,7 @@ mod markup_without_ap;
 mod mesh_ink;
 mod mesh_rewrite;
 mod mesh_shadings;
+mod mesh_shadings_paint_as_before;
 mod named_icon_without_ap;
 mod need_appearances_and_field_highlight;
 mod nested_form_fan_out;

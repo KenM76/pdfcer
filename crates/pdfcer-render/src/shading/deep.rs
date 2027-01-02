@@ -135,6 +135,7 @@ fn shifted_mesh(
         patch_padding: src.policy.mesh_patch_padding,
         intent: src.policy.cmyk_intent,
         limits: src.policy.limits,
+        memory_budget: src.policy.decode_limits.memory_budget,
     };
     let shift = crate::mesh::CoordShift {
         ranges: [[x0, x1], [y0, y1]],

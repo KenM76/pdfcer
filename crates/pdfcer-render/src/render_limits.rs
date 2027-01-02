@@ -47,12 +47,15 @@ pub struct RenderLimits {
     /// operators evaluated. Time; past it the shading is sampled coarser.
     /// Default 2^29.
     pub max_function_work: Option<u64>,
-    /// Vertex records one mesh shading (types 4 to 7) may hold. Memory;
-    /// past it a type 4 mesh is cut short and a lattice is thinned.
-    /// Default 1,000,000.
+    /// Records one type 5, 6 or 7 mesh shading may hold: lattice vertices
+    /// or patches. Memory; past it a patch mesh is cut short and a lattice
+    /// is thinned. Default unlimited: a mesh always stores at most what
+    /// fits in a quarter of the memory budget, which is disclosed the same
+    /// way when it binds.
     pub max_mesh_records: Option<u64>,
-    /// Triangles one mesh shading may be divided into. Memory; past it a
-    /// patch mesh is subdivided coarser. Default 4,000,000.
+    /// Triangles one mesh shading may be divided into. Time; past it a
+    /// type 4 mesh is cut short, a lattice is thinned and a patch mesh is
+    /// subdivided coarser. Default 4,000,000.
     pub max_mesh_triangles: Option<u64>,
     /// Content streams nested two or more forms deep that one page may
     /// run, counted. Default unlimited: [`Self::max_nested_work`] bounds the
@@ -87,7 +90,7 @@ impl Default for RenderLimits {
         Self {
             max_ps_steps: Some(pdfcer_function::function::MAX_PS_STEPS as u64),
             max_function_work: Some(crate::shading::function_based::MAX_FUNCTION_WORK),
-            max_mesh_records: Some(crate::mesh::MAX_RECORDS as u64),
+            max_mesh_records: None,
             max_mesh_triangles: Some(crate::mesh::MAX_TRIANGLES as u64),
             max_nested_paints: None,
             max_page_content: Some(crate::page_budget::MAX_PAGE_CONTENT as u64),

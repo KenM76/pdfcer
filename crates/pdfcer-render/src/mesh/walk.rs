@@ -36,26 +36,17 @@ pub(crate) enum Step {
 /// `meter` as the scan would.
 pub(crate) fn setup(
     dev: [[f32; 2]; 3],
-    (ox, oy): (i32, i32),
-    (w, h): (i32, i32),
+    origin: (i32, i32),
+    dims: (i32, i32),
     meter: MeshMeter<'_>,
 ) -> Step {
-    let skip = |m: MeshMeter<'_>| {
-        if m.charge(MESH_TRIANGLE_COST) {
-            Step::Skip
-        } else {
-            Step::Stop
-        }
+    let Some((area, span)) = bounds(dev, origin, dims) else {
+        return skip(meter);
     };
+    if !meter.charge(MESH_TRIANGLE_COST + reach(span)) {
+        return Step::Stop;
+    }
     let [[x0, y0], [x1, y1], [x2, y2]] = dev;
-    if !dev.iter().flatten().all(|v| v.is_finite()) {
-        return skip(meter);
-    }
-    // Twice the signed area; zero covers no pixel centre (MSH-N5).
-    let area = (x1 - x0).mul_add(y2 - y0, -((x2 - x0) * (y1 - y0)));
-    if area.abs() < f32::EPSILON {
-        return skip(meter);
-    }
     // A normalised barycentric weight is a normalised distance, so "up to
     // `margin` pixels outside edge `i`" is `w_i >= -margin * |edge_i| /
     // |area|`, per edge because a sliver's heights differ by magnitudes.
@@ -66,6 +57,57 @@ pub(crate) fn setup(
         -scale * len(x0, y0, x2, y2),
         -scale * len(x0, y0, x1, y1),
     ];
+    Step::Fill(Setup {
+        dev,
+        inv_area: 1.0 / area,
+        margin,
+        span,
+    })
+}
+
+/// What [`setup`] charges `meter` for `dev`, without building the scan:
+/// `false` where `setup` would return [`Step::Stop`].
+pub(crate) fn charge(
+    dev: [[f32; 2]; 3],
+    origin: (i32, i32),
+    dims: (i32, i32),
+    meter: MeshMeter<'_>,
+) -> bool {
+    match bounds(dev, origin, dims) {
+        None => !matches!(skip(meter), Step::Stop),
+        Some((_, span)) => meter.charge(MESH_TRIANGLE_COST + reach(span)),
+    }
+}
+
+fn skip(meter: MeshMeter<'_>) -> Step {
+    if meter.charge(MESH_TRIANGLE_COST) {
+        Step::Skip
+    } else {
+        Step::Stop
+    }
+}
+
+#[allow(clippy::cast_sign_loss)] // both sides positive
+const fn reach(span: (i32, i32, i32, i32)) -> u64 {
+    ((span.1 - span.0) as u64) * ((span.3 - span.2) as u64)
+}
+
+/// Twice `dev`'s signed area and its scratch pixels, or `None` where it
+/// can paint nothing: a non-finite vertex, zero area (MSH-N5: it covers no
+/// pixel centre), or bounds wholly off the scratch.
+fn bounds(
+    dev: [[f32; 2]; 3],
+    (ox, oy): (i32, i32),
+    (w, h): (i32, i32),
+) -> Option<(f32, (i32, i32, i32, i32))> {
+    let [[x0, y0], [x1, y1], [x2, y2]] = dev;
+    if !dev.iter().flatten().all(|v| v.is_finite()) {
+        return None;
+    }
+    let area = (x1 - x0).mul_add(y2 - y0, -((x2 - x0) * (y1 - y0)));
+    if area.abs() < f32::EPSILON {
+        return None;
+    }
     #[allow(clippy::cast_possible_truncation)] // device pixels
     let (min_x, max_x, min_y, max_y) = (
         x0.min(x1).min(x2).floor() as i32,
@@ -81,20 +123,7 @@ pub(crate) fn setup(
         min_y.saturating_sub(oy).max(0),
         max_y.saturating_sub(oy).saturating_add(1).min(h),
     );
-    if span.0 >= span.1 || span.2 >= span.3 {
-        return skip(meter);
-    }
-    #[allow(clippy::cast_sign_loss)] // both sides positive
-    let reach = ((span.1 - span.0) as u64) * ((span.3 - span.2) as u64);
-    if !meter.charge(MESH_TRIANGLE_COST + reach) {
-        return Step::Stop;
-    }
-    Step::Fill(Setup {
-        dev,
-        inv_area: 1.0 / area,
-        margin,
-        span,
-    })
+    (span.0 < span.1 && span.2 < span.3).then_some((area, span))
 }
 
 /// `mesh`'s device triangles under `to_device` in painting order, each

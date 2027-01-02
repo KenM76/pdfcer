@@ -203,16 +203,20 @@ mod tests {
     fn mesh(shade: [Shade; 3]) -> Mesh {
         Mesh {
             shading_type: 4,
-            data: MeshData::Triangles(vec![Triangle {
-                xy: [[0.0, 0.0], [255.0, 0.0], [0.0, 255.0]],
-                shade,
-            }]),
+            data: MeshData::Triangles(
+                vec![Triangle {
+                    xy: [[0.0, 0.0], [255.0, 0.0], [0.0, 255.0]],
+                    shade,
+                }]
+                .into(),
+            ),
             records: 3,
             truncated: false,
             rows_inferred: None,
             decimated: None,
             colorants: MeshColorants::None,
             limits: crate::RenderLimits::default(),
+            record_cap: None,
         }
     }
 

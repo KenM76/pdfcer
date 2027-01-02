@@ -116,22 +116,26 @@ fn divisor(
     if left == 0 || window(region, dst).is_none() {
         return 1;
     }
-    let cost = |k: i32| -> Option<u64> {
+    // A cost is only compared against a room, so counting stops past it.
+    let cost = |k: i32, room: u64| -> Option<u64> {
         let (ox, oy, w, h) = window(shrink(region, k), (up(dst.0, k), up(dst.1, k)))?;
         #[allow(clippy::cast_precision_loss)] // at most MAX_DIVISOR
         let down = to_device.post_scale(1.0 / k as f32, 1.0 / k as f32);
         let dry = PageBudget::default();
         let count = MeshMeter::new(&dry, u64::MAX);
         for tri in tris {
-            walk::setup(tri.xy.map(|p| map(down, p)), (ox, oy), (w, h), count);
+            let dev = tri.xy.map(|p| map(down, p));
+            if !walk::charge(dev, (ox, oy), (w, h), count) || dry.coverage_spent() > room {
+                break;
+            }
         }
         Some(dry.coverage_spent())
     };
-    if cost(1).is_none_or(|c| c <= left) {
+    if cost(1, left).is_none_or(|c| c <= left) {
         return 1;
     }
     let divisors = || (1..=MAX_DIVISOR.ilog2()).map(|e| 1 << e);
-    let fits = |room: u64| divisors().find(|&k| cost(k).is_some_and(|c| c <= room));
+    let fits = |room: u64| divisors().find(|&k| cost(k, room).is_some_and(|c| c <= room));
     fits(left / REDUCED_SHARE)
         .or_else(|| fits(left))
         .unwrap_or(1)

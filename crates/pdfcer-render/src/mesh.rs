@@ -112,7 +112,7 @@
 //! * **No anti-aliasing of the mesh outline.** `/AntiAlias` is a hint
 //!   (Table 78) and defaults to false; pixel centres decide coverage.
 //!   Interior edges between adjacent triangles are seamless regardless
-//!   (see [`fill_triangle`]); it is only the *outer* silhouette that is
+//!   (see `paint::fill_triangle`); it is only the *outer* silhouette that is
 //!   hard-edged. **Still true.**
 //!
 //! What still bridges, so this list stays honest: a mesh whose colour
@@ -165,33 +165,37 @@
 use pdfcer_function::mesh_shading::MeshPatchPadding;
 
 use crate::color::{ColorDiagnostics, ColorSpace};
-use crate::gstate::Rgb;
 use crate::limits_reached::Limit;
-use crate::page_budget::MeshMeter;
-use crate::shading::ColorRamp;
 pub(crate) use bits::CoordShift;
 use bits::{BitReader, decode_field, decode_shifted};
+#[cfg(feature = "gpu")]
+pub(crate) use paint::bary;
+use paint::{Scratch, rasterise};
+pub(crate) use paint::{map, paint, paint_cmyk};
+use params::{Params, ShadeContext, params_for};
+pub use patch::Patch;
+use patch::parse_patches;
+pub(crate) use patch::subdivision_for;
+use shade::MAX_SPOTS;
+pub use shade::Shade;
+pub use triangles::{Iter as TriangleIter, Triangle, TriangleList};
+use type4::parse_type4;
 
 mod bits;
 mod lattice;
 mod native;
+mod paint;
+mod params;
+mod patch;
 pub(crate) mod reduced;
+mod shade;
+mod triangles;
+mod type4;
 pub(crate) mod walk;
-
-/// Ceiling on records (vertices or patches) decoded from one mesh stream.
-///
-/// `ARCHITECTURE.md` §10: a decoder driven by untrusted input gets an
-/// output-size ceiling, not just an input one. A 4 GB stream of two-bit
-/// coordinates is a legal PDF; the geometry it expands to is not bounded by
-/// the file's own size in any useful way.
-///
-/// Chosen well above anything observed: the largest mesh in this project's
-/// corpora is ~1 800 patches, and the suite's type 7 pair are 578 and 1 792.
-pub(crate) const MAX_RECORDS: usize = 1_000_000;
 
 /// Ceiling on triangles emitted for one mesh at one paint.
 ///
-/// Separate from [`MAX_RECORDS`] because subdivision multiplies: a modest
+/// Separate from the record cap because subdivision multiplies: a modest
 /// patch count at a high zoom is where the product runs away, and the
 /// record ceiling cannot see the zoom.
 pub(crate) const MAX_TRIANGLES: usize = 4_000_000;
@@ -254,252 +258,12 @@ pub(crate) const MAX_TRIANGLES: usize = 4_000_000;
 /// true edge already passes within a third of a pixel of a sample centre.
 const CRACK_MARGIN_PX: f32 = 0.35;
 
-/// Ceiling on the per-patch subdivision, in cells per side.
-///
-/// 64 cells per side is 8 192 triangles for one patch — past the point
-/// where a further doubling can move an 8-bit pixel for any patch small
-/// enough to be on screen.
-const MAX_SUBDIVISION: u32 = 64;
-
-/// Colour carried at one mesh vertex or patch corner.
-///
-/// # Why this is an enum rather than always-`Rgb`
-///
-/// `MSH14`, clause 3, and it is a **correctness** distinction rather than a
-/// storage one. With a `/Function` present the file gives one parametric
-/// `t` per vertex, and the standard says interpolation happens **in `t`**:
-///
-/// > "All linear interpolation within the triangle mesh shall be done using
-/// > the `t` values. After interpolation, the results shall be passed to the
-/// > function(s)…"
-///
-/// So the correct answer is `f(lerp(t₀, t₁))` and the wrong one is
-/// `lerp(f(t₀), f(t₁))`. For a non-linear `/Function` — which is the whole
-/// reason the entry exists — those differ visibly. Resolving `t` to a
-/// colour at parse time would silently commit to the wrong one, and the
-/// mistake would look like a slightly-off gradient rather than like a bug.
-///
-/// A mesh is uniformly one variant or the other; the parser never mixes
-/// them. [`lerp`](Shade::lerp) still handles a mismatch rather than
-/// panicking, by returning the first operand — a defensive branch that
-/// should be unreachable, not a semantic.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Shade {
-    /// `n` colour components, already through the shading's `/ColorSpace`
-    /// and into sRGB, with **no colorants to keep** — the mesh had no
-    /// `/Function` and its colour space is additive.
-    Rgb(Rgb),
-    /// The same, but the space **was** subtractive, so the authored ink is
-    /// carried alongside the converted value.
-    ///
-    /// # Why both, rather than the ink alone
-    ///
-    /// The two are needed at different times and neither can be recovered
-    /// from the other. `rgb` is what an additive page composites with, and
-    /// deriving it from `cmyk` at paint time would run the conversion once
-    /// per **pixel** instead of once per **vertex**. `cmyk` is what an ink
-    /// page composites with, and deriving it from `rgb` is the exact round
-    /// trip this variant exists to avoid — `CMYK → sRGB` is many-to-one, so
-    /// the ink that comes back is not the ink that left.
-    ///
-    /// Carrying both also makes the sRGB path **byte-identical** to what it
-    /// was before this variant existed, which is the property that let this
-    /// ship without re-blessing every mesh test.
-    ///
-    /// # Interpolation happens in BOTH, independently
-    ///
-    /// [`lerp`](Shade::lerp) moves `rgb` and `cmyk` separately and linearly,
-    /// so a triangle's interior is *not* the conversion of the interpolated
-    /// ink, nor the interpolation of converted values — each space is
-    /// interpolated in itself. That is deliberate: §8.7.4.5.5 interpolates
-    /// *colour*, and a mesh's colour is stated in its own `/ColorSpace`, so
-    /// the ink path interpolating ink is the faithful reading. The sRGB
-    /// path keeps interpolating sRGB because that is what it already did
-    /// and because changing it would alter every additive mesh render for
-    /// no defect.
-    ///
-    /// A consequence worth stating rather than discovering: on a mesh whose
-    /// conversion is non-linear, the two paths differ in the interior even
-    /// though they agree at every vertex. Both are defensible; the spec
-    /// picks neither.
-    Ink {
-        /// The converted value, for an additive destination.
-        rgb: Rgb,
-        /// The authored colorants, for a subtractive one.
-        cmyk: [f32; 4],
-    },
-    /// [`Shade::Ink`] in a `Separation`/`DeviceN` space that names a spot
-    /// colorant, carrying the **authored** half too (`Pass 393.0`): the
-    /// process tints the operands named and one tint per spot, in the order
-    /// of the shading's spot colorants. `cmyk` stays the flattened tint
-    /// transform output, for a page that cannot plate the spots; `process`
-    /// and `spots` are used only when every spot has a plane, so a spot
-    /// never lands twice. Interpolated linearly like the other fields.
-    Spot {
-        /// The converted value, for an additive destination.
-        rgb: Rgb,
-        /// The flattened colorants (spots folded into process).
-        cmyk: [f32; 4],
-        /// The authored process tints; `0.0` where the space names none.
-        process: [f32; 4],
-        /// The authored spot tints; slots past the space's count are `0.0`.
-        spots: [f32; MAX_SPOTS],
-    },
-    /// The parametric `t` of `MSH14`, still unevaluated. Resolved through
-    /// [`ColorRamp::at`] — or [`ColorRamp::at_cmyk`] — **after**
-    /// interpolation.
-    Parametric(f32),
-}
-
-/// The spot-plane ceiling, local for [`Shade::Spot`]'s field type.
-const MAX_SPOTS: usize = crate::compositor::MAX_SPOTS;
-
-/// Componentwise `a + f(b - a)`.
-fn lerp_n<const N: usize>(a: [f32; N], b: [f32; N], f: f32) -> [f32; N] {
-    let mut out = a;
-    for (o, b) in out.iter_mut().zip(b) {
-        *o = f.mul_add(b - *o, *o);
-    }
-    out
-}
-
-/// Componentwise barycentric blend of three arrays.
-fn bary_n<const N: usize>(w: [f32; 3], a: [f32; N], b: [f32; N], c: [f32; N]) -> [f32; N] {
-    let mut out = a;
-    for ((o, b), c) in out.iter_mut().zip(b).zip(c) {
-        *o = w[0].mul_add(*o, w[1].mul_add(b, w[2] * c));
-    }
-    out
-}
-
-impl Shade {
-    /// Interpolate between two shades, `f` running 0 → `self`, 1 → `other`.
-    #[must_use]
-    pub(crate) fn lerp(self, other: Self, f: f32) -> Self {
-        match (self, other) {
-            (Self::Rgb(a), Self::Rgb(b)) => Self::Rgb(Rgb {
-                r: f.mul_add(b.r - a.r, a.r),
-                g: f.mul_add(b.g - a.g, a.g),
-                b: f.mul_add(b.b - a.b, a.b),
-            }),
-            (Self::Ink { rgb: ra, cmyk: ca }, Self::Ink { rgb: rb, cmyk: cb }) => Self::Ink {
-                rgb: Rgb {
-                    r: f.mul_add(rb.r - ra.r, ra.r),
-                    g: f.mul_add(rb.g - ra.g, ra.g),
-                    b: f.mul_add(rb.b - ra.b, ra.b),
-                },
-                cmyk: [
-                    f.mul_add(cb[0] - ca[0], ca[0]),
-                    f.mul_add(cb[1] - ca[1], ca[1]),
-                    f.mul_add(cb[2] - ca[2], ca[2]),
-                    f.mul_add(cb[3] - ca[3], ca[3]),
-                ],
-            },
-            (
-                Self::Spot {
-                    rgb: ra,
-                    cmyk: ca,
-                    process: pa,
-                    spots: sa,
-                },
-                Self::Spot {
-                    rgb: rb,
-                    cmyk: cb,
-                    process: pb,
-                    spots: sb,
-                },
-            ) => Self::Spot {
-                rgb: Rgb {
-                    r: f.mul_add(rb.r - ra.r, ra.r),
-                    g: f.mul_add(rb.g - ra.g, ra.g),
-                    b: f.mul_add(rb.b - ra.b, ra.b),
-                },
-                cmyk: lerp_n(ca, cb, f),
-                process: lerp_n(pa, pb, f),
-                spots: lerp_n(sa, sb, f),
-            },
-            (Self::Parametric(a), Self::Parametric(b)) => Self::Parametric(f.mul_add(b - a, a)),
-            // Unreachable by construction — a mesh is parametric or it is
-            // not, decided once from `/Function`'s presence, and within the
-            // non-parametric branch a mesh's colour space either yields
-            // colorants for every vertex or for none (see
-            // [`MeshColorants`]). Kept total rather than `unreachable!()`
-            // because a panic in a renderer reached from a malformed file is
-            // a worse failure than a wrong pixel, and this branch cannot
-            // produce a wrong pixel without the parser already having
-            // produced a mixed mesh.
-            (a, _) => a,
-        }
-    }
-
-    /// Resolve to sRGB, consulting `ramp` for the parametric form.
-    ///
-    /// Returns `None` where the ramp has a hole (the `/Function` failed at
-    /// that sample) or where a parametric mesh reached paint with no ramp
-    /// at all. Both leave the pixel unpainted, which is the same treatment
-    /// [`crate::shading`] gives a ramp hole in an analytic shading.
-    #[must_use]
-    pub(crate) fn resolve(self, ramp: Option<&ColorRamp>) -> Option<Rgb> {
-        match self {
-            Self::Rgb(c) | Self::Ink { rgb: c, .. } | Self::Spot { rgb: c, .. } => Some(c),
-            Self::Parametric(t) => ramp?.at(t),
-        }
-    }
-
-    /// Resolve to **authored colorants**, the ink twin of [`Self::resolve`].
-    ///
-    /// # `None` here must never be answered by converting
-    ///
-    /// A caller that gets `None` has to paint through [`Self::resolve`] and
-    /// let the sRGB bridge do its work — it must **not** convert the sRGB
-    /// value back to ink and pretend that is the authored value. The whole
-    /// reason this method exists is that the converted value cannot answer
-    /// the question, and a fallback that converts would reintroduce exactly
-    /// the round trip the ink path removes, while making the counter that
-    /// measures the round trip read zero.
-    ///
-    /// This is the same contract [`ColorRamp::at_cmyk`] states, for the same
-    /// reason, and the two are worded alike deliberately.
-    #[must_use]
-    pub(crate) fn resolve_cmyk(self, ramp: Option<&ColorRamp>) -> Option<[f32; 4]> {
-        match self {
-            Self::Ink { cmyk, .. } | Self::Spot { cmyk, .. } => Some(cmyk),
-            Self::Parametric(t) => ramp?.at_cmyk(t),
-            Self::Rgb(_) => None,
-        }
-    }
-
-    /// Resolve to the **authored** process and spot tints, for a paint that
-    /// deposits each spot into its own plane (`Pass 393.0`) — the twin of
-    /// [`ColorRamp::at_authored`]. `None` for a shade with no spot half, or
-    /// at a ramp hole; the no-conversion contract of [`Self::resolve_cmyk`]
-    /// applies.
-    #[must_use]
-    pub(crate) fn resolve_authored(
-        self,
-        ramp: Option<&ColorRamp>,
-    ) -> Option<([f32; 4], [f32; MAX_SPOTS])> {
-        match self {
-            Self::Spot { process, spots, .. } => Some((process, spots)),
-            Self::Parametric(t) => {
-                let (process, tints) = ramp?.at_authored(t)?;
-                let mut spots = [0.0; MAX_SPOTS];
-                for (slot, tint) in spots.iter_mut().zip(tints) {
-                    *slot = *tint;
-                }
-                Some((process, spots))
-            }
-            Self::Rgb(_) | Self::Ink { .. } => None,
-        }
-    }
-}
-
 /// Where a mesh's ink comes from, or that it has none.
 ///
 /// # Why this is a field on [`Mesh`] and not recomputed at paint time
 ///
 /// Deciding it once, at parse, is what makes it **all-or-nothing** — the
-/// same discipline [`ColorRamp`] applies to its own colorant samples, and
+/// same discipline [`ColorRamp`](crate::shading::ColorRamp) applies to its own colorant samples, and
 /// for the same reason: a mesh that yielded ink for some vertices and not
 /// others would composite part of its area natively and part through the
 /// bridge, and the two do not agree, so the boundary would show as a seam
@@ -516,58 +280,10 @@ pub enum MeshColorants {
     /// Every vertex carries authored colorants ([`Shade::Ink`]).
     Vertex,
     /// The mesh is parametric, so its ink — if any — lives in the
-    /// [`ColorRamp`], which is not known at parse time. **A caller must
-    /// still check [`ColorRamp::has_colorants`]**; this variant says only
+    /// [`ColorRamp`](crate::shading::ColorRamp), which is not known at parse time. **A caller must
+    /// still check [`ColorRamp::has_colorants`](crate::shading::ColorRamp::has_colorants)**; this variant says only
     /// that the question is the ramp's to answer.
     Parametric,
-}
-
-/// One triangle of a type 4 or type 5 mesh, in the shading's **target
-/// coordinate space** (`MSH2` — pattern space under a `PatternType 2`
-/// pattern, current user space under `sh`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Triangle {
-    /// The three vertices, in the order the state machine emitted them.
-    ///
-    /// Winding is **not** normalised and must not be: nothing in
-    /// §8.7.4.5.5 gives a triangle a facing, the fill test below is
-    /// orientation-agnostic, and "fixing" the winding would discard the
-    /// stream order that `MSH19`'s relabelling depends on.
-    pub xy: [[f32; 2]; 3],
-    /// Colour at each vertex, positionally matching [`Self::xy`].
-    pub shade: [Shade; 3],
-}
-
-/// One patch of a type 6 or type 7 mesh — **always sixteen control points**.
-///
-/// A type 6 (Coons) patch is stored here after its four internal points
-/// have been derived by `MSH30`'s equations, so that one evaluator serves
-/// both types. See the module docs, trap 1.
-///
-/// # The index convention, which is the easiest thing here to get wrong
-///
-/// `p[i][j]` is the control point in **column `i`, row `j`** — `i` is the
-/// `u` index and `j` is the `v` index (`MSH28`). ISO 32000-1 prints the
-/// array with row `j = 3` on **top**:
-///
-/// ```text
-///     p03 p13 p23 p33          <- v = 1 edge
-///     p02 p12 p22 p32
-///     p01 p11 p21 p31
-///     p00 p10 p20 p30          <- v = 0 edge
-///      ^                ^
-///      u = 0 edge       u = 1 edge
-/// ```
-///
-/// A reader who applies the usual matrix convention (`p[row][col]`)
-/// **transposes the patch**. The surface still renders and is still wrong.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Patch {
-    /// `p[i][j]` as `[x, y]`, `i` = column (`u`), `j` = row (`v`).
-    pub p: [[[f32; 2]; 4]; 4],
-    /// Corner colours in **walk-around** order: `p00`, `p03`, `p33`, `p30`
-    /// — i.e. `(u,v) = (0,0)`, `(0,1)`, `(1,1)`, `(1,0)`. `MSH24`/`MSH29`.
-    pub corner: [Shade; 4],
 }
 
 /// The decoded geometry of one mesh shading.
@@ -575,7 +291,7 @@ pub struct Patch {
 pub enum MeshData {
     /// Types 4 and 5 — a triangle list, already resolved from edge flags
     /// (type 4, `MSH16`–`MSH19`) or from the lattice (type 5, `MSH22`).
-    Triangles(Vec<Triangle>),
+    Triangles(TriangleList),
     /// Types 6 and 7 — patches in stream order, which is also **paint
     /// order**: `MSH33` says a later patch paints over an earlier one.
     Patches(Vec<Patch>),
@@ -603,9 +319,9 @@ pub struct Mesh {
     /// carry and which is therefore **inferred** from the stream length
     /// (`MSH21`). `None` for every other type.
     pub rows_inferred: Option<usize>,
-    /// For type 5 only: `Some(s)` when the lattice had more than
-    /// `MAX_RECORDS` vertices and only every `s`-th row and column, and the
-    /// last of each, were kept, so the whole lattice is drawn coarser.
+    /// For type 5 only: `Some(s)` when the lattice had more vertices than
+    /// its record cap and only every `s`-th row and column, and the last of
+    /// each, were kept, so the whole lattice is drawn coarser.
     pub decimated: Option<usize>,
     /// Whether this mesh's colour can reach a compositor **as ink**, and
     /// where that ink lives. Decided once, at parse — see
@@ -614,17 +330,31 @@ pub struct Mesh {
     /// The limits it was parsed under; a patch mesh is subdivided within
     /// their triangle cap.
     pub(crate) limits: crate::RenderLimits,
+    /// The record count a type 5, 6 or 7 parse was held to; `None` for
+    /// type 4, which is held to the triangle cap.
+    pub(crate) record_cap: Option<RecordCap>,
+}
+
+/// The records a mesh may store, and what set that number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RecordCap {
+    /// Records stored at most.
+    pub(crate) n: usize,
+    /// The limit that set `n`, or for a thinned lattice the one that
+    /// thinned it; `None` when the memory share did.
+    pub(crate) limit: Option<Limit>,
 }
 
 impl Mesh {
-    /// The record cap this parse reached, and its value.
-    fn cap_reached(&self) -> Option<(Limit, usize)> {
-        let (limit, n) = match self.data {
-            MeshData::Triangles(_) if self.shading_type == 4 => {
-                (Limit::MeshTriangles, self.limits.mesh_triangles())
+    /// The record cap this parse reached and its value: the limit that set
+    /// it, or `None` for the memory share.
+    fn cap_reached(&self) -> Option<(Option<Limit>, usize)> {
+        let (limit, n) = match (&self.data, self.record_cap) {
+            (MeshData::Triangles(_), _) if self.shading_type == 4 => {
+                (Some(Limit::MeshTriangles), self.limits.mesh_triangles())
             }
-            MeshData::Patches(_) => (Limit::MeshRecords, self.limits.mesh_records()),
-            MeshData::Triangles(_) => return None,
+            (MeshData::Patches(_), Some(cap)) => (cap.limit, cap.n),
+            (MeshData::Triangles(_) | MeshData::Patches(_), _) => return None,
         };
         (self.records >= n).then_some((limit, n))
     }
@@ -632,11 +362,13 @@ impl Mesh {
     /// The render limits that cut or coarsened this parse.
     pub(crate) fn limits_reached(&self) -> crate::LimitsReached {
         let mut out = crate::LimitsReached::default();
-        if let Some((limit, _)) = self.cap_reached() {
+        if let Some((Some(limit), _)) = self.cap_reached() {
             out.mark(limit);
         }
-        if self.decimated.is_some() {
-            out.mark(Limit::MeshRecords);
+        if self.decimated.is_some()
+            && let Some(limit) = self.record_cap.and_then(|c| c.limit)
+        {
+            out.mark(limit);
         }
         out
     }
@@ -651,11 +383,17 @@ impl Mesh {
         if let Some(rows) = self.rows_inferred {
             out.push(format!("type 5 mesh row count is not in the dictionary and was inferred from the stream length: {rows} row(s)"));
         }
-        if let Some((limit, n)) = self.cap_reached() {
-            let name = limit.name();
-            out.push(format!(
-                "mesh shading reached the {name} limit of {n}; any records after it were not drawn"
-            ));
+        match self.cap_reached() {
+            Some((Some(limit), n)) => {
+                let name = limit.name();
+                out.push(format!(
+                    "mesh shading reached the {name} limit of {n}; any records after it were not drawn"
+                ));
+            }
+            Some((None, n)) => out.push(format!(
+                "mesh shading reached its share of the memory budget at {n} records; any records after it were not drawn"
+            )),
+            None => {}
         }
         if let Some(step) = self.decimated {
             out.push(format!("type 5 mesh lattice is past the vertex ceiling; every {} row and column (and the last) were drawn, so the whole lattice is shown coarser", ordinal(step)));
@@ -686,121 +424,6 @@ fn ordinal(n: usize) -> String {
         _ => "th",
     };
     format!("{n}{suffix}")
-}
-
-/// The stream-format parameters common to all four mesh types.
-///
-/// Built once per shading and validated on the way in, so that no later
-/// code has to ask whether a width is legal.
-#[derive(Debug, Clone)]
-struct Params {
-    /// `BitsPerCoordinate` — `MSH4`.
-    bpco: u32,
-    /// `BitsPerComponent` — `MSH5`. **Note the legal set differs from
-    /// `bpco`**: no 24, no 32.
-    bpcp: u32,
-    /// `BitsPerFlag` — `MSH6`. Absent on type 5 (`MSH7`), where it is
-    /// stored as 0 and never read.
-    bpf: u32,
-    /// `/Decode`, unpacked as `[x, y, c1, … cn]` ranges — `MSH10`.
-    decode: Vec<[f32; 2]>,
-    /// Colour fields per vertex or corner: the colour space's component
-    /// count, or **1** when `/Function` is present (`MSH14` clause 1).
-    ncomp: usize,
-    /// Whether the colour fields are a parametric `t` rather than
-    /// components.
-    parametric: bool,
-    /// How a type 6/7 patch record is padded — `MSH-A1`, the ambiguity.
-    patch_padding: MeshPatchPadding,
-    /// The operator's record and triangle caps.
-    limits: crate::RenderLimits,
-    /// Set for a deep-zoom paint: coordinates decoded in `f64` and stored
-    /// relative to its origin.
-    shift: Option<CoordShift>,
-}
-
-/// Everything a vertex colour converts THROUGH: the shading's space, the
-/// page's bridges for it, and the fixed CMYK→sRGB table (`Pass 243.0`).
-///
-/// One struct rather than three parameters because the three are one
-/// dependency — a bridge built for a different space or intent is a valid
-/// object that answers the wrong question (R237's shape) — and because
-/// threading them separately pushed the per-type parsers past clippy's
-/// argument ceiling, which is the lint doing its job.
-#[derive(Clone, Copy)]
-struct ShadeContext<'a> {
-    space: &'a ColorSpace,
-    bridges: &'a crate::icc::ColorBridges,
-    intent: pdfcer_color::color::CmykIntent,
-    /// The space's source kind and spot operand indices
-    /// (`shading::spot_setup`); `None`/empty when it names no spot.
-    kind: Option<&'a crate::overprint::SourceKind>,
-    spot_components: &'a [usize],
-}
-
-impl Params {
-    /// Read a coordinate pair and decode it.
-    fn read_point(&self, r: &mut BitReader<'_>) -> Option<[f32; 2]> {
-        let (rx, ry) = (r.read(self.bpco)?, r.read(self.bpco)?);
-        if let Some(CoordShift { ranges, origin }) = self.shift {
-            return Some([
-                decode_shifted(rx, self.bpco, ranges[0], origin[0]),
-                decode_shifted(ry, self.bpco, ranges[1], origin[1]),
-            ]);
-        }
-        let x = decode_field(rx, self.bpco, *self.decode.first()?);
-        let y = decode_field(ry, self.bpco, *self.decode.get(1)?);
-        Some([x, y])
-    }
-
-    /// Read one vertex/corner colour and convert it.
-    ///
-    /// The conversion to sRGB happens **here**, once per vertex, rather
-    /// than per pixel — the same trade [`ColorRamp`] makes for the analytic
-    /// types, and it matters for the same reason: a `Separation` or
-    /// `DeviceN` colour runs an arbitrary `/tintTransform`, and a patch mesh
-    /// can have a million corners but only a few pixels each.
-    ///
-    /// A component the colour space refuses yields `Shade::Rgb(BLACK)`
-    /// rather than a failure, because the record has already been consumed
-    /// and refusing here would desynchronise the stream. The colour
-    /// diagnostics carry the refusal.
-    fn read_shade(
-        &self,
-        r: &mut BitReader<'_>,
-        cx: ShadeContext<'_>,
-        diag: &mut ColorDiagnostics,
-        comps: &mut Vec<f32>,
-    ) -> Option<Shade> {
-        comps.clear();
-        for i in 0..self.ncomp {
-            let raw = r.read(self.bpcp)?;
-            comps.push(decode_field(raw, self.bpcp, *self.decode.get(2 + i)?));
-        }
-        if self.parametric {
-            return comps.first().map(|&t| Shade::Parametric(t));
-        }
-        Some(native::shade_of(comps, cx, diag))
-    }
-
-    /// [`Self::read_shade`] for a type 4 or 5 vertex, keeping the authored
-    /// components its triangle may interpolate in ([`native`]).
-    fn read_vtx(
-        &self,
-        r: &mut BitReader<'_>,
-        cx: ShadeContext<'_>,
-        diag: &mut ColorDiagnostics,
-        comps: &mut Vec<f32>,
-    ) -> Option<native::Vtx> {
-        let shade = self.read_shade(r, cx, diag, comps)?;
-        Some(native::Vtx::new(shade, comps, self, cx))
-    }
-
-    /// Bits in one type 4 or type 5 vertex record, before padding.
-    const fn vertex_bits(&self, with_flag: bool) -> usize {
-        let flag = if with_flag { self.bpf as usize } else { 0 };
-        flag + 2 * self.bpco as usize + self.ncomp * self.bpcp as usize
-    }
 }
 
 /// Why a mesh stream could not be turned into geometry at all.
@@ -899,6 +522,10 @@ pub struct ParseInput<'a> {
     pub intent: pdfcer_color::color::CmykIntent,
     /// The record and triangle caps ([`crate::RenderLimits`]).
     pub limits: crate::RenderLimits,
+    /// The memory budget in bytes
+    /// (`pdfcer_image_codec::DecodeLimits::memory_budget`); the records one
+    /// mesh stores are held to a quarter of it.
+    pub memory_budget: u64,
 }
 
 /// Decode a mesh stream into geometry, or say why not.
@@ -926,6 +553,7 @@ pub(crate) fn parse_shifted(
     let mut truncated = false;
     let mut rows_inferred = None;
     let mut decimated = None;
+    let mut record_cap = None;
     // A parametric mesh's spots live in its ramp, not its vertices.
     let (kind, spot_components, _) = if input.parametric {
         (None, Vec::new(), Vec::new())
@@ -949,16 +577,16 @@ pub(crate) fn parse_shifted(
             let l = lattice::parse_type5(&mut reader, &params, k, cx, diag, &mut truncated)?;
             rows_inferred = Some(l.rows);
             decimated = l.step;
+            record_cap = Some(l.cap);
             MeshData::Triangles(l.triangles)
         }
-        6 | 7 => MeshData::Patches(parse_patches(
-            &mut reader,
-            &params,
-            input.shading_type == 7,
-            cx,
-            diag,
-            &mut truncated,
-        )?),
+        6 | 7 => {
+            let cap = params.record_cap(std::mem::size_of::<Patch>());
+            record_cap = Some(cap);
+            let tensor = input.shading_type == 7;
+            let (r, t) = (&mut reader, &mut truncated);
+            MeshData::Patches(parse_patches(r, &params, tensor, cap.n, cx, diag, t)?)
+        }
         _ => return Err(MeshRefusal::NoCompleteRecord),
     };
 
@@ -980,66 +608,7 @@ pub(crate) fn parse_shifted(
         decimated,
         colorants,
         limits: params.limits,
-    })
-}
-
-/// The record layout `input` declares (Table 83, Table 84), or the refusal
-/// it earns. MSH-A4: an `/Indexed` space is a property of the dictionary,
-/// so it is refused before any parse.
-fn params_for(input: &ParseInput<'_>) -> Result<Params, MeshRefusal> {
-    if matches!(input.space, ColorSpace::Indexed { .. }) {
-        return Err(MeshRefusal::IndexedColorSpace);
-    }
-
-    let bpco = input
-        .bits_per_coordinate
-        .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16 | 24 | 32))
-        .ok_or(MeshRefusal::BadBitsPerCoordinate)?;
-    let bpcp = input
-        .bits_per_component
-        .filter(|b| matches!(b, 1 | 2 | 4 | 8 | 12 | 16))
-        .ok_or(MeshRefusal::BadBitsPerComponent)?;
-    // MSH7: type 5 has no flag field and Table 83 does not list the key, so
-    // a type 5 file that carries one anyway has it ignored, not validated.
-    let bpf = if input.shading_type == 5 {
-        0
-    } else {
-        input
-            .bits_per_flag
-            .filter(|b| matches!(b, 2 | 4 | 8))
-            .ok_or(MeshRefusal::BadBitsPerFlag)?
-    };
-
-    // MSH14 clause 1: with /Function each record carries ONE colour field.
-    let ncomp = if input.parametric {
-        1
-    } else {
-        input.space.components()
-    };
-    // MSH10: `[xmin xmax ymin ymax c1,min c1,max … cn,min cn,max]`, and
-    // MSH14 clause 2 shrinks it to six numbers when /Function is present.
-    let raw_decode = input.decode.ok_or(MeshRefusal::BadDecode)?;
-    if ncomp == 0 || raw_decode.len() < 4 + 2 * ncomp {
-        return Err(MeshRefusal::BadDecode);
-    }
-    let decode: Vec<[f32; 2]> = raw_decode
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .take(2 + ncomp)
-        .copied()
-        .collect();
-
-    Ok(Params {
-        bpco,
-        bpcp,
-        bpf,
-        decode,
-        ncomp,
-        parametric: input.parametric,
-        patch_padding: input.patch_padding,
-        limits: input.limits,
-        shift: None,
+        record_cap,
     })
 }
 
@@ -1094,1042 +663,6 @@ const fn classify_colorants((ink, rgb, parametric): &(usize, usize, usize)) -> M
     MeshColorants::None
 }
 
-/// Type 4 — free-form Gouraud-shaded triangle mesh (§8.7.4.5.5).
-///
-/// Implements the state machine of `MSH16`–`MSH19` exactly as the RAG
-/// derives it. The relabelling after a nonzero flag is **not** a guess: the
-/// clause fixes two invariants — stream order (`va` before `vb` before
-/// `vc`) and *"side `vab` is assumed to be shared with a preceding
-/// triangle"* — and only one assignment satisfies both.
-///
-/// ```text
-/// f = 0  read two MORE vertices, whose own flags are read and DISCARDED
-///        (MSH16: "ignored", not absent — a parser that skips their flag
-///         field desynchronises the whole stream)
-/// f = 1  new triangle (vb, vc, vd), sharing side vbc
-/// f = 2  new triangle (va, vc, vd), sharing side vac
-/// f = 3  not legal for type 4 (MSH8) — treated as the end of usable data
-/// ```
-fn parse_type4(
-    r: &mut BitReader<'_>,
-    p: &Params,
-    cx: ShadeContext<'_>,
-    diag: &mut ColorDiagnostics,
-    truncated: &mut bool,
-) -> Result<Vec<Triangle>, MeshRefusal> {
-    let record_bits = p.vertex_bits(true);
-    let mut comps = Vec::new();
-    let mut tris: Vec<Triangle> = Vec::new();
-    // The rolling (va, vb, vc) of MSH19.
-    let mut state: Option<[native::Vertex; 3]> = None;
-
-    let mut read_vertex = |r: &mut BitReader<'_>,
-                           diag: &mut ColorDiagnostics|
-     -> Option<(u8, [f32; 2], native::Vtx)> {
-        let flag = r.read(p.bpf)? as u8 & 3;
-        let xy = p.read_point(r)?;
-        let shade = p.read_vtx(r, cx, diag, &mut comps)?;
-        // MSH12: the padded unit for types 4 and 5 is exactly one vertex,
-        // and this is normative rather than inferred.
-        r.align();
-        Some((flag, xy, shade))
-    };
-
-    while r.remaining() >= record_bits && tris.len() < p.limits.mesh_triangles() {
-        let Some((flag, xy, shade)) = read_vertex(r, diag) else {
-            *truncated = true;
-            break;
-        };
-        match flag {
-            0 => {
-                // MSH16: at least two more vertices follow, and their edge
-                // flags are ignored. If they are not both there the stream
-                // ends on an incomplete triangle — MSH20's sole "an error
-                // occurs", which MSH-N2 makes a product decision: keep what
-                // completed, discard the tail, disclose the discard.
-                let Some((_, xy2, s2)) = read_vertex(r, diag) else {
-                    *truncated = true;
-                    break;
-                };
-                let Some((_, xy3, s3)) = read_vertex(r, diag) else {
-                    *truncated = true;
-                    break;
-                };
-                let tri = [(xy, shade), (xy2, s2), (xy3, s3)];
-                native::push(&mut tris, tri, p, cx, diag);
-                state = Some(tri);
-            }
-            1 | 2 => {
-                let Some([a, b, c]) = state else {
-                    // A nonzero flag with no preceding triangle. Nothing to
-                    // share an edge with; the record is consumed and
-                    // dropped rather than guessed at.
-                    *truncated = true;
-                    continue;
-                };
-                let next = if flag == 1 {
-                    [b, c, (xy, shade)]
-                } else {
-                    [a, c, (xy, shade)]
-                };
-                native::push(&mut tris, next, p, cx, diag);
-                state = Some(next);
-            }
-            // MSH8: a flag of 3 is not type 4; stop rather than invent.
-            _ => {
-                *truncated = true;
-                break;
-            }
-        }
-    }
-
-    if r.remaining() > 0 && r.remaining() < record_bits {
-        *truncated = true;
-    }
-    if tris.is_empty() {
-        return Err(MeshRefusal::NoCompleteRecord);
-    }
-    Ok(tris)
-}
-
-/// The **stream order** of a patch's boundary control points, expressed as
-/// `(i, j)` tensor indices — `MSH29`.
-///
-/// The first twelve entries are the boundary walked counterclockwise from
-/// `p00`, and they are **identical for types 6 and 7** (`MSH30`'s practical
-/// form: "stream indices 1–12 of a type 7 patch are the same points, in the
-/// same order, as `x1 y1 … x12 y12` of a type 6 patch"). The last four are
-/// type 7's internal points, in the **cycle** `p11 → p12 → p22 → p21` —
-/// *not* row-major, and that is the type-7-specific transposition trap.
-const PATCH_ORDER: [(usize, usize); 16] = [
-    (0, 0), // p00   x1
-    (0, 1), // p01   x2
-    (0, 2), // p02   x3
-    (0, 3), // p03   x4
-    (1, 3), // p13   x5
-    (2, 3), // p23   x6
-    (3, 3), // p33   x7
-    (3, 2), // p32   x8
-    (3, 1), // p31   x9
-    (3, 0), // p30   x10
-    (2, 0), // p20   x11
-    (1, 0), // p10   x12
-    (1, 1), // p11   internal
-    (1, 2), // p12   internal
-    (2, 2), // p22   internal
-    (2, 1), // p21   internal
-];
-
-/// Types 6 and 7 — Coons and tensor-product patch meshes (§8.7.4.5.7/.8).
-///
-/// One parser for both. The only differences are the number of control
-/// points in the stream (12 versus 16 on a new patch, 8 versus 12 on a
-/// continued one) and whether the four internal points are read or derived.
-///
-/// # The inheritance rule, read structurally (Tables 85 and 86)
-///
-/// Tables 85/86 print three separate rows for `f = 1, 2, 3`, which reads as
-/// three rules. It is **one** rule: every nonzero flag reuses one of the
-/// previous patch's three *available* boundary curves as the new patch's
-/// `u = 0` edge, together with the two corner colours at that curve's ends.
-///
-/// | `f` | previous edge reused | new `p00 p01 p02 p03` | new `c00`, `c03` |
-/// |---|---|---|---|
-/// | 1 | previous `v = 1` row | `p03 p13 p23 p33` | prev `c03`, prev `c33` |
-/// | 2 | previous `u = 1` column, reversed | `p33 p32 p31 p30` | prev `c33`, prev `c30` |
-/// | 3 | previous `v = 0` row, reversed | `p30 p20 p10 p00` | prev `c30`, prev `c00` |
-///
-/// The previous patch's own `u = 0` edge is **not** available — it is
-/// already attached to the patch before it. That is the exact analogue of
-/// type 4's *"side `vab` … is not available for continuing the mesh"*
-/// (`MSH18`): same design, one dimension up.
-///
-/// **The four internal points are never inherited.** Every continued type 7
-/// record supplies `p11 p12 p22 p21` explicitly, which is why the read
-/// count is 12 pairs and not 8.
-#[allow(clippy::too_many_lines)]
-fn parse_patches(
-    r: &mut BitReader<'_>,
-    p: &Params,
-    tensor: bool,
-    cx: ShadeContext<'_>,
-    diag: &mut ColorDiagnostics,
-    truncated: &mut bool,
-) -> Result<Vec<Patch>, MeshRefusal> {
-    let mut comps = Vec::new();
-    let mut patches: Vec<Patch> = Vec::new();
-    // Stream-order scratch: the 16 tensor points, filled by PATCH_ORDER.
-    let mut prev: Option<Patch> = None;
-
-    loop {
-        if patches.len() >= p.limits.mesh_records() {
-            *truncated = true;
-            break;
-        }
-        let Some(flag) = r.read(p.bpf) else {
-            break;
-        };
-        let flag = flag as u8 & 3;
-        if flag != 0 && prev.is_none() {
-            // MSH-N2: unrecoverable, and the only patch case that refuses.
-            return Err(if patches.is_empty() {
-                MeshRefusal::FirstPatchNotNew
-            } else {
-                MeshRefusal::NoCompleteRecord
-            });
-        }
-
-        // How many boundary points this record carries. A new patch gives
-        // all of them; a continued one omits the four that are inherited.
-        let read_from = if flag == 0 { 0 } else { 4 };
-        let read_to = if tensor { 16 } else { 12 };
-
-        let mut pts = [[0.0f32; 2]; 16];
-        let mut ok = true;
-        for &(i, j) in PATCH_ORDER.iter().take(read_to).skip(read_from) {
-            let Some(xy) = p.read_point(r) else {
-                ok = false;
-                break;
-            };
-            if let Some(slot) = pts.get_mut(i * 4 + j) {
-                *slot = xy;
-            }
-        }
-        if !ok {
-            *truncated = true;
-            break;
-        }
-
-        // MSH24/MSH29: corner colours in walk-around order — c00, c03, c33,
-        // c30. A continued patch supplies only the far two (c33, c30) and
-        // inherits the near two.
-        let mut corner = [Shade::Rgb(Rgb::BLACK); 4];
-        let first_colour = if flag == 0 { 0 } else { 2 };
-        for slot in corner.iter_mut().skip(first_colour) {
-            let Some(s) = p.read_shade(r, cx, diag, &mut comps) else {
-                ok = false;
-                break;
-            };
-            *slot = s;
-        }
-        if !ok {
-            *truncated = true;
-            break;
-        }
-
-        // MSH-A1 — the genuine ambiguity, and the only place this setting
-        // is observable. §8.7.4.5.5's padding rule is scoped to a VERTEX
-        // and a patch has no vertices; §8.7.4.5.7/.8 import the rule
-        // without redefining its unit.
-        if p.patch_padding == MeshPatchPadding::PerRecord {
-            r.align();
-        }
-
-        // Fill the inherited quarter, in tensor indices.
-        if flag != 0 {
-            let Some(prev_patch) = prev else {
-                return Err(MeshRefusal::NoCompleteRecord);
-            };
-            let src: [(usize, usize); 4] = match flag {
-                1 => [(0, 3), (1, 3), (2, 3), (3, 3)],
-                2 => [(3, 3), (3, 2), (3, 1), (3, 0)],
-                _ => [(3, 0), (2, 0), (1, 0), (0, 0)],
-            };
-            for (slot, (i, j)) in pts.iter_mut().zip(src) {
-                if let Some(&xy) = prev_patch.p.get(i).and_then(|col| col.get(j)) {
-                    *slot = xy;
-                }
-            }
-            let (c0, c1) = match flag {
-                1 => (prev_patch.corner[1], prev_patch.corner[2]),
-                2 => (prev_patch.corner[2], prev_patch.corner[3]),
-                _ => (prev_patch.corner[3], prev_patch.corner[0]),
-            };
-            corner[0] = c0;
-            corner[1] = c1;
-        }
-
-        // `pts` is indexed `i * 4 + j`, but the inherited quarter above was
-        // written to slots 0..4 in PATCH_ORDER terms, which are (0,0),
-        // (0,1), (0,2), (0,3) — i.e. `i * 4 + j` = 0, 1, 2, 3. The two
-        // agree because the u = 0 column is contiguous in this layout; the
-        // assertion below is what keeps that from being a coincidence a
-        // future edit can break.
-        debug_assert_eq!(PATCH_ORDER[0], (0, 0));
-        debug_assert_eq!(PATCH_ORDER[3], (0, 3));
-
-        let mut grid = [[[0.0f32; 2]; 4]; 4];
-        for (cell, xy) in grid.iter_mut().flatten().zip(pts) {
-            *cell = xy;
-        }
-        if !tensor {
-            // MSH30 — a Coons patch IS a tensor patch whose four internal
-            // points are implied by its boundary.
-            coons_internals(&mut grid);
-        }
-
-        let patch = Patch { p: grid, corner };
-        patches.push(patch);
-        prev = Some(patch);
-    }
-
-    // Bits left over that are not a whole record. MSH-N2 leaves this
-    // undefined for types 6/7 (the "an error occurs" sentence is type 4's
-    // alone), so pdfcer keeps what completed and says that it did.
-    if r.remaining() > 0 {
-        *truncated = true;
-    }
-
-    if patches.is_empty() {
-        // MSH34: "At least one complete patch shall be specified."
-        return Err(MeshRefusal::NoCompleteRecord);
-    }
-    Ok(patches)
-}
-
-/// Derive a Coons patch's four internal control points from its boundary
-/// (`MSH30`, §8.7.4.5.8's four `1/9 (…)` equations).
-///
-/// ```text
-/// p11 = 1/9 [ −4·p00 + 6·(p01 + p10) − 2·(p03 + p30) + 3·(p31 + p13) − p33 ]
-/// p12 = 1/9 [ −4·p03 + 6·(p02 + p13) − 2·(p00 + p33) + 3·(p32 + p10) − p30 ]
-/// p21 = 1/9 [ −4·p30 + 6·(p31 + p20) − 2·(p33 + p00) + 3·(p01 + p23) − p03 ]
-/// p22 = 1/9 [ −4·p33 + 6·(p32 + p23) − 2·(p30 + p03) + 3·(p02 + p20) − p00 ]
-/// ```
-///
-/// Each is the same template rotated by one corner, and the coefficients
-/// sum to `−4 + 12 − 4 + 6 − 1 = 9`, so the operator is **affine** — a
-/// partition of unity. That gives a free unit-test invariant: feed it a
-/// planar patch and the internals must land in the same plane. See
-/// `coons_internals_are_affine_so_a_planar_patch_stays_planar`.
-fn coons_internals(g: &mut [[[f32; 2]; 4]; 4]) {
-    // Read the twelve boundary points once, by name, so the four equations
-    // below read like the spec's own rather than like array arithmetic.
-    let p00 = g[0][0];
-    let p01 = g[0][1];
-    let p02 = g[0][2];
-    let p03 = g[0][3];
-    let p13 = g[1][3];
-    let p23 = g[2][3];
-    let p33 = g[3][3];
-    let p32 = g[3][2];
-    let p31 = g[3][1];
-    let p30 = g[3][0];
-    let p20 = g[2][0];
-    let p10 = g[1][0];
-
-    // One closure for all four equations, because they ARE one equation
-    // rotated by a corner:
-    //     -4a + 6(b + c) - 2(d + e) + 3(h + i) - j,  all over 9.
-    // Writing them out separately would be four places for the same
-    // transcription error to hide in.
-    let f = |a: [f32; 2],
-             b: [f32; 2],
-             c: [f32; 2],
-             d: [f32; 2],
-             e: [f32; 2],
-             h: [f32; 2],
-             i: [f32; 2],
-             j: [f32; 2]|
-     -> [f32; 2] {
-        let axis = |t: usize| {
-            let at = |p: [f32; 2]| p.get(t).copied().unwrap_or(0.0);
-            (-4.0 * at(a) + 6.0 * (at(b) + at(c)) - 2.0 * (at(d) + at(e)) + 3.0 * (at(h) + at(i))
-                - at(j))
-                / 9.0
-        };
-        [axis(0), axis(1)]
-    };
-
-    g[1][1] = f(p00, p01, p10, p03, p30, p31, p13, p33);
-    g[1][2] = f(p03, p02, p13, p00, p33, p32, p10, p30);
-    g[2][1] = f(p30, p31, p20, p33, p00, p01, p23, p03);
-    g[2][2] = f(p33, p32, p23, p30, p03, p02, p20, p00);
-}
-
-// ===========================================================================
-// PAINTING — forward rasterisation
-// ===========================================================================
-
-/// The cubic Bernstein basis (`MSH28`).
-///
-/// ```text
-/// B0(t) = (1 − t)³   B1(t) = 3t(1 − t)²   B2(t) = 3t²(1 − t)   B3(t) = t³
-/// ```
-fn bernstein(t: f32) -> [f32; 4] {
-    let s = 1.0 - t;
-    [s * s * s, 3.0 * t * s * s, 3.0 * t * t * s, t * t * t]
-}
-
-impl Patch {
-    /// Evaluate the tensor-product surface at `(u, v)` — `MSH28`.
-    ///
-    /// `S(u, v) = Σᵢ Σⱼ pᵢⱼ · Bᵢ(u) · Bⱼ(v)`, with `i` the column (`u`)
-    /// index and `j` the row (`v`) index.
-    #[must_use]
-    pub(crate) fn at(&self, u: f32, v: f32) -> [f32; 2] {
-        let bu = bernstein(u);
-        let bv = bernstein(v);
-        let mut out = [0.0f32; 2];
-        for (col, bui) in self.p.iter().zip(bu) {
-            for (pt, bvj) in col.iter().zip(bv) {
-                let w = bui * bvj;
-                out[0] = w.mul_add(pt[0], out[0]);
-                out[1] = w.mul_add(pt[1], out[1]);
-            }
-        }
-        out
-    }
-
-    /// Bilinear colour over the unit square — §8.7.4.5.7's first bullet,
-    /// inherited unchanged by type 7 (`MSH31`: .8 changes only geometry).
-    ///
-    /// `C(u,v) = (1−u)(1−v)·c00 + (1−u)v·c03 + uv·c33 + u(1−v)·c30`
-    ///
-    /// with the corner order of `MSH24`. Written as two lerps of lerps so
-    /// that the parametric form composes: interpolating a `t` bilinearly
-    /// and then evaluating the function is exactly `MSH14`'s
-    /// `f(lerp(t))`.
-    #[must_use]
-    pub(crate) fn shade_at(&self, u: f32, v: f32) -> Shade {
-        // v edge at u = 0: c00 -> c03.  v edge at u = 1: c30 -> c33.
-        let left = self.corner[0].lerp(self.corner[1], v);
-        let right = self.corner[3].lerp(self.corner[2], v);
-        left.lerp(right, u)
-    }
-}
-
-/// Cells per side to subdivide one patch into — `MSH-A3`, pdfcer's own
-/// choice, made from the patch's **device-space** size.
-///
-/// The standard gives no density and `/SM` bounds colour error rather than
-/// geometric deviation, so a renderer must pick. Picking from the device
-/// extent rather than from a fixed constant is what makes the error bounded
-/// in the units a viewer perceives: a patch three pixels across gets three
-/// cells and a patch three hundred across gets sixty-four.
-///
-/// The divisor is 4 device pixels per cell. A cubic curve's deviation from
-/// its `n`-segment polyline falls as `O(1/n²)`, so four pixels per cell
-/// puts the worst case comfortably below one pixel for any curvature a
-/// patch that size can carry.
-pub(crate) fn subdivision_for(extent: f32) -> u32 {
-    if !extent.is_finite() || extent <= 0.0 {
-        return 1;
-    }
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let n = (extent / 4.0).ceil() as u32;
-    n.clamp(1, MAX_SUBDIVISION)
-}
-
-/// Paint a mesh into `pixmap`.
-///
-/// # The two transforms, and why the mesh needs the forward one
-///
-/// [`crate::shading::Shading::paint`] is handed `to_target`, which maps
-/// **device space into the shading's target space** — the right direction
-/// for an inverse-mapped analytic shading. A mesh is forward-rasterised, so
-/// it needs the inverse of that, and a non-invertible transform means the
-/// geometry has no area on the page and nothing is painted.
-///
-/// # Why this paints into a scratch and composites once
-///
-/// Not for speed — for correctness under a non-opaque `alpha`.
-///
-/// A mesh's triangles **share edges**, and patches may legitimately overlap
-/// (`MSH33`) or fold over (`MSH32`). Blending each triangle straight into
-/// the destination would composite the shared pixels twice, which shows up
-/// as a lattice of darker seams at exactly the density of the
-/// subdivision — an artefact that looks like a rasteriser bug and moves
-/// when you zoom. §11.6.7 also makes a shading pattern an *implicit
-/// non-isolated knockout group*, which is the same statement in
-/// transparency terms: the shading composites with the page **once**, as
-/// one object, however many primitives it is made of.
-///
-/// So: rasterise opaquely into a scratch, then composite the scratch once,
-/// through `alpha` and the clip.
-///
-/// # Fold-over
-///
-/// `MSH32` resolves a fold by taking the point with the **largest `v`**,
-/// then the largest `u`. Emitting cells in increasing `v` (outer) and
-/// increasing `u` (inner) and painting each opaquely over the last
-/// satisfies that for free — the largest-`v` cell is simply painted last.
-///
-/// # Returns
-///
-/// Device pixels written, or `None` if the scratch could not be allocated
-/// — which the caller distinguishes from "painted nothing", because the
-/// shading was paintable and pdfcer did not paint it.
-///
-/// # On the argument count
-///
-/// Eight, one past clippy's threshold, and allowed rather than bundled. A
-/// `MeshPaintArgs` struct would be built at exactly one call site and read at
-/// exactly one place, so it would add an indirection and a second name for
-/// every field without removing a single opportunity to pass the wrong
-/// value. The arguments are also not interchangeable: seven of the eight
-/// have distinct types, so a transposition is a compile error rather than a
-/// silent wrong render.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn paint<T: crate::shading::target::ShadeTarget>(
-    mesh: &Mesh,
-    ramp: Option<&ColorRamp>,
-    to_target: tiny_skia::Transform,
-    bbox: Option<[f32; 4]>,
-    region: (i32, i32, i32, i32),
-    clip: Option<&tiny_skia::Mask>,
-    alpha: f32,
-    pixmap: &mut T,
-    meter: MeshMeter<'_>,
-) -> Option<usize> {
-    let (width, height) = pixmap.size();
-    #[allow(clippy::cast_possible_wrap)]
-    let (scratch, ox, oy) = reduced::rasterise(
-        mesh,
-        ramp,
-        to_target,
-        region,
-        (width as i32, height as i32),
-        (false, false),
-        meter,
-    )?;
-    if scratch.empty {
-        return Some(0);
-    }
-    Some(composite(
-        &scratch.rgba,
-        ox,
-        oy,
-        to_target,
-        bbox,
-        clip,
-        alpha,
-        pixmap,
-    ))
-}
-
-/// Paint a mesh into a **colorant buffer**, as authored ink.
-///
-/// The ink twin of [`paint`], and the reason `Pass 137.1` exists: until it,
-/// every mesh reached an ink page through the sRGB bridge, so a mesh and an
-/// image of the same `DeviceCMYK` colour rendered differently on the same
-/// page. Measured on the sheet that exposed it: mean |diff| of 24.1 and
-/// 16.9 between a live type 7 mesh and its own reference image, on a page
-/// where every other shading type agreed to within 3.5.
-///
-/// # Returns `None` — meaning "not paintable in ink", not "failed"
-///
-/// The caller must fall back to [`paint`] on `None`, and must **not**
-/// convert. Four ways to get it, all of them legitimate document states
-/// rather than errors:
-///
-/// - the mesh's colour space is additive ([`MeshColorants::None`]), so
-///   there is no authored ink to preserve and the bridge is the honest
-///   route;
-/// - the mesh is parametric and its `ColorRamp` carries no colorants;
-/// - the transform is not invertible, so the geometry has no area;
-/// - the scratch could not be allocated.
-///
-/// # Why the `rules` argument, when nothing here reads Table 149 per pixel
-///
-/// So an overprinting mesh composites through the *same* function every
-/// other ink source does. `[ComponentRule::Source; 4]` is `Blend::Normal`
-/// in ink, so a non-overprinting caller passes that and gets ordinary
-/// source-over — one code path, not two that have to be kept agreeing.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn paint_cmyk(
-    mesh: &Mesh,
-    ramp: Option<&ColorRamp>,
-    to_target: tiny_skia::Transform,
-    bbox: Option<[f32; 4]>,
-    region: (i32, i32, i32, i32),
-    clip: Option<&tiny_skia::Mask>,
-    alpha: f32,
-    rules: [crate::overprint::ComponentRule; 4],
-    (spot_planes, spot_count): (&[usize], usize),
-    buf: &mut crate::cmyk_buffer::CmykBuffer,
-    meter: MeshMeter<'_>,
-) -> Option<usize> {
-    // Deposit only when EVERY spot the shading names has a plane — the
-    // all-or-nothing rule `overprint::resolve_spot_planes` states.
-    let deposit = !spot_planes.is_empty() && spot_planes.len() == spot_count;
-    match mesh.colorants {
-        MeshColorants::None => return None,
-        MeshColorants::Parametric => {
-            if !ramp.is_some_and(ColorRamp::has_colorants) {
-                return None;
-            }
-        }
-        MeshColorants::Vertex => {}
-    }
-
-    #[allow(clippy::cast_possible_wrap)]
-    let (scratch, ox, oy) = reduced::rasterise(
-        mesh,
-        ramp,
-        to_target,
-        region,
-        (buf.width() as i32, buf.height() as i32),
-        (true, deposit),
-        meter,
-    )?;
-    if scratch.empty {
-        return Some(0);
-    }
-    let ink = scratch.ink.as_ref()?;
-
-    let sw = scratch.rgba.width() as usize;
-    let pixels = scratch.rgba.pixels();
-    #[allow(clippy::cast_sign_loss)]
-    let (ox_u, oy_u) = (ox.max(0) as u32, oy.max(0) as u32);
-    let region_u = (
-        ox_u,
-        oy_u,
-        ox_u + scratch.rgba.width(),
-        oy_u + scratch.rgba.height(),
-    );
-    let dst_w = buf.width() as usize;
-
-    // Everything `composite` does — /BBox, the clip, the alpha — is done
-    // HERE, per pixel, inside the closure the buffer drives. `sample`
-    // answers the covered scratch index and its coverage; the two
-    // composites below differ only in what they read at that index.
-    let sample = |x: u32, y: u32| -> Option<(usize, f32)> {
-        let (sx, sy) = ((x - ox_u) as usize, (y - oy_u) as usize);
-        let idx = sy * sw + sx;
-        // `rgba`'s alpha is the sole occupancy authority — see [`Scratch`].
-        if pixels.get(idx)?.alpha() == 0 {
-            return None;
-        }
-        if let Some([bx0, by0, bx1, by1]) = bbox {
-            #[allow(clippy::cast_precision_loss)]
-            let mut pt = tiny_skia::Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
-            to_target.map_point(&mut pt);
-            if pt.x < bx0.min(bx1)
-                || pt.x > bx0.max(bx1)
-                || pt.y < by0.min(by1)
-                || pt.y > by0.max(by1)
-            {
-                return None;
-            }
-        }
-        let coverage = match clip {
-            Some(mask) => f32::from(*mask.data().get(y as usize * dst_w + x as usize)?) / 255.0,
-            None => 1.0,
-        };
-        if coverage <= 0.0 {
-            return None;
-        }
-        Some((idx, coverage))
-    };
-    let changed = match scratch.spots.as_ref() {
-        Some(spots) => buf.composite_overprint_varying_spots(region_u, rules, alpha, |x, y| {
-            let (idx, coverage) = sample(x, y)?;
-            let tints = spots.get(idx)?;
-            let mut s: [Option<f32>; MAX_SPOTS] = [None; MAX_SPOTS];
-            for (plane, tint) in spot_planes.iter().zip(tints) {
-                if let Some(slot) = s.get_mut(*plane) {
-                    *slot = Some(*tint);
-                }
-            }
-            Some((*ink.get(idx)?, s, coverage))
-        }),
-        None => buf.composite_overprint_varying(region_u, rules, alpha, |x, y| {
-            let (idx, coverage) = sample(x, y)?;
-            Some((*ink.get(idx)?, coverage))
-        }),
-    };
-    Some(changed as usize)
-}
-
-/// Rasterise the mesh into a [`Scratch`], returning it with its device
-/// origin.
-///
-/// Shared verbatim by [`paint`] and [`paint_cmyk`] — **the geometry is not
-/// duplicated for the two destinations**, which is the property that stops
-/// an ink render and an sRGB render of the same mesh disagreeing about
-/// where the mesh *is* as well as what colour it is. Only the composite
-/// step differs.
-///
-/// Returns `None` if the transform is not invertible (the geometry has no
-/// area on the page) or the scratch could not be allocated. A zero-width
-/// scratch means the clipped region was empty, which is "painted nothing"
-/// rather than a failure and is reported as such by both callers.
-///
-/// Stops at the first triangle or patch `meter` refuses, leaving the rest of
-/// the mesh undrawn.
-#[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
-fn rasterise(
-    mesh: &Mesh,
-    ramp: Option<&ColorRamp>,
-    to_target: tiny_skia::Transform,
-    region: (i32, i32, i32, i32),
-    dst: (i32, i32),
-    (want_ink, want_spots): (bool, bool),
-    meter: MeshMeter<'_>,
-) -> Option<(Scratch, i32, i32)> {
-    let to_device = to_target.invert()?;
-
-    // Clamp the paint area to the destination. Everything below is in
-    // device pixels relative to (ox, oy).
-    let (x_lo, y_lo, x_hi, y_hi) = region;
-    let ox = x_lo.max(0);
-    let oy = y_lo.max(0);
-    let x_hi = x_hi.min(dst.0);
-    let y_hi = y_hi.min(dst.1);
-    if x_hi <= ox || y_hi <= oy {
-        // Flagged rather than signalled by a zero-sized pixmap, because
-        // `tiny_skia::Pixmap::new(0, 0)` returns `None` and would be
-        // indistinguishable from an allocation failure — "the clip left
-        // nothing to draw" and "the machine is out of memory" are opposite
-        // outcomes and must not share a representation.
-        return Some((
-            Scratch {
-                rgba: tiny_skia::Pixmap::new(1, 1)?,
-                ink: None,
-                spots: None,
-                empty: true,
-            },
-            ox,
-            oy,
-        ));
-    }
-    let (sw, sh) = ((x_hi - ox) as u32, (y_hi - oy) as u32);
-    let mut scratch = Scratch {
-        empty: false,
-        rgba: tiny_skia::Pixmap::new(sw, sh)?,
-        ink: if want_ink {
-            let n = (sw as usize).checked_mul(sh as usize)?;
-            let mut v: Vec<[f32; 4]> = Vec::new();
-            // `try_reserve` rather than `vec![]`, for the same reason
-            // `CmykBuffer::try_planes` uses it: a mesh's clipped region is
-            // attacker-influenced, and an allocation failure here must be a
-            // refusal the caller can disclose, not an abort.
-            v.try_reserve_exact(n).ok()?;
-            v.resize(n, [0.0; 4]);
-            Some(v)
-        } else {
-            None
-        },
-        spots: if want_ink && want_spots {
-            let n = (sw as usize).checked_mul(sh as usize)?;
-            let mut v: Vec<[f32; MAX_SPOTS]> = Vec::new();
-            v.try_reserve_exact(n).ok()?;
-            v.resize(n, [0.0; MAX_SPOTS]);
-            Some(v)
-        } else {
-            None
-        },
-    };
-
-    #[allow(clippy::cast_possible_wrap)] // a pixmap's side fits i32
-    let dims = (sw as i32, sh as i32);
-    walk::walk(mesh, to_device, meter, |dev, shade| {
-        match walk::setup(dev, (ox, oy), dims, meter) {
-            walk::Step::Skip => true,
-            walk::Step::Stop => false,
-            walk::Step::Fill(set) => {
-                fill_triangle(&mut scratch, (ox, oy), &set, shade, ramp);
-                true
-            }
-        }
-    });
-
-    Some((scratch, ox, oy))
-}
-
-/// Apply a transform to a bare `[x, y]`.
-pub(crate) fn map(t: tiny_skia::Transform, p: [f32; 2]) -> [f32; 2] {
-    let mut pt = tiny_skia::Point::from_xy(p[0], p[1]);
-    t.map_point(&mut pt);
-    [pt.x, pt.y]
-}
-
-/// Scan-convert one triangle into the scratch, opaquely.
-///
-/// # The fill rule, and why it is inclusive on every edge
-///
-/// A pixel centre is inside when all three barycentric weights have the
-/// same sign as the triangle's own signed area — i.e. `>= 0` after
-/// normalising by that area. That is **inclusive on all three edges**, so a
-/// pixel exactly on a shared edge is claimed by *both* neighbouring
-/// triangles.
-///
-/// A half-open ("top-left") rule would claim it exactly once, which is what
-/// a general rasteriser wants. Here the opposite is correct, and the reason
-/// is specific: the two triangles carry the **same interpolated colour**
-/// along their shared edge, so double-claiming is invisible, while
-/// *under*-claiming leaves a one-pixel transparent crack — and a lattice of
-/// cracks through a gradient reads as a broken renderer. Double-writing is
-/// harmless here only because this writes **opaquely into a scratch**; it
-/// would not be harmless writing into the destination, which is the other
-/// half of why [`paint`] uses a scratch.
-///
-/// The products are unfused so the graphics card repeats them exactly.
-fn fill_triangle(
-    scratch: &mut Scratch,
-    (ox, oy): (i32, i32),
-    set: &walk::Setup,
-    shade: [Shade; 3],
-    ramp: Option<&ColorRamp>,
-) {
-    let [[x0, y0], [x1, y1], [x2, y2]] = set.dev;
-    let (inv_area, [t0, t1, t2]) = (set.inv_area, set.margin);
-    let (lo_x, hi_x, lo_y, hi_y) = set.span;
-    for py in lo_y..hi_y {
-        let cy = (py + oy) as f32 + 0.5;
-        for px in lo_x..hi_x {
-            let cx = (px + ox) as f32 + 0.5;
-            // Barycentric weights, normalised by the signed area so the
-            // test is orientation-agnostic (MSH-N5 again: nothing gives a
-            // mesh triangle a facing).
-            let w1 = ((cx - x0) * (y2 - y0) - (cy - y0) * (x2 - x0)) * inv_area;
-            let w2 = ((x1 - x0) * (cy - y0) - (y1 - y0) * (cx - x0)) * inv_area;
-            let w0 = 1.0 - w1 - w2;
-            #[allow(clippy::cast_sign_loss)]
-            let idx = (py as usize) * (scratch.rgba.width() as usize) + (px as usize);
-            // Exact coverage first. The margin is consulted only when the
-            // exact test says no AND nothing has painted this pixel -- see
-            // CRACK_MARGIN_PX for why the unconditional form was wrong.
-            if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 {
-                let in_margin = w0 >= t0 && w1 >= t1 && w2 >= t2;
-                if !in_margin
-                    || scratch
-                        .rgba
-                        .pixels()
-                        .get(idx)
-                        .is_none_or(|p| p.alpha() != 0)
-                {
-                    continue;
-                }
-            }
-            // MSH-A2: linear (barycentric) interpolation. The standard
-            // permits linear or nonlinear and requires neither; this is
-            // pdfcer's choice and is what "Gouraud" names.
-            let shaded = interpolate(shade, [w0, w1, w2]);
-            let Some(rgb) = shaded.resolve(ramp) else {
-                continue;
-            };
-            let to8 = |v: f32| -> u8 {
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                {
-                    (v.clamp(0.0, 1.0) * 255.0).round() as u8
-                }
-            };
-            // Opaque, so premultiplied and straight agree and the
-            // `from_rgba` invariant (channel <= alpha) cannot be violated
-            // by independent rounding — the failure mode `paint_region`
-            // documents for the analytic path.
-            if let Some(c) =
-                tiny_skia::PremultipliedColorU8::from_rgba(to8(rgb.r), to8(rgb.g), to8(rgb.b), 255)
-                && let Some(px) = scratch.rgba.pixels_mut().get_mut(idx)
-            {
-                *px = c;
-                // The ink plane is written INSIDE the same `if`, keyed on
-                // the same `idx`, so a pixel is never marked painted in one
-                // plane and not the other. `alpha != 0` in `rgba` is the
-                // single authority on coverage for BOTH composites -- the
-                // ink plane deliberately carries no occupancy of its own,
-                // because two occupancy tests are two things that can
-                // disagree.
-                if let Some(spots) = scratch.spots.as_mut() {
-                    if let Some((process, tints)) = shaded.resolve_authored(ramp)
-                        && let Some(ink) = scratch.ink.as_mut()
-                        && let Some(slot) = ink.get_mut(idx)
-                        && let Some(spot_slot) = spots.get_mut(idx)
-                    {
-                        *slot = process;
-                        *spot_slot = tints;
-                    }
-                } else if let Some(ink) = scratch.ink.as_mut()
-                    && let Some(c) = shaded.resolve_cmyk(ramp)
-                    && let Some(slot) = ink.get_mut(idx)
-                {
-                    *slot = c;
-                }
-            }
-        }
-    }
-}
-
-/// The two-plane rasterisation target.
-///
-/// # Why the ink plane is a sidecar rather than a replacement
-///
-/// Everything the mesh rasteriser does that is *hard* — the crack margin,
-/// the fold-over ordering of `MSH32`, the "has this pixel been claimed yet"
-/// test — reads **only the alpha channel**, never the colour. So the ink
-/// path does not need its own rasteriser: it needs the same one, writing a
-/// second value at the same index.
-///
-/// Keeping `rgba` authoritative for occupancy means the ink composite and
-/// the sRGB composite cover **exactly** the same pixels by construction,
-/// rather than by two implementations agreeing. If the ink plane carried
-/// its own occupancy flag, a mesh with a ramp hole would paint a pixel in
-/// one plane and not the other, and which one you got would depend on the
-/// destination — a difference nobody would look for.
-///
-/// # Cost
-///
-/// 16 bytes per pixel of the shading's clipped region, allocated **only**
-/// when a subtractive destination asked for it. An additive page allocates
-/// exactly what it did before this existed.
-struct Scratch {
-    /// Colour and, in its alpha, the sole record of which pixels the mesh
-    /// covered.
-    rgba: tiny_skia::Pixmap,
-    /// Authored colorants at the same indices. `None` when the destination
-    /// composites in sRGB and the plane would never be read.
-    ink: Option<Vec<[f32; 4]>>,
-    /// Authored spot tints at the same indices, present only when the paint
-    /// deposits spots into planes (`Pass 393.0`); `ink` then holds the
-    /// authored PROCESS tints rather than the flattened colorants.
-    spots: Option<Vec<[f32; MAX_SPOTS]>>,
-    /// The clipped region had no area, so `rgba` is a placeholder and must
-    /// not be composited. Distinct from a failed allocation, which is
-    /// `None` from [`rasterise`] — see the comment at the flag's only
-    /// assignment.
-    empty: bool,
-}
-
-/// Barycentric interpolation of three shades.
-fn interpolate(shade: [Shade; 3], w: [f32; 3]) -> Shade {
-    match shade {
-        [Shade::Rgb(a), Shade::Rgb(b), Shade::Rgb(c)] => Shade::Rgb(Rgb {
-            r: bary(w, a.r, b.r, c.r),
-            g: bary(w, a.g, b.g, c.g),
-            b: bary(w, a.b, b.b, c.b),
-        }),
-        [
-            Shade::Ink { rgb: ra, cmyk: ca },
-            Shade::Ink { rgb: rb, cmyk: cb },
-            Shade::Ink { rgb: rc, cmyk: cc },
-        ] => Shade::Ink {
-            rgb: Rgb {
-                r: bary(w, ra.r, rb.r, rc.r),
-                g: bary(w, ra.g, rb.g, rc.g),
-                b: bary(w, ra.b, rb.b, rc.b),
-            },
-            cmyk: [
-                w[0].mul_add(ca[0], w[1].mul_add(cb[0], w[2] * cc[0])),
-                w[0].mul_add(ca[1], w[1].mul_add(cb[1], w[2] * cc[1])),
-                w[0].mul_add(ca[2], w[1].mul_add(cb[2], w[2] * cc[2])),
-                w[0].mul_add(ca[3], w[1].mul_add(cb[3], w[2] * cc[3])),
-            ],
-        },
-        [
-            Shade::Spot {
-                rgb: ra,
-                cmyk: ca,
-                process: pa,
-                spots: sa,
-            },
-            Shade::Spot {
-                rgb: rb,
-                cmyk: cb,
-                process: pb,
-                spots: sb,
-            },
-            Shade::Spot {
-                rgb: rc,
-                cmyk: cc,
-                process: pc,
-                spots: sc,
-            },
-        ] => Shade::Spot {
-            rgb: Rgb {
-                r: bary(w, ra.r, rb.r, rc.r),
-                g: bary(w, ra.g, rb.g, rc.g),
-                b: bary(w, ra.b, rb.b, rc.b),
-            },
-            cmyk: bary_n(w, ca, cb, cc),
-            process: bary_n(w, pa, pb, pc),
-            spots: bary_n(w, sa, sb, sc),
-        },
-        [
-            Shade::Parametric(a),
-            Shade::Parametric(b),
-            Shade::Parametric(c),
-        ] => Shade::Parametric(bary(w, a, b, c)),
-        [a, _, _] => a,
-    }
-}
-
-/// `w`'s weighted sum, unfused so the graphics card repeats it exactly.
-pub(crate) fn bary(w: [f32; 3], a: f32, b: f32, c: f32) -> f32 {
-    w[0] * a + (w[1] * b + w[2] * c)
-}
-
-/// Composite the finished scratch onto the destination, once.
-///
-/// This is where `alpha`, the clip mask and `/BBox` are applied — all three
-/// **after** the mesh has been flattened, which is what stops a shared edge
-/// being blended twice. `/BBox` is tested by mapping each destination pixel
-/// back into target space, matching what [`crate::shading`]'s analytic path
-/// does and honouring `MSH-A5`: `/BBox` **clips**, it does not cause
-/// geometry to be discarded at parse time.
-#[allow(clippy::too_many_arguments)]
-fn composite<T: crate::shading::target::ShadeTarget>(
-    scratch: &tiny_skia::Pixmap,
-    ox: i32,
-    oy: i32,
-    to_target: tiny_skia::Transform,
-    bbox: Option<[f32; 4]>,
-    clip: Option<&tiny_skia::Mask>,
-    alpha: f32,
-    pixmap: &mut T,
-) -> usize {
-    let alpha = alpha.clamp(0.0, 1.0);
-    if alpha <= 0.0 {
-        return 0;
-    }
-    let dst_w = pixmap.size().0 as usize;
-    let sw = scratch.width() as usize;
-    let sh = scratch.height() as usize;
-    let mut painted = 0usize;
-
-    for sy in 0..sh {
-        for sx in 0..sw {
-            let Some(&src) = scratch.pixels().get(sy * sw + sx) else {
-                continue;
-            };
-            if src.alpha() == 0 {
-                continue;
-            }
-            #[allow(clippy::cast_possible_wrap)]
-            let (dx, dy) = (ox + sx as i32, oy + sy as i32);
-            #[allow(clippy::cast_sign_loss)]
-            let didx = (dy as usize) * dst_w + (dx as usize);
-
-            if let Some([bx0, by0, bx1, by1]) = bbox {
-                let mut pt = tiny_skia::Point::from_xy(dx as f32 + 0.5, dy as f32 + 0.5);
-                to_target.map_point(&mut pt);
-                if pt.x < bx0.min(bx1)
-                    || pt.x > bx0.max(bx1)
-                    || pt.y < by0.min(by1)
-                    || pt.y > by0.max(by1)
-                {
-                    continue;
-                }
-            }
-
-            let coverage = match clip {
-                Some(mask) => mask.data().get(didx).map_or(0.0, |&m| f32::from(m) / 255.0),
-                None => 1.0,
-            };
-            let a = alpha * coverage;
-            if a <= 0.0 {
-                continue;
-            }
-
-            // A byte source: each term is `src·a` (`target::over_pixel`).
-            let p = [src.red(), src.green(), src.blue()].map(|c| f32::from(c) * a);
-            painted += usize::from(pixmap.over(didx, p, a));
-        }
-    }
-    painted
-}
-
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -2138,7 +671,9 @@ fn composite<T: crate::shading::target::ShadeTarget>(
     clippy::indexing_slicing
 )]
 mod tests {
+    use super::patch::{MAX_SUBDIVISION, PATCH_ORDER, coons_internals};
     use super::*;
+    use crate::gstate::Rgb;
 
     #[test]
     fn a_decimation_step_reads_as_an_ordinal() {
