@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-02 (2089th filing) — CI fix for `Pass 1050.0` (fuzz target); `v0.213.0` NOT yet published; new `Pass 1055.0` (request `X214`)
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **CI failure and fix:** GitHub CI run 53248016484 on `e206eb718026aa582c7d30598d6c0bc9d39ff20e` (2088th filing) FAILED, only in "fuzz targets build (nightly)" and "(nightly, windows)". Cause: `Pass 1050.0` added the public field `memory_budget` to `pdfcer_render::mesh::ParseInput`; `fuzz/` is outside the workspace, so the workspace build, tests and clippy never saw the missing field. Fix: `70c763f95be1c120e8b8b78231a08947bc5f4c12` "fix(fuzz): the mesh_shading target names its memory budget" (64 MiB). Verified locally: `cargo +nightly check --bins` in `fuzz/` clean; the fuzzer was NOT run. The `0.213.0` package is unaffected (fuzz is not in it).
+- **Release state:** `v0.213.0` is NOT published. It waits for green CI on the push carrying this filing; the bump commit stays `bbbb7748a67f5b8c0e2d5e69c8e1da4cfa267bae`. Publication is the next filing; nothing is claimed as done.
+- **`Pass 1055.0` filed OPEN** (worker RUNNING, branch p1055, base `e206eb718026aa582c7d30598d6c0bc9d39ff20e`): the software 3D rasteriser (`crates/pdfcer-3d`) tests only the pixel columns a triangle's edges can reach; inbound request `X214`. Acceptance in the Next up entry (bit-identical colour and depth incl. ties, degenerate, huge and non-finite corners; sibling loops where bit-identical; an oracle test per loop shown to fail on a put-back fault; our own old/new timings). The requester's figures (slivers about 27x, a million pixel-sized triangles about 4% slower) are theirs, not reproduced. Cross-cutting cells: none.
+- **`1052.0`/`1053.0`:** the arena's published rules permit threads, SIMD and GPU provided the adapter returns the pixels within the timed span and all threads finish before the page is returned; nothing persists between sessions (no on-disk compiled-program cache).
+
+**Decisions made this session:** none (no decision entry). **Findings:** an out-of-workspace crate (`fuzz/`) is not covered by the workspace build, tests or clippy, so a new public field on a type it constructs fails only in CI's fuzz jobs; the engineer's local gate list did not include `cargo +nightly check --bins` in `fuzz/` (the 2088th filing listed "NOT run: cargo-fuzz").
+
+**Still in flight:** release `v0.213.0` (wait for green CI, then package, tag, GitHub, OneDrive `pdfcer2`, `verify-release.py`); `1051.0` and `1055.0` workers running; `1054.0`, `1052.0`, `1053.0` not started. Next free: Pass `1056.0`, decision `253`, question `(cr)`; GUI note: `X214` is now a request ID, engineer to confirm the next number.
+- Edited: `ROADMAP.md` (1050.0 follow-up bullet, 1052.0/1053.0 sentences, new 1055.0, new 2089th head), this log. `FEATURES.md`: no row changed (no capability changed; `1055.0` is a speed change of an existing behaviour, so no Planned row was added at the engineer's instruction). `ARCHITECTURE.md` and `NEXT_SESSION.md` not edited.
+
+**For next session:** push this filing; read CI; if green, finish `v0.213.0`. Next filing 2090th.
+
 ## 2027-01-01 (2088th filing) — `Pass 1049.0` and `Pass 1050.0` SHIPPED; version bump 0.213.0; RELEASE `v0.213.0` IN PROGRESS; decision 252; new Passes 1051.0 to 1054.0
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
