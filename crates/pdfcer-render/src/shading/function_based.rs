@@ -34,6 +34,7 @@ use crate::color::{ColorDiagnostics, ColorSpace};
 use crate::icc::ColorBridges;
 
 mod adaptive;
+mod batch;
 
 /// Lattice nodes per domain axis of the whole-domain lattice.
 pub(crate) const GRID: usize = 128;
@@ -70,6 +71,9 @@ pub(crate) const FUNCTION_FAILED_NOTE: &[u8] =
 #[derive(Debug)]
 pub(crate) struct FunctionWork {
     spent: Cell<u64>,
+    /// Work the evaluations really did: at most `spent`, and far less for
+    /// a function that compiles.
+    measured: Cell<u64>,
     coarse: Cell<usize>,
     failed: Cell<usize>,
     step_capped: Cell<usize>,
@@ -87,6 +91,7 @@ impl FunctionWork {
     pub(crate) fn capped(cap: Option<u64>) -> Self {
         Self {
             spent: Cell::new(0),
+            measured: Cell::new(0),
             coarse: Cell::new(0),
             failed: Cell::new(0),
             step_capped: Cell::new(0),
@@ -100,6 +105,14 @@ impl FunctionWork {
 
     fn charge(&self, units: u64) {
         self.spent.set(self.spent.get().saturating_add(units));
+    }
+
+    fn measured_left(&self) -> u64 {
+        self.cap.saturating_sub(self.measured.get())
+    }
+
+    fn charge_measured(&self, units: u64) {
+        self.measured.set(self.measured.get().saturating_add(units));
     }
 
     /// Paints sampled coarser than device pixels.
@@ -179,6 +192,8 @@ struct Sampler {
 }
 
 impl Sampler {
+    /// sRGB at one domain point: what [`Self::many`] repeats for many.
+    #[cfg(test)]
     fn at(&self, (u, v): (f64, f64), diag: &mut ColorDiagnostics) -> Option<[f32; 3]> {
         let mut raw = Vec::new();
         if !self.function.eval(&[u, v], &mut raw) {
@@ -298,11 +313,10 @@ impl FunctionGrid {
 
     fn whole_domain(&self, n: usize, diag: &mut ColorDiagnostics) -> Lattice {
         let [x0, x1, y0, y1] = self.domain;
+        let points: Vec<f64> = (0..n * n).flat_map(|k| self.node_point(n, k)).collect();
         let mut nodes = Vec::with_capacity(n * n);
-        for k in 0..n * n {
-            let [u, v] = self.node_point(n, k);
-            nodes.push(self.sampler.at((u, v), diag));
-        }
+        self.sampler
+            .many(&points, &mut batch::Batch::default(), diag, &mut nodes);
         #[allow(clippy::cast_precision_loss)]
         let last = (n - 1) as f32;
         Lattice {
@@ -448,6 +462,7 @@ impl FunctionGrid {
         if fits && (self.base.get().is_some() || base_cost <= work.left()) {
             if self.base.get().is_none() {
                 work.charge(base_cost);
+                work.charge_measured(base_cost);
             }
             return Some(Cow::Borrowed(self.base()));
         }

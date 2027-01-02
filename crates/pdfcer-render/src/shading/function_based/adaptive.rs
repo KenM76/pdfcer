@@ -2,6 +2,7 @@
 //! reader may compute a subset of the points and interpolate the rest
 //! within the smoothness tolerance; spec RAG `SH10`, `SH12`, `SH44`).
 
+use super::batch::Batch;
 use super::{FLAT, FunctionWork, Lattice, MAX_VIEW_NODES, Sampler};
 use crate::color::ColorDiagnostics;
 
@@ -31,21 +32,87 @@ struct Nodes<'a> {
     /// Whether each node is set, and its colour.
     slots: Vec<(bool, Option<[f32; 3]>)>,
     evals: u64,
+    /// Work the evaluations did, in the units of [`Sampler::cost`].
+    measured: u64,
+    /// Nodes marked set and waiting for [`Self::flush`].
+    queue: Vec<usize>,
+    batch: Batch,
     diag: ColorDiagnostics,
 }
 
+/// How refinement is paid for.
+#[derive(Clone, Copy)]
+enum Spend {
+    /// The function's whole cost per node, against the work left.
+    Bound(u64),
+    /// What the nodes so far cost on average, against the measured work
+    /// left.
+    Measured,
+}
+
+/// Nodes evaluated between two looks at the measured work left.
+const CHUNK: usize = 4096;
+
 impl Nodes<'_> {
+    /// Queue node `(i, j)` for evaluation unless it is already set.
     fn eval(&mut self, i: usize, j: usize) {
-        let sampler = self.sampler;
-        let [u, v] = self.point(i, j);
-        let Some(slot) = self.slots.get_mut(j * self.cols + i) else {
-            return;
-        };
-        if slot.0 {
-            return;
+        let k = j * self.cols + i;
+        if let Some(slot) = self.slots.get_mut(k)
+            && !slot.0
+        {
+            slot.0 = true;
+            self.queue.push(k);
         }
-        *slot = (true, sampler.at((u, v), &mut self.diag));
-        self.evals += 1;
+    }
+
+    /// Evaluate the queued nodes, charging `work` with what they measured.
+    /// With `stop`, evaluation ends when the measured work is spent: the
+    /// nodes not reached are unset again and `false` is returned.
+    fn flush(&mut self, work: &FunctionWork, stop: bool) -> bool {
+        let queue = std::mem::take(&mut self.queue);
+        let mut points = Vec::with_capacity(CHUNK * 2);
+        let mut values = Vec::with_capacity(CHUNK);
+        let mut chunks = queue.chunks(CHUNK);
+        let mut finished = true;
+        for chunk in chunks.by_ref() {
+            if stop && work.measured_left() == 0 {
+                finished = false;
+                for &k in chunk {
+                    self.unset(k);
+                }
+                continue;
+            }
+            points.clear();
+            points.extend(
+                chunk
+                    .iter()
+                    .flat_map(|&k| self.point(k % self.cols, k / self.cols)),
+            );
+            values.clear();
+            let spent = self
+                .sampler
+                .many(&points, &mut self.batch, &mut self.diag, &mut values);
+            work.charge_measured(spent);
+            self.measured = self.measured.saturating_add(spent);
+            self.evals += chunk.len() as u64;
+            for (&k, &value) in chunk.iter().zip(&values) {
+                if let Some(slot) = self.slots.get_mut(k) {
+                    slot.1 = value;
+                }
+            }
+        }
+        finished
+    }
+
+    fn unset(&mut self, k: usize) {
+        if let Some(slot) = self.slots.get_mut(k) {
+            *slot = (false, None);
+        }
+    }
+
+    /// Measured work per evaluated node so far, at least 1.
+    fn mean(&self) -> u64 {
+        self.measured.div_ceil(self.evals.max(1)).max(1)
     }
 
     /// Domain point of node `(i, j)`.
@@ -66,6 +133,15 @@ impl Nodes<'_> {
             let at = self.point(k % self.cols, k / self.cols);
             self.sampler.function.step_cap(&at).is_some()
         })
+    }
+
+    /// Queue every node of the lattice of side `step`.
+    fn every(&mut self, step: usize) {
+        for j in (0..self.slots.len() / self.cols.max(1)).step_by(step) {
+            for i in (0..self.cols).step_by(step) {
+                self.eval(i, j);
+            }
+        }
     }
 
     fn get(&self, i: usize, j: usize) -> Option<[f32; 3]> {
@@ -124,15 +200,18 @@ pub(super) fn sample(sampler: &Sampler, area: Area, work: &FunctionWork) -> Samp
         cols,
         slots: vec![(false, None); cols * rows],
         evals: 0,
+        measured: 0,
+        queue: Vec::new(),
+        batch: Batch::default(),
         diag: ColorDiagnostics::default(),
     };
-    for j in (0..rows).step_by(step) {
-        for i in (0..cols).step_by(step) {
-            nodes.eval(i, j);
-        }
-    }
+    nodes.every(step);
+    nodes.flush(work, false);
     work.charge(nodes.evals.saturating_mul(cost));
-    let stopped = refine(&mut nodes, step, cost, work);
+    let mut stopped = refine(&mut nodes, step, Spend::Bound(cost), work);
+    if stopped {
+        stopped = densify(&mut nodes, step, work);
+    }
     let failed = nodes.slots.iter().any(|&(set, v)| set && v.is_none());
     let step_capped = failed && nodes.step_capped();
     fill(&mut nodes, step);
@@ -156,6 +235,27 @@ pub(super) fn sample(sampler: &Sampler, area: Area, work: &FunctionWork) -> Samp
     }
 }
 
+/// Spend the measured work left on a lattice that ran out of
+/// [`Spend::Bound`] work: every node at the finest step half of it affords,
+/// then refinement. A function that compiles costs a small part of its
+/// bound at most points, so this often reaches every device pixel. Returns
+/// `false` only then: a cell left unsplit because its corners agree can
+/// still hide detail, so anything short of every node stays disclosed.
+fn densify(nodes: &mut Nodes<'_>, step: usize, work: &FunctionWork) -> bool {
+    let [cx, cy] = nodes.area.cells;
+    let lattice = |s: usize| (cx.div_ceil(s) as u64 + 1) * (cy.div_ceil(s) as u64 + 1);
+    let mut fine = step;
+    while fine > 1 && lattice(fine / 2).saturating_mul(nodes.mean()) <= work.measured_left() / 2 {
+        fine /= 2;
+    }
+    nodes.every(fine);
+    let finished = nodes.flush(work, true);
+    if finished && fine > 1 {
+        refine(nodes, fine, Spend::Measured, work);
+    }
+    !finished || fine > 1
+}
+
 /// `area` with at most [`MAX_VIEW_NODES`] nodes, and whether it was cut.
 fn cap(mut area: Area) -> (Area, bool) {
     let [cx, cy] = area.cells.map(|c| c.max(1));
@@ -174,7 +274,7 @@ fn cap(mut area: Area) -> (Area, bool) {
 
 /// Split cells breadth first from side `step` down to one node per device
 /// pixel. Returns `true` when the work ran out with cells still to split.
-fn refine(nodes: &mut Nodes<'_>, step: usize, cost: u64, work: &FunctionWork) -> bool {
+fn refine(nodes: &mut Nodes<'_>, step: usize, spend: Spend, work: &FunctionWork) -> bool {
     let [cx, cy] = nodes.area.cells;
     let mut cells: Vec<(usize, usize)> = (0..cy)
         .step_by(step)
@@ -186,8 +286,11 @@ fn refine(nodes: &mut Nodes<'_>, step: usize, cost: u64, work: &FunctionWork) ->
         if cells.is_empty() {
             return false;
         }
-        let worst = (cells.len() as u64).saturating_mul(5).saturating_mul(cost);
-        if worst > work.left() {
+        let (each, left) = match spend {
+            Spend::Bound(cost) => (cost, work.left()),
+            Spend::Measured => (nodes.mean(), work.measured_left()),
+        };
+        if (cells.len() as u64).saturating_mul(5).saturating_mul(each) > left {
             return true;
         }
         let half = h / 2;
@@ -199,7 +302,13 @@ fn refine(nodes: &mut Nodes<'_>, step: usize, cost: u64, work: &FunctionWork) ->
             }
             next.extend([(i, j), (i + half, j), (i, j + half), (i + half, j + half)]);
         }
-        work.charge((nodes.evals - before).saturating_mul(cost));
+        let finished = nodes.flush(work, matches!(spend, Spend::Measured));
+        if let Spend::Bound(cost) = spend {
+            work.charge((nodes.evals - before).saturating_mul(cost));
+        }
+        if !finished {
+            return true;
+        }
         cells = next;
         h = half;
     }
@@ -326,6 +435,7 @@ mod tests {
         let work = FunctionWork::default();
         let cost = sampler(RAMP).cost();
         work.charge(MAX_FUNCTION_WORK - 200 * cost);
+        work.charge_measured(MAX_FUNCTION_WORK - 200 * cost);
         let s = sample(&sampler(RAMP), area(256), &work);
         assert!(s.coarse);
         assert!(s.lattice.nodes.iter().all(Option::is_some));
@@ -341,9 +451,54 @@ mod tests {
         let work = FunctionWork::default();
         let step = "{ pop 0.5 ge { 1 } { 0 } ifelse 0 0 }";
         work.charge(MAX_FUNCTION_WORK - 8000 * sampler(step).cost());
+        work.charge_measured(MAX_FUNCTION_WORK - 8000 * sampler(step).cost());
         let s = sample(&sampler(step), area(256), &work);
         assert!(!s.coarse, "the edge was refined to one cell");
         assert!(s.lattice.at((0.49, 0.3)).expect("covered")[0] < 0.01);
         assert!(s.lattice.at((0.51, 0.7)).expect("covered")[0] > 0.99);
+    }
+
+    /// Never flat, and cheaper to run compiled than its operator count.
+    const ROUGH: &str = "{ 37 mul sin exch 41 mul cos mul dup mul dup 0.3 gt { pop 1 } if \
+        dup 0.5 mul 0.1 add exch dup 0.25 mul 0.2 add exch pop }";
+
+    /// The bound on a function's cost can be spent while little work was
+    /// done: the paint then goes on to every node, and is the paint an
+    /// unspent budget gives.
+    #[test]
+    fn work_measured_below_its_bound_reaches_every_node() {
+        let s = sampler(ROUGH);
+        assert!(matches!(&s.function, ShadingFunction::Single(f) if f.batches()));
+        let full = sample(&s, area(128), &FunctionWork::default());
+        let work = FunctionWork::default();
+        work.charge(MAX_FUNCTION_WORK - 200 * s.cost());
+        let fine = sample(&s, area(128), &work);
+        assert!(!fine.coarse && !full.coarse);
+        assert_eq!(fine.lattice.nodes, full.lattice.nodes);
+        assert!(work.measured.get() < 129 * 129 * s.cost());
+        assert!(work.spent.get() <= MAX_FUNCTION_WORK);
+    }
+
+    /// Every point of a batch is the point evaluated alone.
+    #[test]
+    fn a_batch_is_its_points_one_by_one() {
+        for program in [
+            RAMP,
+            "{ 0.5 ge { 1 } { 0 } ifelse exch 3 mul cvi 2 idiv 0 }",
+            "{ 0.5 sub 1 exch div cvi 7 mod exch 0 }",
+        ] {
+            let s = sampler(program);
+            let points: Vec<f64> = (0..3000).map(|k| f64::from(k % 61) / 60.0).collect();
+            let (mut diag, mut many) = (ColorDiagnostics::default(), Vec::new());
+            let work = s.many(&points, &mut Batch::default(), &mut diag, &mut many);
+            let one: Vec<_> = points
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[u, v]| s.at((u, v), &mut diag))
+                .collect();
+            assert_eq!(many, one, "{program}");
+            assert!(work <= 1500 * s.cost(), "{program}");
+        }
     }
 }
