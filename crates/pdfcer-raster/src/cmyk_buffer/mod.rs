@@ -164,12 +164,15 @@ mod composite;
 mod group;
 mod memo;
 mod output;
+mod overprint;
+mod runs;
 mod spots;
 use alloc::try_planes;
 use composite::*;
 use group::*;
 use memo::{LastComposite, SrgbMemo};
 use output::*;
+use runs::{blocks, composite_flat, flat_byte, flat_pixel, map_flat};
 use spots::*;
 pub use spots::{SPOT_LUT_SIZE, SpotLut, SpotPlane, SpotRefusal, SpotSource};
 

@@ -115,29 +115,36 @@ impl CmykBuffer {
         let alpha = alpha.clamp(0.0, 1.0);
         mark_dirty(self, (x0, y0, x1, y1));
         let mut changed = 0_u32;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let idx = y.saturating_mul(self.width).saturating_add(x) as usize;
-                let c = Chan::from(cov.get(idx).copied().unwrap_or(0)) / 255.0;
-                if c <= 0.0 {
+        // Coverage is SHAPE; coverage times opacity is ALPHA (§11.4's
+        // `α = f × q`). They travel separately because §11.4.8 reads `f_s`
+        // alone. Spot entries are plane indices in THIS buffer's roster; one
+        // past it stays 0.0, no ink.
+        let at = |byte: u8| {
+            let c = Chan::from(byte) / 255.0;
+            let source = PixelCmyk {
+                c: colour,
+                s: spots,
+                a: alpha * c,
+            };
+            (source, c)
+        };
+        for span in blocks((x0, y0, x1, y1), self.width) {
+            let whole = flat_byte(cov, &span);
+            if whole == Some(0) {
+                continue;
+            }
+            if let Some(byte) = whole
+                && let Some(n) = composite_flat(self, &span, &at(byte).0, blend)
+            {
+                changed = changed.saturating_add(n);
+                continue;
+            }
+            for idx in span {
+                let byte = cov.get(idx).copied().unwrap_or(0);
+                if byte == 0 {
                     continue;
                 }
-                // COVERAGE IS SHAPE; COVERAGE TIMES OPACITY IS ALPHA.
-                // §11.4's `α = f × q`, and the two are handed on
-                // separately because §11.4.8 reads `f_s` alone. Collapsing
-                // them here would make every knockout group behave as if
-                // its elements were opaque — correct on most artwork and
-                // wrong exactly where the clause exists.
-                let source = PixelCmyk {
-                    c: colour,
-                    // Indices here are plane indices in THIS buffer's
-                    // roster, resolved by the caller through
-                    // `spot_index`. Entries past the roster stay 0.0,
-                    // which is "no ink" and is the correct value for a
-                    // colorant this page has not named.
-                    s: spots,
-                    a: alpha * c,
-                };
+                let (source, c) = at(byte);
                 if self.composite_at(idx, source, c, blend) {
                     changed = changed.saturating_add(1);
                 }
@@ -547,59 +554,6 @@ impl CmykBuffer {
         changed
     }
 
-    /// Overprint a paint into `region` (`x0, y0, x1, y1`, clamped to the
-    /// buffer) with per-component `rules` (ISO 32000-1 §8.6.7 Table 149):
-    /// process tints `source`, spot tints `spots` (`None` keeps the
-    /// backdrop's plane), scaled by `coverage` (sized to the buffer) times
-    /// `alpha`. Returns how many pixels changed.
-    pub fn composite_overprint(
-        &mut self,
-        coverage: &Mask,
-        region: (u32, u32, u32, u32),
-        rules: [pdfcer_ink::overprint::ComponentRule; 4],
-        source: [Chan; 4],
-        spots: [Option<Chan>; crate::compositor::MAX_SPOTS],
-        alpha: Chan,
-    ) -> u32 {
-        debug_assert_eq!(
-            (coverage.width(), coverage.height()),
-            (self.width, self.height)
-        );
-        let cov = coverage.data();
-        let (x0, y0, x1, y1) = region;
-        let x1 = x1.min(self.width);
-        let y1 = y1.min(self.height);
-        let alpha = alpha.clamp(0.0, 1.0);
-        mark_dirty(self, (x0, y0, x1, y1));
-        let mut changed = 0_u32;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let idx = y.saturating_mul(self.width).saturating_add(x) as usize;
-                let c = Chan::from(cov.get(idx).copied().unwrap_or(0)) / 255.0;
-                if c <= 0.0 {
-                    continue;
-                }
-                if let Some(moved) =
-                    self.overprint_in_knockout(idx, rules, (source, spots), c, alpha)
-                {
-                    changed = changed.saturating_add(u32::from(moved));
-                    continue;
-                }
-                let t = c * alpha;
-                let before = self.pixel(idx);
-                // Table 149's spot rule: §11.7.3 has every object paint every
-                // spot plane, at 0.0 where it states no tint; under `OP true`
-                // that 0.0 is replaced by the backdrop, so `None` keeps it.
-                let after = pdfcer_ink::pixel::overprint_pixel(before, rules, source, spots, t);
-                if after != before {
-                    changed = changed.saturating_add(1);
-                }
-                self.set_pixel(idx, after);
-            }
-        }
-        changed
-    }
-
     /// This buffer's conversion intent, so a child buffer can be built to
     /// match its parent.
     ///
@@ -740,9 +694,19 @@ impl CmykBuffer {
         };
         mark_dirty(self, (x0, y0, x1, y1));
         let mut changed = 0_u32;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let idx = y.saturating_mul(self.width).saturating_add(x) as usize;
+        for span in blocks((x0, y0, x1, y1), self.width) {
+            if let Some(mut source) = flat_pixel(child, &span) {
+                if source.a <= 0.0 {
+                    continue;
+                }
+                source.s = remap_spots(source.s, &map);
+                source.a *= alpha;
+                if let Some(n) = composite_flat(self, &span, &source, blend) {
+                    changed = changed.saturating_add(n);
+                    continue;
+                }
+            }
+            for idx in span {
                 let mut source = child.pixel(idx);
                 if source.a <= 0.0 {
                     continue;

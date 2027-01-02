@@ -12,7 +12,8 @@ use super::*;
 use pdfcer_color::color::{CmykIntent, cmyk_to_srgb_with};
 
 /// Runs of equal pixels, with clear, partial and solid alpha; inks differ
-/// by one component at a time so a run ends on any of them.
+/// by one component at a time so a run ends on any of them. Every other row
+/// is one run.
 fn buffer(intent: CmykIntent, spots: usize) -> CmykBuffer {
     let (w, h) = (61, 37);
     let mut b = CmykBuffer::new(w, h, intent, None).unwrap();
@@ -25,6 +26,7 @@ fn buffer(intent: CmykIntent, spots: usize) -> CmykBuffer {
         seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let v = f32::from((seed >> 16) as u8) / 255.0;
         match (seed >> 24) % 16 {
+            _ if idx / 61 % 2 == 1 => {}
             n @ 0..=3 => px.c[n as usize] = v,
             4 => px.a = [0.0, 1.0, v, 0.001][idx % 4],
             5 | 6 if spots > 0 => px.s[idx % spots] = [0.0, v][idx / 2 % 2],

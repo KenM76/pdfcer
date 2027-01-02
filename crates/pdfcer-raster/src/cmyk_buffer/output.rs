@@ -107,19 +107,31 @@ impl CmykBuffer {
     ) {
         // Every pixel, not the dirty region: `set_pixel` does not mark it.
         let mut last = None;
-        for (idx, slot) in out.iter_mut().enumerate() {
-            let a = at(&self.alpha, idx).clamp(0.0, 1.0);
-            if a <= 0.0 {
+        for span in blocks((0, 0, self.width, self.height), self.width) {
+            if let Some(px) = flat_pixel(self, &span) {
+                let a = px.a.clamp(0.0, 1.0);
+                if a > 0.0
+                    && let Some(px) = convert(span.start, a)
+                    && let Some(block) = out.get_mut(span)
+                {
+                    block.fill(px);
+                }
                 continue;
             }
-            let key = (process_at(self, idx).map(f32::to_bits), a.to_bits());
-            let px = match last {
-                Some((seen, px)) if seen == key && self.spots.is_empty() => px,
-                _ => convert(idx, a),
-            };
-            last = Some((key, px));
-            if let Some(px) = px {
-                *slot = px;
+            for idx in span {
+                let a = at(&self.alpha, idx).clamp(0.0, 1.0);
+                if a <= 0.0 {
+                    continue;
+                }
+                let key = (process_at(self, idx).map(f32::to_bits), a.to_bits());
+                let px = match last {
+                    Some((seen, px)) if seen == key && self.spots.is_empty() => px,
+                    _ => convert(idx, a),
+                };
+                last = Some((key, px));
+                if let (Some(px), Some(slot)) = (px, out.get_mut(idx)) {
+                    *slot = px;
+                }
             }
         }
     }
