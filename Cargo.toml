@@ -68,6 +68,7 @@ members = [
     "crates/pdfcer-ocr-addons",
     "crates/pdfcer-json",
     "crates/pdfcer-vec3",
+    "crates/pdfcer-calc",
     "crates/pdfcer-samples",
     "crates/pdfcer-jpeg-remux",
     "crates/pdfcer-image-codec",
@@ -241,6 +242,7 @@ pdfcer-print = { path = "crates/pdfcer-print" }
 # Published with versions beside their paths (decision 217); bump with
 # [workspace.package] version like pdfcer-model above.
 pdfcer-vec3 = { path = "crates/pdfcer-vec3", version = "0.213.0" }
+pdfcer-calc = { path = "crates/pdfcer-calc", version = "0.213.0" }
 pdfcer-samples = { path = "crates/pdfcer-samples", version = "0.213.0" }
 pdfcer-json = { path = "crates/pdfcer-json", version = "0.213.0" }
 pdfcer-jpeg-remux = { path = "crates/pdfcer-jpeg-remux", version = "0.213.0" }

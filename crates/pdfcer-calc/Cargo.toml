@@ -1,0 +1,18 @@
+[package]
+name = "pdfcer-calc"
+description = "pdfcer compiler and batch evaluator for PDF type 4 (PostScript calculator) functions: a program is compiled once to typed register code and then evaluated for many inputs at a time, with results equal to one-at-a-time interpretation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "postscript", "function", "compiler"]
+categories = ["compilers", "graphics"]
+
+# No dependencies, deliberately: the input is a program tree the caller
+# builds, so nothing of the PDF object model is needed here.
+[dependencies]
