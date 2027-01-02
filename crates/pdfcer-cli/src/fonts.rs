@@ -575,36 +575,7 @@ to perform this.",
         .iter()
         .any(|t| matches!(t.matched, FontMatch::Bundled));
     if used_bundled {
-        match session.attachments_mut().attach_file(
-            BUNDLED_FONT_NOTICE_NAME,
-            bundled_font_notice().as_bytes(),
-            Some("Licence notice for font programs embedded by pdfcer"),
-        ) {
-            Ok(_) => {
-                println!("  attached={BUNDLED_FONT_NOTICE_NAME} reason=bundled-face-embedded");
-                eprintln!(
-                    "pdfcer: {}: this file now carries pdfcer's own substitute font \
-                     face(s), which are BSD-3-Clause. The licence notice that condition \
-                     requires has been attached to the PDF as `{BUNDLED_FONT_NOTICE_NAME}`, \
-                     so it travels with the file. Do not strip it if you redistribute this \
-                     document.",
-                    args.input.display()
-                );
-            }
-            Err(err) => {
-                // Reported, never swallowed. If the notice could not be
-                // written, the operator is about to distribute a file
-                // carrying the faces WITHOUT it, and that is the one thing
-                // they must not learn later.
-                eprintln!(
-                    "pdfcer: {}: the fonts were embedded, but the required BSD-3-Clause \
-                     licence notice could NOT be attached: {err}. The bundled faces are in \
-                     this file; the notice is not. Supply the attribution yourself if you \
-                     redistribute it, or re-run with --font-dir so no bundled face is used.",
-                    args.input.display()
-                );
-            }
-        }
+        crate::font_notice::attach_bundled_font_notice(args.input, &mut session);
     }
 
     let impact = session.signing().signature_impact_of_save(match args.mode {

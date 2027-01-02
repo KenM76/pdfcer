@@ -18,6 +18,7 @@ mod annotate_note;
 mod annotation_address;
 mod attach_file_annotation;
 mod attachment_cut_key;
+mod attachment_outcome;
 mod audit_space;
 mod bake_appearances;
 mod bates_stamp;

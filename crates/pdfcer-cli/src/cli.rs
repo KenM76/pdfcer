@@ -3962,8 +3962,8 @@ pub(crate) enum Command {
     /// **Attach a file to a PDF** as a document-level embedded file
     /// (§7.11.4.1, `/Names /EmbeddedFiles`).
     ///
-    /// A DRY RUN unless `--apply`, matching every other mutating command
-    /// here.
+    /// A listed file showing the same name is replaced, and the output says
+    /// so; one showing another name never is. A DRY RUN unless `--apply`.
     ///
     /// ⚠️ Attaching does not encrypt or protect the file. It travels with
     /// the PDF and anyone who can open the PDF can extract it.
@@ -4209,9 +4209,9 @@ pub(crate) enum Command {
 
     /// **Remove a document-level attachment** from a PDF (§7.11.4.1).
     ///
-    /// Removes the name-tree entry, the file specification AND the embedded
-    /// stream — not merely the entry, which would hide the attachment from
-    /// every reader while leaving its bytes fully present.
+    /// Takes the file off the attachment list and removes its data. Data
+    /// something else in the document uses, such as an attachment icon on a
+    /// page, stays; the output then says the file is still there, and where.
     ///
     /// ⚠️ NOT a redaction. Under the default incremental save every prior
     /// revision remains in the file by design (§7.5.6) — that is what keeps
@@ -4256,9 +4256,9 @@ pub(crate) enum Command {
     /// Choose items with `--item ID` (repeatable), `--kind KIND`
     /// (repeatable), or `--all`. Comments, attachments, hidden layers and
     /// their content, and form values go as `delete-annotation`,
-    /// `detach-file`, `delete-layer` and `reset-form` would remove them; form
-    /// fields go back to their default value, which is reported. The file
-    /// identifier is replaced with a fresh random one unless
+    /// `detach-file`, `delete-layer` and `reset-form` would (an attachment's
+    /// data goes even if a page uses it); form fields go back to their
+    /// default value, which is reported. The file identifier becomes random unless
     /// `--document-id remove`. Ids that name nothing and items that could not
     /// be removed are printed, and make the exit code 9.
     ///

@@ -1,5 +1,10 @@
 //! The licence notice attached beside any bundled standard-14 face pdfcer embeds.
 
+use std::path::Path;
+
+use pdfcer_attach::verbs::AttachFileOptions;
+use pdfcer_core::edit::EditSession;
+
 /// The filename the bundled-font licence notice is attached under.
 ///
 /// Prefixed so it sorts and reads as tooling output rather than as one of the
@@ -94,3 +99,40 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 "#;
+
+/// Attach the licence notice for pdfcer's bundled faces to the document, and
+/// say whether that worked.
+pub(crate) fn attach_bundled_font_notice(input: &Path, session: &mut EditSession) {
+    match session.attachments_mut().attach_file_reporting(
+        BUNDLED_FONT_NOTICE_NAME,
+        bundled_font_notice().as_bytes(),
+        &AttachFileOptions::default()
+            .with_description("Licence notice for font programs embedded by pdfcer"),
+    ) {
+        Ok(outcome) => {
+            let tokens = crate::attachment_outcome::attached(input, &outcome);
+            println!("  attached={BUNDLED_FONT_NOTICE_NAME} reason=bundled-face-embedded {tokens}");
+            eprintln!(
+                "pdfcer: {}: this file now carries pdfcer's own substitute font \
+                 face(s), which are BSD-3-Clause. The licence notice that condition \
+                 requires has been attached to the PDF as `{BUNDLED_FONT_NOTICE_NAME}`, \
+                 so it travels with the file. Do not strip it if you redistribute this \
+                 document.",
+                input.display()
+            );
+        }
+        Err(err) => {
+            // Reported, never swallowed. If the notice could not be
+            // written, the operator is about to distribute a file
+            // carrying the faces WITHOUT it, and that is the one thing
+            // they must not learn later.
+            eprintln!(
+                "pdfcer: {}: the fonts were embedded, but the required BSD-3-Clause \
+                 licence notice could NOT be attached: {err}. The bundled faces are in \
+                 this file; the notice is not. Supply the attribution yourself if you \
+                 redistribute it, or re-run with --font-dir so no bundled face is used.",
+                input.display()
+            );
+        }
+    }
+}

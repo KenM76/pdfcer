@@ -130,9 +130,14 @@ pub(crate) fn cut_out(input: &Path, cut_output: &Path, key: &[u8], mode: SaveMod
         Ok(pair) => pair,
         Err(code) => return code,
     };
-    if let Err(err) = session.attachments_mut().cut_attachment(key) {
-        return report_edit_error(input, &err);
-    }
+    let still = match session.attachments_mut().cut_attachment_reporting(key) {
+        Ok(cut) => crate::attachment_outcome::still_in_document(
+            input,
+            &format!("{:?}", cut.clip.name),
+            cut.still_in_document.as_ref(),
+        ),
+        Err(err) => return report_edit_error(input, &err),
+    };
     let outcome = match save_edited(
         &mut session,
         &source,
@@ -145,7 +150,7 @@ pub(crate) fn cut_out(input: &Path, cut_output: &Path, key: &[u8], mode: SaveMod
         Err(code) => return code,
     };
     println!(
-        "  cut=1 cut_out={} mode={} changed={}",
+        "  cut=1 cut_out={} mode={} changed={} {still}",
         cut_output.display(),
         mode.name(),
         outcome.changed,

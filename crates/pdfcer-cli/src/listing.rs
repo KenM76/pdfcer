@@ -1193,11 +1193,12 @@ pub(crate) fn cmd_attach_file(
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
     let mut attachments = session.attachments_mut();
-    if let Err(err) = attachments.attach_file_with(&stored, &bytes, meta) {
-        return crate::locked_notice::attach_refused(input, &err);
-    }
+    let attached = match attachments.attach_file_reporting(&stored, &bytes, meta) {
+        Ok(outcome) => crate::attachment_outcome::attached(input, &outcome),
+        Err(err) => return crate::locked_notice::attach_refused(input, &err),
+    };
     println!(
-        "attach-file {} name={stored:?} bytes={} mime={} mode={} applied={}",
+        "attach-file {} name={stored:?} bytes={} mime={} mode={} applied={} {attached}",
         input.display(),
         bytes.len(),
         mime_token(&stored),
@@ -1387,12 +1388,19 @@ pub(crate) fn cmd_detach_file(
         }
     };
     let mut session = pdfcer_core::edit::EditSession::new(doc);
-    if let Err(err) = session.attachments_mut().detach_file(&key) {
-        eprintln!("pdfcer: {}: {err}", input.display());
-        return exit::EDIT_REFUSED;
-    }
+    let still = match session.attachments_mut().detach_file_reporting(&key) {
+        Ok(outcome) => crate::attachment_outcome::still_in_document(
+            input,
+            &format!("{name:?}"),
+            outcome.still_in_document.as_ref(),
+        ),
+        Err(err) => {
+            eprintln!("pdfcer: {}: {err}", input.display());
+            return exit::EDIT_REFUSED;
+        }
+    };
     println!(
-        "detach-file {} name={name:?} mode={} applied={}",
+        "detach-file {} name={name:?} mode={} applied={} {still}",
         input.display(),
         mode_token(mode),
         u32::from(apply)
