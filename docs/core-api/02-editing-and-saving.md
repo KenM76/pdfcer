@@ -2385,7 +2385,7 @@ would alter how every pdfcer-authored check box already in the wild renders.
 | Select a check box / radio state | `set_button_state(&mut self, fqn, on_state) -> Result<ButtonOutcome, EditError>` | Sets `/V` + every widget `/AS`. No regeneration. `ButtonOutcome { xfa: XfaSync }` (`#[non_exhaustive]`): on a static-XFA hybrid the bound XFA value is written in the same command (a check button's on or off value; an exclusion group the state, empty for `Off`), see the XFA sync row. |
 | Preview a form reset | `reset_preview(&self, only: Option<&[String]>) -> Vec<ResetPreviewRow>` | Rows for **every** field in scope, including ineligible and already-at-default ones. Filtering is the shell's job. |
 | List the document's **metadata** (`G164`) | `metadata_inventory(&self) -> doc_metadata::MetadataInventory` | Read-only; also `pdfcer_attach::doc_metadata::metadata_inventory(&DocumentView, file_bytes)`. One `MetadataItem { id, kind, location, preview, bytes }` per removable carrier, in this order: each `/Info` entry (§14.3.3), the catalog's XMP `/Metadata` (§14.3.2), every other object's `/Metadata` (`ObjectXmp`), `/PieceInfo` (§14.5), page `/Thumb` (§12.3.4), JavaScript in `/OpenAction`, `/A` and `/AA` (following `/Next`, §12.6.4.17) and the `/Names /JavaScript` tree, embedded files (§7.11.4), comments (every annotation except Link, Widget, Popup, PrinterMark, TrapNet, Watermark, 3D, RichMedia, Screen, Movie, Sound), optional-content groups hidden in the default configuration (§8.11.4.3), filled form data, earlier revisions (incremental updates, §7.5.6) and the trailer `/ID` (§14.4). `MetadataKind` (12 variants, `as_str()` → `info`, `document-xmp`, `object-xmp`, `pieceinfo`, `thumbnail`, `javascript`, `attachment`, `comment`, `hidden-layer`, `form-data`, `earlier-revisions`, `document-id`; `MetadataKind::ALL`). `preview` is at most 80 characters of decoded text; `bytes` the serialised (or decoded stream) size. `MetadataItemId` is a stable text id (`info/<key>`, `xmp/N-G`, `pieceinfo/N-G`, `thumb/N-G`, `js/N-G/OpenAction`, `js/N-G/A`, `js/N-G/AA/<key>`, `js/names`, `attachment/<name>`, `comment/N-G`, `layer/N-G`, `form-data`, `revisions`, `document-id`), `Display`/`as_str()`/`new()`, so a shell can store it and pass it back. `MetadataInventory { items, truncated }` (`#[non_exhaustive]`); `truncated` = the object walk hit its budget. CLI: `pdfcer list-metadata IN [--json]`. |
-| **Remove** listed metadata (`G164`) | `remove_metadata(&mut self, ids: &[MetadataItemId], options: &MetadataRemoveOptions) -> Result<MetadataRemoval, EditError>` | Comments, attachments, hidden layers and form data go through `delete_annotation`, `detach_file`, `delete_layer(RemoveContent)` and `reset_form(None)` with their own refusals and disclosures; every other id is staged into one direct edit with an orphan sweep (objects no longer reachable are freed); an `/Info` emptied key by key is dropped from the trailer. Everything folds into ONE undo entry (`CommandKind::RemoveMetadata`). `document-id` follows `MetadataRemoveOptions::with_document_id(DocumentIdAction)`: `Regenerate` (default; a fresh random pair, refused under `/Encrypt` because the key derives from `/ID[0]`) or `Remove` (PDF 2.0 requires `/ID`; disclosed). `revisions` is removed by the save, not the session: only a full rewrite drops earlier revisions. `MetadataRemoval { removed, not_found, not_removed: Vec<NotRemoved { id, reason }>, objects_freed, disclosures, needs_full_rewrite }` (`#[non_exhaustive]`); an unknown or stale id lands in `not_found`, never an error. `disclosures` are operator sentences (a field's default value left, a skipped signature field, more than one undo) — show them as they are. `needs_full_rewrite` is set whenever anything was removed: a caller saving incrementally shows `doc_metadata::FULL_REWRITE_NOTE`; one saving with `to_full_bytes_decomposing_containers` need not (`G172`; the note is never in `disclosures`). ⚠️ **The data leaves the file only on `to_full_bytes_decomposing_containers`**: an incremental save keeps it in the earlier revision, and a plain full rewrite copies object streams verbatim, so an edited compressed `/Info` keeps its old value inside its container. Save with `ProducerPolicy::Preserve` to avoid stamping a new `/Producer`. Errors: `EditError` from a sub-verb's guard. CLI: `pdfcer remove-metadata IN (--item ID | --kind KIND | --all) [--document-id regenerate|remove] [--mode full|incremental] [--apply -o OUT]` — dry run without `--apply`; exit 9 when anything was not found or not removed. |
+| **Remove** listed metadata (`G164`) | `remove_metadata(&mut self, ids: &[MetadataItemId], options: &MetadataRemoveOptions) -> Result<MetadataRemoval, EditError>` | Comments, attachments, hidden layers and form data go through `delete_annotation`, `detach_file`, `delete_layer(RemoveContent)` and `reset_form(None)` with their own refusals and disclosures, except that an attachment's data goes even when something else uses it (§1.18); every other id is staged into one direct edit with an orphan sweep (objects no longer reachable are freed); an `/Info` emptied key by key is dropped from the trailer. Everything folds into ONE undo entry (`CommandKind::RemoveMetadata`). `document-id` follows `MetadataRemoveOptions::with_document_id(DocumentIdAction)`: `Regenerate` (default; a fresh random pair, refused under `/Encrypt` because the key derives from `/ID[0]`) or `Remove` (PDF 2.0 requires `/ID`; disclosed). `revisions` is removed by the save, not the session: only a full rewrite drops earlier revisions. `MetadataRemoval { removed, not_found, not_removed: Vec<NotRemoved { id, reason }>, objects_freed, disclosures, needs_full_rewrite }` (`#[non_exhaustive]`); an unknown or stale id lands in `not_found`, never an error. `disclosures` are operator sentences (a field's default value left, a skipped signature field, more than one undo) — show them as they are. `needs_full_rewrite` is set whenever anything was removed: a caller saving incrementally shows `doc_metadata::FULL_REWRITE_NOTE`; one saving with `to_full_bytes_decomposing_containers` need not (`G172`; the note is never in `disclosures`). ⚠️ **The data leaves the file only on `to_full_bytes_decomposing_containers`**: an incremental save keeps it in the earlier revision, and a plain full rewrite copies object streams verbatim, so an edited compressed `/Info` keeps its old value inside its container. Save with `ProducerPolicy::Preserve` to avoid stamping a new `/Producer`. Errors: `EditError` from a sub-verb's guard. CLI: `pdfcer remove-metadata IN (--item ID | --kind KIND | --all) [--document-id regenerate|remove] [--mode full|incremental] [--apply -o OUT]` — dry run without `--apply`; exit 9 when anything was not found or not removed. |
 | Reset fields to defaults | `reset_form(&mut self, only: Option<&[String]>) -> Result<ResetOutcome, EditError>` | `/V` is **removed**, not blanked. Never writes `/DV`. Never recomputes calculated fields. A choice field's `/I` and `/TI` follow the default (Table 231) and a list box draws it one selection per line, as `set_choice_value` does. |
 | Set a choice selection | `set_choice_value(&mut self, fqn, selections: &[&str]) -> Result<FillOutcome, EditError>` | `/V` + `/I` + regenerated `/AP`. |
 | Export filled data | `export_form_data(&self) -> Option<fdf::FormData>` | `None` ⇒ no interactive form. |
@@ -3257,12 +3257,12 @@ handle call.
 Both take `&mut self` despite changing nothing (they read `self.view()`).
 `TextMatch` = `{ page_index, quad: Quad, text: String }` (`edit.rs`).
 
-### 1.18 Attachments (4)
+### 1.18 Attachments (8)
 
-`attach_file`, `attach_file_with` and `detach_file` are called on
-`attachments_mut()` (`AttachmentsMut<'_>`, exclusive borrow), as are
-`cut_attachment` and `paste_attachment` (§1.30); `copy_attachment` is on
-`attachments()` (`Attachments<'_>`, `Copy`). `add_file_attachment_annotation`
+`attach_file`, `attach_file_with`, `detach_file` and their `_reporting` forms
+are called on `attachments_mut()` (`AttachmentsMut<'_>`, exclusive borrow), as
+are `cut_attachment` and `paste_attachment` (§1.30); `copy_attachment` and
+`would_replace` are on `attachments()` (`Attachments<'_>`, `Copy`). `add_file_attachment_annotation`
 is an annotation and stays on `annotations_mut()`. Decision 234,
 `Pass 805.0` step k.
 
@@ -3270,9 +3270,46 @@ is an annotation and stays on `annotations_mut()`. Decision 234,
 |---|---|---|
 | Embed a file | `attach_file(&mut self, name, bytes, description: Option<&str>) -> Result<ObjId, EditError>` | §7.11.4.1 route 2 (`/EmbeddedFiles` name tree). ONE undo entry. The stream's `/Subtype` is `media_type_for_name(name)` (see below). |
 | Embed a file, dated | `attach_file_with(&mut self, name, bytes, options: &AttachFileOptions) -> Result<ObjId, EditError>` | `X122`. `AttachFileOptions` (`#[non_exhaustive]`, `Default`; `with_description`, `with_modified`) = `{ description, modified: Option<String> }`. `modified` is a PDF date written verbatim as `/Params /ModDate` **and** `/CreationDate`; `None` writes neither — pdfcer reads no clock. A malformed date refuses with `MarkupDateMalformed` before anything is written. |
+| Embed a file, and hear what it replaced | `attach_file_reporting(&mut self, name, bytes, options: &AttachFileOptions) -> Result<AttachOutcome, EditError>` | `attach_file_with` with its facts. `AttachOutcome { spec_id, tree_key, replaced: Option<Attachment>, replaced_still_in_document: Option<StillInDocument> }` (`#[non_exhaustive]`). `tree_key` is what `detach_file` takes. A shell must disclose `replaced`. |
+| Ask what an attach would replace | `would_replace(self, name: &str) -> Option<Attachment>`, or `pdfcer_attach::verbs::entry_replaced_by(listed: &[Attachment], name: &str) -> Option<&Attachment>` on a listing already held | The rule the attach applies, asked beforehand. See "What an attach replaces" below. |
 | Allow or refuse an unencrypted attachment on a keyless open | `set_unencrypted_attachments(&mut self, policy: writer::UnencryptedAttachments)` | `Allow` (default) or `Refuse`. A session setting, not an undo entry. Only matters for a document opened without the password that encrypts its attachments (`01-reading-and-model.md` §3.5.1). Under `Allow` a new file is stored unencrypted and `SaveReport::keyless` names it, every save. Under `Refuse`, `attach_file`, `paste_attachment`, `add_file_attachment_annotation` and `add_screen_annotation` return `EditError::AttachmentKey(NewAttachment)` and stage nothing. `pdfcer_attach::verbs::refuse_new_attachment(&SessionCore) -> Result<(), AttachmentKeyRefusal>` is the gate they share, for any other verb that embeds a file. |
 | Attach a file to a page, behind an icon | `add_file_attachment_annotation(&mut self, page_index, spec: &FileAttachmentSpec, options: &MarkupOptions) -> Result<ObjId, EditError>` | `Pass 261.0`, §12.5.6.15. Returns the `/FileAttachment` annotation's id. ONE undo entry (annotation, `/AP`, filespec, embedded stream, `/Annots`). **Not** added to `/EmbeddedFiles`: the file is private to the annotation, and `delete_annotation` removes it — `detach_file` does not reach it. `list_attachments` reports it as `AttachmentKind::PageAnnotation`. `options.note` is the description (`/Contents`, also written as the filespec's `/Desc`) and author (`/T`); `opacity` and `layer` apply as on every markup verb. `FileAttachmentSpec::new(rect, file_name, bytes)` then set `icon: AttachmentIcon` (`PushPin` default, `Paperclip`, `Graph`, `Tag`, `Other(Vec<u8>)`; `name`/`from_name`/`from_name_lossless` as on `StickyIcon`) and `color`. Every icon is pdfcer's own drawing. `CommandKind::AddAnnotation { kind: AnnotKind::FileAttachment }` (new variant). Guards: `MarkupOpacityOutOfRange`, `LayerNotFound`, `DocumentEncrypted`, certification, `PageOutOfRange`, `ObjectCreationWouldExposeHiddenObjects`. |
-| Remove an attachment | `detach_file(&mut self, key: &[u8]) -> Result<(), EditError>` | By name-tree key. ⚠️ **Not a redaction verb** — see §5.4. ⚠️ **Refuses with `FieldObjectIsInPageTree` since `Pass 191.1`** when the name-tree value (the filespec) is a page or page-tree node — a filespec's declared type is a *dictionary*, so a type test cannot distinguish it from a page and the structural guard is the one that applies. ✅ **Its `/EF` `/F` and `/UF` are COLLATERAL and are FILTERED** (§7.11.4 Table 45 defines both as embedded-file **streams**): a malformed `/EF` must not make the attachment permanently undetachable, so the call returns `Ok` and leaves the wrong-kinded pointee alone. §6.8. A key that two entries share is refused with `AttachmentKeyRefusal::SharedTreeKey` (as `AttachmentKey`) and nothing is removed: §7.9.6 has no rule for which entry a repeated key names. A file the catalog's `/AF` array lists (ISO 32000-2 §14.13.3) is dropped from that array in the same undo entry, and an `/AF` left empty is removed; `/AF` on a page, annotation or any other holder is not searched. |
+| Remove an attachment | `detach_file(&mut self, key: &[u8]) -> Result<(), EditError>` | By name-tree key. ⚠️ **Not a redaction verb** — see §5.4. ⚠️ **Refuses with `FieldObjectIsInPageTree` since `Pass 191.1`** when the name-tree value (the filespec) is a page or page-tree node — a filespec's declared type is a *dictionary*, so a type test cannot distinguish it from a page and the structural guard is the one that applies. ✅ **Its `/EF` `/F` and `/UF` are COLLATERAL and are FILTERED** (§7.11.4 Table 45 defines both as embedded-file **streams**): a malformed `/EF` must not make the attachment permanently undetachable, so the call returns `Ok` and leaves the wrong-kinded pointee alone. §6.8. A key that two entries share is refused with `AttachmentKeyRefusal::SharedTreeKey` (as `AttachmentKey`) and nothing is removed: §7.9.6 has no rule for which entry a repeated key names. The entry always goes; the file's data goes unless something else uses it ("What a detach frees" below). |
+| Remove an attachment, and hear whether it is still in the document | `detach_file_reporting(&mut self, key: &[u8]) -> Result<DetachOutcome, EditError>` | `detach_file` with its facts. `DetachOutcome { still_in_document: Option<StillInDocument> }`; `StillInDocument { pages: Vec<usize>, listed_as: Vec<String>, elsewhere: bool }` (all `#[non_exhaustive]`): zero-based pages with a file attachment annotation on it, shown names of the entries still listing it, or a use that is neither. A shell must disclose it: the operator asked for the file to go. |
+
+#### What a detach frees
+
+`detach_file`, `cut_attachment` and the replacing half of an attach always
+remove the name-tree entry. The file specification, the streams under its
+`/EF` and the related files under its `/RF` (ISO 32000-1 §7.11.3 Table 44,
+§7.11.4.2) are each freed only when nothing the document still reaches from
+its trailer refers to that object. So a file an attachment annotation opens
+(§12.5.6.15), one a page is associated with, one filed under a second key, and
+a stream two file specifications share all keep working. An object the
+document reaches but pdfcer could not read counts as a use, because it may
+refer to the file. All of it is one undo entry.
+
+The catalog's `/AF` array (ISO 32000-2 §14.13.3) associates a file with the
+document as a whole, as the attachment list does. It stops listing the file
+with the entry, even when the file stays on a page, and never keeps a file by
+itself; an `/AF` left empty is removed. It goes on listing a file another entry
+of the attachment list names. The `/AF` of a page, an annotation or any other
+holder is never edited; an array object the catalog shares with one is copied
+for the catalog.
+
+Removing hidden information (`remove_metadata`) is the exception: it takes the
+file specification and the embedded file whatever else uses them.
+
+#### What an attach replaces
+
+An attachment is replaced when its **shown** name (`Attachment::name`) is
+exactly the new file's name, whatever its name-tree key. When several show it
+one is replaced, the one whose key is also that name or else the first listed,
+and the others stay. The new file takes over the replaced file's key. An
+attachment that shows another name is never replaced, even when its key is the
+new file's name: the new file is then filed under `name (2)`, or the next free
+number, and its `/F` and `/UF` keep the name. File attachment annotations are
+never replaced. `paste_attachment` follows the same rule.
 
 `AttachmentTreeUnsupported` (`edit.rs`) is a refused name-tree shape;
 `AttachmentNotFound` (`edit.rs`) is an unknown key.
@@ -5500,7 +5537,7 @@ which is the number `--item` takes — it printed only a sequence counter
 before, which made the verb unreachable from the one command that lists
 bookmarks.
 
-### 1.30 Embedded files on the clipboard (3) — `Pass 173.0`
+### 1.30 Embedded files on the clipboard (5) — `Pass 173.0`
 
 On the attachment handle (§1.18): `attachments().copy_attachment`, `attachments_mut().cut_attachment` / `paste_attachment`.
 
@@ -5508,14 +5545,16 @@ On the attachment handle (§1.18): `attachments().copy_attachment`, `attachments
 |---|---|---|
 | Copy an embedded file | `copy_attachment(&self, key: &[u8]) -> Result<AttachmentClip, EditError>` | `&self`. `key` is the name-tree key (`AttachmentKind::DocumentLevel`'s `tree_key`), the one `detach_file` takes, not `Attachment::name_bytes`. `AttachmentNotFound` when no document-level entry has it; `AttachmentKeyRefusal::SharedTreeKey` when two do. |
 | Cut one | `cut_attachment(&mut self, key: &[u8]) -> Result<AttachmentClip, EditError>` | **ONE undo entry.** Refuses as `copy_attachment` and `detach_file` do, removing nothing. |
-| Paste one | `paste_attachment(&mut self, clip: &AttachmentClip) -> Result<ObjId, EditError>` | The new file-spec object. |
+| Paste one | `paste_attachment(&mut self, clip: &AttachmentClip) -> Result<ObjId, EditError>` | The new file-spec object. Replaces as `attach_file` does (§1.18). |
+| Cut one, and hear whether it is still in the document | `cut_attachment_reporting(&mut self, key: &[u8]) -> Result<CutAttachmentOutcome, EditError>` | `CutAttachmentOutcome { clip, still_in_document: Option<StillInDocument> }` (`#[non_exhaustive]`), as `detach_file_reporting` (§1.18). |
+| Paste one, and hear what it replaced | `paste_attachment_reporting(&mut self, clip: &AttachmentClip) -> Result<AttachOutcome, EditError>` | As `attach_file_reporting` (§1.18). |
 
 `AttachmentClip` lives in **`pdfcer_attach`**: `name`, `bytes`,
 `description`, plus `new(..)`, `len()`, `is_empty()`.
 
-`key` is the name-tree key as `Attachment::name_bytes` gives it — the **raw
-bytes**, not the decoded display name, because §7.9.6 makes a name-tree key a
-byte string and two attachments can decode to the same text.
+`key` is the name-tree key, `AttachmentKind::DocumentLevel`'s `tree_key`: the
+**raw bytes**, not the displayed name or `Attachment::name_bytes`. §7.9.6 makes
+a name-tree key a byte string, and it need not match the name the file shows.
 
 #### There is no `to_bytes`, deliberately
 
@@ -5531,8 +5570,8 @@ it is a paste.
 #### ★★ Cut matters more here than anywhere else on the clipboard
 
 For every other clip, a cut that carried nothing loses something the operator
-can see and re-make — a shape, a comment, a field. **An embedded file is the
-only copy of that data in the document.** A cut whose copy half failed would
+can see and re-make — a shape, a comment, a field. **An embedded file is
+usually the only copy of that data in the document.** A cut whose copy half failed would
 destroy it outright, with nothing on any page to hint it was ever there.
 
 The copy therefore runs first and a refusal detaches nothing, and that

@@ -17,17 +17,24 @@ pub mod metadata_remove;
 pub use pdfcer_layers::verbs::{layer_delete, layer_folder, layer_order, layer_props};
 #[doc(hidden)]
 pub mod metadata_stage;
+mod outcome;
+mod release;
+mod still_used;
+mod tree;
 
 pub use attach::attach_file_with;
 pub use attachment_annot::add_file_attachment_annotation;
 pub use clip::{copy_attachment, cut_attachment, paste_attachment};
-pub use detach::detach_file;
+pub use detach::{detach_file, purge_attachment};
 pub use handle::{AttachFileOptions, AttachHost, Attachments, AttachmentsMut};
 pub use key_refusal::{AttachmentKeyRefusal, refuse_new_attachment};
+pub use outcome::{
+    AttachOutcome, CutAttachmentOutcome, DetachOutcome, StillInDocument, entry_replaced_by,
+};
 
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::graph::ObjectGraph;
-use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{Dict, ObjId, Object};
 use pdfcer_model::page_tree::PageTreeError;
 use pdfcer_session::session::{SessionCore, encryption_forbids};
 use pdfcer_session::signature_status::census;
@@ -58,9 +65,6 @@ impl From<PageTreeError> for AttachEditError {
         Self::PageTree(e)
     }
 }
-
-/// One `/Names` key and its value (§7.9.6).
-type NameTreeEntry = (Vec<u8>, Object);
 
 /// The catalog id and a clone of its dictionary.
 fn catalog_dict(core: &SessionCore) -> Result<(ObjId, Dict), AttachEditError> {
@@ -101,57 +105,4 @@ fn creation_catalog(core: &SessionCore) -> Result<(ObjId, Dict), AttachEditError
         return Err(AttachEditError::ObjectCreationWouldExposeHiddenObjects { count: suppressed });
     }
     catalog_dict(core)
-}
-
-/// The root node of the `/EmbeddedFiles` tree named by `tree_obj`, refusing
-/// a multi-node tree (`/Kids`) or a root that is not a dictionary: inserting
-/// into or removing from one means repairing every `/Limits` up the chain,
-/// which is not built.
-fn single_node(core: &SessionCore, tree_obj: &Object) -> Result<Dict, AttachEditError> {
-    let node = core
-        .deref_dict(Some(tree_obj))
-        .ok_or(AttachEditError::AttachmentTreeUnsupported)?;
-    if node.contains_key(b"Kids") {
-        return Err(AttachEditError::AttachmentTreeUnsupported);
-    }
-    Ok(node)
-}
-
-/// The `[key value ...]` pairs of a single-node tree (§7.9.6).
-fn node_pairs(core: &SessionCore, node: &Dict) -> Option<Vec<NameTreeEntry>> {
-    let Some(Object::Array(arr)) = core.deref(node.get(b"Names")) else {
-        return None;
-    };
-    Some(
-        arr.as_chunks::<2>()
-            .0
-            .iter()
-            .filter_map(|pair| match pair {
-                [Object::String(k), value] => Some((k.clone(), value.clone())),
-                _ => None,
-            })
-            .collect(),
-    )
-}
-
-/// A single-node name-tree root holding `entries` with `key` set to `value`
-/// (replacing any entry of that key), sorted as §7.9.6 requires: "lexically
-/// in ascending order by key. Shorter keys shall appear before longer ones",
-/// which a byte-slice sort gives, since a prefix compares less.
-fn name_tree_root(mut entries: Vec<NameTreeEntry>, key: Vec<u8>, value: Object) -> Dict {
-    entries.retain(|(k, _)| k != &key);
-    entries.push((key, value));
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-    names_node(entries, Dict::new())
-}
-
-/// `node` with its `/Names` set to the flat `[key value ...]` of `entries`.
-fn names_node(entries: Vec<NameTreeEntry>, mut node: Dict) -> Dict {
-    let mut flat = Vec::with_capacity(entries.len().saturating_mul(2));
-    for (k, v) in entries {
-        flat.push(Object::String(k));
-        flat.push(v);
-    }
-    node.insert(Name::from(b"Names"), Object::Array(flat));
-    node
 }

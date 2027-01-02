@@ -1,7 +1,7 @@
 //! Embedding a file as a document-level attachment, and removing one.
 
 use super::{AttachFileOptions, AttachHost, AttachmentsMut};
-use crate::verbs;
+use crate::verbs::{self, AttachOutcome, DetachOutcome};
 use pdfcer_model::object::ObjId;
 use pdfcer_model::writer::UnencryptedAttachments;
 
@@ -59,7 +59,7 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     ///
     /// - No tree yet → a root node holding only `/Names` is created.
     /// - A root holding `/Names` → the new key is inserted at its sorted
-    ///   position, preserving every existing entry.
+    ///   position, preserving every other entry.
     /// - A root holding `/Kids` → **refused by name**
     ///   (`EditError::AttachmentTreeUnsupported`). Inserting into a
     ///   multi-node tree means choosing a leaf and repairing every `/Limits`
@@ -68,6 +68,26 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     ///   the honest outcome until that is built and tested; silently writing
     ///   a tree that violates the "single contiguous range" `shall` would be
     ///   worse than declining.
+    ///
+    /// # A name the document already shows
+    ///
+    /// The new file takes the place of the attachment **shown** under the
+    /// same name, whatever that one's name-tree key is; see
+    /// [`entry_replaced_by`](crate::verbs::entry_replaced_by) for which one
+    /// when several show it. The replaced file is released as
+    /// [`Self::detach_file`] releases one: freed, unless something else in
+    /// the document uses it. Attaching and replacing are ONE undo entry.
+    ///
+    /// An attachment that shows another name is never replaced, even when
+    /// its key is the new file's name. The new file is then filed under a
+    /// key of its own, `name (2)` or the next free number, and still shows
+    /// its own name, which `/F` and `/UF` carry. The key a replacement is
+    /// filed under is the replaced file's, so a link to it opens the new
+    /// file.
+    ///
+    /// [`Self::attach_file_reporting`] gives the key and the replaced file;
+    /// [`Attachments::would_replace`](super::Attachments::would_replace)
+    /// asks beforehand.
     ///
     /// # Errors
     ///
@@ -110,6 +130,21 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
         bytes: &[u8],
         options: &AttachFileOptions,
     ) -> Result<ObjId, H::Error> {
+        Ok(self.attach_file_reporting(name, bytes, options)?.spec_id)
+    }
+
+    /// [`Self::attach_file_with`], reporting the key the file was filed
+    /// under and the attachment it replaced, if any.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::attach_file_with`].
+    pub fn attach_file_reporting(
+        &mut self,
+        name: &str,
+        bytes: &[u8],
+        options: &AttachFileOptions,
+    ) -> Result<AttachOutcome, H::Error> {
         options.validate()?;
         Ok(verbs::attach_file_with(
             self.session,
@@ -124,12 +159,23 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     ///
     /// # What is removed
     ///
-    /// The name-tree entry, the file specification dictionary, and the
-    /// embedded file stream — all three, as ONE undo entry. Removing only the
-    /// tree entry would leave the bytes in the file with nothing pointing at
-    /// them: invisible to every reader, still fully present on disk. That is
-    /// the worst outcome for the operator whose reason for deleting was that
-    /// the attachment should not be there.
+    /// The name-tree entry always. The file specification dictionary, the
+    /// embedded file streams under its `/EF`, and the related files' streams
+    /// under its `/RF` (§7.11.4.2) each go with it unless something the
+    /// document still reaches from its trailer uses that object. All of it
+    /// is ONE undo entry.
+    ///
+    /// A file nothing else uses therefore leaves the document, bytes
+    /// included: dropping only the tree entry would leave them on disk,
+    /// invisible to every reader. A file that is also opened by a file
+    /// attachment annotation (§12.5.6.15), listed under a second key,
+    /// associated with a page, or whose stream another file specification
+    /// shares, still opens there. [`Self::detach_file_reporting`] says when
+    /// that happened, and where; a shell must pass it on, because the
+    /// operator asked for the file to go.
+    ///
+    /// An object the document reaches but pdfcer could not read counts as a
+    /// use, since it may refer to the file.
     ///
     /// # ⚠️ What "removed" means under an incremental save
     ///
@@ -147,10 +193,13 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     ///
     /// # Associated files
     ///
-    /// A file the catalog's `/AF` array lists (ISO 32000-2 §14.13.3,
-    /// Table 29) is dropped from that array in the same undo entry, so the
-    /// array never points at a freed object; an `/AF` left empty is removed.
-    /// `/AF` on a page, an annotation or any other holder is not searched.
+    /// The catalog's `/AF` array (ISO 32000-2 §14.13.3) associates a file
+    /// with the document as a whole, as the attachment list does, so it
+    /// stops listing the file in the same undo entry, whether or not the
+    /// file is still used on a page, and alone never keeps one. It goes on
+    /// listing a file another entry of the attachment list still names. An
+    /// `/AF` left empty is removed. The `/AF` of a page, an annotation or
+    /// any other holder is not edited, and keeps the file.
     ///
     /// # Errors
     ///
@@ -161,6 +210,16 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// `AttachmentKeyRefusal::SharedTreeKey` (as `EditError::AttachmentKey`)
     /// when more than one entry has that key; nothing is removed.
     pub fn detach_file(&mut self, key: &[u8]) -> Result<(), H::Error> {
+        self.detach_file_reporting(key).map(drop)
+    }
+
+    /// [`Self::detach_file`], reporting whether the file is still in the
+    /// document, and where.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::detach_file`].
+    pub fn detach_file_reporting(&mut self, key: &[u8]) -> Result<DetachOutcome, H::Error> {
         Ok(verbs::detach_file(self.session, key)?)
     }
 }

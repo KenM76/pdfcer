@@ -1,8 +1,8 @@
 //! Copying, cutting and pasting a document-level attachment.
 
 use super::{AttachHost, Attachments, AttachmentsMut};
-use crate::AttachmentClip;
-use crate::verbs;
+use crate::verbs::{self, AttachOutcome, CutAttachmentOutcome};
+use crate::{Attachment, AttachmentClip, list_attachments};
 use pdfcer_model::object::ObjId;
 
 impl<H: AttachHost> Attachments<'_, H> {
@@ -25,6 +25,16 @@ impl<H: AttachHost> Attachments<'_, H> {
     pub fn copy_attachment(self, key: &[u8]) -> Result<AttachmentClip, H::Error> {
         Ok(verbs::copy_attachment(self.session.core(), key)?)
     }
+
+    /// The attachment that attaching or pasting a file named `name` would
+    /// replace now, `None` when it would only be added: what a shell shows
+    /// before the operator confirms. A shell that already holds the listing
+    /// calls [`entry_replaced_by`](crate::verbs::entry_replaced_by) on it
+    /// instead; both are the rule the edit itself applies.
+    #[must_use]
+    pub fn would_replace(self, name: &str) -> Option<Attachment> {
+        verbs::entry_replaced_by(&list_attachments(self.session.core()), name).cloned()
+    }
 }
 
 impl<H: AttachHost> AttachmentsMut<'_, H> {
@@ -32,15 +42,28 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     /// (`Pass 173.0`).
     ///
     /// The copy runs first, so an attachment whose bytes cannot be decoded is
-    /// refused with nothing detached — which matters more here than anywhere
-    /// else in the clipboard family: **the embedded file is the only copy of
-    /// that data in the document**, and a cut that carried nothing would
-    /// destroy it.
+    /// refused with nothing detached: the embedded file is usually the only
+    /// copy of that data in the document, and a cut that carried nothing
+    /// would destroy it. What leaves the document is what
+    /// [`Self::detach_file`] removes.
     ///
     /// # Errors
     ///
     /// Everything [`Attachments::copy_attachment`] and [`Self::detach_file`] raise.
     pub fn cut_attachment(&mut self, key: &[u8]) -> Result<AttachmentClip, H::Error> {
+        Ok(self.cut_attachment_reporting(key)?.clip)
+    }
+
+    /// [`Self::cut_attachment`], reporting whether the file is still in the
+    /// document, and where.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::cut_attachment`].
+    pub fn cut_attachment_reporting(
+        &mut self,
+        key: &[u8],
+    ) -> Result<CutAttachmentOutcome, H::Error> {
         Ok(verbs::cut_attachment(self.session, key)?)
     }
 
@@ -53,6 +76,19 @@ impl<H: AttachHost> AttachmentsMut<'_, H> {
     ///
     /// Everything [`Self::attach_file`] raises.
     pub fn paste_attachment(&mut self, clip: &AttachmentClip) -> Result<ObjId, H::Error> {
+        Ok(self.paste_attachment_reporting(clip)?.spec_id)
+    }
+
+    /// [`Self::paste_attachment`], reporting the key the file was filed
+    /// under and the attachment it replaced, if any.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::paste_attachment`].
+    pub fn paste_attachment_reporting(
+        &mut self,
+        clip: &AttachmentClip,
+    ) -> Result<AttachOutcome, H::Error> {
         Ok(verbs::paste_attachment(self.session, clip)?)
     }
 }

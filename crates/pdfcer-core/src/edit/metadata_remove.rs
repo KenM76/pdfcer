@@ -8,6 +8,7 @@ use pdfcer_attach::doc_metadata::{
     MetadataInventory, MetadataItemId, MetadataRemoval, MetadataRemoveOptions, Target,
 };
 use pdfcer_attach::verbs::metadata_remove::{MetadataRemoveHost, remove_metadata};
+use pdfcer_attach::verbs::purge_attachment;
 
 impl MetadataRemoveHost for EditSession {
     fn remove_by_verb(&mut self, target: &Target, notes: &mut Vec<String>) -> Result<(), String> {
@@ -18,7 +19,7 @@ impl MetadataRemoveHost for EditSession {
                 .delete_annotation(*id)
                 .map(drop)
                 .map_err(text),
-            Target::Attachment(key) => self.attachments_mut().detach_file(key).map_err(text),
+            Target::Attachment(key) => purge_attachment(self, key).map_err(|e| text(e.into())),
             Target::Layer(id) => self
                 .layers_mut()
                 .delete_layer(*id, LayerContentPolicy::RemoveContent)
@@ -65,7 +66,9 @@ impl RedactionsMut<'_> {
     ///   data go through [`annotations_mut().delete_annotation`](crate::edit::EditSession::annotations_mut), [`attachments_mut().detach_file`](crate::edit::EditSession::attachments_mut),
     ///   [`LayersMut::delete_layer`](pdfcer_layers::LayersMut::delete_layer) and `forms_mut().reset_form`; form data resets
     ///   to each field's `/DV` (§12.7.5.3), skipping signatures and
-    ///   read-only fields, which is disclosed.
+    ///   read-only fields, which is disclosed. An attachment's data goes even
+    ///   when a page or another object still uses the file, which
+    ///   `detach_file` on its own keeps.
     /// - Every other item deletes its key; objects nothing refers to
     ///   afterwards are deleted too ([`MetadataRemoval::objects_freed`]).
     /// - `document-id` follows [`MetadataRemoveOptions::document_id`], and

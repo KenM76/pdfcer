@@ -1,18 +1,23 @@
 //! Embedding a file as a document-level attachment.
 
-use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::object::{ObjId, Object};
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
 use pdfcer_session::session::SessionCore;
 
-use super::{AttachEditError, creation_catalog, name_tree_root, node_pairs, single_node};
+use super::outcome::{AttachOutcome, replaced_row};
+use super::release::{self, Removing};
+use super::tree::{AttachmentTree, TreeEntry};
+use super::{AttachEditError, creation_catalog};
 use crate::embed::embedded_file_objects;
+use crate::{Attachment, list_attachments};
 
-/// Workspace-internal body of `AttachmentsMut::attach_file_with`: write the
-/// embedded file stream, its file specification and the patched
-/// `/EmbeddedFiles` name tree as ONE command, returning the filespec's id.
-/// The caller has already validated `modified`.
+/// Workspace-internal body of `AttachmentsMut::attach_file_reporting`: write
+/// the embedded file stream, its file specification and the patched
+/// `/EmbeddedFiles` name tree as ONE command, which also releases the
+/// attachment showing the same name. The caller has already validated
+/// `modified`.
 ///
 /// # Errors
 ///
@@ -22,103 +27,93 @@ pub fn attach_file_with<H: SessionHost + ?Sized>(
     name: &str,
     bytes: &[u8],
     meta: (Option<&str>, Option<&str>),
-) -> Result<ObjId, AttachEditError> {
+) -> Result<AttachOutcome, AttachEditError> {
     let core = host.core_mut();
-    let (catalog_id, catalog) = creation_catalog(core)?;
+    let catalog = creation_catalog(core)?;
     super::key_refusal::check_new_attachment(core)?;
 
-    // Resolve the existing tree FIRST, so a refusal happens before any
-    // object number is allocated.
-    let names_dict = core.deref_dict(catalog.get(b"Names")).unwrap_or_default();
-    let existing_tree = names_dict.get(b"EmbeddedFiles").cloned();
-    let entries = match &existing_tree {
-        Some(obj) => {
-            let node = single_node(core, obj)?;
-            node_pairs(core, &node).unwrap_or_default()
-        }
-        None => Vec::new(),
-    };
+    // Read the existing tree FIRST, so a refusal happens before any object
+    // number is allocated.
+    let mut tree = AttachmentTree::read(core, &catalog.1)?;
+    let (replaced, victim) = take_replaced(core, &mut tree, name).unzip();
+    let tree_key = new_key(&tree, victim.as_ref(), name);
 
-    let file_id = ObjId::new(
-        core.alloc_number()
-            .ok_or(AttachEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-    let spec_id = ObjId::new(
-        core.alloc_number()
-            .ok_or(AttachEditError::ObjectNumbersExhausted)?,
-        0,
-    );
-
+    let file_id = new_object(core)?;
+    let spec_id = new_object(core)?;
     let (file_stream, spec) = embedded_file_objects(core, name, bytes, meta, file_id);
-    let tree_node = name_tree_root(
-        entries,
-        name.as_bytes().to_vec(),
-        Object::Reference(spec_id),
-    );
-
-    let mut objects = vec![
-        ObjectWrite {
-            id: file_id,
+    tree.insert(TreeEntry::new(tree_key.clone(), Object::Reference(spec_id)));
+    let written = [(file_id, file_stream), (spec_id, Object::Dict(spec))]
+        .into_iter()
+        .map(|(id, value)| ObjectWrite {
+            id,
             before: None,
-            after: Some(file_stream),
-        },
-        ObjectWrite {
-            id: spec_id,
-            before: None,
-            after: Some(Object::Dict(spec)),
-        },
-    ];
-
-    objects.extend(tree_writes(
+            after: Some(value),
+        })
+        .collect();
+    let edit = release::stage(
         core,
-        existing_tree,
-        (catalog_id, catalog),
-        names_dict,
-        tree_node,
-    ));
+        catalog,
+        tree,
+        victim.as_ref().map(|entry| &entry.value),
+        written,
+        Removing::FromList,
+    );
 
     apply::commit(
         host,
         Command {
             kind: CommandKind::AttachFile,
-            objects,
-            removals: Vec::new(),
+            objects: edit.objects,
+            removals: edit.removals,
             trailer: None,
         },
     );
-    Ok(spec_id)
+    Ok(AttachOutcome {
+        spec_id,
+        tree_key,
+        replaced,
+        replaced_still_in_document: edit.still_in_document,
+    })
 }
 
-/// The writes that put `tree_node` back where the `/EmbeddedFiles` tree was
-/// found, plus the catalog patch.
-fn tree_writes(
+/// An unused object number.
+fn new_object(core: &mut SessionCore) -> Result<ObjId, AttachEditError> {
+    core.alloc_number()
+        .map(|number| ObjId::new(number, 0))
+        .ok_or(AttachEditError::ObjectNumbersExhausted)
+}
+
+/// Take the entry a file named `name` replaces out of `tree`, with its row
+/// in the listing.
+fn take_replaced(
     core: &SessionCore,
-    existing_tree: Option<Object>,
-    (catalog_id, catalog): (ObjId, Dict),
-    names_dict: Dict,
-    tree_node: Dict,
-) -> Vec<ObjectWrite> {
-    // The tree node may be an object of its own (the usual shape) or inline
-    // in /Names. Both are written back the way they were found, so this
-    // never restructures a document to suit itself (rule 3).
-    let mut objects = Vec::new();
-    let mut new_names = names_dict.clone();
-    if let Some(Object::Reference(node_id)) = existing_tree {
-        objects.push(ObjectWrite {
-            id: node_id,
-            before: core.value(node_id).cloned(),
-            after: Some(Object::Dict(tree_node)),
-        });
-    } else {
-        new_names.insert(Name::from(b"EmbeddedFiles"), Object::Dict(tree_node));
-    }
-    let mut new_catalog = catalog.clone();
-    new_catalog.insert(Name::from(b"Names"), Object::Dict(new_names));
-    objects.push(ObjectWrite {
-        id: catalog_id,
-        before: Some(Object::Dict(catalog)),
-        after: Some(Object::Dict(new_catalog)),
-    });
-    objects
+    tree: &mut AttachmentTree,
+    name: &str,
+) -> Option<(Attachment, TreeEntry)> {
+    let listed = list_attachments(core);
+    let (row, attachment) = replaced_row(&listed, name)?;
+    // The listing and `entries` walk the same single node, so the listed
+    // entries pair up with the rows in order. The key alone would not do:
+    // two entries may carry it.
+    let (at, _) = tree
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| entry.is_listed(core))
+        .nth(row)?;
+    Some((attachment.clone(), tree.entries.remove(at)))
+}
+
+/// The key a file named `name` is filed under: the replaced entry's, so that
+/// a link by key opens the new file, or else the name, or the name with the
+/// first free number. `tree` no longer holds the replaced entry; a key
+/// another entry has is never used.
+fn new_key(tree: &AttachmentTree, replaced: Option<&TreeEntry>, name: &str) -> Vec<u8> {
+    replaced
+        .and_then(|entry| entry.key.clone())
+        .into_iter()
+        .chain(std::iter::once(name.as_bytes().to_vec()))
+        .chain((2_u32..).map(|n| format!("{name} ({n})").into_bytes()))
+        .find(|key| !tree.has_key(key))
+        .unwrap_or_default()
 }
