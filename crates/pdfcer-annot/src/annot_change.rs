@@ -399,8 +399,13 @@ pub struct AnnotationLayerChange {
     /// The annotation's `/Subtype`, for the report.
     pub subtype: String,
     /// The `/OC` reference before: a layer, a membership dictionary, or
-    /// `None` when the annotation was on no layer.
+    /// `None` when there was no referenced `/OC`.
     pub before: Option<ObjId>,
+    /// `Some` when the `/OC` before was a membership dictionary written in
+    /// place, which has no object number for [`Self::before`]: the groups
+    /// its `/OCGs` and `/VE` name, in file order (empty when it names
+    /// none). `None` otherwise. Undo restores the dictionary as it was.
+    pub before_in_place: Option<Vec<ObjId>>,
     /// The layer it is on now; `None` for no layer.
     pub after: Option<ObjId>,
     /// Whether its `/Popup` companion was given the same `/OC`.

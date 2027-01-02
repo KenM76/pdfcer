@@ -401,6 +401,63 @@ fn set_annotation_layer_puts_and_clears() {
     }
 }
 
+/// A PDF whose one annotation's `/OC` is a membership dictionary written in
+/// place over layers 4 and 5.
+fn in_place_membership_pdf() -> PathBuf {
+    let bodies = [
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [4 0 R 5 0 R] /D << >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [6 0 R] >>",
+        "<< /Type /OCG /Name (A) >>",
+        "<< /Type /OCG /Name (B) >>",
+        "<< /Type /Annot /Subtype /Square /Rect [0 0 10 10] /OC << /Type /OCMD /OCGs [4 0 R 5 0 R] >> >>",
+    ];
+    let mut buf = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in bodies.iter().enumerate() {
+        offsets.push(buf.len());
+        buf.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref_at = buf.len();
+    buf.extend_from_slice(b"xref\n0 7\n0000000000 65535 f \n");
+    for off in offsets {
+        buf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    buf.extend_from_slice(
+        format!("trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n").as_bytes(),
+    );
+    let path = temp_path("inplace_src");
+    std::fs::write(&path, buf).unwrap();
+    path
+}
+
+/// An in-place membership dictionary is listed and reported by the layers it
+/// names, not as `none`.
+#[test]
+fn an_in_place_membership_is_named_by_its_layers() {
+    let src = in_place_membership_pdf();
+    let listed = annotations(&src);
+    assert!(
+        listed
+            .lines()
+            .next()
+            .is_some_and(|l| l.contains(" oc=in-place:4,5 ")),
+        "{listed}"
+    );
+    let (o, put) = order_edit(
+        "set-annotation-layer",
+        &src,
+        &["--page", "1", "--index", "0", "--id", "5"],
+        "ainplace",
+    );
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(stdout.contains(" oc=in-place:4,5->5 "), "{stdout}");
+    for p in [src, put] {
+        std::fs::remove_file(p).ok();
+    }
+}
+
 /// A group missing from `/OCGs` is refused; nothing is written.
 #[test]
 fn set_annotation_layer_refuses_an_unregistered_group() {

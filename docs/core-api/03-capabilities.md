@@ -5492,8 +5492,27 @@ CLI: `render-page` and `export-image` take `--glyph-raster fast|area|exact`
 and `--exact-glyphs` (the same as `--glyph-raster exact`; the two conflict);
 `render-page` prints `glyphs_from_mask_cache=`. Settings key `glyph_raster`.
 
+`unregistered_group: UnregisteredGroup` (`with_unregistered_group`;
+`#[non_exhaustive]`, `Copy + Eq + Hash + Default`) decides whether a
+content-stream `/OC /name BDC … EMC` section whose group `/OCProperties
+/OCGs` does not list is optional content. `Evaluate` (the default, ISO
+32000-1 §8.11.3.2: no registration condition) hides it when the group is
+OFF — in `/D /OFF` or in a `LayerVisibility` override. `Ignore` (ISO 32000-2
+§8.11.3.2, which makes a listed group a condition) always shows it. Nothing
+else reads the field: a membership dictionary, an `/OC` entry on an
+annotation, image or form (§8.11.3.3), and the editing verbs' hidden-object
+questions (`is_hidden_under`, layer delete and merge) evaluate under either
+value. CLI: `render-page`, `export-image` take `--unregistered-group
+evaluate|ignore`. Settings key `unregistered_group`.
+
+`LayerVisibility` override groups are tested as `optional_content_default_off`
+tests the document's own set: each named group also hides the object its
+reference chain ends at (`group_id`), so an override naming `7 0 obj 5 0 R
+endobj` hides content reaching group 5 directly or through any other alias.
+`LayerVisibility::is_hidden` stays plain membership.
+
 **Saved raster choices.** `pdfcer_settings::RasterChoiceSettings` (field
-`Settings::raster_choices`; `#[non_exhaustive]`, `Copy + Eq + Hash + Default`) stores four renderer choices in the settings file, one `key = value`
+`Settings::raster_choices`; `#[non_exhaustive]`, `Copy + Eq + Hash + Default`) stores five renderer choices in the settings file, one `key = value`
 line each:
 
 | key (`RASTER_CHOICE_KEYS` order) | values | `RenderOptions` field |
@@ -5502,6 +5521,7 @@ line each:
 | `text_stroke_width` | `true_width`, `one_pixel_floor` | `text_stroke_width` |
 | `sub_pixel_fill` | `touched`, `coverage` | `sub_pixel_fill` |
 | `glyph_raster` | `fast`, `area`, `exact` | `glyph_raster` |
+| `unregistered_group` | `evaluate`, `ignore` | `unregistered_group` |
 
 Every key also takes `default`, which is what an absent key means: the
 renderer's own default (`Default::default()` of the enum, never a copy kept
@@ -5528,9 +5548,9 @@ vector export (the SVG, PDF and EMF recorders do not rasterise). In `pdfcer`:
 
 - `render-page`, `export-image`: saved value, overridden by the run's
   `--image-edges`, `--text-stroke-width`, `--sub-pixel-fill`, `--glyph-raster`
-  (or `--exact-glyphs`).
+  (or `--exact-glyphs`), `--unregistered-group`.
 - `copy-page`, and `print` where it rasterises (Windows): saved value; these
-  take no per-run flag for the four choices.
+  take no per-run flag for the five choices.
 - Not reached, drawn with the renderer's defaults: the rasters `ocr`,
   `inspect-ink` and the edit verbs' internal page probes make to measure a
   page, `xfa-page` / XFA PNG pages, and a poster's tile labels.
@@ -5538,7 +5558,7 @@ vector export (the SVG, PDF and EMF recorders do not rasterise). In `pdfcer`:
 When a saved value other than the default is in force for a run, `pdfcer`
 prints one stderr line, `pdfcer: note: saved raster choices in force: KEY
 VALUE, ...`; a value the run's flag overrides is not listed. `pdfcer
-raster-choices` shows the four keys with their saved and effective values;
+raster-choices` shows the five keys with their saved and effective values;
 `pdfcer raster-choices set KEY VALUE` saves one (`default` clears it) and
 refuses an unknown key or value with `RasterChoiceError`'s message.
 

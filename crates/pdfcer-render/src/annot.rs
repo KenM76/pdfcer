@@ -538,7 +538,7 @@ pub(crate) fn survey_page_annotations(
         // application — §8.11.4.5: "Manual changes shall override the
         // states that were set automatically… and shall not be
         // readjusted based on usage application dictionaries."
-        Some(v) => v.hidden_set().clone(),
+        Some(v) => v.off_set(doc),
         None => {
             let mut off = pdfcer_annot::annot::optional_content_default_off(doc);
             if let Some(magnification) = policy.view_magnification {

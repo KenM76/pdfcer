@@ -1,6 +1,7 @@
 //! The raster choices as saved settings: each of `image_edges`,
-//! `text_stroke_width`, `sub_pixel_fill` and `glyph_raster` saved in the
-//! settings file draws what its flag draws, a flag overrides the saved
+//! `text_stroke_width`, `sub_pixel_fill`, `glyph_raster` and
+//! `unregistered_group` saved in the settings file draws what its flag
+//! draws, a flag overrides the saved
 //! value, and an absent key draws what no settings file draws.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // Tests fail loudly.
@@ -21,17 +22,22 @@ fn write_pdf(dir: &Path) -> PathBuf {
     let content = "q 100 0 0 0.3 0 40.35 cm BI /W 1 /H 1 /CS /RGB /BPC 8 /F /AHx ID 334dcc> EI Q \
                    0.3 w BT /F1 14 Tf 2 Tr 10 60 Td (Bold bold) Tj ET \
                    BT /F1 12 Tf 0 Tr 10 80 Td (Hello hello hello) Tj ET \
-                   0 0 0 rg 20.3 20.3 0.3 0.3 re f 150.2 20.6 0.4 0.4 re f";
+                   0 0 0 rg 20.3 20.3 0.3 0.3 re f 150.2 20.6 0.4 0.4 re f \
+                   /OC /U BDC 160 60 20 20 re f EMC";
     let objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        // Group 5 is OFF but not listed in `/OCGs`, for `unregistered_group`.
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [] /D << /OFF [5 0 R] >> >> >>"
+            .to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 100] >>".to_owned(),
         "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 \
-         << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>"
+         << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> \
+         /Properties << /U 5 0 R >> >> >>"
             .to_owned(),
         format!(
             "<< /Length {} >>\nstream\n{content}\nendstream",
             content.len()
         ),
+        "<< /Type /OCG /Name (Unlisted) >>".to_owned(),
     ];
     let mut pdf = b"%PDF-1.7\n".to_vec();
     let mut offsets = Vec::new();
@@ -98,7 +104,7 @@ fn save(exe: &Path, key: &str, value: &str) -> String {
 
 /// Every key with its flag, its default value and the other values, as
 /// the settings file spells them.
-const CHOICES: [(&str, &str, &str, &[&str]); 4] = [
+const CHOICES: [(&str, &str, &str, &[&str]); 5] = [
     ("image_edges", "--image-edges", "snapped", &["antialiased"]),
     (
         "text_stroke_width",
@@ -113,6 +119,12 @@ const CHOICES: [(&str, &str, &str, &[&str]); 4] = [
         &["coverage"],
     ),
     ("glyph_raster", "--glyph-raster", "area", &["fast", "exact"]),
+    (
+        "unregistered_group",
+        "--unregistered-group",
+        "evaluate",
+        &["ignore"],
+    ),
 ];
 
 #[test]
@@ -284,6 +296,7 @@ fn show_lists_every_choice_with_its_values() {
             "text_stroke_width = default    (this run: true_width; values: true_width, one_pixel_floor)", // string-gap-exempt: the report aligns its columns
             "sub_pixel_fill = default    (this run: touched; values: touched, coverage)", // string-gap-exempt: the report aligns its columns
             "glyph_raster = default    (this run: area; values: fast, area, exact)", // string-gap-exempt: the report aligns its columns
+            "unregistered_group = default    (this run: evaluate; values: evaluate, ignore)", // string-gap-exempt: the report aligns its columns
         ]
     );
     std::fs::remove_dir_all(&dir).ok();

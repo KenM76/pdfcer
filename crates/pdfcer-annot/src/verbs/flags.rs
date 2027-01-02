@@ -4,6 +4,7 @@
 use pdfcer_model::crypto::PermissionBit;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, Name, ObjId, Object};
+use pdfcer_model::optional_content::oc_value_groups;
 use pdfcer_session::apply::{self, SessionHost};
 use pdfcer_session::history::{Command, ObjectWrite};
 use pdfcer_session::kind::CommandKind;
@@ -171,6 +172,18 @@ pub fn set_annotation_open<H: SessionHost + ?Sized>(
     })
 }
 
+/// `d` with its `/OC` set to `layer`, or removed when `layer` is `None`.
+fn with_layer(d: &Dict, layer: Option<ObjId>) -> Dict {
+    let mut d = d.clone();
+    match layer {
+        Some(l) => d.insert(Name::from(b"OC"), Object::Reference(l)),
+        None => {
+            d.remove(b"OC");
+        }
+    }
+    d
+}
+
 /// Workspace-internal body of `AnnotationsMut::set_annotation_layer`.
 ///
 /// # Errors
@@ -204,16 +217,7 @@ pub fn set_annotation_layer<H: SessionHost + ?Sized>(
         });
     };
     let before = dict.get(b"OC").and_then(Object::as_reference);
-    let with_oc = |d: &Dict| {
-        let mut d = d.clone();
-        match layer {
-            Some(l) => d.insert(Name::from(b"OC"), Object::Reference(l)),
-            None => {
-                d.remove(b"OC");
-            }
-        }
-        d
-    };
+    let with_oc = |d: &Dict| with_layer(d, layer);
     let mut writes = Vec::new();
     let updated = with_oc(dict);
     if updated != *dict {
@@ -251,6 +255,9 @@ pub fn set_annotation_layer<H: SessionHost + ?Sized>(
         changed,
         subtype: target.subtype_label(),
         before,
+        before_in_place: target
+            .oc_in_place
+            .map(|d| oc_value_groups(host.core(), &Object::Dict(d))),
         after: layer,
         popup_written,
     })

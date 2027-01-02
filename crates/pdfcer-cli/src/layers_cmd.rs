@@ -121,6 +121,44 @@ pub(crate) fn cmd_layer_edit(
     finish_edit(input, &outcome)
 }
 
+/// An `/OC` as the `oc=` column: the object number of a referenced one,
+/// `in-place:G,G` naming the groups of a membership dictionary written in
+/// place (each once, first use first; `in-place:` when it names none), else
+/// `none`.
+pub(crate) fn oc_text(
+    oc: Option<pdfcer_model::object::ObjId>,
+    in_place: Option<&[pdfcer_model::object::ObjId]>,
+) -> String {
+    match (oc, in_place) {
+        (Some(id), _) => id.num.to_string(),
+        (None, Some(groups)) => {
+            let mut nums: Vec<String> = Vec::new();
+            for g in groups {
+                let n = g.num.to_string();
+                if !nums.contains(&n) {
+                    nums.push(n);
+                }
+            }
+            format!("in-place:{}", nums.join(","))
+        }
+        (None, None) => "none".to_owned(),
+    }
+}
+
+/// [`oc_text`] for an annotation's `/OC`.
+pub(crate) fn annot_oc_text<G: pdfcer_model::graph::ObjectGraph + ?Sized>(
+    graph: &G,
+    annot: &pdfcer_annot::annot::Annotation,
+) -> String {
+    let groups = annot.oc_in_place.as_ref().map(|d| {
+        pdfcer_model::optional_content::oc_value_groups(
+            graph,
+            &pdfcer_model::object::Object::Dict(d.clone()),
+        )
+    });
+    oc_text(annot.oc, groups.as_deref())
+}
+
 /// `set-annotation-layer` — put an annotation on a layer, or on none
 /// (`pick: None`).
 pub(crate) fn cmd_set_annotation_layer(
@@ -158,9 +196,6 @@ pub(crate) fn cmd_set_annotation_layer(
         Ok(outcome) => outcome,
         Err(code) => return code,
     };
-    let oc = |id: Option<pdfcer_model::object::ObjId>| {
-        id.map_or_else(|| "none".to_owned(), |id| id.num.to_string())
-    };
     let r = &outcome.report;
     println!(
         "set-annotation-layer {} page={page} index={index} mode={} -> {}; subtype={} oc={}->{} popup={} changed={} objects={} appended={} out_bytes={}",
@@ -168,8 +203,8 @@ pub(crate) fn cmd_set_annotation_layer(
         mode.name(),
         output.display(),
         change.subtype,
-        oc(change.before),
-        oc(change.after),
+        oc_text(change.before, change.before_in_place.as_deref()),
+        oc_text(change.after, None),
         u8::from(change.popup_written),
         change.changed,
         r.objects_written,

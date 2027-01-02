@@ -95,6 +95,7 @@ mod object_source_in_memory;
 mod oc_chain_matches_the_painter;
 mod ocr_layer_is_invisible;
 mod optional_content_indirect_values;
+mod optional_content_overrides;
 mod output_intent_choice;
 mod overprint_image;
 mod overprint_uses_the_calibrated_pair;

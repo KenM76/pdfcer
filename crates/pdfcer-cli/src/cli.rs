@@ -13674,7 +13674,9 @@ pub(crate) enum Command {
     /// pop-up note moves with it. Form fields are accepted. Pick the
     /// annotation by the `page=` and `index=` `list-annotations` prints, and
     /// the layer by the name or `id=` `list-layers` prints.
-    /// `list-annotations` prints the current layer as `oc=<id>|none`.
+    /// `list-annotations` prints the current layer as `oc=<id>|none`, or
+    /// `oc=in-place:<id>,<id>` for a visibility expression written inside
+    /// the annotation, naming the layers it uses.
     ///
     /// Prints one `set-annotation-layer` line with `oc=<before>-><after>`
     /// (`none` for no layer; a `before` that is not a layer is a visibility

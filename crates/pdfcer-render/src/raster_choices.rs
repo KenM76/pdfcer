@@ -1,13 +1,15 @@
 //! The saved raster choices (`pdfcer_settings::RasterChoiceSettings`) as
 //! [`RenderOptions`] fields.
 
-use crate::{GlyphRaster, ImageEdges, RenderOptions, SubPixelFill, TextStrokeWidth};
+use crate::{
+    GlyphRaster, ImageEdges, RenderOptions, SubPixelFill, TextStrokeWidth, UnregisteredGroup,
+};
 use pdfcer_settings::RasterChoiceSettings;
 
 impl RenderOptions {
     /// Sets [`Self::image_edges`], [`Self::text_stroke_width`],
-    /// [`Self::sub_pixel_fill`] and [`Self::glyph_raster`] from the saved
-    /// settings. A choice saved as `default`, or absent from the settings
+    /// [`Self::sub_pixel_fill`], [`Self::glyph_raster`] and
+    /// [`Self::unregistered_group`] from the saved settings. A choice saved as `default`, or absent from the settings
     /// file, leaves its field as it is, so on `RenderOptions::default()`
     /// the result is the built-in default.
     ///
@@ -57,6 +59,10 @@ impl RenderOptions {
             ("glyph_raster", "fast") => self.glyph_raster = GlyphRaster::Fast,
             ("glyph_raster", "area") => self.glyph_raster = GlyphRaster::Area,
             ("glyph_raster", "exact") => self.glyph_raster = GlyphRaster::Exact,
+            ("unregistered_group", "evaluate") => {
+                self.unregistered_group = UnregisteredGroup::Evaluate;
+            }
+            ("unregistered_group", "ignore") => self.unregistered_group = UnregisteredGroup::Ignore,
             _ => return false,
         }
         true
@@ -77,6 +83,7 @@ mod tests {
             "text_stroke_width" => format!("{:?}", options.text_stroke_width),
             "sub_pixel_fill" => format!("{:?}", options.sub_pixel_fill),
             "glyph_raster" => format!("{:?}", options.glyph_raster),
+            "unregistered_group" => format!("{:?}", options.unregistered_group),
             other => panic!("{other} is not a raster choice"),
         };
         let mut token = String::new();

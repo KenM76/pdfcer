@@ -296,7 +296,7 @@ pub use font::{
 };
 pub use interpret::{BlendSpaceFrom, Diagnostics};
 pub use invisible_text::InvisibleTextPaint;
-pub use layer_state::LayerVisibility;
+pub use layer_state::{LayerVisibility, UnregisteredGroup};
 pub use overprint_preview::OverprintPreview;
 pub use page_overprint::{PageOverprint, page_overprint};
 pub use pdfcer_separations::{MAX_SOFT_PROOF_PROFILE_BYTES, SoftProof, SoftProofError};

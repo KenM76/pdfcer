@@ -2628,7 +2628,7 @@ pub fn trace_paths(
         compat_depth: 0,
         mc_stack: Vec::new(),
         hidden_depth: 0,
-        oc_off: None,
+        oc: oc::OcSets::default(),
         resources,
         page_resources: resources,
         doc,
@@ -2746,7 +2746,7 @@ fn run_nested(
         compat_depth: 0,
         mc_stack: Vec::new(),
         hidden_depth: usize::from(hidden),
-        oc_off: None,
+        oc: oc::OcSets::default(),
         resources,
         page_resources,
         doc,
@@ -2916,7 +2916,7 @@ pub(crate) fn run_form_at_on(
         compat_depth: 0,
         mc_stack: Vec::new(),
         hidden_depth: 0,
-        oc_off: None,
+        oc: oc::OcSets::default(),
         resources: resources_fallback,
         page_resources: resources_fallback,
         doc,
@@ -3221,14 +3221,14 @@ struct Interpreter<'a> {
     /// Derived from `mc_stack` but kept alongside it so the per-operator
     /// check is a comparison rather than a scan.
     hidden_depth: usize,
-    /// OCGs that are OFF in the default configuration, computed lazily.
+    /// The OFF and registered optional-content groups, computed lazily.
     ///
     /// `None` until the first `/OC` marked content or `/OC` XObject is
     /// met. Most content streams have neither, and the set costs a
     /// catalog walk — so a page without optional content pays nothing,
     /// and a nested form XObject inside one does not recompute it per
     /// invocation beyond its own first use.
-    oc_off: Option<std::collections::BTreeSet<ObjId>>,
+    oc: oc::OcSets,
     resources: &'a Dict,
     /// The PAGE's resolved resources, unchanged down the form/glyph
     /// recursion: what §7.8.3 and Table 112 name for a form XObject or a
@@ -5233,12 +5233,12 @@ impl<'a> Interpreter<'a> {
         // configuration; it is not merged with it. See
         // `crate::layer_state`'s module docs for why — every merge rule
         // would be a rendering decision invisible at the call site.
-        if let Some(v) = self.policy.layers {
-            return v.hidden_set();
-        }
         let doc = self.doc;
+        if let Some(v) = self.policy.layers {
+            return self.oc.off.get_or_insert_with(|| v.off_set(doc));
+        }
         let magnification = self.policy.view_magnification;
-        self.oc_off.get_or_insert_with(|| {
+        self.oc.off.get_or_insert_with(|| {
             let mut off = pdfcer_annot::annot::optional_content_default_off(doc);
             // §8.11.4.5: only a VIEWER examines `/AS`. `None` here is a
             // print or aggregate render, for which the `/D`-initial state

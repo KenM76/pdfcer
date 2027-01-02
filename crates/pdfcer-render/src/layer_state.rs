@@ -52,7 +52,9 @@
 
 use std::collections::BTreeSet;
 
+use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::ObjId;
+use pdfcer_model::optional_content::group_id;
 
 /// The set of optional-content groups hidden for one render.
 ///
@@ -96,11 +98,16 @@ impl LayerVisibility {
         self.hidden.contains(&id)
     }
 
-    /// The hidden set itself, for the interpreter's membership tests
-    /// (`/OCMD` resolution takes a set, not a predicate).
+    /// The hidden set as the evaluator tests it: each group as given and as
+    /// the object its reference chain ends at ([`group_id`]), as the
+    /// document's own OFF set is built, so an override naming either end of
+    /// a chain hides content that reaches the group through any other.
     #[must_use]
-    pub(crate) fn hidden_set(&self) -> &BTreeSet<ObjId> {
-        &self.hidden
+    pub(crate) fn off_set<G: ObjectGraph + ?Sized>(&self, graph: &G) -> BTreeSet<ObjId> {
+        self.hidden
+            .iter()
+            .flat_map(|g| [*g, group_id(graph, *g)])
+            .collect()
     }
 
     /// How many groups are hidden — the number a front end reports so an
@@ -109,4 +116,38 @@ impl LayerVisibility {
     pub fn hidden_count(&self) -> usize {
         self.hidden.len()
     }
+}
+
+/// Whether content-stream marked content (`/OC /name BDC … EMC`) whose
+/// group `/OCProperties /OCGs` does not list is optional content.
+///
+/// ISO 32000-1 §8.11.3.2 treats such a section as optional content "only if
+/// the tag is OC and the dictionary operand is a valid optional content
+/// group or optional content membership dictionary", with no condition on
+/// the group being listed. ISO 32000-2 §8.11.3.2 adds one: a group missing
+/// from `/OCGs` does not make its section optional content, so the section
+/// always shows. The editions differ, so the choice is the caller's.
+///
+/// Only that path reads this. A membership dictionary is evaluated as
+/// before under either value, as is an `/OC` entry on an annotation, image
+/// or form (§8.11.3.3), and pdfcer's editing verbs always evaluate.
+///
+/// ```
+/// use pdfcer_render::{RenderOptions, UnregisteredGroup};
+///
+/// let options = RenderOptions::default();
+/// assert_eq!(options.unregistered_group, UnregisteredGroup::Evaluate);
+/// let pdf2 = options.with_unregistered_group(UnregisteredGroup::Ignore);
+/// assert_eq!(pdf2.unregistered_group, UnregisteredGroup::Ignore);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum UnregisteredGroup {
+    /// The group's state decides, listed or not: the section hides when the
+    /// group is OFF (the ISO 32000-1 reading). The default.
+    #[default]
+    Evaluate,
+    /// The section is not optional content and always shows (the ISO
+    /// 32000-2 reading).
+    Ignore,
 }

@@ -1,4 +1,4 @@
-//! The raster-choice settings: one key per rasteriser policy of
+//! The raster-choice settings: one key per rendering policy of
 //! `pdfcer_render::RenderOptions` that changes how a page looks.
 //!
 //! This crate does not depend on the renderer, so it carries the key names
@@ -12,25 +12,27 @@ use std::fmt::Write as _;
 /// The raster-choice keys, in file order. Each is also the name of the
 /// `pdfcer_render::RenderOptions` field it sets and, with `_` spelled `-`,
 /// a CLI flag (`sub_pixel_fill` is `--sub-pixel-fill`).
-pub const RASTER_CHOICE_KEYS: [&str; 4] = [
+pub const RASTER_CHOICE_KEYS: [&str; 5] = [
     "image_edges",
     "text_stroke_width",
     "sub_pixel_fill",
     "glyph_raster",
+    "unregistered_group",
 ];
 
 /// The values each key accepts besides `default`, in [`RASTER_CHOICE_KEYS`]
 /// order.
-const VALUES: [&[&str]; 4] = [
+const VALUES: [&[&str]; 5] = [
     &["snapped", "antialiased"],
     &["true_width", "one_pixel_floor"],
     &["touched", "coverage"],
     &["fast", "area", "exact"],
+    &["evaluate", "ignore"],
 ];
 
 /// What each key chooses and what each value does, written into the
 /// settings file.
-const MEANINGS: [&str; 4] = [
+const MEANINGS: [&str; 5] = [
     "# How the edges of an image that is not rotated or skewed are drawn.\n\
      #   snapped = each edge moves to the nearest pixel boundary\n\
      #   antialiased = each edge pixel is shaded by how much the image covers\n",
@@ -44,6 +46,9 @@ const MEANINGS: [&str; 4] = [
      #   fast = each distinct character is drawn once, then stamped\n\
      #   area = stamped as under fast, drawn by the exact-area rasteriser\n\
      #   exact = every character is filled at its exact position\n",
+    "# Whether content tagged with a layer the file does not list is on a layer.\n\
+     #   evaluate = yes: it hides when that layer is off (PDF 1.7)\n\
+     #   ignore = no: it always shows (PDF 2.0)\n",
 ];
 
 /// The values `key` accepts besides `default`, or `None` when `key` is not
@@ -166,7 +171,7 @@ pub fn parse_raster_choice(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub struct RasterChoiceSettings {
-    values: [Option<&'static str>; 4],
+    values: [Option<&'static str>; 5],
 }
 
 impl RasterChoiceSettings {

@@ -65,7 +65,7 @@ fn describe(saved: &RasterChoiceSettings, flags: RasterFlags) -> Option<String> 
 
 /// The renderer's default for each of [`RASTER_CHOICE_KEYS`], as the token
 /// the settings file writes for it.
-fn default_tokens() -> [&'static str; 4] {
+fn default_tokens() -> [&'static str; 5] {
     RASTER_CHOICE_KEYS.map(|key| {
         let defaults = RenderOptions::default();
         raster_choice_values(key)
@@ -86,6 +86,7 @@ fn same_choices(a: &RenderOptions, b: &RenderOptions) -> bool {
         && a.text_stroke_width == b.text_stroke_width
         && a.sub_pixel_fill == b.sub_pixel_fill
         && a.glyph_raster == b.glyph_raster
+        && a.unregistered_group == b.unregistered_group
 }
 
 /// Show or save the raster choices.
@@ -101,7 +102,8 @@ enum Action {
     /// with no flags uses (the default when no action is given).
     Show,
     /// Save one raster choice to the settings file. KEY is image_edges,
-    /// text_stroke_width, sub_pixel_fill or glyph_raster; VALUE is one of
+    /// text_stroke_width, sub_pixel_fill, glyph_raster or
+    /// unregistered_group; VALUE is one of
     /// the values `show` lists for it, or default to leave the choice to
     /// pdfcer. The saved value applies to render-page, export-image,
     /// copy-page, print and print-preview, and to any other program that
@@ -160,7 +162,7 @@ mod tests {
     fn the_default_tokens_are_the_renderers_defaults() {
         assert_eq!(
             default_tokens(),
-            ["snapped", "true_width", "touched", "area"]
+            ["snapped", "true_width", "touched", "area", "evaluate"]
         );
     }
 

@@ -645,6 +645,9 @@ pub struct RenderOptions {
     /// `Copy`. See [`crate::LayerVisibility`] for the replace-not-merge
     /// contract.
     pub layers: Option<crate::LayerVisibility>,
+    /// Whether a `BDC /OC` section whose group `/OCProperties /OCGs` does
+    /// not list is optional content. Default [`crate::UnregisteredGroup::Evaluate`].
+    pub unregistered_group: crate::UnregisteredGroup,
     /// Apply `View`-event `/AS` usage applications at this magnification
     /// (§8.11.4.4), or `None` to render the `/D`-initial state.
     ///
@@ -1052,6 +1055,8 @@ pub struct RenderPolicy<'a> {
     /// [`crate::LayerVisibility`] for why it REPLACES the document's
     /// defaults rather than merging with them.
     pub layers: Option<&'a crate::LayerVisibility>,
+    /// See [`RenderOptions::unregistered_group`].
+    pub unregistered_group: crate::UnregisteredGroup,
     /// See [`RenderOptions::view_magnification`].
     pub view_magnification: Option<f32>,
     /// See [`RenderOptions::subpixel_culling`]. The only LOSSY entry in
@@ -1164,10 +1169,10 @@ impl Default for RenderOptions {
             render_limits: crate::RenderLimits::default(),
             image_texel_dpi: None,
             missing_as: MissingAppearanceState::default(),
-            // See the field docs: None means "render the document as the
-            // document asks", which is the only correct default for a
-            // caller that has no operator behind it.
+            // None renders the document as it asks: the only correct
+            // default for a caller with no operator behind it.
             layers: None,
+            unregistered_group: crate::UnregisteredGroup::Evaluate,
             // Print-correct by default; a viewer opts in (see the field docs).
             view_magnification: None,
             // Nobody asked, so nothing is sampled. A probe is a question
@@ -1556,6 +1561,13 @@ impl RenderOptions {
         self
     }
 
+    /// Set [`Self::unregistered_group`].
+    #[must_use]
+    pub fn with_unregistered_group(mut self, mode: crate::UnregisteredGroup) -> Self {
+        self.unregistered_group = mode;
+        self
+    }
+
     /// Leave these annotations out of the render (see
     /// [`Self::omit_annotations`]), returning `self` for chaining.
     ///
@@ -1738,6 +1750,7 @@ impl RenderOptions {
             shape_only: false,
             missing_as: self.missing_as,
             layers: self.layers.as_ref(),
+            unregistered_group: self.unregistered_group,
             view_magnification: self.view_magnification,
             subpixel_culling: self.subpixel_culling,
             stroke_display: self.stroke_display,
@@ -1823,6 +1836,7 @@ mod render_policy_tests {
             .with_missing_as(pdfcer_annot::options::MissingAppearanceState::FirstEntry)
             .with_max_cmyk_buffer_bytes(Some(64 * 1024 * 1024))
             .with_layers(hidden.clone())
+            .with_unregistered_group(crate::UnregisteredGroup::Ignore)
             .with_view_magnification(2.5)
             .with_image_magnify(pdfcer_image_codec::sampling::MagnifyFilter::Smooth)
             .with_invisible_text(Some(
@@ -1879,6 +1893,7 @@ mod render_policy_tests {
                 shape_only: false,
                 missing_as: pdfcer_annot::options::MissingAppearanceState::FirstEntry,
                 layers: Some(&hidden),
+                unregistered_group: crate::UnregisteredGroup::Ignore,
                 view_magnification: Some(2.5),
                 // Not set by any `with_*` above, so it must still be the
                 // default. That is the assertion, not the boilerplate:

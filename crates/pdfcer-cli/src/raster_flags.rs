@@ -1,8 +1,8 @@
 //! The rasteriser's speed-for-fidelity and thin-outline flags, shared by
 //! `render-page` and `export-image`.
 //!
-//! The four raster choices (`--image-edges`, `--text-stroke-width`,
-//! `--sub-pixel-fill`, `--glyph-raster`) are unset unless given: the saved
+//! The five raster choices (`--image-edges`, `--text-stroke-width`,
+//! `--sub-pixel-fill`, `--glyph-raster`, `--unregistered-group`) are unset unless given: the saved
 //! setting of the same name applies first (`crate::raster_choices`), then a
 //! flag overrides it for this run.
 
@@ -40,6 +40,16 @@ pub(crate) enum GlyphRasterArg {
     Exact,
 }
 
+/// `--unregistered-group`: whether content tagged with a layer the file
+/// does not list is on a layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum UnregisteredGroupArg {
+    /// It is: it hides when that layer is off.
+    Evaluate,
+    /// It is not: it always shows.
+    Ignore,
+}
+
 /// `--sub-pixel-fill`: how a filled shape smaller than one pixel is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum SubPixelFillArg {
@@ -50,7 +60,8 @@ pub(crate) enum SubPixelFillArg {
 }
 
 /// `--fast-subpixel`, `--glyph-raster`, `--exact-glyphs`,
-/// `--text-stroke-width`, `--image-edges` and `--sub-pixel-fill`.
+/// `--text-stroke-width`, `--image-edges`, `--sub-pixel-fill` and
+/// `--unregistered-group`.
 #[derive(clap::Args, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RasterFlags {
     /// Skip geometry smaller than half a device pixel, trading a
@@ -158,6 +169,17 @@ pub(crate) struct RasterFlags {
     /// applies (see `raster-choices`), else pdfcer's default, `touched`.
     #[arg(long, value_enum)]
     pub(crate) sub_pixel_fill: Option<SubPixelFillArg>,
+    /// Whether page content marked as belonging to a layer that the file's
+    /// list of layers does not name is treated as on a layer. `evaluate`
+    /// (PDF 1.7) hides it when that layer is off; `ignore` (PDF 2.0) always
+    /// shows it. Content on a listed layer, a visibility expression, and an
+    /// annotation, image or form with its own layer are the same either
+    /// way. The file is not changed.
+    ///
+    /// When the flag is not given, the saved `unregistered_group` setting
+    /// applies (see `raster-choices`), else pdfcer's default, `evaluate`.
+    #[arg(long, value_enum)]
+    pub(crate) unregistered_group: Option<UnregisteredGroupArg>,
 }
 
 impl RasterFlags {
@@ -191,6 +213,12 @@ impl RasterFlags {
             Some(GlyphRasterArg::Exact) => options.glyph_raster = pdfcer_render::GlyphRaster::Exact,
             None => {}
         }
+        if let Some(mode) = self.unregistered_group {
+            options.unregistered_group = match mode {
+                UnregisteredGroupArg::Evaluate => pdfcer_render::UnregisteredGroup::Evaluate,
+                UnregisteredGroupArg::Ignore => pdfcer_render::UnregisteredGroup::Ignore,
+            };
+        }
     }
 
     /// Whether a flag given for this run decides the raster choice `key`.
@@ -200,6 +228,7 @@ impl RasterFlags {
             "text_stroke_width" => self.text_stroke_width.is_some(),
             "sub_pixel_fill" => self.sub_pixel_fill.is_some(),
             "glyph_raster" => self.exact_glyphs || self.glyph_raster.is_some(),
+            "unregistered_group" => self.unregistered_group.is_some(),
             _ => false,
         }
     }

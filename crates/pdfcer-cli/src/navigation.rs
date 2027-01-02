@@ -210,11 +210,8 @@ pub(crate) fn cmd_list_annotations(input: &Path, pages_spec: &str) -> u8 {
                 ),
                 None => ("none".to_owned(), "none".to_owned(), "none".to_owned()),
             };
-            // `Pass 358.4`: the `/OC` object number -- a layer, or a
-            // visibility expression -- or `none`. Appended, never inserted.
-            let oc = annot
-                .oc
-                .map_or_else(|| "none".to_owned(), |id| id.num.to_string());
+            // The `/OC` (a layer or a membership dictionary). Appended.
+            let oc = crate::layers_cmd::annot_oc_text(&doc, annot);
             // `Pass 264.2`: the `/BS` dash in `--dash`'s own `ON,OFF,...`
             // spelling, or `none` for a border that is not dashed.
             let dash = annot.border_dash.as_ref().map_or_else(

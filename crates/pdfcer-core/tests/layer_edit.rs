@@ -922,6 +922,58 @@ fn set_annotation_layer_replaces_a_membership_and_takes_widgets() {
     assert_eq!(oc_of(&s, 6), Some("Holes"));
 }
 
+/// A membership dictionary written in place has no object number: the
+/// outcome names its groups instead, and undo puts the dictionary back with
+/// its references still references.
+#[test]
+fn set_annotation_layer_reports_and_restores_an_in_place_membership() {
+    let mut s = annot_session(
+        "/OC << /Type /OCMD /OCGs [4 0 R 9 0 R] /VE [/Or 9 0 R] /P /AllOn >>",
+        "Square",
+    );
+    let before = dict(&s, ObjId::new(6, 0)).get(b"OC").cloned();
+    let c = s
+        .annotations_mut()
+        .set_annotation_layer(ObjId::new(6, 0), Some(ObjId::new(4, 0)))
+        .unwrap();
+    assert!(c.changed);
+    assert_eq!(c.before, None);
+    assert_eq!(
+        c.before_in_place,
+        Some(vec![ObjId::new(4, 0), ObjId::new(9, 0), ObjId::new(9, 0)])
+    );
+    assert_eq!(oc_of(&s, 6), Some("Welds"));
+    s.history_mut().undo().unwrap();
+    let restored = dict(&s, ObjId::new(6, 0)).get(b"OC").cloned();
+    assert_eq!(restored, before);
+    let Some(Object::Dict(d)) = restored else {
+        panic!("in-place /OC not restored: {restored:?}")
+    };
+    assert_eq!(
+        d.get(b"OCGs")
+            .and_then(Object::as_array)
+            .map(<[Object]>::to_vec),
+        Some(vec![
+            Object::Reference(ObjId::new(4, 0)),
+            Object::Reference(ObjId::new(9, 0))
+        ])
+    );
+}
+
+/// A referenced `/OC` is reported by `before`, never by `before_in_place`.
+#[test]
+fn set_annotation_layer_reports_a_referenced_membership_by_number_only() {
+    let mut s = annot_session("/OC 7 0 R", "Square");
+    let c = s
+        .annotations_mut()
+        .set_annotation_layer(ObjId::new(6, 0), None)
+        .unwrap();
+    assert_eq!(
+        (c.before, c.before_in_place),
+        (Some(ObjId::new(7, 0)), None)
+    );
+}
+
 #[test]
 fn set_annotation_layer_refusals() {
     let mut s = annot_session("", "Square");
