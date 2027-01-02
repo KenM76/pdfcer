@@ -4,6 +4,21 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-02 (2091st filing) — `Pass 1054.0` SHIPPED (zoom and page turn faster; one CJK font fix changes pixels); new `1058.0` (request `X215`, blocks release), `1059.0`, `1060.0`
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Push state:** the 2090th filing was pushed as `41ca08571a2cdac26898f7e1461b8f89ab46aafe`; CI run 53267565047 success. `1051.0` and `1055.0` are on main, unreleased.
+- **`Pass 1054.0` SHIPPED** (14 commits on p946, last `d72e5e0c41e6c6e52be5d13bfce0de141b530269`; merged, unpushed at filing; full list in the Shipped entry). Worker timings (loaded Windows machine, medians of 3, not re-timed by the engineer, not measured on an M1): zoom at side 4000, 60 pages, sum 29,474 to 8,434 ms (3.5x), max 11,435.5 to 1,159.9 ms; page turn at side 1000, 576 pages, sum 61,576 to 32,505 ms (1.9x); open 195 to 206 ms, level. Engineer: tests 12,925 passed, 0 failed, 39 ignored; page comparison against `41ca0857` 628 files, 896 outputs, 1 differs (arena document 6152984 page 1, the CJK font fix, which the arena had judged wrong). Residue in the entry (image ICC conversion about 45% of the slowest zoom page, colour belongs to iccce, decision 064).
+- **Filed OPEN:** `Pass 1058.0` (request `X215`: detach/cut frees a file specification or stream still used by an annotation, `/AF` or a second name key; attach/paste replaces by tree key; data loss; worker RUNNING on p1058 from `d72e5e0c`; BLOCKS THE NEXT RELEASE; cells `doc.attachment` x copy/cut/paste/delete/undo/save); `Pass 1059.0` (edge pixels of translucent images; needs an A/B); `Pass 1060.0` (`BrushSpec::solid` truncates; measure before changing).
+- **Release plan:** `0.214.0` carrying `1051.0`, `1054.0`, `1055.0`, `1058.0`, OneDrive `pdfcer1`, then the arena pin PR (decision 251). Arena PR 247 (`0.213.0`) still OPEN, no comments when last checked 2027-01-02.
+
+**Decisions made this session:** none. **Findings:** none beyond the entries above.
+
+**Still in flight:** `1058.0` worker; `1052.0`, `1053.0`, `1056.0`, `1057.0`, `1046.0` not started. Not checked here: push state of the `1054.0` merge, CI. Next free: Pass `1061.0`, decision `253`, question `(cr)`, GUI note `X216`.
+- Edited: `ROADMAP.md` (new Shipped entry, Next up bullets, new head), `FEATURES.md` (two Implemented rows after the *Fonts & rendering* "A count of images drawn from a reduced decode" row; the Planned 1054 row replaced by three Planned rows for 1058 to 1060), this log. `ARCHITECTURE.md`, `NEXT_SESSION.md` not edited.
+
+**For next session:** push and read CI; finish `1058.0`, then release `0.214.0`. Next filing 2092nd.
+
 ## 2027-01-02 (2090th filing) — `v0.213.0` PUBLISHED; `Pass 1051.0` and `Pass 1055.0` SHIPPED; new `1056.0`, `1057.0`; `1054.0` premise corrected
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
