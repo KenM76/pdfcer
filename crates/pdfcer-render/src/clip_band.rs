@@ -29,6 +29,8 @@ const MAX_EDGE: u32 = 8191;
 thread_local! {
     /// Lets a test render the same page with and without the restriction.
     pub(crate) static DISABLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Lets a test copy the whole band instead of the part a path reaches.
+    static UNTRIMMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// A clip mask and the device bounds of its non-zero region.
@@ -69,15 +71,24 @@ pub(crate) fn fill(
     } else {
         (x0, x1)
     };
+    // The band is copied out and back, so only as much of it as the path
+    // reaches: a glyph under a tall clip would otherwise pay for the clip.
+    let b = dev.bounds();
+    let (Some((x0, x1)), Some((top, bottom))) = (
+        reached((x0, x1), b.left(), b.right()),
+        reached((0, y1 - y0), b.top(), b.bottom()),
+    ) else {
+        return;
+    };
     #[allow(clippy::cast_precision_loss)] // below `MAX_EDGE`
-    let shift = Transform::from_translate(-(x0 as f32), 0.0);
-    let moved = if x0 == 0 {
+    let shift = Transform::from_translate(-(x0 as f32), -(top as f32));
+    let moved = if (x0, top) == (0, 0) {
         Some(dev)
     } else {
         dev.transform(shift)
     };
     let Some(dev) = moved else { return };
-    let rect = (x0, y0, x1 - x0, y1 - y0);
+    let rect = (x0, y0 + top, x1 - x0, bottom - top);
     let (Some(mut sub), Some(sub_mask)) = (copy_pixels(px, rect), copy_mask(mask, rect)) else {
         px.fill_path_fit(path, paint, rule, ts, clip.0);
         return;
@@ -125,6 +136,22 @@ fn window(bbox: (f32, f32, f32, f32), w: u32, h: u32) -> Option<(u32, u32, u32, 
     let (x0, y0, x1, y1) = (x0 as u32, y0 as u32, x1 as u32, y1 as u32);
     let small = (y1 - y0.min(y1)) * MAX_SHARE <= h;
     (x0 < x1 && y0 < y1 && small).then_some((x0, y0, x1, y1))
+}
+
+/// The part of `span` that `lo..hi` reaches, with two spare pixels each
+/// side, or `None` when it reaches none of it.
+///
+/// Cutting a raster here moves no edge: what is left out holds no point of
+/// the path, and a whole-pixel shift towards zero is exact in `f32`.
+fn reached(span: (u32, u32), lo: f32, hi: f32) -> Option<(u32, u32)> {
+    #[cfg(test)]
+    if UNTRIMMED.with(std::cell::Cell::get) {
+        return Some(span);
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // saturating, clamped
+    let (from, to) = ((lo.floor() - 2.0) as u32, (hi.ceil() + 2.0) as u32);
+    let (from, to) = (span.0.max(from), span.1.min(to));
+    (from < to).then_some((from, to))
 }
 
 /// Whether a slanted edge of `dev`, closing edges included, crosses
@@ -198,10 +225,10 @@ fn put_pixels(px: &mut Pixmap, sub: &Pixmap, (x, y, w, h): Rect) {
 }
 
 fn copy_mask(mask: &Mask, rect: Rect) -> Option<Mask> {
-    let data: Vec<u8> = rows(mask.data(), mask.width(), 1, rect)
-        .flatten()
-        .copied()
-        .collect();
+    let mut data = Vec::with_capacity(rect.2 as usize * rect.3 as usize);
+    for row in rows(mask.data(), mask.width(), 1, rect) {
+        data.extend_from_slice(row);
+    }
     Mask::from_vec(data, IntSize::from_wh(rect.2, rect.3)?)
 }
 
@@ -218,3 +245,7 @@ pub(crate) fn stroke(
         fill(px, &outline, paint, FillRule::Winding, ts, clip);
     }
 }
+
+#[cfg(test)]
+#[path = "clip_band_tests.rs"]
+mod clip_band_tests;
