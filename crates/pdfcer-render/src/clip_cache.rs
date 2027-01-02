@@ -84,6 +84,8 @@ use std::sync::Arc;
 
 use tiny_skia::{FillRule, Mask, Path, Transform};
 
+use crate::device_clip::FitMask;
+
 /// How many built masks to keep.
 ///
 /// Two serve 99.8% of applications on the reference CAD sheet; this is
@@ -127,6 +129,9 @@ pub(crate) struct ClipCache {
     clock: u64,
     /// Storage for the masks a miss builds.
     pub(crate) pool: crate::clip_pool::MaskPool,
+    /// Storage for the coverage of one overprinted paint at a time, apart
+    /// from `pool` so glyphs never evict a clip's storage.
+    coverage: crate::clip_pool::MaskPool,
 }
 
 impl ClipCache {
@@ -135,7 +140,28 @@ impl ClipCache {
             entries: Vec::new(),
             clock: 0,
             pool: crate::clip_pool::MaskPool::default(),
+            coverage: crate::clip_pool::MaskPool::default(),
         }
+    }
+
+    /// The coverage of `path` filled by `rule` (anti-aliased or not) under
+    /// `ctm` on a `size` canvas, intersected with `clip`. Storage is reused
+    /// once the caller drops it.
+    pub(crate) fn coverage(
+        &mut self,
+        size: (u32, u32),
+        path: &Path,
+        (rule, anti_alias, ctm): (FillRule, bool, Transform),
+        clip: Option<&Mask>,
+    ) -> Option<Arc<Mask>> {
+        let mut mask = self.coverage.take(size.0, size.1)?;
+        let written = mask.fill_path_fit(path, rule, anti_alias, ctm);
+        if let Some(clip) = clip {
+            crate::clip_pool::multiply(&mut mask, clip, written);
+        }
+        let mask = Arc::new(mask);
+        self.coverage.keep(&mask, written);
+        Some(mask)
     }
 
     /// Hash the inputs that determine the mask **before** intersection.

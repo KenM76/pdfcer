@@ -79,6 +79,27 @@ fn clear(mask: &mut Mask, (x0, y0, x1, y1): Dirty) {
     }
 }
 
+/// Intersect `mask`, whose non-zero samples all lie inside `dirty`, with
+/// `clip`. Outside `dirty` the product is the zero already there.
+pub(crate) fn multiply(mask: &mut Mask, clip: &Mask, (x0, y0, x1, y1): Dirty) {
+    let (w, clip_w) = (mask.width() as usize, clip.width() as usize);
+    let (x0, x1) = (x0 as usize, x1 as usize);
+    let rows = mask
+        .data_mut()
+        .chunks_exact_mut(w)
+        .zip(clip.data().chunks_exact(clip_w));
+    for (row, clip_row) in rows.take(y1 as usize).skip(y0 as usize) {
+        let (Some(span), Some(clip_span)) = (row.get_mut(x0..x1), clip_row.get(x0..x1)) else {
+            continue;
+        };
+        for (n, o) in span.iter_mut().zip(clip_span) {
+            #[allow(clippy::cast_possible_truncation)] // at most 255
+            let product = ((u16::from(*n) * u16::from(*o)) / 255) as u8;
+            *n = product;
+        }
+    }
+}
+
 /// [`crate::profile::note_clip_phases`] from the instants before allocation, before fill
 /// and before the multiply; the multiply ends now. No-op when any is `None`.
 #[inline]
@@ -147,6 +168,26 @@ mod tests {
             pool.keep(&arc, dirty);
         }
         assert!(reused > 100, "the pool was exercised ({reused} reuses)");
+    }
+
+    /// Multiplying inside the written rectangle equals multiplying everywhere.
+    #[test]
+    fn a_bounded_multiply_matches_the_whole_canvas() {
+        let (w, h) = (211, 173);
+        let mut clip = Mask::new(w, h).unwrap();
+        for (i, c) in clip.data_mut().iter_mut().enumerate() {
+            *c = (i * 7 % 256) as u8;
+        }
+        for (i, path) in shapes().iter().enumerate() {
+            let mut mask = Mask::new(w, h).unwrap();
+            let dirty =
+                mask.fill_path_fit(path, FillRule::Winding, i % 2 == 0, Transform::identity());
+            let whole: Vec<u8> = (mask.data().iter().zip(clip.data()))
+                .map(|(&a, &b)| (u16::from(a) * u16::from(b) / 255) as u8)
+                .collect();
+            multiply(&mut mask, &clip, dirty);
+            assert!(mask.data() == whole, "shape {i} differs");
+        }
     }
 
     #[test]

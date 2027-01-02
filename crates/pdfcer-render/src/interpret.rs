@@ -6738,25 +6738,23 @@ impl<'a> Interpreter<'a> {
         // rasterised it for a normal paint, then intersected with the clip.
         // Using the same rasteriser is what keeps an overprinted edge
         // identical in shape to a non-overprinted one.
-        let Some(mut coverage) = Mask::new(canvas.width(), canvas.height()) else {
-            return false;
-        };
-        if let Some(r) = rule {
-            coverage.fill_path_fit(path, r, self.edge_aa, ctm);
+        let (w, h) = (canvas.width(), canvas.height());
+        let stroked;
+        let (outline, fill_rule) = if let Some(r) = rule {
+            (path, r)
         } else {
-            let Some(stroked) =
-                crate::device_clip::stroke_outline(path, &self.stroke_params(), ctm)
+            let Some(o) = crate::device_clip::stroke_outline(path, &self.stroke_params(), ctm)
             else {
                 return false;
             };
-            coverage.fill_path_fit(&stroked, FillRule::Winding, self.edge_aa, ctm);
-        }
-        if let Some(old) = self.gs.current.clip.as_deref() {
-            let old_data = old.data().to_vec();
-            for (n, o) in coverage.data_mut().iter_mut().zip(old_data.iter()) {
-                *n = ((u16::from(*n) * u16::from(*o)) / 255) as u8;
-            }
-        }
+            stroked = o;
+            (&stroked, FillRule::Winding)
+        };
+        let edges = (fill_rule, self.edge_aa, ctm);
+        let clip = self.gs.current.clip.as_deref();
+        let Some(coverage) = self.clip_cache.coverage((w, h), outline, edges, clip) else {
+            return false;
+        };
 
         // Restrict the scan to the path's device-space bounds; outside them
         // coverage is zero and the per-pixel CMYK round trip would be pure
