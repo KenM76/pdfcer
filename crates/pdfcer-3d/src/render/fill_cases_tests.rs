@@ -22,10 +22,12 @@ impl Rng {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
 
+    /// A value in `[lo, hi)`.
     pub(crate) fn range(&mut self, lo: f64, hi: f64) -> f64 {
         lo + (hi - lo) * self.unit()
     }
 
+    /// A whole number in `0..n`.
     pub(crate) fn below(&mut self, n: u64) -> u64 {
         self.next() % n.max(1)
     }
@@ -169,6 +171,7 @@ fn corner(r: &mut Rng, at: [f64; 3], varying: bool) -> Corner {
     }
 }
 
+/// A small texture with every byte distinct, so a texel read at the wrong place shows.
 pub(crate) fn texture() -> Texture {
     Texture {
         width: 3,

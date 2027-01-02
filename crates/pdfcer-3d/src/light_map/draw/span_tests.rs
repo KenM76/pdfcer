@@ -2,7 +2,7 @@
 //! the one a scan of the whole box draws. `reference_figure` is the box scan.
 
 use super::*;
-use crate::render::fill_cases::{Fill, KINDS, Kind, compare};
+use crate::render::fill_cases_tests::{Fill, KINDS, Kind, compare};
 use crate::{BandBlend, LuxBand};
 
 /// Bands across the figures the generated corners carry, −0.5 to 1.5.

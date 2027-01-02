@@ -10,7 +10,7 @@ pub(crate) mod ao;
 pub(crate) mod edges;
 pub(crate) mod error;
 #[cfg(test)]
-pub(crate) mod fill_cases;
+pub(crate) mod fill_cases_tests;
 pub(crate) mod frame;
 pub(crate) mod lines;
 pub(crate) mod mode;

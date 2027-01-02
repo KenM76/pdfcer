@@ -6,7 +6,7 @@
 
 use super::lamp::{ScreenTriangle, fill_triangle};
 use super::*;
-use crate::render::fill_cases::{KINDS, Kind, Rng, positions, texture};
+use crate::render::fill_cases_tests::{KINDS, Kind, Rng, positions, texture};
 use crate::render::raster::Paint;
 use crate::shadow::cast::{ShadowAlpha, occluders};
 use crate::{Texture, TriangleMesh};

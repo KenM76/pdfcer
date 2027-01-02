@@ -2,7 +2,7 @@
 //! one a scan of the whole box makes. `reference_fill` is the box scan.
 
 use super::*;
-use crate::render::fill_cases::{Fill, KINDS, Kind, Rng, compare, positions};
+use crate::render::fill_cases_tests::{Fill, KINDS, Kind, Rng, compare, positions};
 
 const FILLS: (Fill, Fill) = (
     &|t, v, c, p, l| t.reference_fill(v, c, p, l),
@@ -145,6 +145,7 @@ fn a_row_no_edge_reaches_is_empty() {
 
 /// `Target::fill` as it scanned every pixel of the triangle's box.
 impl Target<'_> {
+    /// Fills without the row bound: the reference the bounded fill must equal.
     pub(super) fn reference_fill(
         &mut self,
         view: &View,
