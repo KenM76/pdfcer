@@ -539,7 +539,10 @@ fn ycck_to_cmyk_in_place(samples: &mut [u8]) {
         let r = y + 1.402 * cr;
         let g = y - 0.344_136 * cb - 0.714_136 * cr;
         let b = y + 1.772 * cb;
-        let invert = |v: f32| 255 - (v.clamp(0.0, 255.0).round() as u8);
+        // Equal to rounding half away from zero for every 8-bit input
+        // (tested exhaustively), without the library call; the cast
+        // saturates.
+        let invert = |v: f32| 255 - ((v + 0.5) as u8);
         if let Some(slot) = pixel.first_mut() {
             *slot = invert(r);
         }
@@ -895,6 +898,32 @@ mod tests {
         assert!(samples[1] < 5, "M ≈ 0, got {}", samples[1]);
         assert!(samples[2] < 5, "Y ≈ 0, got {}", samples[2]);
         assert_eq!(samples[3], 42, "K is carried through UNTOUCHED");
+    }
+
+    #[test]
+    fn ycck_rounds_half_away_from_zero_for_every_colour() {
+        for y in 0..=255u8 {
+            let mut row: Vec<u8> = (0..=255u8)
+                .flat_map(|cb| (0..=255u8).flat_map(move |cr| [y, cb, cr, 7]))
+                .collect();
+            let source = row.clone();
+            ycck_to_cmyk_in_place(&mut row);
+            for (out, inp) in row.as_chunks::<4>().0.iter().zip(source.as_chunks::<4>().0) {
+                let [luma, cb, cr, k] = *inp;
+                let (luma, cb, cr) = (
+                    f32::from(luma),
+                    f32::from(cb) - 128.0,
+                    f32::from(cr) - 128.0,
+                );
+                let expected = [
+                    luma + 1.402 * cr,
+                    luma - 0.344_136 * cb - 0.714_136 * cr,
+                    luma + 1.772 * cb,
+                ]
+                .map(|v| 255 - (v.clamp(0.0, 255.0).round() as u8));
+                assert_eq!([expected[0], expected[1], expected[2], k], *out, "{inp:?}");
+            }
+        }
     }
 
     #[test]

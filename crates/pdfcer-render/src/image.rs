@@ -2190,7 +2190,7 @@ pub(crate) fn decode_pairs(dict: &Dict) -> Option<Vec<(f32, f32)>> {
 /// opaque image moved a single pixel when this changed.
 fn premultiplied(c: Rgb, alpha: u8) -> PremultipliedColorU8 {
     let a = f32::from(alpha);
-    let q = |v: f32| (v.clamp(0.0, 1.0) * a).round() as u8;
+    let q = |v: f32| pdfcer_ink::fused::round_to_u8(v.clamp(0.0, 1.0) * a);
     PremultipliedColorU8::from_rgba(q(c.r), q(c.g), q(c.b), alpha)
         .unwrap_or(PremultipliedColorU8::TRANSPARENT)
 }

@@ -283,6 +283,18 @@ impl IccBridge {
         })
     }
 
+    /// The chain's output for one colour.
+    fn run(&self, comps: &[f32]) -> Option<Vec<f64>> {
+        // Every ICC colour space this bridge is built for has at most four
+        // components; a per-texel caller should not allocate for them.
+        let mut input = [0.0_f64; 4];
+        let input = input.get_mut(..comps.len())?;
+        for (wide, &c) in input.iter_mut().zip(comps) {
+            *wide = f64::from(c);
+        }
+        self.chain.convert(input).ok()
+    }
+
     /// Convert the source space's OWN components to an **encoded sRGB**
     /// triple — what the screen path paints.
     ///
@@ -301,8 +313,7 @@ impl IccBridge {
         if self.dst_components != 3 || comps.len() != self.src_components {
             return None;
         }
-        let input: Vec<f64> = comps.iter().map(|c| f64::from(*c)).collect();
-        let out = self.chain.convert(&input).ok()?;
+        let out = self.run(comps)?;
         let get = |i: usize| -> f32 { out.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0) as f32 };
         Some(crate::gstate::Rgb::from_rgb(get(0), get(1), get(2)))
     }
@@ -325,8 +336,7 @@ impl IccBridge {
         if self.dst_components != 4 || comps.len() != self.src_components {
             return None;
         }
-        let input: Vec<f64> = comps.iter().map(|c| f64::from(*c)).collect();
-        let out = self.chain.convert(&input).ok()?;
+        let out = self.run(comps)?;
         let get = |i: usize| -> f32 {
             // Clamped because a CMM is entitled to return values slightly
             // outside the unit interval for out-of-gamut input, and the

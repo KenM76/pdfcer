@@ -11,6 +11,7 @@
 //! bookkeeping, plus, for untagged `DeviceGray`/`DeviceRGB`, the byte
 //! tables of [`super::plain_texels`].
 
+use colour_memo::ColourMemo;
 use pdfcer_color::color::CmykIntent;
 use pdfcer_image_codec::sampling::MaskResample;
 use tiny_skia::Pixmap;
@@ -19,6 +20,8 @@ use super::{CmykTexels, ImageError, Space, TintCache, check_cancel, premultiplie
 
 #[path = "cmyk_texels.rs"]
 mod cmyk_texels;
+#[path = "colour_memo.rs"]
+mod colour_memo;
 #[path = "indexed_texels.rs"]
 mod indexed_texels;
 #[path = "plain_texels.rs"]
@@ -189,6 +192,11 @@ fn colour_rows(
     let (Some(raw), Some(comps)) = (raw.get_mut(..n), comps.get_mut(..n)) else {
         return Ok(());
     };
+    let texels = width.saturating_mul(t.height as usize);
+    // An opaque texel's pixel is a function of its samples, so the pixel
+    // itself is what is remembered.
+    let mut opaque = ColourMemo::new(texels);
+    let mut memo = ColourMemo::new(texels);
     for (y, row) in pixmap.pixels_mut().chunks_mut(width.max(1)).enumerate() {
         check_cancel(t.cancel)?;
         let base = y.saturating_mul(t.stride).saturating_mul(8);
@@ -199,8 +207,16 @@ fn colour_rows(
                 *r = sample(t, base, first + c);
                 *v = table.get(*r as usize).copied().unwrap_or(0.0);
             }
+            let key = raw.iter().fold(0, |k, &r| k << 8 | r);
+            if let (None, Some(cache)) = (t.alpha, tint.as_mut()) {
+                *px = opaque.get(key, || {
+                    premultiplied(cache.lookup(t.space, t.intent, raw, comps).0, 255)
+                });
+                continue;
+            }
             let rgb = match tint.as_mut() {
-                Some(cache) => cache.lookup(t.space, t.intent, raw, comps).0,
+                Some(cache) => memo.get(key, || cache.lookup(t.space, t.intent, raw, comps).0),
+                // May report on every texel, so it is asked for every texel.
                 None => t.space.to_rgb(t.intent, comps, diag),
             };
             let a = t.alpha.map_or(255u8, |p| {

@@ -288,3 +288,35 @@ fn flat_cmyk_runs_match() {
     };
     shape.with_data(flat).assert_fast_matches_general();
 }
+
+type Mangle = fn(&mut Vec<u8>);
+
+/// Every other texel repeats one colour, so remembered answers are both
+/// reused and displaced within a row.
+fn interleave(data: &mut [u8], components: usize) {
+    for pair in data.chunks_mut(2 * components) {
+        if let Some(head) = pair.get_mut(..components) {
+            head.fill(0x40);
+        }
+    }
+}
+
+#[test]
+fn remembered_colours_match_when_reused_and_displaced() {
+    let tint = "/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [0.9 0.2 0.4] /N 1.3";
+    let spot = format!("/ColorSpace [/Separation /Spot /DeviceRGB << {tint} >>] /BitsPerComponent");
+    let lab = "/ColorSpace [/Lab << /WhitePoint [0.95 1 1.09] >>] /BitsPerComponent";
+    let cases: [(String, usize, Mangle); 4] = [
+        (format!("{CMYK} 8"), 4, |d| interleave(d, 4)),
+        (format!("{spot} 8"), 1, |d| interleave(d, 1)),
+        (format!("{spot} 4"), 1, |d| interleave(d, 1)),
+        (format!("{lab} 8"), 3, |d| interleave(d, 3)),
+    ];
+    for (dict, components, shaping) in cases {
+        for alpha in [None, alpha_plane(40, 30)] {
+            let mut shape = Shape::new(&dict, 40, 30, 8 * components).with_data(shaping);
+            shape.alpha = alpha;
+            shape.assert_fast_matches_general();
+        }
+    }
+}
