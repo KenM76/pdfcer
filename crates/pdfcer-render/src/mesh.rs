@@ -658,7 +658,7 @@ impl Mesh {
             ));
         }
         if let Some(step) = self.decimated {
-            out.push(format!("type 5 mesh lattice is past the vertex ceiling; every {step}th row and column (and the last) were drawn, so the whole lattice is shown coarser"));
+            out.push(format!("type 5 mesh lattice is past the vertex ceiling; every {} row and column (and the last) were drawn, so the whole lattice is shown coarser", ordinal(step)));
         }
         out
     }
@@ -674,6 +674,18 @@ impl Mesh {
             MeshData::Patches(p) => p.len(),
         }
     }
+}
+
+/// `n` as an English ordinal: `2nd`, `3rd`, `11th`, `21st`.
+fn ordinal(n: usize) -> String {
+    let suffix = match (n % 10, n % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
+    };
+    format!("{n}{suffix}")
 }
 
 /// The stream-format parameters common to all four mesh types.
@@ -2127,6 +2139,20 @@ fn composite<T: crate::shading::target::ShadeTarget>(
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_decimation_step_reads_as_an_ordinal() {
+        let got: Vec<String> = [1, 2, 3, 4, 11, 12, 13, 21, 22, 103, 111]
+            .map(ordinal)
+            .into();
+        assert_eq!(
+            got,
+            [
+                "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd",
+                "111th"
+            ]
+        );
+    }
 
     // -----------------------------------------------------------------
     // MSH30 — the Coons -> tensor internal points
