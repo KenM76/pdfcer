@@ -123,6 +123,7 @@ fuzz_target!(|data: &[u8]| {
         patch_padding,
         intent: pdfcer_settings::CmykIntent::default(),
         limits: pdfcer_render::RenderLimits::default(),
+        memory_budget: 64 << 20,
     };
 
     let mut diag = ColorDiagnostics::default();
