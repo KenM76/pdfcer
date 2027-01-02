@@ -42,7 +42,7 @@ use skrifa::outline::DrawSettings;
 use skrifa::outline::pen::OutlinePen;
 use skrifa::raw::TableProvider as _;
 use skrifa::raw::tables::cmap::{CmapSubtable, PlatformId};
-use skrifa::raw::types::{GlyphId16, NameId};
+use skrifa::raw::types::NameId;
 use skrifa::raw::{FontData as RawFontData, ps};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tiny_skia::PathBuilder;
@@ -50,11 +50,13 @@ use tiny_skia::PathBuilder;
 mod charstring_meter;
 mod hint_reliant;
 mod outline_cache;
+mod post_names;
 
 use charstring_meter::{MeteredError, draw_cff};
 pub(crate) use charstring_meter::{outline as counted_outline, type1_subrs_bounded};
 use hint_reliant::Instructions;
 pub(crate) use outline_cache::{FontBytes, OutlineCache};
+pub(crate) use post_names::post_glyph_name;
 
 /// `(platform, encoding)` of the Microsoft Unicode BMP cmap subtable —
 /// §9.6.6.4 Branch A's first chain (`code → name → Unicode → glyph`).
@@ -333,12 +335,7 @@ impl<'a> FontProgram<'a> {
     #[must_use]
     pub fn glyph_for_name(&self, name: &str) -> Option<u32> {
         match self {
-            Self::Sfnt(font) => {
-                let post = font.post().ok()?;
-                (0..u16::try_from(post.num_names()).unwrap_or(u16::MAX))
-                    .find(|&gid| post_glyph_name(&post, gid) == Some(name))
-                    .map(u32::from)
-            }
+            Self::Sfnt(font) => post_names::find(&font.post().ok()?, name).map(u32::from),
             Self::Cff(cff) => {
                 let charset = cff.charset()?;
                 charset
@@ -603,31 +600,6 @@ impl OutlinePen for SkiaPen {
         self.builder.close();
     }
 }
-
-/// `post`'s name for `gid`, `None` where it has none.
-///
-/// `read-fonts` 0.39 unwraps a version 2.0 table's string data when a name
-/// index is past the 258 standard names, so a `post` whose name index
-/// outruns its (absent or unreadable) strings panics there. Such an index
-/// names nothing (OpenType `post`, version 2.0), so it is answered here.
-pub(crate) fn post_glyph_name<'a>(
-    post: &'a skrifa::raw::tables::post::Post<'a>,
-    gid: u16,
-) -> Option<&'a str> {
-    if post.version() == skrifa::raw::types::Version16Dot16::VERSION_2_0
-        && post.string_data().is_none()
-    {
-        let index = post.glyph_name_index()?.get(usize::from(gid))?.get();
-        if usize::from(index) >= STANDARD_POST_NAMES {
-            return None;
-        }
-    }
-    post.glyph_name(GlyphId16::new(gid))
-}
-
-/// The Macintosh standard glyph names a `post` version 2.0 index below this
-/// refers to.
-const STANDARD_POST_NAMES: usize = 258;
 
 /// The glyph a charset gives string `sid`, or `None` when it names none.
 ///
