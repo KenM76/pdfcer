@@ -454,6 +454,7 @@ pub(crate) fn rasterize_at(
     };
 
     canvas::release_knockout_planes();
+    crate::image_over::release_spare();
 
     // Cancelled work becomes an error here, so no half-painted raster escapes.
     if options

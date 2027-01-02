@@ -214,6 +214,7 @@ pub mod gstate;
 pub mod icc;
 pub mod image;
 mod image_memo;
+mod image_over;
 pub mod interpret;
 mod invisible_text;
 pub mod layer_state;

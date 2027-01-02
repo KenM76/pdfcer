@@ -240,6 +240,20 @@ impl ImageShape<'_> {
         let size = (dst.width(), dst.height());
         let (src, to_path) =
             crate::deep_zoom::sampled(src, self.image_to_user, self.path, self.ctm, size);
+        let upright = crate::image_over::Draw {
+            texels: src.as_ref(),
+            to_path,
+            path: self.path,
+            ctm: self.ctm,
+            quality: self.quality,
+            opacity: opacity.clamp(0.0, 1.0),
+            blend,
+            anti_alias: self.anti_alias,
+            clip: self.clip,
+        };
+        if crate::image_over::draw(dst, &upright) {
+            return;
+        }
         let paint = Paint {
             shader: Pattern::new(
                 src.as_ref().as_ref(),

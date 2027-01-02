@@ -61,7 +61,7 @@ impl MaskPool {
 }
 
 /// Zero `mask` inside `dirty`.
-fn clear(mask: &mut Mask, (x0, y0, x1, y1): Dirty) {
+pub(crate) fn clear(mask: &mut Mask, (x0, y0, x1, y1): Dirty) {
     let w = mask.width() as usize;
     let (x0, x1) = (x0 as usize, (x1 as usize).min(w));
     if x0 >= x1 {
