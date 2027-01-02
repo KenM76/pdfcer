@@ -181,6 +181,15 @@ pub(super) fn composite_group_result(
     mask: Option<&Mask>,
     bounds: Option<tiny_skia::IntRect>,
 ) {
+    let size = (dest.width(), dest.height());
+    if paint.blend == BlendMode::SourceOver
+        && paint.nonseparable.is_none()
+        && (group.width(), group.height()) == size
+        && mask.is_none_or(|m| (m.width(), m.height()) == size)
+    {
+        crate::exact_over::composite(dest, group, mask, bounds, paint.opacity.clamp(0.0, 1.0));
+        return;
+    }
     if mask.is_none()
         && paint.nonseparable.is_none()
         && blend_leaves_backdrop_where_source_is_clear(paint.blend)

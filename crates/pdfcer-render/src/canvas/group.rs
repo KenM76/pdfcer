@@ -204,22 +204,10 @@ fn layer_paint<R>(
         // pixel at all.
         crate::blend_nonsep::composite_layer(p, &buf, mode, paint.opacity.clamp(0.0, 1.0));
     } else {
-        p.draw_pixmap(
-            0,
-            0,
-            buf.as_ref(),
-            &PixmapPaint {
-                opacity: paint.opacity.clamp(0.0, 1.0),
-                blend_mode: paint.blend,
-                quality: FilterQuality::Nearest,
-            },
-            Transform::identity(),
-            // No mask: the contents were already clipped while
-            // being drawn, so re-applying the clip here would
-            // double-multiply its anti-aliased edge and darken
-            // every clipped boundary by one pass.
-            None,
-        );
+        // No mask: the contents were already clipped while being drawn, so
+        // re-applying the clip here would double-multiply its anti-aliased
+        // edge and darken every clipped boundary by one pass.
+        crate::exact_over::layer(p, &buf, paint.blend, paint.opacity);
     }
     Some(result)
 }

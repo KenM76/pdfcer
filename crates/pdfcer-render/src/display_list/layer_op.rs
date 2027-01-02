@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use tiny_skia::{Mask, Pixmap, Transform};
+use tiny_skia::{Mask, Pixmap};
 
 use super::{DeviceBounds, MaskBuilder, Op, replay_ops};
 use crate::canvas::LayerPaint;
@@ -26,11 +26,6 @@ pub(super) fn replay(
     if let Some(mask) = mask {
         crate::canvas::apply_mask(&mut buf, mask);
     }
-    let paint = tiny_skia::PixmapPaint {
-        opacity: paint.opacity.clamp(0.0, 1.0),
-        blend_mode: paint.blend,
-        quality: tiny_skia::FilterQuality::Nearest,
-    };
     // No clip: the contents were already clipped while being drawn.
-    pixmap.draw_pixmap(0, 0, buf.as_ref(), &paint, Transform::identity(), None);
+    crate::exact_over::layer(pixmap, &buf, paint.blend, paint.opacity);
 }

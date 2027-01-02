@@ -545,24 +545,21 @@ impl<'a> Canvas<'a> {
 /// it is" means arithmetically.
 pub fn apply_mask(buf: &mut Pixmap, mask: &Mask) {
     let data = mask.data();
-    for (px, &m8) in buf.pixels_mut().iter_mut().zip(data.iter()) {
-        // A fully open mask and an untouched pixel are both no-ops, and
-        // together they are most of a page: a soft mask is usually a small
-        // gradient on a large sheet.
-        if m8 == u8::MAX || px.alpha() == 0 {
-            continue;
-        }
-        let m = u32::from(m8);
-        let scale = |v: u8| u8::try_from((u32::from(v) * m) / 255).unwrap_or(u8::MAX);
-        if let Some(q) = tiny_skia::PremultipliedColorU8::from_rgba(
-            scale(px.red()),
-            scale(px.green()),
-            scale(px.blue()),
-            scale(px.alpha()),
-        ) {
-            *px = q;
-        }
+    for (px, &m8) in crate::exact_over::pixels_mut(buf).iter_mut().zip(data) {
+        *px = mask_px(*px, m8);
     }
+}
+
+/// [`apply_mask`] for one stored pixel.
+pub(crate) fn mask_px(px: [u8; 4], m8: u8) -> [u8; 4] {
+    // A fully open mask and an untouched pixel are both no-ops, and
+    // together they are most of a page: a soft mask is usually a small
+    // gradient on a large sheet.
+    if m8 == u8::MAX || px == [0; 4] {
+        return px;
+    }
+    #[allow(clippy::cast_possible_truncation)] // at most 255
+    px.map(|v| (u32::from(v) * u32::from(m8) / 255) as u8)
 }
 
 /// Composite a rendered sRGB layer or group **result** into a colorant

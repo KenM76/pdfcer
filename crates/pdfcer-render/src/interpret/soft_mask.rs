@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use pdfcer_function::function::PdfFunction;
+use pdfcer_ink::fused::FusedMulAdd;
 use pdfcer_model::content::ContentChunks;
 use pdfcer_model::graph::ObjectGraph;
 use pdfcer_model::object::{Dict, ObjId, Object};
@@ -15,6 +16,7 @@ use crate::canvas::Canvas;
 use crate::color::ColorSpace;
 use crate::compositor::BlendSpace;
 use crate::display_list::Op;
+use crate::exact_over;
 use crate::gstate::{GraphicsState, Rgb};
 use crate::mask_memo::MaskKey;
 use crate::mask_source::MaskSource;
@@ -447,19 +449,15 @@ fn is_blending_space(space: &ColorSpace) -> bool {
 /// no backdrop colour, so `None` leaves the buffer alone.
 fn composite_over_backdrop(buf: &mut Pixmap, backdrop: Option<tiny_skia::Color>) {
     let Some(colour) = backdrop else { return };
-    let Some(mut base) = Pixmap::new(buf.width(), buf.height()) else {
-        return;
-    };
-    base.fill(colour);
-    base.draw_pixmap(
-        0,
-        0,
-        buf.as_ref(),
-        &tiny_skia::PixmapPaint::default(),
-        tiny_skia::Transform::identity(),
-        None,
-    );
-    *buf = base;
+    let base = colour.premultiply().to_color_u8();
+    let base = [base.red(), base.green(), base.blue(), base.alpha()];
+    for px in exact_over::pixels_mut(buf) {
+        *px = match px[3] {
+            0 => base,
+            u8::MAX => *px,
+            _ => exact_over::over(base, exact_over::unit(*px)),
+        };
+    }
 }
 
 /// A composited mask-group buffer as per-pixel coverage: luminosity of the
@@ -467,7 +465,16 @@ fn composite_over_backdrop(buf: &mut Pixmap, backdrop: Option<tiny_skia::Color>)
 fn mask_from_buffer(buf: &Pixmap, luminosity: bool, table: Option<&[u8; 256]>) -> Option<Mask> {
     let mut mask = Mask::new(buf.width(), buf.height())?;
     let data = mask.data_mut();
-    for (i, px) in buf.pixels().iter().enumerate() {
+    // A mask is mostly runs of one colour, so the previous pixel's answer is
+    // kept; the first pixel is always computed.
+    let mut last = None;
+    for (out, px) in data.iter_mut().zip(buf.pixels()) {
+        if let Some((seen, value)) = last
+            && seen == *px
+        {
+            *out = value;
+            continue;
+        }
         let a = f32::from(px.alpha()) / 255.0;
         let v = if !luminosity {
             a
@@ -475,14 +482,15 @@ fn mask_from_buffer(buf: &Pixmap, luminosity: bool, table: Option<&[u8; 256]>) -
             0.0
         } else {
             let c = |v: u8| f32::from(v) / 255.0 / a;
-            0.30_f32.mul_add(
+            0.30_f32.fused(
                 c(px.red()),
-                0.59_f32.mul_add(c(px.green()), 0.11 * c(px.blue())),
+                0.59_f32.fused(c(px.green()), 0.11 * c(px.blue())),
             )
         };
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped first.
         let q = (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-        *data.get_mut(i)? = table.map_or(q, |t| t.get(usize::from(q)).copied().unwrap_or(q));
+        *out = table.map_or(q, |t| t.get(usize::from(q)).copied().unwrap_or(q));
+        last = Some((*px, *out));
     }
     Some(mask)
 }
@@ -540,3 +548,7 @@ fn mask_key(
         canvas.records_export(),
     ))
 }
+
+#[cfg(test)]
+#[path = "soft_mask_tests.rs"]
+mod soft_mask_tests;
