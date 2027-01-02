@@ -99,7 +99,9 @@ fn a_lattice_past_the_vertex_ceiling_is_drawn_whole_and_noted() {
     );
     let notes = &p.diagnostics.shading.notes;
     assert!(
-        notes.iter().any(|n| n.contains("past the vertex or triangle ceiling")),
+        notes
+            .iter()
+            .any(|n| n.contains("past the vertex or triangle ceiling")),
         "the coarsening is disclosed: {notes:?}"
     );
     assert_eq!(p.diagnostics.shading.mesh_truncated, 0, "{notes:?}");
@@ -127,7 +129,9 @@ fn a_lattice_past_its_memory_share_is_thinned_and_noted_without_a_limit() {
     let p = render_with(options);
     let notes = &p.diagnostics.shading.notes;
     assert!(
-        notes.iter().any(|n| n.contains("past the vertex or triangle ceiling")),
+        notes
+            .iter()
+            .any(|n| n.contains("past the vertex or triangle ceiling")),
         "a quarter of 64 MiB holds fewer than 1 500 000 vertices: {notes:?}"
     );
     assert!(
