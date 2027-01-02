@@ -4,6 +4,23 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-02 (2090th filing) — `v0.213.0` PUBLISHED; `Pass 1051.0` and `Pass 1055.0` SHIPPED; new `1056.0`, `1057.0`; `1054.0` premise corrected
+
+**Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
+- **Release `v0.213.0` PUBLISHED** 2027-01-02T06:06:12Z, tag on `bbbb7748a67f5b8c0e2d5e69c8e1da4cfa267bae` (not moved), 8 assets at their local sizes. OneDrive `pdfcer2` = 0.213.0, `pdfcer1` = 0.212.0; the next release writes `pdfcer1`. Carries `1043.0`, `1045.0`, `1047.0`, `1048.0`, `1049.0`, `1050.0`. The first tag push was REFUSED by the pre-push hook (the pushing worktree held unfiled `1051.0` commits); nothing was bypassed; the tag went from a clean detached worktree at the filed `origin/main`. `verify-release.py`: 1 FAIL, "CI is GREEN at a docs-only descendant (`e206eb7`)" (that run failed only in the two fuzz-build jobs, fixed after the tag by `70c763f95be1c120e8b8b78231a08947bc5f4c12`); CI run 53253922796 on `9f22a5154ac843859968ff996be139186f919b15` is green; the package has no fuzz crate.
+- **Arena:** pin PR `devruso-php-caca/pdf-arena` #247 (`v0.213.0`, decision 251) OPEN, no comments.
+- **`Pass 1051.0` SHIPPED** (`5e0b399f`, `04822e9d`, `f9161f69`, `8f6c0e59`, `0199a418`): batch type 4 evaluation (new crate `pdfcer-calc`) and batch type 1 sampling. At benchmark limits the "oráculo"-like page draws at full resolution in about 19.4 s (limit 90 s); "firmamento"-like (27.0 s) and "Enigma"-like (10.8 s) stay coarse, about 15x and 17x more samples. Full resolution needs about 984,000 points, about 350 s and 700 s on one core, hence `1052.0`/`1053.0`. Worker figures on a busy machine, not re-timed by the engineer; +75 to 200 MB memory; at default limits Enigma slowed 1.86 s to 2.89 s.
+- **`Pass 1055.0` SHIPPED** (`80e1455f`, `4d65b8c3`; request `X214`, reply written): the software 3D fill loops scan only reachable columns, output bit-identical; slivers 9x to 17x faster, spheres 1.4x to 1.6x, pixel-sized triangles no gain; no real CAD model timed. Suite 12,891 passed, 0 failed, 39 ignored; page comparison 482 PDFs, 527 outputs, 0 differ, but those fixtures do not exercise the 3D change.
+- **Filed OPEN:** `Pass 1056.0` (do not compile a type 4 function that cannot fit the step limit); `Pass 1057.0` (adaptive type 1 sampler interpolates a flat-cornered cell with no note; pre-existing).
+- **`Pass 1054.0` STARTED** (branch p1054, base `4d65b8c3`); its premise was wrong: the arena zoom measure is one WHOLE page at four times the side in a fresh process per document, not a region render. Entry and `FEATURES.md` row reworded.
+
+**Decisions made this session:** none. **Findings:** the pre-push hook refusing a tag push from a worktree holding unfiled commits worked as designed; a clean detached worktree at the filed tip is the route.
+
+**Still in flight:** `1054.0` worker; `1052.0`, `1053.0` unblocked; `1056.0`, `1057.0`, `1046.0` not started. Not checked here: push state of `1051.0`/`1055.0`, CI on them. Next free: Pass `1058.0`, decision `253`, question `(cr)`, GUI note `X215`.
+- Edited: `ROADMAP.md` (two Shipped entries, Next up bullets, new head), `FEATURES.md` (rows 576, 726, 1001 to 1008 area), this log. `ARCHITECTURE.md`, `NEXT_SESSION.md` not edited.
+
+**For next session:** push and read CI for `1051.0`/`1055.0`; next filing 2091st.
+
 ## 2027-01-02 (2089th filing) — CI fix for `Pass 1050.0` (fuzz target); `v0.213.0` NOT yet published; new `Pass 1055.0` (request `X214`)
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
