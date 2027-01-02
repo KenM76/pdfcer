@@ -157,10 +157,8 @@ impl CmykBuffer {
             // `overprint::rgb_to_cmyk`, of which this is the exact inverse.
             let (r, g, bl) = crate::process::cmyk_to_rgb(process_at(self, idx));
             let rgb = [r, g, bl];
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let q = |v: f32| (v.clamp(0.0, 1.0) * a * 255.0).round() as u8;
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let a8 = (a * 255.0).round() as u8;
+            let q = |v: f32| round_to_u8(v.clamp(0.0, 1.0) * a * 255.0);
+            let a8 = round_to_u8(a * 255.0);
             if let Some(px) =
                 tiny_skia::PremultipliedColorU8::from_rgba(q(rgb[0]), q(rgb[1]), q(rgb[2]), a8)
             {
@@ -622,7 +620,7 @@ impl CmykBuffer {
         // §11.3.3's colour term with `B` already evaluated: the blend
         // result where there is backdrop, the source alone where not.
         let ab = initial.a.clamp(0.0, 1.0);
-        let mix = |alone: Chan, over: Chan| ab.mul_add(over - alone, alone);
+        let mix = |alone: Chan, over: Chan| ab.fused(over - alone, alone);
         let mut px = initial;
         for (((o, &b), &s), rule) in px.c.iter_mut().zip(&initial.c).zip(&source.0).zip(&rules) {
             *o = mix(rule.apply(0.0, s), rule.apply(b, s));
@@ -693,7 +691,9 @@ impl CmykBuffer {
             );
             px
         } else {
-            composite_element_cmyk(before, source, blend)
+            let compute = || composite_element_cmyk(before, source, blend);
+            self.last
+                .get(&before, &source, (blend, spot_source), compute)
         };
         let after = match spot_source {
             SpotSource::Paint => after,

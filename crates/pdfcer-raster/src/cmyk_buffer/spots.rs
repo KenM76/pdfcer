@@ -188,9 +188,9 @@ impl SpotLut {
             _ => return [1.0, 1.0, 1.0],
         };
         [
-            f.mul_add(b[0] - a[0], a[0]),
-            f.mul_add(b[1] - a[1], a[1]),
-            f.mul_add(b[2] - a[2], a[2]),
+            f.fused(b[0] - a[0], a[0]),
+            f.fused(b[1] - a[1], a[1]),
+            f.fused(b[2] - a[2], a[2]),
         ]
     }
 }

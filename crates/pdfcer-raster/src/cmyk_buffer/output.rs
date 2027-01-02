@@ -59,18 +59,14 @@ impl CmykBuffer {
     /// `Pixmap::new` is the authority on its own invariants.
     pub fn to_srgb_over_white(&self) -> Option<Pixmap> {
         let mut out = Pixmap::new(self.width, self.height)?;
-        let dst = out.pixels_mut();
-        for (idx, slot) in dst.iter_mut().enumerate() {
-            let a = at(&self.alpha, idx).clamp(0.0, 1.0);
+        // A transparent pixel's undefined colour is multiplied by zero in
+        // step two, which leaves exactly the medium.
+        out.data_mut().fill(u8::MAX);
+        let mut memo = SrgbMemo::new(self.intent);
+        self.each_painted(out.pixels_mut(), |idx, a| {
             // Step one: convert the group's colour, in the group's
-            // space, to the device's. This happens for EVERY pixel,
-            // including fully transparent ones, because the media
-            // composite below needs a device-space colour to interpolate
-            // toward -- and for a transparent pixel that colour is
-            // multiplied by zero anyway, so the value is free to be
-            // whatever the undefined colour converts to.
-            let [c, m, y, k] = process_at(self, idx);
-            let rgb = pdfcer_color::color::cmyk_to_srgb_with(self.intent, c, m, y, k);
+            // space, to the device's.
+            let rgb = memo.convert(process_at(self, idx));
             // Step one-and-a-half: ISO 32000-2 §10.8.3's separation
             // simulation, folding this page's SPOT colorants in. See
             // `spot_simulated_srgb` -- it is a MULTIPLY, per step (c), and
@@ -83,25 +79,49 @@ impl CmykBuffer {
             // this is sRGB; in CMYK it would have been zero ink, and
             // performing this step there is the defect this ordering
             // exists to prevent.
-            let over_white = |c: f32| a.mul_add(c, 1.0 - a);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            let over_white = |c: f32| a.fused(c, 1.0 - a);
+            let q = |v: f32| round_to_u8(v.clamp(0.0, 1.0) * 255.0);
             // The page is opaque once composited onto the medium: §11.4.7
             // composites the page group onto an opaque white backdrop, and
             // an opaque backdrop yields an opaque result. Emitting the
             // group's own alpha here instead would hand a downstream
             // consumer a page that is transparent where the artwork is
             // thin, which is not what a sheet of paper does.
-            if let Some(px) = tiny_skia::PremultipliedColorU8::from_rgba(
+            tiny_skia::PremultipliedColorU8::from_rgba(
                 q(over_white(rgb[0])),
                 q(over_white(rgb[1])),
                 q(over_white(rgb[2])),
                 255,
-            ) {
+            )
+        });
+        Some(out)
+    }
+
+    /// Store `convert(idx, alpha)` at every pixel whose alpha is not zero.
+    /// `convert` must depend on the pixel's own planes alone: a run of equal
+    /// pixels without spot inks converts once. A `None` leaves the pixel.
+    fn each_painted(
+        &self,
+        out: &mut [tiny_skia::PremultipliedColorU8],
+        mut convert: impl FnMut(usize, Chan) -> Option<tiny_skia::PremultipliedColorU8>,
+    ) {
+        // Every pixel, not the dirty region: `set_pixel` does not mark it.
+        let mut last = None;
+        for (idx, slot) in out.iter_mut().enumerate() {
+            let a = at(&self.alpha, idx).clamp(0.0, 1.0);
+            if a <= 0.0 {
+                continue;
+            }
+            let key = (process_at(self, idx).map(f32::to_bits), a.to_bits());
+            let px = match last {
+                Some((seen, px)) if seen == key && self.spots.is_empty() => px,
+                _ => convert(idx, a),
+            };
+            last = Some((key, px));
+            if let Some(px) = px {
                 *slot = px;
             }
         }
-        Some(out)
     }
 
     /// [`Self::to_srgb_over_white`] through a soft-proof transform: each
@@ -115,13 +135,12 @@ impl CmykBuffer {
             let a = at(&self.alpha, idx).clamp(0.0, 1.0);
             let ink = proof(process_at(self, idx));
             let rgb = fold_spots_srgb(self, idx, ink);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             let [r, g, b] = std::array::from_fn::<u8, 3, _>(|i| {
                 let (ink, sheet) = (
                     rgb.get(i).copied().unwrap_or_default(),
                     paper.get(i).copied().unwrap_or_default(),
                 );
-                (a.mul_add(ink, (1.0 - a) * sheet).clamp(0.0, 1.0) * 255.0).round() as u8
+                round_to_u8(a.fused(ink, (1.0 - a) * sheet).clamp(0.0, 1.0) * 255.0)
             });
             if let Some(px) = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, 255) {
                 *slot = px;
@@ -156,23 +175,15 @@ impl CmykBuffer {
     /// `None` on the same allocation failure as [`Self::to_srgb_over_white`].
     pub fn to_srgb_transparent(&self) -> Option<Pixmap> {
         let mut out = Pixmap::new(self.width, self.height)?;
-        let dst = out.pixels_mut();
-        for (idx, slot) in dst.iter_mut().enumerate() {
-            let a = at(&self.alpha, idx).clamp(0.0, 1.0);
-            let [c, m, y, k] = process_at(self, idx);
-            let rgb = pdfcer_color::color::cmyk_to_srgb_with(self.intent, c, m, y, k);
+        let mut memo = SrgbMemo::new(self.intent);
+        self.each_painted(out.pixels_mut(), |idx, a| {
+            let rgb = memo.convert(process_at(self, idx));
             let rgb = fold_spots_srgb(self, idx, rgb);
             // Premultiply, and NOTHING else: no white, no `1 − a`.
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let q = |v: f32| (v.clamp(0.0, 1.0) * a * 255.0).round() as u8;
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let alpha = (a * 255.0).round() as u8;
-            if let Some(px) =
-                tiny_skia::PremultipliedColorU8::from_rgba(q(rgb[0]), q(rgb[1]), q(rgb[2]), alpha)
-            {
-                *slot = px;
-            }
-        }
+            let q = |v: f32| round_to_u8(v.clamp(0.0, 1.0) * a * 255.0);
+            let alpha = round_to_u8(a * 255.0);
+            tiny_skia::PremultipliedColorU8::from_rgba(q(rgb[0]), q(rgb[1]), q(rgb[2]), alpha)
+        });
         Some(out)
     }
 }
@@ -248,3 +259,7 @@ pub(super) fn fold_spots_srgb(buf: &CmykBuffer, idx: usize, mut rgb: [f32; 3]) -
 pub(super) fn process_at(buf: &CmykBuffer, idx: usize) -> [Chan; 4] {
     buf.planes.each_ref().map(|p| at(p, idx))
 }
+
+#[cfg(test)]
+#[path = "output_tests.rs"]
+mod output_tests;

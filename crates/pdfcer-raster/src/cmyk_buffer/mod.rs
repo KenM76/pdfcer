@@ -152,18 +152,23 @@
 //! one plane, and [`CmykBuffer::pixel`] / [`CmykBuffer::set_pixel`] are
 //! the only two places that know both.
 
+use pdfcer_ink::fused::{FusedMulAdd, round_to_u8};
 use tiny_skia::{Mask, Pixmap};
 
 use crate::compositor::{
     Blend, PixelCmyk, composite_element_cmyk, composite_element_knockout_cmyk, remove_backdrop_cmyk,
 };
 
+mod alloc;
 mod composite;
 mod group;
+mod memo;
 mod output;
 mod spots;
+use alloc::try_planes;
 use composite::*;
 use group::*;
+use memo::{LastComposite, SrgbMemo};
 use output::*;
 use spots::*;
 pub use spots::{SPOT_LUT_SIZE, SpotLut, SpotPlane, SpotRefusal, SpotSource};
@@ -475,6 +480,8 @@ pub struct CmykBuffer {
     /// "Defer the optimisation" is only safe when somebody has multiplied
     /// the per-unit cost by the unit count.
     coverage: Option<Mask>,
+    /// The last element composite, reused along runs of equal pixels.
+    last: LastComposite,
     /// The rectangle this buffer has actually been written in, as
     /// `(x0, y0, x1, y1)` with the upper bounds exclusive — or `None` when
     /// nothing has been written at all.
@@ -625,6 +632,7 @@ impl CmykBuffer {
             // Allocated once, here, and reused by every paint for the life
             // of the buffer.
             coverage: Mask::new(width, height),
+            last: LastComposite::default(),
             dirty: None,
             spare: None,
         })
@@ -769,30 +777,6 @@ impl CmykBuffer {
         }
         put(&mut self.alpha, idx, px.a.clamp(0.0, 1.0));
     }
-}
-
-/// A zero-filled plane of `n` elements, or `None` if the allocator
-/// cannot supply one.
-///
-/// # Why this exists rather than `vec![0.0; n]`
-///
-/// `vec!` allocates **infallibly**: on failure it calls the allocation
-/// error handler, which aborts the process. That was acceptable while
-/// the only reachable size was bounded by a 256 MiB compile-time
-/// constant. It stopped being acceptable the moment the ceiling became
-/// the operator's to set, because a number they can raise is a number
-/// they can raise past their RAM — and pdfcer's answer to "this buffer
-/// will not fit" is a documented, counted fallback
-/// (`cmyk_buffer_refused`), not a crash with no page rendered.
-///
-/// `try_reserve_exact` + `resize` is the fallible pair. `resize` on a
-/// vector whose capacity is already reserved does not reallocate, so the
-/// fill cannot introduce a second, infallible allocation behind it.
-fn try_planes(n: usize) -> Option<Vec<Chan>> {
-    let mut v: Vec<Chan> = Vec::new();
-    v.try_reserve_exact(n).ok()?;
-    v.resize(n, 0.0);
-    Some(v)
 }
 
 #[cfg(test)]

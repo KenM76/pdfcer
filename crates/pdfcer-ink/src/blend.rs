@@ -2,6 +2,7 @@
 //! `Union`. Components are in `[0, 1]`; [`Blend::apply_subtractive`]
 //! applies §11.3.4's complement for a subtractive space.
 
+use crate::fused::FusedMulAdd;
 use crate::nonsep::NonSeparableBlend;
 
 /// §11.3.7.3's `Union` — the "either" of two shape or alpha values.
@@ -24,7 +25,7 @@ use crate::nonsep::NonSeparableBlend;
 #[must_use]
 #[inline]
 pub fn union_(b: f32, s: f32) -> f32 {
-    b.mul_add(-s, b + s)
+    b.fused(-s, b + s)
 }
 
 /// A blend mode, over **both** of clause 11.3.5's tables.
@@ -183,7 +184,7 @@ impl Blend {
 pub fn blend_separable(mode: Blend, cb: f32, cs: f32) -> f32 {
     match mode {
         Blend::Multiply => cb * cs,
-        Blend::Screen => cb.mul_add(-cs, cb + cs),
+        Blend::Screen => cb.fused(-cs, cb + cs),
         // §11.3.5 §3.1: Overlay(cb, cs) = HardLight(cs, cb). The swap is
         // the whole definition — writing the HardLight branches out again
         // with the arguments in place is how the swap gets lost.
@@ -208,26 +209,26 @@ pub fn blend_separable(mode: Blend, cb: f32, cs: f32) -> f32 {
             if cs <= 0.5 {
                 cb * (2.0 * cs)
             } else {
-                let s = cs.mul_add(2.0, -1.0);
-                cb.mul_add(-s, cb + s)
+                let s = cs.fused(2.0, -1.0);
+                cb.fused(-s, cb + s)
             }
         }
         Blend::SoftLight => {
             if cs <= 0.5 {
                 // cb − (1 − 2cs) × cb × (1 − cb)
-                cs.mul_add(2.0, -1.0).mul_add(cb * (1.0 - cb), cb)
+                cs.fused(2.0, -1.0).fused(cb * (1.0 - cb), cb)
             } else {
                 let d = if cb <= 0.25 {
                     // ((16x − 12)x + 4)x
-                    (cb.mul_add(16.0, -12.0).mul_add(cb, 4.0)) * cb
+                    (cb.fused(16.0, -12.0).fused(cb, 4.0)) * cb
                 } else {
                     cb.sqrt()
                 };
-                cs.mul_add(2.0, -1.0).mul_add(d - cb, cb)
+                cs.fused(2.0, -1.0).fused(d - cb, cb)
             }
         }
         Blend::Difference => (cb - cs).abs(),
-        Blend::Exclusion => (cb * cs).mul_add(-2.0, cb + cs),
+        Blend::Exclusion => (cb * cs).fused(-2.0, cb + cs),
         // Unreachable through `Blend::apply`, and also through
         // `blend_spots`, which screens `NonSeparable` out before this is
         // called (§11.7.4.2). See the Panics note.

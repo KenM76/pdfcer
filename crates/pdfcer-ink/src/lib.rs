@@ -67,6 +67,7 @@
 pub mod blend;
 mod canvas;
 pub mod coverage;
+pub mod fused;
 pub mod nonsep;
 pub mod overprint;
 pub mod pixel;

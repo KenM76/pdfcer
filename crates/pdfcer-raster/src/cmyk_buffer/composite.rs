@@ -507,7 +507,7 @@ impl CmykBuffer {
                     // which is the opposite of preserving it.
                     let target = rule.apply(b, s);
                     *o = if before.a >= 1.0 {
-                        target.mul_add(a, b * (1.0 - a))
+                        target.fused(a, b * (1.0 - a))
                     } else {
                         pdfcer_ink::pixel::composite_partial(
                             b,
@@ -524,7 +524,7 @@ impl CmykBuffer {
                 // a backdrop that is not opaque it is weighted the same way.
                 for (slot, stated) in out.s.iter_mut().zip(spots.iter()) {
                     match *stated {
-                        Some(tint) if before.a >= 1.0 => *slot = a.mul_add(tint - *slot, *slot),
+                        Some(tint) if before.a >= 1.0 => *slot = a.fused(tint - *slot, *slot),
                         Some(tint) => {
                             *slot =
                                 pdfcer_ink::pixel::composite_partial(*slot, before.a, tint, tint, a)
@@ -537,7 +537,7 @@ impl CmykBuffer {
                         None => {}
                     }
                 }
-                out.a = a.mul_add(1.0 - before.a, before.a);
+                out.a = a.fused(1.0 - before.a, before.a);
                 self.set_pixel(idx, out);
                 if out != before {
                     changed = changed.saturating_add(1);

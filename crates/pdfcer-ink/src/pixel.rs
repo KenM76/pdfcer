@@ -2,6 +2,7 @@
 //! alpha) and §11.4.4/§11.4.8's element compositing over it.
 
 use crate::blend::{Blend, blend_separable, union_};
+use crate::fused::FusedMulAdd;
 
 /// A colour and an alpha in a **subtractive** space — four ink tints,
 /// `0.0` meaning *no ink*.
@@ -104,18 +105,18 @@ pub fn composite_element_cmyk(backdrop: PixelCmyk, source: PixelCmyk, blend: Ble
         let b = blend.apply_subtractive(backdrop.c, source.c);
         let mut m = [0.0_f32; 4];
         for ((m, &b), &s) in m.iter_mut().zip(&b).zip(&source.c) {
-            *m = ab.mul_add(b - s, s);
+            *m = ab.fused(b - s, s);
         }
         m
     };
     let blended_s = blend_spots(blend, backdrop, source, ab);
     let mut c = [0.0_f32; 4];
     for ((c, &x), &b) in c.iter_mut().zip(&blended).zip(&backdrop.c) {
-        *c = w.mul_add(x - b, b);
+        *c = w.fused(x - b, b);
     }
     let mut sp = [0.0_f32; MAX_SPOTS];
     for ((sp, &x), &b) in sp.iter_mut().zip(&blended_s).zip(&backdrop.s) {
-        *sp = w.mul_add(x - b, b);
+        *sp = w.fused(x - b, b);
     }
     PixelCmyk { c, s: sp, a: ai }
 }
@@ -201,7 +202,7 @@ fn blend_spots(blend: Blend, backdrop: PixelCmyk, source: PixelCmyk, ab: f32) ->
         // `apply_subtractive` does for the process channels. A spot plane
         // is subtractive in the same sense: 0.0 is no ink.
         let b = 1.0 - blend_separable(blend, 1.0 - cb, 1.0 - cs);
-        *slot = ab.mul_add(b - cs, cs);
+        *slot = ab.fused(b - cs, cs);
     }
     out
 }
@@ -253,7 +254,7 @@ pub fn composite_element_knockout_cmyk(
     let ag_prev = accum_group_alpha.clamp(0.0, 1.0);
 
     // α_gi = (1 − f_si)·α_g(i−1) + α_si   (the α_gb term is identically 0)
-    let ag = (1.0 - f_s).mul_add(ag_prev, a_s).clamp(0.0, 1.0);
+    let ag = (1.0 - f_s).fused(ag_prev, a_s).clamp(0.0, 1.0);
     let ai = union_(a0, ag);
     if ai <= 0.0 {
         return (PixelCmyk::TRANSPARENT, 0.0);
@@ -265,15 +266,15 @@ pub fn composite_element_knockout_cmyk(
         let b = blend.apply_subtractive(initial.c, source.c);
         let mut m = [0.0_f32; 4];
         for ((m, &b), &s) in m.iter_mut().zip(&b).zip(&source.c) {
-            *m = a0.mul_add(b - s, s);
+            *m = a0.fused(b - s, s);
         }
         m
     };
     let k = (f_s - a_s) * a0;
     let mut c = [0.0_f32; 4];
     for (((c, &x), &i0), &n) in c.iter_mut().zip(&blended).zip(&initial.c).zip(&accum.c) {
-        let ct = a_s.mul_add(x, k * i0);
-        *c = (1.0 - f_s).mul_add(accum.a * n, ct) / ai;
+        let ct = a_s.fused(x, k * i0);
+        *c = (1.0 - f_s).fused(accum.a * n, ct) / ai;
     }
     // The spot planes, by the same recurrence (`Pass 239.0`). This wrote
     // `[0.0; MAX_SPOTS]` until then -- the "knockout groups drop spot ink"
@@ -285,8 +286,8 @@ pub fn composite_element_knockout_cmyk(
     let blended_s = blend_spots(blend, initial, source, a0);
     let mut sp = [0.0_f32; MAX_SPOTS];
     for (((sp, &x), &i0), &n) in sp.iter_mut().zip(&blended_s).zip(&initial.s).zip(&accum.s) {
-        let st = a_s.mul_add(x, k * i0);
-        *sp = (1.0 - f_s).mul_add(accum.a * n, st) / ai;
+        let st = a_s.fused(x, k * i0);
+        *sp = (1.0 - f_s).fused(accum.a * n, st) / ai;
     }
     (PixelCmyk { c, s: sp, a: ai }, ag)
 }
@@ -306,10 +307,10 @@ pub fn remove_backdrop_cmyk(group: PixelCmyk, initial: PixelCmyk, group_alpha: f
     if a0 <= 0.0 || agn <= 0.0 {
         return group.c;
     }
-    let k = a0.mul_add(-1.0, a0 / agn);
+    let k = a0.fused(-1.0, a0 / agn);
     let mut out = [0.0_f32; 4];
     for ((o, &g), &b) in out.iter_mut().zip(&group.c).zip(&initial.c) {
-        *o = k.mul_add(g - b, g);
+        *o = k.fused(g - b, g);
     }
     out
 }
@@ -328,11 +329,11 @@ pub fn remove_backdrop_spots(
     let k = if a0 <= 0.0 || agn <= 0.0 {
         0.0
     } else {
-        a0.mul_add(-1.0, a0 / agn)
+        a0.fused(-1.0, a0 / agn)
     };
     let mut out = [0.0_f32; MAX_SPOTS];
     for ((o, &n), &i0) in out.iter_mut().zip(&group.s).zip(&initial.s) {
-        *o = k.mul_add(n - i0, n);
+        *o = k.fused(n - i0, n);
     }
     out
 }
@@ -357,12 +358,12 @@ impl PixelCmyk {
 /// is `b + t·(over − b)`; callers keep their own opaque expression.
 #[must_use]
 pub fn composite_partial(b: f32, alpha_b: f32, over: f32, alone: f32, t: f32) -> f32 {
-    let alpha_r = t.mul_add(1.0 - alpha_b, alpha_b);
+    let alpha_r = t.fused(1.0 - alpha_b, alpha_b);
     if alpha_r <= 0.0 {
         return b;
     }
-    let x = alpha_b.mul_add(over - alone, alone);
-    (t / alpha_r).mul_add(x - b, b)
+    let x = alpha_b.fused(over - alone, alone);
+    (t / alpha_r).fused(x - b, b)
 }
 
 /// One overprinting paint at one pixel (§11.7.4.3): each process component
@@ -382,7 +383,7 @@ pub fn overprint_pixel(
     let ab = before.a.clamp(0.0, 1.0);
     let mix = |b: f32, over: f32, alone: f32| {
         if ab >= 1.0 {
-            t.mul_add(over - b, b)
+            t.fused(over - b, b)
         } else {
             composite_partial(b, ab, over, alone, t)
         }
@@ -405,6 +406,6 @@ pub fn overprint_pixel(
     PixelCmyk {
         c: mixed,
         s: spot_out,
-        a: t.mul_add(1.0 - before.a, before.a),
+        a: t.fused(1.0 - before.a, before.a),
     }
 }

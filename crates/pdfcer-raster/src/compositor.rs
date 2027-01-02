@@ -69,6 +69,7 @@ use tiny_skia::PremultipliedColorU8;
 #[cfg(test)]
 use pdfcer_ink::blend::blend_separable;
 pub use pdfcer_ink::blend::{Blend, union_};
+use pdfcer_ink::fused::{FusedMulAdd, round_to_u8};
 pub use pdfcer_ink::pixel::{
     MAX_SPOTS, PixelCmyk, composite_element_cmyk, composite_element_knockout_cmyk,
     remove_backdrop_cmyk,
@@ -170,10 +171,8 @@ impl Pixel {
     #[must_use]
     pub fn to_premultiplied(self) -> Option<PremultipliedColorU8> {
         let a = self.a.clamp(0.0, 1.0);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let q = |v: f32| (v.clamp(0.0, 1.0) * a * 255.0).round() as u8;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let a8 = (a * 255.0).round() as u8;
+        let q = |v: f32| round_to_u8(v.clamp(0.0, 1.0) * a * 255.0);
+        let a8 = round_to_u8(a * 255.0);
         PremultipliedColorU8::from_rgba(q(self.c[0]), q(self.c[1]), q(self.c[2]), a8)
     }
 }
@@ -241,16 +240,16 @@ pub fn composite_element(backdrop: Pixel, source: Pixel, blend: Blend) -> Pixel 
     } else {
         let b = blend.apply(backdrop.c, source.c);
         [
-            ab.mul_add(b[0] - source.c[0], source.c[0]),
-            ab.mul_add(b[1] - source.c[1], source.c[1]),
-            ab.mul_add(b[2] - source.c[2], source.c[2]),
+            ab.fused(b[0] - source.c[0], source.c[0]),
+            ab.fused(b[1] - source.c[1], source.c[1]),
+            ab.fused(b[2] - source.c[2], source.c[2]),
         ]
     };
     Pixel {
         c: [
-            w.mul_add(blended[0] - backdrop.c[0], backdrop.c[0]),
-            w.mul_add(blended[1] - backdrop.c[1], backdrop.c[1]),
-            w.mul_add(blended[2] - backdrop.c[2], backdrop.c[2]),
+            w.fused(blended[0] - backdrop.c[0], backdrop.c[0]),
+            w.fused(blended[1] - backdrop.c[1], backdrop.c[1]),
+            w.fused(blended[2] - backdrop.c[2], backdrop.c[2]),
         ],
         a: ai,
     }
@@ -329,7 +328,7 @@ pub fn composite_element_knockout(
     let ag_prev = accum_group_alpha.clamp(0.0, 1.0);
 
     // α_gi = (1 − f_si)·α_g(i−1) + α_si   (the α_gb term is identically 0)
-    let ag = (1.0 - f_s).mul_add(ag_prev, a_s).clamp(0.0, 1.0);
+    let ag = (1.0 - f_s).fused(ag_prev, a_s).clamp(0.0, 1.0);
     let ai = union_(a0, ag);
     if ai <= 0.0 {
         return (Pixel::TRANSPARENT, 0.0);
@@ -345,16 +344,16 @@ pub fn composite_element_knockout(
         // still looking plausible on opaque artwork.
         let b = blend.apply(initial.c, source.c);
         [
-            a0.mul_add(b[0] - source.c[0], source.c[0]),
-            a0.mul_add(b[1] - source.c[1], source.c[1]),
-            a0.mul_add(b[2] - source.c[2], source.c[2]),
+            a0.fused(b[0] - source.c[0], source.c[0]),
+            a0.fused(b[1] - source.c[1], source.c[1]),
+            a0.fused(b[2] - source.c[2], source.c[2]),
         ]
     };
     let k = (f_s - a_s) * a0;
     let mut c = [0.0_f32; 3];
     for i in 0..3 {
-        let ct = a_s.mul_add(blended[i], k * initial.c[i]);
-        c[i] = (1.0 - f_s).mul_add(accum.a * accum.c[i], ct) / ai;
+        let ct = a_s.fused(blended[i], k * initial.c[i]);
+        c[i] = (1.0 - f_s).fused(accum.a * accum.c[i], ct) / ai;
     }
     (Pixel { c, a: ai }, ag)
 }
@@ -401,11 +400,11 @@ pub fn remove_backdrop(group: Pixel, initial: Pixel, group_alpha: f32) -> [f32; 
     if a0 <= 0.0 || agn <= 0.0 {
         return group.c;
     }
-    let k = a0.mul_add(-1.0, a0 / agn);
+    let k = a0.fused(-1.0, a0 / agn);
     [
-        k.mul_add(group.c[0] - initial.c[0], group.c[0]),
-        k.mul_add(group.c[1] - initial.c[1], group.c[1]),
-        k.mul_add(group.c[2] - initial.c[2], group.c[2]),
+        k.fused(group.c[0] - initial.c[0], group.c[0]),
+        k.fused(group.c[1] - initial.c[1], group.c[1]),
+        k.fused(group.c[2] - initial.c[2], group.c[2]),
     ]
 }
 
@@ -506,9 +505,9 @@ mod tests {
         let out = composite_element(bd, src, Blend::Multiply);
         let b = Blend::Multiply.apply(bd.c, src.c);
         let want = [
-            0.4_f32.mul_add(b[0] - bd.c[0], bd.c[0]),
-            0.4_f32.mul_add(b[1] - bd.c[1], bd.c[1]),
-            0.4_f32.mul_add(b[2] - bd.c[2], bd.c[2]),
+            0.4_f32.fused(b[0] - bd.c[0], bd.c[0]),
+            0.4_f32.fused(b[1] - bd.c[1], bd.c[1]),
+            0.4_f32.fused(b[2] - bd.c[2], bd.c[2]),
         ];
         assert!(close(out.c, want), "got {:?} want {want:?}", out.c);
         assert!((out.a - 1.0).abs() < EPS);
