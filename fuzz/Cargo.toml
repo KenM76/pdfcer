@@ -517,6 +517,16 @@ test = false
 doc = false
 bench = false
 
+# Pass 1051.0: a type 4 function compiled for batch evaluation
+# (ISO 32000-1 7.10.5). The compiler takes a program of untrusted shape; it
+# must stay bounded, and what it finishes must equal the interpreter.
+[[bin]]
+name = "function_batch"
+path = "fuzz_targets/function_batch.rs"
+test = false
+doc = false
+bench = false
+
 # Pass 125.0: the mesh-shading stream decoder (ISO 32000-1 8.7.4.5.5-.8).
 # A BIT-level parser whose field widths, record stride and record COUNT all
 # come out of the file, and whose output size is not bounded by its input

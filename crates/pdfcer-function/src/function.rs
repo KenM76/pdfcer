@@ -162,11 +162,15 @@ use pdfcer_model::object::{Dict, Object, Stream};
 use pdfcer_model::view::DocumentView;
 
 mod breaks;
+mod compiled;
 mod cost;
+pub use compiled::BatchScratch;
 mod interp;
+mod run;
 mod stitching_load;
 
 use interp::{clip, interpolate};
+use run::{Steps, exec_block};
 use std::cell::Cell;
 use stitching_load::{Depth, load_stitching};
 
@@ -1973,6 +1977,8 @@ struct PostScript {
     /// The step cap for one evaluation; [`MAX_PS_STEPS`] unless set by
     /// [`PdfFunction::with_max_ps_steps`].
     max_steps: usize,
+    /// The program compiled for [`PdfFunction::eval_batch`], made on first use.
+    compiled: compiled::Cache,
 }
 
 /// One instruction.
@@ -2225,6 +2231,7 @@ fn load_postscript(
         program,
         outputs: range.len(),
         max_steps: MAX_PS_STEPS,
+        compiled: compiled::Cache::default(),
     })
 }
 
@@ -2622,62 +2629,6 @@ impl PostScript {
         }
         Ok(())
     }
-}
-
-/// Steps taken by one evaluation against its cap.
-struct Steps {
-    taken: usize,
-    limit: usize,
-}
-
-/// Execute a block of operations against `stack`.
-///
-/// `steps` is threaded through rather than held per-block so the
-/// [`MAX_PS_STEPS`] cap covers the whole evaluation, not each branch
-/// separately. Recursion depth is bounded by [`MAX_PS_NESTING`] at parse time,
-/// so this cannot overflow the native stack.
-///
-/// # Errors
-///
-/// As [`PostScript::eval`].
-fn exec_block(ops: &[PsOp], stack: &mut PsStack, steps: &mut Steps) -> Result<(), FunctionError> {
-    for op in ops {
-        steps.taken += 1;
-        if steps.taken > steps.limit {
-            return Err(FunctionError::StepLimit { limit: steps.limit });
-        }
-        match op {
-            PsOp::Push(v) => stack.push(*v)?,
-            PsOp::Op(o) => apply(*o, stack)?,
-            PsOp::If(then_block) => {
-                let cond = stack.pop("if")?;
-                let Some(b) = cond.as_bool() else {
-                    return Err(FunctionError::PostScriptType {
-                        op: "if",
-                        detail: "the condition operand is not a boolean",
-                    });
-                };
-                if b {
-                    exec_block(then_block, stack, steps)?;
-                }
-            }
-            PsOp::IfElse(then_block, else_block) => {
-                let cond = stack.pop("ifelse")?;
-                let Some(b) = cond.as_bool() else {
-                    return Err(FunctionError::PostScriptType {
-                        op: "ifelse",
-                        detail: "the condition operand is not a boolean",
-                    });
-                };
-                if b {
-                    exec_block(then_block, stack, steps)?;
-                } else {
-                    exec_block(else_block, stack, steps)?;
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Integer width for type 4 arithmetic — **a resolved spec ambiguity, not a

@@ -1119,6 +1119,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pdfcer-calc"
+version = "0.212.0"
+
+[[package]]
 name = "pdfcer-cli"
 version = "0.213.0"
 dependencies = [
@@ -1391,6 +1395,7 @@ name = "pdfcer-function"
 version = "0.213.0"
 dependencies = [
  "flate2",
+ "pdfcer-calc",
  "pdfcer-model",
  "pdfcer-settings",
  "thiserror",
