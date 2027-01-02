@@ -4,6 +4,19 @@ Append-only. One section per session date. Never overwrite or reorder
 a prior entry; corrections get a dated amendment footer appended to
 the affected entry. Maintained by `pdfce-librarian`.
 
+## 2027-01-02 (2092nd filing) — `Pass 1058.0` SHIPPED (request `X215`); version bump `0.214.0`, RELEASE IN PROGRESS, NOT published
+
+**Filed (engineer-reported; this role had a shell-less dispatch: only `.git/refs/heads/p946` was read; no CI, GitHub, OneDrive or backup state checked).**
+- **`Pass 1058.0` SHIPPED**, request `X215`, reply `reply_X215_detach_frees_shared_file_and_attach_replaces_by_key_SHIPPED.md`. Commits `4e7faa72c1b9895af583bc18ac88bdc560f86ae1` (engine and core-api docs) and `7880d36f97652e4d2c45cb521574ec8661dd06a2` (CLI). Detach/cut frees the file specification and `/EF`/`/RF` streams only when the trailer no longer reaches them (annotation `/FS`, `/AF` holder, second entry, shared stream keep it; an unreadable reached object counts as a use); attach/paste replaces only the entry with the same shown name, a key owned by a different shown name gives `name (2)`; `remove_metadata` keeps its separate `purge_attachment`. New API and CLI output in the Shipped entry. Merged tree at `7880d36f`: 12,961 passed, 0 failed, 39 ignored; clippy, rustdoc, wasm32, fuzz compile, rustfmt clean. Not checked: `pdfcer-gui` against the new API, real-world files, reachability-walk speed on very large files. `pdfcer-core` at its ceiling, 4541 of 4541.
+- **Version bump `0.214.0`:** commit `6c4f0bd576b2a0e44d4fdbe5bdba344912da227e` (tip of p946, read from `.git/refs/heads/p946`). Carries `1051.0`, `1054.0`, `1055.0`, `1058.0`. RELEASE IN PROGRESS, NOT PUBLISHED; the blocker named in the 2091st filing is cleared.
+
+**Decisions made this session:** none. **Findings:** none beyond the entries above.
+
+**Still in flight:** release steps (push, CI, package, smoke, tag, GitHub, OneDrive `pdfcer1`, `verify-release.py`, arena pin PR); GUI note `X216` owed. Next free: Pass `1061.0`, decision `253`, question `(cr)`, GUI note `X216`.
+- Edited: `ROADMAP.md` (Shipped entry, Next up bullet, new head), `FEATURES.md` (new Implemented row; the Planned `1058` row rewritten to the GUI half), this log. `ARCHITECTURE.md`, `NEXT_SESSION.md`, core-api, code not edited.
+
+**For next session:** push and read CI; finish the release. Next filing 2093rd.
+
 ## 2027-01-02 (2091st filing) — `Pass 1054.0` SHIPPED (zoom and page turn faster; one CJK font fix changes pixels); new `1058.0` (request `X215`, blocks release), `1059.0`, `1060.0`
 
 **Filed (engineer-reported; this role had no shell: no git, CI, GitHub, OneDrive or backup state checked).**
