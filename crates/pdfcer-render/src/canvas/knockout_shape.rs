@@ -28,6 +28,7 @@ impl KnockoutTarget {
         q: f32,
         blend: Blend,
     ) {
+        self.touch((x0, y0, x1, y1));
         let width = self.accum.width();
         for y in y0..y1 {
             for x in x0..x1 {

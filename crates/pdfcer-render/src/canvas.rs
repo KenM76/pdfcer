@@ -40,7 +40,7 @@ use std::sync::Arc;
 
 use tiny_skia::{
     BlendMode, FillRule, FilterQuality, Mask, Paint, Path, Pattern, Pixmap, PixmapPaint,
-    SpreadMode, Stroke, Transform,
+    PremultipliedColorU8, SpreadMode, Stroke, Transform,
 };
 
 use crate::display_list::{
@@ -56,11 +56,13 @@ mod group_pool;
 mod group_space;
 mod image;
 mod knockout;
+mod knockout_planes;
 mod knockout_shape;
 mod mask_record;
 pub use brush::{Brush, BrushSpec, LayerPaint, SpotInk};
 pub(crate) use group_space::InkSetup;
 pub(crate) use knockout::KnockoutTarget;
+pub(crate) use knockout_planes::release_spare as release_knockout_planes;
 
 /// The clip in force at a paint, in **both** the representations the two
 /// canvas modes need.
@@ -507,6 +509,7 @@ impl<'a> Canvas<'a> {
             // recurrences coincide at `q_s = 1`).
             Self::Knockout(k) => {
                 k.approximated += 1;
+                k.touch(k.whole());
                 Some(&mut k.accum)
             }
             // A colorant buffer has no sRGB pixmap to hand out, and
@@ -560,6 +563,12 @@ pub(crate) fn mask_px(px: [u8; 4], m8: u8) -> [u8; 4] {
     }
     #[allow(clippy::cast_possible_truncation)] // at most 255
     px.map(|v| (u32::from(v) * u32::from(m8) / 255) as u8)
+}
+
+/// [`apply_mask`] for one pixel.
+fn mask_pixel(px: PremultipliedColorU8, m8: u8) -> PremultipliedColorU8 {
+    let [r, g, b, a] = mask_px([px.red(), px.green(), px.blue(), px.alpha()], m8);
+    PremultipliedColorU8::from_rgba(r, g, b, a).unwrap_or(px)
 }
 
 /// Composite a rendered sRGB layer or group **result** into a colorant

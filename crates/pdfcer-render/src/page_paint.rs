@@ -453,6 +453,8 @@ pub(crate) fn rasterize_at(
         )?
     };
 
+    canvas::release_knockout_planes();
+
     // Cancelled work becomes an error here, so no half-painted raster escapes.
     if options
         .cancel
